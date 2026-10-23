@@ -1,0 +1,27 @@
+name: agrosyntra
+description: AgroSyntra field app for Android and iOS.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  http_parser: ^4.0.2
+  provider: ^6.1.2
+  flutter_secure_storage: ^9.2.2
+  maplibre_gl: ^0.20.0
+  geolocator: ^13.0.1
+  image_picker: ^1.1.2
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

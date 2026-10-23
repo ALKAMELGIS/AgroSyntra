@@ -1,0 +1,113 @@
+// Typed REST client with token refresh, tenant header and platform tagging.
+export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+const KEY = "ags.session";
+
+export type Session = { access_token: string; refresh_token: string; org_id?: string };
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public body?: unknown) {
+    super(message);
+  }
+}
+
+let session: Session | null = (() => {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; }
+})();
+const listeners = new Set<() => void>();
+
+export function getSession() { return session; }
+export function setSession(s: Session | null) {
+  session = s;
+  try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage unavailable */ }
+  listeners.forEach((l) => l());
+}
+export function onSession(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
+export function setOrg(orgId: string) { if (session) setSession({ ...session, org_id: orgId }); }
+
+let refreshing: Promise<boolean> | null = null;
+async function refresh(): Promise<boolean> {
+  if (!session?.refresh_token) return false;
+  refreshing ??= (async () => {
+    try {
+      const r = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Client-Platform": "web" },
+        body: JSON.stringify({ refresh_token: session!.refresh_token }),
+      });
+      if (!r.ok) { setSession(null); return false; }
+      const t = await r.json();
+      setSession({ ...session!, access_token: t.access_token, refresh_token: t.refresh_token });
+      return true;
+    } finally { setTimeout(() => (refreshing = null), 0); }
+  })();
+  return refreshing;
+}
+
+export function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = { "X-Client-Platform": "web" };
+  if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+  if (session?.org_id) h["X-Org-Id"] = session.org_id;
+  return h;
+}
+
+type Opts = { method?: string; body?: unknown; form?: FormData; raw?: boolean; signal?: AbortSignal };
+
+export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
+  const headers: Record<string, string> = authHeaders();
+  let body: BodyInit | undefined;
+  if (opts.form) body = opts.form;
+  else if (opts.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.body); }
+  const res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal: opts.signal });
+  if (res.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/")) {
+    if (await refresh()) return api<T>(path, opts, false);
+  }
+  if (!res.ok) {
+    let payload: any = null;
+    try { payload = await res.json(); } catch { /* not json */ }
+    const d = payload?.detail;
+    const msg = typeof d === "string" ? d : d?.message ?? res.statusText;
+    throw new ApiError(res.status, d?.code ?? "error", msg, payload);
+  }
+  if (opts.raw) return res as unknown as T;
+  if (res.status === 204) return undefined as T;
+  const ct = res.headers.get("content-type") ?? "";
+  return (ct.includes("json") ? res.json() : res.blob()) as Promise<T>;
+}
+
+export async function download(path: string, filename: string) {
+  const blob = await api<Blob>(path);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Fetch an authenticated image and return an object URL (for <img> and MapLibre image sources). */
+export async function imageUrl(path: string): Promise<string> {
+  const blob = await api<Blob>(path.replace(/^\/api\/v1/, ""));
+  return URL.createObjectURL(blob);
+}
+
+// ---------------------------------------------------------------- types
+export type Membership = { org_id: string; org_name: string; role: string; permissions: string[] };
+export type Me = { user: { id: string; email: string; full_name: string; locale: string; is_superadmin: boolean; created_at: string }; memberships: Membership[] };
+export type Crop = { id: string; season_id: string; crop: string; variety: string; sowing_date: string | null; harvest_date: string | null; expected_yield_t_ha: number | null; actual_yield_t_ha: number | null };
+export type FieldT = { id: string; name: string; farm_id: string | null; area_ha: number; notes: string; geometry: GeoJSON.MultiPolygon; centroid: [number, number]; bbox: [number, number, number, number]; crops: Crop[]; latest_ndvi: number | null; created_at: string };
+export type Season = { id: string; name: string; start_date: string; end_date: string };
+export type Farm = { id: string; name: string; description: string };
+export type Scene = { id: string; date: string; datetime: string; cloud_cover: number | null; mgrs_tile: string; thumbnail: string | null };
+export type Corners = [[number, number], [number, number], [number, number], [number, number]];
+export type Observation = { id: string; scene_id: string; date: string; index: string; mean: number | null; median: number | null; std: number | null; p10: number | null; p90: number | null; min: number | null; max: number | null; valid_fraction: number; cloud_cover: number | null; corners: Corners | null; image_url: string | null; range?: [number, number] };
+export type Job = { id: string; kind: string; status: "queued" | "running" | "succeeded" | "failed"; progress: number; params: any; result: any; error: string | null };
+export type ZoneMapT = { id: string; field_id: string; name: string; source: string; method: string; n_zones: number; scenes: { id: string; date: string }[]; corners: Corners | null; image_url: string | null; created_at: string; zones: { zone_class: number; area_ha: number; mean_value: number | null }[]; geojson?: GeoJSON.FeatureCollection };
+export type Product = { name: string; unit: string; standard_rate: number; rates: Record<string, number> };
+export type Prescription = { id: string; field_id: string; zone_map_id: string; name: string; kind: string; products: Product[]; summary: { area_ha: number; products: { name: string; unit: string; total: number; flat_rate_total: number; difference: number; difference_pct: number }[] }; application_date: string | null; created_at: string; geojson?: GeoJSON.FeatureCollection };
+export type SamplePointT = { id: string; number: number; zone_class: number | null; lon: number; lat: number; status: string; results: Record<string, number | string>; depth_cm: number | null };
+export type SamplingPlanT = { id: string; field_id: string; zone_map_id: string | null; name: string; strategy: string; params: any; status: string; point_count: number; collected: number; created_at: string; points?: SamplePointT[]; recommendations?: Rec[]; zone_averages?: Record<string, Record<string, number>> };
+export type Rec = { severity: "critical" | "warning" | "info"; topic: string; message: string; date?: string };
+export type Operation = { id: string; field_id: string; season_id: string | null; prescription_id: string | null; kind: string; status: string; planned_date: string | null; completed_date: string | null; area_ha: number | null; inputs: { product: string; rate: number; unit: string }[]; cost: number | null; currency: string; notes: string; created_at: string };
+export type Note = { id: string; field_id: string | null; lon: number; lat: number; color: string; category: string; subcategory: string; text: string; photos: string[]; created_at: string };
+export type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[]; is_public: boolean; is_active: boolean; sort_order: number };
+export type Invoice = { id: string; org_id: string; number: string; status: string; kind: string; currency: string; subtotal_cents: number; tax_cents: number; total_cents: number; lines: { description: string; quantity: number; unit_cents: number; amount_cents: number }[]; meta: any; due_at: string | null; paid_at: string | null; created_at: string; org_name?: string };
+export type CreditTxn = { id: string; kind: string; amount: number; balance_after: number; action: string | null; reference: string | null; note: string; created_at: string };
+export type CreditPack = { id: string; name: string; credits: number; price_cents: number; currency: string; is_active: boolean };
+export type Subscription = { id: string; plan_id: string; status: string; interval: string; current_period_start: string; current_period_end: string; auto_renew: boolean; cancel_at_period_end: boolean; pending_plan_id: string | null; payment_method: string };

@@ -1,0 +1,83 @@
+name: agrosyntra
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: agrosyntra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agrosyntra}
+      POSTGRES_DB: agrosyntra
+    volumes: [dbdata:/var/lib/postgresql/data]
+    ports: ["${DB_PORT:-5432}:5432"]
+    healthcheck:
+      # TCP probe: during first-boot init the image runs a socket-only server that must not count as ready
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U agrosyntra -d agrosyntra"]
+      interval: 5s
+      retries: 30
+      start_period: 10s
+
+  # Separate database used by `pytest` (dropped & re-migrated on every run).
+  db-test:
+    image: postgis/postgis:16-3.4
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: agrosyntra
+      POSTGRES_PASSWORD: agrosyntra
+      POSTGRES_DB: agrosyntra_test
+    ports: ["5433:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U agrosyntra -d agrosyntra_test"]
+      interval: 3s
+      retries: 30
+
+  # Runs the backend test suite inside the production image:  docker compose --profile test run --rm api-test
+  api-test:
+    build: { context: ./Backend, args: { DEV: "1" } }
+    profiles: ["test"]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://agrosyntra:agrosyntra@db-test:5432/agrosyntra_test
+      DATABASE_URL: postgresql+psycopg://agrosyntra:agrosyntra@db-test:5432/agrosyntra_test
+      STORAGE_DIR: /tmp/test-storage
+      AGS_LIVE: ${AGS_LIVE:-}
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+    depends_on: { db-test: { condition: service_healthy } }
+    command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "-o", "addopts=", "-rs", "-W", "ignore::DeprecationWarning"]
+
+  api:
+    build: { context: ./Backend }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+psycopg://agrosyntra:${POSTGRES_PASSWORD:-agrosyntra}@db:5432/agrosyntra
+    volumes: [storage:/data/storage]
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["${API_PORT:-8000}:8000"]
+    restart: unless-stopped
+
+  renewals:
+    build: { context: ./Backend }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+psycopg://agrosyntra:${POSTGRES_PASSWORD:-agrosyntra}@db:5432/agrosyntra
+    depends_on: { api: { condition: service_healthy } }
+    command: ["sh", "-c", "python -m app.cli wait-db && while true; do python -m app.cli renew && touch /tmp/renewals.ok; sleep 3600; done"]
+    restart: unless-stopped
+    healthcheck:  # healthy while the last successful run is < 2 h old
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/renewals.ok -mmin -120 2>/dev/null)\""]
+      interval: 30s
+      start_period: 60s
+
+  web:
+    build: { context: ./Frontend, args: { VITE_API_URL: "" } }
+    depends_on: [api]
+    ports: ["${WEB_PORT:-5173}:80"]
+    restart: unless-stopped
+
+  homepage:
+    build: { context: ./HomePage, args: { VITE_API_URL: "http://localhost:8000", VITE_APP_URL: "http://localhost:5173" } }
+    ports: ["${HOMEPAGE_PORT:-5174}:80"]
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  storage:

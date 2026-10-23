@@ -1,0 +1,71 @@
+"""Sentinel-2 L2A scene discovery via the Earth Search STAC API (AWS Open Data)."""
+from datetime import date
+from typing import Any
+
+import httpx
+from shapely.geometry import mapping
+
+from app.core.config import get_settings
+from app.core.errors import UpstreamError
+
+BANDS = {"blue": "blue", "green": "green", "red": "red", "nir": "nir", "swir16": "swir16", "scl": "scl", "visual": "visual"}
+
+
+def _scene(item: dict[str, Any]) -> dict[str, Any]:
+    props = item.get("properties", {})
+    assets = item.get("assets", {})
+    out_assets = {}
+    for key in BANDS:
+        a = assets.get(key)
+        if not a:
+            continue
+        rb = (a.get("raster:bands") or [{}])[0]
+        out_assets[key] = {"href": a["href"], "scale": rb.get("scale"), "offset": rb.get("offset")}
+    return {
+        "id": item["id"],
+        "datetime": props.get("datetime"),
+        "date": (props.get("datetime") or "")[:10],
+        "cloud_cover": props.get("eo:cloud_cover"),
+        "mgrs_tile": props.get("grid:code") or props.get("s2:mgrs_tile"),
+        "processing_baseline": props.get("s2:processing_baseline"),
+        # Earth Search harmonizes baseline >= 04.00 DNs; the STAC raster:bands offset must then not be re-applied.
+        "boa_offset_applied": bool(props.get("earthsearch:boa_offset_applied")),
+        "thumbnail": (assets.get("thumbnail") or {}).get("href"),
+        "assets": out_assets,
+    }
+
+
+def search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50) -> list[dict[str, Any]]:
+    s = get_settings()
+    body = {
+        "collections": [s.stac_collection],
+        "intersects": mapping(geom),
+        "datetime": f"{start.isoformat()}T00:00:00Z/{end.isoformat()}T23:59:59Z",
+        "query": {"eo:cloud_cover": {"lte": max_cloud}},
+        "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+        "limit": min(limit, 100),
+    }
+    try:
+        r = httpx.post(f"{s.stac_url}/search", json=body, timeout=30, headers={"Accept": "application/geo+json"})
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        raise UpstreamError(f"Sentinel-2 catalog unavailable: {e}") from e
+    items = r.json().get("features", [])
+    scenes = [_scene(i) for i in items]
+    # Same acquisition may appear on several MGRS tiles: keep the least cloudy per date.
+    best: dict[str, dict] = {}
+    for sc in scenes:
+        cur = best.get(sc["date"])
+        if cur is None or (sc["cloud_cover"] or 100) < (cur["cloud_cover"] or 100):
+            best[sc["date"]] = sc
+    return sorted(best.values(), key=lambda x: x["date"], reverse=True)
+
+
+def get_scene(scene_id: str) -> dict[str, Any]:
+    s = get_settings()
+    try:
+        r = httpx.get(f"{s.stac_url}/collections/{s.stac_collection}/items/{scene_id}", timeout=30)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        raise UpstreamError(f"Scene {scene_id} unavailable: {e}") from e
+    return _scene(r.json())

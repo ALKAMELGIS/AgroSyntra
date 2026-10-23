@@ -1,0 +1,124 @@
+import uuid
+from datetime import date, datetime
+
+from geoalchemy2 import Geometry
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+
+
+class ZoneMap(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "zone_maps"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False)  # productivity, vegetation, manual
+    method: Mapped[str] = mapped_column(String(20), default="quantile", nullable=False)
+    n_zones: Mapped[int] = mapped_column(Integer, nullable=False)
+    scenes: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    image_key: Mapped[str | None] = mapped_column(String(300))
+    corners: Mapped[list | None] = mapped_column(JSONB)
+
+    zones: Mapped[list["Zone"]] = relationship(back_populates="zone_map", cascade="all, delete-orphan", order_by="Zone.zone_class")
+
+
+class Zone(IdMixin, TenantMixin, Base):
+    __tablename__ = "zones"
+
+    zone_map_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("zone_maps.id", ondelete="CASCADE"), index=True)
+    zone_class: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 = lowest
+    geom: Mapped[object] = mapped_column(Geometry("MULTIPOLYGON", srid=4326), nullable=False)
+    area_ha: Mapped[float] = mapped_column(Float, nullable=False)
+    mean_value: Mapped[float | None] = mapped_column(Float)
+
+    zone_map: Mapped[ZoneMap] = relationship(back_populates="zones")
+
+
+class Prescription(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "prescriptions"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    zone_map_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("zone_maps.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # planting, fertilizer, crop_protection, multiple
+    products: Mapped[list] = mapped_column(JSONB, nullable=False)
+    # products: [{name, unit, standard_rate, rates: {"1": r, "2": r, ...}}]
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    application_date: Mapped[date | None] = mapped_column(Date)
+
+
+class SamplingPlan(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "sampling_plans"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    zone_map_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("zone_maps.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    strategy: Mapped[str] = mapped_column(String(20), nullable=False)  # grid, zones
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="planned", nullable=False)
+
+    points: Mapped[list["SamplePoint"]] = relationship(back_populates="plan", cascade="all, delete-orphan", order_by="SamplePoint.number")
+
+
+class SamplePoint(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "sample_points"
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sampling_plans.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    zone_class: Mapped[int | None] = mapped_column(Integer)
+    geom: Mapped[object] = mapped_column(Geometry("POINT", srid=4326), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending, collected, analyzed
+    collected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    collected_geom: Mapped[object | None] = mapped_column(Geometry("POINT", srid=4326))
+    depth_cm: Mapped[int | None] = mapped_column(Integer)
+    results: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # {ph, om, n, p, k, moisture, ...}
+
+    plan: Mapped[SamplingPlan] = relationship(back_populates="points")
+
+
+class Trial(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "trials"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    objective: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="draft", nullable=False)
+    start_date: Mapped[date | None] = mapped_column(Date)
+
+    treatments: Mapped[list["TrialTreatment"]] = relationship(back_populates="trial", cascade="all, delete-orphan")
+    plots: Mapped[list["TrialPlot"]] = relationship(back_populates="trial", cascade="all, delete-orphan")
+
+
+class TrialTreatment(IdMixin, TenantMixin, Base):
+    __tablename__ = "trial_treatments"
+
+    trial_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("trials.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    is_control: Mapped[bool] = mapped_column(default=False, nullable=False)
+
+    trial: Mapped[Trial] = relationship(back_populates="treatments")
+
+
+class TrialPlot(IdMixin, TenantMixin, Base):
+    __tablename__ = "trial_plots"
+
+    trial_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("trials.id", ondelete="CASCADE"), index=True)
+    treatment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("trial_treatments.id", ondelete="CASCADE"))
+    label: Mapped[str] = mapped_column(String(60), nullable=False)
+    geom: Mapped[object] = mapped_column(Geometry("POLYGON", srid=4326), nullable=False)
+    area_ha: Mapped[float] = mapped_column(Float, nullable=False)
+
+    trial: Mapped[Trial] = relationship(back_populates="plots")
+
+
+class TrialObservation(IdMixin, TimestampMixin, TenantMixin, Base):
+    __tablename__ = "trial_observations"
+
+    plot_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("trial_plots.id", ondelete="CASCADE"), index=True)
+    observed_on: Mapped[date] = mapped_column(Date, nullable=False)
+    metric: Mapped[str] = mapped_column(String(60), nullable=False)  # yield_t_ha, ndvi, plant_count, ...
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)

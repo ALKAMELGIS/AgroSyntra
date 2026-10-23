@@ -1,0 +1,15 @@
+.admin { display: flex; min-height: 100vh; background: var(--bg); }
+.admin-nav { width: 248px; flex: none; background: var(--c-navy-950); color: #cfdaeb; padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; }
+.admin-link { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: #a9b8d0; font-weight: 600; font-size: 13.5px; text-decoration: none !important; }
+.admin-link:hover { background: rgba(255,255,255,.05); color: #fff; }
+.admin-link.active { background: rgba(22,179,100,.18); color: #fff; box-shadow: inset 3px 0 0 #BEF264; }
+.admin-main { flex: 1; min-width: 0; }
+.admin-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.json-edit { font-family: var(--font-mono); font-size: 12.5px; min-height: 160px; }
+@media (max-width: 860px) {
+  .admin { flex-direction: column; }
+  .admin-nav { width: 100%; height: auto; position: static; flex-direction: row; overflow-x: auto; }
+  .admin-nav > .row { display: none; }
+  .admin-link { white-space: nowrap; }
+}

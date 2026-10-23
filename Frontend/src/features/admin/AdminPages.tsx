@@ -1,0 +1,454 @@
+import { RefreshCw, Search } from "lucide-react";
+import { useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Stat, useToast } from "@/design-system/components";
+import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan } from "@/lib/api";
+import { date, dateShort, ha, money, titleCase } from "@/lib/format";
+import { errorMessage, useApi } from "@/lib/hooks";
+
+type Page<T> = { total: number; items: T[] };
+const COLORS = ["#16B364", "#3B82F6", "#A3E635", "#F5A524", "#A855F7", "#0B4F35"];
+
+function usePaged<T>(base: string, extra = "") {
+  const [page, setPage] = useState(1);
+  const q = useApi<Page<T>>(`${base}?page=${page}&size=25${extra}`);
+  const pager = q.data && q.data.total > 25 && (
+    <div className="pager">
+      <span className="subtle">{(page - 1) * 25 + 1}–{Math.min(page * 25, q.data.total)} of {q.data.total}</span>
+      <Button size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Prev</Button>
+      <Button size="sm" disabled={page * 25 >= q.data.total} onClick={() => setPage(page + 1)}>Next</Button>
+    </div>
+  );
+  return { ...q, pager, setPage };
+}
+
+function Header({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return <div className="row between wrap"><div><h1>{title}</h1>{sub && <p className="muted">{sub}</p>}</div><div className="admin-toolbar">{children}</div></div>;
+}
+
+// ------------------------------------------------------------------ overview
+type Overview = { users: number; users_30d: number; active_users_30d: number; organizations: number; suspended_organizations: number; fields: number; area_ha: number; mrr_cents: number; revenue_30d_cents: number; open_invoices: number; past_due_subscriptions: number; credits_consumed_30d: number; plan_mix: { plan: string; orgs: number }[] };
+
+export function OverviewPage() {
+  const o = useApi<Overview>("/admin/overview");
+  const u = useApi<UsageData>("/admin/analytics/usage?days=30");
+  if (o.loading) return <Spinner />;
+  const d = o.data!;
+  return (
+    <div className="page">
+      <Header title="Platform overview" sub="All tenants · all platforms" />
+      <div className="grid grid-4">
+        <Stat label="MRR" value={money(d.mrr_cents)} hint={`${money(d.revenue_30d_cents)} collected in 30 days`} />
+        <Stat label="Organizations" value={d.organizations} hint={`${d.suspended_organizations} suspended`} />
+        <Stat label="Users" value={d.users} hint={`+${d.users_30d} new · ${d.active_users_30d} active (30d)`} />
+        <Stat label="Monitored area" value={ha(d.area_ha, 0)} hint={`${d.fields} fields`} />
+        <Stat label="Credits consumed (30d)" value={d.credits_consumed_30d.toLocaleString()} />
+        <Stat label="Open invoices" value={d.open_invoices} />
+        <Stat label="Past-due subscriptions" value={d.past_due_subscriptions} />
+      </div>
+      <div className="grid grid-2">
+        <div className="card"><h3>Plan mix</h3>
+          <div style={{ height: 240 }}><ResponsiveContainer><PieChart><Pie data={d.plan_mix} dataKey="orgs" nameKey="plan" innerRadius={55} outerRadius={90}>{d.plan_mix.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer></div>
+          <div className="row wrap">{d.plan_mix.map((p, i) => <Badge key={p.plan}><span style={{ width: 8, height: 8, borderRadius: 2, background: COLORS[i % COLORS.length] }} />{titleCase(p.plan)} · {p.orgs}</Badge>)}</div>
+        </div>
+        <div className="card"><h3>Activity by platform (30d)</h3>
+          {u.data && <div style={{ height: 260 }}><ResponsiveContainer><BarChart data={u.data.by_platform}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="platform" /><YAxis /><Tooltip /><Bar dataKey="events" fill="#16B364" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ users
+type UserRow = { id: string; email: string; full_name: string; is_active: boolean; is_superadmin: boolean; last_login_at: string | null; created_at: string; organizations: number };
+
+export function UsersPage() {
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const list = usePaged<UserRow>("/admin/users", query ? `&q=${encodeURIComponent(query)}` : "");
+  const patch = async (u: UserRow, body: Partial<UserRow>) => {
+    try { await api(`/admin/users/${u.id}`, { method: "PATCH", body }); list.reload(); toast("User updated"); } catch (e) { toast(errorMessage(e), true); }
+  };
+  return (
+    <div className="page">
+      <Header title="Users" sub="Every account across all organizations">
+        <form className="row" onSubmit={(e) => { e.preventDefault(); setQuery(q); list.setPage(1); }}><Input placeholder="Search email or name" value={q} onChange={(e) => setQ(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
+      </Header>
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>User</th><th>Orgs</th><th>Status</th><th>Last login</th><th>Created</th><th></th></tr></thead>
+          <tbody>{list.data?.items.map((u) => (
+            <tr key={u.id}>
+              <td><b>{u.full_name || "—"}</b><div className="subtle">{u.email}</div></td>
+              <td>{u.organizations}</td>
+              <td className="row">{u.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="danger">Disabled</Badge>}{u.is_superadmin && <Badge tone="lime">Owner</Badge>}</td>
+              <td>{date(u.last_login_at)}</td><td>{date(u.created_at)}</td>
+              <td className="row">
+                <Button size="sm" onClick={() => patch(u, { is_active: !u.is_active })}>{u.is_active ? "Disable" : "Enable"}</Button>
+                <Button size="sm" variant="ghost" onClick={() => confirm(`${u.is_superadmin ? "Revoke" : "Grant"} platform-owner access for ${u.email}?`) && patch(u, { is_superadmin: !u.is_superadmin })}>{u.is_superadmin ? "Revoke owner" : "Make owner"}</Button>
+              </td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ organizations
+type OrgRow = { id: string; name: string; country: string | null; is_suspended: boolean; created_at: string; plan: string | null; subscription_status: string | null; members: number; fields: number; area_ha: number; credits: number };
+type OrgDetail = OrgRow & { members_list: { user_id: string; email: string; full_name: string; role: string }[]; invoices: Invoice[]; transactions: CreditTxn[] };
+
+export function OrgsPage() {
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const list = usePaged<OrgRow>("/admin/organizations", query ? `&q=${encodeURIComponent(query)}` : "");
+  const [sel, setSel] = useState<string | null>(null);
+  return (
+    <div className="page">
+      <Header title="Organizations" sub="Tenants, their plans, usage and members">
+        <form className="row" onSubmit={(e) => { e.preventDefault(); setQuery(q); list.setPage(1); }}><Input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
+      </Header>
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Organization</th><th>Plan</th><th>Members</th><th>Fields</th><th>Area</th><th>Credits</th><th>Created</th></tr></thead>
+          <tbody>{list.data?.items.map((o) => (
+            <tr key={o.id} style={{ cursor: "pointer" }} onClick={() => setSel(o.id)}>
+              <td><b>{o.name}</b> {o.is_suspended && <Badge tone="danger">Suspended</Badge>}<div className="subtle">{o.country ?? ""}</div></td>
+              <td><Badge tone="navy">{o.plan}</Badge> {o.subscription_status !== "active" && <Badge tone="warn">{o.subscription_status}</Badge>}</td>
+              <td>{o.members}</td><td>{o.fields}</td><td>{ha(o.area_ha, 0)}</td><td className="num">{o.credits.toLocaleString()}</td><td>{date(o.created_at)}</td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+      {sel && <OrgModal id={sel} onClose={() => { setSel(null); list.reload(); }} />}
+    </div>
+  );
+}
+
+function OrgModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const toast = useToast();
+  const d = useApi<OrgDetail>(`/admin/organizations/${id}`);
+  const plans = useApi<Plan[]>("/admin/plans");
+  const [credits, setCredits] = useState({ amount: "", note: "" });
+  const [plan, setPlan] = useState({ plan_code: "", interval: "month", grant_credits: true });
+  const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); d.reload(); } catch (e) { toast(errorMessage(e), true); } };
+  if (!d.data) return <Modal wide title="Organization" onClose={onClose}><Spinner /></Modal>;
+  const o = d.data;
+  return (
+    <Modal wide title={o.name} onClose={onClose}>
+      <div className="grid grid-4">
+        <Stat label="Plan" value={titleCase(o.plan ?? "—")} hint={o.subscription_status ?? ""} />
+        <Stat label="Credits" value={o.credits.toLocaleString()} />
+        <Stat label="Fields" value={o.fields} hint={ha(o.area_ha, 0)} />
+        <Stat label="Members" value={o.members} />
+      </div>
+      <div className="row wrap">
+        <Button variant={o.is_suspended ? "primary" : "danger"} onClick={() => confirm(`${o.is_suspended ? "Reactivate" : "Suspend"} ${o.name}?`) && run(() => api(`/admin/organizations/${id}`, { method: "PATCH", body: { is_suspended: !o.is_suspended } }), o.is_suspended ? "Reactivated" : "Suspended")}>{o.is_suspended ? "Reactivate" : "Suspend organization"}</Button>
+      </div>
+      <div className="grid grid-2">
+        <div className="card-flat col gap-3">
+          <h3>Adjust credits</h3>
+          <div className="row"><Input type="number" placeholder="+/- amount" value={credits.amount} onChange={(e) => setCredits({ ...credits, amount: e.target.value })} /><Input placeholder="Reason (required)" value={credits.note} onChange={(e) => setCredits({ ...credits, note: e.target.value })} /></div>
+          <Button disabled={!credits.amount || credits.note.length < 3} onClick={() => run(() => api(`/admin/organizations/${id}/credits`, { body: { amount: Number(credits.amount), note: credits.note } }), "Credits adjusted").then(() => setCredits({ amount: "", note: "" }))}>Apply</Button>
+        </div>
+        <div className="card-flat col gap-3">
+          <h3>Override plan</h3>
+          <div className="row">
+            <Select value={plan.plan_code} onChange={(e) => setPlan({ ...plan, plan_code: e.target.value })} options={[{ value: "", label: "Plan…" }, ...(plans.data ?? []).map((p) => ({ value: p.code, label: p.name }))]} />
+            <Select value={plan.interval} onChange={(e) => setPlan({ ...plan, interval: e.target.value })} options={[{ value: "month", label: "Monthly" }, { value: "year", label: "Yearly" }]} />
+          </div>
+          <label className="row subtle"><input type="checkbox" checked={plan.grant_credits} onChange={(e) => setPlan({ ...plan, grant_credits: e.target.checked })} /> Grant plan credits</label>
+          <Button disabled={!plan.plan_code} onClick={() => run(() => api(`/admin/organizations/${id}/subscription`, { body: plan }), "Subscription updated")}>Apply without payment</Button>
+        </div>
+      </div>
+      <h3>Members</h3>
+      <div className="table-wrap"><table className="table"><tbody>{o.members_list.map((m) => (
+        <tr key={m.user_id}><td>{m.full_name || m.email}<div className="subtle">{m.email}</div></td>
+          <td><Select style={{ width: 160 }} value={m.role} onChange={(e) => run(() => api(`/admin/organizations/${id}/members/${m.user_id}`, { method: "PATCH", body: { role: e.target.value } }), "Role updated")} options={["owner", "admin", "agronomist", "operator", "viewer"].map((r) => ({ value: r, label: titleCase(r) }))} /></td></tr>))}</tbody></table></div>
+      <h3>Recent credit transactions</h3>
+      <div className="table-wrap" style={{ maxHeight: 240, overflowY: "auto" }}><table className="table"><tbody>{o.transactions.map((t) => (
+        <tr key={t.id}><td className="subtle">{date(t.created_at)}</td><td><Badge>{t.kind}</Badge></td><td>{t.action ? titleCase(t.action) : t.note}</td><td className="num">{t.amount > 0 ? "+" : ""}{t.amount}</td>
+          <td>{t.kind === "charge" && <Button size="sm" variant="ghost" onClick={() => run(() => api(`/admin/credit-transactions/${t.id}/refund`, { method: "POST" }), "Credits refunded")}>Refund</Button>}</td></tr>))}</tbody></table></div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ plans & packs
+export function PlansPage() {
+  const toast = useToast();
+  const plans = useApi<Plan[]>("/admin/plans");
+  const packs = useApi<CreditPack[]>("/admin/credit-packs");
+  const costs = useApi<{ settings: Record<string, any> }>("/admin/settings");
+  const [edit, setEdit] = useState<Plan | null>(null);
+  const [packEdit, setPackEdit] = useState<Partial<CreditPack> | null>(null);
+  const [costDraft, setCostDraft] = useState<Record<string, number> | null>(null);
+  const curCosts = costDraft ?? costs.data?.settings.credit_costs ?? {};
+  return (
+    <div className="page">
+      <Header title="Plans & pricing" sub="Changes apply to new purchases and the next renewal" />
+      {plans.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Plan</th><th>Monthly</th><th>Yearly</th><th>Credits/mo</th><th>Limits</th><th>Status</th><th></th></tr></thead>
+          <tbody>{plans.data?.map((p) => (
+            <tr key={p.id}><td><b>{p.name}</b><div className="subtle mono">{p.code}</div></td><td className="num">{money(p.price_monthly_cents, p.currency)}</td><td className="num">{money(p.price_yearly_cents, p.currency)}</td>
+              <td className="num">{p.monthly_credits.toLocaleString()}</td><td className="subtle">{p.limits.max_fields ?? "∞"} fields · {p.limits.max_area_ha ?? "∞"} ha · {p.limits.max_members ?? "∞"} members</td>
+              <td>{p.is_active ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>} {!p.is_public && <Badge>Hidden</Badge>}</td>
+              <td><Button size="sm" onClick={() => setEdit(p)}>Edit</Button></td></tr>))}</tbody>
+        </table></div>
+      )}
+      <div className="grid grid-2">
+        <div className="card col gap-3">
+          <div className="row between"><h3>Credit packs</h3><Button size="sm" onClick={() => setPackEdit({ name: "", credits: 100, price_cents: 1000, currency: "USD", is_active: true })}>New pack</Button></div>
+          {packs.data?.map((k) => <div key={k.id} className="row between"><span><b>{k.name}</b> · {k.credits} credits · {money(k.price_cents, k.currency)} {!k.is_active && <Badge>Inactive</Badge>}</span><Button size="sm" variant="ghost" onClick={() => setPackEdit(k)}>Edit</Button></div>)}
+        </div>
+        <div className="card col gap-3">
+          <h3>Credit cost per action</h3>
+          {Object.entries(curCosts).map(([k, v]) => (
+            <div key={k} className="row between"><span>{titleCase(k)}</span><Input type="number" min={0} style={{ width: 90 }} value={v as number} onChange={(e) => setCostDraft({ ...curCosts, [k]: Number(e.target.value) })} /></div>
+          ))}
+          <Button variant="primary" disabled={!costDraft} onClick={async () => { try { await api("/admin/settings/credit_costs", { method: "PUT", body: { value: costDraft } }); toast("Credit costs saved"); setCostDraft(null); costs.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Save costs</Button>
+        </div>
+      </div>
+      {edit && <PlanModal plan={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); plans.reload(); }} />}
+      {packEdit && <PackModal pack={packEdit} onClose={() => setPackEdit(null)} onSaved={() => { setPackEdit(null); packs.reload(); }} />}
+    </div>
+  );
+}
+
+function PlanModal({ plan, onClose, onSaved }: { plan: Plan; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ ...plan, limits: JSON.stringify(plan.limits), features: plan.features.join(", ") });
+  const save = async () => {
+    try {
+      const body = { name: f.name, description: f.description, currency: f.currency, price_monthly_cents: Number(f.price_monthly_cents), price_yearly_cents: Number(f.price_yearly_cents),
+        monthly_credits: Number(f.monthly_credits), limits: JSON.parse(f.limits), features: f.features.split(",").map((s) => s.trim()).filter(Boolean), is_active: f.is_active, is_public: f.is_public, sort_order: Number(f.sort_order) };
+      await api(`/admin/plans/${plan.id}`, { method: "PATCH", body });
+      toast("Plan saved"); onSaved();
+    } catch (e) { toast(errorMessage(e), true); }
+  };
+  const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Modal wide title={`Edit ${plan.name}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
+      <div className="grid grid-3">
+        <Field label="Name"><Input value={f.name} onChange={s("name")} /></Field>
+        <Field label="Monthly price (cents)"><Input type="number" value={f.price_monthly_cents} onChange={s("price_monthly_cents")} /></Field>
+        <Field label="Yearly price (cents)"><Input type="number" value={f.price_yearly_cents} onChange={s("price_yearly_cents")} /></Field>
+        <Field label="Currency"><Input value={f.currency} maxLength={3} onChange={s("currency")} /></Field>
+        <Field label="Monthly credits"><Input type="number" value={f.monthly_credits} onChange={s("monthly_credits")} /></Field>
+        <Field label="Sort order"><Input type="number" value={f.sort_order} onChange={s("sort_order")} /></Field>
+      </div>
+      <Field label="Description"><Input value={f.description} onChange={s("description")} /></Field>
+      <Field label="Limits (JSON; null = unlimited)"><textarea className="textarea json-edit" value={f.limits} onChange={s("limits")} /></Field>
+      <Field label="Features (comma-separated)"><textarea className="textarea" value={f.features} onChange={s("features")} /></Field>
+      <div className="row"><label className="row"><input type="checkbox" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} /> Active</label><label className="row"><input type="checkbox" checked={f.is_public} onChange={(e) => setF({ ...f, is_public: e.target.checked })} /> Public</label></div>
+    </Modal>
+  );
+}
+
+function PackModal({ pack, onClose, onSaved }: { pack: Partial<CreditPack>; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState(pack);
+  const save = async () => {
+    try {
+      const body = { name: f.name, credits: Number(f.credits), price_cents: Number(f.price_cents), currency: f.currency, is_active: f.is_active };
+      await api(pack.id ? `/admin/credit-packs/${pack.id}` : "/admin/credit-packs", { method: pack.id ? "PUT" : "POST", body });
+      onSaved();
+    } catch (e) { toast(errorMessage(e), true); }
+  };
+  return (
+    <Modal title={pack.id ? "Edit credit pack" : "New credit pack"} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
+      <Field label="Name"><Input value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <div className="grid grid-3">
+        <Field label="Credits"><Input type="number" value={f.credits} onChange={(e) => setF({ ...f, credits: Number(e.target.value) })} /></Field>
+        <Field label="Price (cents)"><Input type="number" value={f.price_cents} onChange={(e) => setF({ ...f, price_cents: Number(e.target.value) })} /></Field>
+        <Field label="Currency"><Input value={f.currency} maxLength={3} onChange={(e) => setF({ ...f, currency: e.target.value })} /></Field>
+      </div>
+      <label className="row"><input type="checkbox" checked={!!f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} /> Active</label>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ subscriptions
+type SubRow = { id: string; org_id: string; org_name: string; plan: string; status: string; interval: string; current_period_end: string; auto_renew: boolean; cancel_at_period_end: boolean; payment_method: string };
+
+export function SubscriptionsPage() {
+  const toast = useToast();
+  const [status, setStatus] = useState("");
+  const list = usePaged<SubRow>("/admin/subscriptions", status ? `&status=${status}` : "");
+  const renew = async () => {
+    try { const s = await api<Record<string, number>>("/admin/billing/run-renewals", { method: "POST" }); toast(`Renewals: ${Object.entries(s).map(([k, v]) => `${k} ${v}`).join(", ")}`); list.reload(); }
+    catch (e) { toast(errorMessage(e), true); }
+  };
+  return (
+    <div className="page">
+      <Header title="Subscriptions" sub="Renewals run hourly via `python -m app.cli renew`; you can also trigger them here.">
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "", label: "All statuses" }, ...["active", "past_due", "cancelled"].map((s) => ({ value: s, label: titleCase(s) }))]} />
+        <Button icon={<RefreshCw size={15} />} onClick={renew}>Run renewals now</Button>
+      </Header>
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Organization</th><th>Plan</th><th>Status</th><th>Interval</th><th>Period end</th><th>Renewal</th><th>Payment</th></tr></thead>
+          <tbody>{list.data?.items.map((s) => (
+            <tr key={s.id}><td><b>{s.org_name}</b></td><td><Badge tone="navy">{s.plan}</Badge></td><td><Badge tone={s.status === "active" ? "green" : "warn"}>{s.status}</Badge></td><td>{s.interval}</td><td>{date(s.current_period_end)}</td>
+              <td>{s.cancel_at_period_end ? <Badge tone="danger">Cancels</Badge> : s.auto_renew ? "Auto" : "Off"}</td><td>{s.payment_method}</td></tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ invoices
+export function InvoicesPage() {
+  const toast = useToast();
+  const [status, setStatus] = useState("");
+  const list = usePaged<Invoice>("/admin/invoices", status ? `&status=${status}` : "");
+  const [paying, setPaying] = useState<Invoice | null>(null);
+  const [ref, setRef] = useState("");
+  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); list.reload(); } catch (e) { toast(errorMessage(e), true); } };
+  return (
+    <div className="page">
+      <Header title="Invoices" sub="Mark bank transfers as paid to activate plans or credit packs">
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "", label: "All" }, ...["open", "paid", "void", "refunded", "partially_refunded"].map((s) => ({ value: s, label: titleCase(s) }))]} />
+      </Header>
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Number</th><th>Organization</th><th>Kind</th><th>Total</th><th>Status</th><th>Issued</th><th></th></tr></thead>
+          <tbody>{list.data?.items.map((i) => (
+            <tr key={i.id}><td className="mono">{i.number}</td><td>{i.org_name}</td><td>{titleCase(i.kind)}</td><td className="num">{money(i.total_cents, i.currency)}</td>
+              <td><Badge tone={i.status === "paid" ? "green" : i.status === "open" ? "warn" : undefined}>{i.status}</Badge></td><td>{date(i.created_at)}</td>
+              <td className="row">{i.status === "open" && <><Button size="sm" variant="primary" onClick={() => setPaying(i)}>Mark paid</Button><Button size="sm" variant="ghost" onClick={() => confirm(`Void ${i.number}?`) && act(() => api(`/admin/invoices/${i.id}/void`, { method: "POST" }), "Invoice voided")}>Void</Button></>}</td></tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+      {paying && (
+        <Modal title={`Mark ${paying.number} as paid`} onClose={() => setPaying(null)} footer={<><Button onClick={() => setPaying(null)}>Cancel</Button><Button variant="primary" onClick={() => act(() => api(`/admin/invoices/${paying.id}/mark-paid`, { body: { reference: ref } }), "Invoice paid & applied").then(() => { setPaying(null); setRef(""); })}>Confirm payment received</Button></>}>
+          <p>{money(paying.total_cents, paying.currency)} from {paying.org_name}. This activates the plan or adds the credits immediately.</p>
+          <Field label="Bank reference"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ payments
+type PaymentRow = { id: string; org_name: string; invoice_number: string; provider: string; provider_ref: string | null; status: string; amount_cents: number; refunded_cents: number; currency: string; failure_reason: string | null; created_at: string; invoice_id: string };
+
+export function PaymentsPage() {
+  const toast = useToast();
+  const list = usePaged<PaymentRow>("/admin/payments");
+  const [refund, setRefund] = useState<PaymentRow | null>(null);
+  const [f, setF] = useState({ amount: "", reason: "" });
+  const go = async () => {
+    try {
+      const r = await api<{ credits_reversed: number }>(`/admin/payments/${refund!.id}/refund`, { body: { amount_cents: f.amount ? Math.round(Number(f.amount) * 100) : null, reason: f.reason } });
+      toast(`Refund issued${r.credits_reversed ? ` · ${r.credits_reversed} credits reversed` : ""}`); setRefund(null); setF({ amount: "", reason: "" }); list.reload();
+    } catch (e) { toast(errorMessage(e), true); }
+  };
+  return (
+    <div className="page">
+      <Header title="Payments & refunds" />
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Date</th><th>Organization</th><th>Invoice</th><th>Provider</th><th>Amount</th><th>Refunded</th><th>Status</th><th></th></tr></thead>
+          <tbody>{list.data?.items.map((p) => (
+            <tr key={p.id}><td>{date(p.created_at)}</td><td>{p.org_name}</td><td className="mono">{p.invoice_number}</td><td>{p.provider}<div className="subtle mono">{p.provider_ref ?? ""}</div></td>
+              <td className="num">{money(p.amount_cents, p.currency)}</td><td className="num">{p.refunded_cents ? money(p.refunded_cents, p.currency) : "—"}</td>
+              <td><Badge tone={p.status === "succeeded" ? "green" : p.status === "failed" ? "danger" : "warn"}>{p.status}</Badge>{p.failure_reason && <div className="subtle">{p.failure_reason}</div>}</td>
+              <td>{(p.status === "succeeded" || p.status === "partially_refunded") && <Button size="sm" onClick={() => setRefund(p)}>Refund</Button>}</td></tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+      {refund && (
+        <Modal title={`Refund ${refund.invoice_number}`} onClose={() => setRefund(null)} footer={<><Button onClick={() => setRefund(null)}>Cancel</Button><Button variant="danger" disabled={f.reason.length < 3} onClick={go}>Issue refund</Button></>}>
+          <Alert tone="warning">{refund.provider === "stripe" ? "The refund is sent to the customer’s card through Stripe." : "Manual payment: return the money by bank transfer; this records the refund."} Purchased credits are reversed proportionally (up to the current balance).</Alert>
+          <Field label={`Amount (${refund.currency}) — blank for the full remaining ${money(refund.amount_cents - refund.refunded_cents, refund.currency)}`}><Input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+          <Field label="Reason"><Input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ usage
+type UsageData = { by_day: { date: string; events: number; credits: number }[]; by_action: { action: string; events: number; credits: number }[]; by_platform: { platform: string; events: number }[]; sessions_by_platform: { platform: string; sessions: number }[]; top_orgs: { org_id: string; name: string; credits: number }[] };
+
+export function UsagePage() {
+  const [days, setDays] = useState(30);
+  const u = useApi<UsageData>(`/admin/analytics/usage?days=${days}`);
+  return (
+    <div className="page">
+      <Header title="Usage analytics" sub="Metered actions and sessions across Web, Android and iOS">
+        <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value))} options={[7, 30, 90, 365].map((d) => ({ value: String(d), label: `Last ${d} days` }))} />
+      </Header>
+      {u.loading ? <Spinner /> : u.data && (
+        <>
+          <div className="card"><h3>Credits consumed per day</h3>
+            <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={u.data.by_day}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="date" tickFormatter={dateShort} /><YAxis /><Tooltip labelFormatter={(l) => dateShort(String(l))} /><Line dataKey="credits" stroke="#16B364" strokeWidth={2.5} dot={false} /><Line dataKey="events" stroke="#3B82F6" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div>
+          </div>
+          <div className="grid grid-3">
+            <div className="card"><h3>By action</h3>{u.data.by_action.map((a) => <div key={a.action} className="row between"><span>{titleCase(a.action)}</span><span className="num">{a.events} · {a.credits} cr</span></div>)}</div>
+            <div className="card"><h3>Sign-ins by platform</h3>{u.data.sessions_by_platform.map((a) => <div key={a.platform} className="row between"><span>{titleCase(a.platform)}</span><span className="num">{a.sessions}</span></div>)}</div>
+            <div className="card"><h3>Top organizations</h3>{u.data.top_orgs.map((a) => <div key={a.org_id} className="row between"><span className="truncate">{a.name}</span><span className="num">{a.credits} cr</span></div>)}</div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ settings
+export function PlatformSettingsPage() {
+  const toast = useToast();
+  const s = useApi<{ settings: Record<string, any>; roles: Record<string, string[]> }>("/admin/settings");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  if (s.loading) return <Spinner />;
+  const save = async (key: string) => {
+    try { await api(`/admin/settings/${key}`, { method: "PUT", body: { value: JSON.parse(drafts[key]) } }); toast(`${key} saved`); setDrafts((d) => { const { [key]: _, ...rest } = d; return rest; }); s.reload(); }
+    catch (e) { toast(e instanceof SyntaxError ? "Invalid JSON" : errorMessage(e), true); }
+  };
+  return (
+    <div className="page">
+      <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
+      <div className="grid grid-2">
+        {Object.entries(s.data!.settings).map(([k, v]) => (
+          <div key={k} className="card col gap-3">
+            <div className="row between"><h3 className="mono">{k}</h3>{drafts[k] !== undefined && <Button size="sm" variant="primary" onClick={() => save(k)}>Save</Button>}</div>
+            <textarea className="textarea json-edit" value={drafts[k] ?? JSON.stringify(v, null, 2)} onChange={(e) => setDrafts({ ...drafts, [k]: e.target.value })} />
+          </div>
+        ))}
+      </div>
+      <div className="card"><h3>Role permissions (read-only, defined in code)</h3>
+        <div className="table-wrap" style={{ marginTop: 12 }}><table className="table"><tbody>{Object.entries(s.data!.roles).map(([r, perms]) => <tr key={r}><td><Badge tone="navy">{r}</Badge></td><td className="subtle mono">{perms.join("  ")}</td></tr>)}</tbody></table></div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ audit
+type AuditRow = { id: string; action: string; actor: string | null; org_id: string | null; target_type: string | null; target_id: string | null; data: any; ip: string | null; created_at: string };
+
+export function AuditPage() {
+  const [action, setAction] = useState("");
+  const [q, setQ] = useState("");
+  const list = usePaged<AuditRow>("/admin/audit", q ? `&action=${encodeURIComponent(q)}` : "");
+  return (
+    <div className="page">
+      <Header title="Audit log">
+        <form className="row" onSubmit={(e) => { e.preventDefault(); setQ(action); list.setPage(1); }}><Input placeholder="Action prefix, e.g. admin." value={action} onChange={(e) => setAction(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
+        <Button onClick={() => download("/admin/audit?size=200", "audit.json")}>Export page</Button>
+      </Header>
+      {list.loading ? <Spinner /> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Data</th><th>IP</th></tr></thead>
+          <tbody>{list.data?.items.map((a) => (
+            <tr key={a.id}><td className="subtle">{new Date(a.created_at).toLocaleString()}</td><td className="mono">{a.action}</td><td>{a.actor ?? "system"}</td><td className="subtle">{a.target_type ? `${a.target_type}:${a.target_id?.slice(0, 8)}` : "—"}</td>
+              <td className="mono subtle" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{JSON.stringify(a.data)}</td><td className="subtle">{a.ip ?? ""}</td></tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+    </div>
+  );
+}

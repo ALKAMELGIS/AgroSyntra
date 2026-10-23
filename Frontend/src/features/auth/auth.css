@@ -1,0 +1,18 @@
+.auth { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100vh; }
+.auth-hero { position: relative; overflow: hidden; padding: 40px 56px; color: #e8eef8; display: flex; flex-direction: column; justify-content: space-between;
+  background: radial-gradient(1200px 600px at 10% 110%, rgba(22,179,100,.35), transparent 60%), radial-gradient(800px 500px at 100% 0%, rgba(190,242,100,.14), transparent 60%), linear-gradient(160deg, #0A1628, #10213B 60%, #0A1628); }
+.auth-hero-copy { max-width: 520px; position: relative; z-index: 1; }
+.auth-hero h1 { font-size: 44px; line-height: 1.08; font-weight: 800; letter-spacing: -0.035em; color: #fff; }
+.auth-hero h1 span { background: linear-gradient(90deg, #3BCB7F, #BEF264); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth-hero p { margin-top: 18px; color: #a9b8d0; font-size: 16px; }
+.auth-hero ul { list-style: none; padding: 0; margin: 28px 0 0; display: flex; flex-direction: column; gap: 12px; }
+.auth-hero li { display: flex; gap: 10px; align-items: center; color: #dfe8f7; }
+.auth-hero li svg { color: #BEF264; }
+.auth-orbit { position: absolute; right: -160px; top: 50%; width: 520px; height: 520px; transform: translateY(-50%); }
+.auth-orbit span { position: absolute; inset: 0; border: 1px solid rgba(190,242,100,.18); border-radius: 50%; animation: spin 40s linear infinite; }
+.auth-orbit span:nth-child(2) { inset: 60px; border-color: rgba(59,203,127,.22); animation-duration: 28s; animation-direction: reverse; }
+.auth-orbit span:nth-child(3) { inset: 130px; border-color: rgba(255,255,255,.08); animation-duration: 18s; }
+.auth-orbit span::after { content: ""; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; border-radius: 50%; background: #BEF264; box-shadow: 0 0 16px #BEF264; }
+.auth-panel { display: grid; place-items: center; padding: 32px 16px; background: var(--bg); }
+.auth-card { width: min(400px, 100%); }
+@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { padding: 28px 20px; min-height: 0; } .auth-hero h1 { font-size: 30px; } .auth-hero ul, .auth-orbit { display: none; } }

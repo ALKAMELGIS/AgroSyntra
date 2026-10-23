@@ -1,0 +1,44 @@
+# --- secrets: never commit. Templates (.env.example) are the only env files tracked.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+key.properties
+secrets/
+credentials*.json
+service-account*.json
+GoogleService-Info.plist
+google-services.json
+
+# --- dependencies & build output
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+*.pyc
+**/.pytest_cache/
+**/.ruff_cache/
+*.tsbuildinfo
+Mobile/build/
+Mobile/.dart_tool/
+Mobile/.flutter-plugins*
+
+# --- runtime data
+Backend/storage/
+Backend/tests/.storage/
+*.dump
+*.sqlite
+*.sqlite3
+
+# --- local tooling
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

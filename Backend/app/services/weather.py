@@ -1,0 +1,195 @@
+"""Weather for fields.
+
+Forecast / current conditions: OpenWeatherMap (current weather + 5-day/3-hour forecast, available on every OWM key)
+or Open-Meteo. Both are normalized to one shape so web and mobile clients don't care which provider is active.
+Season history (rain, GDD): Open-Meteo archive — OWM history requires a separate paid subscription.
+Responses are cached in PostgreSQL.
+"""
+import math
+from collections import OrderedDict
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import BadRequest, UpstreamError
+from app.models import WeatherCache
+
+FORECAST_TTL = timedelta(minutes=30)
+
+
+def _cached(db: Session, key: str, ttl: timedelta, fetch) -> dict:
+    now = datetime.now(UTC)
+    row = db.scalars(select(WeatherCache).where(WeatherCache.key == key)).first()
+    if row and row.expires_at > now:
+        row.hits += 1
+        db.commit()
+        return row.payload
+    payload = fetch()
+    if row:
+        row.payload, row.expires_at = payload, now + ttl
+    else:
+        db.add(WeatherCache(key=key, payload=payload, expires_at=now + ttl))
+    db.commit()
+    return payload
+
+
+def _get(url: str, params: dict, provider: str) -> dict:
+    try:
+        r = httpx.get(url, params=params, timeout=20)
+    except httpx.HTTPError as e:
+        raise UpstreamError(f"{provider} unavailable: {e}") from e
+    if r.status_code == 401:
+        raise UpstreamError(f"{provider} rejected the API key (401). Check OPENWEATHER_API_KEY.")
+    if r.status_code == 429:
+        raise UpstreamError(f"{provider} rate limit reached; try again later")
+    if r.status_code >= 400:
+        raise UpstreamError(f"{provider} error {r.status_code}: {r.text[:200]}")
+    return r.json()
+
+
+# ------------------------------------------------------------------ agronomic helpers
+
+def extraterrestrial_radiation(lat: float, day: date) -> float:
+    """Ra in MJ m-2 day-1 (FAO-56 eq. 21)."""
+    j = day.timetuple().tm_yday
+    phi = math.radians(lat)
+    dr = 1 + 0.033 * math.cos(2 * math.pi * j / 365)
+    delta = 0.409 * math.sin(2 * math.pi * j / 365 - 1.39)
+    ws = math.acos(max(-1.0, min(1.0, -math.tan(phi) * math.tan(delta))))
+    return 24 * 60 / math.pi * 0.0820 * dr * (ws * math.sin(phi) * math.sin(delta) + math.cos(phi) * math.cos(delta) * math.sin(ws))
+
+
+def et0_hargreaves(tmin: float, tmax: float, lat: float, day: date) -> float:
+    """Reference evapotranspiration, mm/day (Hargreaves–Samani, FAO-56 eq. 52)."""
+    ra_mm = 0.408 * extraterrestrial_radiation(lat, day)
+    return round(max(0.0, 0.0023 * ra_mm * ((tmax + tmin) / 2 + 17.8) * math.sqrt(max(tmax - tmin, 0.0))), 2)
+
+
+# ------------------------------------------------------------------ OpenWeatherMap
+
+def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
+    """Map OWM /weather + /forecast (units=metric) to the AgroSyntra weather shape."""
+    tz = timedelta(seconds=int(forecast.get("city", {}).get("timezone") or current.get("timezone") or 0))
+    hourly = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "relative_humidity_2m": []}
+    days: OrderedDict[str, dict] = OrderedDict()
+    for s in forecast.get("list", []):
+        local = datetime.fromtimestamp(s["dt"], UTC) + tz
+        rain = float((s.get("rain") or {}).get("3h", 0)) + float((s.get("snow") or {}).get("3h", 0))
+        wind = round(float(s["wind"]["speed"]) * 3.6, 1)
+        pop = round(float(s.get("pop", 0)) * 100)
+        hourly["time"].append(local.strftime("%Y-%m-%dT%H:%M"))
+        hourly["temperature_2m"].append(s["main"]["temp"])
+        hourly["precipitation_probability"].append(pop)
+        hourly["precipitation"].append(round(rain, 2))
+        hourly["wind_speed_10m"].append(wind)
+        hourly["relative_humidity_2m"].append(s["main"].get("humidity"))
+        d = days.setdefault(local.date().isoformat(), {"tmax": -99.0, "tmin": 99.0, "rain": 0.0, "pop": 0, "wind": 0.0, "slots": 0})
+        d["tmax"] = max(d["tmax"], s["main"].get("temp_max", s["main"]["temp"]))
+        d["tmin"] = min(d["tmin"], s["main"].get("temp_min", s["main"]["temp"]))
+        d["rain"] += rain
+        d["pop"] = max(d["pop"], pop)
+        d["wind"] = max(d["wind"], wind)
+        d["slots"] += 1
+    daily = {"time": [], "temperature_2m_max": [], "temperature_2m_min": [], "precipitation_sum": [], "precipitation_probability_max": [],
+             "wind_speed_10m_max": [], "et0_fao_evapotranspiration": [], "hours_covered": []}
+    for day, d in days.items():
+        daily["time"].append(day)
+        daily["temperature_2m_max"].append(round(d["tmax"], 1))
+        daily["temperature_2m_min"].append(round(d["tmin"], 1))
+        daily["precipitation_sum"].append(round(d["rain"], 1))
+        daily["precipitation_probability_max"].append(d["pop"])
+        daily["wind_speed_10m_max"].append(round(d["wind"], 1))
+        daily["et0_fao_evapotranspiration"].append(et0_hargreaves(d["tmin"], d["tmax"], lat, date.fromisoformat(day)))
+        daily["hours_covered"].append(d["slots"] * 3)
+    cur = None
+    if current:
+        cur = {
+            "time": (datetime.fromtimestamp(current["dt"], UTC) + tz).strftime("%Y-%m-%dT%H:%M"),
+            "temperature_2m": current["main"]["temp"],
+            "relative_humidity_2m": current["main"]["humidity"],
+            "precipitation": float((current.get("rain") or {}).get("1h", 0)),
+            "wind_speed_10m": round(float(current["wind"]["speed"]) * 3.6, 1),
+            "wind_direction_10m": current["wind"].get("deg"),
+            "weather_code": current["weather"][0]["id"] if current.get("weather") else None,
+            "description": current["weather"][0]["description"] if current.get("weather") else "",
+        }
+    return {"provider": "openweathermap", "step_hours": 3, "current": cur,
+            "current_units": {"temperature_2m": "°C", "relative_humidity_2m": "%", "precipitation": "mm", "wind_speed_10m": "km/h"},
+            "hourly": hourly, "daily": daily,
+            "daily_units": {"temperature_2m_max": "°C", "precipitation_sum": "mm", "wind_speed_10m_max": "km/h", "et0_fao_evapotranspiration": "mm"}}
+
+
+def _openweathermap(lat: float, lon: float) -> dict:
+    s = get_settings()
+    params = {"lat": lat, "lon": lon, "appid": s.openweather_api_key, "units": "metric"}
+    current = _get(f"{s.openweather_url}/weather", params, "OpenWeatherMap")
+    forecast = _get(f"{s.openweather_url}/forecast", params, "OpenWeatherMap")
+    return normalize_openweathermap(current, forecast, lat)
+
+
+# ------------------------------------------------------------------ Open-Meteo
+
+def _open_meteo(lat: float, lon: float) -> dict:
+    s = get_settings()
+    data = _get(f"{s.open_meteo_url}/forecast", {
+        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
+        "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code",
+        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration",
+    }, "Open-Meteo")
+    return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in ("current", "current_units", "hourly", "daily", "daily_units")}}
+
+
+def forecast(db: Session, lat: float, lon: float) -> dict:
+    s = get_settings()
+    provider = s.active_weather_provider
+    if provider == "openweathermap" and not s.openweather_api_key:
+        raise BadRequest("Weather is not configured: set OPENWEATHER_API_KEY")
+    lat, lon = round(lat, 3), round(lon, 3)
+    fetch = (lambda: _openweathermap(lat, lon)) if provider == "openweathermap" else (lambda: _open_meteo(lat, lon))
+    return _cached(db, f"fc:{provider}:{lat}:{lon}", FORECAST_TTL, fetch)
+
+
+def spray_windows(fc: dict, horizon_hours: int = 72) -> list[dict]:
+    """Periods suitable for spraying: wind < 15 km/h, no rain, rain probability < 30%, 8–28 °C."""
+    h = fc.get("hourly") or {}
+    step = int(fc.get("step_hours") or 1)
+    out = []
+    for i, t in enumerate(h.get("time", [])[: max(1, horizon_hours // step)]):
+        ok = ((h["wind_speed_10m"][i] or 99) < 15 and (h["precipitation"][i] or 0) == 0
+              and (h["precipitation_probability"][i] or 0) < 30 and 8 <= (h["temperature_2m"][i] or -99) <= 28)
+        out.append({"time": t, "suitable": bool(ok), "hours": step})
+    return out
+
+
+# ------------------------------------------------------------------ season history (Open-Meteo archive)
+
+def season_summary(db: Session, lat: float, lon: float, start: date, base_temp: float = 10.0) -> dict:
+    """Accumulated precipitation and growing degree days from `start` to yesterday."""
+    lat, lon = round(lat, 3), round(lon, 3)
+    end = date.today() - timedelta(days=1)
+    if start > end:
+        return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "precipitation_mm": 0, "gdd": 0, "days": [], "provider": "open-meteo-archive"}
+    s = get_settings()
+
+    def fetch():
+        return _get(f"{s.open_meteo_archive_url}/archive", {
+            "latitude": lat, "longitude": lon, "timezone": "auto", "start_date": start.isoformat(), "end_date": end.isoformat(),
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+        }, "Open-Meteo archive")
+
+    data = _cached(db, f"arch:{lat}:{lon}:{start}:{end}", timedelta(hours=12), fetch)
+    d = data.get("daily", {})
+    days, gdd, rain = [], 0.0, 0.0
+    for i, day in enumerate(d.get("time", [])):
+        tmax, tmin, p = d["temperature_2m_max"][i], d["temperature_2m_min"][i], d["precipitation_sum"][i]
+        if tmax is None or tmin is None:
+            continue
+        gdd += max(0.0, (tmax + tmin) / 2 - base_temp)
+        rain += p or 0
+        days.append({"date": day, "tmax": tmax, "tmin": tmin, "precipitation": p, "gdd_cum": round(gdd, 1), "rain_cum": round(rain, 1)})
+    return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "precipitation_mm": round(rain, 1), "gdd": round(gdd, 1),
+            "days": days, "provider": "open-meteo-archive"}

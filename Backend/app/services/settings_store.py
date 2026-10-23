@@ -1,0 +1,54 @@
+from copy import deepcopy
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import PlatformSetting
+
+DEFAULTS: dict[str, Any] = {
+    "credit_costs": {
+        "index_analysis": 1,
+        "timeseries": 3,
+        "productivity_zones": 5,
+        "prescription_export": 2,
+        "sampling_plan": 1,
+        "report_pdf": 2,
+        "trial_analysis": 1,
+    },
+    "signup_enabled": True,
+    "default_plan_code": "free",
+    "invoice_prefix": "AGS",
+    "tax_rate_percent": 0,
+    "company": {"name": "AgroSyntra", "address": "", "tax_id": "", "email": "billing@agrosyntra.app"},
+    "maintenance_message": "",
+}
+
+
+def get_setting(db: Session, key: str) -> Any:
+    row = db.get(PlatformSetting, key)
+    if row is not None:
+        if isinstance(DEFAULTS.get(key), dict) and isinstance(row.value, dict):
+            return {**DEFAULTS[key], **row.value}
+        return row.value
+    return deepcopy(DEFAULTS.get(key))
+
+
+def set_setting(db: Session, key: str, value: Any) -> None:
+    if key not in DEFAULTS:
+        raise KeyError(key)
+    row = db.get(PlatformSetting, key)
+    if row is None:
+        db.add(PlatformSetting(key=key, value=value))
+    else:
+        row.value = value
+
+
+def all_settings(db: Session) -> dict[str, Any]:
+    return {k: get_setting(db, k) for k in DEFAULTS}
+
+
+def credit_cost(db: Session, action: str) -> int:
+    costs = get_setting(db, "credit_costs")
+    if action not in costs:
+        raise KeyError(f"No credit cost configured for '{action}'")
+    return int(costs[action])
