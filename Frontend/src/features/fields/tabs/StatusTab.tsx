@@ -1,5 +1,5 @@
 import { Cloud, Satellite } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Badge, Button, Empty, Segmented, Spinner, useToast } from "@/design-system/components";
 import { ramps } from "@/design-system/tokens";
 import { api, imageUrl, type FieldT, type Observation, type Scene } from "@/lib/api";
@@ -51,18 +51,41 @@ export function StatusTab({ field }: { field: FieldT }) {
   }, [obs.data]);
   useOverlay(current, ix);
 
-  const analyze = async (scene: Scene) => {
+  const analyze = async (scene: Scene, auto = false) => {
     const cached = byScene.get(scene.id);
     if (cached && stretch === "absolute") { setCurrent(cached); return; }
     setBusy(scene.id);
+    setAutoState(auto ? { scene } : null);
     try {
       const o = await api<Observation & { cached: boolean }>(`/fields/${field.id}/analysis`, { body: { scene_id: scene.id, index: ix, stretch } });
       setCurrent(o);
-      if (!o.cached) toast(`${INDEX_INFO[ix].label} computed for ${date(scene.date)} · 1 credit`);
+      if (!o.cached) toast(`${auto ? "Latest clear scene" : INDEX_INFO[ix].label} · ${date(scene.date)} computed · 1 credit`);
+      setAutoState(null);
       obs.reload();
-    } catch (e) { toast(errorMessage(e), true); }
-    finally { setBusy(null); }
+    } catch (e) {
+      if (auto) setAutoState({ scene, error: errorMessage(e) });
+      else toast(errorMessage(e), true);
+    } finally { setBusy(null); }
   };
+
+  // First visit: compute the most recent clear scene automatically, once per field + index.
+  const autoTried = useRef(new Set<string>());
+  const [autoState, setAutoState] = useState<{ scene: Scene; error?: string } | null>(null);
+  const latestClear = useMemo(() => {
+    const list = scenes.data ?? [];
+    return list.find((s) => (s.cloud_cover ?? 100) <= 10) ?? list.find((s) => (s.cloud_cover ?? 100) <= 20) ?? null;
+  }, [scenes.data]);
+  useEffect(() => {
+    const key = `${field.id}:${ix}`;
+    if (!latestClear || !can("analysis:run") || busy || autoTried.current.has(key)) return;
+    autoTried.current.add(key);
+    let stop = false;
+    // Ask the server (not possibly-stale state for the previous index) whether anything exists yet.
+    api<Observation[]>(`/fields/${field.id}/observations?index=${ix}`).then((existing) => {
+      if (!stop && !existing.length) analyze(latestClear, true);
+    }).catch(() => {});
+    return () => { stop = true; };
+  }, [field.id, ix, latestClear]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -78,9 +101,15 @@ export function StatusTab({ field }: { field: FieldT }) {
           <div><span>P10 – P90</span><b>{num(current.p10)}–{num(current.p90)}</b></div>
           <div><span>Clear pixels</span><b>{Math.round(current.valid_fraction * 100)}%</b></div>
         </div>
-      ) : obs.loading ? <Spinner /> : (
-        <Alert tone="info"><Satellite size={16} /> Pick a satellite scene below to compute {INDEX_INFO[ix].label} for this field.</Alert>
-      )}
+      ) : autoState && !autoState.error ? (
+        <Spinner label={`Computing ${INDEX_INFO[ix].label} from the latest clear scene (${date(autoState.scene.date)}, ${Math.round(autoState.scene.cloud_cover ?? 0)}% cloud)…`} />
+      ) : autoState?.error ? (
+        <Alert tone="warning"><Satellite size={16} /> Couldn’t compute {INDEX_INFO[ix].label} for {date(autoState.scene.date)}: {autoState.error}</Alert>
+      ) : obs.loading || scenes.loading ? <Spinner /> : !can("analysis:run") ? (
+        <Alert tone="info"><Satellite size={16} /> No {INDEX_INFO[ix].label} map yet. Your role can view analyses; an agronomist or admin can run one.</Alert>
+      ) : !latestClear && scenes.data?.length ? (
+        <Alert tone="info"><Cloud size={16} /> No scene with ≤ 20% cloud in the last 120 days. Pick one below to compute {INDEX_INFO[ix].label} anyway.</Alert>
+      ) : null}
       {current && current.valid_fraction < 0.6 && <Alert tone="warning"><Cloud size={16} /> Clouds cover a large part of the field on {date(current.date)}; statistics may be unrepresentative.</Alert>}
 
       <div className="row between">
