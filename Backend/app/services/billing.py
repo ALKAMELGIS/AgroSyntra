@@ -16,6 +16,7 @@ from app.models import (
     Plan,
     Refund,
     Subscription,
+    User,
 )
 from app.services import credits, payments
 from app.services.audit import audit
@@ -29,13 +30,13 @@ DEFAULT_PLANS = [
      "features": ["fields", "ndvi", "weather", "notes"], "sort_order": 0},
     {"code": "basic", "name": "Basic", "description": "Monitoring and scouting for growing farms.", "price_monthly_cents": 1900, "price_yearly_cents": 19000,
      "monthly_credits": 200, "limits": {"max_fields": 50, "max_area_ha": 2000, "max_members": 5},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "timeseries", "weather", "notes", "operations", "reports"], "sort_order": 1},
+     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "weather", "notes", "operations", "reports"], "sort_order": 1},
     {"code": "professional", "name": "Professional", "description": "Full precision-farming toolkit for agronomists.", "price_monthly_cents": 7900, "price_yearly_cents": 79000,
      "monthly_credits": 1000, "limits": {"max_fields": 500, "max_area_ha": 25000, "max_members": 25},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights"], "sort_order": 2},
+     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights"], "sort_order": 2},
     {"code": "enterprise", "name": "Enterprise", "description": "Unlimited scale, priority support and custom terms.", "price_monthly_cents": 49900, "price_yearly_cents": 499000,
      "monthly_credits": 10000, "limits": {"max_fields": None, "max_area_ha": None, "max_members": None},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights", "api", "priority_support"], "sort_order": 3},
+     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights", "api", "priority_support"], "sort_order": 3},
 ]
 DEFAULT_PACKS = [("Starter pack", 100, 1000), ("Grower pack", 500, 4500), ("Agronomist pack", 2000, 16000)]
 
@@ -93,17 +94,24 @@ def provision_org(db: Session, org: Organization) -> Subscription:
 
 # ---------------------------------------------------------------- limits
 
-def has_feature(db: Session, org_id: uuid.UUID, feature: str) -> bool:
+def has_feature(db: Session, org_id: uuid.UUID, feature: str, user: User | None = None) -> bool:
+    """Platform superadmins (the owner account) are not bound by any plan."""
+    if user is not None and user.is_superadmin:
+        return True
     return feature in (current_plan(db, org_id).features or [])
 
 
-def require_feature(db: Session, org_id: uuid.UUID, feature: str) -> None:
+def require_feature(db: Session, org_id: uuid.UUID, feature: str, user: User | None = None) -> None:
+    if user is not None and user.is_superadmin:
+        return
     plan = current_plan(db, org_id)
     if feature not in (plan.features or []):
         raise LimitExceeded(f"'{feature}' is not included in the {plan.name} plan")
 
 
-def check_field_limits(db: Session, org_id: uuid.UUID, adding_ha: float, adding_count: int = 1) -> None:
+def check_field_limits(db: Session, org_id: uuid.UUID, adding_ha: float, adding_count: int = 1, user: User | None = None) -> None:
+    if user is not None and user.is_superadmin:
+        return
     limits = current_plan(db, org_id).limits or {}
     count, total = db.execute(select(func.count(Field.id), func.coalesce(func.sum(Field.area_ha), 0)).where(Field.org_id == org_id)).one()
     if limits.get("max_fields") is not None and count + adding_count > limits["max_fields"]:
@@ -112,7 +120,9 @@ def check_field_limits(db: Session, org_id: uuid.UUID, adding_ha: float, adding_
         raise LimitExceeded(f"Plan allows {limits['max_area_ha']} ha in total")
 
 
-def check_member_limit(db: Session, org_id: uuid.UUID) -> None:
+def check_member_limit(db: Session, org_id: uuid.UUID, user: User | None = None) -> None:
+    if user is not None and user.is_superadmin:
+        return
     limit = (current_plan(db, org_id).limits or {}).get("max_members")
     if limit is None:
         return

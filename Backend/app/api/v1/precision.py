@@ -11,13 +11,14 @@ from sqlalchemy import select
 from app.api.deps import OrgContext, get_owned, require
 from app.core.errors import BadRequest
 from app.core.permissions import Perm
-from app.models import Field, Job, Prescription, SamplePoint, SamplingPlan, Trial, TrialObservation, TrialPlot, TrialTreatment, ZoneMap
+from app.models import Field, Job, Prescription, SamplePoint, SamplingPlan, Trial, TrialObservation, TrialPlot, TrialTreatment, Zone, ZoneMap
 from app.schemas.common import (
     JobOut,
     PlotIn,
     PrescriptionIn,
     SamplePointUpdate,
     SamplingPlanIn,
+    SamplingZonesIn,
     TreatmentIn,
     TrialIn,
     TrialObservationIn,
@@ -33,17 +34,27 @@ def zone_map_out(zm: ZoneMap, with_geometry: bool = True) -> dict:
     d = {"id": str(zm.id), "field_id": str(zm.field_id), "name": zm.name, "source": zm.source, "method": zm.method,
          "n_zones": zm.n_zones, "scenes": zm.scenes, "corners": zm.corners, "created_at": zm.created_at.isoformat(),
          "image_url": f"/api/v1/zone-maps/{zm.id}/image.png" if zm.image_key else None,
-         "zones": [{"zone_class": z.zone_class, "area_ha": z.area_ha, "mean_value": z.mean_value} for z in zm.zones]}
+         "zones": [{"zone_class": z.zone_class, "area_ha": z.area_ha, "mean_value": z.mean_value, "homogeneity_pct": z.homogeneity_pct} for z in zm.zones]}
+    if zm.source == "sampling" and zm.zones:
+        areas = [z.area_ha for z in zm.zones]
+        d["stats"] = {"count": len(zm.zones), "avg_ha": round(sum(areas) / len(areas), 2), "min_ha": round(min(areas), 2), "max_ha": round(max(areas), 2)}
     if with_geometry:
+        def _props(z):
+            p = {"zone": z.zone_class, "area_ha": z.area_ha}
+            if z.mean_value is not None:
+                p["mean_value"] = z.mean_value
+            if z.homogeneity_pct is not None:
+                p["homogeneity_pct"] = z.homogeneity_pct
+            return p
         d["geojson"] = {"type": "FeatureCollection", "features": [
-            {"type": "Feature", "geometry": geo.geojson_of(z.geom), "properties": {"zone": z.zone_class, "area_ha": z.area_ha}} for z in zm.zones]}
+            {"type": "Feature", "geometry": geo.geojson_of(z.geom), "properties": _props(z)} for z in zm.zones]}
     return d
 
 
 @router.post("/fields/{field_id}/zone-maps", response_model=JobOut, status_code=202)
 def create_zone_map(field_id: uuid.UUID, body: ZoneMapIn, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.analysis_run))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, "zones")
+    billing.require_feature(ctx.db, ctx.org.id, "zones", user=ctx.user)
     txn = credits.charge(ctx.db, ctx.org.id, "productivity_zones", user_id=ctx.user.id, reference=f"field:{f.id}", platform=ctx.platform)
     job = Job(org_id=ctx.org.id, kind="zones", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None,
               params={**body.model_dump(), "field_id": str(f.id)})
@@ -51,6 +62,40 @@ def create_zone_map(field_id: uuid.UUID, body: ZoneMapIn, bg: BackgroundTasks, c
     ctx.db.commit()
     bg.add_task(jobs.run, job.id)
     return job
+
+
+@router.post("/fields/{field_id}/sampling-zones", status_code=201)
+def create_sampling_zones(field_id: uuid.UUID, body: SamplingZonesIn, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.analysis_run))):
+    """Soil-sampling zones. Two modes: `match_vra` clones an existing Productivity zone map's own zones instantly
+    (free — no new imagery read); otherwise this kicks off a background job that builds fresh zones sized to
+    `zone_size_ha`, each carrying a homogeneity score (returns 202 + a Job to poll instead of the zone map)."""
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    billing.require_feature(ctx.db, ctx.org.id, "sampling", user=ctx.user)
+
+    if body.match_vra:
+        if not body.source_zone_map_id:
+            raise BadRequest("source_zone_map_id required when match_vra is set")
+        src = get_owned(ctx.db, ZoneMap, body.source_zone_map_id, ctx.org.id, "Zone map")
+        if src.field_id != f.id:
+            raise BadRequest("Zone map belongs to another field")
+        zm = ZoneMap(org_id=ctx.org.id, field_id=f.id, name=body.name, source="sampling", method=f"vra:{src.id}",
+                     n_zones=src.n_zones, scenes=src.scenes, corners=src.corners, image_key=src.image_key)
+        ctx.db.add(zm)
+        ctx.db.flush()
+        for z in src.zones:
+            ctx.db.add(Zone(org_id=ctx.org.id, zone_map_id=zm.id, zone_class=z.zone_class, geom=z.geom,
+                            area_ha=z.area_ha, mean_value=z.mean_value, homogeneity_pct=None))
+        ctx.db.commit()
+        ctx.db.refresh(zm)
+        return zone_map_out(zm)
+
+    txn = credits.charge(ctx.db, ctx.org.id, "productivity_zones", user_id=ctx.user.id, reference=f"field:{f.id}", platform=ctx.platform)
+    job = Job(org_id=ctx.org.id, kind="sampling_zones", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None,
+              params={**body.model_dump(mode="json"), "field_id": str(f.id)})
+    ctx.db.add(job)
+    ctx.db.commit()
+    bg.add_task(jobs.run, job.id)
+    return JobOut.model_validate(job).model_dump(mode="json") | {"async": True}
 
 
 @router.get("/fields/{field_id}/zone-maps")
@@ -71,6 +116,19 @@ def zone_map_image(zm_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fiel
     if not zm.image_key:
         raise BadRequest("No image")
     return Response(storage.get(zm.image_key), media_type="image/png")
+
+
+@router.get("/zone-maps/{zm_id}/export")
+def export_zone_map(zm_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|csv)$"), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    zm = get_owned(ctx.db, ZoneMap, zm_id, ctx.org.id, "Zone map")
+    if format == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["zone", "area_ha", "mean_value", "homogeneity_pct"])
+        for z in zm.zones:
+            w.writerow([z.zone_class, z.area_ha, z.mean_value, z.homogeneity_pct])
+        return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{zm.source}-{zm.id}.csv"'})
+    return Response(json.dumps(zone_map_out(zm)["geojson"]), media_type="application/geo+json", headers={"Content-Disposition": f'attachment; filename="{zm.source}-{zm.id}.geojson"'})
 
 
 @router.delete("/zone-maps/{zm_id}", status_code=204)
@@ -96,7 +154,7 @@ def rx_out(p: Prescription) -> dict:
 @router.post("/fields/{field_id}/prescriptions", status_code=201)
 def create_prescription(field_id: uuid.UUID, body: PrescriptionIn, ctx: OrgContext = Depends(require(Perm.prescriptions_write))):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, "prescriptions")
+    billing.require_feature(ctx.db, ctx.org.id, "prescriptions", user=ctx.user)
     zm = get_owned(ctx.db, ZoneMap, body.zone_map_id, ctx.org.id, "Zone map")
     if zm.field_id != field_id:
         raise BadRequest("Zone map belongs to another field")
@@ -183,7 +241,7 @@ def plan_out(p: SamplingPlan, with_points: bool = True) -> dict:
 @router.post("/fields/{field_id}/sampling-plans", status_code=201)
 def create_sampling_plan(field_id: uuid.UUID, body: SamplingPlanIn, ctx: OrgContext = Depends(require(Perm.sampling_write))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, "sampling")
+    billing.require_feature(ctx.db, ctx.org.id, "sampling", user=ctx.user)
     if body.strategy == "zones":
         if not body.zone_map_id:
             raise BadRequest("zone_map_id required for zone-based sampling")
@@ -306,7 +364,7 @@ def list_trials(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: 
 @router.post("/trials", status_code=201)
 def create_trial(body: TrialIn, ctx: OrgContext = Depends(require(Perm.trials_write))):
     get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, "trials")
+    billing.require_feature(ctx.db, ctx.org.id, "trials", user=ctx.user)
     t = Trial(org_id=ctx.org.id, **body.model_dump())
     ctx.db.add(t)
     ctx.db.commit()

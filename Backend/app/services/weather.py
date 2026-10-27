@@ -73,7 +73,8 @@ def et0_hargreaves(tmin: float, tmax: float, lat: float, day: date) -> float:
 def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
     """Map OWM /weather + /forecast (units=metric) to the AgroSyntra weather shape."""
     tz = timedelta(seconds=int(forecast.get("city", {}).get("timezone") or current.get("timezone") or 0))
-    hourly = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "relative_humidity_2m": []}
+    hourly = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "relative_humidity_2m": [],
+              "cloud_cover": [], "wind_direction_10m": []}
     days: OrderedDict[str, dict] = OrderedDict()
     for s in forecast.get("list", []):
         local = datetime.fromtimestamp(s["dt"], UTC) + tz
@@ -86,6 +87,8 @@ def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
         hourly["precipitation"].append(round(rain, 2))
         hourly["wind_speed_10m"].append(wind)
         hourly["relative_humidity_2m"].append(s["main"].get("humidity"))
+        hourly["cloud_cover"].append((s.get("clouds") or {}).get("all"))
+        hourly["wind_direction_10m"].append(s["wind"].get("deg"))
         d = days.setdefault(local.date().isoformat(), {"tmax": -99.0, "tmin": 99.0, "rain": 0.0, "pop": 0, "wind": 0.0, "slots": 0})
         d["tmax"] = max(d["tmax"], s["main"].get("temp_max", s["main"]["temp"]))
         d["tmin"] = min(d["tmin"], s["main"].get("temp_min", s["main"]["temp"]))
@@ -113,11 +116,12 @@ def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
             "precipitation": float((current.get("rain") or {}).get("1h", 0)),
             "wind_speed_10m": round(float(current["wind"]["speed"]) * 3.6, 1),
             "wind_direction_10m": current["wind"].get("deg"),
+            "cloud_cover": (current.get("clouds") or {}).get("all"),
             "weather_code": current["weather"][0]["id"] if current.get("weather") else None,
             "description": current["weather"][0]["description"] if current.get("weather") else "",
         }
     return {"provider": "openweathermap", "step_hours": 3, "current": cur,
-            "current_units": {"temperature_2m": "°C", "relative_humidity_2m": "%", "precipitation": "mm", "wind_speed_10m": "km/h"},
+            "current_units": {"temperature_2m": "°C", "relative_humidity_2m": "%", "precipitation": "mm", "wind_speed_10m": "km/h", "cloud_cover": "%"},
             "hourly": hourly, "daily": daily,
             "daily_units": {"temperature_2m_max": "°C", "precipitation_sum": "mm", "wind_speed_10m_max": "km/h", "et0_fao_evapotranspiration": "mm"}}
 
@@ -136,8 +140,8 @@ def _open_meteo(lat: float, lon: float) -> dict:
     s = get_settings()
     data = _get(f"{s.open_meteo_url}/forecast", {
         "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
-        "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code",
-        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m",
+        "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover",
+        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m,cloud_cover,wind_direction_10m",
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration",
     }, "Open-Meteo")
     return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in ("current", "current_units", "hourly", "daily", "daily_units")}}

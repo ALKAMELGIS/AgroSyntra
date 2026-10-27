@@ -36,6 +36,7 @@ Backend/tests/.storage/
 *.sqlite3
 
 # --- local tooling
+.local/
 *.log
 .DS_Store
 Thumbs.db

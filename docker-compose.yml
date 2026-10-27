@@ -68,7 +68,11 @@ services:
       start_period: 60s
 
   web:
-    build: { context: ./Frontend, args: { VITE_API_URL: "" } }
+    build:
+      context: ./Frontend
+      args:
+        VITE_API_URL: ""
+        VITE_MAPBOX_ACCESS_TOKEN: ${VITE_MAPBOX_ACCESS_TOKEN:-${MAPBOX_ACCESS_TOKEN:-}}
     depends_on: [api]
     ports: ["${WEB_PORT:-5173}:80"]
     restart: unless-stopped

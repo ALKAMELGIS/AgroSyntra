@@ -8,7 +8,7 @@ from shapely.geometry import mapping
 from app.core.config import get_settings
 from app.core.errors import UpstreamError
 
-BANDS = {"blue": "blue", "green": "green", "red": "red", "nir": "nir", "swir16": "swir16", "scl": "scl", "visual": "visual"}
+BANDS = ("blue", "green", "red", "rededge1", "rededge2", "rededge3", "nir", "nir08", "swir16", "swir22", "scl", "visual")
 
 
 def _scene(item: dict[str, Any]) -> dict[str, Any]:
@@ -37,6 +37,10 @@ def _scene(item: dict[str, Any]) -> dict[str, Any]:
 
 def search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50) -> list[dict[str, Any]]:
     s = get_settings()
+    if s.sentinel_hub_enabled:
+        from app.services import sentinel_hub
+
+        return sentinel_hub.search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
     body = {
         "collections": [s.stac_collection],
         "intersects": mapping(geom),
@@ -51,18 +55,28 @@ def search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: in
     except httpx.HTTPError as e:
         raise UpstreamError(f"Sentinel-2 catalog unavailable: {e}") from e
     items = r.json().get("features", [])
-    scenes = [_scene(i) for i in items]
-    # Same acquisition may appear on several MGRS tiles: keep the least cloudy per date.
-    best: dict[str, dict] = {}
+    return _dedupe_scenes([_scene(i) for i in items], limit)
+
+
+def _dedupe_scenes(scenes: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Same day may span several MGRS tiles — keep the clearest tile per date, then extras by tile id."""
+    best: dict[tuple[str, str], dict] = {}
     for sc in scenes:
-        cur = best.get(sc["date"])
+        key = (sc["date"], sc.get("mgrs_tile") or sc["id"])
+        cur = best.get(key)
         if cur is None or (sc["cloud_cover"] or 100) < (cur["cloud_cover"] or 100):
-            best[sc["date"]] = sc
-    return sorted(best.values(), key=lambda x: x["date"], reverse=True)
+            best[key] = sc
+    out = sorted(best.values(), key=lambda x: ((x["cloud_cover"] or 100), x["date"]), reverse=False)
+    out.sort(key=lambda x: x["date"], reverse=True)
+    return out[:limit]
 
 
 def get_scene(scene_id: str) -> dict[str, Any]:
     s = get_settings()
+    if s.sentinel_hub_enabled:
+        from app.services import sentinel_hub
+
+        return sentinel_hub.get_scene(scene_id)
     try:
         r = httpx.get(f"{s.stac_url}/collections/{s.stac_collection}/items/{scene_id}", timeout=30)
         r.raise_for_status()

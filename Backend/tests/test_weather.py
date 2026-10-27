@@ -14,7 +14,7 @@ TZ = 10800
 
 
 def owm_current():
-    return {"dt": T0, "timezone": TZ, "main": {"temp": 21.4, "humidity": 58}, "wind": {"speed": 3.0, "deg": 210},
+    return {"dt": T0, "timezone": TZ, "main": {"temp": 21.4, "humidity": 58}, "wind": {"speed": 3.0, "deg": 210}, "clouds": {"all": 50},
             "rain": {"1h": 0.2}, "weather": [{"id": 500, "description": "light rain"}]}
 
 
@@ -28,6 +28,7 @@ def owm_forecast(slots=40):
             "main": {"temp": 26.0 if warm else 14.0, "temp_min": 25.0 if warm else 12.0, "temp_max": 27.0 if warm else 15.0, "humidity": 60},
             "wind": {"speed": 2.0 if i % 8 else 6.0},            # 7.2 km/h, every 8th slot 21.6 km/h
             "pop": 0.6 if i == 5 else 0.1,
+            "clouds": {"all": 10 * (i % 10)},
             **({"rain": {"3h": 1.5}} if i == 5 else {}),
         })
     return {"list": lst, "city": {"timezone": TZ}}
@@ -45,6 +46,7 @@ def test_normalize_openweathermap_shape_and_units():
     h = n["hourly"]
     assert len(h["time"]) == 40 and h["time"][0] == "2026-06-10T03:00"
     assert h["wind_speed_10m"][1] == 7.2 and h["precipitation_probability"][5] == 60 and h["precipitation"][5] == 1.5
+    assert h["cloud_cover"][3] == 30 and h["relative_humidity_2m"][0] == 60 and c["cloud_cover"] == 50
     d = n["daily"]
     assert d["time"][0] == "2026-06-10" and len(d["time"]) == 6  # 5 days of 3-hourly slots spill into a 6th local day
     assert d["temperature_2m_max"][1] == 27.0 and d["temperature_2m_min"][1] == 12.0

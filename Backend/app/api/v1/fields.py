@@ -116,7 +116,7 @@ def create_field(body: FieldIn, ctx: OrgContext = Depends(require(Perm.fields_wr
         mp, ha = geo.validate_field_geometry(body.geometry)
     except geo.GeometryError as e:
         raise BadRequest(str(e)) from e
-    billing.check_field_limits(ctx.db, ctx.org.id, ha)
+    billing.check_field_limits(ctx.db, ctx.org.id, ha, user=ctx.user)
     f = Field(org_id=ctx.org.id, farm_id=body.farm_id, name=body.name, geom=geo.to_db(mp), area_ha=ha, notes=body.notes)
     ctx.db.add(f)
     audit(ctx.db, "field.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", data={"name": body.name, "ha": ha})
@@ -136,7 +136,7 @@ async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None 
         parsed = [(ft["name"][:200], *geo.validate_field_geometry(ft["geometry"])) for ft in feats]
     except geo.GeometryError as e:
         raise BadRequest(str(e)) from e
-    billing.check_field_limits(ctx.db, ctx.org.id, sum(p[2] for p in parsed), len(parsed))
+    billing.check_field_limits(ctx.db, ctx.org.id, sum(p[2] for p in parsed), len(parsed), user=ctx.user)
     created = []
     for name, mp, ha in parsed:
         f = Field(org_id=ctx.org.id, farm_id=farm_id, name=name, geom=geo.to_db(mp), area_ha=ha)
@@ -180,7 +180,7 @@ def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depen
             mp, ha = geo.validate_field_geometry(data["geometry"])
         except geo.GeometryError as e:
             raise BadRequest(str(e)) from e
-        billing.check_field_limits(ctx.db, ctx.org.id, ha - f.area_ha, 0)
+        billing.check_field_limits(ctx.db, ctx.org.id, ha - f.area_ha, 0, user=ctx.user)
         f.geom, f.area_ha = geo.to_db(mp), ha
     ctx.db.commit()
     ctx.db.refresh(f)

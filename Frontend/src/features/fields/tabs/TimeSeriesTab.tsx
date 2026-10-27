@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Info } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Alert, Button, Empty, Field, Input, Progress, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT, type Job, type Observation, type Rec } from "@/lib/api";
@@ -15,24 +15,42 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const ndvi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndvi`);
   const ndmi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndmi`);
+  const ndwi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndwi`);
   const ins = useApi<{ recommendations: Rec[]; trend_ndvi_per_10d: number | null; observations: number }>(`/fields/${field.id}/insights`);
+  const reloadSeries = () => { ndvi.reload(); ndmi.reload(); ndwi.reload(); ins.reload(); };
   const job = useJob(jobId, (j) => {
-    ndvi.reload(); ndmi.reload(); ins.reload();
+    reloadSeries();
     toast(j.status === "succeeded" ? `Time series ready · ${j.result?.processed ?? 0} scenes` : `Time series failed: ${j.error} (credits refunded)`, j.status !== "succeeded");
     setJobId(null);
-  });
+  }, 450);
+
+  useEffect(() => {
+    if (!jobId || job?.status !== "running") return;
+    ndvi.reloadSilent();
+    ndmi.reloadSilent();
+    ndwi.reloadSilent();
+  }, [jobId, job?.progress, job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async () => {
     try {
-      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start, end, indices: ["ndvi", "ndmi"], max_cloud: 50, max_scenes: 24 } });
+      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start, end, indices: ["ndvi", "ndmi", "ndwi"], max_cloud: 50, max_scenes: 16 } });
       setJobId(j.id);
     } catch (e) { toast(errorMessage(e), true); }
   };
 
-  const m = new Map<string, any>();
-  for (const o of ndvi.data ?? []) if (o.valid_fraction >= 0.5) m.set(o.date, { date: o.date, ndvi: o.mean, band: [o.p10, o.p90] });
-  for (const o of ndmi.data ?? []) if (o.valid_fraction >= 0.5) m.set(o.date, { ...(m.get(o.date) ?? { date: o.date }), ndmi: o.mean });
-  const rows = [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const rows = useMemo(() => {
+    const m = new Map<string, { date: string; ndvi?: number | null; ndmi?: number | null; ndwi?: number | null; band?: [number | null, number | null] }>();
+    for (const o of ndvi.data ?? []) {
+      if (o.valid_fraction >= 0.4) m.set(o.date, { date: o.date, ndvi: o.mean, band: [o.p10, o.p90] });
+    }
+    for (const o of ndmi.data ?? []) {
+      if (o.valid_fraction >= 0.4) m.set(o.date, { ...(m.get(o.date) ?? { date: o.date }), ndmi: o.mean });
+    }
+    for (const o of ndwi.data ?? []) {
+      if (o.valid_fraction >= 0.4) m.set(o.date, { ...(m.get(o.date) ?? { date: o.date }), ndwi: o.mean });
+    }
+    return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }, [ndvi.data, ndmi.data, ndwi.data]);
 
   return (
     <>
@@ -43,15 +61,28 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
             <Field label="To"><Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
           </div>
           <div className="row between">
-            <span className="subtle">NDVI + NDMI for up to 24 clear scenes · 3 credits</span>
+            <span className="subtle">NDVI, NDMI & NDWI stats · up to 16 scenes (one COG read per scene) · 3 credits</span>
             <Button variant="primary" size="sm" icon={<Activity size={15} />} loading={!!jobId} onClick={run}>Build time series</Button>
           </div>
-          {job && job.status !== "succeeded" && <><Progress value={job.progress} /><span className="subtle">{job.status} · {Math.round(job.progress * 100)}%</span></>}
+          {job && job.status !== "succeeded" && (
+            <>
+              <Progress value={job.progress} />
+              <span className="subtle">{job.status} · {Math.round(job.progress * 100)}% — chart updates as each scene finishes</span>
+            </>
+          )}
         </div>
       )}
-      {ndvi.loading && <Spinner />}
-      {!ndvi.loading && rows.length < 2 && <Empty icon={<Activity size={28} />} title="Not enough observations" text="Build a time series to see how vegetation develops through the season." />}
-      {rows.length >= 2 && (
+      {ndvi.loading && !rows.length && !jobId && <Spinner />}
+      {jobId && !rows.length && (
+        <div className="col gap-2 center" style={{ minHeight: 120 }}>
+          <Spinner />
+          <span className="subtle">First scene processing — chart appears as soon as stats are saved</span>
+        </div>
+      )}
+      {!ndvi.loading && !jobId && rows.length < 2 && (
+        <Empty icon={<Activity size={28} />} title="Not enough observations" text="Build a time series to see how vegetation develops through the season." />
+      )}
+      {rows.length >= 1 && (
         <div style={{ height: 260 }}>
           <ResponsiveContainer>
             <ComposedChart data={rows} margin={{ left: -18, right: 8, top: 8 }}>
@@ -63,6 +94,7 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
               <Area dataKey="band" name="NDVI P10–P90" fill="#16B364" fillOpacity={0.15} stroke="none" />
               <Line dataKey="ndvi" name="NDVI" stroke="#099250" strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
               <Line dataKey="ndmi" name="NDMI" stroke="#3B82F6" strokeWidth={2} dot={false} connectNulls />
+              <Line dataKey="ndwi" name="NDWI" stroke="#6366F1" strokeWidth={1.75} dot={false} connectNulls strokeDasharray="4 3" />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

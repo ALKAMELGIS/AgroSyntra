@@ -18,7 +18,45 @@ from app.services.geo import project
 # SCL classes treated as invalid: no data, saturated, cloud shadow, cloud medium/high, cirrus, snow
 SCL_INVALID = (0, 1, 3, 8, 9, 10, 11)
 
-INDEX_BANDS = {"ndvi": ("nir", "red"), "ndmi": ("nir", "swir16"), "ndwi": ("green", "nir")}
+def _nd(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    return (a - b) / (a + b)
+
+
+def _msavi(b: dict) -> np.ndarray:
+    n, r = b["nir"], b["red"]
+    return (2 * n + 1 - np.sqrt(np.maximum((2 * n + 1) ** 2 - 8 * (n - r), 0))) / 2
+
+
+# Earth Search asset names: blue=B02 green=B03 red=B04 rededge1=B05 nir=B08 nir08=B8A swir16=B11 swir22=B12
+INDEX_DEFS: dict[str, dict[str, Any]] = {
+    "ndvi":  {"bands": ("nir", "red"), "f": lambda b: _nd(b["nir"], b["red"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ndvi", "feature": "ndvi"},
+    "ndmi":  {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "ndmi"},
+    "ndwi":  {"bands": ("green", "nir"), "f": lambda b: _nd(b["green"], b["nir"]), "range": (-0.6, 0.2), "clip": (-1, 1), "ramp": "ndwi", "feature": "ndwi"},
+    "savi":  {"bands": ("nir", "red"), "f": lambda b: 1.5 * (b["nir"] - b["red"]) / (b["nir"] + b["red"] + 0.5), "range": (0.0, 0.8), "clip": (-1, 1.5), "ramp": "ndvi", "feature": "advanced_indices"},
+    "msavi": {"bands": ("nir", "red"), "f": _msavi, "range": (0.0, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    "evi":   {"bands": ("nir", "red", "blue"), "f": lambda b: 2.5 * (b["nir"] - b["red"]) / (b["nir"] + 6 * b["red"] - 7.5 * b["blue"] + 1),
+              "range": (0.0, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    "gndvi": {"bands": ("nir", "green"), "f": lambda b: _nd(b["nir"], b["green"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    "ndre":  {"bands": ("nir08", "rededge1"), "f": lambda b: _nd(b["nir08"], b["rededge1"]), "range": (0.0, 0.6), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    "reci":  {"bands": ("nir", "rededge1"), "f": lambda b: b["nir"] / b["rededge1"] - 1, "range": (0.0, 6.0), "clip": (-1, 20), "ramp": "ndvi", "feature": "advanced_indices"},
+    "ndii":  {"bands": ("nir08", "swir16"), "f": lambda b: _nd(b["nir08"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "advanced_indices"},
+    "nbr":   {"bands": ("nir", "swir22"), "f": lambda b: _nd(b["nir"], b["swir22"]), "range": (-0.2, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+}
+# Colour composites (no statistics): shown as images of the field, open to every plan with satellite access.
+COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green")}
+
+INDEX_BANDS = {k: v["bands"] for k, v in INDEX_DEFS.items()}
+ABS_RANGE = {k: v["range"] for k, v in INDEX_DEFS.items()}
+LAYERS = [*INDEX_DEFS, *COMPOSITES]
+
+
+def feature_for(layer: str) -> str:
+    if layer in COMPOSITES:
+        return "ndvi"
+    if layer not in INDEX_DEFS:
+        raise BadRequest(f"Unknown layer '{layer}'. Use one of {LAYERS}")
+    return INDEX_DEFS[layer]["feature"]
+
 
 RAMPS = {
     "ndvi": ["#A50026", "#D73027", "#F46D43", "#FDAE61", "#FEE08B", "#D9EF8B", "#A6D96A", "#66BD63", "#1A9850", "#006837"],
@@ -27,7 +65,6 @@ RAMPS = {
     "zones": ["#E9D8A6", "#C9D77E", "#8CC46B", "#4FA65F", "#1F7A4D", "#0B4F35", "#06331F"],
     "productivity": ["#B42318", "#F04438", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#039855", "#05603A"],
 }
-ABS_RANGE = {"ndvi": (0.0, 0.9), "ndmi": (-0.2, 0.6), "ndwi": (-0.6, 0.2)}
 
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
@@ -104,13 +141,49 @@ def read_bands(scene: dict, geom4326, names: list[str]) -> BandStack:
     return BandStack(out, inside, valid, transform, crs, geom_proj)
 
 
+_BAND_STACK_CACHE: dict[tuple[str, str], BandStack] = {}
+_BAND_STACK_CACHE_MAX = 24
+
+
+def _stack_cache_key(scene_id: str, names: list[str]) -> tuple[str, str]:
+    bands = sorted({*names, "red", "scl"})
+    return scene_id, ",".join(bands)
+
+
+def read_bands_cached(scene: dict, geom4326, names: list[str]) -> BandStack:
+    key = _stack_cache_key(scene["id"], names)
+    hit = _BAND_STACK_CACHE.get(key)
+    if hit is not None:
+        return hit
+    stack = read_bands(scene, geom4326, names)
+    if len(_BAND_STACK_CACHE) >= _BAND_STACK_CACHE_MAX:
+        _BAND_STACK_CACHE.pop(next(iter(_BAND_STACK_CACHE)))
+    _BAND_STACK_CACHE[key] = stack
+    return stack
+
+
 def compute(index: str, bands: dict[str, np.ndarray]) -> np.ndarray:
-    if index not in INDEX_BANDS:
-        raise BadRequest(f"Unknown index '{index}'. Use one of {sorted(INDEX_BANDS)}")
-    a, b = (bands[k] for k in INDEX_BANDS[index])
+    d = INDEX_DEFS.get(index)
+    if d is None:
+        raise BadRequest(f"Unknown index '{index}'. Use one of {sorted(INDEX_DEFS)}")
     with np.errstate(divide="ignore", invalid="ignore"):
-        v = (a - b) / (a + b)
-    return np.clip(np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0), -1, 1).astype(np.float32)
+        v = d["f"](bands)
+    lo, hi = d["clip"]
+    return np.clip(np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0), lo, hi).astype(np.float32)
+
+
+def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, upscale: int = 4) -> bytes:
+    """RGB composite of the field (clouds stay visible — that's the point of true colour)."""
+    rgb = np.stack([bands[b] for b in COMPOSITES[layer]], axis=-1)
+    hi = 0.3 if layer == "truecolor" else 0.5
+    img8 = (np.clip(rgb / hi, 0, 1) ** (1 / 1.6) * 255).astype(np.uint8)
+    rgba = np.dstack([img8, np.where(inside, 255, 0).astype(np.uint8)])
+    img = Image.fromarray(rgba, "RGBA")
+    if upscale > 1:
+        img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 def statistics(values: np.ndarray, valid: np.ndarray, inside: np.ndarray) -> dict[str, float | None]:
@@ -171,15 +244,22 @@ def render_range(index: str, values: np.ndarray, valid: np.ndarray, stretch: str
 
 
 def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dict[str, Any]:
-    if index not in INDEX_BANDS:
-        raise BadRequest(f"Unknown index '{index}'")
-    stack = read_bands(scene, geom4326, list(INDEX_BANDS[index]))
+    if index in COMPOSITES:
+        stack = read_bands_cached(scene, geom4326, list(COMPOSITES[index]))
+        n_inside = int(stack.inside.sum())
+        stats = {k: None for k in ("mean", "median", "std", "p10", "p90", "min", "max")}
+        stats |= {"valid_fraction": round(int(stack.valid.sum()) / max(n_inside, 1), 4), "pixels": n_inside}
+        return {"stats": stats, "png": composite_png(stack.bands, stack.inside, index),
+                "corners": corners(stack.transform, stack.inside.shape, stack.crs), "range": None, "values": None, "stack": stack}
+    if index not in INDEX_DEFS:
+        raise BadRequest(f"Unknown layer '{index}'. Use one of {LAYERS}")
+    stack = read_bands_cached(scene, geom4326, list(INDEX_BANDS[index]))
     values = compute(index, stack.bands)
     stats = statistics(values, stack.valid, stack.inside)
     vmin, vmax = render_range(index, values, stack.valid, stretch)
     return {
         "stats": stats,
-        "png": colorize(values, stack.valid, RAMPS[index], vmin, vmax),
+        "png": colorize(values, stack.valid, RAMPS[INDEX_DEFS[index]["ramp"]], vmin, vmax),
         "corners": corners(stack.transform, values.shape, stack.crs),
         "range": [round(vmin, 4), round(vmax, 4)],
         "values": values,

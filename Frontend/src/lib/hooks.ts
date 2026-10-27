@@ -8,27 +8,27 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
   const [loading, setLoading] = useState(!!path);
   const seq = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!path) { setLoading(false); return; }
     const id = ++seq.current;
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     try {
       const d = await api<T>(path);
       if (id === seq.current) { setData(d); setError(null); }
     } catch (e) {
       if (id === seq.current) setError(e as ApiError);
     } finally {
-      if (id === seq.current) setLoading(false);
+      if (id === seq.current && !opts?.silent) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, ...deps]);
 
   useEffect(() => { load(); }, [load]);
-  return { data, error, loading, reload: load, setData };
+  return { data, error, loading, reload: load, reloadSilent: () => load({ silent: true }), setData };
 }
 
 /** Polls a background job until it finishes. */
-export function useJob(jobId: string | null, onDone?: (j: Job) => void) {
+export function useJob(jobId: string | null, onDone?: (j: Job) => void, pollMs = 2000) {
   const [job, setJob] = useState<Job | null>(null);
   const cb = useRef(onDone);
   cb.current = onDone;
@@ -42,11 +42,11 @@ export function useJob(jobId: string | null, onDone?: (j: Job) => void) {
         setJob(j);
         if (j.status === "succeeded" || j.status === "failed") { cb.current?.(j); return; }
       } catch { /* transient */ }
-      if (!stop) setTimeout(tick, 2000);
+      if (!stop) setTimeout(tick, pollMs);
     };
     tick();
     return () => { stop = true; };
-  }, [jobId]);
+  }, [jobId, pollMs]);
   return job;
 }
 

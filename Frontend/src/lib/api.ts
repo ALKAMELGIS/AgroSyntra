@@ -56,7 +56,16 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retry = tr
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.body); }
-  const res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal: opts.signal });
+  const signal = opts.signal ?? AbortSignal.timeout(25_000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal });
+  } catch (e) {
+    const msg = e instanceof DOMException && e.name === "TimeoutError"
+      ? "The server is not responding. Start the API (uvicorn) and database (docker compose up -d db), then try again."
+      : "Cannot reach the API. Check that the backend is running on port 8000.";
+    throw new ApiError(0, "network_error", msg);
+  }
   if (res.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/")) {
     if (await refresh()) return api<T>(path, opts, false);
   }
@@ -98,7 +107,13 @@ export type Scene = { id: string; date: string; datetime: string; cloud_cover: n
 export type Corners = [[number, number], [number, number], [number, number], [number, number]];
 export type Observation = { id: string; scene_id: string; date: string; index: string; mean: number | null; median: number | null; std: number | null; p10: number | null; p90: number | null; min: number | null; max: number | null; valid_fraction: number; cloud_cover: number | null; corners: Corners | null; image_url: string | null; range?: [number, number] };
 export type Job = { id: string; kind: string; status: "queued" | "running" | "succeeded" | "failed"; progress: number; params: any; result: any; error: string | null };
-export type ZoneMapT = { id: string; field_id: string; name: string; source: string; method: string; n_zones: number; scenes: { id: string; date: string }[]; corners: Corners | null; image_url: string | null; created_at: string; zones: { zone_class: number; area_ha: number; mean_value: number | null }[]; geojson?: GeoJSON.FeatureCollection };
+export type ZoneMapT = {
+  id: string; field_id: string; name: string; source: string; method: string; n_zones: number;
+  scenes: { id: string; date: string }[]; corners: Corners | null; image_url: string | null; created_at: string;
+  zones: { zone_class: number; area_ha: number; mean_value: number | null; homogeneity_pct: number | null }[];
+  stats?: { count: number; avg_ha: number; min_ha: number; max_ha: number };
+  geojson?: GeoJSON.FeatureCollection;
+};
 export type Product = { name: string; unit: string; standard_rate: number; rates: Record<string, number> };
 export type Prescription = { id: string; field_id: string; zone_map_id: string; name: string; kind: string; products: Product[]; summary: { area_ha: number; products: { name: string; unit: string; total: number; flat_rate_total: number; difference: number; difference_pct: number }[] }; application_date: string | null; created_at: string; geojson?: GeoJSON.FeatureCollection };
 export type SamplePointT = { id: string; number: number; zone_class: number | null; lon: number; lat: number; status: string; results: Record<string, number | string>; depth_cm: number | null };

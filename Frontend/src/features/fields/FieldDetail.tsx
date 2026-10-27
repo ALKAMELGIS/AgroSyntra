@@ -1,11 +1,10 @@
-import { FileDown, MoreVertical, Pencil, Sprout, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Badge, Button, Field, Input, Modal, Select, Tabs, useToast } from "@/design-system/components";
+import { FileDown, Map, MoreVertical, Pencil, Sprout, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button, Field, Input, Modal, Select, Tabs, useToast } from "@/design-system/components";
 import { api, download, type FieldT, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage } from "@/lib/hooks";
-import { FieldThumb } from "./FieldsWorkspace";
 import { CompareTab } from "./tabs/CompareTab";
 import { NotesTab } from "./tabs/NotesTab";
 import { OperationsTab } from "./tabs/OperationsTab";
@@ -15,22 +14,51 @@ import { StatusTab } from "./tabs/StatusTab";
 import { TimeSeriesTab } from "./tabs/TimeSeriesTab";
 import { WeatherTab } from "./tabs/WeatherTab";
 import { ZonesTab } from "./tabs/ZonesTab";
+import { useWorkspace } from "./workspace";
 
-type Tab = "status" | "timeseries" | "compare" | "zones" | "rx" | "sampling" | "weather" | "operations" | "notes";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "status", label: "Status" }, { id: "timeseries", label: "Time series" }, { id: "compare", label: "Compare" },
-  { id: "zones", label: "Productivity" }, { id: "rx", label: "Prescriptions" }, { id: "sampling", label: "Soil sampling" },
-  { id: "weather", label: "Weather" }, { id: "operations", label: "Operations" }, { id: "notes", label: "Notes" },
+export type FieldDetailTab = "status" | "report" | "rx" | "data" | "yield" | "zones" | "sampling" | "weather" | "operations" | "notes";
+
+const REF_TABS: { id: FieldDetailTab; label: string }[] = [
+  { id: "status", label: "Status" },
+  { id: "rx", label: "Prescription map" },
+  { id: "sampling", label: "Soil sampling map" },
+  { id: "data", label: "Data" },
+  { id: "yield", label: "Yield Analysis" },
 ];
 
-export function FieldDetail({ field, seasons, onDeleted, onChanged }: { field: FieldT; seasons: Season[]; onDeleted: () => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<Tab>("status");
+function normalizeStartTab(t?: FieldDetailTab | "timeseries" | "compare" | "zones"): FieldDetailTab {
+  if (t === "timeseries") return "data";
+  if (t === "compare") return "yield";
+  if (t === "zones") return "zones";
+  return t ?? "status";
+}
+
+export function FieldDetail({
+  field,
+  seasons,
+  startTab,
+  onClose,
+  onDeleted,
+  onChanged,
+}: {
+  field: FieldT;
+  seasons: Season[];
+  startTab?: FieldDetailTab | "timeseries" | "compare" | "zones";
+  onClose: () => void;
+  onDeleted: () => void;
+  onChanged: () => void;
+}) {
+  const [tab, setTab] = useState<FieldDetailTab>(normalizeStartTab(startTab));
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<"name" | "crop" | null>(null);
   const [busy, setBusy] = useState(false);
   const { can } = useAuth();
   const toast = useToast();
+  const { setFieldPanel } = useWorkspace();
   const crop = field.crops[0];
+  useEffect(() => {
+    if (startTab) setTab(normalizeStartTab(startTab));
+  }, [field.id, startTab]);
 
   const report = async () => {
     setBusy(true);
@@ -46,39 +74,81 @@ export function FieldDetail({ field, seasons, onDeleted, onChanged }: { field: F
 
   return (
     <>
-      <div className="fd-head">
-        <FieldThumb field={field} size={56} />
-        <div className="grow">
-          <h2 className="truncate">{field.name}</h2>
-          <div className="row wrap" style={{ marginTop: 4 }}>
-            <span className="muted num">{ha(field.area_ha)}</span>
-            {crop ? <Badge tone="green"><Sprout size={12} /> {crop.crop}{crop.variety ? ` · ${crop.variety}` : ""}</Badge> : <Badge>No crop</Badge>}
+      <div className="fd-scroll">
+        <header className="fd-ref-head">
+          <div className="fd-ref-title-row">
+            <div className="grow" style={{ minWidth: 0 }}>
+              <h1 className="fd-ref-title truncate">{field.name}</h1>
+              <p className="fd-ref-sub num">
+                {ha(field.area_ha)} ha.{crop ? ` ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}.` : " No crop."}
+              </p>
+            </div>
+            <div className="fd-ref-head-actions">
+              {can("reports:create") && (
+                <button type="button" className="fd-ref-icon-btn" title="Field report (PDF)" disabled={busy} onClick={() => void report()}>
+                  <FileDown size={18} />
+                </button>
+              )}
+              <button type="button" className="fd-ref-icon-btn" title="Show on map" onClick={() => setFieldPanel("minimized")}><Map size={18} /></button>
+              {can("fields:write") && (
+                <div style={{ position: "relative" }}>
+                  <button type="button" className="fd-ref-icon-btn" aria-label="More actions" onClick={() => setMenu(!menu)}><MoreVertical size={18} /></button>
+                  {menu && (
+                    <div className="fd-ref-menu card" onMouseLeave={() => setMenu(false)}>
+                      <button type="button" onClick={() => { setEditing("name"); setMenu(false); }}><Pencil size={14} /> Rename</button>
+                      <button type="button" onClick={() => { setEditing("crop"); setMenu(false); }}><Sprout size={14} /> Set crop</button>
+                      <button type="button" className="danger" onClick={remove}><Trash2 size={14} /> Delete</button>
+                    </div>
+                  )}
+                </div>
+              )}
+              <button type="button" className="fd-ref-icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+            </div>
           </div>
+          <div className="fd-quick fd-quick-ref">
+            <button type="button" className="fd-quick-chip" onClick={() => setTab("data")}><Upload size={14} /> Upload data</button>
+          </div>
+        </header>
+
+        <div className="fd-tabs fd-tabs-ref">
+          <Tabs
+            tabs={tab === "zones" || tab === "weather" || tab === "operations" || tab === "notes" || tab === "report"
+              ? [...REF_TABS, { id: tab, label: tab === "zones" ? "Productivity" : tab === "report" ? "Field report" : tab }]
+              : REF_TABS}
+            value={tab}
+            onChange={setTab}
+          />
         </div>
-        <div className="row" style={{ position: "relative" }}>
-          {can("reports:create") && <Button size="sm" icon={<FileDown size={15} />} loading={busy} onClick={report} title="PDF report">Report</Button>}
-          {can("fields:write") && <Button size="sm" variant="ghost" icon={<MoreVertical size={16} />} onClick={() => setMenu(!menu)} aria-label="Field actions" />}
-          {menu && (
-            <div className="card" style={{ position: "absolute", right: 0, top: 36, zIndex: 10, padding: 6, width: 190 }} onMouseLeave={() => setMenu(false)}>
-              <Button variant="ghost" size="sm" className="grow" style={{ width: "100%", justifyContent: "flex-start" }} icon={<Pencil size={14} />} onClick={() => { setEditing("name"); setMenu(false); }}>Rename</Button>
-              <Button variant="ghost" size="sm" style={{ width: "100%", justifyContent: "flex-start" }} icon={<Sprout size={14} />} onClick={() => { setEditing("crop"); setMenu(false); }}>Set crop for season</Button>
-              <Button variant="ghost" size="sm" style={{ width: "100%", justifyContent: "flex-start", color: "var(--c-danger)" }} icon={<Trash2 size={14} />} onClick={remove}>Delete field</Button>
+        <div className="fd-body fd-body-ref">
+          {tab === "status" && (
+            <StatusTab
+              field={field}
+              onAddCrop={() => setEditing("crop")}
+              onAddPlanting={() => setEditing("crop")}
+            />
+          )}
+          {tab === "report" && (
+            <div className="card-flat col gap-3">
+              <h3>Field report</h3>
+              <p className="subtle">PDF summary with latest indices, zones and recommendations for this field.</p>
+              {can("reports:create") ? (
+                <Button variant="primary" icon={<FileDown size={15} />} loading={busy} onClick={report}>Download report (2 credits)</Button>
+              ) : (
+                <p className="subtle">Your role cannot generate reports.</p>
+              )}
             </div>
           )}
+          {tab === "data" && <TimeSeriesTab field={field} />}
+          {tab === "yield" && <CompareTab field={field} />}
+          {tab === "zones" && <ZonesTab field={field} />}
+          {tab === "rx" && <PrescriptionsTab field={field} />}
+          {tab === "sampling" && <SamplingTab field={field} />}
+          {tab === "weather" && <WeatherTab field={field} />}
+          {tab === "operations" && <OperationsTab field={field} seasons={seasons} />}
+          {tab === "notes" && <NotesTab field={field} />}
         </div>
       </div>
-      <div className="fd-tabs"><Tabs tabs={TABS} value={tab} onChange={setTab} /></div>
-      <div className="fd-body">
-        {tab === "status" && <StatusTab field={field} />}
-        {tab === "timeseries" && <TimeSeriesTab field={field} />}
-        {tab === "compare" && <CompareTab field={field} />}
-        {tab === "zones" && <ZonesTab field={field} />}
-        {tab === "rx" && <PrescriptionsTab field={field} />}
-        {tab === "sampling" && <SamplingTab field={field} />}
-        {tab === "weather" && <WeatherTab field={field} />}
-        {tab === "operations" && <OperationsTab field={field} seasons={seasons} />}
-        {tab === "notes" && <NotesTab field={field} />}
-      </div>
+
       {editing === "name" && <RenameModal field={field} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />}
       {editing === "crop" && <CropModal field={field} seasons={seasons} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />}
     </>

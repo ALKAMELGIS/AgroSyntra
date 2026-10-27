@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import PaymentRequired
-from app.models import CreditTransaction, CreditWallet, UsageEvent
+from app.models import CreditTransaction, CreditWallet, UsageEvent, User
 from app.services.settings_store import credit_cost
 
 
@@ -55,8 +55,13 @@ def post(
 
 def charge(db: Session, org_id: uuid.UUID, action: str, *, user_id=None, reference=None, platform="web") -> CreditTransaction | None:
     cost = credit_cost(db, action)
-    db.add(UsageEvent(org_id=org_id, user_id=user_id, action=action, platform=platform, credits=cost, meta={"reference": reference}))
-    if cost <= 0:
+    waived = False
+    if user_id is not None:
+        actor = db.get(User, user_id)
+        waived = bool(actor and actor.is_superadmin)
+    billed = 0 if waived else cost
+    db.add(UsageEvent(org_id=org_id, user_id=user_id, action=action, platform=platform, credits=billed, meta={"reference": reference, "waived": waived}))
+    if cost <= 0 or waived:
         return None
     return post(db, org_id, -cost, "charge", action=action, reference=reference, user_id=user_id)
 

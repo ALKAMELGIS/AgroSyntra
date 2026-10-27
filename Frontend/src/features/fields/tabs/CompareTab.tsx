@@ -24,7 +24,13 @@ export function CompareTab({ field }: { field: FieldT }) {
   const ndvi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndvi`);
   const ndmi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndmi`);
   const ndwi = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndwi`);
-  const all = useMemo(() => [...(ndvi.data ?? []), ...(ndmi.data ?? []), ...(ndwi.data ?? [])].filter((o) => o.image_url).sort((a, b) => b.date.localeCompare(a.date)), [ndvi.data, ndmi.data, ndwi.data]);
+  const savi = useApi<Observation[]>(`/fields/${field.id}/observations?index=savi`);
+  const ndre = useApi<Observation[]>(`/fields/${field.id}/observations?index=ndre`);
+  const all = useMemo(
+    () => [...(ndvi.data ?? []), ...(ndmi.data ?? []), ...(ndwi.data ?? []), ...(savi.data ?? []), ...(ndre.data ?? [])]
+      .filter((o) => o.image_url).sort((a, b) => b.date.localeCompare(a.date)),
+    [ndvi.data, ndmi.data, ndwi.data, savi.data, ndre.data],
+  );
   const [a, setA] = useState<string>("");
   const [b, setB] = useState<string>("");
   useEffect(() => { if (all.length >= 2 && !a) { setA(all[1].id); setB(all[0].id); } }, [all, a]);

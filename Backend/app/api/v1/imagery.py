@@ -37,11 +37,12 @@ def scenes(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
 @router.post("/fields/{field_id}/analysis")
 def analyze(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, body.index)
+    billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
     cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
                                                            IndexObservation.index == body.index)).first()
     if cached and cached.image_key and body.stretch == "absolute":
-        return {**obs_out(cached), "range": list(indices.ABS_RANGE[body.index]), "cached": True}
+        rng = indices.ABS_RANGE.get(body.index)
+        return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)
     with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}", platform=ctx.platform):
         result = indices.analyze(scene, geo.from_db(f.geom), body.index, body.stretch)
@@ -74,10 +75,11 @@ def observation_image(obs_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.
 @router.post("/fields/{field_id}/timeseries", response_model=JobOut, status_code=202)
 def timeseries(field_id: uuid.UUID, body: TimeseriesIn, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.analysis_run))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    billing.require_feature(ctx.db, ctx.org.id, "timeseries")
+    billing.require_feature(ctx.db, ctx.org.id, "timeseries", user=ctx.user)
     for ix in body.indices:
         if ix not in indices.INDEX_BANDS:
-            raise BadRequest(f"Unknown index '{ix}'")
+            raise BadRequest(f"Unknown index '{ix}' (colour composites have no time series)")
+        billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(ix), user=ctx.user)
     if body.start >= body.end or (body.end - body.start).days > 800:
         raise BadRequest("Invalid date range (max 800 days)")
     txn = credits.charge(ctx.db, ctx.org.id, "timeseries", user_id=ctx.user.id, reference=f"field:{f.id}", platform=ctx.platform)

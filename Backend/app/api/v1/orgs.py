@@ -31,6 +31,23 @@ def create_org(body: OrgIn, user: User = Depends(get_current_user), db: Session 
     return org
 
 
+@router.get("/orgs/current/limits")
+def current_limits(ctx: OrgContext = Depends(get_org_context)):
+    """Field-area budget for live drawing feedback: how many ha are left on the current plan."""
+    bypass = bool(ctx.user.is_superadmin)
+    plan = billing.current_plan(ctx.db, ctx.org.id)
+    limits = plan.limits or {}
+    from sqlalchemy import func, select as _select
+    from app.models import Field as _Field
+    used = ctx.db.scalar(_select(func.coalesce(func.sum(_Field.area_ha), 0)).where(_Field.org_id == ctx.org.id)) or 0
+    max_area = None if bypass else limits.get("max_area_ha")
+    return {
+        "plan": plan.code, "bypass": bypass,
+        "max_area_ha": max_area, "used_area_ha": round(float(used), 4),
+        "remaining_ha": None if max_area is None else round(max(max_area - float(used), 0), 4),
+    }
+
+
 @router.get("/orgs/current", response_model=OrgOut)
 def current_org(ctx: OrgContext = Depends(get_org_context)):
     return ctx.org
@@ -65,7 +82,7 @@ def _check_assign(ctx: OrgContext, role: str) -> Role:
 @router.post("/orgs/current/invitations", response_model=InviteOut, status_code=201)
 def invite(body: InviteIn, ctx: OrgContext = Depends(require(Perm.members_manage))):
     role = _check_assign(ctx, body.role)
-    billing.check_member_limit(ctx.db, ctx.org.id)
+    billing.check_member_limit(ctx.db, ctx.org.id, user=ctx.user)
     email = body.email.lower()
     existing = ctx.db.execute(select(Membership).join(User, User.id == Membership.user_id)
                               .where(Membership.org_id == ctx.org.id, User.email == email)).first()
@@ -104,7 +121,7 @@ def accept_invite(body: AcceptInviteIn, user: User = Depends(get_current_user), 
     if inv.email != user.email:
         raise Forbidden("This invitation was issued to a different email address")
     if not db.scalars(select(Membership).where(Membership.user_id == user.id, Membership.org_id == inv.org_id)).first():
-        billing.check_member_limit(db, inv.org_id)
+        billing.check_member_limit(db, inv.org_id, user=user)
         db.add(Membership(user_id=user.id, org_id=inv.org_id, role=inv.role))
     inv.accepted_at = datetime.now(UTC)
     audit(db, "member.joined", actor_id=user.id, org_id=inv.org_id)

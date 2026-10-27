@@ -32,6 +32,7 @@ class Zone(IdMixin, TenantMixin, Base):
     geom: Mapped[object] = mapped_column(Geometry("MULTIPOLYGON", srid=4326), nullable=False)
     area_ha: Mapped[float] = mapped_column(Float, nullable=False)
     mean_value: Mapped[float | None] = mapped_column(Float)
+    homogeneity_pct: Mapped[float | None] = mapped_column(Float)  # 0-100, how uniform the zone is internally
 
     zone_map: Mapped[ZoneMap] = relationship(back_populates="zones")
 

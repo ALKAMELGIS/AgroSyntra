@@ -182,3 +182,34 @@ def test_scale_offset_respects_earth_search_harmonization():
     assert indices._scale_offset(asset, {"boa_offset_applied": False}) == (0.0001, -0.1)
     assert indices._scale_offset({}, {"processing_baseline": "05.10"}) == (0.0001, -0.1)
     assert indices._scale_offset({}, {"processing_baseline": "02.14"}) == (0.0001, 0.0)
+
+
+def test_all_index_formulas_on_known_reflectances():
+    # healthy canopy: low red/blue, high NIR, moderate SWIR
+    b = {k: np.full((2, 2), v, np.float32) for k, v in
+         {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+    expect = {
+        "ndvi": (0.40 - 0.04) / 0.44, "ndmi": (0.40 - 0.20) / 0.60, "ndwi": (0.06 - 0.40) / 0.46,
+        "savi": 1.5 * 0.36 / (0.44 + 0.5), "gndvi": 0.34 / 0.46, "ndre": 0.32 / 0.52, "reci": 0.40 / 0.10 - 1,
+        "ndii": 0.22 / 0.62, "nbr": 0.30 / 0.50, "evi": 2.5 * 0.36 / (0.40 + 0.24 - 0.225 + 1),
+        "msavi": (1.8 - np.sqrt(1.8 ** 2 - 8 * 0.36)) / 2,
+    }
+    assert set(expect) == set(indices.INDEX_DEFS)
+    for ix, v in expect.items():
+        assert float(indices.compute(ix, b)[0, 0]) == pytest.approx(v, abs=1e-4), ix
+        lo, hi = indices.ABS_RANGE[ix]
+        assert lo < hi
+    assert indices.feature_for("ndvi") == "ndvi" and indices.feature_for("savi") == "advanced_indices"
+    assert indices.feature_for("truecolor") == "ndvi"
+    with pytest.raises(BadRequest):
+        indices.feature_for("bogus")
+
+
+def test_composite_png_is_rgba_and_masks_outside():
+    b = {k: np.full((3, 3), 0.15, np.float32) for k in ("red", "green", "blue", "nir")}
+    inside = np.ones((3, 3), bool)
+    inside[0, 0] = False
+    from PIL import Image
+    img = Image.open(io.BytesIO(indices.composite_png(b, inside, "truecolor", upscale=1)))
+    assert img.mode == "RGBA" and img.size == (3, 3)
+    assert img.getpixel((0, 0))[3] == 0 and img.getpixel((1, 1))[3] == 255

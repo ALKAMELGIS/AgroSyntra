@@ -80,8 +80,7 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     assert len(ndvi) == 6 and len(ndmi) == 6
     assert [o["date"] for o in ndvi] == sorted(o["date"] for o in ndvi)
     assert all(0.2 < o["mean"] < 0.95 and o["valid_fraction"] == 1.0 for o in ndvi)
-    img = client.get(ndvi[0]["image_url"], headers=a.h)
-    assert img.status_code == 200 and img.content[:4] == b"\x89PNG"
+    assert ndvi[0]["image_url"] is None  # time series stores stats only; map PNGs come from Status analysis
     # re-running reuses stored observations instead of recomputing
     r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h,
                      json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"]}).json()

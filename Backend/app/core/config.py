@@ -26,6 +26,12 @@ class Settings(BaseSettings):
 
     stac_url: str = "https://earth-search.aws.element84.com/v1"
     stac_collection: str = "sentinel-2-l2a"
+    # Sentinel Hub Process/Catalog API — https://www.sentinel-hub.com/develop/api/
+    sentinel_hub_base_url: str = "https://services.sentinel-hub.com"
+    sentinel_hub_client_id: str | None = None
+    sentinel_hub_client_secret: str | None = None
+    # Dashboard → Data collections → Public Data (featured collections)
+    sentinel_hub_instance_id: str | None = None
     open_meteo_url: str = "https://api.open-meteo.com/v1"
     open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1"
     openweather_api_key: str | None = None
@@ -37,6 +43,24 @@ class Settings(BaseSettings):
     public_web_url: str = "http://localhost:5173"
 
     login_rate_limit_per_minute: int = 10
+
+    @field_validator("sentinel_hub_client_secret", mode="before")
+    @classmethod
+    def _clean_sentinel_hub_secret(cls, v):
+        """Ignore placeholder text pasted from the dashboard UI instead of the OAuth client secret."""
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            return v
+        v = v.strip().strip("'\"")
+        if not v:
+            return None
+        low = v.lower()
+        if "public data" in low or "featured collection" in low or "client secret" in low:
+            return None
+        if len(v) < 12:
+            return None
+        return v
 
     @field_validator("openweather_api_key", mode="before")
     @classmethod
@@ -59,10 +83,21 @@ class Settings(BaseSettings):
     def stripe_enabled(self) -> bool:
         return bool(self.stripe_secret_key)
 
+    @property
+    def sentinel_hub_enabled(self) -> bool:
+        return bool(self.sentinel_hub_client_id and self.sentinel_hub_client_secret)
+
 
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
     if s.env == "production" and s.jwt_secret.startswith("change-me"):
         raise RuntimeError("JWT_SECRET must be set in production")
+    if s.sentinel_hub_client_id and not s.sentinel_hub_client_secret:
+        import logging
+
+        logging.getLogger("app.config").warning(
+            "SENTINEL_HUB_CLIENT_ID is set but SENTINEL_HUB_CLIENT_SECRET is missing/invalid — "
+            "using Earth Search STAC instead. Paste the OAuth client secret from Sentinel Hub Dashboard."
+        )
     return s

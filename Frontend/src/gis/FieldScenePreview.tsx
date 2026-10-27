@@ -1,0 +1,160 @@
+import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Corners, FieldT } from "@/lib/api";
+import { satelliteStyle } from "./mapStyle";
+
+const FIT = { padding: { top: 52, bottom: 68, left: 58, right: 48 }, maxZoom: 16.5, duration: 0 };
+
+type Props = {
+  field: FieldT;
+  label: string;
+  overlayUrl: string | null;
+  corners: Corners | null;
+  ramp?: string;
+  rampLabels?: [string, string];
+  showLegend?: boolean;
+  overlayOpacity?: number;
+  showNav?: boolean;
+  canPrev?: boolean;
+  canNext?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
+  expanded?: boolean;
+  onExpand?: () => void;
+  onCloseExpand?: () => void;
+  placeholder?: ReactNode;
+};
+
+export function FieldScenePreview({
+  field,
+  label,
+  overlayUrl,
+  corners,
+  ramp,
+  rampLabels = ["0.0", "0.9"],
+  showLegend = false,
+  overlayOpacity = 0.82,
+  showNav = false,
+  canPrev,
+  canNext,
+  onPrev,
+  onNext,
+  expanded,
+  onExpand,
+  onCloseExpand,
+  placeholder,
+}: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!el.current) return;
+    const [w, s, e, n] = field.bbox;
+    const m = new maplibregl.Map({
+      container: el.current,
+      style: satelliteStyle(),
+      bounds: [[w, s], [e, n]] as LngLatBoundsLike,
+      fitBoundsOptions: FIT,
+      attributionControl: false,
+      interactive: !expanded,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      scrollZoom: expanded,
+    });
+    mapRef.current = m;
+    m.on("load", () => {
+      m.addSource("field", {
+        type: "geojson",
+        data: { type: "Feature", geometry: field.geometry, properties: {} },
+      });
+      m.addLayer({
+        id: "field-line",
+        type: "line",
+        source: "field",
+        paint: { "line-color": "#ffffff", "line-width": 2.5, "line-opacity": 0.95 },
+      });
+      setReady(true);
+    });
+    return () => {
+      m.remove();
+      mapRef.current = null;
+      setReady(false);
+    };
+  }, [field.id, expanded]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    if (m.getLayer("overlay")) m.removeLayer("overlay");
+    if (m.getSource("overlay")) m.removeSource("overlay");
+    if (overlayUrl && corners?.length === 4) {
+      m.addSource("overlay", { type: "image", url: overlayUrl, coordinates: corners });
+      m.addLayer(
+        {
+          id: "overlay",
+          type: "raster",
+          source: "overlay",
+          paint: {
+            "raster-opacity": overlayOpacity,
+            "raster-fade-duration": 0,
+            "raster-resampling": "nearest",
+          },
+        },
+        "field-line",
+      );
+    }
+  }, [ready, overlayUrl, corners, overlayOpacity]);
+
+  useEffect(() => {
+    if (!ready || !mapRef.current) return;
+    mapRef.current.resize();
+    const [w, s, e, n] = field.bbox;
+    mapRef.current.fitBounds([[w, s], [e, n]], FIT);
+  }, [ready, field.bbox, expanded]);
+
+  const shell = (
+    <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
+      <div ref={el} className="fd-preview-map" aria-hidden />
+      {!ready && placeholder && <div className="fd-preview-placeholder fd-preview-placeholder--overlay">{placeholder}</div>}
+      <span className="fd-preview-cap">{label}</span>
+      <div className="fd-preview-tools">
+        {showNav && (
+          <div className="fd-preview-nav">
+            <button type="button" aria-label="Previous scene" disabled={!canPrev} onClick={onPrev}>
+              <ChevronLeft size={16} strokeWidth={2.5} />
+            </button>
+            <button type="button" aria-label="Next scene" disabled={!canNext} onClick={onNext}>
+              <ChevronRight size={16} strokeWidth={2.5} />
+            </button>
+          </div>
+        )}
+        {onExpand && (
+          <button type="button" className="fd-preview-expand" aria-label={expanded ? "Close expanded preview" : "Expand preview"} onClick={expanded ? onCloseExpand : onExpand}>
+            <Maximize2 size={15} strokeWidth={2} />
+          </button>
+        )}
+      </div>
+      {showLegend && ramp && (
+        <div className="fd-preview-legend" aria-hidden>
+          <span className="fd-preview-legend-tick">{rampLabels[1]}</span>
+          <span className="fd-preview-legend-bar" style={{ background: ramp }} />
+          <span className="fd-preview-legend-tick">{rampLabels[0]}</span>
+        </div>
+      )}
+    </div>
+  );
+
+  if (expanded) {
+    return (
+      <div className="fd-preview-fs" role="dialog" aria-modal="true" aria-label={label}>
+        <div className="fd-preview-fs-backdrop" onMouseDown={onCloseExpand} role="presentation" />
+        <div className="fd-preview-fs-inner">{shell}</div>
+      </div>
+    );
+  }
+  return shell;
+}

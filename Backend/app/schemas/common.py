@@ -241,7 +241,7 @@ class NoteOut(BaseModel):
 # ---------- analysis
 class AnalysisIn(BaseModel):
     scene_id: str
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|gndvi|ndre|reci|ndii|nbr|truecolor|falsecolor)$")
     stretch: str = Field(default="absolute", pattern="^(absolute|relative)$")
 
 
@@ -260,6 +260,15 @@ class ZoneMapIn(BaseModel):
     years: int = Field(default=4, ge=1, le=8)
     per_year: int = Field(default=2, ge=1, le=4)
     max_cloud: float = Field(default=10, ge=0, le=60)
+
+
+class SamplingZonesIn(BaseModel):
+    """Adaptive, productivity-aware soil-sampling zones sized to a target hectare count (not fixed squares)."""
+    name: str = "Soil sampling map"
+    zone_size_ha: float = Field(default=5, ge=0.5, le=50)
+    complexity: str = Field(default="medium", pattern="^(low|medium|high)$")
+    match_vra: bool = False
+    source_zone_map_id: uuid.UUID | None = None
 
 
 class ProductIn(BaseModel):
