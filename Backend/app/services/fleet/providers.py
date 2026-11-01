@@ -296,6 +296,8 @@ class RestConnector(Connector):
 
 
 class JohnDeereConnector(RestConnector):
+    can_send_files = True
+
     provider = "john_deere"
     label = "John Deere Operations Center"
     kind = "oauth"
@@ -305,7 +307,7 @@ class JohnDeereConnector(RestConnector):
               ("organization_id", "Operations Center organisation id", False, True, "123456"),
               ("api_base", "API base URL", False, False, "https://partnerapi.deere.com/platform")]
     oauth = {"authorize": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/authorize",
-             "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token", "scope": "ag1 eq1 offline_access"}
+             "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token", "scope": "ag1 eq1 files offline_access"}
     accept = "application/vnd.deere.axiom.v3+json"
 
     def _base(self) -> str:
@@ -333,6 +335,41 @@ class JohnDeereConnector(RestConnector):
             if p.valid():
                 out.append(p)
         return out
+
+
+    def send_file(self, name: str, data: bytes) -> str:
+        """Upload a file (ISOXML prescription zip) to the organisation's Files in Operations Center — from there it goes to the
+        machines' displays by Wireless Data Transfer (or the operator downloads it in Data Manager). Returns the file id."""
+        org = self.config.get("organization_id")
+        if not org:
+            raise ConnectorError("Set the Operations Center organisation id")
+        self.ensure_token()
+        jd_json = "application/vnd.deere.axiom.v3+json"
+
+        def call(method: str, url: str, extra: dict, **kw) -> httpx.Response:
+            with httpx.Client(timeout=httpx.Timeout(120, connect=15), transport=_TRANSPORT.get(self.provider)) as c:
+                r = c.request(method, url, headers={**self.headers(), **extra}, **kw)
+                if r.status_code == 401 and self.secrets.get("refresh_token"):
+                    self.refresh()
+                    r = c.request(method, url, headers={**self.headers(), **extra}, **kw)
+                return r
+
+        try:
+            r = call("POST", f"{self._base()}/organizations/{org}/files", {"Content-Type": jd_json}, json={"name": name})
+            if r.status_code == 403:
+                raise AuthRequired("John Deere refused file access — reconnect to grant the 'files' permission")
+            if r.status_code >= 400:
+                raise ConnectorError(f"John Deere could not create the file ({r.status_code}): {r.text[:200]}")
+            loc = r.headers.get("Location") or r.headers.get("location") or ""
+            file_id = loc.rstrip("/").rsplit("/", 1)[-1] if loc else str((r.json() if r.content else {}).get("id") or "")
+            if not file_id:
+                raise ConnectorError("John Deere did not return a file id")
+            u = call("PUT", f"{self._base()}/files/{file_id}", {"Content-Type": "application/zip"}, content=data)
+            if u.status_code >= 400:
+                raise ConnectorError(f"John Deere rejected the upload ({u.status_code}): {u.text[:200]}")
+        except httpx.HTTPError as e:
+            raise ConnectorError(f"{self.label} unreachable: {e}") from e
+        return file_id
 
 
 class TrimbleConnector(RestConnector):

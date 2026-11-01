@@ -580,3 +580,63 @@ def test_prescription_isoxml_export_grid_and_zones(client, pro, fake_sentinel):
     if water.status_code == 201:
         bad = client.get(f"{BASE}/prescriptions/{water.json()['id']}/export?format=isoxml", headers=pro.h)
         assert bad.status_code == 400 and "Shapefile" in bad.text
+
+
+def test_send_prescription_to_john_deere(client, pro, fake_sentinel):
+    import io as _io
+    import zipfile as _zip
+    from urllib.parse import parse_qs, urlparse
+
+    import httpx
+
+    from app.services.fleet import providers
+
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "JD field", "geometry": FIELD}).json()
+    zm = _zones(client, pro, field["id"])
+    rx = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={
+        "zone_map_id": zm["id"], "name": "Urea top-dress", "kind": "fertilizer",
+        "products": [{"name": "Urea", "unit": "kg/ha", "standard_rate": 150, "rates": {"1": 120, "2": 150, "3": 180}}]}).json()
+    assert client.get(f"{BASE}/prescriptions/{rx['id']}/destinations", headers=pro.h).json() == {"destinations": [], "deliveries": []}
+    got: dict = {"files": 0}
+
+    def handler(req: httpx.Request):
+        if req.url.path.endswith("/v1/token"):
+            return httpx.Response(200, json={"access_token": "jd-a", "refresh_token": "jd-r", "expires_in": 3600})
+        if req.method == "POST" and req.url.path.endswith("/organizations/4242/files"):
+            if got.get("deny"):
+                return httpx.Response(403, json={})
+            assert req.headers["authorization"] == "Bearer jd-a" and "deere.axiom" in req.headers["content-type"]
+            got["name"] = httpx.Response(200, content=req.content).json()["name"]
+            got["files"] += 1
+            return httpx.Response(201, headers={"Location": "https://partnerapi.deere.com/platform/files/777"})
+        if req.method == "PUT" and req.url.path.endswith("/files/777"):
+            assert req.headers["content-type"] == "application/zip"
+            got["zip"] = req.content
+            return httpx.Response(204)
+        return httpx.Response(404, json={})
+
+    providers._TRANSPORT["john_deere"] = httpx.MockTransport(handler)
+    try:
+        c = client.post(f"{BASE}/fleet/connections", headers=pro.h, json={"provider": "john_deere", "name": "JD",
+                        "values": {"client_id": "app", "client_secret": "s", "organization_id": "4242"}}).json()
+        d = client.get(f"{BASE}/prescriptions/{rx['id']}/destinations", headers=pro.h).json()["destinations"]
+        assert len(d) == 1 and d[0]["ready"] is False  # not signed in yet
+        start = client.get(f"{BASE}/fleet/connections/{c['id']}/oauth/start", headers=pro.h).json()
+        q = parse_qs(urlparse(start["url"]).query)
+        assert "files" in q["scope"][0]
+        client.get(f"{BASE}/fleet/oauth/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
+        assert client.get(f"{BASE}/prescriptions/{rx['id']}/destinations", headers=pro.h).json()["destinations"][0]["ready"] is True
+        r = client.post(f"{BASE}/prescriptions/{rx['id']}/send", headers=pro.h, json={"connection_id": c["id"], "mode": "zones"})
+        assert r.status_code == 200, r.text
+        assert r.json()["file_id"] == "777" and got["name"].endswith("_ISOXML.zip") and "JD_field" in got["name"]
+        assert "TASKDATA/TASKDATA.XML" in [n.upper() for n in _zip.ZipFile(_io.BytesIO(got["zip"])).namelist()]
+        dl = client.get(f"{BASE}/prescriptions/{rx['id']}/destinations", headers=pro.h).json()["deliveries"]
+        assert len(dl) == 1 and dl[0]["connection"] == "JD" and dl[0]["mode"] == "zones"
+        got["deny"] = True  # an old sign-in without the 'files' permission
+        r = client.post(f"{BASE}/prescriptions/{rx['id']}/send", headers=pro.h, json={"connection_id": c["id"]})
+        assert r.status_code == 400 and "reconnect" in r.text.lower()
+        assert client.get(f"{BASE}/fleet/connections", headers=pro.h).json()[0]["status"] == "needs_auth"
+        push = client.post(f"{BASE}/fleet/connections", headers=pro.h, json={"provider": "push", "name": "P"}).json()
+        assert client.post(f"{BASE}/prescriptions/{rx['id']}/send", headers=pro.h, json={"connection_id": push["id"]}).status_code == 400
+    finally:
+        providers._TRANSPORT.clear()

@@ -182,3 +182,6 @@
 .mq-sum.is-off { color: #B54708; }
 .mq-zones td, .mq-zones th { padding: 5px 8px; }
 .mq-note { margin: 0; font-size: 12px; }
+.srx { display: flex; flex-direction: column; gap: 10px; }
+.srx-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; }
+.srx-row svg { color: #12B76A; flex: none; }

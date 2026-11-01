@@ -56,6 +56,11 @@ class Connector:
     # form fields shown when adding the connection: (key, label, secret?, required?, placeholder)
     fields: ClassVar[list[tuple[str, str, bool, bool, str]]] = []
 
+    can_send_files = False  # prescriptions can be delivered to this platform (machine displays)
+
+    def send_file(self, name: str, data: bytes) -> str:
+        raise ConnectorError(f"{self.label} can't receive files")
+
     def __init__(self, config: dict, secrets: dict):
         self.config = config or {}
         self.secrets = secrets or {}

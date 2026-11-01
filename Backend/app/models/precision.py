@@ -63,6 +63,8 @@ class Prescription(IdMixin, TimestampMixin, TenantMixin, Base):
     trial_geojson: Mapped[dict | None] = mapped_column(JSONB)  # generated alternating control/treatment strip FeatureCollection
     zone_notes: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)  # {"<zone_class>": "note"}
     notes: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    # sent to machine data platforms: [{at, connection_id, connection, provider, mode, file_id, file_name, by}]
+    deliveries: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
 
 
 class SamplingPlan(IdMixin, TimestampMixin, TenantMixin, Base):

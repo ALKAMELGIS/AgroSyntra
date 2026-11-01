@@ -341,7 +341,14 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Overlap": "تداخل", "Gaps": "فجوات", "Compare with prescription": "مقارنة بالوصفة", "Zone": "المنطقة", "Rate": "المعدل",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Send to machines": "إرسال إلى الآلات", "The prescription is sent as ISOXML to the machine data platform. In John Deere Operations Center it appears in Files, from where Wireless Data Transfer delivers it to the display — no USB stick needed.":
+    "تُرسل الوصفة بصيغة ISOXML إلى منصة بيانات الآلات. في John Deere Operations Center تظهر في Files، ومنها تنقلها خدمة Wireless Data Transfer إلى الشاشة — دون الحاجة إلى ذاكرة USB.", "John Deere Operations Center…": "John Deere Operations Center…",
+  "Wireless to the display, no USB": "لاسلكياً إلى الشاشة، دون USB", "Send": "إرسال", "Send to": "إرسال إلى", "Format": "الصيغة", "Sent": "تم الإرسال",
+  "ISOXML · grid (recommended)": "ISOXML · شبكة (موصى به)", "ISOXML · zones (older displays)": "ISOXML · مناطق (شاشات أقدم)",
+  "Sent — it is now in Operations Center Files, ready for the machine's display": "تم الإرسال — الملف الآن في Files داخل Operations Center وجاهز لشاشة الآلة",
+  "No connected platform can receive prescriptions yet": "لا توجد منصة متصلة تستقبل الوصفات بعد",
+  "Connect John Deere Operations Center in Fleet → Connections. Other terminals: export ISOXML and load it by USB.": "اربط John Deere Operations Center من الأسطول ← الاتصالات. للشاشات الأخرى: صدّر ISOXML وانقله عبر USB.",
+  "Sign in to John Deere first (Fleet → Connections → Connect), then send.": "سجّل الدخول إلى John Deere أولاً (الأسطول ← الاتصالات ← ربط)، ثم أرسل.", "Overlap": "تداخل", "Gaps": "فجوات", "Compare with prescription": "مقارنة بالوصفة", "Zone": "المنطقة", "Rate": "المعدل",
   "Twice": "مرتين", "Missed": "فائتة", "Set the machine's implement width to check overlaps and gaps.": "حدّد عرض المعدّة لفحص التداخل والفجوات.", "h": "س", "Work sessions": "جلسات العمل", "Recorded as operations": "مسجلة كعمليات",
   "To record": "بانتظار التسجيل", "Recorded": "مسجلة", "Dismissed": "متجاهلة", "Open Fleet": "فتح الأسطول", "No machine work recorded here yet": "لا يوجد عمل آليات مسجل هنا بعد",
   "Connect your machines or GPS trackers in Fleet — every time one works this field it appears here with its time, area covered and track.":

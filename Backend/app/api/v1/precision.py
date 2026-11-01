@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_owned, require
@@ -412,6 +414,87 @@ EXPORTS = {"shp": ("application/zip", "zip"), "geojson": ("application/geo+json"
            "tif": ("image/tiff", "tif"), "isoxml": ("application/zip", "zip")}
 
 
+def _isoxml_bytes(ctx: OrgContext, p: Prescription, field: Field, parts, mode: str, cell_m: float) -> bytes:
+    from app.models import Farm
+    from app.services import isoxml
+
+    farm = ctx.db.get(Farm, field.farm_id) if field.farm_id else None
+    try:
+        return isoxml.task_zip(parts, p.products, task_name=p.name, field_name=field.name, field_geom=geo.from_db(field.geom),
+                               field_area_ha=field.area_ha, farm_name=farm.name if farm else "", customer=ctx.org.name, mode=mode, cell_m=cell_m)
+    except isoxml.IsoxmlError as e:
+        raise BadRequest(str(e)) from e
+
+
+@router.get("/prescriptions/{rx_id}/destinations")
+def rx_destinations(rx_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Connected machine-data platforms this prescription can be sent to, and what was sent already."""
+    from app.models import FleetConnection
+    from app.services.fleet.providers import REGISTRY
+    from app.services.fleet.secrets import unseal
+
+    p = get_owned(ctx.db, Prescription, rx_id, ctx.org.id, "Prescription")
+    out = []
+    for c in ctx.db.scalars(select(FleetConnection).where(FleetConnection.org_id == ctx.org.id).order_by(FleetConnection.name)):
+        cls = REGISTRY.get(c.provider)
+        if cls is None or not cls.can_send_files:
+            continue
+        out.append({"id": str(c.id), "name": c.name, "provider": c.provider, "provider_label": cls.label,
+                    "ready": c.status != "disabled" and bool(unseal(c.secret_enc).get("access_token"))})
+    return {"destinations": out, "deliveries": list(reversed(p.deliveries or []))}
+
+
+class RxSend(BaseModel):
+    connection_id: uuid.UUID
+    mode: str = PField(default="grid", pattern="^(grid|zones)$")
+    resolution_m: float = PField(default=5, ge=1, le=30)
+
+
+@router.post("/prescriptions/{rx_id}/send")
+def send_prescription(rx_id: uuid.UUID, body: RxSend, ctx: OrgContext = Depends(require(Perm.prescriptions_write))):
+    """Send the prescription as ISOXML to a connected platform (John Deere Operations Center → the machines' displays)."""
+    from app.models import FleetConnection
+    from app.services import isoxml
+    from app.services.fleet.base import AuthRequired, ConnectorError
+    from app.services.fleet.secrets import seal, unseal
+    from app.services.fleet.service import connector_for
+
+    p = get_owned(ctx.db, Prescription, rx_id, ctx.org.id, "Prescription")
+    conn = get_owned(ctx.db, FleetConnection, body.connection_id, ctx.org.id, "Connection")
+    zm = ctx.db.get(ZoneMap, p.zone_map_id)
+    field = ctx.db.get(Field, p.field_id)
+    summary = _summary(zm, field, p.products, p.trial_geojson)
+    if summary["errors"]:
+        raise HTTPException(status_code=422, detail={"code": "invalid_prescription", "message": "This prescription is not valid for export",
+                                                     "errors": summary["errors"]})
+    try:
+        isoxml.check_products(p.products)
+        c = connector_for(conn)
+    except (isoxml.IsoxmlError, ConnectorError) as e:
+        raise BadRequest(str(e)) from e
+    if not c.can_send_files:
+        raise BadRequest(f"{c.label} can't receive prescriptions")
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", f"{field.name}_{p.name}").strip("_")[:60] or "prescription"
+    name = f"{safe}_ISOXML.zip"
+    with credits.metered(ctx.db, ctx.org.id, "prescription_export", user_id=ctx.user.id, reference=f"rx:{p.id}:send:{conn.id}", platform=ctx.platform):
+        data = _isoxml_bytes(ctx, p, field, _parts(p, zm), body.mode, body.resolution_m)
+        try:
+            file_id = c.send_file(name, data)
+        except AuthRequired as e:
+            conn.status, conn.last_error = "needs_auth", str(e)
+            ctx.db.commit()
+            raise BadRequest(str(e)) from e
+        except ConnectorError as e:
+            raise BadRequest(str(e)) from e
+    if c.secrets != unseal(conn.secret_enc):
+        conn.secret_enc = seal(c.secrets)
+    rec = {"at": datetime.now(UTC).isoformat(), "connection_id": str(conn.id), "connection": conn.name, "provider": conn.provider,
+           "mode": body.mode, "file_id": file_id, "file_name": name, "by": ctx.user.full_name or ctx.user.email}
+    p.deliveries = [*(p.deliveries or []), rec][-50:]
+    ctx.db.commit()
+    return rec
+
+
 @router.get("/prescriptions/{rx_id}/export")
 def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pattern="^(shp|geojson|csv|tif|isoxml)$"),
                         resolution_m: float = Query(default=5, ge=1, le=30), ctx: OrgContext = Depends(require(Perm.prescriptions_write)),
@@ -443,15 +526,7 @@ def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pat
             except ValueError as e:
                 raise BadRequest(str(e)) from e
         elif format == "isoxml":
-            from app.models import Farm
-
-            farm = ctx.db.get(Farm, field.farm_id) if field.farm_id else None
-            try:
-                data = isoxml.task_zip(parts, p.products, task_name=p.name, field_name=field.name, field_geom=geo.from_db(field.geom),
-                                       field_area_ha=field.area_ha, farm_name=farm.name if farm else "", customer=ctx.org.name,
-                                       mode=isoxml_mode, cell_m=resolution_m)
-            except isoxml.IsoxmlError as e:
-                raise BadRequest(str(e)) from e
+            data = _isoxml_bytes(ctx, p, field, parts, isoxml_mode, resolution_m)
         else:
             data = exports.shapefile_zip(parts, p.products, p.name)
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", p.name).strip("_")[:40] or "prescription"

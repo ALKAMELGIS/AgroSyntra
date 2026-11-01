@@ -9,6 +9,7 @@ import { CropSelect } from "../crops";
 import { Dropdown } from "../Dropdown";
 import { INDEX_INFO, type FieldIndex } from "../indices";
 import { useWorkspace, type SourceSpec } from "../workspace";
+import { SendRxModal } from "./SendRxModal";
 
 export const KINDS = [
   { id: "planting", label: "Seeding", icon: Sprout, unit: "seeds/ha", rate: 80000, product: "Seed" },
@@ -176,6 +177,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
   const [saved, setSaved] = useState<Prescription | null>(existing ?? null);
   const [savedBody, setSavedBody] = useState<string>(existing ? "" : "");
   const [exportOpen, setExportOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   useEffect(() => {
     if (!exportOpen) return;
     const h = (e: MouseEvent | KeyboardEvent) => {
@@ -402,8 +404,11 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
               <p className="vra-exp-h">Tractor terminals (ISO 11783)</p>
               <button type="button" role="menuitem" onClick={() => void exp("isoxml")}><span>ISOXML · grid</span><small>Trimble, CNH, Raven, Topcon, Müller…</small></button>
               <button type="button" role="menuitem" onClick={() => void exp("isoxml-zones")}><span>ISOXML · zones</span><small>Older terminals without grid support</small></button>
+              <p className="vra-exp-h">Send to machines</p>
+              <button type="button" role="menuitem" onClick={() => { setExportOpen(false); setSendOpen(true); }}><span>John Deere Operations Center…</span><small>Wireless to the display, no USB</small></button>
             </div>
           )}
+          {sendOpen && saved && <SendRxModal rxId={saved.id} rxName={saved.name} onClose={() => setSendOpen(false)} />}
         </div>
       </footer>
     </div>
