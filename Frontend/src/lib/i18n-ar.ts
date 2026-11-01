@@ -290,7 +290,75 @@ const W: Record<string, string> = {
 export const CROPS_AR: Record<string, string> = {"Alfalfa": "برسيم حجازي", "Barley, spring": "شعير ربيعي", "Barley, winter": "شعير شتوي", "Bean, kidney": "فاصوليا حمراء", "Buckwheat": "حنطة سوداء", "Canola": "كانولا", "Carrot": "جزر", "Chickpea": "حمص", "Corn, grain": "ذرة حبوب", "Corn, silage": "ذرة علفية", "Cotton": "قطن", "Cucumber": "خيار", "Date palm": "نخيل التمر", "Fallow": "أرض متروكة", "Flax": "كتان", "Grapes": "عنب", "Lemon": "ليمون", "Lentil": "عدس", "Lettuce": "خس", "Maize silage": "ذرة علفية", "Millet": "دخن", "Oats": "شوفان", "Olive": "زيتون", "Onion": "بصل", "Orange": "برتقال", "Peanuts": "فول سوداني", "Peas": "بازلاء", "Pepper": "فلفل", "Potato": "بطاطس", "Rapeseed, winter": "لفت زيتي شتوي", "Rhodes grass": "حشيشة رودس", "Rice": "أرز", "Rye": "جاودار", "Sorghum": "ذرة رفيعة", "Soybean": "فول الصويا", "Sudan grass": "حشيشة السودان", "Sugar beet": "بنجر سكري", "Sugarcane": "قصب السكر", "Sunflower": "دوار الشمس", "Tomato": "طماطم", "Watermelon": "بطيخ", "Wheat, durum": "قمح قاسي", "Wheat, spring": "قمح ربيعي", "Wheat, winter": "قمح شتوي"};
 
 /** Phrases that carry numbers or names: [pattern on the English text, Arabic builder]. Order matters (first match wins). */
+
+// ---------------------------------------------------------------- fleet & live tracking
+const FLEET: Record<string, string> = {
+  "Fleet": "الأسطول", "Fleet connections": "اتصالات الأسطول", "Connections": "الاتصالات", "Add machine": "إضافة آلة", "Edit machine": "تعديل الآلة",
+  "Machines (fleet)": "الآلات (الأسطول)", "Search machines or fields": "ابحث عن آلة أو حقل", "Search machines": "ابحث عن آلة",
+  "Working": "تعمل", "Moving": "تتحرك", "Idle": "خاملة", "Engine off": "المحرك مطفأ", "Offline": "غير متصلة", "No data yet": "لا بيانات بعد",
+  "Waiting for the first position": "بانتظار أول موقع",
+  "Tractor": "جرار", "Sprayer": "رشاشة", "Combine": "حصادة", "Truck": "شاحنة", "Pickup": "بيك أب", "Drone": "طائرة مسيّرة", "Worker (phone)": "عامل (هاتف)",
+  "Implement": "معدّة ملحقة", "Other": "أخرى", "Type": "النوع", "Make": "الشركة المصنعة", "Model": "الطراز", "Colour": "اللون", "Tracking": "التتبع",
+  "Paused (ignore new positions)": "موقوف (تجاهل المواقع الجديدة)", "Implement / working width": "عرض المعدّة / عرض العمل", "Used to compute the area covered": "يُستخدم لحساب المساحة المغطاة",
+  "Machines from connected sources are added automatically. Add one by hand to import GPX/CSV tracks for it.": "تُضاف آلات المصادر المتصلة تلقائياً. أضف آلة يدوياً لاستيراد مسارات GPX/CSV لها.",
+  "No machines yet": "لا آلات بعد", "Connect a source": "ربط مصدر",
+  "Connect John Deere, Trimble, a Traccar server with any GPS tracker, or send positions from phones and gateways — machines appear here and on the map live.":
+    "اربط John Deere أو Trimble أو خادم Traccar مع أي جهاز تتبع GPS، أو أرسل المواقع من الهواتف والبوابات — تظهر الآلات هنا وعلى الخريطة مباشرة.",
+  "Yesterday": "أمس", "24 h": "24 ساعة", "7 days": "7 أيام", "Distance": "المسافة", "Avg speed": "متوسط السرعة", "Speed": "السرعة",
+  "implement up": "المعدّة مرفوعة", "Work by field": "العمل حسب الحقل", "Record as operation": "تسجيل كعملية", "Operation recorded": "تم تسجيل العملية",
+  "No time inside your fields in this period.": "لم تقضِ الآلة وقتاً داخل حقولك في هذه الفترة.",
+  "Set the implement width (Edit machine) to see the area covered.": "حدّد عرض المعدّة (تعديل الآلة) لعرض المساحة المغطاة.",
+  "Import a track (GPX or CSV) for this machine": "استيراد مسار (GPX أو CSV) لهذه الآلة",
+  "Replay": "إعادة التشغيل", "Stop replay": "إيقاف إعادة التشغيل", "Replay speed": "سرعة إعادة التشغيل", "Replay position": "موضع إعادة التشغيل",
+  "Fuel": "الوقود", "Battery": "البطارية", "Expand panel": "توسيع اللوحة", "Collapse panel": "طي اللوحة",
+  "Every source feeds the same map through one unified connector — mix John Deere, Trimble and ordinary GPS trackers on any machine.":
+    "كل مصدر يغذي الخريطة نفسها عبر موصل موحد — امزج John Deere وTrimble وأجهزة تتبع GPS العادية على أي آلة.",
+  "Connected": "متصل", "Sign-in needed": "يلزم تسجيل الدخول", "Error": "خطأ", "Paused": "موقوف", "Connect": "ربط", "Reconnect": "إعادة الربط",
+  "Test": "اختبار", "Sync now": "مزامنة الآن", "New URL": "رابط جديد", "Pause": "إيقاف مؤقت", "Resume": "استئناف", "Remove connection": "إزالة الاتصال",
+  "Add a source": "إضافة مصدر", "Only owners and admins can add or change connections.": "يمكن للمالكين والمسؤولين فقط إضافة الاتصالات أو تغييرها.",
+  "JSON (trackers, gateways, scripts)": "JSON (أجهزة التتبع، البوابات، السكربتات)", "OsmAnd protocol (Traccar Client / GPSLogger on phones)": "بروتوكول OsmAnd (Traccar Client / GPSLogger على الهواتف)",
+  "How to send positions": "كيفية إرسال المواقع", "Phones:": "الهواتف:", "Trackers / gateways:": "أجهزة التتبع / البوابات:",
+  "Register this redirect URL in the provider's developer portal": "سجّل رابط إعادة التوجيه هذا في بوابة المطورين لدى المزوّد",
+  "Connection name": "اسم الاتصال", "Passwords, keys and tokens are stored encrypted and never shown again.": "تُخزَّن كلمات المرور والمفاتيح والرموز مشفّرة ولا تُعرض مرة أخرى.",
+  "Save & sign in": "حفظ وتسجيل الدخول", "Save & test": "حفظ واختبار", "Create ingest URL": "إنشاء رابط الاستقبال",
+  "Connected — machines will appear after the first sync": "تم الربط — ستظهر الآلات بعد أول مزامنة",
+  "Sign-in with the provider didn't complete — try Connect again": "لم يكتمل تسجيل الدخول لدى المزوّد — حاول الربط مجدداً",
+  "Create a new ingest URL? Devices using the old one will stop reporting until you update them.": "إنشاء رابط استقبال جديد؟ ستتوقف الأجهزة التي تستخدم الرابط القديم عن الإرسال حتى تحدّثها.",
+  "GPS trackers & phones (HTTP push)": "أجهزة تتبع GPS والهواتف (إرسال HTTP)", "Traccar server (any GPS tracker)": "خادم Traccar (أي جهاز تتبع GPS)",
+  "John Deere Operations Center": "John Deere Operations Center", "Trimble Agriculture": "Trimble Agriculture", "Other fleet API (REST)": "واجهة أسطول أخرى (REST)",
+  "Any tracker, gateway or phone app that can send HTTP: JSON to the ingest URL, or the OsmAnd protocol (Traccar Client, GPSLogger). New devices appear automatically.":
+    "أي جهاز تتبع أو بوابة أو تطبيق هاتف يرسل عبر HTTP: ‏JSON إلى رابط الاستقبال، أو بروتوكول OsmAnd ‏(Traccar Client، GPSLogger). تظهر الأجهزة الجديدة تلقائياً.",
+  "Pull devices and positions from a Traccar server — it decodes 200+ tracker protocols (Teltonika, Queclink, Concox…).": "سحب الأجهزة والمواقع من خادم Traccar — يدعم أكثر من 200 بروتوكول تتبع (Teltonika، Queclink، Concox…).",
+  "Any telematics REST API: configure the URLs and JSON keys. Auth by API key header or bearer token.": "أي واجهة REST للتتبع عن بُعد: اضبط الروابط ومفاتيح JSON. المصادقة بمفتاح API أو رمز Bearer.",
+  "Machines and location history from John Deere Operations Center (JDLink). Needs an application on developer.deere.com (client id/secret) with the redirect URL shown below, and the organisation id.":
+    "الآلات وسجل مواقعها من John Deere Operations Center ‏(JDLink). يتطلب تطبيقاً على developer.deere.com (معرّف وسر العميل) مع رابط إعادة التوجيه أدناه، ومعرّف المؤسسة.",
+  "Vehicles and positions from Trimble Agriculture via Trimble Identity (OAuth 2.0). Ask Trimble for API access; set the vehicle and position endpoints of your Trimble API plan below.":
+    "المركبات والمواقع من Trimble Agriculture عبر Trimble Identity ‏(OAuth 2.0). اطلب من Trimble صلاحية الوصول للواجهة، واضبط روابط المركبات والمواقع الخاصة بخطتك أدناه.",
+  "Speed unit sent by the devices (kmh, kn, mps, mph)": "وحدة السرعة المرسلة من الأجهزة (kmh، kn، mps، mph)", "Server URL": "رابط الخادم", "User e-mail": "بريد المستخدم",
+  "API token (instead of e-mail/password)": "رمز API (بدلاً من البريد/كلمة المرور)", "Devices URL": "رابط الأجهزة", "Device id key": "مفتاح معرّف الجهاز", "Device name key": "مفتاح اسم الجهاز",
+  "List key in the devices response (dotted, empty = root)": "مفتاح القائمة في استجابة الأجهزة (بالنقاط، فارغ = الجذر)", "Positions URL ({device_id}, {from}, {to})": "رابط المواقع ({device_id}، {from}، {to})",
+  "List key in the positions response": "مفتاح القائمة في استجابة المواقع", "Latitude key": "مفتاح خط العرض", "Longitude key": "مفتاح خط الطول", "Timestamp key": "مفتاح الوقت",
+  "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
+  "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
+  "never": "أبداً",
+};
+function tf(s: string): string { return FLEET[s] ?? tr2(s); }
+
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // fleet
+  [/^(Working|Moving|Idle|Engine off)((?: · .+)?)$/, (m) => [FLEET[m[1]], ...m[2].split(" · ").slice(1).map((x) => x.replace(/^([\d.,]+) km\/h$/, "$1 كم/س"))].join(" · ")],
+  [/^Offline · (.+)$/, (m) => `غير متصلة · ${tf(m[1])}`],
+  [/^(\d+) machines?(?: · updated (.+))?$/, (m) => `${m[1]} آلات${m[2] ? ` · حُدّث ${tf(m[2])}` : ""}`],
+  [/^(.+) · (\d+) machines? · (last data|synced) (.+)$/, (m) => `${tf(m[1])} · ${m[2]} آلات · ${m[3] === "synced" ? "آخر مزامنة" : "آخر بيانات"} ${tf(m[4])}`],
+  [/^(\d+) machines · (\d+) new positions$/, (m) => `${m[1]} آلات · ${m[2]} موقع جديد`],
+  [/^(\d+) positions imported$/, (m) => `تم استيراد ${m[1]} موقع`],
+  [/^Connect (.+)$/, (m) => `ربط ${tf(m[1])}`],
+  [/^Remove “(.+)”\? Machines and their history stay\.$/, (m) => `إزالة «${m[1]}»؟ تبقى الآلات وسجلها.`],
+  [/^Delete (.+) and its position history\?$/, (m) => `حذف ${m[1]} وسجل مواقعها؟`],
+  [/^([\d.,]+) km\/h$/, (m) => `${m[1]} كم/س`],
+  [/^(\d+)h (\d+)m · ([\d.,]+) km(?: · ([\d.,]+) ha \((\d+)%\))?$/, (m) => `${m[1]}س ${m[2]}د · ${m[3]} كم${m[4] ? ` · ${m[4]} هكتار (${m[5]}%)` : ""}`],
+  [/^([\d.,]+)h ([\d.,]+)m$/, (m) => `${m[1]}س ${m[2]}د`],
+  [/^([\d.,]+) km · ([\d.,]+) ha \(([\d.,]+)%\)$/, (m) => `${m[1]} كم · ${m[2]} هكتار (${m[3]}%)`],
   [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(?:, (\d{4}))?$/, (m) => `${+m[2]} ${MONTHS[m[1]]}${m[3] ? ` ${m[3]}` : ""}`],
   [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4}) – (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})$/,
     (m) => `${+m[2]} ${MONTHS[m[1]]} ${m[3]} – ${+m[5]} ${MONTHS[m[4]]} ${m[6]}`],
@@ -384,4 +452,4 @@ function tr2(s: string): string {
   return day(s);
 }
 
-export const AR: Record<string, string> = { ...W, ...CROPS_AR };
+export const AR: Record<string, string> = { ...FLEET, ...W, ...CROPS_AR };

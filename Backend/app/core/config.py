@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
     public_web_url: str = "http://localhost:5173"
+    # Public address of this API (OAuth redirect for John Deere / Trimble and the device ingest URLs shown to users)
+    public_api_url: str = "http://localhost:8000"
+    fleet_poll_seconds: int = 60
 
     login_rate_limit_per_minute: int = 10
 

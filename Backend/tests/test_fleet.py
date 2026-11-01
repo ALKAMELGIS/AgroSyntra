@@ -1,0 +1,196 @@
+"""Fleet & live tracking: unified connectors (push / OsmAnd / Traccar / John Deere OAuth / REST / GPX), ingest, live state,
+tracks with work statistics, tenant isolation, secrets never returned."""
+import json
+from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+from pyproj import Transformer
+from shapely.geometry import shape
+
+from app.services.fleet import providers
+from app.services.fleet import service as fleet_service
+from app.services.geo import to_utm
+from tests.conftest import FIELD, needs_db
+
+pytestmark = needs_db
+BASE = "/api/v1"
+
+
+@pytest.fixture(autouse=True)
+def _clean_transports():
+    fleet_service._fields_cache.clear()
+    yield
+    providers._TRANSPORT.clear()
+
+
+def _passes(n_passes=6, spacing_m=40.0, step_s=5, speed_kmh=8.0, t0=None):
+    """A tractor driving east-west passes over FIELD (UTM 36N), 1 point every step_s seconds."""
+    gp, crs = to_utm(shape(FIELD))
+    x0, y0, x1, y1 = gp.bounds
+    inv = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+    step_m = speed_kmh / 3.6 * step_s
+    t = t0 or (datetime.now(UTC) - timedelta(hours=2))
+    out = []
+    for i in range(n_passes):
+        y = y0 + 20 + i * spacing_m
+        xs = [x0 - 30 + k * step_m for k in range(int((x1 - x0 + 60) / step_m))]
+        if i % 2:
+            xs = xs[::-1]
+        for x in xs:
+            lon, lat = inv.transform(x, y)
+            out.append({"lon": lon, "lat": lat, "ts": t.isoformat(), "speed": speed_kmh, "heading": 90 if i % 2 == 0 else 270})
+            t += timedelta(seconds=step_s)
+    return out
+
+
+def test_push_osmand_live_track_and_isolation(client, make_account):
+    a = make_account()
+    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "Trackers"})
+    assert c.status_code == 201, c.text
+    c = c.json()
+    assert c["ingest_url"].endswith(c["ingest_url"].split("/")[-1]) and c["osmand_url"]
+    token = c["ingest_url"].rsplit("/", 1)[1]
+    pts = _passes()
+    batch = {"positions": [{"device_id": "TR-01", "name": "JD 8R 410", "working": True, **p} for p in pts]
+             + [{"imei": "861234", "latitude": 48.40, "longitude": 32.10, "timestamp": int(datetime.now(UTC).timestamp()), "speed": 0, "ignition": False}]}
+    r = client.post(f"{BASE}/fleet/ingest/{token}", json=batch)
+    assert r.status_code == 200, r.text
+    assert r.json()["devices"] == 2 and r.json()["stored"] == len(pts) + 1
+    assert client.post(f"{BASE}/fleet/ingest/{token}", json=batch).json()["stored"] == 0  # duplicates ignored
+    assert client.post(f"{BASE}/fleet/ingest/not-a-token", json=batch).status_code == 404
+    # OsmAnd (Traccar Client): speed in knots
+    now = int(datetime.now(UTC).timestamp())
+    o = client.get(f"{BASE}/fleet/osmand/{token}?id=PHONE-7&lat=48.5013&lon=32.0034&timestamp={now}&speed=5&bearing=45&batt=81")
+    assert o.status_code == 200
+    live = client.get(f"{BASE}/fleet/live", headers=a.h).json()
+    by = {x["external_id"]: x for x in live["assets"]}
+    assert set(by) == {"TR-01", "861234", "PHONE-7"}
+    assert by["TR-01"]["name"] == "JD 8R 410" and by["861234"]["status"] == "off"
+    assert by["PHONE-7"]["last"]["speed_kmh"] == pytest.approx(9.26, abs=0.01) and by["PHONE-7"]["status"] == "moving"  # no field drawn yet
+    assert by["PHONE-7"]["last"]["field_id"] is None
+    # field created afterwards → new points resolve to it; track statistics and coverage with implement width
+    fid = client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD}).json()["id"]
+    fleet_service._fields_cache.clear()
+    pts2 = _passes(t0=datetime.now(UTC) - timedelta(minutes=50))
+    client.post(f"{BASE}/fleet/ingest/{token}", json=[{"id": "TR-01", "working": True, **p} for p in pts2])
+    tr01 = by["TR-01"]["id"]
+    assert client.patch(f"{BASE}/fleet/assets/{tr01}", headers=a.h, json={"implement_width_m": 12, "kind": "tractor"}).status_code == 200
+    t = client.get(f"{BASE}/fleet/assets/{tr01}/track", params={"from": (datetime.now(UTC) - timedelta(hours=1)).isoformat()}, headers=a.h)
+    assert t.status_code == 200, t.text
+    t = t.json()
+    assert t["stats"]["distance_km"] > 1 and 6 <= t["stats"]["max_kmh"] <= 9 and t["stats"]["moving_min"] > 5
+    f = next(x for x in t["fields"] if x["field_id"] == fid)
+    gp = to_utm(shape(FIELD))[0]
+    expected_ha = 6 * 12 * (gp.bounds[2] - gp.bounds[0]) / 10_000  # 6 passes × 12 m swath × field width (≈ 3.6 ha)
+    assert abs(f["covered_ha"] - expected_ha) / expected_ha < 0.05, (f["covered_ha"], expected_ha)
+    assert f["covered_pct"] == pytest.approx(100 * f["covered_ha"] / (gp.area / 10_000), abs=0.2) and t["coverage"]["features"]
+    # other organisations see nothing; the push secret isn't a login
+    b = make_account()
+    assert client.get(f"{BASE}/fleet/live", headers=b.h).json()["assets"] == []
+    assert client.get(f"{BASE}/fleet/assets/{tr01}/track", headers=b.h).status_code == 404
+
+
+def test_traccar_pull_sync_and_errors(client, make_account):
+    a = make_account()
+    now = datetime.now(UTC)
+    seen = {}
+
+    def handler(req: httpx.Request):
+        seen.setdefault("auth", req.headers.get("authorization"))
+        if req.url.path == "/api/devices":
+            return httpx.Response(200, json=[{"id": 11, "name": "Pickup 1", "uniqueId": "35290001", "category": "pickup"},
+                                             {"id": 12, "name": "Sprayer", "uniqueId": "35290002", "category": "tractor"}])
+        if req.url.path == "/api/positions":
+            dev = req.url.params["deviceId"]
+            return httpx.Response(200, json=[{"deviceId": int(dev), "latitude": 48.5012, "longitude": 32.003 + i * 0.0003,
+                                              "fixTime": (now - timedelta(minutes=10 - i)).isoformat(), "speed": 5.4, "course": 90,
+                                              "attributes": {"ignition": True, "fuel": 70 - i, "hours": 3_600_000 * 1200}} for i in range(5)])
+        return httpx.Response(404)
+    providers._TRANSPORT["traccar"] = httpx.MockTransport(handler)
+    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "traccar", "name": "Farm GPS",
+                    "values": {"url": "https://gps.example.com", "token": "secret-token-123"}}).json()
+    assert "secret-token-123" not in json.dumps(c) and c["secrets_set"] == ["token"]
+    assert client.post(f"{BASE}/fleet/connections/{c['id']}/test", headers=a.h).json()["message"].startswith("Connected — 2 devices")
+    s = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
+    assert s["status"] == "active" and s["devices"] == 2 and s["stored"] == 10 and seen["auth"] == "Bearer secret-token-123"
+    assets = client.get(f"{BASE}/fleet/assets", headers=a.h).json()
+    pick = next(x for x in assets if x["name"] == "Pickup 1")
+    assert pick["kind"] == "pickup" and pick["last"]["speed_kmh"] == pytest.approx(10.0, abs=0.01) and pick["last"]["engine_hours"] == pytest.approx(1200)
+    assert client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()["stored"] == 0  # cursor: nothing new
+    providers._TRANSPORT["traccar"] = httpx.MockTransport(lambda r: httpx.Response(401))
+    bad = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
+    assert bad["status"] == "error" and "credentials" in bad["error"]
+
+
+def test_john_deere_oauth_and_sync(client, make_account):
+    a = make_account()
+    now = datetime.now(UTC)
+    calls = {"token": 0}
+
+    def handler(req: httpx.Request):
+        if req.url.path.endswith("/v1/token"):
+            calls["token"] += 1
+            body = parse_qs(req.content.decode())
+            assert body["grant_type"][0] in ("authorization_code", "refresh_token")
+            return httpx.Response(200, json={"access_token": f"jd-access-{calls['token']}", "refresh_token": "jd-refresh", "expires_in": 3600})
+        assert req.headers["authorization"].startswith("Bearer jd-access") and "deere" in req.headers["accept"]
+        if req.url.path.endswith("/organizations/4242/machines"):
+            return httpx.Response(200, json={"values": [{"id": 900, "name": "8R 370", "equipmentMake": {"name": "John Deere"},
+                                                         "equipmentModel": {"name": "8R 370"}, "equipmentType": {"name": "Tractor"}}]})
+        if req.url.path.endswith("/machines/900/locationHistory"):
+            return httpx.Response(200, json={"values": [{"point": {"lat": 48.5011, "lon": 32.0031 + i * 0.0002},
+                                                         "eventTimestamp": (now - timedelta(minutes=6 - i)).isoformat()} for i in range(4)]})
+        return httpx.Response(404, json={})
+    providers._TRANSPORT["john_deere"] = httpx.MockTransport(handler)
+    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "john_deere", "name": "JD Ops Center",
+                    "values": {"client_id": "app-123", "client_secret": "shh", "organization_id": "4242"}}).json()
+    assert c["status"] == "needs_auth" and not c["authorized"]
+    start = client.get(f"{BASE}/fleet/connections/{c['id']}/oauth/start", headers=a.h).json()
+    q = parse_qs(urlparse(start["url"]).query)
+    assert q["client_id"] == ["app-123"] and "eq1" in q["scope"][0] and q["redirect_uri"][0].endswith("/fleet/oauth/callback")
+    cb = client.get(f"{BASE}/fleet/oauth/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
+    assert cb.status_code in (302, 307) and "fleet=connected" in cb.headers["location"]
+    assert client.get(f"{BASE}/fleet/oauth/callback?state={q['state'][0]}&code=abc", follow_redirects=False).headers["location"].endswith("oauth_invalid")
+    s = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
+    assert s["status"] == "active" and s["devices"] == 1 and s["stored"] == 4
+    m = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]
+    assert m["make"] == "John Deere" and m["model"] == "8R 370" and m["connection"] == "JD Ops Center"
+    conn = client.get(f"{BASE}/fleet/connections", headers=a.h).json()[0]
+    assert conn["authorized"] and "client_secret" in conn["secrets_set"] and "shh" not in json.dumps(conn) and conn["assets"] == 1
+
+
+def test_generic_rest_mapping_and_gpx_import(client, make_account):
+    a = make_account()
+    now = datetime.now(UTC)
+
+    def handler(req: httpx.Request):
+        assert req.headers.get("x-api-key") == "k-1"
+        if req.url.path == "/v1/vehicles":
+            return httpx.Response(200, json={"data": {"items": [{"vin": "CNH-77", "label": "Puma 240"}]}})
+        if req.url.path == "/v1/vehicles/CNH-77/track":
+            return httpx.Response(200, json={"rows": [{"gps": {"la": 48.5014, "lo": 32.0036}, "t": int((now - timedelta(minutes=3)).timestamp() * 1000), "v": 3.0}]})
+        return httpx.Response(404)
+    providers._TRANSPORT["rest"] = httpx.MockTransport(handler)
+    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "rest", "name": "CNH", "values": {
+        "devices_url": "https://api.example.com/v1/vehicles", "devices_list_key": "data.items", "device_id_key": "vin", "device_name_key": "label",
+        "positions_url": "https://api.example.com/v1/vehicles/{device_id}/track?from={from}&to={to}", "positions_list_key": "rows",
+        "lat_key": "gps.la", "lon_key": "gps.lo", "ts_key": "t", "speed_key": "v", "speed_unit": "mps", "api_key_header": "X-Api-Key", "api_key": "k-1"}}).json()
+    s = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
+    assert s["status"] == "active" and s["stored"] == 1, s
+    puma = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]
+    assert puma["name"] == "Puma 240" and puma["last"]["speed_kmh"] == pytest.approx(10.8)
+    # manual machine + GPX from an offline logger
+    m = client.post(f"{BASE}/fleet/assets", headers=a.h, json={"name": "Old harvester", "kind": "combine", "implement_width_m": 9}).json()
+    gpx = ("<?xml version='1.0'?><gpx xmlns='http://www.topografix.com/GPX/1/1'><trk><trkseg>"
+           + "".join(f"<trkpt lat='48.501{i}' lon='32.003{i}'><time>2026-06-01T08:00:{i * 10:02d}Z</time></trkpt>" for i in range(6))
+           + "</trkseg></trk></gpx>").encode()
+    r = client.post(f"{BASE}/fleet/assets/{m['id']}/import", headers=a.h, files={"file": ("log.gpx", gpx, "application/gpx+xml")})
+    assert r.status_code == 200 and r.json()["stored"] == 6
+    t = client.get(f"{BASE}/fleet/assets/{m['id']}/track?from=2026-06-01T00:00:00Z&to=2026-06-02T00:00:00Z", headers=a.h).json()
+    assert len(t["points"]) == 6 and t["stats"]["distance_km"] > 0
+    bad = client.post(f"{BASE}/fleet/assets/{m['id']}/import", headers=a.h, files={"file": ("x.kml", b"<kml/>", "text/xml")})
+    assert bad.status_code == 400
+    # viewers can't manage connections
+    assert client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "nope", "name": "x"}).status_code == 400

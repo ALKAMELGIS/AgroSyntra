@@ -1,6 +1,9 @@
 import { Columns2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
+import { trackSegments, type FleetLive, type TrackT } from "@/features/fleet/types";
+import type { FleetLayer } from "@/gis/GisMap";
 import { useToast } from "@/design-system/components";
 import { GisMap } from "@/gis/GisMap";
 import { SourcePane } from "@/gis/SourcePane";
@@ -53,8 +56,9 @@ function Legend({ spec }: { spec: LegendSpec }) {
 }
 
 export default function FieldsWorkspace() {
-  const { fieldId } = useParams();
+  const { fieldId, assetId } = useParams();
   const nav = useNavigate();
+  const fleetMode = useLocation().pathname.startsWith("/fleet");
   const toast = useToast();
   const { can, org } = useAuth();
   const orgKey = org?.org_id ?? "none";
@@ -121,14 +125,61 @@ export default function FieldsWorkspace() {
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
   const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
 
+  // ---- fleet & live tracking (same map): live positions polled every 5 s on /fleet, 20 s elsewhere
+  const fleetLive = useApi<FleetLive>("/fleet/live", [orgKey]);
+  const reloadFleet = fleetLive.reloadSilent;
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible") void reloadFleet(); }, fleetMode ? 5000 : 20000);
+    return () => clearInterval(t);
+  }, [fleetMode, reloadFleet]);
+  const [fleetTrack, setFleetTrack] = useState<{ t: TrackT | null; upto?: number }>({ t: null });
+  const [playhead, setPlayhead] = useState<{ lon: number; lat: number; heading: number | null } | null>(null);
+  const onTrack = useCallback((t: TrackT | null, upto?: number) => setFleetTrack({ t, upto }), []);
+  const fleetLayer = useMemo<FleetLayer | null>(() => {
+    const assets = (fleetLive.data?.assets ?? []).filter((a) => a.last.lon != null && a.last.lat != null && (fleetMode || a.status !== "offline"));
+    if (!assets.length && !fleetTrack.t) return null;
+    return {
+      assets: assets.map((a) => ({ id: a.id, lon: a.last.lon!, lat: a.last.lat!, heading: a.last.heading ?? null, status: a.status, color: a.color, name: a.name,
+        sub: fleetMode ? statusLine(a) : undefined })),
+      selectedId: fleetMode ? assetId ?? null : null,
+      track: fleetMode ? trackSegments(fleetTrack.t, fleetTrack.upto) : null,
+      coverage: fleetMode && fleetTrack.upto == null ? fleetTrack.t?.coverage ?? null : null,
+      playhead: fleetMode ? playhead : null,
+    };
+  }, [fleetLive.data, fleetMode, assetId, fleetTrack, playhead]);
+
   // fit: on field selection, or to the farm when the farm filter changes
   useEffect(() => { if (selected) setFit({ key: `f:${selected.id}`, bbox: selected.bbox }); }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (fieldId || !scoped.length) return;
+    if (fieldId || fleetMode || !scoped.length) return;
     const b = scoped.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])],
       [180, 90, -180, -90]);
     setFit({ key: `farm:${farmId}:${scoped.length > 0}`, bbox: b });
   }, [farmId, scoped.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // fleet: fit to all machines on /fleet, to the loaded track on /fleet/:id
+  const fleetReady = !!fleetLive.data;
+  useEffect(() => {
+    if (!fleetMode || assetId || !fleetLive.data) return;
+    const ext = (pts: [number, number][], b: [number, number, number, number]) => pts.reduce<[number, number, number, number]>((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], b);
+    const pos = fleetLive.data.assets.filter((a) => a.last.lon != null && a.last.lat != null).map((a) => [a.last.lon!, a.last.lat!] as [number, number]);
+    if (!pos.length && !scoped.length) return;
+    // machines first (fields of a multi-farm org can be far apart); fall back to the fields when nothing reports yet
+    const b = ext(pos.length ? pos : scoped.flatMap((f) => [[f.bbox[0], f.bbox[1]], [f.bbox[2], f.bbox[3]]] as [number, number][]), [180, 90, -180, -90]);
+    const d = 0.004; if (b[2] - b[0] < d) { b[0] -= d; b[2] += d; } if (b[3] - b[1] < d) { b[1] -= d; b[3] += d; }
+    setFit({ key: `fleet:list:${farmId}`, bbox: b });
+  }, [fleetMode, assetId, fleetReady, farmId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trackKey = fleetTrack.t ? `${fleetTrack.t.asset.id}:${fleetTrack.t.from}` : null;
+  useEffect(() => {
+    const t = fleetTrack.t;
+    if (!fleetMode || !assetId || !t) return;
+    const pts = t.points.length ? t.points.map((p) => [p.lon, p.lat]) : t.asset.last.lon != null ? [[t.asset.last.lon, t.asset.last.lat!]] : [];
+    if (!pts.length) return;
+    const b = pts.reduce<[number, number, number, number]>((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [180, 90, -180, -90]);
+    const d = 0.002; // keep a single point / tiny track from zooming to max
+    if (b[2] - b[0] < d) { b[0] -= d; b[2] += d; } if (b[3] - b[1] < d) { b[1] -= d; b[3] += d; }
+    setFit({ key: `fleet:track:${trackKey}`, bbox: b });
+  }, [trackKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // reset per-field map state when the selected field changes
   useEffect(() => {
@@ -264,6 +315,10 @@ export default function FieldsWorkspace() {
           imagery={imageryChip} onImageryClick={() => setBottomOpen(true)}
         />
         <div className="wx-body">
+          {fleetMode ? (
+            <FleetPanel live={fleetLive.data} selectedId={assetId ?? null} onSelect={(id) => nav(id ? `/fleet/${id}` : "/fleet")}
+              onTrack={onTrack} onPlayhead={setPlayhead} onFocus={zoomTo} />
+          ) : (
           <FieldExplorer
             fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
             groups={groups.data ?? []} filters={filters} setFilters={setFilters}
@@ -273,6 +328,7 @@ export default function FieldsWorkspace() {
             onDetect={startDetect}
             onRotation={() => { setRotation(true); if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }}
           />
+          )}
           <section className="wx-map">
             <div className={`ws-map-canvas ${split ? "is-split" : ""}`}>
               <GisMap
@@ -281,10 +337,12 @@ export default function FieldsWorkspace() {
                 bulkSelectedIds={bulkSelected}
                 onSelect={(id) => openField(id)}
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
-                farmOverlay={vra || tool || drawing ? null : farmOverlay}
+                farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}
                 zones={zonesOnMap}
                 points={layers.points}
                 notes={layers.notes}
+                fleet={vra || drawing ? null : fleetLayer}
+                onAssetClick={(id) => nav(`/fleet/${id}`)}
                 onNoteClick={layers.onNoteClick ?? undefined}
                 nav={layers.nav}
                 trialStrips={layers.trialStrips}
@@ -294,7 +352,7 @@ export default function FieldsWorkspace() {
                 onDrawCancel={() => setDrawing(null)}
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
-                fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : 0}
+                fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : fleetMode && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
                 fieldLabels={vra ? [] : mapFieldLabels}
                 layerState={layerState}
@@ -304,7 +362,7 @@ export default function FieldsWorkspace() {
                 onReady={(m) => { setMainMap(m); if (import.meta.env.DEV) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
               />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
-              {!selected && !tool && !drawing && (
+              {!selected && !tool && !drawing && !fleetMode && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }} />
               )}

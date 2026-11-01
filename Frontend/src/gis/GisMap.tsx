@@ -31,6 +31,9 @@ type Props = {
   zones?: ZoneLayer;
   points?: GeoJSON.FeatureCollection | null;
   notes?: GeoJSON.FeatureCollection | null;
+  /** Fleet & live tracking: machines, the selected machine's track (segments with speed `v` / working `w`), worked area, replay marker. */
+  fleet?: FleetLayer | null;
+  onAssetClick?: (id: string) => void;
   /** Click on a note pin (properties.id). */
   onNoteClick?: (id: string) => void;
   /** Field navigation: my GPS position (+accuracy, m) and the target I'm walking to. */
@@ -117,6 +120,37 @@ function labelPoint(g: GeoJSON.Geometry): [number, number] | null {
 
 type LabelSpec = { key: string; at: [number, number]; text: string; sub?: string; cls: string };
 
+export type FleetMarker = { id: string; lon: number; lat: number; heading: number | null; status: string; color: string; name: string; sub?: string };
+export type FleetLayer = {
+  assets: FleetMarker[];
+  selectedId?: string | null;
+  track?: GeoJSON.FeatureCollection | null;
+  coverage?: GeoJSON.FeatureCollection | null;
+  playhead?: { lon: number; lat: number; heading: number | null } | null;
+};
+const FLEET_STATUS_COLOR = ["match", ["get", "status"], "working", "#12B76A", "moving", "#2E90FA", "idle", "#F79009", "off", "#98A2B3", "offline", "#475467", "#667085"];
+
+/** Direction arrow drawn once into the map sprite (no sprite server needed). */
+function fleetArrow(): ImageData {
+  const s = 64;
+  const c = document.createElement("canvas");
+  c.width = c.height = s;
+  const g = c.getContext("2d")!;
+  g.translate(s / 2, s / 2);
+  g.beginPath();
+  g.moveTo(0, -26);
+  g.lineTo(13, 4);
+  g.lineTo(0, -3);
+  g.lineTo(-13, 4);
+  g.closePath();
+  g.fillStyle = "#ffffff";
+  g.strokeStyle = "rgba(16,24,40,.55)";
+  g.lineWidth = 3;
+  g.stroke();
+  g.fill();
+  return g.getImageData(0, 0, s, s);
+}
+
 /** HTML labels as MapLibre markers, diffed by key. Works without a glyph server and renders every script. */
 function useHtmlLabels(map: MlMap | null, specs: LabelSpec[], visible: boolean) {
   const markers = useRef(new Map<string, { m: maplibregl.Marker; text: string; sub?: string }>());
@@ -150,7 +184,7 @@ function useHtmlLabels(map: MlMap | null, specs: LabelSpec[], visible: boolean) 
 
 const LAYER_LABELS: Record<LayerKey, string> = {
   fields: "Field boundaries", labels: "Field labels", imagery: "Satellite / index imagery", zones: "Zones & prescriptions",
-  trial: "Trial strips", samples: "Soil samples", notes: "Scouting notes",
+  trial: "Trial strips", samples: "Soil samples", notes: "Scouting notes", fleet: "Machines (fleet)",
 };
 
 export function GisMap(p: Props) {
@@ -205,6 +239,11 @@ export function GisMap(p: Props) {
       m.addSource("points", { type: "geojson", data: EMPTY });
       m.addSource("notes", { type: "geojson", data: EMPTY });
       m.addSource("nav", { type: "geojson", data: EMPTY });
+      m.addSource("fleet", { type: "geojson", data: EMPTY });
+      m.addSource("fleet-track", { type: "geojson", data: EMPTY });
+      m.addSource("fleet-coverage", { type: "geojson", data: EMPTY });
+      m.addSource("fleet-play", { type: "geojson", data: EMPTY });
+      if (!m.hasImage("fleet-arrow")) m.addImage("fleet-arrow", fleetArrow(), { pixelRatio: 2 });
       m.addSource("draft", { type: "geojson", data: EMPTY });
       m.addSource("edit", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.28 } });
@@ -237,6 +276,25 @@ export function GisMap(p: Props) {
         "circle-stroke-color": ["case", ["==", ["get", "pending"], true], "#F5A524", ["==", ["get", "status"], "resolved"], ["get", "color"], "#ffffff"],
         "circle-stroke-width": ["case", ["==", ["get", "status"], "resolved"], 3, 2.5],
         "circle-opacity": ["case", ["==", ["get", "status"], "resolved"], 0.85, 1] } });
+      // fleet: worked area, track coloured by speed (grey when the implement is lifted), machines with heading arrows
+      m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": "#12B76A", "fill-opacity": 0.32 } });
+      m.addLayer({ id: "fleet-track-casing", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "rgba(16,24,40,.55)", "line-width": 5.5 } });
+      m.addLayer({ id: "fleet-track", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-width": 3.5, "line-color": ["case", ["==", ["get", "w"], false], "#D0D5DD",
+          ["interpolate", ["linear"], ["coalesce", ["get", "v"], 0], 0, "#F04438", 3, "#F79009", 6, "#FEE08B", 9, "#32D583", 14, "#2E90FA", 25, "#6938EF"]] } });
+      m.addLayer({ id: "fleet-halo", type: "circle", source: "fleet", filter: ["==", ["get", "selected"], true],
+        paint: { "circle-radius": 19, "circle-color": "#ffffff", "circle-opacity": 0.25, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "fleet-dot", type: "circle", source: "fleet", paint: {
+        "circle-radius": ["case", ["==", ["get", "selected"], true], 12, 10], "circle-color": FLEET_STATUS_COLOR as never,
+        "circle-stroke-color": ["get", "color"], "circle-stroke-width": 3 } });
+      m.addLayer({ id: "fleet-arrow", type: "symbol", source: "fleet", filter: ["in", ["get", "status"], ["literal", ["working", "moving"]]],
+        layout: { "icon-image": "fleet-arrow", "icon-size": 0.62, "icon-rotate": ["coalesce", ["get", "heading"], 0], "icon-rotation-alignment": "map",
+          "icon-allow-overlap": true, "icon-ignore-placement": true } });
+      m.addLayer({ id: "fleet-play", type: "circle", source: "fleet-play", paint: { "circle-radius": 9, "circle-color": "#ffffff", "circle-stroke-color": "#0B4F35", "circle-stroke-width": 4 } });
+      m.addLayer({ id: "fleet-play-arrow", type: "symbol", source: "fleet-play", layout: { "icon-image": "fleet-arrow", "icon-size": 0.5,
+        "icon-rotate": ["coalesce", ["get", "heading"], 0], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true },
+        paint: { "icon-opacity": 0.95 } });
       // navigation: accuracy disc, dashed line to the target, target ring, my position
       m.addLayer({ id: "nav-acc", type: "fill", source: "nav", filter: ["==", ["get", "kind"], "acc"], paint: { "fill-color": "#3B82F6", "fill-opacity": 0.14 } });
       m.addLayer({ id: "nav-line", type: "line", source: "nav", filter: ["==", ["get", "kind"], "line"],
@@ -296,6 +354,11 @@ export function GisMap(p: Props) {
           setEdit(next);
         }
         return;
+      }
+      if (cbs.current.onAssetClick && m.getLayer("fleet-dot")) {
+        const a = m.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ["fleet-dot"] })[0];
+        const aid = a?.properties?.id as string | undefined;
+        if (aid) { cbs.current.onAssetClick(aid); return; }
       }
       if (cbs.current.onNoteClick && m.getLayer("notes-circle")) {
         const n = m.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["notes-circle"] })[0];
@@ -387,6 +450,19 @@ export function GisMap(p: Props) {
   useEffect(() => { if (ready) (map.current!.getSource("points") as GeoJSONSource).setData(p.points ?? EMPTY); }, [ready, p.points]);
   useEffect(() => { if (ready) (map.current!.getSource("trial-strips") as GeoJSONSource).setData(p.trialStrips ?? EMPTY); }, [ready, p.trialStrips]);
   useEffect(() => { if (ready) (map.current!.getSource("notes") as GeoJSONSource).setData(p.notes ?? EMPTY); }, [ready, p.notes]);
+  useEffect(() => {
+    if (!ready) return;
+    const m = map.current!;
+    const fl = p.fleet;
+    (m.getSource("fleet") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: (fl?.assets ?? []).map((a) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [a.lon, a.lat] },
+      properties: { id: a.id, status: a.status, color: a.color, heading: a.heading, selected: a.id === fl?.selectedId } })) });
+    (m.getSource("fleet-track") as GeoJSONSource | undefined)?.setData(fl?.track ?? EMPTY);
+    (m.getSource("fleet-coverage") as GeoJSONSource | undefined)?.setData(fl?.coverage ?? EMPTY);
+    (m.getSource("fleet-play") as GeoJSONSource | undefined)?.setData(fl?.playhead
+      ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [fl.playhead.lon, fl.playhead.lat] }, properties: { heading: fl.playhead.heading } }] }
+      : EMPTY);
+  }, [ready, p.fleet]);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
@@ -491,6 +567,8 @@ export function GisMap(p: Props) {
     vis("points-circle", ls.samples.visible);
     vis("notes-circle", ls.notes.visible);
     vis("notes-halo", ls.notes.visible);
+    const fv = ls.fleet?.visible ?? true;
+    ["fleet-coverage", "fleet-track-casing", "fleet-track", "fleet-halo", "fleet-dot", "fleet-arrow", "fleet-play", "fleet-play-arrow"].forEach((id) => vis(id, fv));
   }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
 
   /** Fit only when the requested target changes — not when fields are reloaded (preserves zoom). */
@@ -592,6 +670,10 @@ export function GisMap(p: Props) {
     return at && text ? [{ key: `z:${pr.zone_id ?? i}`, at, text, sub, cls: "map-label--zone" }] : [];
   }), [p.zones]);
   useHtmlLabels(mapObj, zoneLabelSpecs, ls.zones.visible && zoom >= 13.5 && zoneLabelSpecs.length <= 60);
+
+  const fleetLabelSpecs = useMemo<LabelSpec[]>(() => (p.fleet?.assets ?? []).map((a) => ({
+    key: `a:${a.id}`, at: [a.lon, a.lat] as [number, number], text: a.name, sub: a.sub, cls: `map-label--fleet${a.id === p.fleet?.selectedId ? " is-selected" : ""}` })), [p.fleet?.assets, p.fleet?.selectedId]);
+  useHtmlLabels(mapObj, fleetLabelSpecs, (ls.fleet?.visible ?? true) && zoom >= 11 && fleetLabelSpecs.length <= 150);
 
   const pickBasemap = (id: string) => {
     const preset = ALL_BASEMAPS.find((b) => b.id === id);

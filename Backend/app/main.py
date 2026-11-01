@@ -26,12 +26,37 @@ async def lifespan(_: FastAPI):
             logging.getLogger("agrosyntra.jobs").warning("recovered %d interrupted job(s)", n)
     except Exception:  # noqa: BLE001 - never block startup (e.g. database not migrated yet)
         logging.getLogger("agrosyntra.jobs").exception("job recovery skipped")
-    task = None
+    tasks = []
     if settings.monitoring_enabled and settings.env != "test":
-        task = asyncio.create_task(_monitoring_loop())
+        tasks.append(asyncio.create_task(_monitoring_loop()))
+        tasks.append(asyncio.create_task(_fleet_loop()))
     yield
-    if task:
-        task.cancel()
+    for t in tasks:
+        t.cancel()
+
+
+async def _fleet_loop() -> None:
+    """Pull connectors (Traccar, John Deere, Trimble, REST) every `fleet_poll_seconds`; push sources arrive on their own."""
+    log = logging.getLogger("agrosyntra.fleet")
+    await asyncio.sleep(20)
+    while True:
+        try:
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services.fleet.service import sync_all
+
+                db = SessionLocal()
+                try:
+                    return sync_all(db, settings.fleet_poll_seconds)
+                finally:
+                    db.close()
+
+            await asyncio.to_thread(run)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("fleet sync failed")
+        await asyncio.sleep(max(15, settings.fleet_poll_seconds))
 
 
 async def _monitoring_loop() -> None:

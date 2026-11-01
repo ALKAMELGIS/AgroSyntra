@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Settings, Shield, Sun, Users, X } from "lucide-react";
+import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Settings, Shield, Sun, Tractor, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "@/design-system/components";
@@ -8,8 +8,9 @@ import "./shell.css";
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. */
 const NAV = [
   { to: "/fields", label: "Fields", icon: Map, primary: true },
+  { to: "/fleet", label: "Fleet", icon: Tractor, primary: true },
   { to: "/operations", label: "Operations", icon: ClipboardList, primary: true },
-  { to: "/trials", label: "Trials", icon: FlaskConical, primary: true },
+  { to: "/trials", label: "Trials", icon: FlaskConical, primary: false },
   { to: "/analytics", label: "Analytics", icon: BarChart3, primary: true },
   { to: "/team", label: "Team", icon: Users, primary: false },
   { to: "/billing", label: "Billing", icon: CreditCard, primary: false },
@@ -18,7 +19,7 @@ const NAV = [
 export function AppShell() {
   const { me, org, switchOrg, logout } = useAuth();
   const loc = useLocation();
-  const inWorkspace = loc.pathname.startsWith("/fields"); // the workspace top bar has its own org switcher
+  const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [loc.pathname]);

@@ -1,0 +1,63 @@
+"""Fleet & live tracking: provider connections, machines (assets) and their GPS positions."""
+import uuid
+from datetime import datetime
+
+from geoalchemy2 import Geometry
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+
+
+class FleetConnection(IdMixin, TimestampMixin, TenantMixin, Base):
+    """One link to a data source: John Deere Operations Center, Trimble, a Traccar server, phones, any HTTP device…"""
+
+    __tablename__ = "fleet_connections"
+
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)  # active | needs_auth | error | disabled
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # non-secret settings
+    secret_enc: Mapped[str | None] = mapped_column(Text)  # encrypted credentials / tokens (Fernet)
+    ingest_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)  # push endpoints
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    cursor: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # per-device "positions fetched until"
+
+
+class FleetAsset(IdMixin, TimestampMixin, TenantMixin, Base):
+    """A machine, vehicle, implement carrier, drone or person with a tracker."""
+
+    __tablename__ = "fleet_assets"
+    __table_args__ = (UniqueConstraint("org_id", "connection_id", "external_id", name="uq_fleet_asset_ext"),)
+
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fleet_connections.id", ondelete="SET NULL"), index=True)
+    external_id: Mapped[str] = mapped_column(String(120), nullable=False)  # provider machine id / IMEI / device id
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), default="tractor", nullable=False)  # tractor sprayer combine truck pickup drone worker other
+    make: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    color: Mapped[str] = mapped_column(String(9), default="#16B364", nullable=False)
+    implement_width_m: Mapped[float | None] = mapped_column(Float)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # latest normalised position + derived state
+    last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class FleetPosition(IdMixin, TenantMixin, Base):
+    __tablename__ = "fleet_positions"
+    __table_args__ = (UniqueConstraint("asset_id", "ts", name="uq_fleet_pos_asset_ts"), Index("ix_fleet_pos_asset_ts", "asset_id", "ts"))
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fleet_assets.id", ondelete="CASCADE"), nullable=False)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    geom: Mapped[object] = mapped_column(Geometry("POINT", srid=4326), nullable=False)
+    speed_kmh: Mapped[float | None] = mapped_column(Float)
+    heading: Mapped[float | None] = mapped_column(Float)
+    altitude_m: Mapped[float | None] = mapped_column(Float)
+    fuel_pct: Mapped[float | None] = mapped_column(Float)
+    engine_hours: Mapped[float | None] = mapped_column(Float)
+    engine_on: Mapped[bool | None] = mapped_column(Boolean)
+    working: Mapped[bool | None] = mapped_column(Boolean)  # implement engaged / PTO on, when the source reports it
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="SET NULL"), index=True)
+    extra: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)

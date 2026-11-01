@@ -23,6 +23,7 @@ from app.models.billing import (
     Subscription,
     UsageEvent,
 )
+from app.models.fleet import FleetAsset, FleetConnection, FleetPosition
 from app.models.identity import Invitation, Membership, Organization, RefreshToken, User
 from app.models.imagery import IndexObservation, Job
 from app.models.platform import AuditLog, PlatformSetting
@@ -40,6 +41,7 @@ from app.models.precision import (
 )
 
 __all__ = [
+    "FleetAsset", "FleetConnection", "FleetPosition",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",

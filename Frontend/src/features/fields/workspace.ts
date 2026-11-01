@@ -70,7 +70,7 @@ export const emptyLayers: MapLayers = {
 };
 
 /** Layer-manager groups: visibility + opacity per group (persisted per browser). */
-export type LayerKey = "fields" | "labels" | "imagery" | "zones" | "trial" | "samples" | "notes";
+export type LayerKey = "fields" | "labels" | "imagery" | "zones" | "trial" | "samples" | "notes" | "fleet";
 export type LayerState = Record<LayerKey, { visible: boolean; opacity: number }>;
 export const defaultLayerState: LayerState = {
   fields: { visible: true, opacity: 1 },
@@ -80,6 +80,7 @@ export const defaultLayerState: LayerState = {
   trial: { visible: true, opacity: 1 },
   samples: { visible: true, opacity: 1 },
   notes: { visible: true, opacity: 1 },
+  fleet: { visible: true, opacity: 1 },
 };
 
 export type FieldPanelMode = "closed" | "open" | "minimized";

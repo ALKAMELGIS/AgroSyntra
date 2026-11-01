@@ -315,3 +315,6 @@
 .map-label--zone .map-label-text { font-size: 11px; }
 .gis-drawbar { z-index: 26; }
 .gis-drawbar-warn { color: #FDA29B; font-weight: 600; }
+.map-label--fleet { padding-top: 66px; }
+.map-label--fleet .map-label-text { font-size: 11.5px; }
+.map-label--fleet.is-selected .map-label-text { color: #BEF264; }
