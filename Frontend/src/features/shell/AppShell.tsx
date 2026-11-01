@@ -1,39 +1,49 @@
-import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Moon, Settings, Shield, Sun, Users } from "lucide-react";
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Settings, Shield, Sun, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import "./shell.css";
 
+/** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. */
 const NAV = [
-  { to: "/fields", label: "Fields", icon: Map },
-  { to: "/operations", label: "Operations", icon: ClipboardList },
-  { to: "/trials", label: "Trials", icon: FlaskConical },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/team", label: "Team", icon: Users },
-  { to: "/billing", label: "Billing", icon: CreditCard },
-];
+  { to: "/fields", label: "Fields", icon: Map, primary: true },
+  { to: "/operations", label: "Operations", icon: ClipboardList, primary: true },
+  { to: "/trials", label: "Trials", icon: FlaskConical, primary: true },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, primary: true },
+  { to: "/team", label: "Team", icon: Users, primary: false },
+  { to: "/billing", label: "Billing", icon: CreditCard, primary: false },
+] as const;
 
 export function AppShell() {
   const { me, org, switchOrg, logout } = useAuth();
+  const loc = useLocation();
+  const inWorkspace = loc.pathname.startsWith("/fields"); // the workspace top bar has its own org switcher
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [loc.pathname]);
   const toggleTheme = () => {
     const t = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
     setTheme(t);
   };
+  const secondaryActive = NAV.some((n) => !n.primary && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
   return (
     <div className="shell">
       <nav className="rail" aria-label="Main">
-        <div className="rail-logo"><Logo size={36} withText={false} /></div>
+        <div className="rail-logo"><Logo size={40} withText={false} light /></div>
         <div className="rail-items">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className="rail-item" title={label}>
+          {NAV.map(({ to, label, icon: Icon, primary }) => (
+            <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={label}>
               <Icon size={22} strokeWidth={1.75} aria-hidden />
               <span className="rail-label">{label}</span>
             </NavLink>
           ))}
+          <button type="button" className={`rail-item rail-more ${secondaryActive || more ? "active" : ""}`} aria-expanded={more} aria-controls="rail-sheet" onClick={() => setMore((m) => !m)}>
+            {more ? <X size={22} strokeWidth={1.75} aria-hidden /> : <Menu size={22} strokeWidth={1.75} aria-hidden />}
+            <span className="rail-label">More</span>
+          </button>
         </div>
         <div className="rail-items rail-bottom">
           {me?.user.is_superadmin && (
@@ -56,8 +66,36 @@ export function AppShell() {
           </button>
         </div>
       </nav>
+      {more && (
+        <div className="rail-sheet-backdrop" onClick={() => setMore(false)} role="presentation">
+          <div id="rail-sheet" className="rail-sheet" role="menu" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            <span className="rail-sheet-handle" aria-hidden />
+            <div className="rail-sheet-id">
+              <Logo size={34} withText={false} />
+              <span className="col" style={{ gap: 0, minWidth: 0 }}><b className="truncate">{me?.user.full_name || me?.user.email}</b>
+                <span className="truncate">{me?.memberships.find((m) => m.org_id === org?.org_id)?.org_name}</span></span>
+            </div>
+            <div className="rail-sheet-grid">
+              {NAV.filter((n) => !n.primary).map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} className="rail-sheet-item" role="menuitem"><Icon size={20} aria-hidden /><span>{label}</span></NavLink>
+              ))}
+              {me?.user.is_superadmin && <NavLink to="/admin" className="rail-sheet-item" role="menuitem"><Shield size={20} aria-hidden /><span>Admin</span></NavLink>}
+              <NavLink to="/settings" className="rail-sheet-item" role="menuitem"><Settings size={20} aria-hidden /><span>Settings</span></NavLink>
+              <button type="button" className="rail-sheet-item" role="menuitem" onClick={toggleTheme}>
+                {theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}<span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
+              </button>
+            </div>
+            {me && me.memberships.length > 1 && (
+              <select className="select" value={org?.org_id} onChange={(e) => switchOrg(e.target.value)} aria-label="Organization">
+                {me.memberships.map((m) => <option key={m.org_id} value={m.org_id}>{m.org_name} · {m.role}</option>)}
+              </select>
+            )}
+            <button type="button" className="rail-sheet-signout" onClick={logout}><LogOut size={18} aria-hidden /> Sign out</button>
+          </div>
+        </div>
+      )}
       <div className="shell-main">
-        {me && me.memberships.length > 1 && (
+        {me && me.memberships.length > 1 && !inWorkspace && (
           <div className="org-switch">
             <select className="select" value={org?.org_id} onChange={(e) => switchOrg(e.target.value)} aria-label="Organization">
               {me.memberships.map((m) => <option key={m.org_id} value={m.org_id}>{m.org_name} · {m.role}</option>)}

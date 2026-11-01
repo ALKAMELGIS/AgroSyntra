@@ -1,12 +1,20 @@
 import { useEffect, useRef } from "react";
 import { zoneColor } from "@/gis/mapStyle";
-import { api, imageUrl, type FieldT, type Observation, type Scene, type ZoneMapT } from "@/lib/api";
+import { api, imageUrl, releaseImageUrl, type FieldT, type Observation, type Scene, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { date, daysAgo, iso, num } from "@/lib/format";
+import { daysAgo, iso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import { INDEX_INFO, indexRampCss, observationMapReady } from "./indices";
+import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
+import { INDEX_INFO, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "./indices";
 import { zoneName } from "./tabs/ZonesTab";
-import { useWorkspace } from "./workspace";
+import { useFieldIndexObservations } from "./useFieldIndexObservations";
+import { isIndexLayer, useWorkspace } from "./workspace";
+
+function obsIndexMatches(o: Observation | null | undefined, indexKey: string): boolean {
+  if (!o) return false;
+  if (indexKey === "truecolor") return o.index === "truecolor";
+  return !o.index || o.index === indexKey;
+}
 
 /** Keeps map rasters/zones in sync with the layer picker for the selected field. */
 export function FieldMapLayer({ field }: { field: FieldT }) {
@@ -17,25 +25,35 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     activeObservation,
     setActiveObservation,
     setLayers,
-    fieldPanel,
+    statusOpen,
+    contrast,
   } = useWorkspace();
-  const statusDrivesObs = fieldPanel === "open";
+  /** The Satellite tab owns the observation while it is open; otherwise this component drives the map itself. */
+  const statusDrivesObs = statusOpen;
+
+  const indexObs = useFieldIndexObservations(field.id);
+  const truecolorObs = useApi<Observation[]>(
+    mapLayer.kind === "satellite" ? `/fields/${field.id}/observations?index=truecolor` : null,
+    [field.id, mapLayer.kind],
+  );
 
   const indexKey =
-    mapLayer.kind === "vegetation" || mapLayer.kind === "moisture"
+    isIndexLayer(mapLayer)
       ? mapLayer.index
       : mapLayer.kind === "satellite"
         ? "truecolor"
         : activeIndex;
 
-  const obs = useApi<Observation[]>(
-    mapLayer.kind === "vegetation" || mapLayer.kind === "moisture" || mapLayer.kind === "satellite"
-      ? `/fields/${field.id}/observations?index=${indexKey}`
-      : null,
-    [field.id, indexKey, mapLayer.kind],
-  );
+  const obsForIndex =
+    isIndexLayer(mapLayer)
+      ? indexObs.pick(mapLayer.index)
+      : mapLayer.kind === "satellite"
+        ? truecolorObs
+        : null;
+
+  const liveCfg = useLiveConfig();
   const scenes = useApi<Scene[]>(
-    mapLayer.kind === "vegetation" || mapLayer.kind === "moisture" || mapLayer.kind === "satellite"
+    isIndexLayer(mapLayer) || mapLayer.kind === "satellite"
       ? `/fields/${field.id}/scenes?start=${daysAgo(120)}&end=${iso(new Date())}&max_cloud=40`
       : null,
     [field.id, mapLayer.kind],
@@ -45,57 +63,90 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     [field.id, mapLayer.kind],
   );
 
+  /** Concrete, user-visible reason the imagery overlay is missing — surfaced on the map canvas
+      itself (via the legend slot) instead of leaving it silently blank when StatusTab isn't open. */
+  const needsScenes = isIndexLayer(mapLayer) || mapLayer.kind === "satellite";
+  const sceneMessage: string | null =
+    needsScenes && !statusDrivesObs
+      ? scenes.error
+        ? "Couldn't reach the satellite imagery catalog. Try again shortly."
+        : !scenes.loading && scenes.data && scenes.data.length === 0
+          ? "No cloud-free Sentinel-2 scene found for this field in the last 120 days."
+          : null
+      : null;
+
   const hydrating = useRef<string | null>(null);
-  const autoStarted = useRef(false);
+  const autoStarted = useRef<string | null>(null);
   const overlayUrl = useRef<string | null>(null);
 
   useEffect(() => {
-    autoStarted.current = false;
-    if (statusDrivesObs) return;
-    if (mapLayer.kind === "vegetation" || mapLayer.kind === "moisture" || mapLayer.kind === "satellite") {
-      setActiveObservation(null);
-    }
-  }, [field.id, indexKey, mapLayer.kind, setActiveObservation, statusDrivesObs]);
+    autoStarted.current = null;
+  }, [field.id, indexKey, mapLayer.kind]);
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (mapLayer.kind !== "vegetation" && mapLayer.kind !== "moisture" && mapLayer.kind !== "satellite") return;
-    if (autoStarted.current || obs.data?.length || !scenes.data?.length || !can("analysis:run")) return;
+    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
+    const obsData = obsForIndex?.data;
+    const autoKey = `${field.id}:${indexKey}`;
+    if (autoStarted.current === autoKey || !scenes.data?.length || !can("analysis:run")) return;
+    const hasMapReady = obsData?.some(observationMapReady) ?? false;
+    if (hasMapReady) return;
     const pick = [...scenes.data].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100))[0];
     if (!pick) return;
-    autoStarted.current = true;
+    autoStarted.current = autoKey;
     let cancelled = false;
     api<Observation & { cached: boolean }>(`/fields/${field.id}/analysis`, {
       body: { scene_id: pick.id, index: indexKey, stretch: "absolute" },
     }).then((fresh) => {
       if (!cancelled) {
         setActiveObservation(fresh);
-        obs.reload();
+        if (isIndexLayer(mapLayer)) indexObs.upsert(fresh);
+        else truecolorObs.reload();
       }
-    }).catch(() => { autoStarted.current = false; });
+    }).catch(() => {
+      if (autoStarted.current === autoKey) autoStarted.current = null;
+      if (!cancelled) {
+        setLayers({
+          overlay: null,
+          imageryLegend: { title: indexKey === "truecolor" ? "Satellite imagery" : INDEX_INFO[indexKey as FieldIndex].label, message: "Analysis of the latest scene failed. Try a different date or try again shortly." },
+        });
+      }
+    });
     return () => { cancelled = true; };
-  }, [obs.data, scenes.data, field.id, indexKey, mapLayer.kind, can, setActiveObservation, obs, statusDrivesObs]);
+  }, [obsForIndex?.data, scenes.data, field.id, indexKey, mapLayer.kind, can, setActiveObservation, setLayers, statusDrivesObs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (mapLayer.kind !== "vegetation" && mapLayer.kind !== "moisture" && mapLayer.kind !== "satellite") return;
-    if (!obs.data?.length) return;
-    if (activeObservation?.index === indexKey || (indexKey === "truecolor" && activeObservation?.index === "truecolor")) return;
-    const mappable = obs.data.filter(observationMapReady);
-    const pool = mappable.length ? mappable : obs.data;
-    const best = pool.reduce((a, b) => (b.valid_fraction > a.valid_fraction ? b : a));
-    setActiveObservation(best.valid_fraction >= 0.55 ? best : pool[pool.length - 1]);
-  }, [obs.data, field.id, indexKey, mapLayer.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
+    const obsData = obsForIndex?.data;
+    if (obsIndexMatches(activeObservation, indexKey) && observationMapReady(activeObservation)) return;
+
+    if (indexKey === "truecolor") {
+      if (!obsData?.length) {
+        if (activeObservation && !obsIndexMatches(activeObservation, indexKey)) setActiveObservation(null);
+        return;
+      }
+      const mappable = obsData.filter(observationMapReady);
+      const pool = mappable.length ? mappable : obsData;
+      const best = pool.reduce((a, b) => (b.valid_fraction > a.valid_fraction ? b : a));
+      setActiveObservation(best.valid_fraction >= 0.55 ? best : pool[pool.length - 1]);
+      return;
+    }
+
+    const best = pickBestObservation(obsData, indexKey as FieldIndex);
+    if (best) setActiveObservation(best);
+    else if (activeObservation && !obsIndexMatches(activeObservation, indexKey)) setActiveObservation(null);
+  }, [obsForIndex?.data, field.id, indexKey, mapLayer.kind, statusDrivesObs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (mapLayer.kind !== "vegetation" && mapLayer.kind !== "moisture" && mapLayer.kind !== "satellite") return;
+    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
     const o = activeObservation;
     if (!o?.scene_id || !can("analysis:run") || observationMapReady(o)) return;
+    if (!obsIndexMatches(o, indexKey)) return;
     const sid = o.scene_id;
-    if (o.index && o.index !== indexKey && !(indexKey === "truecolor" && o.index === "truecolor")) return;
-    if (hydrating.current === sid) return;
-    hydrating.current = sid;
+    if (hydrating.current === `${indexKey}:${sid}`) return;
+    hydrating.current = `${indexKey}:${sid}`;
     let cancelled = false;
     (async () => {
       try {
@@ -104,12 +155,13 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
         });
         if (!cancelled) {
           setActiveObservation(fresh);
-          obs.reload();
+          if (isIndexLayer(mapLayer)) indexObs.upsert(fresh);
+          else truecolorObs.reload();
         }
       } catch {
         /* Status tab may surface errors */
       } finally {
-        if (hydrating.current === sid) hydrating.current = null;
+        if (hydrating.current === `${indexKey}:${sid}`) hydrating.current = null;
       }
     })();
     return () => { cancelled = true; };
@@ -117,66 +169,67 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
   useEffect(() => {
     const clearOverlay = () => {
-      if (overlayUrl.current?.startsWith("blob:")) URL.revokeObjectURL(overlayUrl.current);
       overlayUrl.current = null;
     };
 
     if (mapLayer.kind === "crop" || mapLayer.kind === "yield" || mapLayer.kind === "planting" || mapLayer.kind === "harvest") {
-      setLayers({ overlay: null, zones: null, legend: null });
+      setLayers({ overlay: null, productivityZones: null, imageryLegend: null });
       return clearOverlay;
     }
 
     if (mapLayer.kind === "productivity") {
-      const zm = zoneMaps.data?.[0];
+      const zm = zoneMaps.data?.find((z) => z.source !== "sampling");
       if (!zm) {
-        setLayers({ overlay: null, zones: null, legend: null });
+        setLayers({ overlay: null, productivityZones: null, imageryLegend: null });
         return clearOverlay;
       }
       if (zm.geojson && !zm.image_url) {
         setLayers({
           overlay: null,
-          zones: { fc: zm.geojson, n: zm.n_zones },
-          legend: {
+          productivityZones: { fc: zm.geojson, n: zm.n_zones },
+          imageryLegend: {
             title: "Productivity zones",
             items: zm.zones.map((z) => ({
               color: zoneColor(z.zone_class, zm.n_zones),
-              label: `${zoneName(z.zone_class, zm.n_zones)} · ${z.area_ha.toFixed(1)} ha`,
+              label: `${z.name ?? zoneName(z.zone_class, zm.n_zones)} · ${z.area_ha.toFixed(1)} ha`,
             })),
           },
         });
         return clearOverlay;
       }
       if (!zm.image_url || !zm.corners) {
-        setLayers({ overlay: null, zones: null, legend: null });
+        setLayers({ overlay: null, productivityZones: null, imageryLegend: null });
         return clearOverlay;
       }
       let cancelled = false;
-      imageUrl(zm.image_url).then((u) => {
+      const zmImg = zm.image_url;
+      imageUrl(zmImg).then((u) => {
         if (cancelled) {
-          URL.revokeObjectURL(u);
+          releaseImageUrl(zmImg);
           return;
         }
         clearOverlay();
         overlayUrl.current = u;
         setLayers({
-          zones: null,
+          productivityZones: null,
           overlay: { url: u, corners: zm.corners! },
-          legend: {
+          imageryLegend: {
             title: "Relative productivity",
             ramp: "linear-gradient(90deg,#B42318,#F04438,#FDB022,#FEE08B,#A6D96A,#32D583,#039855,#05603A)",
             labels: ["Low", "High"],
           },
         });
-      }).catch(() => setLayers({ overlay: null, zones: null, legend: null }));
+      }).catch(() => setLayers({ overlay: null, productivityZones: null, imageryLegend: null }));
       return () => {
         cancelled = true;
+        releaseImageUrl(zmImg);
         clearOverlay();
-        setLayers({ overlay: null, zones: null, legend: null });
+        setLayers({ overlay: null, productivityZones: null, imageryLegend: null });
       };
     }
 
     const indexOverlay =
-      mapLayer.kind === "vegetation" || mapLayer.kind === "moisture"
+      isIndexLayer(mapLayer)
         ? mapLayer.index
         : mapLayer.kind === "satellite"
           ? "truecolor"
@@ -186,39 +239,57 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
     if (indexOverlay) {
       let cancelled = false;
-      const o = activeObservation;
       const ix = indexOverlay;
-      if (!o || (o.index && o.index !== ix && !(ix === "truecolor" && o.index === "truecolor")) || !observationMapReady(o)) {
-        return;
+      const o = activeObservation;
+      const indexMatches = obsIndexMatches(o, ix);
+
+      // LIVE: stream the acquisition as tiles right away (no waiting for an analysis / image download)
+      const liveScene = indexMatches && o?.scene_id ? { id: o.scene_id, date: o.date }
+        : !statusDrivesObs ? (() => {
+          const best = [...(scenes.data ?? [])].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100) || b.date.localeCompare(a.date))[0];
+          return best ? { id: best.id, date: best.date } : null;
+        })() : null;
+      if (liveCfg && liveScene) {
+        const range: [number, number] | null = ix !== "truecolor" && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
+          ? [o.p10 - (o.p90 - o.p10) * 0.2, o.p90 + (o.p90 - o.p10) * 0.2] : null;
+        const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | "truecolor", range);
+        void resolveLive(t).then((tiles) => {
+          if (!cancelled) setLayers({ overlay: { tiles, bounds: t.bounds, tileSize: t.tileSize }, productivityZones: null, imageryLegend: null });
+        });
+        return () => { cancelled = true; };
       }
-      imageUrl(o.image_url!).then((u) => {
+
+      const mapReady = indexMatches && o && observationMapReady(o);
+
+      if (ix !== "truecolor") {
+        // the index legend lives in the timeline dock (horizontal, OneSoil-style); only problems go to the map legend slot
+        setLayers({
+          imageryLegend: sceneMessage && !mapReady ? { title: INDEX_INFO[ix as FieldIndex].label, message: sceneMessage } : null,
+          ...(!mapReady ? { overlay: null } : {}),
+        });
+      } else if (!mapReady) {
+        setLayers({
+          imageryLegend: !sceneMessage ? null : { title: "Satellite imagery", message: sceneMessage },
+          overlay: null,
+        });
+      }
+
+      if (!mapReady || !o) {
+        return () => { cancelled = true; };
+      }
+
+      const obsImg = observationImage(o, contrast);
+      imageUrl(obsImg).then((u) => {
         if (cancelled) {
-          URL.revokeObjectURL(u);
+          releaseImageUrl(obsImg);
           return;
         }
-        clearOverlay();
         overlayUrl.current = u;
-        const r = o.range;
-        if (ix === "truecolor") {
-          setLayers({
-            overlay: { url: u, corners: o.corners! },
-            zones: null,
-            legend: null,
-          });
-        } else {
-          setLayers({
-            overlay: { url: u, corners: o.corners! },
-            zones: null,
-            legend: {
-              title: `${INDEX_INFO[ix as keyof typeof INDEX_INFO].label} · ${date(o.date)}`,
-              ramp: indexRampCss(ix as keyof typeof INDEX_INFO),
-              labels: r ? [num(r[0]), num(r[1])] : INDEX_INFO[indexOverlay as keyof typeof INDEX_INFO].range,
-            },
-          });
-        }
-      }).catch(() => setLayers({ overlay: null, legend: null }));
+        setLayers({ overlay: { url: u, corners: o.corners! }, productivityZones: null, imageryLegend: null });
+      }).catch(() => setLayers({ overlay: null }));
       return () => {
         cancelled = true;
+        releaseImageUrl(obsImg);
         clearOverlay();
       };
     }
@@ -232,12 +303,18 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     activeObservation?.image_url,
     activeObservation?.corners,
     activeObservation?.index,
+    activeObservation?.contrast_url,
+    activeObservation?.scene_id,
+    activeObservation?.p10,
+    contrast,
+    liveCfg,
+    scenes.data,
     zoneMaps.data,
+    sceneMessage,
     setLayers,
   ]);
 
   useEffect(() => () => {
-    if (overlayUrl.current?.startsWith("blob:")) URL.revokeObjectURL(overlayUrl.current);
     overlayUrl.current = null;
   }, [field.id]);
 

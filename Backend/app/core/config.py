@@ -85,7 +85,12 @@ class Settings(BaseSettings):
 
     @property
     def sentinel_hub_enabled(self) -> bool:
-        return bool(self.sentinel_hub_client_id and self.sentinel_hub_client_secret)
+        """OAuth client credentials present — and not the configuration Instance ID pasted into the client id slot
+        (a common mix-up that would otherwise break every analysis on authentication)."""
+        cid = (self.sentinel_hub_client_id or "").strip()
+        if not cid or not (self.sentinel_hub_client_secret or "").strip():
+            return False
+        return cid != (self.sentinel_hub_instance_id or "").strip()
 
 
 @lru_cache

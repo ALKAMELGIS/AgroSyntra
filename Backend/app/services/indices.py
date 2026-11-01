@@ -1,10 +1,15 @@
 """Vegetation / moisture / water indices from Sentinel-2 L2A COGs, clipped to a field."""
+import hashlib
 import io
+import threading
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 import rasterio
+import shapely
 from affine import Affine
 from PIL import Image
 from rasterio.enums import Resampling
@@ -41,6 +46,14 @@ INDEX_DEFS: dict[str, dict[str, Any]] = {
     "reci":  {"bands": ("nir", "rededge1"), "f": lambda b: b["nir"] / b["rededge1"] - 1, "range": (0.0, 6.0), "clip": (-1, 20), "ramp": "ndvi", "feature": "advanced_indices"},
     "ndii":  {"bands": ("nir08", "swir16"), "f": lambda b: _nd(b["nir08"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "advanced_indices"},
     "nbr":   {"bands": ("nir", "swir22"), "f": lambda b: _nd(b["nir"], b["swir22"]), "range": (-0.2, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    # --- water stress & soil (bare-soil / residue / salinity mapping between seasons)
+    "msi":   {"bands": ("nir", "swir16"), "f": lambda b: b["swir16"] / b["nir"], "range": (0.2, 2.0), "clip": (0, 5), "ramp": "stress", "feature": "advanced_indices"},
+    "bsi":   {"bands": ("blue", "red", "nir", "swir16"),
+              "f": lambda b: ((b["swir16"] + b["red"]) - (b["nir"] + b["blue"])) / ((b["swir16"] + b["red"]) + (b["nir"] + b["blue"])),
+              "range": (-0.4, 0.4), "clip": (-1, 1), "ramp": "soil", "feature": "advanced_indices"},
+    "ndti":  {"bands": ("swir16", "swir22"), "f": lambda b: _nd(b["swir16"], b["swir22"]), "range": (0.0, 0.3), "clip": (-1, 1), "ramp": "residue", "feature": "advanced_indices"},
+    "si":    {"bands": ("blue", "red"), "f": lambda b: np.sqrt(np.maximum(b["blue"] * b["red"], 0)), "range": (0.0, 0.3), "clip": (0, 1), "ramp": "salinity", "feature": "advanced_indices"},
+    "cmr":   {"bands": ("swir16", "swir22"), "f": lambda b: b["swir16"] / b["swir22"], "range": (1.0, 2.0), "clip": (0, 5), "ramp": "soil", "feature": "advanced_indices"},
 }
 # Colour composites (no statistics): shown as images of the field, open to every plan with satellite access.
 COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green")}
@@ -64,6 +77,10 @@ RAMPS = {
     "ndwi": ["#F7FBFF", "#DEEBF7", "#C6DBEF", "#9ECAE1", "#6BAED6", "#4292C6", "#2171B5", "#08519C", "#08306B"],
     "zones": ["#E9D8A6", "#C9D77E", "#8CC46B", "#4FA65F", "#1F7A4D", "#0B4F35", "#06331F"],
     "productivity": ["#B42318", "#F04438", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#039855", "#05603A"],
+    "stress": ["#01665E", "#35978F", "#80CDC1", "#F6E8C3", "#DFC27D", "#BF812D", "#8C510A"],
+    "soil": ["#1A9850", "#A6D96A", "#F6E8C3", "#DFC27D", "#BF812D", "#8C510A", "#543005"],
+    "residue": ["#8C510A", "#D8B365", "#F6E8C3", "#C7EAE5", "#5AB4AC", "#01665E"],
+    "salinity": ["#FFFFE5", "#FEE391", "#FEC44F", "#FE9929", "#EC7014", "#CC4C02", "#8C2D04"],
 }
 
 GDAL_ENV = {
@@ -100,6 +117,10 @@ def _scale_offset(asset: dict, scene: dict) -> tuple[float, float]:
 
 
 def read_bands(scene: dict, geom4326, names: list[str]) -> BandStack:
+    if scene.get("provider") == "sentinel-hub":
+        from app.services import sentinel_hub
+
+        return sentinel_hub.read_bands(scene, geom4326, names)
     assets = scene["assets"]
     missing = [n for n in [*names, "red", "scl"] if n not in assets]
     if missing:
@@ -121,19 +142,26 @@ def read_bands(scene: dict, geom4326, names: list[str]) -> BandStack:
                 wb = window_bounds(win, ref.transform)
             if shape[0] * shape[1] > 4_000_000:
                 raise BadRequest("Field too large for interactive analysis")
-            out: dict[str, np.ndarray] = {}
-            raw_nodata = np.zeros(shape, dtype=bool)
-            for name in dict.fromkeys([*names, "scl"]):
-                with rasterio.open(assets[name]["href"]) as src:
+            def read_one(name: str) -> tuple[str, np.ndarray]:
+                with rasterio.Env(**GDAL_ENV), rasterio.open(assets[name]["href"]) as src:
                     w = from_bounds(*wb, transform=src.transform)
                     rs = Resampling.nearest if name == "scl" else Resampling.bilinear
-                    arr = src.read(1, window=w, out_shape=shape, resampling=rs, boundless=True, fill_value=0)
+                    return name, src.read(1, window=w, out_shape=shape, resampling=rs, boundless=True, fill_value=0)
+
+            # every band is an independent ranged HTTP read: fetch them concurrently (GDAL releases the GIL)
+            names_all = list(dict.fromkeys([*names, "scl"]))
+            with ThreadPoolExecutor(max_workers=min(8, len(names_all))) as pool:
+                raw = dict(pool.map(read_one, names_all))
+            out: dict[str, np.ndarray] = {}
+            raw_nodata = np.zeros(shape, dtype=bool)
+            for name in names_all:
+                arr = raw[name]
                 if name == "scl":
                     out[name] = arr.astype(np.uint8)
                 else:
                     raw_nodata |= arr == 0
-                    s, o = _scale_offset(assets[name], scene)
-                    out[name] = arr.astype(np.float32) * s + o
+                    s_, o = _scale_offset(assets[name], scene)
+                    out[name] = arr.astype(np.float32) * s_ + o
     except rasterio.errors.RasterioIOError as e:
         raise UpstreamError(f"Could not read imagery for scene {scene['id']}: {e}") from e
     inside = geometry_mask([geom_proj], out_shape=shape, transform=transform, invert=True)
@@ -141,24 +169,49 @@ def read_bands(scene: dict, geom4326, names: list[str]) -> BandStack:
     return BandStack(out, inside, valid, transform, crs, geom_proj)
 
 
-_BAND_STACK_CACHE: dict[tuple[str, str], BandStack] = {}
-_BAND_STACK_CACHE_MAX = 24
+_BAND_STACK_CACHE: "OrderedDict[tuple[str, str, str], BandStack]" = OrderedDict()
+_BAND_STACK_CACHE_MAX_BYTES = 256 * 1024 * 1024
+_cache_lock = threading.Lock()
 
 
-def _stack_cache_key(scene_id: str, names: list[str]) -> tuple[str, str]:
+def _stack_cache_key(scene_id: str, names: list[str], geom4326) -> tuple[str, str, str]:
+    """Scene + bands + the exact field geometry: two fields (or one field before/after a boundary edit) on the same
+    scene must never share pixels."""
     bands = sorted({*names, "red", "scl"})
-    return scene_id, ",".join(bands)
+    return scene_id, ",".join(bands), hashlib.sha1(shapely.to_wkb(geom4326, hex=False)).hexdigest()
+
+
+def _stack_bytes(st: BandStack) -> int:
+    return sum(a.nbytes for a in st.bands.values()) + st.inside.nbytes + st.valid.nbytes
+
+
+OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "nir", "nir08", "swir16", "swir22")
+SUPERSET_MAX_HA = 2_000  # above this, read only what the index needs (memory)
 
 
 def read_bands_cached(scene: dict, geom4326, names: list[str]) -> BandStack:
-    key = _stack_cache_key(scene["id"], names)
-    hit = _BAND_STACK_CACHE.get(key)
-    if hit is not None:
-        return hit
-    stack = read_bands(scene, geom4326, names)
-    if len(_BAND_STACK_CACHE) >= _BAND_STACK_CACHE_MAX:
-        _BAND_STACK_CACHE.pop(next(iter(_BAND_STACK_CACHE)))
-    _BAND_STACK_CACHE[key] = stack
+    """Bands for one scene clipped to one field, cached. For normal-sized fields every optical band is read at once (in
+    parallel), so the next index on the same scene — NDRE after NDVI, BSI after NDMI — is computed from memory."""
+    from app.services.geo import area_ha
+
+    available = list(OPTICAL_BANDS) if scene.get("provider") == "sentinel-hub" else [b for b in OPTICAL_BANDS if b in scene.get("assets", {})]
+    want = sorted(set(names))
+    if area_ha(geom4326) <= SUPERSET_MAX_HA and set(want) <= set(available):
+        want = available
+    with _cache_lock:
+        for key in (_stack_cache_key(scene["id"], available, geom4326), _stack_cache_key(scene["id"], names, geom4326)):
+            hit = _BAND_STACK_CACHE.get(key)
+            if hit is not None and set(names) <= set(hit.bands):
+                _BAND_STACK_CACHE.move_to_end(key)
+                return hit
+    key = _stack_cache_key(scene["id"], want, geom4326)
+    stack = read_bands(scene, geom4326, want)
+    with _cache_lock:
+        _BAND_STACK_CACHE[key] = stack
+        total = sum(_stack_bytes(s) for s in _BAND_STACK_CACHE.values())
+        while total > _BAND_STACK_CACHE_MAX_BYTES and len(_BAND_STACK_CACHE) > 1:
+            _, old = _BAND_STACK_CACHE.popitem(last=False)
+            total -= _stack_bytes(old)
     return stack
 
 
@@ -221,6 +274,43 @@ def colorize(values: np.ndarray, valid: np.ndarray, ramp: list[str], vmin: float
     return buf.getvalue()
 
 
+MAX_RENDER_PX = 2048
+
+
+def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.ndarray:
+    """Grow valid values a few pixels into gaps (cloud holes, the partial pixels along the boundary) so smoothing
+    never blends with no-data. Remaining gaps get the field mean."""
+    v = np.where(valid, values, np.nan).astype(np.float32)
+    for _ in range(iters):
+        gap = np.isnan(v)
+        if not gap.any():
+            break
+        pad = np.pad(v, 1, constant_values=np.nan)
+        nb = np.stack([pad[:-2, 1:-1], pad[2:, 1:-1], pad[1:-1, :-2], pad[1:-1, 2:]])
+        have = ~np.isnan(nb)
+        n = have.sum(axis=0)
+        mean = np.where(have, nb, 0).sum(axis=0) / np.maximum(n, 1)
+        v = np.where(gap & (n > 0), mean, v)
+    return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
+
+
+def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin: float, vmax: float, upscale: int = 4) -> bytes:
+    """Map-quality raster: values interpolated bilinearly (no 10 m blocks) and clipped by the field polygon rasterised
+    at the output resolution, so the edge follows the boundary instead of a pixel staircase. Cloud / no-data holes
+    stay transparent at sensor resolution."""
+    h, w = values.shape
+    up = max(1, min(upscale, MAX_RENDER_PX // max(h, w, 1)))
+    if up == 1 or not stack.valid.any() or stack.geom_proj is None:
+        return colorize(values, stack.valid, ramp, vmin, vmax, up)
+    filled = _fill_invalid(values, stack.valid)
+    big = np.asarray(Image.fromarray(filled, "F").resize((w * up, h * up), Image.BILINEAR), dtype=np.float32)
+    t = stack.transform * Affine.scale(1 / up)
+    inside_hi = ~geometry_mask([shapely.geometry.mapping(stack.geom_proj)], (h * up, w * up), t, all_touched=False)
+    keep = stack.valid | ~stack.inside  # holes = inside the field but cloudy / no data
+    keep_hi = np.repeat(np.repeat(keep, up, axis=0), up, axis=1)
+    return colorize(big, inside_hi & keep_hi, ramp, vmin, vmax, upscale=1)
+
+
 def colorize_classes(classes: np.ndarray, valid: np.ndarray, n: int, upscale: int = 4) -> bytes:
     ramp = RAMPS["zones"][:max(n, 2)] if n <= len(RAMPS["zones"]) else RAMPS["zones"]
     return colorize(classes.astype(np.float32), valid & (classes > 0), ramp, 1, max(n, 2), upscale)
@@ -256,12 +346,17 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
     stack = read_bands_cached(scene, geom4326, list(INDEX_BANDS[index]))
     values = compute(index, stack.bands)
     stats = statistics(values, stack.valid, stack.inside)
+    ramp = RAMPS[INDEX_DEFS[index]["ramp"]]
     vmin, vmax = render_range(index, values, stack.valid, stretch)
+    cmin, cmax = render_range(index, values, stack.valid, "relative")
     return {
         "stats": stats,
-        "png": colorize(values, stack.valid, RAMPS[INDEX_DEFS[index]["ramp"]], vmin, vmax),
+        # both renderings are made from the one read: switching "Contrasted" <-> absolute on the map is free
+        "png": render_smooth(values, stack, ramp, *ABS_RANGE[index]),
+        "png_contrast": render_smooth(values, stack, ramp, cmin, cmax),
         "corners": corners(stack.transform, values.shape, stack.crs),
         "range": [round(vmin, 4), round(vmax, 4)],
+        "range_contrast": [round(cmin, 4), round(cmax, 4)],
         "values": values,
         "stack": stack,
     }

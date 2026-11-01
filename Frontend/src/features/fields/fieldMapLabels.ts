@@ -10,6 +10,7 @@ export function primaryCrop(field: FieldT): string {
 export function fieldMapLabelText(field: FieldT, mode: FieldMapLabel): string {
   switch (mode) {
     case "field_name":
+    case "name_area":
       return field.name;
     case "crop":
       return primaryCrop(field);

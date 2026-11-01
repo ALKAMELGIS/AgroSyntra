@@ -1,0 +1,148 @@
+import { useEffect, useState } from "react";
+import { API_BASE, api } from "./api";
+import { INDEX_INFO, type FieldIndex } from "@/features/fields/indices";
+
+/**
+ * Live Sentinel-2 on the map — tiles streamed for the visible area instead of a downloaded image.
+ *  - Sentinel Hub WMS (when an Instance ID is configured): rendered by Sentinel Hub, any index via an evalscript;
+ *  - otherwise this API's XYZ tiles, read on the fly from the AWS Cloud-Optimized GeoTIFFs.
+ * Both are clipped to the field (AOI) and colour clouds grey.
+ */
+export type LiveConfig = { provider: "sentinel-hub-wms" | "tiles"; wms_url: string | null };
+
+let cfg: Promise<LiveConfig> | null = null;
+let wmsLayer: Promise<string | null> | null = null;
+
+export function useLiveConfig(): LiveConfig | null {
+  const [c, setC] = useState<LiveConfig | null>(null);
+  useEffect(() => {
+    cfg ??= api<LiveConfig>("/imagery/live-config").catch(() => ({ provider: "tiles", wms_url: null }) as LiveConfig);
+    let live = true;
+    void cfg.then(async (x) => {
+      if (x.provider === "sentinel-hub-wms" && x.wms_url) {
+        wmsLayer ??= firstWmsLayer(x.wms_url);
+        const layer = await wmsLayer;
+        if (!layer) x = { provider: "tiles", wms_url: null }; // instance unreachable or has no layer → our own tiles
+      }
+      if (live) setC(x);
+    });
+    return () => { live = false; };
+  }, []);
+  return c;
+}
+
+/** WMS needs an existing layer id even when the rendering comes from EVALSCRIPT — take the first one of the instance. */
+async function firstWmsLayer(wms: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${wms}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0`);
+    if (!r.ok) return null;
+    const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
+    const names = [...xml.querySelectorAll("Layer > Layer > Name")].map((n) => n.textContent?.trim()).filter(Boolean) as string[];
+    return names[0] ?? null;
+  } catch { return null; }
+}
+
+/** Index formulas in Sentinel Hub band names (same definitions as Backend/app/services/indices.py). */
+const SH_EXPR: Record<FieldIndex, string> = {
+  ndvi: "(s.B08-s.B04)/(s.B08+s.B04)",
+  evi: "2.5*(s.B08-s.B04)/(s.B08+6*s.B04-7.5*s.B02+1)",
+  savi: "1.5*(s.B08-s.B04)/(s.B08+s.B04+0.5)",
+  msavi: "(2*s.B08+1-Math.sqrt(Math.max((2*s.B08+1)*(2*s.B08+1)-8*(s.B08-s.B04),0)))/2",
+  gndvi: "(s.B08-s.B03)/(s.B08+s.B03)",
+  ndre: "(s.B8A-s.B05)/(s.B8A+s.B05)",
+  reci: "s.B08/s.B05-1",
+  ndmi: "(s.B08-s.B11)/(s.B08+s.B11)",
+  ndwi: "(s.B03-s.B08)/(s.B03+s.B08)",
+  ndii: "(s.B8A-s.B11)/(s.B8A+s.B11)",
+  msi: "s.B11/s.B08",
+  bsi: "((s.B11+s.B04)-(s.B08+s.B02))/((s.B11+s.B04)+(s.B08+s.B02))",
+  ndti: "(s.B11-s.B12)/(s.B11+s.B12)",
+  si: "Math.sqrt(Math.max(s.B02*s.B04,0))",
+  cmr: "s.B11/s.B12",
+  nbr: "(s.B08-s.B12)/(s.B08+s.B12)",
+};
+
+const hexRgb = (h: string) => `[${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(",")}]`;
+
+function evalscript(layer: FieldIndex | "truecolor", lo: number, hi: number): string {
+  const head = `//VERSION=3
+function setup(){return{input:[{bands:["B02","B03","B04","B05","B08","B8A","B11","B12","SCL","dataMask"]}],output:{bands:4}};}
+`;
+  if (layer === "truecolor") {
+    return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/0.3,0),1),1/1.6);};return[g(s.B04),g(s.B03),g(s.B02),s.dataMask];}`;
+  }
+  const cols = INDEX_INFO[layer].colors;
+  const stops = cols.map((_, i) => (lo + ((hi - lo) * i) / (cols.length - 1)).toFixed(4)).join(",");
+  return `${head}var S=[${stops}],C=[${cols.map(hexRgb).join(",")}];
+function evaluatePixel(s){if(!s.dataMask)return[0,0,0,0];
+var c=s.SCL;if(c==3||c==8||c==9||c==10||c==11)return[0.816,0.835,0.867,0.92];
+var v=${SH_EXPR[layer]};if(!isFinite(v))return[0,0,0,0];var r=colorBlend(v,S,C);return[r[0],r[1],r[2],1];}`;
+}
+
+const R = 6378137;
+const merc = ([lon, lat]: number[]) => [(lon * Math.PI / 180) * R, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * R];
+
+/** Field outline as WKT in EPSG:3857 (WMS GEOMETRY clip), lightly simplified to keep the URL short. */
+function aoiWkt(g: GeoJSON.MultiPolygon): string {
+  const ring = (r: number[][]) => {
+    const step = Math.max(1, Math.floor(r.length / 160));
+    const pts = r.filter((_, i) => i % step === 0 || i === r.length - 1).map(merc);
+    return `(${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(",")})`;
+  };
+  return `MULTIPOLYGON(${g.coordinates.map((poly) => `(${poly.map(ring).join(",")})`).join(",")})`;
+}
+
+const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
+
+/** Tile template for one acquisition + layer, clipped to the field. */
+export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number] },
+  sceneId: string, date: string, layer: FieldIndex | "truecolor", range?: [number, number] | null): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
+  const [lo, hi] = layer === "truecolor" ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
+  const pad = 0.002;
+  const bounds: [number, number, number, number] = [field.bbox[0] - pad, field.bbox[1] - pad, field.bbox[2] + pad, field.bbox[3] + pad];
+  if (c.provider === "sentinel-hub-wms" && c.wms_url) {
+    const q = new URLSearchParams({
+      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857",
+      WIDTH: "512", HEIGHT: "512", TIME: `${date}/${date}`, MAXCC: "100", PRIORITY: "leastCC", SHOWLOGO: "false",
+      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi)), GEOMETRY: aoiWkt(field.geometry),
+    });
+    return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
+  }
+  const qs = layer !== "truecolor" && range ? `?vmin=${lo}&vmax=${hi}` : "";
+  return { tiles: [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sceneId)}/${layer}/{z}/{x}/{y}.png${qs}`], bounds, tileSize: 256 };
+}
+
+/** Resolve the WMS layer placeholder once it is known. */
+export async function resolveLive(t: { tiles: string[] }): Promise<string[]> {
+  if (!t.tiles[0].includes("{layer}")) return t.tiles;
+  const layer = (await wmsLayer) ?? "";
+  return t.tiles.map((u) => u.replace("{layer}", encodeURIComponent(layer)));
+}
+
+/** Every field filled at once (OneSoil "Filling"): our farm tiles (latest clear image per field, contrast per field),
+ *  or one Sentinel Hub WMS layer clipped to all fields with the most recent low-cloud pixels. */
+export function farmTiles(c: LiveConfig, fields: { geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number] }[],
+  layer: FieldIndex, contrast: boolean, farmId?: string): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
+  if (!fields.length) return null;
+  const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
+  const bounds: [number, number, number, number] = [b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01];
+  if (c.provider === "sentinel-hub-wms" && c.wms_url && fields.length <= 60) {
+    const today = new Date();
+    const from = new Date(today.getTime() - 45 * 864e5);
+    const [lo, hi] = INDEX_INFO[layer].range.map(Number);
+    const wkt = `MULTIPOLYGON(${fields.flatMap((f) => f.geometry.coordinates.map((poly) => {
+      const ring = poly[0];
+      const step = Math.max(1, Math.floor(ring.length / 40));
+      const pts = ring.filter((_, i) => i % step === 0 || i === ring.length - 1).map(merc);
+      return `((${pts.map(([x, y]) => `${x.toFixed(0)} ${y.toFixed(0)}`).join(",")}))`;
+    })).join(",")})`;
+    const q = new URLSearchParams({
+      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857", WIDTH: "512", HEIGHT: "512",
+      TIME: `${from.toISOString().slice(0, 10)}/${today.toISOString().slice(0, 10)}`, MAXCC: "30", PRIORITY: "mostRecent", SHOWLOGO: "false",
+      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi)), GEOMETRY: wkt,
+    });
+    return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
+  }
+  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}) });
+  return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
+}

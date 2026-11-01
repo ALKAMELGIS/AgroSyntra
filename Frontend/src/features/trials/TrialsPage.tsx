@@ -2,6 +2,7 @@ import { FlaskConical, Plus } from "lucide-react";
 import { useState } from "react";
 import { Alert, Badge, Button, Empty, Field, Input, Modal, Select, Spinner, useToast } from "@/design-system/components";
 import { GisMap } from "@/gis/GisMap";
+import "./trials.css";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
@@ -39,12 +40,12 @@ export default function TrialsPage() {
         <div><h1>Field trials</h1><p className="muted">Compare hybrids, rates and products with replicated strip or plot trials.</p></div>
         {can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>}
       </div>
-      <div className="grid" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr" }}>
+      <div className="grid trial-layout">
         <div className="col">
           {list.loading && <Spinner />}
           {list.data && !list.data.length && <Empty icon={<FlaskConical size={28} />} title="No trials" />}
           {list.data?.map((t) => (
-            <button key={t.id} className="card card-hover" style={{ textAlign: "left", borderColor: sel === t.id ? "var(--accent)" : undefined }} onClick={() => setSel(t.id)}>
+            <button key={t.id} className={`card card-hover${sel === t.id ? " trial-item-active" : ""}`} style={{ textAlign: "left" }} onClick={() => setSel(t.id)}>
               <div className="row between"><b>{t.name}</b><Badge>{t.status}</Badge></div>
               <span className="subtle">{t.treatments} treatments · {t.plots} plots</span>
             </button>
@@ -53,7 +54,10 @@ export default function TrialsPage() {
         {trial.data && field ? (
           <div className="col gap-4">
             <div className="card col gap-3">
-              <h2>{trial.data.name}</h2>
+              <div className="card-head">
+                <h2>{trial.data.name}</h2>
+                <Badge tone={trial.data.status === "active" ? "green" : "navy"}>{trial.data.status}</Badge>
+              </div>
               {trial.data.objective && <p className="muted">{trial.data.objective}</p>}
               <h3>Treatments</h3>
               <div className="row wrap">{trial.data.treatments.map((t) => <Badge key={t.id} tone={t.is_control ? "navy" : "green"}>{t.name}{t.is_control ? " (control)" : ""}</Badge>)}</div>
@@ -65,9 +69,9 @@ export default function TrialsPage() {
               )}
             </div>
             <div className="card col gap-3">
-              <div className="row between"><h3>Plots</h3>
+              <div className="card-head row between wrap"><h3>Plots</h3>
                 {can("trials:write") && trial.data.treatments.length > 0 && (
-                  <Select style={{ width: 240 }} value="" onChange={(e) => setDrawFor(e.target.value || null)} options={[{ value: "", label: "Draw plot for…" }, ...trial.data.treatments.map((t) => ({ value: t.id, label: t.name }))]} />
+                  <Select style={{ width: "min(240px, 100%)" }} value="" onChange={(e) => setDrawFor(e.target.value || null)} options={[{ value: "", label: "Draw plot for…" }, ...trial.data.treatments.map((t) => ({ value: t.id, label: t.name }))]} />
                 )}
               </div>
               <div style={{ height: 320, borderRadius: 14, overflow: "hidden" }}>
@@ -78,7 +82,7 @@ export default function TrialsPage() {
               </div>
             </div>
             <div className="card col gap-3">
-              <h3>Observations & results</h3>
+              <div className="card-head"><h3>Observations & results</h3></div>
               {can("trials:write") && trial.data.plots.length > 0 && (
                 <div className="grid grid-4">
                   <Select value={obs.plot_id} onChange={(e) => setObs({ ...obs, plot_id: e.target.value })} options={[{ value: "", label: "Plot…" }, ...trial.data.plots.map((p) => ({ value: p.id, label: `${p.label} · ${trial.data!.treatments.find((t) => t.id === p.treatment_id)?.name}` }))]} />

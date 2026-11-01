@@ -1,25 +1,24 @@
-import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap } from "maplibre-gl";
+import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, CloudSun, Crosshair, Layers, Minus, Plus, Undo2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { Corners, FieldT } from "@/lib/api";
-import { ndviColor } from "@/lib/format";
+import { Box, Check, CloudSun, Crosshair, Eye, EyeOff, Layers, Minus, Plus, Undo2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { authHeaders, type Corners, type FieldT } from "@/lib/api";
+import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
-  ALL_BASEMAPS,
-  defaultBasemapId,
-  ESRI_BASEMAPS,
-  isBasemapAvailable,
-  MAPBOX_BASEMAPS,
-  mapboxAccessToken,
+  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, pickBasemapId,
 } from "./basemaps";
-import { applyBasemap, productivityColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
+import { applyBasemap, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
 import { formatTemp, formatWindMs, windArrow } from "@/lib/weather";
+import { IndexMapLegend } from "./IndexMapLegend";
 import { WeatherMapPanel } from "./WeatherMapPanel";
+import type { LayerKey, LayerState, MapTool, ZoneLayer } from "@/features/fields/workspace";
+import { defaultLayerState } from "@/features/fields/workspace";
 import "./gis.css";
 
-export type Overlay = { url: string; corners: Corners; opacity?: number } | null;
+/** Raster drawn over the selected field: a pre-rendered image (url + corners) or live XYZ/WMS tiles (Sentinel-2 streamed). */
+export type Overlay = { url?: string; corners?: Corners; tiles?: string[]; bounds?: [number, number, number, number]; tileSize?: number; opacity?: number } | null;
 
 type Props = {
   fields: FieldT[];
@@ -27,34 +26,47 @@ type Props = {
   bulkSelectedIds?: string[];
   onSelect?: (id: string) => void;
   overlay?: Overlay;
-  zones?: { fc: GeoJSON.FeatureCollection; n: number; colorBy?: "class" | "productivity" } | null;
+  /** Live index filling for every field (farm map), drawn under the selected field's overlay. */
+  farmOverlay?: Overlay;
+  zones?: ZoneLayer;
   points?: GeoJSON.FeatureCollection | null;
   notes?: GeoJSON.FeatureCollection | null;
+  /** On-farm strip-trial design (control/treatment bands), drawn as a thin-lined overlay above `zones`. */
+  trialStrips?: GeoJSON.FeatureCollection | null;
   drawing?: boolean;
   onDrawComplete?: (geom: GeoJSON.Polygon) => void;
   onDrawCancel?: () => void;
   onMapClick?: (lngLat: [number, number]) => void;
+  /** Fit to this bbox whenever `fitKey` changes (falls back to `selectedId`). */
   fitTo?: [number, number, number, number] | null;
+  fitKey?: string | null;
+  /** Extra bottom padding (px) for fits — room for UI floating over the map bottom (date strip, phone sheet). */
+  fitPaddingBottom?: number;
   showControls?: boolean;
   onReady?: (map: MlMap) => void;
   /** Hectares still allowed on the current plan (null/undefined = unlimited). Drives live red/normal feedback while drawing. */
   remainingHa?: number | null;
   /** When set, shows field weather chip + panel (centroid forecast). */
   weatherField?: { id: string; name: string } | null;
-  /** Centroid labels for each field (empty string = hidden). */
-  fieldLabels?: { id: string; text: string }[];
+  /** Labels for each field (empty string = hidden); rendered as HTML so any script (Arabic, …) shows. */
+  fieldLabels?: { id: string; text: string; sub?: string }[];
+  /** Index raster legend — anchored on the map canvas (bottom-left). */
+  indexLegend?: { title: string; ramp: string; labels: [string, string] } | null;
+  /** Layer manager state (visibility / opacity by group). */
+  layerState?: LayerState;
+  onLayerStateChange?: (s: LayerState) => void;
+  /** Interactive tool (point pick, line drawing, boundary vertex editing). */
+  tool?: MapTool | null;
+  onToolCancel?: () => void;
 };
 
 const EARTH_R = 6378137;
 
-/** Quick equirectangular-projection shoelace estimate — good enough for a live draw preview (server recomputes the authoritative geodesic area on save). */
-function geodesicAreaHa(ring: [number, number][]): number {
+/** Quick equirectangular-projection shoelace estimate — good enough for a live preview (server recomputes the authoritative geodesic area on save). */
+export function geodesicAreaHa(ring: [number, number][]): number {
   if (ring.length < 3) return 0;
   const lat0 = (ring.reduce((s, c) => s + c[1], 0) / ring.length) * (Math.PI / 180);
-  const pts = ring.map(([lon, lat]) => [
-    (lon * Math.PI / 180) * EARTH_R * Math.cos(lat0),
-    (lat * Math.PI / 180) * EARTH_R,
-  ]);
+  const pts = ring.map(([lon, lat]) => [(lon * Math.PI / 180) * EARTH_R * Math.cos(lat0), (lat * Math.PI / 180) * EARTH_R]);
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
     const [x1, y1] = pts[i];
@@ -66,140 +78,268 @@ function geodesicAreaHa(ring: [number, number][]): number {
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
-function fieldsFC(
-  fields: FieldT[],
-  selected?: string | null,
-  bulk?: string[],
-  labels?: { id: string; text: string }[],
-): GeoJSON.FeatureCollection {
+function fieldsFC(fields: FieldT[], selected?: string | null, bulk?: string[]): GeoJSON.FeatureCollection {
   const bulkSet = new Set(bulk ?? []);
-  const labelById = new Map((labels ?? []).map((l) => [l.id, l.text]));
   return {
     type: "FeatureCollection",
     features: fields.map((f) => ({
       type: "Feature",
       id: f.id,
       geometry: f.geometry,
-      properties: {
-        id: f.id,
-        name: f.name,
-        color: ndviColor(f.latest_ndvi),
-        selected: f.id === selected,
-        bulk: bulkSet.has(f.id),
-        label: labelById.get(f.id) ?? "",
-      },
+      properties: { id: f.id, name: f.name, color: ndviColor(f.latest_ndvi), selected: f.id === selected, bulk: bulkSet.has(f.id) },
     })),
   };
 }
 
+/** A point well inside the largest polygon (centroid of its largest ring, nudged to the bbox centre if it falls outside). */
+function labelPoint(g: GeoJSON.Geometry): [number, number] | null {
+  const polys: number[][][][] = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  if (!polys.length) return null;
+  let best: number[][] = polys[0][0];
+  let bestA = 0;
+  for (const p of polys) {
+    const a = Math.abs(geodesicAreaHa(p[0] as [number, number][]));
+    if (a > bestA) { bestA = a; best = p[0]; }
+  }
+  let cx = 0, cy = 0, a2 = 0;
+  for (let i = 0; i < best.length - 1; i++) {
+    const [x1, y1] = best[i], [x2, y2] = best[i + 1];
+    const f = x1 * y2 - x2 * y1;
+    cx += (x1 + x2) * f; cy += (y1 + y2) * f; a2 += f;
+  }
+  if (Math.abs(a2) < 1e-14) return [best[0][0], best[0][1]];
+  return [cx / (3 * a2), cy / (3 * a2)];
+}
+
+type LabelSpec = { key: string; at: [number, number]; text: string; sub?: string; cls: string };
+
+/** HTML labels as MapLibre markers, diffed by key. Works without a glyph server and renders every script. */
+function useHtmlLabels(map: MlMap | null, specs: LabelSpec[], visible: boolean) {
+  const markers = useRef(new Map<string, { m: maplibregl.Marker; text: string; sub?: string }>());
+  useEffect(() => {
+    if (!map) return;
+    const keep = new Set<string>();
+    for (const s of visible ? specs : []) {
+      keep.add(s.key);
+      const cur = markers.current.get(s.key);
+      if (cur && cur.text === s.text && cur.sub === s.sub) { cur.m.setLngLat(s.at); continue; }
+      cur?.m.remove();
+      const el = document.createElement("div");
+      el.className = `map-label ${s.cls}`;
+      const t = document.createElement("span");
+      t.className = "map-label-text";
+      t.textContent = s.text;
+      el.appendChild(t);
+      if (s.sub) {
+        const sub = document.createElement("span");
+        sub.className = "map-label-sub";
+        sub.textContent = s.sub;
+        el.appendChild(sub);
+      }
+      const m = new maplibregl.Marker({ element: el }).setLngLat(s.at).addTo(map);
+      markers.current.set(s.key, { m, text: s.text, sub: s.sub });
+    }
+    for (const [k, v] of markers.current) if (!keep.has(k)) { v.m.remove(); markers.current.delete(k); }
+  }, [map, specs, visible]);
+  useEffect(() => () => { markers.current.forEach((v) => v.m.remove()); markers.current.clear(); }, []);
+}
+
+const LAYER_LABELS: Record<LayerKey, string> = {
+  fields: "Field boundaries", labels: "Field labels", imagery: "Satellite / index imagery", zones: "Zones & prescriptions",
+  trial: "Trial strips", samples: "Soil samples", notes: "Scouting notes",
+};
+
 export function GisMap(p: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
+  const [mapObj, setMapObj] = useState<MlMap | null>(null);
   const [ready, setReady] = useState(false);
+  const [zoom, setZoom] = useState(1.3);
   const [draft, setDraft] = useState<[number, number][]>([]);
-  const [basemapOpen, setBasemapOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [hover, setHover] = useState<{ x: number; y: number; id: string } | null>(null);
   const wxPath = p.weatherField?.id ? `/fields/${p.weatherField.id}/weather` : null;
   const wx = useApi<FieldWeather>(wxPath, [p.weatherField?.id]);
-  const [basemapId, setBasemapId] = useState(defaultBasemapId);
+  const [basemapId, setBasemapId] = useState(() => {
+    return currentBasemapId();
+  });
   const [basemapTileError, setBasemapTileError] = useState<string | null>(null);
   const cbs = useRef(p);
   cbs.current = p;
-  const basemapRef = useRef<HTMLDivElement>(null);
-  const overlayBlobRef = useRef<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const ls = p.layerState ?? defaultLayerState;
+
+  // ---- boundary editing state (MultiPolygon rings without the closing vertex)
+  const [edit, setEdit] = useState<number[][][][] | null>(null);
+  const editHistory = useRef<number[][][][][]>([]);
+  const dragging = useRef<{ p: number; r: number; i: number } | null>(null);
+  const editRef = useRef(edit);
+  editRef.current = edit;
+
+  const tool = p.tool ?? null;
+  const drawingPolygon = !!p.drawing;
+  const drawingLine = tool?.kind === "line";
+  const drawing = drawingPolygon || drawingLine;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
 
   const overlayCoords = (c: Corners): [[number, number], [number, number], [number, number], [number, number]] =>
     c.map(([lng, lat]) => [Number(lng), Number(lat)] as [number, number]) as [[number, number], [number, number], [number, number], [number, number]];
 
   // init
   useEffect(() => {
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(), center: [12, 22], zoom: 1.3, attributionControl: { compact: true }, dragRotate: false });
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: [12, 22], zoom: 1.3, attributionControl: { compact: true }, dragRotate: false,
+      // live Sentinel-2 tiles from our API need the session headers
+      transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") ? { url, headers: authHeaders() } : { url }) });
     map.current = m;
     m.on("load", () => {
       m.addSource("fields", { type: "geojson", data: EMPTY, promoteId: "id" });
+      m.addSource("field-points", { type: "geojson", data: EMPTY });
       m.addSource("zones", { type: "geojson", data: EMPTY });
+      m.addSource("trial-strips", { type: "geojson", data: EMPTY });
       m.addSource("points", { type: "geojson", data: EMPTY });
       m.addSource("notes", { type: "geojson", data: EMPTY });
       m.addSource("draft", { type: "geojson", data: EMPTY });
-      m.addLayer({
-        id: "fields-fill", type: "fill", source: "fields",
-        paint: {
-          "fill-color": ["get", "color"],
-          "fill-opacity": ["case", ["get", "selected"], 0.05, ["get", "bulk"], 0.18, 0.28],
-        },
-      });
+      m.addSource("edit", { type: "geojson", data: EMPTY });
+      m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.28 } });
       m.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": "#888", "fill-opacity": 0.85 } });
-      m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#0A1628", "line-width": 1, "line-opacity": 0.6 } });
-      m.addLayer({
-        id: "zones-label", type: "symbol", source: "zones", minzoom: 13,
-        layout: {
-          "text-field": ["case", ["has", "homogeneity_pct"], ["concat", ["to-string", ["round", ["get", "homogeneity_pct"]]], "%"], ""],
-          "text-size": 11, "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"], "text-allow-overlap": false,
-        },
-        paint: { "text-color": "#0A1628", "text-halo-color": "rgba(255,255,255,.88)", "text-halo-width": 1.4 },
-      });
-      m.addLayer({
-        id: "fields-line", type: "line", source: "fields",
+      m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#0A1628", "line-width": 1, "line-opacity": 0.55 } });
+      m.addLayer({ id: "zones-selected", type: "line", source: "zones", filter: ["in", ["get", "zone_id"], ["literal", []]],
+        paint: { "line-color": "#BEF264", "line-width": 3 } });
+      m.addLayer({ id: "trial-strips-fill", type: "fill", source: "trial-strips",
+        paint: { "fill-color": ["case", ["==", ["get", "role"], "control"], "#0A1628", "#BEF264"], "fill-opacity": ["case", ["==", ["get", "role"], "control"], 0.22, 0.04] } });
+      m.addLayer({ id: "trial-strips-line", type: "line", source: "trial-strips",
+        paint: { "line-color": ["case", ["==", ["get", "role"], "control"], "#0A1628", "#BEF264"], "line-width": 1.4,
+          "line-dasharray": ["case", ["==", ["get", "role"], "control"], ["literal", [2, 1.5]], ["literal", [1, 0]]], "line-opacity": 0.95 } });
+      m.addLayer({ id: "fields-line", type: "line", source: "fields",
         paint: {
-          "line-color": ["case", ["get", "selected"], "#BEF264", ["get", "bulk"], "#93C5FD", "#ffffff"],
-          "line-width": ["case", ["get", "selected"], 2.5, ["get", "bulk"], 2.2, 1.2],
-          "line-opacity": 0.95,
-        },
-      });
-      m.addLayer({
-        id: "fields-label", type: "symbol", source: "fields", minzoom: 9,
-        filter: ["!=", ["get", "label"], ""],
-        layout: {
-          "text-field": ["get", "label"],
-          "text-size": 12,
-          "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
-          "text-anchor": "center",
-          "text-allow-overlap": false,
-          "symbol-placement": "point",
-        },
-        paint: {
-          "text-color": "#0f172a",
-          "text-halo-color": "rgba(255,255,255,.92)",
-          "text-halo-width": 1.5,
-        },
-      });
+          "line-color": ["case", ["get", "selected"], "#BEF264", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.85)"],
+          "line-width": ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3],
+        } });
+      // zoomed out, small fields are sub-pixel: show a dot per field so they stay visible and clickable
+      m.addLayer({ id: "field-dots", type: "circle", source: "field-points", maxzoom: 11.5,
+        paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 11, 7], "circle-color": ["get", "color"],
+          "circle-stroke-color": ["case", ["get", "selected"], "#BEF264", "#ffffff"], "circle-stroke-width": ["case", ["get", "selected"], 3, 1.5],
+          "circle-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0], "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0] } });
       m.addLayer({ id: "points-circle", type: "circle", source: "points", paint: { "circle-radius": 6, "circle-color": ["case", ["==", ["get", "status"], "pending"], "#ffffff", "#16B364"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 2 } });
       m.addLayer({ id: "notes-circle", type: "circle", source: "notes", paint: { "circle-radius": 8, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
       m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", "$type", "Polygon"], paint: { "fill-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "fill-opacity": 0.28 } });
       m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "line-width": 2, "line-dasharray": [2, 1] } });
       m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", "$type", "Point"], paint: { "circle-radius": 4, "circle-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 1.5 } });
+      m.addLayer({ id: "edit-fill", type: "fill", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#BEF264", "fill-opacity": 0.18 } });
+      m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#BEF264", "line-width": 2 } });
+      m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0A1628", "circle-opacity": 0.7, "circle-stroke-color": "#BEF264", "circle-stroke-width": 1.5 } });
+      m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#0A1628", "circle-stroke-width": 2 } });
       setReady(true);
+      setMapObj(m);
       cbs.current.onReady?.(m);
     });
-    m.on("click", "fields-fill", (e) => {
-      if (cbs.current.drawing) return;
-      const id = e.features?.[0]?.properties?.id;
-      if (id) cbs.current.onSelect?.(id);
+    m.on("zoomend", () => setZoom(m.getZoom()));
+    let hovered: string | null = null;
+    const setHovered = (id: string | null) => {
+      if (hovered && m.getSource("fields")) m.setFeatureState({ source: "fields", id: hovered }, { hover: false });
+      hovered = id;
+      if (id) m.setFeatureState({ source: "fields", id }, { hover: true });
+    };
+    m.on("mousemove", "fields-fill", (e) => {
+      if (toolRef.current || cbs.current.drawing || cbs.current.zones?.onZoneClick) return;
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (!id) return;
+      if (id !== hovered) setHovered(id);
+      m.getCanvas().style.cursor = "pointer";
+      setHover({ x: e.point.x, y: e.point.y, id });
     });
-    m.on("mouseenter", "fields-fill", () => { if (!cbs.current.drawing) m.getCanvas().style.cursor = "pointer"; });
-    m.on("mouseleave", "fields-fill", () => { m.getCanvas().style.cursor = ""; });
-    m.on("click", (e) => {
-      if (cbs.current.drawing) setDraft((d) => [...d, [e.lngLat.lng, e.lngLat.lat]]);
-      else cbs.current.onMapClick?.([e.lngLat.lng, e.lngLat.lat]);
+    m.on("mouseleave", "fields-fill", () => { setHovered(null); setHover(null); m.getCanvas().style.cursor = ""; });
+    m.on("mousemove", "field-dots", (e) => {
+      if (toolRef.current || cbs.current.drawing) return;
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (id) { m.getCanvas().style.cursor = "pointer"; setHover({ x: e.point.x, y: e.point.y, id }); }
     });
-    m.on("dblclick", (e) => { if (cbs.current.drawing) e.preventDefault(); });
+    m.on("mouseleave", "field-dots", () => { setHover(null); m.getCanvas().style.cursor = ""; });
+    m.on("mouseenter", "zones-fill", () => { if (cbs.current.zones?.onZoneClick && !toolRef.current) m.getCanvas().style.cursor = "pointer"; });
+    m.on("mouseleave", "zones-fill", () => { m.getCanvas().style.cursor = ""; });
+
+    m.on("click", (e: MapMouseEvent) => {
+      const t = toolRef.current;
+      const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      if (cbs.current.drawing || t?.kind === "line") { setDraft((d) => [...d, lngLat]); return; }
+      if (t?.kind === "point") { t.onPick(lngLat); return; }
+      if (t?.kind === "edit") {
+        const mid = m.queryRenderedFeatures(e.point, { layers: ["edit-mid"] })[0];
+        if (mid && editRef.current) {
+          const { p: pi, r, i } = mid.properties as { p: number; r: number; i: number };
+          const next = structuredClone(editRef.current);
+          next[pi][r].splice(i + 1, 0, lngLat);
+          editHistory.current.push(editRef.current);
+          setEdit(next);
+        }
+        return;
+      }
+      const zl = cbs.current.zones;
+      if (zl?.onZoneClick) {
+        const z = m.queryRenderedFeatures(e.point, { layers: ["zones-fill"] })[0];
+        const zid = z?.properties?.zone_id as string | undefined;
+        if (zid) { zl.onZoneClick(zid, e.originalEvent.shiftKey || e.originalEvent.ctrlKey || e.originalEvent.metaKey); return; }
+      }
+      const f = m.queryRenderedFeatures(e.point, { layers: ["fields-fill", "field-dots"] })[0];
+      const id = f?.properties?.id as string | undefined;
+      if (id) { cbs.current.onSelect?.(id); return; }
+      cbs.current.onMapClick?.(lngLat);
+    });
+    m.on("dblclick", (e) => { if (cbs.current.drawing || toolRef.current) e.preventDefault(); });
+
+    // vertex dragging / deleting
+    m.on("mousedown", "edit-vertex", (e) => {
+      if (toolRef.current?.kind !== "edit") return;
+      e.preventDefault();
+      const { p: pi, r, i } = e.features![0].properties as { p: number; r: number; i: number };
+      dragging.current = { p: pi, r, i };
+      if (editRef.current) editHistory.current.push(editRef.current);
+      m.dragPan.disable();
+      m.getCanvas().style.cursor = "grabbing";
+    });
+    m.on("mousemove", (e) => {
+      const d = dragging.current;
+      if (!d || !editRef.current) return;
+      const next = structuredClone(editRef.current);
+      next[d.p][d.r][d.i] = [e.lngLat.lng, e.lngLat.lat];
+      setEdit(next);
+    });
+    m.on("mouseup", () => {
+      if (!dragging.current) return;
+      dragging.current = null;
+      m.dragPan.enable();
+      m.getCanvas().style.cursor = "";
+    });
+    m.on("contextmenu", "edit-vertex", (e) => {
+      if (toolRef.current?.kind !== "edit" || !editRef.current) return;
+      const { p: pi, r, i } = e.features![0].properties as { p: number; r: number; i: number };
+      if (editRef.current[pi][r].length <= 3) return;
+      const next = structuredClone(editRef.current);
+      next[pi][r].splice(i, 1);
+      editHistory.current.push(editRef.current);
+      setEdit(next);
+    });
+    m.on("mouseenter", "edit-vertex", () => { m.getCanvas().style.cursor = "grab"; });
+    m.on("mouseleave", "edit-vertex", () => { if (!dragging.current) m.getCanvas().style.cursor = ""; });
     m.on("error", (e) => {
       const msg = String(e.error?.message ?? e.error ?? "");
       if (/401|403|Not Authorized|Invalid Token/i.test(msg)) {
-        setBasemapTileError("Mapbox rejected the access token — create a new public token at mapbox.com (Default public scopes) and set VITE_MAPBOX_ACCESS_TOKEN in the project root .env, then restart npm run dev or rebuild the web Docker image.");
+        setBasemapTileError("Mapbox rejected the access token — create a new public token at mapbox.com and set VITE_MAPBOX_ACCESS_TOKEN in the project root .env, then restart the dev server.");
       }
     });
     return () => { m.remove(); map.current = null; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // data sync
   useEffect(() => {
-    if (ready) {
-      (map.current!.getSource("fields") as GeoJSONSource).setData(
-        fieldsFC(p.fields, p.selectedId, p.bulkSelectedIds, p.fieldLabels),
-      );
-    }
-  }, [ready, p.fields, p.selectedId, p.bulkSelectedIds, p.fieldLabels]);
+    if (!ready) return;
+    (map.current!.getSource("fields") as GeoJSONSource).setData(fieldsFC(p.fields, p.selectedId, p.bulkSelectedIds));
+    (map.current!.getSource("field-points") as GeoJSONSource).setData({ type: "FeatureCollection", features: p.fields.map((f) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: f.centroid }, properties: { id: f.id, color: ndviColor(f.latest_ndvi), selected: f.id === p.selectedId },
+    })) });
+  }, [ready, p.fields, p.selectedId, p.bulkSelectedIds]);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
@@ -207,94 +347,143 @@ export function GisMap(p: Props) {
     if (p.zones) {
       if (p.zones.colorBy === "productivity") {
         const vals = (p.zones.fc.features.map((f) => f.properties?.mean_value).filter((v) => typeof v === "number") as number[]);
-        const min = vals.length ? Math.min(...vals) : 0;
-        const max = vals.length ? Math.max(...vals) : 1;
-        m.setPaintProperty("zones-fill", "fill-color", productivityColorExpr(min, max));
+        m.setPaintProperty("zones-fill", "fill-color", productivityColorExpr(vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1));
+      } else if (p.zones.colorBy === "rate") {
+        m.setPaintProperty("zones-fill", "fill-color", ["case", ["has", "color"], ["get", "color"], rateColorExpr(p.zones.n)]);
       } else {
-        m.setPaintProperty("zones-fill", "fill-color", zoneColorExpr(p.zones.n));
+        m.setPaintProperty("zones-fill", "fill-color", ["case", ["has", "color"], ["get", "color"], zoneColorExpr(p.zones.n)]);
       }
     }
+    m.setFilter("zones-selected", ["in", ["get", "zone_id"], ["literal", p.zones?.selected ?? []]]);
+    // Shift+click selects zones; MapLibre would otherwise treat Shift+drag/click as box-zoom
+    if (p.zones?.onZoneClick) m.boxZoom.disable(); else m.boxZoom.enable();
   }, [ready, p.zones]);
   useEffect(() => { if (ready) (map.current!.getSource("points") as GeoJSONSource).setData(p.points ?? EMPTY); }, [ready, p.points]);
+  useEffect(() => { if (ready) (map.current!.getSource("trial-strips") as GeoJSONSource).setData(p.trialStrips ?? EMPTY); }, [ready, p.trialStrips]);
   useEffect(() => { if (ready) (map.current!.getSource("notes") as GeoJSONSource).setData(p.notes ?? EMPTY); }, [ready, p.notes]);
 
   // Live index / productivity raster — above field fill, under outlines
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
+    // `overlay.url` is a shared, cache-owned object URL (lib/api.ts imageUrl/releaseImageUrl): never revoke it here.
     const dropOverlay = () => {
       if (m.getLayer("overlay")) m.removeLayer("overlay");
       if (m.getSource("overlay")) m.removeSource("overlay");
-      if (overlayBlobRef.current?.startsWith("blob:")) URL.revokeObjectURL(overlayBlobRef.current);
-      overlayBlobRef.current = null;
     };
-    if (!p.overlay?.url || !p.overlay.corners) {
-      dropOverlay();
-      return;
-    }
     dropOverlay();
-    overlayBlobRef.current = p.overlay.url;
-    const coordinates = overlayCoords(p.overlay.corners);
-    m.addSource("overlay", { type: "image", url: p.overlay.url, coordinates });
-    const before = m.getLayer("fields-line") ? "fields-line" : undefined;
-    m.addLayer({
-      id: "overlay", type: "raster", source: "overlay",
-      paint: { "raster-opacity": p.overlay.opacity ?? 1, "raster-fade-duration": 0, "raster-resampling": "nearest" },
-    }, before);
+    if (p.overlay?.tiles?.length) {
+      m.addSource("overlay", { type: "raster", tiles: p.overlay.tiles, tileSize: p.overlay.tileSize ?? 256, bounds: p.overlay.bounds, minzoom: 10, maxzoom: 17 });
+    } else if (p.overlay?.url && p.overlay.corners) {
+      m.addSource("overlay", { type: "image", url: p.overlay.url, coordinates: overlayCoords(p.overlay.corners) });
+    } else return;
+    m.addLayer({ id: "overlay", type: "raster", source: "overlay",
+      paint: { "raster-opacity": (p.overlay.opacity ?? 1) * ls.imagery.opacity, "raster-fade-duration": 0, "raster-resampling": "linear" } },
+    m.getLayer("zones-fill") ? "zones-fill" : undefined);
+    if (!ls.imagery.visible) m.setLayoutProperty("overlay", "visibility", "none");
     return dropOverlay;
-  }, [ready, p.overlay?.url, p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity]);
+  }, [ready, p.overlay?.url, p.overlay?.tiles?.[0], p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // farm filling (live tiles for every field)
   useEffect(() => {
-    if (!ready || !map.current) return;
-    const m = map.current;
-    const hasOverlay = Boolean(p.overlay?.url);
-    m.setPaintProperty("fields-fill", "fill-opacity", [
-      "case",
-      ["get", "selected"],
-      hasOverlay ? 0 : 0.05,
-      ["get", "bulk"],
-      hasOverlay ? 0.1 : 0.18,
-      hasOverlay ? 0.12 : 0.28,
-    ]);
-    m.setPaintProperty("fields-line", "line-width", [
-      "case",
-      ["get", "selected"],
-      hasOverlay ? 3 : 2.5,
-      ["get", "bulk"],
-      hasOverlay ? 2.5 : 2.2,
-      hasOverlay ? 2 : 1.2,
-    ]);
-    m.setPaintProperty("fields-line", "line-opacity", hasOverlay ? 0.95 : 0.95);
-  }, [ready, p.overlay?.url, p.selectedId, p.bulkSelectedIds]);
+    if (!ready) return;
+    const m = map.current!;
+    const drop = () => {
+      if (m.getLayer("farm-overlay")) m.removeLayer("farm-overlay");
+      if (m.getSource("farm-overlay")) m.removeSource("farm-overlay");
+    };
+    drop();
+    const fo = p.farmOverlay;
+    if (!fo?.tiles?.length) return;
+    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles, tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: 17 });
+    m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
+      m.getLayer("overlay") ? "overlay" : m.getLayer("zones-fill") ? "zones-fill" : undefined);
+    if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");
+    return drop;
+  }, [ready, p.farmOverlay?.tiles?.[0]]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Fit map only when the active field changes — not when fields are deleted/edited (preserves zoom). */
-  const lastFitFieldId = useRef<string | null>(null);
+  // layer manager → map
   useEffect(() => {
-    if (!p.selectedId) lastFitFieldId.current = null;
-  }, [p.selectedId]);
+    if (!ready) return;
+    const m = map.current!;
+    const vis = (id: string, on: boolean) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); };
+    const hasOverlay = Boolean(p.overlay?.url || p.overlay?.tiles?.length || p.farmOverlay?.tiles?.length) && ls.imagery.visible;
+    vis("fields-fill", ls.fields.visible);
+    vis("field-dots", ls.fields.visible);
+    vis("fields-line", ls.fields.visible);
+    const farmFill = Boolean(p.farmOverlay?.tiles?.length) && ls.imagery.visible;
+    m.setPaintProperty("fields-fill", "fill-opacity", farmFill
+      ? ["case", ["get", "bulk"], 0.3, 0.06 * ls.fields.opacity] // the live filling is the colour; keep only a faint base for fields without an image
+      : ["case", ["get", "selected"], hasOverlay ? 0 : 0.06, ["get", "bulk"], hasOverlay ? 0.3 : 0.18, (hasOverlay ? 0.42 : 0.28) * ls.fields.opacity]);
+    // OneSoil look: with an index raster the selected field gets a crisp white outline, neighbours stay tinted by their
+    // latest NDVI so the whole farm still reads at a glance
+    m.setPaintProperty("fields-line", "line-color", ["case", ["get", "selected"], hasOverlay ? "#FFFFFF" : "#BEF264",
+      ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", hasOverlay ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.85)"]);
+    m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], hasOverlay ? 2.4 : 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3]);
+    m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);
+    vis("overlay", ls.imagery.visible);
+    vis("farm-overlay", ls.imagery.visible);
+    if (m.getLayer("overlay")) m.setPaintProperty("overlay", "raster-opacity", (p.overlay?.opacity ?? 1) * ls.imagery.opacity);
+    ["zones-fill", "zones-line", "zones-selected"].forEach((id) => vis(id, ls.zones.visible));
+    m.setPaintProperty("zones-fill", "fill-opacity", ls.zones.opacity);
+    ["trial-strips-fill", "trial-strips-line"].forEach((id) => vis(id, ls.trial.visible));
+    vis("points-circle", ls.samples.visible);
+    vis("notes-circle", ls.notes.visible);
+  }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
+
+  /** Fit only when the requested target changes — not when fields are reloaded (preserves zoom). */
+  const lastFit = useRef<string | null>(null);
+  const fitKey = p.fitKey ?? p.selectedId ?? null;
   useEffect(() => {
-    if (!ready || !p.fitTo || !p.selectedId) return;
-    if (lastFitFieldId.current === p.selectedId) return;
-    lastFitFieldId.current = p.selectedId;
+    if (!fitKey) lastFit.current = null;
+  }, [fitKey]);
+  useEffect(() => {
+    if (!ready || !p.fitTo || !fitKey) return;
+    if (lastFit.current === fitKey) return;
+    lastFit.current = fitKey;
     const [a, b, c, d] = p.fitTo;
-    map.current!.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, {
-      padding: { top: 48, bottom: 48, left: 48, right: 48 },
-      duration: 700,
-      maxZoom: p.fields.length > 1 ? 14 : 16.5,
-    });
-  }, [ready, p.fitTo, p.selectedId, p.fields.length]);
+    const el2 = map.current!.getContainer();
+    const pad = Math.max(24, Math.min(80, Math.round(Math.min(el2.clientWidth, el2.clientHeight) * 0.08)));
+    const extra = Math.min(p.fitPaddingBottom ?? 0, Math.max(0, el2.clientHeight - 2 * pad - 160));
+    map.current!.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: pad, left: pad, right: pad, bottom: pad + extra }, duration: 700, maxZoom: 16.5 });
+  }, [ready, p.fitTo, fitKey]);
 
-  // draft drawing
-  useEffect(() => { if (!p.drawing) setDraft([]); if (map.current) map.current.doubleClickZoom[p.drawing ? "disable" : "enable"](); }, [p.drawing]);
-  const draftAreaHa = draft.length >= 3 ? geodesicAreaHa(draft) : 0;
-  const draftOver = p.remainingHa != null && draftAreaHa > p.remainingHa;
+  // ---- polygon / line drafting
+  useEffect(() => {
+    if (!drawing) setDraft([]);
+    if (map.current) map.current.doubleClickZoom[drawing || tool ? "disable" : "enable"]();
+  }, [drawing, tool]);
+  const draftAreaHa = drawingPolygon && draft.length >= 3 ? geodesicAreaHa(draft) : 0;
+  const draftOver = drawingPolygon && p.remainingHa != null && draftAreaHa > p.remainingHa;
   useEffect(() => {
     if (!ready) return;
     const feats: GeoJSON.Feature[] = draft.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { over: draftOver } }));
-    if (draft.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...draft, draft[0]]] }, properties: { over: draftOver } });
-    else if (draft.length === 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: draft }, properties: { over: draftOver } });
+    if (drawingPolygon && draft.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...draft, draft[0]]] }, properties: { over: draftOver } });
+    else if (draft.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: draft }, properties: { over: draftOver } });
     (map.current!.getSource("draft") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
-  }, [ready, draft, draftOver]);
+  }, [ready, draft, draftOver, drawingPolygon]);
+
+  // ---- boundary editing
+  useEffect(() => {
+    if (tool?.kind === "edit") {
+      setEdit(tool.geometry.coordinates.map((poly) => poly.map((ring) => ring.slice(0, -1))));
+      editHistory.current = [];
+    } else setEdit(null);
+  }, [tool]);
+  useEffect(() => {
+    if (!ready) return;
+    const feats: GeoJSON.Feature[] = [];
+    if (edit) {
+      feats.push({ type: "Feature", geometry: { type: "MultiPolygon", coordinates: edit.map((poly) => poly.map((r) => [...r, r[0]])) }, properties: {} });
+      edit.forEach((poly, pi) => poly.forEach((ring, r) => ring.forEach((c, i) => {
+        feats.push({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { kind: "vertex", p: pi, r, i } });
+        const n = ring[(i + 1) % ring.length];
+        feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2] }, properties: { kind: "mid", p: pi, r, i } });
+      })));
+    }
+    (map.current!.getSource("edit") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
+  }, [ready, edit]);
+  const editAreaHa = edit ? edit.reduce((s, poly) => s + geodesicAreaHa(poly[0] as [number, number][]) - poly.slice(1).reduce((h, r) => h + geodesicAreaHa(r as [number, number][]), 0), 0) : 0;
 
   useEffect(() => {
     if (!ready || !map.current) return;
@@ -303,104 +492,157 @@ export function GisMap(p: Props) {
   }, [ready, basemapId]);
 
   useEffect(() => {
-    if (!basemapOpen) return;
-    const close = (e: MouseEvent) => {
-      if (basemapRef.current && !basemapRef.current.contains(e.target as Node)) setBasemapOpen(false);
-    };
+    if (!layersOpen) return;
+    const close = (e: MouseEvent) => { if (panelRef.current && !panelRef.current.contains(e.target as Node)) setLayersOpen(false); };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
-  }, [basemapOpen]);
+  }, [layersOpen]);
 
+  useEffect(() => { if (!p.weatherField?.id) setWeatherOpen(false); }, [p.weatherField?.id]);
+
+  // keyboard: Esc cancels tools, Enter finishes drawings
   useEffect(() => {
-    if (!p.weatherField?.id) setWeatherOpen(false);
-  }, [p.weatherField?.id]);
+    if (!drawing && !tool) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.key === "Escape") { setDraft([]); if (p.drawing) p.onDrawCancel?.(); else p.onToolCancel?.(); }
+      if (e.key === "Enter") finish();
+      if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey)) undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }); // re-bound each render: closes over the current draft
+
+  // ---- HTML labels
+  const fieldById = useMemo(() => new Map(p.fields.map((f) => [f.id, f])), [p.fields]);
+  const fieldLabelSpecs = useMemo<LabelSpec[]>(() => (p.fieldLabels ?? []).flatMap((l) => {
+    const f = fieldById.get(l.id);
+    const at = f ? labelPoint(f.geometry) : null;
+    return at && l.text ? [{ key: `f:${l.id}`, at, text: l.text, sub: l.sub, cls: l.id === p.selectedId ? "map-label--field is-selected" : "map-label--field" }] : [];
+  }), [p.fieldLabels, fieldById, p.selectedId]);
+  useHtmlLabels(mapObj, fieldLabelSpecs, ls.labels.visible && ls.fields.visible && zoom >= 11 && !tool);
+
+  const zoneLabelSpecs = useMemo<LabelSpec[]>(() => (p.zones?.fc.features ?? []).flatMap((f, i) => {
+    const pr = f.properties ?? {};
+    const text = (pr.label as string) ?? (pr.name as string) ?? (pr.homogeneity_pct != null ? `${Math.round(pr.homogeneity_pct)}%` : "");
+    const sub = (pr.sublabel as string) ?? (pr.pct != null ? `${fmtHa(pr.area_ha)} · ${pr.pct}%` : undefined);
+    const at = labelPoint(f.geometry);
+    return at && text ? [{ key: `z:${pr.zone_id ?? i}`, at, text, sub, cls: "map-label--zone" }] : [];
+  }), [p.zones]);
+  useHtmlLabels(mapObj, zoneLabelSpecs, ls.zones.visible && zoom >= 13.5 && zoneLabelSpecs.length <= 60);
 
   const pickBasemap = (id: string) => {
     const preset = ALL_BASEMAPS.find((b) => b.id === id);
     if (!preset || !isBasemapAvailable(preset)) return;
     setBasemapId(id);
-    setBasemapOpen(false);
+    pickBasemapId(id);
   };
 
-  const finish = () => { if (draft.length >= 3 && !draftOver) { p.onDrawComplete?.({ type: "Polygon", coordinates: [[...draft, draft[0]]] }); setDraft([]); } };
+  function undo() {
+    if (tool?.kind === "edit") {
+      const prev = editHistory.current.pop();
+      if (prev) setEdit(prev);
+    } else setDraft((d) => d.slice(0, -1));
+  }
+  function finish() {
+    if (drawingPolygon) {
+      if (draft.length >= 3 && !draftOver) { p.onDrawComplete?.({ type: "Polygon", coordinates: [[...draft, draft[0]]] }); setDraft([]); }
+    } else if (tool?.kind === "line") {
+      if (draft.length >= 2) { tool.onLine({ type: "LineString", coordinates: draft }); setDraft([]); }
+    } else if (tool?.kind === "edit" && edit) {
+      tool.onSave({ type: "MultiPolygon", coordinates: edit.map((poly) => poly.map((r) => [...r, r[0]])) });
+    }
+  }
+  const cancel = () => { setDraft([]); if (p.drawing) p.onDrawCancel?.(); else p.onToolCancel?.(); };
 
   const fitAll = () => {
     if (!p.fields.length || !map.current) return;
     const b = p.fields.reduce((acc, f) => [Math.min(acc[0], f.bbox[0]), Math.min(acc[1], f.bbox[1]), Math.max(acc[2], f.bbox[2]), Math.max(acc[3], f.bbox[3])], [180, 90, -180, -90]);
     map.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, duration: 600 });
   };
-
   const locate = () => navigator.geolocation?.getCurrentPosition((pos) => map.current?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14 }));
+  const setLayer = (k: LayerKey, patch: Partial<{ visible: boolean; opacity: number }>) =>
+    p.onLayerStateChange?.({ ...ls, [k]: { ...ls[k], ...patch } });
+
+  const hoverField = hover ? fieldById.get(hover.id) : null;
+  const toolHint = drawingPolygon
+    ? (draft.length < 3
+      ? `Click on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
+      : draftOver ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
+        : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · Enter to finish`)
+    : tool?.kind === "line" ? `${tool.label} · ${draft.length < 2 ? "click to add points (start and end outside the shape)" : `${draft.length} points · Enter to finish`}`
+      : tool?.kind === "point" ? tool.label
+        : tool?.kind === "edit" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag vertices, click a midpoint to add, right-click a vertex to delete`
+          : "";
+  const canFinish = drawingPolygon ? draft.length >= 3 && !draftOver : tool?.kind === "line" ? draft.length >= 2 : tool?.kind === "edit";
 
   return (
     <div className="gis-map">
       <div ref={el} className="gis-canvas" />
+      {hoverField && !tool && !drawing && (
+        <div className="gis-hover" style={{ left: hover!.x + 14, top: hover!.y + 14 }}>
+          <strong>{hoverField.name}</strong>
+          <span>{fmtHa(hoverField.area_ha)}{hoverField.crops[0] ? ` · ${hoverField.crops[0].crop}` : ""}{hoverField.latest_ndvi != null ? ` · NDVI ${hoverField.latest_ndvi.toFixed(2)}` : ""}</span>
+        </div>
+      )}
+      {p.indexLegend && <IndexMapLegend title={p.indexLegend.title} ramp={p.indexLegend.ramp} labels={p.indexLegend.labels} className="gis-map-legend" />}
       {weatherOpen && p.weatherField && (
-        <div
-          className="gis-weather-overlay"
-          role="presentation"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setWeatherOpen(false); }}
-        >
-          <WeatherMapPanel
-            fieldName={p.weatherField.name}
-            data={wx.data}
-            loading={wx.loading}
-            error={wx.error?.message ?? null}
-            onClose={() => setWeatherOpen(false)}
-          />
+        <div className="gis-weather-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setWeatherOpen(false); }}>
+          <WeatherMapPanel fieldName={p.weatherField.name} data={wx.data} loading={wx.loading} error={wx.error?.message ?? null} onClose={() => setWeatherOpen(false)} />
         </div>
       )}
       {p.showControls !== false && (
-        <div className="gis-map-tools" ref={basemapRef}>
-          {basemapOpen && (
-            <div className="gis-basemap-panel" role="listbox" aria-label="Basemap">
-              <p className="gis-basemap-heading">Esri</p>
-              <ul>
-                {ESRI_BASEMAPS.map((b) => (
-                  <li key={b.id}>
-                    <button type="button" role="option" aria-selected={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined} onClick={() => pickBasemap(b.id)}>
-                      {b.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className="gis-basemap-heading">Mapbox</p>
-              {!mapboxAccessToken() && (
-                <p className="gis-basemap-hint">Add <code>VITE_MAPBOX_ACCESS_TOKEN=pk…</code> to the project root <code>.env</code>, then restart <code>npm run dev</code>.</p>
-              )}
-              {basemapTileError && <p className="gis-basemap-hint gis-basemap-hint-error">{basemapTileError}</p>}
-              <ul>
-                {MAPBOX_BASEMAPS.map((b) => (
-                  <li key={b.id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={basemapId === b.id}
-                      className={basemapId === b.id ? "selected" : undefined}
-                      disabled={!isBasemapAvailable(b)}
-                      onClick={() => pickBasemap(b.id)}
-                    >
-                      {b.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className="gis-tools-col">
+        <div className="gis-map-tools">
+          <div className="gis-tools-col" ref={panelRef}>
+            {layersOpen && (
+              <div className="gis-layer-panel" role="dialog" aria-label="Layers">
+                {p.onLayerStateChange && (
+                  <>
+                    <p className="gis-basemap-heading">Layers</p>
+                    <ul className="gis-layer-list">
+                      {(Object.keys(LAYER_LABELS) as LayerKey[]).map((k) => (
+                        <li key={k}>
+                          <button type="button" className="gis-layer-eye" aria-pressed={ls[k].visible} aria-label={`${ls[k].visible ? "Hide" : "Show"} ${LAYER_LABELS[k]}`}
+                            onClick={() => setLayer(k, { visible: !ls[k].visible })}>
+                            {ls[k].visible ? <Eye size={15} /> : <EyeOff size={15} />}
+                          </button>
+                          <span className="gis-layer-name">{LAYER_LABELS[k]}</span>
+                          {k !== "labels" && (
+                            <input type="range" min={0.1} max={1} step={0.05} value={ls[k].opacity} disabled={!ls[k].visible}
+                              aria-label={`${LAYER_LABELS[k]} opacity`} onChange={(e) => setLayer(k, { opacity: Number(e.target.value) })} />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <p className="gis-basemap-heading">Basemap · Mapbox (recommended)</p>
+                {!mapboxAccessToken() && <p className="gis-basemap-hint">Add <code>VITE_MAPBOX_ACCESS_TOKEN=pk…</code> to the project root <code>.env</code> to enable these.</p>}
+                {basemapTileError && <p className="gis-basemap-hint gis-basemap-hint-error">{basemapTileError}</p>}
+                <ul className="gis-basemap-grid">
+                  {MAPBOX_BASEMAPS.map((b) => (
+                    <li key={b.id}>
+                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined} disabled={!isBasemapAvailable(b)} onClick={() => pickBasemap(b.id)}>{b.label}</button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="gis-basemap-heading">Basemap · Esri</p>
+                <ul className="gis-basemap-grid">
+                  {ESRI_BASEMAPS.map((b) => (
+                    <li key={b.id}>
+                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined} onClick={() => pickBasemap(b.id)}>{b.label}</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="gis-controls">
-              <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in"><Plus size={16} /></button>
-              <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out"><Minus size={16} /></button>
-              <button onClick={fitAll} aria-label="Show all fields"><Box size={16} /></button>
-              <button onClick={locate} aria-label="My location"><Crosshair size={16} /></button>
-              <button
-                type="button"
-                aria-label="Basemap"
-                aria-expanded={basemapOpen}
-                aria-haspopup="listbox"
-                className={basemapOpen ? "active" : undefined}
-                onClick={() => { setWeatherOpen(false); setBasemapOpen((o) => !o); }}
-              >
+              <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
+              <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
+              <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Box size={16} /></button>
+              <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
+              <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}
+                onClick={() => { setWeatherOpen(false); setLayersOpen((o) => !o); }}>
                 <Layers size={16} />
               </button>
             </div>
@@ -409,36 +651,24 @@ export function GisMap(p: Props) {
       )}
       {p.showControls !== false && p.weatherField && (
         <div className="gis-weather-anchor">
-          <button
-            type="button"
-            className="gis-weather-chip"
-            aria-label="Field weather"
-            aria-expanded={weatherOpen}
-            disabled={wx.loading && !wx.data}
-            onClick={() => { setBasemapOpen(false); setWeatherOpen((o) => !o); }}
-          >
+          <button type="button" className="gis-weather-chip" aria-label="Field weather" aria-expanded={weatherOpen} disabled={wx.loading && !wx.data}
+            onClick={() => { setLayersOpen(false); setWeatherOpen((o) => !o); }}>
             <CloudSun size={14} />
             <span>{wx.data?.current ? formatTemp(wx.data.current.temperature_2m) : "…"}</span>
-            {wx.data?.current && (
-              <span className="gis-weather-chip-wind">
-                {windArrow(wx.data.current.wind_direction_10m)} {formatWindMs(wx.data.current.wind_speed_10m)}
-              </span>
-            )}
+            {wx.data?.current && <span className="gis-weather-chip-wind">{windArrow(wx.data.current.wind_direction_10m)} {formatWindMs(wx.data.current.wind_speed_10m)}</span>}
           </button>
         </div>
       )}
-      {p.drawing && (
-        <div className="gis-drawbar">
-          <span style={draftOver ? { color: "#F04438", fontWeight: 600 } : undefined}>
-            {draft.length < 3
-              ? `Click on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
-              : draftOver
-                ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
-                : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""}`}
-          </span>
-          <button onClick={() => setDraft((d) => d.slice(0, -1))} disabled={!draft.length}><Undo2 size={15} /> Undo</button>
-          <button className="primary" onClick={finish} disabled={draft.length < 3 || draftOver} title={draftOver ? "Reduce the boundary to fit your plan's remaining area" : undefined}><Check size={15} /> Finish</button>
-          <button onClick={() => { setDraft([]); p.onDrawCancel?.(); }}><X size={15} /> Cancel</button>
+      {(drawing || tool) && (
+        <div className="gis-drawbar" role="toolbar" aria-label="Map tool">
+          <span className={draftOver ? "gis-drawbar-warn" : undefined}>{toolHint}</span>
+          {tool?.kind !== "point" && <button onClick={undo} disabled={tool?.kind === "edit" ? !editHistory.current.length : !draft.length}><Undo2 size={15} /> Undo</button>}
+          {tool?.kind !== "point" && (
+            <button className="primary" onClick={finish} disabled={!canFinish}>
+              <Check size={15} /> {tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"}
+            </button>
+          )}
+          <button onClick={cancel}><X size={15} /> Cancel</button>
         </div>
       )}
     </div>

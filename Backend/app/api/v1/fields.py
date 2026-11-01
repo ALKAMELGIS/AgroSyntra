@@ -1,8 +1,12 @@
 import json
+import re
 import uuid
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import Response
+from shapely.geometry import mapping
+from shapely.ops import unary_union
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
@@ -10,9 +14,23 @@ from app.api.deps import OrgContext, get_org_context, get_owned, require
 from app.core.config import get_settings
 from app.core.errors import BadRequest, Conflict
 from app.core.permissions import Perm
-from app.models import Farm, Field, FieldSeason, IndexObservation, Season
-from app.schemas.common import CropIn, CropOut, FarmIn, FarmOut, FieldIn, FieldOut, FieldUpdate, SeasonIn, SeasonOut
-from app.services import billing, geo
+from app.models import Farm, Field, FieldFavorite, FieldGroup, FieldSeason, IndexObservation, Season
+from app.schemas.common import (
+    CropIn,
+    CropOut,
+    FarmIn,
+    FarmOut,
+    FieldGroupIn,
+    FieldGroupOut,
+    FieldIn,
+    FieldMergeIn,
+    FieldOut,
+    FieldSplitIn,
+    FieldUpdate,
+    SeasonIn,
+    SeasonOut,
+)
+from app.services import billing, exports, geo, storage
 from app.services.audit import audit
 
 router = APIRouter(tags=["farms & fields"])
@@ -64,44 +82,122 @@ def create_season(body: SeasonIn, ctx: OrgContext = Depends(require(Perm.fields_
     return s
 
 
+@router.patch("/seasons/{season_id}", response_model=SeasonOut)
+def update_season(season_id: uuid.UUID, body: SeasonIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    s = get_owned(ctx.db, Season, season_id, ctx.org.id, "Season")
+    if body.end_date <= body.start_date:
+        raise BadRequest("end_date must be after start_date")
+    s.name, s.start_date, s.end_date = body.name, body.start_date, body.end_date
+    ctx.db.commit()
+    return s
+
+
 @router.delete("/seasons/{season_id}", status_code=204)
-def delete_season(season_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
-    ctx.db.delete(get_owned(ctx.db, Season, season_id, ctx.org.id, "Season"))
+def delete_season(season_id: uuid.UUID, force: bool = False, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    s = get_owned(ctx.db, Season, season_id, ctx.org.id, "Season")
+    n = ctx.db.scalar(select(func.count(FieldSeason.id)).where(FieldSeason.season_id == s.id))
+    if n and not force:
+        raise Conflict(f"{n} field crop record(s) belong to this season and would be deleted too")
+    ctx.db.delete(s)
+    ctx.db.commit()
+
+
+# ------------------------------------------------------------------ field groups
+@router.get("/field-groups", response_model=list[FieldGroupOut])
+def list_groups(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    return ctx.db.scalars(select(FieldGroup).where(FieldGroup.org_id == ctx.org.id).order_by(FieldGroup.name)).all()
+
+
+@router.post("/field-groups", response_model=FieldGroupOut, status_code=201)
+def create_group(body: FieldGroupIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    if ctx.db.scalars(select(FieldGroup).where(FieldGroup.org_id == ctx.org.id, FieldGroup.name == body.name)).first():
+        raise Conflict("A group with this name exists")
+    g = FieldGroup(org_id=ctx.org.id, **body.model_dump())
+    ctx.db.add(g)
+    ctx.db.commit()
+    return g
+
+
+@router.patch("/field-groups/{group_id}", response_model=FieldGroupOut)
+def update_group(group_id: uuid.UUID, body: FieldGroupIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    g = get_owned(ctx.db, FieldGroup, group_id, ctx.org.id, "Group")
+    g.name, g.color = body.name, body.color
+    ctx.db.commit()
+    return g
+
+
+@router.delete("/field-groups/{group_id}", status_code=204)
+def delete_group(group_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    ctx.db.delete(get_owned(ctx.db, FieldGroup, group_id, ctx.org.id, "Group"))  # fields keep existing (group_id → NULL)
     ctx.db.commit()
 
 
 # ------------------------------------------------------------------ fields
-def field_out(f: Field, latest_ndvi: float | None = None) -> FieldOut:
+def field_out(f: Field, latest: tuple[float, date] | None = None, favorite: bool = False) -> FieldOut:
     shp = geo.from_db(f.geom)
     c = shp.centroid
     return FieldOut(id=f.id, name=f.name, farm_id=f.farm_id, area_ha=f.area_ha, notes=f.notes,
                     geometry=geo.geojson_of(f.geom), centroid=[c.x, c.y], bbox=list(shp.bounds),
-                    crops=[CropOut.model_validate(c) for c in f.crops], latest_ndvi=latest_ndvi, created_at=f.created_at)
+                    crops=[CropOut.model_validate(c) for c in sorted(f.crops, key=lambda x: x.sowing_date or date.min, reverse=True)],
+                    latest_ndvi=latest[0] if latest else None, latest_ndvi_date=latest[1] if latest else None,
+                    created_at=f.created_at, group_id=f.group_id, status=f.status, irrigation=f.irrigation,
+                    soil_type=f.soil_type, is_favorite=favorite, geom_updated_at=f.geom_updated_at)
 
 
-def _latest_ndvi(ctx: OrgContext, field_ids: list[uuid.UUID]) -> dict[uuid.UUID, float]:
+def _latest_ndvi(ctx: OrgContext, field_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[float, date]]:
     if not field_ids:
         return {}
-    sub = (select(IndexObservation.field_id, IndexObservation.mean,
+    sub = (select(IndexObservation.field_id, IndexObservation.mean, IndexObservation.acquired_on,
                   func.row_number().over(partition_by=IndexObservation.field_id, order_by=IndexObservation.acquired_on.desc()).label("rn"))
            .where(IndexObservation.org_id == ctx.org.id, IndexObservation.index == "ndvi",
                   IndexObservation.field_id.in_(field_ids), IndexObservation.mean.is_not(None)).subquery())
-    return {fid: m for fid, m in ctx.db.execute(select(sub.c.field_id, sub.c.mean).where(sub.c.rn == 1))}
+    return {fid: (m, d) for fid, m, d in ctx.db.execute(select(sub.c.field_id, sub.c.mean, sub.c.acquired_on).where(sub.c.rn == 1))}
+
+
+def _favorites(ctx: OrgContext) -> set[uuid.UUID]:
+    return set(ctx.db.scalars(select(FieldFavorite.field_id).where(FieldFavorite.user_id == ctx.user.id, FieldFavorite.org_id == ctx.org.id)))
+
+
+def _out(ctx: OrgContext, f: Field) -> FieldOut:
+    return field_out(f, _latest_ndvi(ctx, [f.id]).get(f.id), f.id in _favorites(ctx))
+
+
+def _invalidate_analyses(ctx: OrgContext, f: Field) -> None:
+    """The boundary changed: stored index statistics/rasters describe the old shape — drop them. Zone maps are kept
+    (they hold the user's work) but are reported as `stale` from now on."""
+    for o in ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id)):
+        if o.image_key:
+            storage.delete(o.image_key)
+            storage.delete(storage.sibling(o.image_key, "c"))
+        ctx.db.delete(o)
+    f.geom_updated_at = datetime.now(UTC)
 
 
 @router.get("/fields", response_model=list[FieldOut])
 def list_fields(ctx: OrgContext = Depends(require(Perm.fields_read)), farm_id: uuid.UUID | None = None,
-                season_id: uuid.UUID | None = None, q: str | None = Query(default=None, max_length=100)):
+                season_id: uuid.UUID | None = None, group_id: uuid.UUID | None = None,
+                status: str | None = Query(default=None, pattern="^(active|fallow|archived)$"),
+                q: str | None = Query(default=None, max_length=100)):
     stmt = select(Field).where(Field.org_id == ctx.org.id).options(selectinload(Field.crops)).order_by(Field.name)
     if farm_id:
         stmt = stmt.where(Field.farm_id == farm_id)
+    if group_id:
+        stmt = stmt.where(Field.group_id == group_id)
+    if status:
+        stmt = stmt.where(Field.status == status)
     if q:
         stmt = stmt.where(Field.name.ilike(f"%{q}%"))
     if season_id:
         stmt = stmt.where(Field.id.in_(select(FieldSeason.field_id).where(FieldSeason.season_id == season_id)))
     fields = ctx.db.scalars(stmt).all()
     latest = _latest_ndvi(ctx, [f.id for f in fields])
-    return [field_out(f, latest.get(f.id)) for f in fields]
+    fav = _favorites(ctx)
+    return [field_out(f, latest.get(f.id), f.id in fav) for f in fields]
+
+
+def _check_group(ctx: OrgContext, group_id: uuid.UUID | None) -> None:
+    if group_id:
+        get_owned(ctx.db, FieldGroup, group_id, ctx.org.id, "Group")
 
 
 def _check_farm(ctx: OrgContext, farm_id: uuid.UUID | None) -> None:
@@ -109,20 +205,35 @@ def _check_farm(ctx: OrgContext, farm_id: uuid.UUID | None) -> None:
         get_owned(ctx.db, Farm, farm_id, ctx.org.id, "Farm")
 
 
+@router.post("/fields/detect")
+def detect_field(body: dict, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """Click on the map → the field's boundary, detected from recent Sentinel-2 imagery (not saved yet)."""
+    from app.services import field_detect
+
+    try:
+        lon, lat = float(body["lon"]), float(body["lat"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise BadRequest("lon and lat are required") from e
+    tol = min(max(float(body.get("tolerance", 0.07)), 0.03), 0.2)
+    return field_detect.detect(lon, lat, tol)
+
+
 @router.post("/fields", response_model=FieldOut, status_code=201)
 def create_field(body: FieldIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
     _check_farm(ctx, body.farm_id)
+    _check_group(ctx, body.group_id)
     try:
         mp, ha = geo.validate_field_geometry(body.geometry)
     except geo.GeometryError as e:
         raise BadRequest(str(e)) from e
     billing.check_field_limits(ctx.db, ctx.org.id, ha, user=ctx.user)
-    f = Field(org_id=ctx.org.id, farm_id=body.farm_id, name=body.name, geom=geo.to_db(mp), area_ha=ha, notes=body.notes)
+    f = Field(org_id=ctx.org.id, farm_id=body.farm_id, group_id=body.group_id, name=body.name, geom=geo.to_db(mp), area_ha=ha,
+              notes=body.notes, status=body.status, irrigation=body.irrigation, soil_type=body.soil_type)
     ctx.db.add(f)
     audit(ctx.db, "field.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", data={"name": body.name, "ha": ha})
     ctx.db.commit()
     ctx.db.refresh(f)
-    return field_out(f)
+    return _out(ctx, f)
 
 
 @router.post("/fields/import", response_model=list[FieldOut], status_code=201)
@@ -149,19 +260,69 @@ async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None 
     return [field_out(f) for f in created]
 
 
+def _fields_fc(fields: list[Field]) -> dict:
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": geo.geojson_of(f.geom),
+         "properties": {"id": str(f.id), "name": f.name, "area_ha": f.area_ha, "status": f.status,
+                        "crop": f.crops[0].crop if f.crops else None}} for f in fields]}
+
+
+def _fields_shp(fields: list[Field]) -> bytes:
+    return exports.boundaries_shapefile([(f.name, geo.from_db(f.geom), f.area_ha) for f in fields])
+
+
 @router.get("/fields/export.geojson")
-def export_fields(ctx: OrgContext = Depends(require(Perm.fields_read))):
-    fields = ctx.db.scalars(select(Field).where(Field.org_id == ctx.org.id).order_by(Field.name)).all()
-    fc = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "geometry": geo.geojson_of(f.geom), "properties": {"id": str(f.id), "name": f.name, "area_ha": f.area_ha}} for f in fields]}
+def export_fields(ctx: OrgContext = Depends(require(Perm.fields_read)), ids: str | None = None):
+    stmt = select(Field).where(Field.org_id == ctx.org.id).options(selectinload(Field.crops)).order_by(Field.name)
+    if ids:
+        try:
+            stmt = stmt.where(Field.id.in_([uuid.UUID(x) for x in ids.split(",") if x]))
+        except ValueError as e:
+            raise BadRequest("ids must be comma-separated UUIDs") from e
+    fc = _fields_fc(ctx.db.scalars(stmt).all())
     return Response(json.dumps(fc), media_type="application/geo+json",
                     headers={"Content-Disposition": 'attachment; filename="agrosyntra-fields.geojson"'})
 
 
+@router.post("/fields/merge", response_model=FieldOut, status_code=201)
+def merge_fields(body: FieldMergeIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """Union of several fields into the first one; the others (and their analyses) are deleted."""
+    fields = [get_owned(ctx.db, Field, i, ctx.org.id, "Field") for i in dict.fromkeys(body.field_ids)]
+    if len(fields) < 2:
+        raise BadRequest("Select at least two different fields")
+    union = unary_union([geo.from_db(f.geom) for f in fields]).buffer(0)
+    try:
+        mp, ha = geo.validate_field_geometry(mapping(union))
+    except geo.GeometryError as e:
+        raise BadRequest(str(e)) from e
+    keep, rest = fields[0], fields[1:]
+    keep.geom, keep.area_ha = geo.to_db(mp), ha
+    if body.name:
+        keep.name = body.name
+    _invalidate_analyses(ctx, keep)
+    for f in rest:
+        ctx.db.delete(f)
+    audit(ctx.db, "field.merged", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=keep.id,
+          data={"merged": [str(f.id) for f in rest], "ha": ha})
+    ctx.db.commit()
+    ctx.db.refresh(keep)
+    return _out(ctx, keep)
+
+
 @router.get("/fields/{field_id}", response_model=FieldOut)
 def get_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    return _out(ctx, get_owned(ctx.db, Field, field_id, ctx.org.id, "Field"))
+
+
+@router.get("/fields/{field_id}/export")
+def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|shp)$"),
+                 ctx: OrgContext = Depends(require(Perm.fields_read))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    return field_out(f, _latest_ndvi(ctx, [f.id]).get(f.id))
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", f.name).strip("_")[:40] or "field"
+    if format == "shp":
+        return Response(_fields_shp([f]), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{safe}.zip"'})
+    return Response(json.dumps(_fields_fc([f])), media_type="application/geo+json",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}.geojson"'})
 
 
 @router.patch("/fields/{field_id}", response_model=FieldOut)
@@ -171,10 +332,14 @@ def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depen
     if "farm_id" in data:
         _check_farm(ctx, data["farm_id"])
         f.farm_id = data["farm_id"]
+    if "group_id" in data:
+        _check_group(ctx, data["group_id"])
+        f.group_id = data["group_id"]
     if data.get("name"):
         f.name = data["name"]
-    if data.get("notes") is not None:
-        f.notes = data["notes"]
+    for k in ("notes", "irrigation", "soil_type", "status"):
+        if data.get(k) is not None:
+            setattr(f, k, data[k])
     if data.get("geometry"):
         try:
             mp, ha = geo.validate_field_geometry(data["geometry"])
@@ -182,9 +347,61 @@ def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depen
             raise BadRequest(str(e)) from e
         billing.check_field_limits(ctx.db, ctx.org.id, ha - f.area_ha, 0, user=ctx.user)
         f.geom, f.area_ha = geo.to_db(mp), ha
+        _invalidate_analyses(ctx, f)
+        audit(ctx.db, "field.geometry_edited", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"ha": ha})
     ctx.db.commit()
     ctx.db.refresh(f)
-    return field_out(f)
+    return _out(ctx, f)
+
+
+@router.post("/fields/{field_id}/split", response_model=list[FieldOut], status_code=201)
+def split_field(field_id: uuid.UUID, body: FieldSplitIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """Cut a field with a line: the largest piece keeps the field (and its history), other pieces become new fields
+    with the same farm, group and crop records."""
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    try:
+        pieces = sorted(geo.split_by_line(geo.from_db(f.geom), body.line), key=lambda g: -g.area)
+        validated = [geo.validate_field_geometry(mapping(pc)) for pc in pieces]
+    except geo.GeometryError as e:
+        raise BadRequest(str(e)) from e
+    billing.check_field_limits(ctx.db, ctx.org.id, 0, len(pieces) - 1, user=ctx.user)
+    (mp0, ha0), rest = validated[0], validated[1:]
+    f.geom, f.area_ha = geo.to_db(mp0), ha0
+    _invalidate_analyses(ctx, f)
+    created = [f]
+    for i, (mp, ha) in enumerate(rest):
+        name = body.names[i + 1] if len(body.names) > i + 1 else f"{f.name} ({i + 2})"
+        nf = Field(org_id=ctx.org.id, farm_id=f.farm_id, group_id=f.group_id, name=name[:200], geom=geo.to_db(mp), area_ha=ha,
+                   status=f.status, irrigation=f.irrigation, soil_type=f.soil_type)
+        ctx.db.add(nf)
+        ctx.db.flush()
+        for c in f.crops:
+            ctx.db.add(FieldSeason(org_id=ctx.org.id, field_id=nf.id, season_id=c.season_id, crop=c.crop, variety=c.variety,
+                                   sowing_date=c.sowing_date, harvest_date=c.harvest_date, expected_yield_t_ha=c.expected_yield_t_ha))
+        created.append(nf)
+    if body.names:
+        f.name = body.names[0][:200]
+    audit(ctx.db, "field.split", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"pieces": len(created)})
+    ctx.db.commit()
+    for x in created:
+        ctx.db.refresh(x)
+    return [_out(ctx, x) for x in created]
+
+
+@router.put("/fields/{field_id}/favorite", status_code=204)
+def favorite_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if not ctx.db.scalars(select(FieldFavorite).where(FieldFavorite.user_id == ctx.user.id, FieldFavorite.field_id == f.id)).first():
+        ctx.db.add(FieldFavorite(org_id=ctx.org.id, user_id=ctx.user.id, field_id=f.id))
+        ctx.db.commit()
+
+
+@router.delete("/fields/{field_id}/favorite", status_code=204)
+def unfavorite_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    for fav in ctx.db.scalars(select(FieldFavorite).where(FieldFavorite.user_id == ctx.user.id, FieldFavorite.field_id == field_id)):
+        ctx.db.delete(fav)
+    ctx.db.commit()
 
 
 @router.delete("/fields/{field_id}", status_code=204)

@@ -1,7 +1,7 @@
 import { Check, Coins, CreditCard, Download, Landmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Badge, Button, Modal, Segmented, Spinner, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Empty, Modal, Segmented, Spinner, useToast } from "@/design-system/components";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan, type Subscription } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money, titleCase } from "@/lib/format";
@@ -51,6 +51,8 @@ export default function BillingPage() {
   };
 
   if (ov.loading || plans.loading) return <Spinner />;
+  if (ov.error) return <Alert tone="error">{ov.error.message}</Alert>;
+  if (plans.error) return <Alert tone="error">{plans.error.message}</Alert>;
   const o = ov.data!;
   const sub = o.subscription;
   return (
@@ -58,23 +60,23 @@ export default function BillingPage() {
       <div><h1>Billing & credits</h1><p className="muted">Your plan, credit wallet, invoices and payments.</p></div>
       {sub?.status === "past_due" && <Alert tone="warning">Your renewal invoice is unpaid. Pay it to keep {o.plan.name} features; the account moves to Free after the grace period.</Alert>}
       <div className="grid grid-3">
-        <div className="card col">
+        <div className="card col stat">
           <span className="stat-label">Current plan</span>
           <span className="stat-value">{o.plan.name}</span>
           {sub && <span className="subtle">{titleCase(sub.status)} · {sub.cancel_at_period_end ? "ends" : "renews"} {date(sub.current_period_end)} · {sub.interval}ly</span>}
           {o.pending_plan && <Badge tone="warn">Awaiting payment for {o.pending_plan.name}</Badge>}
           {can("billing:manage") && sub && o.plan.code !== "free" && (
             sub.cancel_at_period_end
-              ? <Button size="sm" onClick={async () => { await api("/billing/resume", { method: "POST" }); ov.reload(); }}>Resume renewal</Button>
-              : <Button size="sm" variant="ghost" onClick={async () => { if (confirm("Cancel at the end of the current period?")) { await api("/billing/cancel", { method: "POST" }); ov.reload(); } }}>Cancel renewal</Button>
+              ? <Button size="sm" onClick={async () => { try { await api("/billing/resume", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Resume renewal</Button>
+              : <Button size="sm" variant="ghost" onClick={async () => { if (confirm("Cancel at the end of the current period?")) { try { await api("/billing/cancel", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } } }}>Cancel renewal</Button>
           )}
         </div>
-        <div className="card col">
+        <div className="card col stat">
           <span className="stat-label row"><Coins size={14} /> Credit balance</span>
           <span className="stat-value">{o.wallet.balance.toLocaleString()}</span>
           <span className="subtle">{o.plan.monthly_credits.toLocaleString()} credits included each month</span>
         </div>
-        <div className="card col">
+        <div className="card col stat">
           <span className="stat-label">Credit costs</span>
           {costs.data && Object.entries(costs.data).map(([k, v]) => <div key={k} className="row between subtle"><span>{titleCase(k)}</span><b>{v}</b></div>)}
         </div>
@@ -87,7 +89,7 @@ export default function BillingPage() {
           const current = p.id === o.plan.id;
           return (
             <div key={p.id} className="card col gap-3" style={current ? { borderColor: "var(--accent)", boxShadow: "var(--shadow-glow)" } : p.code === "professional" ? { borderColor: "var(--c-navy-600)" } : undefined}>
-              <div className="row between"><h3>{p.name}</h3>{current ? <Badge tone="green">Current</Badge> : p.code === "professional" ? <Badge tone="lime">Popular</Badge> : null}</div>
+              <div className="card-head row between"><h3>{p.name}</h3>{current ? <Badge tone="green">Current</Badge> : p.code === "professional" ? <Badge tone="lime">Popular</Badge> : null}</div>
               <div><span className="stat-value">{money(price, p.currency)}</span><span className="subtle"> / {interval}</span></div>
               <p className="subtle">{p.description}</p>
               <span className="subtle"><b>{p.monthly_credits.toLocaleString()}</b> credits/mo · {p.limits.max_fields ?? "∞"} fields · {p.limits.max_area_ha ?? "∞"} ha</span>
@@ -112,7 +114,7 @@ export default function BillingPage() {
 
       <div className="grid grid-2">
         <div className="card col gap-3">
-          <h3>Invoices</h3>
+          <div className="card-head"><h3>Invoices</h3></div>
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Number</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead>
             <tbody>{invoices.data?.map((i) => (
@@ -125,10 +127,10 @@ export default function BillingPage() {
                 </td>
               </tr>))}</tbody>
           </table></div>
-          {!invoices.data?.length && <p className="subtle">No invoices yet.</p>}
+          {!invoices.data?.length && <Empty title="No invoices yet" text="Invoices appear here once a plan or credit pack purchase is billed." />}
         </div>
         <div className="card col gap-3">
-          <h3>Credit ledger</h3>
+          <div className="card-head"><h3>Credit ledger</h3></div>
           <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto" }}><table className="table">
             <thead><tr><th>Date</th><th>Type</th><th>Detail</th><th>Amount</th><th>Balance</th></tr></thead>
             <tbody>{ledger.data?.map((t) => (

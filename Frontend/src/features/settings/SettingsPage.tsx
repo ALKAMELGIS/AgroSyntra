@@ -21,13 +21,13 @@ export default function SettingsPage() {
     <div className="page" style={{ maxWidth: 760 }}>
       <h1>Settings</h1>
       <div className="card col gap-4">
-        <h3>Profile</h3>
+        <div className="card-head"><h3>Profile</h3></div>
         <Field label="Email"><Input value={me?.user.email ?? ""} disabled /></Field>
         <Field label="Full name"><Input value={profile.full_name} onChange={(e) => setProfile({ full_name: e.target.value })} /></Field>
         <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/auth/me", { method: "PATCH", body: profile }); await reload(); }, "Profile saved")}>Save profile</Button>
       </div>
       <div className="card col gap-4">
-        <h3>Password</h3>
+        <div className="card-head"><h3>Password</h3></div>
         <div className="grid grid-2">
           <Field label="Current password"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
           <Field label="New password" hint="At least 10 characters. Signs out other devices."><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
@@ -36,7 +36,7 @@ export default function SettingsPage() {
       </div>
       {org.data && (
         <div className="card col gap-4">
-          <h3>Organization</h3>
+          <div className="card-head"><h3>Organization</h3></div>
           <div className="grid grid-2">
             <Field label="Name"><Input disabled={!can("org:manage")} value={cur.name ?? ""} onChange={(e) => setO({ ...o, name: e.target.value })} /></Field>
             <Field label="Country (ISO-2)"><Input disabled={!can("org:manage")} maxLength={2} value={cur.country ?? ""} onChange={(e) => setO({ ...o, country: e.target.value })} /></Field>

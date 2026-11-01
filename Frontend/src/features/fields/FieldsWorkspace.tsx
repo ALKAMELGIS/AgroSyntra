@@ -1,28 +1,54 @@
-import { Check, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Search, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Columns2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Empty, Field, Input, Modal, Spinner, useToast } from "@/design-system/components";
+import { useToast } from "@/design-system/components";
 import { GisMap } from "@/gis/GisMap";
-import { api, type FieldT, type Observation, type Season } from "@/lib/api";
+import { SourcePane } from "@/gis/SourcePane";
+import { api, type Farm, type FieldGroup, type FieldT, type Observation, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ha, ndviColor, num, thumbPath } from "@/lib/format";
-import { errorMessage, useApi } from "@/lib/hooks";
-import { FieldDetail } from "./FieldDetail";
+import { ha } from "@/lib/format";
+import { errorMessage, useApi, useLocalState } from "@/lib/hooks";
+import { farmTiles, resolveLive, useLiveConfig } from "@/lib/live";
+import { BottomAnalytics } from "./BottomAnalytics";
+import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
+import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
+import { CropRotation } from "./CropRotation";
+import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControls";
 import { FieldMapLayer } from "./FieldMapLayer";
+import { IndexDock } from "./IndexDock";
+import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
+import { INDEX_INFO, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
-import type { FieldIndex } from "./indices";
-import { emptyLayers, Workspace, type FieldMapLabel, type FieldPanelMode, type MapLayerSelection, type MapLayers } from "./workspace";
+import { WorkspaceTopBar } from "./WorkspaceTopBar";
+import type { SheetSize } from "./FieldDetail";
+import {
+  defaultLayerState, emptyLayers, mapLayerForIndex, Workspace,
+  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool,
+} from "./workspace";
 import "./fields.css";
+import "./workspace.css";
 
-type Sort = "name" | "area" | "ndvi";
-
-export function FieldThumb({ field, size = 44 }: { field: FieldT; size?: number }) {
+function Legend({ spec }: { spec: LegendSpec }) {
+  if (!spec) return null;
+  if (spec.ramp && spec.labels) {
+    return (
+      <div className="wx-hlegend">
+        <strong>{spec.title}</strong>
+        <span className="wx-hlegend-row"><span className="num">{spec.labels[0]}</span><i style={{ background: spec.ramp }} /><span className="num">{spec.labels[1]}</span></span>
+      </div>
+    );
+  }
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="field-thumb" aria-hidden>
-      <path d={thumbPath(field.geometry, size, 5)} fill={ndviColor(field.latest_ndvi)} stroke="#0A1628" strokeWidth={1} strokeLinejoin="round" />
-    </svg>
+    <div className={`gis-legend ${spec.message && !spec.items ? "gis-legend--message" : ""}`}>
+      <strong>{spec.title}</strong>
+      {spec.subtitle && spec.subtitle !== spec.title && <span className="gis-legend-sub">{spec.subtitle}</span>}
+      {spec.items?.map((it) => (
+        <div key={it.label} className="wx-legend-row"><span style={{ background: it.color }} />{it.label}</div>
+      ))}
+      {spec.message && !spec.items && <span>{spec.message}</span>}
+    </div>
   );
 }
 
@@ -30,376 +56,324 @@ export default function FieldsWorkspace() {
   const { fieldId } = useParams();
   const nav = useNavigate();
   const toast = useToast();
-  const { can } = useAuth();
-  const [seasonId, setSeasonId] = useState<string>("");
-  const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("name");
-  const [drawing, setDrawing] = useState(false);
-  const [newGeom, setNewGeom] = useState<GeoJSON.Polygon | null>(null);
-  const [importing, setImporting] = useState(false);
+  const { can, org } = useAuth();
+  const orgKey = org?.org_id ?? "none";
+
+  // ---- data
+  const [seasonId, setSeasonId] = useLocalState<string>(`ags.ws.season.${orgKey}`, "");
+  const [farmId, setFarmId] = useLocalState<string>(`ags.ws.farm.${orgKey}`, "");
+  const seasons = useApi<Season[]>("/seasons");
+  const farms = useApi<Farm[]>("/farms");
+  const groups = useApi<FieldGroup[]>("/field-groups");
+  const fields = useApi<FieldT[]>(`/fields${seasonId ? `?season_id=${seasonId}` : ""}`);
+  const limits = useApi<{ max_area_ha: number | null; used_area_ha: number; remaining_ha: number | null; bypass: boolean }>("/orgs/current/limits");
+
+  // ---- UI state
+  const [filters, setFilters] = useLocalState<ExplorerFilters>(`ags.ws.filters.${orgKey}`, defaultFilters);
+  const [hidden, setHidden] = useLocalState<string[]>(`ags.ws.hidden.${orgKey}`, []);
+  const [layerState, setLayerState] = useLocalState<LayerState>("ags.ws.layers", defaultLayerState);
+  const [listOpen, setListOpen] = useLocalState("ags.ws.listOpen", true);
+  const [bottomOpen, setBottomOpen] = useLocalState("ags.ws.bottomOpen", false);
   const [layers, setLayersState] = useState<MapLayers>(emptyLayers);
-  const pickCb = useRef<((l: [number, number]) => void) | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [listOpen, setListOpen] = useState(true);
+  const [tool, setToolState] = useState<MapTool | null>(null);
+  const [drawing, setDrawing] = useState<{ farmId?: string } | null>(null);
+  const [newGeom, setNewGeom] = useState<{ geometry: GeoJSON.Polygon; farmId?: string } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [farmModal, setFarmModal] = useState<Farm | "new" | null>(null);
+  const [deleteFarm, setDeleteFarm] = useState<Farm | null>(null);
   const [fieldPanel, setFieldPanel] = useState<FieldPanelMode>("closed");
   const [activeIndex, setActiveIndex] = useState<FieldIndex>("ndvi");
   const [activeObservation, setActiveObservation] = useState<Observation | null>(null);
   const [indexLayerVisible, setIndexLayerVisible] = useState(true);
   const [mapLayer, setMapLayer] = useState<MapLayerSelection>({ kind: "crop" });
-  const [fieldMapLabel, setFieldMapLabel] = useState<FieldMapLabel>("field_name");
+  const [fieldMapLabel, setFieldMapLabel] = useLocalState<FieldMapLabel>("ags.ws.labels", "name_area");
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
-  const [detailStartTab, setDetailStartTab] = useState<"status" | "zones" | undefined>();
+  const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>();
+  const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [contrast, setContrast] = useLocalState("ags.ix.contrast", true);
+  /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
+  const [sheet, setSheet] = useState<SheetSize>("peek");
+  /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
+  const [layout, setLayout] = useState<"wide" | "side" | "vra">("wide");
+  const wide = layout === "wide";
+  const [rotation, setRotation] = useState(false);
+  // farm map (OneSoil "Filling" / "Value")
+  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill", { index: "ndvi", contrast: true });
+  const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
+  const liveCfg = useLiveConfig();
+  const overviewIx = farmFill.index ?? "ndvi";
+  const overview = useApi<Record<string, { value: number; date: string; delta: number | null }>>(`/fields-overview?index=${overviewIx}`, [overviewIx]);
+  const [mainMap, setMainMap] = useState<import("maplibre-gl").Map | null>(null);
+  /** Split view (prescription | source data): on by default on wide screens. */
+  const [splitOn, setSplitOn] = useLocalState("ags.ws.split", typeof window === "undefined" || !window.matchMedia("(max-width: 860px)").matches);
+  const allFields = useApi<FieldT[]>(rotation ? "/fields" : null, [rotation]);
 
-  const seasons = useApi<Season[]>("/seasons");
-  const fields = useApi<FieldT[]>(`/fields${seasonId ? `?season_id=${seasonId}` : ""}`);
-  const limits = useApi<{ max_area_ha: number | null; used_area_ha: number; remaining_ha: number | null; bypass: boolean }>("/orgs/current/limits");
-  const list = useMemo(() => {
-    const items = (fields.data ?? []).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
-    return items.sort((a, b) => sort === "area" ? b.area_ha - a.area_ha : sort === "ndvi" ? (b.latest_ndvi ?? -1) - (a.latest_ndvi ?? -1) : a.name.localeCompare(b.name, undefined, { numeric: true }));
-  }, [fields.data, q, sort]);
-  const selected = fields.data?.find((f) => f.id === fieldId) ?? null;
-  /** Keep every field in the current list in view when one is opened (not only the selected bbox). */
-  const mapFitBbox = useMemo((): FieldT["bbox"] | null => {
-    const all = fields.data ?? [];
-    if (!all.length || !fieldId) return null;
-    return all.reduce(
-      (acc, f) => [
-        Math.min(acc[0], f.bbox[0]),
-        Math.min(acc[1], f.bbox[1]),
-        Math.max(acc[2], f.bbox[2]),
-        Math.max(acc[3], f.bbox[3]),
-      ],
-      [Infinity, Infinity, -Infinity, -Infinity] as FieldT["bbox"],
-    );
-  }, [fields.data, fieldId]);
-  const total = (fields.data ?? []).reduce((s, f) => s + f.area_ha, 0);
-  const season = seasons.data?.find((s) => s.id === seasonId);
+  const all = useMemo(() => fields.data ?? [], [fields.data]);
+  const selected = all.find((f) => f.id === fieldId) ?? null;
+  const scoped = useMemo(() => all.filter((f) => !farmId || f.farm_id === farmId), [all, farmId]);
+  const visibleList = useMemo(() => filterFields(scoped, filters, overview.data), [scoped, filters, overview.data]);
+  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const mapFields = useMemo(() => visibleList.filter((f) => !hiddenSet.has(f.id) || f.id === fieldId)
+    .concat(selected && !visibleList.includes(selected) ? [selected] : []), [visibleList, hiddenSet, fieldId, selected]);
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
-  const closeField = useCallback(() => {
-    setBulkSelected([]);
-    setLayersState(emptyLayers);
-    setFieldPanel("closed");
-    nav("/fields");
-  }, [nav]);
+  const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
+  const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
 
+  // fit: on field selection, or to the farm when the farm filter changes
+  useEffect(() => { if (selected) setFit({ key: `f:${selected.id}`, bbox: selected.bbox }); }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (fieldId || !scoped.length) return;
+    const b = scoped.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])],
+      [180, 90, -180, -90]);
+    setFit({ key: `farm:${farmId}:${scoped.length > 0}`, bbox: b });
+  }, [farmId, scoped.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // reset per-field map state when the selected field changes
+  useEffect(() => {
+    setToolState(null);
     if (!selected) {
       setFieldPanel("closed");
       setActiveObservation(null);
-      setBulkSelected([]);
+      setLayersState(emptyLayers);
       return;
     }
     setActiveIndex("ndvi");
     setActiveObservation(null);
+    setMapLayer(mapLayerForIndex("ndvi"));
+    setIndexLayerVisible(true);
+    setLayersState(emptyLayers);
+    setSheet("peek");
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openField = useCallback((id: string, tab?: FieldDetailTab) => {
+    setDetailTab(tab);
+    setFieldPanel("open");
+    if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); // the drawer would cover the bottom sheet
+    if (fieldId !== id) nav(`/fields/${id}`);
+  }, [fieldId, nav, setListOpen]);
+  const closeField = useCallback(() => { setBulkSelected([]); setFieldPanel("closed"); nav("/fields"); }, [nav]);
 
   useEffect(() => {
     if (!selected) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeField(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || tool || drawing || layout === "vra") return;
+      const t = e.target as HTMLElement;
+      if (t?.closest(".modal") || ["INPUT", "SELECT", "TEXTAREA"].includes(t?.tagName)) return;
+      if (fieldPanel === "open") setFieldPanel("minimized");
+      else closeField();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, closeField]);
+  }, [selected, fieldPanel, closeField, tool, drawing, layout]);
 
   const ctx = useMemo(() => ({
-    layers, setLayers, refreshFields: fields.reload,
-    pickPoint: (cb: (l: [number, number]) => void) => { pickCb.current = cb; setPicking(true); },
+    layers, setLayers, refreshFields: () => { void fields.reload(); },
+    pickPoint: (cb: (l: [number, number]) => void) => setTool({ kind: "point", label: "Click on the map to place the point", onPick: (l) => { setToolState(null); cb(l); } }),
+    setTool,
     fieldPanel: selected ? fieldPanel : "closed" as FieldPanelMode,
-    setFieldPanel,
-    activeIndex,
-    setActiveIndex,
-    activeObservation,
-    setActiveObservation,
-    indexLayerVisible,
-    setIndexLayerVisible,
-    mapLayer,
-    setMapLayer,
-    fieldMapLabel,
-    setFieldMapLabel,
-  }), [layers, setLayers, fields.reload, selected, fieldPanel, activeIndex, activeObservation, indexLayerVisible, mapLayer, fieldMapLabel]);
+    setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, indexLayerVisible, setIndexLayerVisible,
+    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast,
+  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast]);
 
-  /** Checkbox selection drives the bottom action bar (not row highlight alone). */
-  const actionBarFields = useMemo(
-    () => (fields.data ?? []).filter((f) => bulkSelected.includes(f.id)),
-    [fields.data, bulkSelected],
-  );
-
-  const mapHighlightIds = useMemo(
-    () => (bulkSelected.length ? bulkSelected : fieldId ? [fieldId] : []),
-    [bulkSelected, fieldId],
-  );
-
-  const mapFieldLabels = useMemo(() => {
-    const items = (fields.data ?? []).map((f) => {
-      let text = fieldMapLabelText(f, fieldMapLabel);
-      if (mapLayer.kind === "planting") text = fieldAttributeLabel(f, "planting");
-      else if (mapLayer.kind === "harvest") text = fieldAttributeLabel(f, "harvest");
-      else if (mapLayer.kind === "yield") text = fieldAttributeLabel(f, "yield");
-      else if (fieldMapLabel === "none") text = "";
-      return { id: f.id, text };
-    });
-    return items;
-  }, [fields.data, fieldMapLabel, mapLayer]);
-
-  const clearBulk = useCallback(() => setBulkSelected([]), []);
-
-  const clearActionBar = useCallback(() => setBulkSelected([]), []);
-
-  const handleBulkDeleted = useCallback(
-    (deletedIds: string[]) => {
-      void fields.reload();
-      if (fieldId && deletedIds.includes(fieldId)) {
-        setLayersState(emptyLayers);
-        setActiveObservation(null);
-        setFieldPanel("closed");
-        nav("/fields", { replace: true });
-      }
-    },
-    [fieldId, nav, fields],
-  );
-
-  const isFieldChecked = useCallback((id: string) => bulkSelected.includes(id), [bulkSelected]);
-
-  const toggleFieldCheck = (id: string) => {
-    const on = bulkSelected.includes(id);
-    setBulkSelected(on ? bulkSelected.filter((x) => x !== id) : [...bulkSelected, id]);
-    if (!on) {
-      if (fieldId !== id) nav(`/fields/${id}`);
-      setFieldPanel((p) => (p === "open" ? "open" : "minimized"));
+  const analysisOnMap = Boolean(layers.zones);
+  const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {
+    if (mapLayer.kind === "planting" || mapLayer.kind === "harvest" || mapLayer.kind === "yield") {
+      return { id: f.id, text: f.name, sub: fieldAttributeLabel(f, mapLayer.kind) };
     }
-  };
+    if (farmValue !== "none") {
+      const o = overview.data?.[f.id];
+      if (farmValue === "index") {
+        if (!o) return { id: f.id, text: f.name, sub: "No clear image yet" };
+        return { id: f.id, text: o.value.toFixed(2), sub: o.delta != null && Math.abs(o.delta) >= 0.01 ? `${o.delta > 0 ? "▲" : "▼"} ${Math.abs(o.delta).toFixed(2)}` : f.name };
+      }
+      if (farmValue === "area") return { id: f.id, text: ha(f.area_ha) };
+      return { id: f.id, text: f.crops[0]?.crop ?? "No crop" };
+    }
+    if (fieldMapLabel === "name_area") return { id: f.id, text: f.name, sub: ha(f.area_ha) };
+    return { id: f.id, text: fieldMapLabelText(f, fieldMapLabel) };
+  }), [mapFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data]);
 
-  const openWorkspace = useCallback(
-    (id: string) => {
-      setLayersState(emptyLayers);
-      setActiveObservation(null);
-      setDetailStartTab(undefined);
-      setFieldPanel("open");
-      if (fieldId !== id) nav(`/fields/${id}`);
-    },
-    [fieldId, nav],
-  );
-
-  const focusFieldOnMap = (id: string) => {
-    setLayersState(emptyLayers);
-    setActiveObservation(null);
-    setFieldPanel("minimized");
-    nav(`/fields/${id}`);
+  const toggleCheck = (id: string) => setBulkSelected((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
+  const toggleHidden = (ids: string[], hide: boolean) => setHidden((h) => (hide ? [...new Set([...h, ...ids])] : h.filter((x) => !ids.includes(x))));
+  const toggleFavorite = async (f: FieldT) => {
+    try {
+      await api(`/fields/${f.id}/favorite`, { method: f.is_favorite ? "DELETE" : "PUT" });
+      fields.setData(all.map((x) => (x.id === f.id ? { ...x, is_favorite: !f.is_favorite } : x)));
+    } catch (e) { toast(errorMessage(e), true); }
   };
-
-  const openVra = (id: string) => {
-    setDetailStartTab("zones");
-    setFieldPanel("open");
-    if (fieldId !== id) nav(`/fields/${id}`);
-    clearBulk();
+  const [detecting, setDetecting] = useState(false);
+  const startDetect = () => {
+    setDrawing(null);
+    setFieldPanel(selected ? "minimized" : "closed");
+    setToolState({ kind: "point", label: "Click inside a field — its boundary is detected from Sentinel-2", onPick: async ([lon, lat]) => {
+      setToolState(null);
+      setDetecting(true);
+      try {
+        const r = await api<{ geometry: GeoJSON.Polygon; area_ha: number }>("/fields/detect", { body: { lon, lat } });
+        setLayers({ zones: { fc: { type: "FeatureCollection", features: [{ type: "Feature", geometry: r.geometry, properties: { zone_id: "detected", color: "#BEF264", label: `${r.area_ha} ha`, sublabel: "Detected field" } }] }, n: 1 } });
+        setNewGeom({ geometry: r.geometry, farmId: farmId || undefined });
+      } catch (e) { toast(errorMessage(e), true); } finally { setDetecting(false); }
+    } });
   };
+  const startDraw = (farm?: string) => { setToolState(null); setDrawing({ farmId: farm ?? (farmId || undefined) }); setFieldPanel(selected ? "minimized" : "closed"); };
+
+  const imageryChip = selected && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite")
+    ? { label: mapLayer.kind === "satellite" ? "True colour" : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }
+    : null;
+  const bulkFields = all.filter((f) => bulkSelected.includes(f.id));
+  const panelOpen = !!selected && fieldPanel === "open" && !rotation;
+  const zonesOnMap = layers.zones ?? layers.productivityZones;
+  const vra = panelOpen && layout === "vra";
+  const [farmOverlay, setFarmOverlay] = useState<import("@/gis/GisMap").Overlay>(null);
+  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${mapFields.length}:${liveCfg?.provider}`;
+  useEffect(() => {
+    if (!liveCfg || !farmFill.index || !mapFields.length) { setFarmOverlay(null); return; }
+    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined);
+    if (!t) { setFarmOverlay(null); return; }
+    let live = true;
+    void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
+    return () => { live = false; };
+  }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dropped = useMemo(() => mapFields.filter((f) => (overview.data?.[f.id]?.delta ?? 0) <= -0.05).length, [mapFields, overview.data]);
+  const split = !!layers.source && (splitOn || vra) && !tool && !drawing;
+  const dock = !!selected && !tool && !drawing && isIndexLayer(mapLayer) && !layers.zones && !layers.analysisOverlay && bulkFields.length === 0;
 
   return (
     <Workspace.Provider value={ctx}>
-      <div className={`ws ${selected ? "ws-field-open" : ""} ${listOpen ? "" : "ws-list-collapsed"}`}>
-        <aside id="ws-field-list" className="ws-list">
-          <header className="ws-list-head">
-            <div className="ws-list-top">
-              {listOpen && (
-                <>
-                  <div className="ws-list-top-main">
-                    <div className="row between">
-                      <div>
-                        <select className="season-select" value={seasonId} onChange={(e) => setSeasonId(e.target.value)} aria-label="Season">
-                          <option value="">All fields</option>
-                          {seasons.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </select>
-                        <div className="subtle num">{ha(total, 0)} · {fields.data?.length ?? 0} fields{season ? ` · ${season.start_date.slice(0, 4)}–${season.end_date.slice(0, 4)}` : ""}</div>
-                      </div>
-                      {can("fields:write") && (
-                        <div className="row">
-                          <Button size="sm" variant="ghost" icon={<Upload size={15} />} onClick={() => setImporting(true)} title="Import" />
-                          <Button size="sm" variant="primary" icon={<Plus size={15} />} onClick={() => { setDrawing(true); nav("/fields"); }}>Field</Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="ws-list-toggle"
-                    aria-expanded
-                    aria-controls="ws-field-list"
-                    title="Hide field list"
-                    onClick={() => setListOpen(false)}
-                  >
-                    <PanelLeftClose size={17} strokeWidth={1.75} aria-hidden />
-                  </button>
-                </>
+      <div className={`wx ${panelOpen || rotation ? "wx--detail" : ""} ${(panelOpen && wide) || rotation ? "wx--wide" : ""} ${listOpen ? "" : "wx--list-closed"} ${vra ? "wx--vra" : ""} ${dock ? "wx--dock" : ""} wx--sheet-${panelOpen ? sheet : "none"}`}>
+        <WorkspaceTopBar
+          fields={scoped} farms={farms.data ?? []} seasons={seasons.data ?? []}
+          farmId={farmId} setFarmId={setFarmId} seasonId={seasonId} setSeasonId={setSeasonId}
+          crop={filters.crop} setCrop={(c) => setFilters({ ...filters, crop: c })}
+          selected={selected} onOpenField={(id) => openField(id)}
+          imagery={imageryChip} onImageryClick={() => setBottomOpen(true)}
+        />
+        <div className="wx-body">
+          <FieldExplorer
+            fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
+            groups={groups.data ?? []} filters={filters} setFilters={setFilters}
+            selectedId={fieldId} checked={bulkSelected} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
+            onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
+            onDrawField={startDraw} onImport={() => setImporting(true)} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
+            onDetect={startDetect}
+            onRotation={() => { setRotation(true); if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }}
+          />
+          <section className="wx-map">
+            <div className={`ws-map-canvas ${split ? "is-split" : ""}`}>
+              <GisMap
+                fields={mapFields}
+                selectedId={fieldId}
+                bulkSelectedIds={bulkSelected}
+                onSelect={(id) => openField(id)}
+                overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
+                farmOverlay={vra || tool || drawing ? null : farmOverlay}
+                zones={zonesOnMap}
+                points={layers.points}
+                notes={layers.notes}
+                trialStrips={layers.trialStrips}
+                drawing={!!drawing}
+                remainingHa={limits.data ? limits.data.remaining_ha : undefined}
+                onDrawComplete={(g) => { const fid = drawing?.farmId; setDrawing(null); setNewGeom({ geometry: g, farmId: fid }); }}
+                onDrawCancel={() => setDrawing(null)}
+                fitTo={fit?.bbox ?? null}
+                fitKey={fit?.key ?? null}
+                fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : 0}
+                weatherField={selected ? { id: selected.id, name: selected.name } : null}
+                fieldLabels={vra ? [] : mapFieldLabels}
+                layerState={layerState}
+                onLayerStateChange={setLayerState}
+                tool={tool}
+                onToolCancel={() => setToolState(null)}
+                onReady={(m) => { setMainMap(m); if (import.meta.env.DEV) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
+              />
+              {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
+              {!selected && !tool && !drawing && (
+                <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
+                  counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }} />
               )}
-              {!listOpen && (
-                <button
-                  type="button"
-                  className="ws-list-toggle ws-list-toggle--solo"
-                  aria-expanded={false}
-                  aria-controls="ws-field-list"
-                  title="Show field list"
-                  onClick={() => setListOpen(true)}
-                >
-                  <PanelLeftOpen size={17} strokeWidth={1.75} aria-hidden />
-                </button>
+              {dock && <IndexDock field={selected} />}
+              {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
+              {split && mainMap && layers.source && <SourcePane main={mainMap} spec={layers.source} onClose={vra ? undefined : () => setSplitOn(false)} />}
+              {layers.source && !split && !tool && !drawing && (
+                <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
-            </div>
-            {listOpen && (
-              <div className="ws-search">
-                <Search size={15} />
-                <input placeholder="Search field" value={q} onChange={(e) => setQ(e.target.value)} />
-                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
-                  <option value="name">Name</option><option value="area">Area</option><option value="ndvi">NDVI</option>
-                </select>
+              <div className="wx-legends">
+                <Legend spec={layers.legend} />
+                {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>
-            )}
-          </header>
-          {listOpen && <div className="ws-items">
-            {fields.loading && !fields.data && <Spinner />}
-            {fields.data && !list.length && (
-              <Empty icon={<PenLine size={28} />} title={fields.data.length ? "No matches" : "No fields yet"}
-                text={fields.data.length ? "Try a different search." : "Draw a field boundary on the map or import GeoJSON / Shapefile."}
-                action={can("fields:write") && !fields.data.length ? <Button variant="primary" onClick={() => setDrawing(true)}>Draw first field</Button> : undefined} />
-            )}
-            {list.map((f) => {
-              const checked = isFieldChecked(f.id);
-              return (
-                <div key={f.id} className={`ws-item ${f.id === fieldId ? "active" : ""} ${checked ? "ws-item-checked" : ""}`} data-checked={checked || undefined}>
-                  <button
-                    type="button"
-                    className="ws-item-main"
-                    title="Open workspace"
-                    aria-label={`Open workspace for ${f.name}`}
-                    onClick={() => openWorkspace(f.id)}
-                  >
-                    <FieldThumb field={f} size={44} />
-                    <span className="grow" style={{ textAlign: "left" }}>
-                      <span className="ws-item-name truncate">{f.name}</span>
-                      <span className="subtle num">{ha(f.area_ha)}{f.crops[0] ? ` · ${f.crops[0].crop}` : ""}</span>
-                    </span>
-                    <span className="ws-item-badges">
-                      {f.latest_ndvi != null && <span className="ndvi-pill num" style={{ background: ndviColor(f.latest_ndvi) }}>{num(f.latest_ndvi)}</span>}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`ws-item-check ${checked ? "is-checked" : ""}`}
-                    aria-label={checked ? `Deselect ${f.name}` : `Select ${f.name}`}
-                    aria-pressed={checked}
-                    onClick={() => toggleFieldCheck(f.id)}
-                  >
-                    {checked && <Check size={14} strokeWidth={2.5} aria-hidden />}
-                  </button>
-                </div>
-              );
-            })}
-          </div>}
-        </aside>
-
-        <section className={`ws-map ${selected ? "ws-map-field-open" : ""} ${fieldPanel === "minimized" ? "ws-map-panel-minimized" : ""}`}>
-          <div className="ws-map-canvas">
-            <GisMap
-              fields={fields.data ?? []}
-              selectedId={fieldId}
-              bulkSelectedIds={mapHighlightIds}
-              onSelect={focusFieldOnMap}
-              overlay={layers.overlay}
-              zones={layers.zones}
-              points={layers.points}
-              notes={layers.notes}
-              drawing={drawing}
-              remainingHa={limits.data ? limits.data.remaining_ha : undefined}
-              onDrawComplete={(g) => { setDrawing(false); setNewGeom(g); }}
-              onDrawCancel={() => setDrawing(false)}
-              onMapClick={(l) => { if (picking && pickCb.current) { pickCb.current(l); pickCb.current = null; setPicking(false); } }}
-              fitTo={mapFitBbox}
-              weatherField={selected ? { id: selected.id, name: selected.name } : null}
-              fieldLabels={mapFieldLabels}
-            />
-            {selected && <MapLayerPicker field={selected} />}
-          </div>
-          {picking && <div className="gis-drawbar"><span>Click on the map to place the note</span><button onClick={() => { setPicking(false); pickCb.current = null; }}>Cancel</button></div>}
-          {layers.legend && (
-            <div className="gis-legend">
-              <strong>{layers.legend.title}</strong>
-              {layers.legend.ramp && <div className="ramp" style={{ background: layers.legend.ramp }} />}
-              {layers.legend.labels && <div className="row between subtle" style={{ color: "#a9b8d0" }}><span>{layers.legend.labels[0]}</span><span>{layers.legend.labels[1]}</span></div>}
-              {layers.legend.items?.map((it) => <div key={it.label} className="row" style={{ marginTop: 4 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: it.color }} />{it.label}</div>)}
             </div>
+            {bulkFields.length > 0 && !tool && !drawing && (
+              <FieldsBulkActionBar
+                fields={bulkFields} seasons={seasons.data ?? []} farms={farms.data ?? []} groups={groups.data ?? []}
+                onClear={() => setBulkSelected([])}
+                onRefresh={() => { void fields.reload(); void groups.reload(); }}
+                onFieldsDeleted={(ids) => { void fields.reload(); setBulkSelected([]); if (fieldId && ids.includes(fieldId)) nav("/fields", { replace: true }); }}
+                onMerged={(f) => { setBulkSelected([]); void fields.reload(); openField(f.id); }}
+                onCreateVra={(id) => { setBulkSelected([]); openField(id, "rx"); }}
+              />
+            )}
+            {selected && <BottomAnalytics field={selected} open={bottomOpen} setOpen={setBottomOpen} />}
+          </section>
+          {rotation && (
+            <aside className="wx-detail" data-sheet="full" aria-label="Crop rotation">
+              <CropRotation
+                fields={(allFields.data ?? all).filter((f) => !farmId || f.farm_id === farmId)} seasons={seasons.data ?? []}
+                onChanged={() => { void allFields.reload(); void fields.reload(); }} onSeasonsChanged={() => { void seasons.reload(); }}
+                onClose={() => setRotation(false)} onOpenField={(id) => { setRotation(false); openField(id); }} />
+            </aside>
           )}
-          {selected && <FieldMapLayer field={selected} />}
-          {bulkSelected.length > 0 && actionBarFields.length > 0 && (
-            <FieldsBulkActionBar
-              fields={actionBarFields}
-              seasons={seasons.data ?? []}
-              onClear={clearActionBar}
-              onRefresh={() => { void fields.reload(); }}
-              onFieldsDeleted={handleBulkDeleted}
-              onCreateVra={openVra}
-            />
+          {panelOpen && (
+            <aside className="wx-detail" data-sheet={sheet} aria-label={`${selected.name} details`}>
+              <FieldDetail
+                sheet={sheet}
+                onSheet={setSheet}
+                fields={all}
+                onLayout={setLayout}
+                key={selected.id}
+                field={selected}
+                seasons={seasons.data ?? []}
+                farms={farms.data ?? []}
+                groups={groups.data ?? []}
+                startTab={detailTab}
+                onClose={() => setFieldPanel("minimized")}
+                onDeselect={closeField}
+                onDeleted={() => { void fields.reload(); closeField(); }}
+                onChanged={() => { void fields.reload(); }}
+                onSplit={(created) => { void fields.reload(); toast(`Field split into ${created.length} fields`); }}
+                onGroupsChanged={() => { void groups.reload(); }}
+              />
+            </aside>
           )}
-          {selected && fieldPanel === "open" && (
-            <>
-              <div className="ws-map-scrim" aria-hidden />
-              <div className="ws-field-page">
-                <FieldDetail
-                  key={`${selected.id}-${detailStartTab ?? "default"}`}
-                  field={selected}
-                  seasons={seasons.data ?? []}
-                  startTab={detailStartTab}
-                  onClose={closeField}
-                  onDeleted={() => { fields.reload(); closeField(); }}
-                  onChanged={fields.reload}
-                />
-              </div>
-            </>
+          {selected && fieldPanel === "minimized" && !tool && !drawing && (
+            <button type="button" className="wx-reopen" onClick={() => setFieldPanel("open")}>
+              <b className="truncate">{selected.name}</b><span className="num">{ha(selected.area_ha)}</span><span className="wx-reopen-cta">Open details</span>
+            </button>
           )}
-        </section>
+        </div>
       </div>
 
-      {newGeom && <NewFieldModal geometry={newGeom} onClose={() => setNewGeom(null)} onCreated={(f) => { setNewGeom(null); fields.reload(); toast(`Field “${f.name}” created · ${ha(f.area_ha)}`); nav(`/fields/${f.id}`); }} />}
-      {importing && <ImportModal onClose={() => setImporting(false)} onDone={(n) => { setImporting(false); fields.reload(); toast(`${n} field(s) imported`); }} />}
+      {selected && <FieldMapLayer field={selected} />}
+      {newGeom && (
+        <NewFieldModal geometry={newGeom.geometry} farms={farms.data ?? []} defaultFarmId={newGeom.farmId} onClose={() => { setNewGeom(null); setLayers({ zones: null }); }}
+          onCreated={(f) => { setNewGeom(null); setLayers({ zones: null }); void fields.reload(); toast(`Field “${f.name}” created · ${ha(f.area_ha)}`); openField(f.id, "overview"); }} />
+      )}
+      {importing && (
+        <ImportModal farms={farms.data ?? []} defaultFarmId={farmId || undefined} onClose={() => setImporting(false)}
+          onDone={(n) => { setImporting(false); void fields.reload(); toast(`${n} field(s) imported`); }} />
+      )}
+      {farmModal && (
+        <FarmModal farm={farmModal === "new" ? null : farmModal} onClose={() => setFarmModal(null)}
+          onSaved={(f) => { setFarmModal(null); void farms.reload(); toast(`Farm “${f.name}” saved`); }}
+          onDelete={farmModal !== "new" ? () => { setDeleteFarm(farmModal); setFarmModal(null); } : undefined} />
+      )}
+      {deleteFarm && (
+        <ConfirmDialog title={`Delete farm “${deleteFarm.name}”?`} onClose={() => setDeleteFarm(null)}
+          onConfirm={async () => { await api(`/farms/${deleteFarm.id}`, { method: "DELETE" }); if (farmId === deleteFarm.id) setFarmId(""); void farms.reload(); void fields.reload(); }}>
+          <p>The farm is removed. Its {all.filter((f) => f.farm_id === deleteFarm.id).length} field(s) are kept and move to “Without farm”.</p>
+        </ConfirmDialog>
+      )}
     </Workspace.Provider>
-  );
-}
-
-function NewFieldModal({ geometry, onClose, onCreated }: { geometry: GeoJSON.Polygon; onClose: () => void; onCreated: (f: FieldT) => void }) {
-  const [name, setName] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true); setErr("");
-    try { onCreated(await api<FieldT>("/fields", { body: { name: name || "New field", geometry } })); }
-    catch (e) { setErr(errorMessage(e)); }
-    finally { setBusy(false); }
-  };
-  return (
-    <Modal title="New field" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save field</Button></>}>
-      {err && <div className="alert alert-error">{err}</div>}
-      <Field label="Field name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. 05kl North" onKeyDown={(e) => e.key === "Enter" && save()} /></Field>
-      <p className="subtle">Area is computed on the server from the WGS84 boundary (geodesic).</p>
-    </Modal>
-  );
-}
-
-function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (n: number) => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    if (!file) return;
-    setBusy(true); setErr("");
-    const form = new FormData();
-    form.append("file", file);
-    try { onDone((await api<FieldT[]>("/fields/import", { form })).length); }
-    catch (e) { setErr(errorMessage(e)); }
-    finally { setBusy(false); }
-  };
-  return (
-    <Modal title="Import field boundaries" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!file} loading={busy} onClick={go}>Import</Button></>}>
-      {err && <div className="alert alert-error">{err}</div>}
-      <p className="muted">GeoJSON (.geojson/.json) or a zipped ESRI Shapefile (.zip with .shp, .shx, .dbf and optional .prj). A <code>name</code> attribute is used as the field name.</p>
-      <input type="file" accept=".geojson,.json,.zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-    </Modal>
   );
 }

@@ -32,8 +32,8 @@ export function OperationModal({ op, fieldId, fields, seasons, onClose, onSaved 
   };
   const remove = async () => {
     if (!op || !confirm("Delete this operation?")) return;
-    await api(`/operations/${op.id}`, { method: "DELETE" });
-    onSaved();
+    try { await api(`/operations/${op.id}`, { method: "DELETE" }); onSaved(); }
+    catch (e) { toast(errorMessage(e), true); }
   };
 
   return (
@@ -51,7 +51,7 @@ export function OperationModal({ op, fieldId, fields, seasons, onClose, onSaved 
       <div className="col">
         <span className="field-label">Inputs</span>
         {inputs.map((i, idx) => (
-          <div key={idx} className="row">
+          <div key={idx} className="row wrap">
             <Input placeholder="Product" value={i.product} onChange={(e) => setInputs(inputs.map((x, j) => j === idx ? { ...x, product: e.target.value } : x))} />
             <Input type="number" placeholder="Rate" style={{ width: 90 }} value={i.rate} onChange={(e) => setInputs(inputs.map((x, j) => j === idx ? { ...x, rate: Number(e.target.value) } : x))} />
             <Input placeholder="Unit" style={{ width: 80 }} value={i.unit} onChange={(e) => setInputs(inputs.map((x, j) => j === idx ? { ...x, unit: e.target.value } : x))} />

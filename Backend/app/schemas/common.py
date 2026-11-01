@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class ORM(BaseModel):
@@ -141,18 +141,51 @@ class SeasonOut(ORM):
     end_date: date
 
 
+FIELD_STATUS = "^(active|fallow|archived)$"
+
+
 class FieldIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     farm_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
     geometry: dict[str, Any]
     notes: str = ""
+    status: str = Field(default="active", pattern=FIELD_STATUS)
+    irrigation: str = Field(default="", max_length=40)
+    soil_type: str = Field(default="", max_length=60)
 
 
 class FieldUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     farm_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
     geometry: dict[str, Any] | None = None
     notes: str | None = None
+    status: str | None = Field(default=None, pattern=FIELD_STATUS)
+    irrigation: str | None = Field(default=None, max_length=40)
+    soil_type: str | None = Field(default=None, max_length=60)
+
+
+class FieldSplitIn(BaseModel):
+    """A LineString (WGS84) that crosses the field; every resulting part beyond the largest becomes a new field."""
+    line: dict[str, Any]
+    names: list[str] = []
+
+
+class FieldMergeIn(BaseModel):
+    field_ids: list[uuid.UUID] = Field(min_length=2, max_length=50)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class FieldGroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    color: str = Field(default="#16B364", pattern="^#[0-9A-Fa-f]{6}$")
+
+
+class FieldGroupOut(ORM):
+    id: uuid.UUID
+    name: str
+    color: str
 
 
 class CropIn(BaseModel):
@@ -187,7 +220,14 @@ class FieldOut(BaseModel):
     bbox: list[float]
     crops: list[CropOut]
     latest_ndvi: float | None = None
+    latest_ndvi_date: date | None = None
     created_at: datetime
+    group_id: uuid.UUID | None = None
+    status: str = "active"
+    irrigation: str = ""
+    soil_type: str = ""
+    is_favorite: bool = False
+    geom_updated_at: datetime | None = None
 
 
 # ---------- operations / notes
@@ -241,25 +281,68 @@ class NoteOut(BaseModel):
 # ---------- analysis
 class AnalysisIn(BaseModel):
     scene_id: str
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|gndvi|ndre|reci|ndii|nbr|truecolor|falsecolor)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|gndvi|ndre|reci|ndii|nbr|msi|bsi|ndti|si|cmr|truecolor|falsecolor)$")
     stretch: str = Field(default="absolute", pattern="^(absolute|relative)$")
 
 
 class TimeseriesIn(BaseModel):
     start: date
     end: date
-    indices: list[str] = ["ndvi"]
+    indices: list[str] = Field(default=["ndvi"], min_length=1, max_length=20)
     max_cloud: float = Field(default=50, ge=0, le=100)
-    max_scenes: int = Field(default=24, ge=1, le=60)
+    max_scenes: int = Field(default=24, ge=1, le=80)
+    # store map / timeline-card images for every requested index (NDVI always gets them)
+    images: bool = False
 
 
 class ZoneMapIn(BaseModel):
+    """Multi-season productivity zones. Every field is stored with the result so the analysis is reproducible."""
     name: str = "Productivity zones"
     n_zones: int = Field(default=3, ge=2, le=7)
-    method: str = Field(default="quantile", pattern="^(quantile|kmeans)$")
+    method: str = Field(default="quantile", pattern="^(quantile|kmeans|jenks|equal_interval|custom)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi)$")
     years: int = Field(default=4, ge=1, le=8)
-    per_year: int = Field(default=2, ge=1, le=4)
+    per_year: int = Field(default=2, ge=1, le=6)
     max_cloud: float = Field(default=10, ge=0, le=60)
+    min_obs_fraction: float = Field(default=0.5, ge=0.1, le=1)
+    weighting: str = Field(default="season", pattern="^(season|scene)$")
+    months: list[int] | None = Field(default=None, min_length=2, max_length=2)
+    use_crop_seasons: bool = True
+    custom_breaks: list[float] | None = Field(default=None, max_length=6)
+    scene_ids: list[str] | None = Field(default=None, max_length=40)
+    class_names: list[str] | None = Field(default=None, max_length=7)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.months and not all(1 <= m <= 12 for m in self.months):
+            raise ValueError("months must be two month numbers 1..12")
+        if self.method == "custom" and (not self.custom_breaks or len(self.custom_breaks) != self.n_zones - 1):
+            raise ValueError(f"custom method needs exactly n_zones-1 = {self.n_zones - 1} thresholds")
+        if self.class_names and len(self.class_names) != self.n_zones:
+            raise ValueError("class_names must have one name per zone")
+        return self
+
+
+class VegetationZonesIn(BaseModel):
+    """Zones from one clear acquisition (current crop status) — labelled as vegetation, never as productivity."""
+    name: str = "Vegetation zones"
+    scene_id: str
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi|savi|ndmi|reci)$")
+    n_zones: int = Field(default=3, ge=2, le=7)
+    method: str = Field(default="quantile", pattern="^(quantile|kmeans|jenks|equal_interval|custom)$")
+    custom_breaks: list[float] | None = Field(default=None, max_length=6)
+    class_names: list[str] | None = Field(default=None, max_length=7)
+
+
+class ZoneEditIn(BaseModel):
+    """One manual edit; it produces a NEW version of the zone map (the original stays untouched)."""
+    op: str = Field(pattern="^(merge|split|reclassify|replace|rename)$")
+    zone_ids: list[uuid.UUID] = []
+    zone_class: int | None = Field(default=None, ge=1, le=300)
+    line: dict[str, Any] | None = None
+    features: list[dict[str, Any]] | None = None
+    name: str | None = Field(default=None, max_length=200)
+    class_names: list[str] | None = Field(default=None, max_length=7)
 
 
 class SamplingZonesIn(BaseModel):
@@ -271,19 +354,55 @@ class SamplingZonesIn(BaseModel):
     source_zone_map_id: uuid.UUID | None = None
 
 
+RATE_UNITS = ("seeds/ha", "kg/ha", "t/ha", "l/ha", "ml/ha", "g/ha", "units/ha", "plants/ha", "mm", "m3/ha")
+
+
 class ProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     unit: str = Field(min_length=1, max_length=20)
     standard_rate: float = Field(ge=0)
     rates: dict[str, float]
+    min_rate: float | None = Field(default=None, ge=0)
+    max_rate: float | None = Field(default=None, ge=0)
+    price_per_unit: float | None = Field(default=None, ge=0)  # per quantity unit (kg, l, seed, m3, ...)
+    currency: str = Field(default="USD", min_length=3, max_length=3)
+    notes: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.unit not in RATE_UNITS:
+            raise ValueError(f"unit must be one of {', '.join(RATE_UNITS)}")
+        lo = self.min_rate if self.min_rate is not None else 0.0
+        hi = self.max_rate if self.max_rate is not None else float("inf")
+        if lo > hi:
+            raise ValueError("min_rate cannot exceed max_rate")
+        for k, v in {"standard": self.standard_rate, **self.rates}.items():
+            if v is None or v != v or v < 0:
+                raise ValueError(f"rate for zone {k} must be a number ≥ 0")
+            if not lo <= v <= hi:
+                raise ValueError(f"rate {v:g} for zone {k} is outside the allowed range {lo:g}–{hi:g} {self.unit}")
+        return self
+
+
+class TrialConfigIn(BaseModel):
+    """On-farm strip-trial design overlaid on a prescription: alternating control (flat-rate) and
+    treatment (the computed variable rate) strips, generated server-side from the field boundary."""
+    enabled: bool = False
+    direction_deg: float = Field(default=0, ge=0, lt=360)
+    orientation: str = Field(default="parallel", pattern="^(parallel|perpendicular)$")
+    n_strips: int = Field(default=4, ge=2, le=12)
+    control_width_m: float = Field(default=100, ge=5, le=500)
 
 
 class PrescriptionIn(BaseModel):
     zone_map_id: uuid.UUID
     name: str = Field(min_length=1, max_length=200)
-    kind: str = Field(pattern="^(planting|fertilizer|crop_protection|multiple)$")
+    kind: str = Field(pattern="^(planting|fertilizer|crop_protection|irrigation|multiple)$")
     products: list[ProductIn] = Field(min_length=1, max_length=8)
     application_date: date | None = None
+    trial: TrialConfigIn | None = None
+    zone_notes: dict[str, str] = {}
+    notes: str = Field(default="", max_length=2000)
 
 
 class SamplingPlanIn(BaseModel):
@@ -473,8 +592,9 @@ class CreditAdjustIn(BaseModel):
 class JobOut(ORM):
     id: uuid.UUID
     kind: str
-    status: str
+    status: str  # queued, running, succeeded, failed, cancelled
     progress: float
+    cancel_requested: bool = False
     params: dict
     result: dict | None
     error: str | None

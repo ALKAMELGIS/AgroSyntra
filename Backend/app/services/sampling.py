@@ -124,4 +124,14 @@ def recommendations(results: list[dict]) -> list[dict]:
         recs.append({"severity": "warning", "topic": "phosphorus", "message": "Low available P (<15 mg/kg) — build-up P application advised."})
     if vals["k"] and float(np.mean(vals["k"])) < 120:
         recs.append({"severity": "warning", "topic": "potassium", "message": "Low exchangeable K (<120 mg/kg) — consider K fertilization by zone."})
+    if vals["n"] and float(np.mean(vals["n"])) < 10:
+        recs.append({
+            "severity": "warning",
+            "topic": "nitrogen",
+            "message": (
+                "Low soil nitrate-N (<10 mg/kg) — plan topsoil N fertilization; "
+                "this is a general screening threshold, not a rate — size the actual application to your "
+                "lab's test method (NO3-N vs. total N) and a yield-goal calculation for the crop."
+            ),
+        })
     return recs

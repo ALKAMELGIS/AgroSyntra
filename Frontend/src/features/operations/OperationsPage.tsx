@@ -24,7 +24,9 @@ export default function OperationsPage() {
       </div>
       <Segmented options={[{ id: "all", label: "All" }, { id: "planned", label: "Planned" }, { id: "in_progress", label: "In progress" }, { id: "done", label: "Done" }]} value={status} onChange={setStatus} />
       {ops.loading ? <Spinner /> : !ops.data?.length ? <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." /> : (
-        <div className="table-wrap">
+        <div className="card">
+          <div className="card-head"><h3>All operations</h3><span className="subtle">{ops.data.length} total</span></div>
+          <div className="table-wrap" style={{ marginTop: 16 }}>
           <table className="table">
             <thead><tr><th>Field</th><th>Type</th><th>Status</th><th>Planned</th><th>Completed</th><th>Inputs</th><th>Cost</th></tr></thead>
             <tbody>
@@ -41,6 +43,7 @@ export default function OperationsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       {edit && <OperationModal op={edit === "new" ? null : edit} fields={fields.data ?? []} seasons={seasons.data ?? []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); ops.reload(); }} />}

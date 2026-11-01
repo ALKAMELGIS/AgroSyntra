@@ -20,6 +20,15 @@ class ZoneMap(IdMixin, TimestampMixin, TenantMixin, Base):
     scenes: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     image_key: Mapped[str | None] = mapped_column(String(300))
     corners: Mapped[list | None] = mapped_column(JSONB)
+    # Full analysis configuration (index, seasons/months, weighting, thresholds, scene selection) — reproducible.
+    params: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    # Field-level results: stable area %, seasons used/available, candidate scenes with skip reasons, ...
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    algorithm_version: Mapped[str] = mapped_column(String(20), default="", server_default="", nullable=False)
+    class_names: Mapped[list | None] = mapped_column(JSONB)
+    # Manual edits produce a new version that points at the map it was derived from.
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("zone_maps.id", ondelete="SET NULL"))
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
 
     zones: Mapped[list["Zone"]] = relationship(back_populates="zone_map", cascade="all, delete-orphan", order_by="Zone.zone_class")
 
@@ -33,6 +42,7 @@ class Zone(IdMixin, TenantMixin, Base):
     area_ha: Mapped[float] = mapped_column(Float, nullable=False)
     mean_value: Mapped[float | None] = mapped_column(Float)
     homogeneity_pct: Mapped[float | None] = mapped_column(Float)  # 0-100, how uniform the zone is internally
+    stable_pct: Mapped[float | None] = mapped_column(Float)  # share of the zone whose class held across seasons
 
     zone_map: Mapped[ZoneMap] = relationship(back_populates="zones")
 
@@ -43,11 +53,16 @@ class Prescription(IdMixin, TimestampMixin, TenantMixin, Base):
     field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
     zone_map_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("zone_maps.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # planting, fertilizer, crop_protection, multiple
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # planting, fertilizer, crop_protection, irrigation, multiple
     products: Mapped[list] = mapped_column(JSONB, nullable=False)
     # products: [{name, unit, standard_rate, rates: {"1": r, "2": r, ...}}]
     summary: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     application_date: Mapped[date | None] = mapped_column(Date)
+    # trial: {enabled, direction_deg, orientation: "parallel"|"perpendicular", n_strips, control_width_m}
+    trial_config: Mapped[dict | None] = mapped_column(JSONB)
+    trial_geojson: Mapped[dict | None] = mapped_column(JSONB)  # generated alternating control/treatment strip FeatureCollection
+    zone_notes: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)  # {"<zone_class>": "note"}
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
 
 
 class SamplingPlan(IdMixin, TimestampMixin, TenantMixin, Base):

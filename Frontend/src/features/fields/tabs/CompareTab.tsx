@@ -2,7 +2,7 @@ import { Columns2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Empty, Field, Select, Spinner } from "@/design-system/components";
 import { MapSwipe } from "@/gis/MapSwipe";
-import { imageUrl, type Corners, type FieldT, type Observation } from "@/lib/api";
+import { imageUrl, releaseImageUrl, type Corners, type FieldT, type Observation } from "@/lib/api";
 import { date, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 
@@ -11,11 +11,16 @@ type Side = { url: string; corners: Corners; label: string } | null;
 function useSide(o: Observation | undefined): Side {
   const [side, setSide] = useState<Side>(null);
   useEffect(() => {
-    let u: string | null = null;
+    let held = false;
     let stop = false;
     setSide(null);
-    if (o?.image_url && o.corners) imageUrl(o.image_url).then((x) => { if (stop) return URL.revokeObjectURL(x); u = x; setSide({ url: x, corners: o.corners!, label: `${o.index.toUpperCase()} · ${date(o.date)} · ${num(o.mean)}` }); });
-    return () => { stop = true; if (u) URL.revokeObjectURL(u); };
+    const path = o?.image_url;
+    if (path && o?.corners) imageUrl(path).then((x) => {
+      if (stop) { releaseImageUrl(path); return; }
+      held = true;
+      setSide({ url: x, corners: o.corners!, label: `${o.index.toUpperCase()} · ${date(o.date)} · ${num(o.mean)}` });
+    });
+    return () => { stop = true; if (held && path) releaseImageUrl(path); };
   }, [o?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return side;
 }

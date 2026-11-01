@@ -1,0 +1,142 @@
+import { Building2, CalendarDays, LogOut, Moon, Satellite, Search, Settings, Sprout, Sun, Tractor } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { Farm, FieldT, Season } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { date, ha } from "@/lib/format";
+import { Dropdown } from "./Dropdown";
+import { FieldThumb } from "./FieldExplorer";
+
+type Props = {
+  fields: FieldT[];
+  farms: Farm[];
+  seasons: Season[];
+  farmId: string;
+  setFarmId: (id: string) => void;
+  seasonId: string;
+  setSeasonId: (id: string) => void;
+  crop: string;
+  setCrop: (c: string) => void;
+  selected: FieldT | null;
+  onOpenField: (id: string) => void;
+  imagery: { label: string; date: string | null } | null;
+  onImageryClick: () => void;
+};
+
+function useOutside(ref: React.RefObject<HTMLElement>, open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open, close, ref]);
+}
+
+function FieldSearch({ fields, onOpen, selected }: { fields: FieldT[]; onOpen: (id: string) => void; selected: FieldT | null }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, open, () => setOpen(false));
+  const hits = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return fields.filter((f) => !s || f.name.toLowerCase().includes(s) || (f.crops[0]?.crop ?? "").toLowerCase().includes(s)).slice(0, 8);
+  }, [q, fields]);
+  const go = (id: string) => { onOpen(id); setOpen(false); setQ(""); };
+  return (
+    <div className="wx-top-search" ref={ref}>
+      <Search size={15} aria-hidden />
+      <input
+        value={q} placeholder={selected ? selected.name : "Find a field…"} aria-label="Find a field" role="combobox" aria-expanded={open}
+        onFocus={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          if (e.key === "Enter" && hits[hi]) go(hits[hi].id);
+          if (e.key === "Escape") setOpen(false);
+        }}
+      />
+      {open && hits.length > 0 && (
+        <ul className="wx-pop wx-top-search-list" role="listbox">
+          {hits.map((f, i) => (
+            <li key={f.id} role="option" aria-selected={i === hi}>
+              <button type="button" className={i === hi ? "is-hi" : undefined} onMouseEnter={() => setHi(i)} onClick={() => go(f.id)}>
+                <FieldThumb field={f} size={28} />
+                <span className="col" style={{ gap: 0, minWidth: 0 }}><b className="truncate">{f.name}</b><span className="subtle num">{ha(f.area_ha)}{f.crops[0] ? ` · ${f.crops[0].crop}` : ""}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function UserMenu() {
+  const { me, org, switchOrg, logout } = useAuth();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, open, () => setOpen(false));
+  const initials = (me?.user.full_name || me?.user.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join("");
+  const toggleTheme = () => {
+    const t = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
+    setTheme(t);
+  };
+  return (
+    <div className="wx-user" ref={ref}>
+      <button type="button" className="wx-avatar" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{initials}</button>
+      {open && (
+        <div className="wx-pop wx-user-menu" role="menu">
+          <div className="wx-user-id">
+            <b className="truncate">{me?.user.full_name || "Account"}</b>
+            <span className="subtle truncate">{me?.user.email}</span>
+          </div>
+          {me && me.memberships.length > 1 && (
+            <>
+              <p className="wx-pop-heading">Organization</p>
+              {me.memberships.map((m) => (
+                <button key={m.org_id} type="button" role="menuitemradio" aria-checked={m.org_id === org?.org_id} className={m.org_id === org?.org_id ? "is-on" : undefined}
+                  onClick={() => { switchOrg(m.org_id); setOpen(false); }}>
+                  <Building2 size={14} /> <span className="truncate">{m.org_name}</span> <span className="subtle">{m.role}</span>
+                </button>
+              ))}
+            </>
+          )}
+          <hr />
+          <button type="button" role="menuitem" onClick={() => { nav("/settings"); setOpen(false); }}><Settings size={14} /> Settings</button>
+          <button type="button" role="menuitem" onClick={toggleTheme}>{theme === "dark" ? <Sun size={14} /> : <Moon size={14} />} {theme === "dark" ? "Light theme" : "Dark theme"}</button>
+          <button type="button" role="menuitem" onClick={logout}><LogOut size={14} /> Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function WorkspaceTopBar(p: Props) {
+  const { me, org } = useAuth();
+  const crops = useMemo(() => [...new Set(p.fields.map((x) => x.crops[0]?.crop).filter(Boolean) as string[])].sort(), [p.fields]);
+  const orgName = me?.memberships.find((m) => m.org_id === org?.org_id)?.org_name;
+  return (
+    <header className="wx-topbar">
+      {orgName && <span className="wx-org truncate" title={orgName}><Building2 size={15} /> {orgName}</span>}
+      <Dropdown label="Farm" icon={<Tractor size={15} />} allLabel="All farms" value={p.farmId} onChange={p.setFarmId}
+        options={p.farms.map((f) => ({ value: f.id, label: f.name }))} />
+      <Dropdown label="Season" icon={<CalendarDays size={15} />} allLabel="All seasons" value={p.seasonId} onChange={p.setSeasonId}
+        options={p.seasons.map((x) => ({ value: x.id, label: x.name, hint: `${date(x.start_date)} – ${date(x.end_date)}` }))} />
+      <Dropdown label="Crop" className="wx-hide-md" icon={<Sprout size={15} />} allLabel="All crops" value={p.crop} onChange={p.setCrop}
+        options={crops.map((c) => ({ value: c, label: c }))} />
+      <FieldSearch fields={p.fields} onOpen={p.onOpenField} selected={p.selected} />
+      <span className="grow" />
+      {p.selected && p.imagery && (
+        <button type="button" className="wx-imagery-chip" onClick={p.onImageryClick} title="Satellite timeline">
+          <Satellite size={15} /> <b>{p.imagery.label}</b> <span className="num">{p.imagery.date ? date(p.imagery.date) : "no image yet"}</span>
+        </button>
+      )}
+      <UserMenu />
+    </header>
+  );
+}

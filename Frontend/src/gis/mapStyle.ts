@@ -1,13 +1,13 @@
 import type { StyleSpecification } from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
-import { ALL_BASEMAPS, basemapRasterPaint, basemapRasterSource, defaultBasemapId, isBasemapAvailable } from "./basemaps";
+import { ALL_BASEMAPS, basemapRasterPaint, basemapRasterSource, currentBasemapId, defaultBasemapId, isBasemapAvailable } from "./basemaps";
 
 export const BASEMAP_URL = (import.meta.env.VITE_BASEMAP_URL as string | undefined)
   || "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 export const BASEMAP_ATTRIBUTION = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined)
   || "Imagery © Esri, Maxar, Earthstar Geographics";
 
-export function satelliteStyle(basemapId = defaultBasemapId()): StyleSpecification {
+export function satelliteStyle(basemapId = currentBasemapId()): StyleSpecification {
   const id = basemapId || defaultBasemapId();
   const preset = ALL_BASEMAPS.find((b) => b.id === id && isBasemapAvailable(b))
     ?? ALL_BASEMAPS.find((b) => b.id === defaultBasemapId())
@@ -28,7 +28,10 @@ export function applyBasemap(map: MlMap, basemapId: string): boolean {
   if (!preset || !isBasemapAvailable(preset)) return false;
   const spec = basemapRasterSource(preset);
   if (!spec.tiles?.length) return false;
-  const before = map.getLayer("fields-fill") ? "fields-fill" : map.getLayer("overlay") ? "overlay" : undefined;
+  // keep the basemap exactly where it was in the layer stack (just above the background)
+  const order = map.getStyle().layers.map((l) => l.id);
+  const at = order.indexOf("sat");
+  const before = at >= 0 ? order[at + 1] : order.find((id) => id !== "bg");
   if (map.getLayer("sat")) map.removeLayer("sat");
   if (map.getSource("sat")) map.removeSource("sat");
   map.addSource("sat", spec);
@@ -36,18 +39,41 @@ export function applyBasemap(map: MlMap, basemapId: string): boolean {
   return true;
 }
 
-export const ZONE_COLORS = ["#E9D8A6", "#C9D77E", "#8CC46B", "#4FA65F", "#1F7A4D", "#0B4F35", "#06331F"];
+/** Productivity palette: low → high reads red → amber → green (the convention agronomists expect). */
+export const ZONE_RAMP = ["#D92D20", "#F97066", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#079455"];
+export const ZONE_COLORS = ZONE_RAMP;
+
+function zonePalette(n: number): string[] {
+  if (n <= 1) return [ZONE_RAMP[6]];
+  if (n >= ZONE_RAMP.length) return ZONE_RAMP.concat(Array(n - ZONE_RAMP.length).fill("#079455"));
+  return Array.from({ length: n }, (_, i) => ZONE_RAMP[Math.round((i * (ZONE_RAMP.length - 1)) / (n - 1))]);
+}
 
 export function zoneColorExpr(n: number): any {
-  const colors = n <= 3 ? [ZONE_COLORS[0], ZONE_COLORS[3], ZONE_COLORS[5]] : ZONE_COLORS.slice(0, n);
+  const expr: any[] = ["match", ["get", "zone"]];
+  zonePalette(Math.max(n, 2)).forEach((c, i) => expr.push(i + 1, c));
+  expr.push("#888");
+  return expr;
+}
+
+export function zoneColor(cls: number, n: number) {
+  return zonePalette(Math.max(n, 2))[cls - 1] ?? "#888";
+}
+
+/** Purple-shade palette for variable-rate RESULT maps, visually distinct from the green
+ * productivity-zone palette above so a prescription's rate map reads apart from its source zones. */
+export const RATE_COLORS = ["#F3E8FF", "#E4C9F5", "#D0A3EC", "#B87BE0", "#9A4FD1", "#7A2EB8", "#5A1A94"];
+
+export function rateColorExpr(n: number): any {
+  const colors = n <= 3 ? [RATE_COLORS[0], RATE_COLORS[3], RATE_COLORS[5]] : RATE_COLORS.slice(0, n);
   const expr: any[] = ["match", ["get", "zone"]];
   colors.forEach((c, i) => expr.push(i + 1, c));
   expr.push("#888");
   return expr;
 }
 
-export function zoneColor(cls: number, n: number) {
-  const colors = n <= 3 ? [ZONE_COLORS[0], ZONE_COLORS[3], ZONE_COLORS[5]] : ZONE_COLORS.slice(0, n);
+export function rateColor(cls: number, n: number) {
+  const colors = n <= 3 ? [RATE_COLORS[0], RATE_COLORS[3], RATE_COLORS[5]] : RATE_COLORS.slice(0, n);
   return colors[cls - 1] ?? "#888";
 }
 
@@ -63,4 +89,11 @@ export function productivityColorExpr(min: number, max: number): any {
   const ramp: any[] = ["interpolate", ["linear"], ["get", "mean_value"]];
   PRODUCTIVITY_RAMP.forEach(([t, c]) => ramp.push(min + t * span, c));
   return ["case", ["has", "mean_value"], ramp, "#888"];
+}
+
+/** Keep a secondary map (source pane, preview) on the basemap the user picked on the main map. */
+export function followBasemap(map: MlMap): () => void {
+  const h = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (map.isStyleLoaded()) applyBasemap(map, id); };
+  window.addEventListener("ags:basemap", h);
+  return () => window.removeEventListener("ags:basemap", h);
 }

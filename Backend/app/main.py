@@ -1,5 +1,6 @@
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -14,7 +15,21 @@ from app.db.session import engine
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        from app.services.jobs import recover_interrupted
+
+        n = recover_interrupted()
+        if n:
+            logging.getLogger("agrosyntra.jobs").warning("recovered %d interrupted job(s)", n)
+    except Exception:  # noqa: BLE001 - never block startup (e.g. database not migrated yet)
+        logging.getLogger("agrosyntra.jobs").exception("job recovery skipped")
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.app_name,
     version="1.0.0",
     description="AgroSyntra precision-agriculture platform API. Authenticate with `Authorization: Bearer <token>` and select a tenant with `X-Org-Id`.",

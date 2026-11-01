@@ -111,7 +111,7 @@ def main() -> int:
     logs = compose("logs", "renewals", "--no-log-prefix")
     check("renewals worker ran", "'renewed'" in logs.stdout and "database ready" in logs.stdout, logs.stdout.strip().splitlines()[-1] if logs.stdout.strip() else logs.stderr[-120:])
     p = compose("exec", "-T", "api", "alembic", "current")
-    check("alembic at head", "0001_initial (head)" in p.stdout, p.stdout.strip())
+    check("alembic at head", "0003_zone_homogeneity (head)" in p.stdout, p.stdout.strip())
 
     failed = [n for n, ok_, _ in results if not ok_]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed" + (f"; failed: {failed}" if failed else ""))

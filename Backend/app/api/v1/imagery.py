@@ -1,3 +1,4 @@
+import threading
 import uuid
 from datetime import date, timedelta
 
@@ -6,11 +7,12 @@ from fastapi.responses import Response
 from sqlalchemy import select
 
 from app.api.deps import OrgContext, get_org_context, get_owned, require
+from app.core.config import get_settings
 from app.core.errors import BadRequest
 from app.core.permissions import Perm
 from app.models import Field, IndexObservation, Job
 from app.schemas.common import AnalysisIn, JobOut, TimeseriesIn
-from app.services import billing, credits, geo, indices, jobs, sentinel, storage
+from app.services import billing, credits, geo, indices, jobs, live_tiles, sentinel, storage
 
 router = APIRouter(tags=["remote sensing"])
 
@@ -19,7 +21,16 @@ def obs_out(o: IndexObservation) -> dict:
     return {"id": str(o.id), "scene_id": o.scene_id, "date": o.acquired_on.isoformat(), "index": o.index, "mean": o.mean,
             "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90, "min": o.min, "max": o.max,
             "valid_fraction": o.valid_fraction, "cloud_cover": o.scene_cloud_cover, "corners": o.corners,
-            "image_url": f"/api/v1/observations/{o.id}/image.png" if o.image_key else None}
+            "image_url": f"/api/v1/observations/{o.id}/image.png" if o.image_key else None,
+            "contrast_url": f"/api/v1/observations/{o.id}/image.png?stretch=contrast"
+            if o.image_key and storage.exists(storage.sibling(o.image_key, "c")) else None}
+
+
+@router.get("/indices")
+def index_catalog():
+    """Layer catalogue: every index the platform computes, its bands, display range and the plan feature it needs."""
+    return [{"id": k, "bands": list(v["bands"]), "range": list(v["range"]), "ramp": indices.RAMPS[v["ramp"]], "feature": v["feature"]}
+            for k, v in indices.INDEX_DEFS.items()]
 
 
 @router.get("/fields/{field_id}/scenes")
@@ -40,7 +51,7 @@ def analyze(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(req
     billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
     cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
                                                            IndexObservation.index == body.index)).first()
-    if cached and cached.image_key and body.stretch == "absolute":
+    if cached and cached.image_key and (body.stretch == "absolute" or storage.exists(storage.sibling(cached.image_key, "c"))):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)
@@ -48,15 +59,24 @@ def analyze(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(req
         result = indices.analyze(scene, geo.from_db(f.geom), body.index, body.stretch)
         obs = jobs.save_observation(ctx.db, ctx.org.id, f.id, scene, body.index, result)
         ctx.db.commit()
-    return {**obs_out(obs), "range": result["range"], "cached": False}
+    return {**obs_out(obs), "range": result["range"], "range_contrast": result.get("range_contrast"), "cached": False}
 
 
 @router.get("/fields/{field_id}/observations")
 def observations(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi",
+                 indices_: str | None = Query(default=None, alias="indices", max_length=300),
                  start: date | None = None, end: date | None = None):
+    """One index (`index=ndvi`) or several at once (`indices=ndvi,ndre,bsi` or `indices=all`) — one round trip for the
+    whole layer list."""
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    stmt = select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id,
-                                          IndexObservation.index == index).order_by(IndexObservation.acquired_on)
+    stmt = select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id
+                                          ).order_by(IndexObservation.acquired_on)
+    if indices_ == "all":
+        pass
+    elif indices_:
+        stmt = stmt.where(IndexObservation.index.in_([x.strip() for x in indices_.split(",") if x.strip()]))
+    else:
+        stmt = stmt.where(IndexObservation.index == index)
     if start:
         stmt = stmt.where(IndexObservation.acquired_on >= start)
     if end:
@@ -65,11 +85,15 @@ def observations(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fie
 
 
 @router.get("/observations/{obs_id}/image.png")
-def observation_image(obs_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+def observation_image(obs_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)),
+                      stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$")):
     o = get_owned(ctx.db, IndexObservation, obs_id, ctx.org.id, "Observation")
     if not o.image_key:
         raise BadRequest("No image for this observation")
-    return Response(storage.get(o.image_key), media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    key = storage.sibling(o.image_key, "c") if stretch == "contrast" else o.image_key
+    if not storage.exists(key):
+        key = o.image_key
+    return Response(storage.get(key), media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/fields/{field_id}/timeseries", response_model=JobOut, status_code=202)
@@ -93,9 +117,148 @@ def timeseries(field_id: uuid.UUID, body: TimeseriesIn, bg: BackgroundTasks, ctx
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
 def get_job(job_id: uuid.UUID, ctx: OrgContext = Depends(get_org_context)):
-    return get_owned(ctx.db, Job, job_id, ctx.org.id, "Job")
+    job = get_owned(ctx.db, Job, job_id, ctx.org.id, "Job")
+    if jobs.is_stale(job):  # its process died: never leave the user polling forever
+        jobs._fail(ctx.db, job, "Interrupted by a server restart — please run it again")
+    return job
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobOut)
+def cancel_job(job_id: uuid.UUID, ctx: OrgContext = Depends(get_org_context)):
+    """Cooperative cancellation: the job stops at its next progress checkpoint and its credits are refunded."""
+    job = get_owned(ctx.db, Job, job_id, ctx.org.id, "Job")
+    if job.status in ("queued", "running"):
+        job.cancel_requested = True
+        ctx.db.commit()
+    return job
 
 
 @router.get("/jobs", response_model=list[JobOut])
 def list_jobs(ctx: OrgContext = Depends(get_org_context), limit: int = Query(default=20, le=100)):
     return ctx.db.scalars(select(Job).where(Job.org_id == ctx.org.id).order_by(Job.created_at.desc()).limit(limit)).all()
+
+
+# ------------------------------------------------------------------ live tiles (no pre-computed image)
+_scene_cache: dict[str, dict] = {}
+_scene_lock = threading.Lock()
+
+
+def _scene(scene_id: str) -> dict:
+    with _scene_lock:
+        hit = _scene_cache.get(scene_id)
+    if hit is None:
+        hit = sentinel.get_scene(scene_id)
+        with _scene_lock:
+            if len(_scene_cache) > 500:
+                _scene_cache.clear()
+            _scene_cache[scene_id] = hit
+    return hit
+
+
+@router.get("/imagery/live-config")
+def live_config(ctx: OrgContext = Depends(get_org_context)):
+    """How the map streams Sentinel-2: Sentinel Hub WMS when an Instance ID is configured (rendered by Sentinel Hub
+    from the browser), otherwise this API's own XYZ tiles read live from the AWS Cloud-Optimized GeoTIFFs."""
+    s = get_settings()
+    inst = (s.sentinel_hub_instance_id or "").strip()
+    if inst:
+        host = "https://sh.dataspace.copernicus.eu" if "dataspace.copernicus.eu" in s.sentinel_hub_base_url else "https://services.sentinel-hub.com"
+        return {"provider": "sentinel-hub-wms", "wms_url": f"{host}/ogc/wms/{inst}", "fallback": "tiles"}
+    return {"provider": "tiles", "wms_url": None, "fallback": None}
+
+
+@router.get("/fields/{field_id}/tiles/{scene_id}/{layer}/{z}/{x}/{y}.png")
+def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int,
+              ctx: OrgContext = Depends(require(Perm.fields_read)),
+              vmin: float | None = None, vmax: float | None = None):
+    """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field."""
+    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise BadRequest("Invalid tile")
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if layer in indices.INDEX_DEFS:
+        billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(layer), user=ctx.user)
+    if z < 10:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    png = live_tiles.render(_scene(scene_id), geo.from_db(f.geom), layer, z, x, y, vmin, vmax)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+# ------------------------------------------------------------------ farm overview (OneSoil "Filling" / "Value")
+def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
+    """Per field: the two latest clear observations of `index` (falls back to NDVI scenes for the map)."""
+    out: dict = {}
+    if not field_ids:
+        return out
+    rows = ctx.db.execute(
+        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.index,
+               IndexObservation.mean, IndexObservation.p10, IndexObservation.p90)
+        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(field_ids),
+               IndexObservation.index.in_({index, "ndvi"}), IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
+        .order_by(IndexObservation.acquired_on.desc()))
+    for fid, sid, d, ix, mean, p10, p90 in rows:
+        e = out.setdefault(fid, {"own": [], "ndvi": []})
+        lst = e["own"] if ix == index else e["ndvi"]
+        if len(lst) < 2:
+            lst.append({"scene_id": sid, "date": d.isoformat(), "mean": mean, "p10": p10, "p90": p90})
+    return out
+
+
+@router.get("/fields-overview")
+def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi"):
+    """Latest clear value of `index` per field + change since the previous clear image (map values, list sorting,
+    "vegetation dropped" flags)."""
+    if index not in indices.INDEX_DEFS:
+        raise BadRequest("Unknown index")
+    ids = list(ctx.db.scalars(select(Field.id).where(Field.org_id == ctx.org.id, Field.status != "archived")))
+    out = {}
+    for fid, e in _latest_clear(ctx, ids, index).items():
+        own = e["own"]
+        if not own:
+            continue
+        cur, prev = own[0], own[1] if len(own) > 1 else None
+        out[str(fid)] = {"value": round(cur["mean"], 4), "date": cur["date"], "scene_id": cur["scene_id"],
+                         "delta": round(cur["mean"] - prev["mean"], 4) if prev else None, "prev_date": prev["date"] if prev else None}
+    return out
+
+
+@router.get("/farm-tiles/{layer}/{z}/{x}/{y}.png")
+def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)),
+              mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"), farm_id: uuid.UUID | None = None):
+    """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition."""
+    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise BadRequest("Invalid tile")
+    if layer not in indices.INDEX_DEFS and layer != "truecolor":
+        raise BadRequest("Unknown layer")
+    if layer in indices.INDEX_DEFS:
+        billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(layer), user=ctx.user)
+    empty = Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+    if z < 11:
+        return empty
+    from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope, ST_Transform
+
+    x0, y0, x1, y1 = live_tiles.tile_bounds(z, x, y)
+    env = ST_Transform(ST_MakeEnvelope(x0, y0, x1, y1, 3857), 4326)
+    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived", ST_Intersects(Field.geom, env))
+    if farm_id:
+        q = q.where(Field.farm_id == farm_id)
+    fields = list(ctx.db.scalars(q))
+    latest = _latest_clear(ctx, [f.id for f in fields], layer if layer in indices.INDEX_DEFS else "ndvi")
+    parts, key = [], []
+    for f in fields:
+        e = latest.get(f.id)
+        if not e:
+            continue
+        cur = (e["own"] or e["ndvi"])[0]
+        lo = hi = None
+        if mode == "contrast" and e["own"] and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
+            pad = (cur["p90"] - cur["p10"]) * 0.2
+            lo, hi = cur["p10"] - pad, cur["p90"] + pad
+        try:
+            parts.append((_scene(cur["scene_id"]), geo.from_db(f.geom), lo, hi))
+        except Exception:  # noqa: BLE001 - a scene the catalogue no longer serves just leaves that field unfilled
+            continue
+        key.append(f"{f.id}:{cur['scene_id']}:{lo}:{hi}:{f.geom_updated_at}")
+    if not parts:
+        return empty
+    png = live_tiles.render_farm(parts, layer, z, x, y, tuple(sorted(key)))
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})

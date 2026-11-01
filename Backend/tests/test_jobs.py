@@ -5,51 +5,15 @@ field's real UTM grid. Everything else — job state machine, credits, index mat
 storage, PNG storage, follow-on sampling/prescriptions — is the production code path.
 """
 import os
-from datetime import date, timedelta
 
 import numpy as np
 import pytest
-from affine import Affine
-from rasterio.features import geometry_mask
 
 from app.core.errors import UpstreamError
-from app.services import geo, indices, sentinel
-from tests.conftest import FIELD, needs_db
+from app.services import indices, sentinel
+from tests.conftest import FIELD, _scenes_between, fake_read_bands, needs_db  # noqa: F401
 
 pytestmark = needs_db
-
-
-def _scenes_between(start: date, end: date, tile="MGRS-36UVU"):
-    out, d, i = [], start + timedelta(days=5), 0
-    while d <= end and i < 6:
-        out.append({"id": f"S2X_TEST_{d:%Y%m%d}_{i}", "date": d.isoformat(), "datetime": f"{d}T09:00:00Z", "cloud_cover": 2.0 + i,
-                    "mgrs_tile": tile, "thumbnail": None, "processing_baseline": "05.10", "boa_offset_applied": True, "assets": {}})
-        d += timedelta(days=17)
-        i += 1
-    return sorted(out, key=lambda s: s["date"], reverse=True)
-
-
-def fake_read_bands(scene, geom4326, names):
-    """West→east productivity gradient; overall vigor varies by acquisition date."""
-    gp, crs = geo.to_utm(geom4326)
-    minx, miny, maxx, maxy = gp.buffer(20).bounds
-    transform = Affine(10, 0, np.floor(minx / 10) * 10, 0, -10, np.ceil(maxy / 10) * 10)
-    w, h = int(np.ceil((maxx - transform.c) / 10)), int(np.ceil((transform.f - miny) / 10))
-    inside = geometry_mask([gp], out_shape=(h, w), transform=transform, invert=True)
-    x = np.linspace(0, 1, w, dtype=np.float32)[None, :].repeat(h, 0)
-    vigor = 0.6 + 0.15 * np.sin(int(scene["date"][5:7]))  # month-dependent, field mean always vegetated (> 0.3)
-    ndvi = np.clip(vigor * (0.6 + 0.8 * x), 0.05, 0.95)
-    red = np.full((h, w), 0.06, np.float32)
-    nir = (red * (1 + ndvi) / (1 - ndvi)).astype(np.float32)
-    bands = {"red": red, "nir": nir, "green": np.full((h, w), 0.08, np.float32), "swir16": (nir * 0.7).astype(np.float32),
-             "scl": np.full((h, w), 4, np.uint8)}
-    return indices.BandStack({k: bands[k] for k in [*names, "scl"]}, inside, inside.copy(), transform, crs, gp)
-
-
-@pytest.fixture()
-def fake_sentinel(monkeypatch):
-    monkeypatch.setattr(sentinel, "search_scenes", lambda g, s, e, max_cloud=40, limit=50: _scenes_between(s, e))
-    monkeypatch.setattr(indices, "read_bands", fake_read_bands)
 
 
 def _pro(client, account, owner):
@@ -80,7 +44,8 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     assert len(ndvi) == 6 and len(ndmi) == 6
     assert [o["date"] for o in ndvi] == sorted(o["date"] for o in ndvi)
     assert all(0.2 < o["mean"] < 0.95 and o["valid_fraction"] == 1.0 for o in ndvi)
-    assert ndvi[0]["image_url"] is None  # time series stores stats only; map PNGs come from Status analysis
+    # NDVI (the default layer) gets map + timeline thumbnail images; other indices store statistics only
+    assert ndvi[0]["image_url"] and ndvi[0]["contrast_url"] and ndmi[0]["image_url"] is None
     # re-running reuses stored observations instead of recomputing
     r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h,
                      json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"]}).json()

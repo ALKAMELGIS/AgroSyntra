@@ -1,4 +1,5 @@
 """Sentinel-2 L2A scene discovery via the Earth Search STAC API (AWS Open Data)."""
+import logging
 from datetime import date
 from typing import Any
 
@@ -7,6 +8,8 @@ from shapely.geometry import mapping
 
 from app.core.config import get_settings
 from app.core.errors import UpstreamError
+
+log = logging.getLogger(__name__)
 
 BANDS = ("blue", "green", "red", "rededge1", "rededge2", "rededge3", "nir", "nir08", "swir16", "swir22", "scl", "visual")
 
@@ -40,7 +43,10 @@ def search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: in
     if s.sentinel_hub_enabled:
         from app.services import sentinel_hub
 
-        return sentinel_hub.search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
+        try:
+            return sentinel_hub.search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
+        except sentinel_hub.AuthError as e:  # wrong credentials must not take satellite analysis down
+            log.warning("%s — falling back to Earth Search (AWS Open Data)", e)
     body = {
         "collections": [s.stac_collection],
         "intersects": mapping(geom),
@@ -73,7 +79,9 @@ def _dedupe_scenes(scenes: list[dict[str, Any]], limit: int) -> list[dict[str, A
 
 def get_scene(scene_id: str) -> dict[str, Any]:
     s = get_settings()
-    if s.sentinel_hub_enabled:
+    # Sentinel Hub catalog ids look like Earth Search ones but are served by a different API; Earth Search ids
+    # ("S2A_40RCN_20260802_0_L2A") contain the tile/date segments, SH ids are the ESA product names.
+    if s.sentinel_hub_enabled and scene_id.startswith("S2") and "_MSIL2A_" in scene_id:
         from app.services import sentinel_hub
 
         return sentinel_hub.get_scene(scene_id)

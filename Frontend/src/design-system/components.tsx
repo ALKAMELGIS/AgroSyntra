@@ -36,6 +36,22 @@ export function Select({ options, ...props }: SelectHTMLAttributes<HTMLSelectEle
   );
 }
 
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`switch ${checked ? "switch-on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="switch-knob" />
+      {label && <span className="switch-label">{label}</span>}
+    </button>
+  );
+}
+
 export function Badge({ tone, children }: { tone?: "green" | "warn" | "danger" | "navy" | "lime"; children: ReactNode }) {
   return <span className={`badge ${tone ? `badge-${tone}` : ""}`}>{children}</span>;
 }
@@ -81,7 +97,7 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
 export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      {icon}
+      {icon && <span className="empty-icon">{icon}</span>}
       <h3 style={{ color: "var(--text)" }}>{title}</h3>
       {text && <p style={{ maxWidth: 360 }}>{text}</p>}
       {action}
@@ -133,16 +149,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** AgroSyntra mark — the brand logo (hexagon · G · wheat ear · orbit · drop), traced 1:1 from the supplied artwork.
+ *  `onDark` uses the white version (dark-green rail, login hero), otherwise the brand green #1B4329. */
+export function LogoMark({ size = 28, onDark }: { size?: number; onDark?: boolean }) {
+  return <img src={onDark ? "/brand/agrosyntra-mark-white.svg" : "/brand/agrosyntra-mark.svg"} width={size} height={size} alt="" aria-hidden className="logo-mark" draggable={false} />;
+}
+
 export function Logo({ size = 28, withText = true, light }: { size?: number; withText?: boolean; light?: boolean }) {
   return (
     <span className="row" style={{ gap: 10 }}>
-      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3BCB7F" /><stop offset="1" stopColor="#087443" /></linearGradient></defs>
-        <rect width="64" height="64" rx="16" fill="#0A1628" />
-        <path d="M14 44 L30 14 L50 44 Z" fill="none" stroke="url(#lg)" strokeWidth="5" strokeLinejoin="round" />
-        <path d="M22 44 C28 34 36 34 42 44" fill="none" stroke="#BEF264" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="30" cy="27" r="3.5" fill="#BEF264" />
-      </svg>
+      <LogoMark size={size} onDark={light} />
       {withText && <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: size * 0.68, letterSpacing: "-0.03em", color: light ? "#fff" : "var(--text)" }}>Agro<span style={{ color: "var(--c-green-400)" }}>Syntra</span></span>}
     </span>
   );

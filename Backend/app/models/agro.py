@@ -16,6 +16,16 @@ class Farm(IdMixin, TimestampMixin, TenantMixin, Base):
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
 
+class FieldGroup(IdMixin, TimestampMixin, TenantMixin, Base):
+    """User-defined group of fields (cuts across farms: e.g. "Pivots", "Organic", "Contract A")."""
+
+    __tablename__ = "field_groups"
+    __table_args__ = (UniqueConstraint("org_id", "name", name="uq_field_group_org_name"),)
+
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    color: Mapped[str] = mapped_column(String(9), default="#16B364", nullable=False)
+
+
 class Season(IdMixin, TimestampMixin, TenantMixin, Base):
     __tablename__ = "seasons"
     __table_args__ = (UniqueConstraint("org_id", "name", name="uq_season_org_name"),)
@@ -33,6 +43,12 @@ class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     geom: Mapped[object] = mapped_column(Geometry("MULTIPOLYGON", srid=4326, spatial_index=True), nullable=False)
     area_ha: Mapped[float] = mapped_column(Float, nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("field_groups.id", ondelete="SET NULL"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)  # active, fallow, archived
+    irrigation: Mapped[str] = mapped_column(String(40), default="", server_default="", nullable=False)  # rainfed, pivot, drip, sprinkler, flood, ...
+    soil_type: Mapped[str] = mapped_column(String(60), default="", server_default="", nullable=False)
+    # Set whenever the boundary changes: analyses computed before this moment describe an old boundary.
+    geom_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     crops: Mapped[list["FieldSeason"]] = relationship(back_populates="field", cascade="all, delete-orphan")
 
@@ -96,3 +112,13 @@ class WeatherCache(IdMixin, TimestampMixin, Base):
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class FieldFavorite(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Per-user starred field."""
+
+    __tablename__ = "field_favorites"
+    __table_args__ = (UniqueConstraint("user_id", "field_id", name="uq_field_favorite_user_field"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)

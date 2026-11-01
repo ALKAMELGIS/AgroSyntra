@@ -40,7 +40,7 @@ export function useJob(jobId: string | null, onDone?: (j: Job) => void, pollMs =
         const j = await api<Job>(`/jobs/${jobId}`);
         if (stop) return;
         setJob(j);
-        if (j.status === "succeeded" || j.status === "failed") { cb.current?.(j); return; }
+        if (j.status === "succeeded" || j.status === "failed" || j.status === "cancelled") { cb.current?.(j); return; }
       } catch { /* transient */ }
       if (!stop) setTimeout(tick, pollMs);
     };
@@ -54,4 +54,34 @@ export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   if (e instanceof Error) return e.message;
   return "Something went wrong";
+}
+
+/** Debounced value (e.g. live server preview while the user types rates). */
+export function useDebounced<T>(value: T, ms = 400): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** localStorage-backed state for per-browser UI conveniences (panel sizes, collapsed groups, hidden fields). */
+export function useLocalState<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
+  const [v, setV] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw == null ? initial : (JSON.parse(raw) as T);
+    } catch {
+      return initial;
+    }
+  });
+  const set = useCallback((next: T | ((p: T) => T)) => {
+    setV((prev) => {
+      const val = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* storage unavailable */ }
+      return val;
+    });
+  }, [key]);
+  return [v, set];
 }

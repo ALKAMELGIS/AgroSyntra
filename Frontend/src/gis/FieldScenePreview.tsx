@@ -1,9 +1,10 @@
 import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./gis.css";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Corners, FieldT } from "@/lib/api";
-import { satelliteStyle } from "./mapStyle";
+import { followBasemap, satelliteStyle } from "./mapStyle";
 
 const FIT = { padding: { top: 52, bottom: 68, left: 58, right: 48 }, maxZoom: 16.5, duration: 0 };
 
@@ -14,6 +15,8 @@ type Props = {
   corners: Corners | null;
   ramp?: string;
   rampLabels?: [string, string];
+  /** Legend title (e.g. NDMI · Oct 10, 2026) — matches main map gis-legend. */
+  legendTitle?: string;
   showLegend?: boolean;
   overlayOpacity?: number;
   showNav?: boolean;
@@ -25,6 +28,10 @@ type Props = {
   onExpand?: () => void;
   onCloseExpand?: () => void;
   placeholder?: ReactNode;
+  /** Replaces the caption (top-left), e.g. an index picker chip. */
+  topLeft?: ReactNode;
+  /** Other fields drawn as thin outlines for context (OneSoil look). */
+  neighbours?: GeoJSON.FeatureCollection;
 };
 
 export function FieldScenePreview({
@@ -34,6 +41,7 @@ export function FieldScenePreview({
   corners,
   ramp,
   rampLabels = ["0.0", "0.9"],
+  legendTitle,
   showLegend = false,
   overlayOpacity = 0.82,
   showNav = false,
@@ -45,6 +53,8 @@ export function FieldScenePreview({
   onExpand,
   onCloseExpand,
   placeholder,
+  topLeft,
+  neighbours,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -66,7 +76,16 @@ export function FieldScenePreview({
       scrollZoom: expanded,
     });
     mapRef.current = m;
-    m.on("load", () => {
+    const unfollow = followBasemap(m);
+    // draw as soon as the style is parsed — don't wait for basemap tiles (slow / blocked tiles must not hide the field)
+    let done = false;
+    const init = () => {
+      if (done) return;
+      done = true;
+      if (neighbours?.features.length) {
+        m.addSource("neighbours", { type: "geojson", data: neighbours });
+        m.addLayer({ id: "neighbours-line", type: "line", source: "neighbours", paint: { "line-color": "#ffffff", "line-width": 1, "line-opacity": 0.45, "line-dasharray": [2, 2] } });
+      }
       m.addSource("field", {
         type: "geojson",
         data: { type: "Feature", geometry: field.geometry, properties: {} },
@@ -78,8 +97,11 @@ export function FieldScenePreview({
         paint: { "line-color": "#ffffff", "line-width": 2.5, "line-opacity": 0.95 },
       });
       setReady(true);
-    });
+    };
+    if (m.isStyleLoaded()) init();
+    else { m.once("style.load", init); m.once("load", init); }
     return () => {
+      unfollow();
       m.remove();
       mapRef.current = null;
       setReady(false);
@@ -101,7 +123,7 @@ export function FieldScenePreview({
           paint: {
             "raster-opacity": overlayOpacity,
             "raster-fade-duration": 0,
-            "raster-resampling": "nearest",
+            "raster-resampling": "linear",
           },
         },
         "field-line",
@@ -120,7 +142,7 @@ export function FieldScenePreview({
     <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
       <div ref={el} className="fd-preview-map" aria-hidden />
       {!ready && placeholder && <div className="fd-preview-placeholder fd-preview-placeholder--overlay">{placeholder}</div>}
-      <span className="fd-preview-cap">{label}</span>
+      {topLeft ? <div className="fd-preview-tl">{topLeft}</div> : <span className="fd-preview-cap">{label}</span>}
       <div className="fd-preview-tools">
         {showNav && (
           <div className="fd-preview-nav">
@@ -138,11 +160,9 @@ export function FieldScenePreview({
           </button>
         )}
       </div>
-      {showLegend && ramp && (
-        <div className="fd-preview-legend" aria-hidden>
-          <span className="fd-preview-legend-tick">{rampLabels[1]}</span>
-          <span className="fd-preview-legend-bar" style={{ background: ramp }} />
-          <span className="fd-preview-legend-tick">{rampLabels[0]}</span>
+      {showLegend && ramp && overlayUrl && (
+        <div className="fd-preview-legend" title={legendTitle ?? label}>
+          <span className="num">{rampLabels[0]}</span><i style={{ background: ramp }} /><span className="num">{rampLabels[1]}</span>
         </div>
       )}
     </div>

@@ -44,7 +44,9 @@ export default function TeamPage() {
         {can("members:manage") && <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setInviting(true)}>Invite</Button>}
       </div>
       {members.loading ? <Spinner /> : (
-        <div className="table-wrap"><table className="table">
+        <div className="card">
+          <div className="card-head"><h3>Members</h3><span className="subtle">{members.data?.length ?? 0} total</span></div>
+          <div className="table-wrap" style={{ marginTop: 16 }}><table className="table">
           <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th></th></tr></thead>
           <tbody>{members.data?.map((m) => (
             <tr key={m.user_id}>
@@ -56,18 +58,23 @@ export default function TeamPage() {
               <td>{(can("members:manage") || m.user_id === me?.user.id) && <Button size="sm" variant="ghost" onClick={() => remove(m)}>{m.user_id === me?.user.id ? "Leave" : "Remove"}</Button>}</td>
             </tr>))}</tbody>
         </table></div>
+        </div>
       )}
       {!!invites.data?.length && (
-        <div className="card col gap-3"><h3>Pending invitations</h3>
-          {invites.data.map((i) => <div key={i.id} className="row between"><span>{i.email} · {titleCase(i.role)}</span><span className="row"><span className="subtle">expires {date(i.expires_at)}</span><Button size="sm" variant="ghost" onClick={async () => { await api(`/orgs/current/invitations/${i.id}`, { method: "DELETE" }); invites.reload(); }}>Revoke</Button></span></div>)}
+        <div className="card col gap-3">
+          <div className="card-head"><h3>Pending invitations</h3></div>
+          {invites.data.map((i) => <div key={i.id} className="row between"><span>{i.email} · {titleCase(i.role)}</span><span className="row"><span className="subtle">expires {date(i.expires_at)}</span><Button size="sm" variant="ghost" onClick={async () => { try { await api(`/orgs/current/invitations/${i.id}`, { method: "DELETE" }); invites.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Revoke</Button></span></div>)}
         </div>
       )}
       <div className="card col gap-3">
-        <h3>Join another organization</h3>
+        <div className="card-head"><h3>Join another organization</h3></div>
         <p className="subtle">Paste the invitation code you received. It must have been issued to {me?.user.email}.</p>
         <div className="row"><Input value={accept} onChange={(e) => setAccept(e.target.value)} placeholder="Invitation code" /><Button disabled={!accept} onClick={join}>Join</Button></div>
       </div>
-      <div className="card col gap-2"><h3>Roles</h3>{ROLES.map((r) => <div key={r} className="row"><Badge tone="navy">{titleCase(r)}</Badge><span className="subtle">{ROLE_DESC[r]}</span></div>)}</div>
+      <div className="card col gap-2">
+        <div className="card-head"><h3>Roles</h3></div>
+        {ROLES.map((r) => <div key={r} className="row"><Badge tone="navy">{titleCase(r)}</Badge><span className="subtle">{ROLE_DESC[r]}</span></div>)}
+      </div>
 
       {inviting && <InviteModal onClose={() => setInviting(false)} onCreated={(i) => { setInviting(false); setCreated(i); invites.reload(); }} />}
       {created && (

@@ -155,3 +155,21 @@ export function basemapRasterPaint(preset: BasemapPreset): RasterLayerSpecificat
   if (preset.mapboxStyle) return { "raster-opacity": 1 };
   return { "raster-saturation": -0.15, "raster-brightness-max": 0.9 };
 }
+
+const PICK_KEY = "ags.basemap.pick";
+
+/** Basemap in use: the one the user explicitly picked (if still available), else the default (Mapbox Satellite with a token). */
+export function currentBasemapId(): string {
+  try {
+    const id = localStorage.getItem(PICK_KEY);
+    const preset = id ? ALL_BASEMAPS.find((b) => b.id === id) : undefined;
+    if (preset && isBasemapAvailable(preset)) return preset.id;
+  } catch { /* storage blocked */ }
+  return defaultBasemapId();
+}
+
+/** Remember an explicit pick and tell every map on the page (main map, source pane, previews) to switch. */
+export function pickBasemapId(id: string) {
+  try { localStorage.setItem(PICK_KEY, id); localStorage.removeItem("ags.basemap"); } catch { /* storage blocked */ }
+  window.dispatchEvent(new CustomEvent("ags:basemap", { detail: id }));
+}

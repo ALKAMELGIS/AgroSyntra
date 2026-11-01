@@ -2,12 +2,13 @@
 import logging
 import traceback
 import uuid
-from datetime import UTC, date, datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
 from app.db.session import SessionLocal
-from app.models import Field, IndexObservation, Job, Zone, ZoneMap
+from app.models import Field, FieldSeason, IndexObservation, Job, Zone, ZoneMap
 from app.services import credits, geo, indices, sentinel, storage, zoning
 
 log = logging.getLogger("agrosyntra.jobs")
@@ -25,7 +26,10 @@ def save_observation(db, org_id, field_id, scene: dict, index: str, result: dict
     if store_image and png:
         if obs.image_key:
             storage.delete(obs.image_key)
+            storage.delete(storage.sibling(obs.image_key, "c"))
         obs.image_key = storage.put(f"orgs/{org_id}/imagery/{field_id}", png, "png")
+        if result.get("png_contrast"):
+            storage.put_at(storage.sibling(obs.image_key, "c"), result["png_contrast"])
         if result.get("corners") is not None:
             obs.corners = result["corners"]
     obs.mean, obs.median, obs.std = st["mean"], st["median"], st["std"]
@@ -35,101 +39,205 @@ def save_observation(db, org_id, field_id, scene: dict, index: str, result: dict
     return obs
 
 
+def _progress(db, job: Job):
+    """Progress callback that also honours cooperative cancellation (checked between scene reads)."""
+
+    def on_progress(frac: float) -> None:
+        db.refresh(job, ["cancel_requested"])
+        if job.cancel_requested:
+            raise zoning.JobCancelled()
+        job.progress = round(frac, 3)
+        db.commit()
+
+    return on_progress
+
+
+def crop_windows(db, field_id) -> list[tuple[date, date]]:
+    """Sowing→harvest windows recorded for this field (harvest defaults to sowing + 150 days)."""
+    out = []
+    for fs in db.scalars(select(FieldSeason).where(FieldSeason.field_id == field_id, FieldSeason.sowing_date.is_not(None))):
+        end = fs.harvest_date or (fs.sowing_date + timedelta(days=150))
+        if end > fs.sowing_date:
+            out.append((fs.sowing_date, end))
+    return out
+
+
+def zone_config(params: dict, windows: list[tuple[date, date]]) -> zoning.ZoneConfig:
+    months = params.get("months")
+    return zoning.ZoneConfig(
+        n_zones=params["n_zones"], method=params["method"], index=params.get("index", "ndvi"), years=params["years"],
+        per_year=params["per_year"], max_cloud=params["max_cloud"], min_obs_fraction=params.get("min_obs_fraction", 0.5),
+        weighting=params.get("weighting", "season"), months=tuple(months) if months else None,
+        custom_breaks=params.get("custom_breaks"), scene_ids=params.get("scene_ids") or None,
+        crop_windows=windows if params.get("use_crop_seasons", True) else [],
+    )
+
+
+def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method: str, n_zones: int, params: dict,
+                  class_names: list[str] | None = None) -> ZoneMap:
+    zm = ZoneMap(org_id=job.org_id, field_id=field.id, name=params["name"], source=source, method=method,
+                 n_zones=n_zones, scenes=out["scenes"], corners=out["corners"], params=params, stats=out.get("stats", {}),
+                 algorithm_version=zoning.ALGORITHM_VERSION, class_names=class_names,
+                 image_key=storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png"))
+    db.add(zm)
+    db.flush()
+    for z in out["zones"]:
+        db.add(Zone(org_id=job.org_id, zone_map_id=zm.id, zone_class=z["zone_class"], geom=geo.to_db(z["geom"]),
+                    area_ha=z["area_ha"], mean_value=z["mean_value"], homogeneity_pct=z.get("homogeneity_pct"),
+                    stable_pct=z.get("stable_pct")))
+    db.commit()
+    return zm
+
+
+THUMB_INDICES = {"ndvi"}
+
+
 def _timeseries(db, job: Job) -> dict:
+    """Index statistics for every clear scene in a date range. Scenes are read concurrently (each read is several
+    ranged HTTP requests); every requested index of a scene comes from that one read. Already stored (scene, index)
+    pairs are skipped, so re-running only fills gaps."""
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
     scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
     scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"]:]
-    done, skipped = 0, 0
-    for i, sc in enumerate(scenes):
-        existing = {o.index for o in db.scalars(select(IndexObservation).where(IndexObservation.field_id == field.id, IndexObservation.scene_id == sc["id"]))}
-        todo = [ix for ix in p["indices"] if ix not in existing]
-        if todo:
-            try:
-                stack = indices.read_bands_cached(sc, g, sorted({b for ix in todo for b in indices.INDEX_BANDS[ix]}))
-            except Exception as e:  # noqa: BLE001 - one bad scene must not fail the series
-                log.warning("scene %s skipped: %s", sc["id"], e)
+    with_images = set(p["indices"]) if p.get("images") else THUMB_INDICES
+    existing: dict[str, set[str]] = {}
+    rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction)
+                      .where(IndexObservation.field_id == field.id))
+    for sid, ix, key, vf in rows:
+        if ix in with_images and not key and vf and vf >= 0.05:
+            continue  # stats only so far: redo it with its image
+        existing.setdefault(sid, set()).add(ix)
+    work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
+    todo = [(sc, ixs) for sc, ixs in work if ixs]
+    _progress(db, job)(0.02)
+
+    def compute(item):
+        sc, ixs = item
+        try:
+            stack = indices.read_bands_cached(sc, g, sorted({b for ix in ixs for b in indices.INDEX_BANDS[ix]}))
+        except Exception as e:  # noqa: BLE001 - one bad scene must not fail the series
+            log.warning("scene %s skipped: %s", sc["id"], e)
+            return sc, None
+        out = {}
+        for ix in ixs:
+            values = indices.compute(ix, stack.bands)
+            r: dict = {"stats": indices.statistics(values, stack.valid, stack.inside)}
+            if ix in with_images and stack.valid.any():
+                # the default layer gets map/thumbnail images straight away (the timeline cards show the real raster)
+                ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
+                cmin, cmax = indices.render_range(ix, values, stack.valid, "relative")
+                r |= {"png": indices.render_smooth(values, stack, ramp, *indices.ABS_RANGE[ix]),
+                      "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax),
+                      "corners": indices.corners(stack.transform, values.shape, stack.crs)}
+            out[ix] = r
+        return sc, out
+
+    done, skipped = len(work) - len(todo), 0
+    on_progress = _progress(db, job)
+    with ThreadPoolExecutor(max_workers=min(6, max(1, len(todo)))) as pool:
+        for i, (sc, stats) in enumerate(pool.map(compute, todo)):
+            if stats is None:
                 skipped += 1
-                continue
-            for ix in todo:
-                values = indices.compute(ix, stack.bands)
-                save_observation(db, job.org_id, field.id, sc, ix, {
-                    "stats": indices.statistics(values, stack.valid, stack.inside),
-                }, store_image=False)
-        done += 1
-        job.progress = round((i + 1) / max(len(scenes), 1), 3)
-        db.commit()
-    return {"scenes": len(scenes), "processed": done, "skipped": skipped}
+            else:
+                for ix, r in stats.items():
+                    save_observation(db, job.org_id, field.id, sc, ix, r, store_image="png" in r)
+                done += 1
+            db.commit()
+            on_progress((i + 1) / max(len(todo), 1))
+    return {"scenes": len(scenes), "processed": done, "skipped": skipped, "indices": p["indices"]}
 
 
 def _zones(db, job: Job) -> dict:
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
-
-    def on_progress(frac: float) -> None:
-        job.progress = round(frac, 3)
-        db.commit()
-
-    out = zoning.build(g, p["n_zones"], p["method"], years=p["years"], per_year=p["per_year"], max_cloud=p["max_cloud"],
-                       on_progress=on_progress)
-    zm = ZoneMap(org_id=job.org_id, field_id=field.id, name=p["name"], source="productivity", method=p["method"],
-                 n_zones=p["n_zones"], scenes=out["scenes"], corners=out["corners"],
-                 image_key=storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png"))
-    db.add(zm)
-    db.flush()
-    for z in out["zones"]:
-        db.add(Zone(org_id=job.org_id, zone_map_id=zm.id, zone_class=z["zone_class"], geom=geo.to_db(z["geom"]),
-                    area_ha=z["area_ha"], mean_value=z["mean_value"]))
-    db.commit()
+    cfg = zone_config(p, crop_windows(db, field.id))
+    out = zoning.build(g, cfg=cfg, on_progress=_progress(db, job))
+    zm = save_zone_map(db, job, field, out, source="productivity", method=p["method"], n_zones=p["n_zones"], params=p,
+                       class_names=p.get("class_names"))
     return {"zone_map_id": str(zm.id), "zones": len(out["zones"]), "scenes": len(out["scenes"])}
+
+
+def _vegetation_zones(db, job: Job) -> dict:
+    p = job.params
+    field = db.get(Field, uuid.UUID(p["field_id"]))
+    scene = sentinel.get_scene(p["scene_id"])
+    out = zoning.build_single(geo.from_db(field.geom), scene, p["index"], p["n_zones"], p["method"], p.get("custom_breaks"))
+    zm = save_zone_map(db, job, field, out, source="vegetation", method=p["method"], n_zones=p["n_zones"], params=p,
+                       class_names=p.get("class_names"))
+    return {"zone_map_id": str(zm.id), "zones": len(out["zones"]), "scenes": 1}
 
 
 def _sampling_zones(db, job: Job) -> dict:
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
-
-    def on_progress(frac: float) -> None:
-        job.progress = round(frac, 3)
-        db.commit()
-
     out = zoning.adaptive_zones(g, field.area_ha, p["zone_size_ha"], complexity=p["complexity"],
-                                on_progress=on_progress)
-    zm = ZoneMap(org_id=job.org_id, field_id=field.id, name=p["name"], source="sampling", method="adaptive",
-                 n_zones=out["stats"]["count"], scenes=out["scenes"], corners=out["corners"],
-                 image_key=storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png"))
-    db.add(zm)
-    db.flush()
-    for z in out["zones"]:
-        db.add(Zone(org_id=job.org_id, zone_map_id=zm.id, zone_class=z["zone_class"], geom=geo.to_db(z["geom"]),
-                    area_ha=z["area_ha"], mean_value=z["mean_value"], homogeneity_pct=z["homogeneity_pct"]))
-    db.commit()
+                                on_progress=_progress(db, job), crop_windows=crop_windows(db, field.id))
+    zm = save_zone_map(db, job, field, out, source="sampling", method="adaptive", n_zones=out["stats"]["count"], params=p)
     return {"zone_map_id": str(zm.id), "scenes": len(out["scenes"]), **out["stats"]}
 
 
-RUNNERS = {"timeseries": _timeseries, "zones": _zones, "sampling_zones": _sampling_zones}
+RUNNERS = {"timeseries": _timeseries, "zones": _zones, "vegetation_zones": _vegetation_zones, "sampling_zones": _sampling_zones}
 
 
 def run(job_id: uuid.UUID) -> None:
     db = SessionLocal()
     try:
         job = db.get(Job, job_id)
+        if job.cancel_requested:
+            _fail(db, job, "Cancelled", cancelled=True)
+            return
         job.status = "running"
         db.commit()
         try:
             result = RUNNERS[job.kind](db, job)
             job.status, job.result, job.progress = "succeeded", result, 1.0
+        except zoning.JobCancelled:
+            db.rollback()
+            _fail(db, db.get(Job, job_id), "Cancelled by user", cancelled=True)
+            return
         except Exception as e:  # noqa: BLE001
             db.rollback()
             job = db.get(Job, job_id)
-            job.status = "failed"
-            job.error = getattr(e, "detail", {}).get("message") if isinstance(getattr(e, "detail", None), dict) else str(e)
             log.error("job %s failed: %s", job_id, traceback.format_exc())
-            if job.credit_txn_id:
-                credits.refund_charge(db, job.credit_txn_id, note=f"Automatic refund: {job.kind} job failed")
+            msg = getattr(e, "detail", {}).get("message") if isinstance(getattr(e, "detail", None), dict) else str(e)
+            _fail(db, job, msg)
+            return
         job.finished_at = datetime.now(UTC)
         db.commit()
+    finally:
+        db.close()
+
+
+def _fail(db, job: Job, message: str, *, cancelled: bool = False) -> None:
+    job.status = "cancelled" if cancelled else "failed"
+    job.error = message
+    job.finished_at = datetime.now(UTC)
+    if job.credit_txn_id:
+        credits.refund_charge(db, job.credit_txn_id, note=f"Automatic refund: {job.kind} job {job.status}")
+    db.commit()
+
+
+STALE_AFTER = timedelta(minutes=15)  # running jobs commit progress at least every scene read
+
+
+def is_stale(job: Job, now: datetime | None = None) -> bool:
+    return job.status in ("queued", "running") and job.updated_at < (now or datetime.now(UTC)) - STALE_AFTER
+
+
+def recover_interrupted() -> int:
+    """Jobs run in-process: one whose process died (restart, crash, deploy) stops updating and can never finish.
+    Fail those (no progress for STALE_AFTER) and refund their credits — safe with several API workers because a
+    live job keeps touching its row."""
+    db = SessionLocal()
+    try:
+        cutoff = datetime.now(UTC) - STALE_AFTER
+        stuck = db.scalars(select(Job).where(Job.status.in_(("queued", "running")), Job.updated_at < cutoff)).all()
+        for job in stuck:
+            _fail(db, job, "Interrupted by a server restart — please run it again")
+        return len(stuck)
     finally:
         db.close()

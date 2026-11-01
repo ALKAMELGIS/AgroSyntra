@@ -1,0 +1,415 @@
+"""Field workspace + productivity zones v2 + VRA, end-to-end through the API (satellite I/O faked as in test_jobs)."""
+import io
+import json
+import zipfile
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.models import Job
+from app.services import sentinel
+from tests.conftest import FIELD, needs_db
+from tests.test_jobs import _pro
+
+pytestmark = needs_db
+BASE = "/api/v1"
+
+
+@pytest.fixture()
+def pro(client, make_account, owner):
+    a = make_account()
+    _pro(client, a, owner)
+    return a
+
+
+def _zones(client, a, fid, **body):
+    r = client.post(f"{BASE}/fields/{fid}/zone-maps", headers=a.h, json={"n_zones": 3, "years": 3, **body})
+    assert r.status_code == 202, r.text
+    job = client.get(f"{BASE}/jobs/{r.json()['id']}", headers=a.h).json()
+    assert job["status"] == "succeeded", job
+    return client.get(f"{BASE}/zone-maps/{job['result']['zone_map_id']}", headers=a.h).json()
+
+
+def test_zone_map_v2_params_stats_coverage_and_methods(client, pro, fake_sentinel):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "Z", "geometry": FIELD}).json()
+    zm = _zones(client, pro, field["id"], method="jenks", index="ndre", weighting="season", min_obs_fraction=0.6,
+                class_names=["Poor", "Fair", "Good"])
+    assert zm["params"]["method"] == "jenks" and zm["params"]["index"] == "ndre" and zm["algorithm_version"] == "2.0"
+    st = zm["stats"]
+    assert st["seasons_used"] >= 3 and st["scenes_used"] == len(zm["scenes"]) and 0 <= st["stable_pct"] <= 100
+    assert {c["status"] for c in st["candidates"]} >= {"used"}
+    assert sum(z["area_ha"] for z in zm["zones"]) == pytest.approx(field["area_ha"], rel=1e-3)  # gap/overlap-free
+    assert sum(z["pct"] for z in zm["zones"]) == pytest.approx(100, abs=0.2)
+    assert [z["name"] for z in zm["zones"]] == ["Poor", "Fair", "Good"] and zm["zones"][0]["rel_pct"] < 0 < zm["zones"][-1]["rel_pct"]
+    assert all("zone_id" in f["properties"] for f in zm["geojson"]["features"])
+    # re-run on hand-picked scenes (image gallery "Edit")
+    keep = [s["id"] for s in zm["scenes"][:3]]
+    zm2 = _zones(client, pro, field["id"], scene_ids=keep)
+    assert sorted(s["id"] for s in zm2["scenes"]) == sorted(keep)
+    custom = _zones(client, pro, field["id"], method="custom", custom_breaks=[0.95, 1.05])
+    assert custom["stats"]["breaks"] == [0.95, 1.05]
+    bad = client.post(f"{BASE}/fields/{field['id']}/zone-maps", headers=pro.h, json={"n_zones": 3, "method": "custom", "custom_breaks": [1]})
+    assert bad.status_code == 422
+
+
+def test_zone_candidates_and_vegetation_zones(client, pro, fake_sentinel, monkeypatch):
+    fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "V", "geometry": FIELD}).json()["id"]
+    c = client.get(f"{BASE}/fields/{fid}/zone-candidates?years=2", headers=pro.h).json()
+    assert len(c["windows"]) == 2 and c["scenes"] and {s["season"] for s in c["scenes"]} == {0, 1}
+    sc = c["scenes"][0]
+    monkeypatch.setattr(sentinel, "get_scene", lambda sid: {**sc, "id": sid, "processing_baseline": "05.10", "boa_offset_applied": True, "assets": {}})
+    r = client.post(f"{BASE}/fields/{fid}/vegetation-zones", headers=pro.h, json={"scene_id": sc["id"], "index": "ndvi", "n_zones": 4})
+    job = client.get(f"{BASE}/jobs/{r.json()['id']}", headers=pro.h).json()
+    assert job["status"] == "succeeded", job
+    zm = client.get(f"{BASE}/zone-maps/{job['result']['zone_map_id']}", headers=pro.h).json()
+    assert zm["source"] == "vegetation" and zm["n_zones"] == 4 and len(zm["scenes"]) == 1
+
+
+def test_zone_edit_versions_compare_export_and_delete_guard(client, pro, fake_sentinel):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "E", "geometry": FIELD}).json()
+    zm = _zones(client, pro, field["id"])
+    ids = [z["id"] for z in zm["zones"]]
+    merged = client.post(f"{BASE}/zone-maps/{zm['id']}/edit", headers=pro.h, json={"op": "merge", "zone_ids": ids[:2]})
+    assert merged.status_code == 201, merged.text
+    m = merged.json()
+    assert m["version"] == 2 and m["parent_id"] == zm["id"] and len(m["zones"]) == 2
+    assert sum(z["area_ha"] for z in m["zones"]) == pytest.approx(field["area_ha"], rel=1e-3)
+    rec = client.post(f"{BASE}/zone-maps/{m['id']}/edit", headers=pro.h, json={"op": "reclassify", "zone_ids": [m["zones"][0]["id"]], "zone_class": 1}).json()
+    assert rec["version"] == 3
+    (x0, y0), (x1, y1) = FIELD["coordinates"][0][0], FIELD["coordinates"][0][2]
+    line = {"type": "LineString", "coordinates": [[x0 - 0.001, (y0 + y1) / 2], [x1 + 0.001, (y0 + y1) / 2]]}
+    sp = client.post(f"{BASE}/zone-maps/{zm['id']}/edit", headers=pro.h, json={"op": "split", "zone_ids": [ids[2]], "line": line}).json()
+    assert len(sp["zones"]) == 4
+    ren = client.post(f"{BASE}/zone-maps/{zm['id']}/edit", headers=pro.h, json={"op": "rename", "class_names": ["A", "B", "C"]}).json()
+    assert ren["class_names"] == ["A", "B", "C"] and ren["version"] == 1
+    cmp = client.get(f"{BASE}/zone-maps/{zm['id']}/compare/{m['id']}", headers=pro.h).json()
+    assert cmp["overlap_ha"] == pytest.approx(field["area_ha"], rel=1e-3) and 0 < cmp["agreement_pct"] < 100
+    for fmt in ("geojson", "csv", "shp"):
+        assert client.get(f"{BASE}/zone-maps/{zm['id']}/export?format={fmt}", headers=pro.h).status_code == 200
+    rx = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={
+        "zone_map_id": m["id"], "name": "N", "kind": "fertilizer",
+        "products": [{"name": "Urea", "unit": "kg/ha", "standard_rate": 100, "rates": {"1": 80, "2": 100, "3": 120}}]})
+    assert rx.status_code == 201
+    assert client.delete(f"{BASE}/zone-maps/{m['id']}", headers=pro.h).status_code == 409
+    # versions share the PNG: deleting the edit must not break the original's image
+    assert client.delete(f"{BASE}/zone-maps/{m['id']}?force=true", headers=pro.h).status_code == 204
+    assert client.get(zm["image_url"], headers=pro.h).status_code == 200
+
+
+def test_prescription_v2_validation_preview_trial_and_exports(client, pro, fake_sentinel):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "R", "geometry": FIELD}).json()
+    zm = _zones(client, pro, field["id"])
+    prod = {"name": "Seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 60000, "2": 70000, "3": 80000},
+            "min_rate": 50000, "max_rate": 90000, "price_per_unit": 0.002, "currency": "USD"}
+    body = {"zone_map_id": zm["id"], "name": "Seeding 2027", "kind": "planting", "products": [prod],
+            "zone_notes": {"1": "sandy knoll"}, "trial": {"enabled": True, "direction_deg": 90, "n_strips": 4, "control_width_m": 50}}
+    neg = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={**body, "products": [{**prod, "rates": {"1": -1}}]})
+    assert neg.status_code == 422
+    out = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={**body, "products": [{**prod, "rates": {"1": 95000}}]})
+    assert out.status_code == 422  # above max_rate
+    pv = client.post(f"{BASE}/prescriptions/preview", headers=pro.h, json=body).json()
+    assert pv["summary"]["valid"] and pv["summary"]["trial"] and pv["trial_geojson"]["features"]
+    r = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json=body)
+    assert r.status_code == 201, r.text
+    rx = r.json()
+    s = rx["summary"]
+    assert s["coverage_pct"] == pytest.approx(100, abs=0.2) and s["total_cost"] > 0 and rx["zone_notes"] == {"1": "sandy knoll"}
+    roles = {z["role"] for z in s["products"][0]["per_zone"]}
+    assert roles == {"zone", "control"}
+    detail = client.get(f"{BASE}/prescriptions/{rx['id']}", headers=pro.h).json()
+    assert {f["properties"]["role"] for f in detail["geojson"]["features"]} == {"control", "treatment"}
+    ctrl = [f for f in detail["geojson"]["features"] if f["properties"]["role"] == "control"]
+    assert all(f["properties"]["Seed"] == 70000 for f in ctrl)
+    shp = client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=shp", headers=pro.h)
+    assert shp.status_code == 200 and "Seeding_2027.shp" in zipfile.ZipFile(io.BytesIO(shp.content)).namelist()
+    assert client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=csv", headers=pro.h).content.decode("utf-8-sig").startswith("zone,role")
+    tif = client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=tif&resolution_m=10", headers=pro.h)
+    assert tif.status_code == 200 and tif.content[:2] in (b"II", b"MM")
+    gj = json.loads(client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=geojson", headers=pro.h).content)
+    assert len(gj["features"]) == len(detail["geojson"]["features"])
+    upd = client.put(f"{BASE}/prescriptions/{rx['id']}", headers=pro.h, json={**body, "kind": "irrigation",
+                     "products": [{"name": "Water", "unit": "mm", "standard_rate": 25, "rates": {"1": 30, "2": 25, "3": 20}}]})
+    assert upd.status_code == 200 and upd.json()["summary"]["products"][0]["quantity_unit"] == "m3"
+
+
+def test_field_management_split_merge_favorite_groups_status(client, pro):
+    f = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "Big", "geometry": FIELD, "irrigation": "pivot"}).json()
+    assert f["status"] == "active" and f["irrigation"] == "pivot" and f["is_favorite"] is False
+    g = client.post(f"{BASE}/field-groups", headers=pro.h, json={"name": "Pivots", "color": "#2E90FA"}).json()
+    farm = client.post(f"{BASE}/farms", headers=pro.h, json={"name": "North farm"}).json()
+    u = client.patch(f"{BASE}/fields/{f['id']}", headers=pro.h, json={"group_id": g["id"], "farm_id": farm["id"], "soil_type": "Sandy loam"}).json()
+    assert u["group_id"] == g["id"] and u["farm_id"] == farm["id"] and u["soil_type"] == "Sandy loam"
+    assert client.put(f"{BASE}/fields/{f['id']}/favorite", headers=pro.h).status_code == 204
+    assert client.get(f"{BASE}/fields/{f['id']}", headers=pro.h).json()["is_favorite"] is True
+    (x0, y0), (x1, y1) = FIELD["coordinates"][0][0], FIELD["coordinates"][0][2]
+    line = {"type": "LineString", "coordinates": [[(x0 + x1) / 2, y0 - 0.001], [(x0 + x1) / 2, y1 + 0.001]]}
+    parts = client.post(f"{BASE}/fields/{f['id']}/split", headers=pro.h, json={"line": line, "names": ["West", "East"]})
+    assert parts.status_code == 201, parts.text
+    p = parts.json()
+    assert [x["name"] for x in p] == ["West", "East"] and p[1]["group_id"] == g["id"] and p[1]["farm_id"] == farm["id"]
+    assert sum(x["area_ha"] for x in p) == pytest.approx(f["area_ha"], rel=1e-3)
+    m = client.post(f"{BASE}/fields/merge", headers=pro.h, json={"field_ids": [p[0]["id"], p[1]["id"]], "name": "Big again"}).json()
+    assert m["name"] == "Big again" and m["area_ha"] == pytest.approx(f["area_ha"], rel=1e-3)
+    assert len(client.get(f"{BASE}/fields", headers=pro.h).json()) == 1
+    assert client.patch(f"{BASE}/fields/{m['id']}", headers=pro.h, json={"status": "archived"}).json()["status"] == "archived"
+    assert client.get(f"{BASE}/fields?status=active", headers=pro.h).json() == []
+    assert client.get(f"{BASE}/fields/{m['id']}/export?format=shp", headers=pro.h).status_code == 200
+    assert client.get(f"{BASE}/fields/{m['id']}/export", headers=pro.h).json()["features"][0]["properties"]["name"] == "Big again"
+    assert client.delete(f"{BASE}/field-groups/{g['id']}", headers=pro.h).status_code == 204
+    assert client.get(f"{BASE}/fields/{m['id']}", headers=pro.h).json()["group_id"] is None
+
+
+def test_boundary_edit_invalidates_observations_and_marks_zones_stale(client, pro, fake_sentinel):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "S", "geometry": FIELD}).json()
+    fid = field["id"]
+    client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-08-31"})
+    assert client.get(f"{BASE}/fields/{fid}/observations", headers=pro.h).json()
+    zm = _zones(client, pro, fid)
+    assert zm["stale"] is False
+    smaller = {"type": "Polygon", "coordinates": [[[32.000, 48.500], [32.005, 48.500], [32.005, 48.502], [32.000, 48.502], [32.000, 48.500]]]}
+    assert client.patch(f"{BASE}/fields/{fid}", headers=pro.h, json={"geometry": smaller}).status_code == 200
+    assert client.get(f"{BASE}/fields/{fid}/observations", headers=pro.h).json() == []
+    assert client.get(f"{BASE}/zone-maps/{zm['id']}", headers=pro.h).json()["stale"] is True
+    # a prescription on the old zones must not be exportable for the smaller field
+    rx = client.post(f"{BASE}/fields/{fid}/prescriptions", headers=pro.h, json={"zone_map_id": zm["id"], "name": "Old", "kind": "fertilizer",
+                     "products": [{"name": "N", "unit": "kg/ha", "standard_rate": 100, "rates": {}}]}).json()
+    assert rx["summary"]["valid"] is False and "boundary changed" in rx["summary"]["errors"][0]
+    bad = client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=shp", headers=pro.h)
+    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "invalid_prescription"
+
+
+def test_season_delete_guard(client, pro):
+    fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "C", "geometry": FIELD}).json()["id"]
+    sid = client.post(f"{BASE}/seasons", headers=pro.h, json={"name": "2027", "start_date": "2026-09-01", "end_date": "2027-08-31"}).json()["id"]
+    client.put(f"{BASE}/fields/{fid}/crops", headers=pro.h, json={"season_id": sid, "crop": "Wheat", "sowing_date": "2026-11-15"})
+    assert client.delete(f"{BASE}/seasons/{sid}", headers=pro.h).status_code == 409
+    assert client.delete(f"{BASE}/seasons/{sid}?force=true", headers=pro.h).status_code == 204
+
+
+def test_job_cancel_and_stale_recovery_refund(client, pro, db):
+    import uuid
+
+    from app.services import credits, jobs
+
+    org_id = uuid.UUID(str(pro.org_id))
+    before = client.get(f"{BASE}/billing", headers=pro.h).json()["wallet"]["balance"]
+    txn = credits.charge(db, org_id, "timeseries", reference="test")
+    job = Job(org_id=org_id, kind="timeseries", status="running", params={}, credit_txn_id=txn.id)
+    db.add(job)
+    db.commit()
+    assert client.post(f"{BASE}/jobs/{job.id}/cancel", headers=pro.h).json()["cancel_requested"] is True
+    job.updated_at = datetime.now(UTC) - timedelta(hours=1)
+    db.commit()
+    got = client.get(f"{BASE}/jobs/{job.id}", headers=pro.h).json()
+    assert got["status"] == "failed" and "restart" in got["error"]
+    assert client.get(f"{BASE}/billing", headers=pro.h).json()["wallet"]["balance"] == before
+    assert jobs.recover_interrupted() == 0
+
+
+def test_cancelled_job_stops_and_refunds(client, pro, fake_sentinel, monkeypatch):
+    fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "K", "geometry": FIELD}).json()["id"]
+    from app.services import jobs as jobs_mod
+
+    real = jobs_mod._progress
+
+    def cancelling(db, job):
+        cb = real(db, job)
+
+        def wrapped(frac):
+            job.cancel_requested = True
+            db.commit()
+            cb(frac)
+        return wrapped
+
+    monkeypatch.setattr(jobs_mod, "_progress", cancelling)
+    before = client.get(f"{BASE}/billing", headers=pro.h).json()["wallet"]["balance"]
+    r = client.post(f"{BASE}/fields/{fid}/zone-maps", headers=pro.h, json={"n_zones": 3}).json()
+    job = client.get(f"{BASE}/jobs/{r['id']}", headers=pro.h).json()
+    assert job["status"] == "cancelled"
+    assert client.get(f"{BASE}/billing", headers=pro.h).json()["wallet"]["balance"] == before
+    assert client.get(f"{BASE}/fields/{fid}/zone-maps", headers=pro.h).json() == []
+
+
+def test_zone_map_import_custom_layer(client, pro):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "I", "geometry": FIELD}).json()
+    (x0, y0), (x1, y1) = FIELD["coordinates"][0][0], FIELD["coordinates"][0][2]
+    mx = (x0 + x1) / 2
+    fc = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"ec": 12.5}, "geometry": {"type": "Polygon", "coordinates": [[[x0 - 0.01, y0 - 0.01], [mx, y0 - 0.01], [mx, y1 + 0.01], [x0 - 0.01, y1 + 0.01], [x0 - 0.01, y0 - 0.01]]]}},
+        {"type": "Feature", "properties": {"ec": 30}, "geometry": {"type": "Polygon", "coordinates": [[[mx, y0 - 0.01], [x1 + 0.01, y0 - 0.01], [x1 + 0.01, y1 + 0.01], [mx, y1 + 0.01], [mx, y0 - 0.01]]]}}]}
+    r = client.post(f"{BASE}/fields/{field['id']}/zone-maps/import", headers=pro.h,
+                    files={"file": ("ec.geojson", json.dumps(fc), "application/json")}, data={"attribute": "ec", "name": "EC survey"})
+    assert r.status_code == 201, r.text
+    zm = r.json()
+    assert zm["source"] == "custom" and zm["n_zones"] == 2 and zm["class_names"] == ["12.5", "30"]
+    assert sum(z["area_ha"] for z in zm["zones"]) == pytest.approx(field["area_ha"], rel=1e-3)  # clipped to the field
+
+
+def test_timeseries_all_indices_and_batch_observations(client, pro, fake_sentinel):
+    fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "T", "geometry": FIELD}).json()["id"]
+    ixs = ["ndvi", "ndre", "ndmi", "savi", "ndwi", "evi", "msi", "bsi", "ndti", "si"]
+    r = client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ixs})
+    job = client.get(f"{BASE}/jobs/{r.json()['id']}", headers=pro.h).json()
+    assert job["status"] == "succeeded" and job["result"]["processed"] == 6, job
+    every = client.get(f"{BASE}/fields/{fid}/observations?indices=all", headers=pro.h).json()
+    assert {o["index"] for o in every} == set(ixs) and len(every) == 6 * len(ixs)
+    two = client.get(f"{BASE}/fields/{fid}/observations?indices=ndvi,bsi", headers=pro.h).json()
+    assert {o["index"] for o in two} == {"ndvi", "bsi"}
+    assert all(o["mean"] is not None for o in every)
+    cat = client.get(f"{BASE}/indices", headers=pro.h).json()
+    assert {"bsi", "ndti", "si", "msi", "cmr", "ndre"} <= {c["id"] for c in cat}
+
+
+def test_index_image_is_smooth_clipped_and_has_contrast_variant(client, pro, fake_sentinel):
+    """The map raster is interpolated (no 10 m blocks), transparent outside the boundary, and a 'Contrasted'
+    (2-98 % stretch) rendering is stored next to it — switching costs no new analysis."""
+    import io
+    from datetime import date
+
+    import numpy as np
+    from PIL import Image
+
+    from tests.conftest import _scenes_between
+
+    a = pro
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Smooth", "geometry": FIELD}).json()["id"]
+    sc = _scenes_between(date(2026, 5, 1), date(2026, 6, 30))[0]
+    r = client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h, json={"scene_id": sc["id"], "index": "ndvi"})
+    assert r.status_code == 200, r.text
+    o = r.json()
+    assert o["contrast_url"] and o["range_contrast"][0] > o["range"][0]
+    absolute = np.asarray(Image.open(io.BytesIO(client.get(o["image_url"], headers=a.h).content)).convert("RGBA"))
+    contrast = np.asarray(Image.open(io.BytesIO(client.get(o["contrast_url"], headers=a.h).content)).convert("RGBA"))
+    assert absolute.shape == contrast.shape and not np.array_equal(absolute[..., :3], contrast[..., :3])
+    alpha = absolute[..., 3]
+    assert alpha[0, 0] == 0 and alpha.max() == 255  # bbox corner is outside the polygon
+    row = absolute[absolute.shape[0] // 2]
+    row = row[row[:, 3] == 255][:, :3]
+    # bilinear: neighbouring output pixels inside one 10 m pixel differ (nearest-neighbour ×4 would repeat each colour 4×)
+    runs = np.count_nonzero(np.any(np.diff(row.astype(int), axis=0) != 0, axis=1))
+    assert runs > len(row) * 0.4
+    # cached path: no second charge and the contrast image is served
+    bal = client.get("/api/v1/billing", headers=a.h).json()["wallet"]["balance"]
+    again = client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h, json={"scene_id": sc["id"], "index": "ndvi", "stretch": "relative"})
+    assert again.json()["cached"] is True and client.get("/api/v1/billing", headers=a.h).json()["wallet"]["balance"] == bal
+
+
+def test_timeseries_stores_ndvi_thumbnails(client, pro, fake_sentinel):
+    a = pro
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Thumbs", "geometry": FIELD}).json()["id"]
+    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h,
+                    json={"start": "2026-04-01", "end": "2026-07-31", "indices": ["ndvi", "ndmi"], "max_cloud": 40, "max_scenes": 6})
+    assert r.status_code == 202, r.text
+    obs = client.get(f"/api/v1/fields/{fid}/observations?indices=all", headers=a.h).json()
+    ndvi = [o for o in obs if o["index"] == "ndvi"]
+    assert ndvi and all(o["image_url"] and o["contrast_url"] and o["corners"] for o in ndvi)
+    assert all(o["image_url"] is None for o in obs if o["index"] == "ndmi")
+
+
+def test_timeseries_images_flag_backfills_card_images(client, pro, fake_sentinel):
+    fid = client.post("/api/v1/fields", headers=pro.h, json={"name": "Cards", "geometry": FIELD}).json()["id"]
+    body = {"start": "2026-04-01", "end": "2026-07-31", "indices": ["ndmi"], "max_cloud": 40, "max_scenes": 6}
+    client.post(f"/api/v1/fields/{fid}/timeseries", headers=pro.h, json=body)
+    assert all(o["image_url"] is None for o in client.get(f"/api/v1/fields/{fid}/observations?index=ndmi", headers=pro.h).json())
+    job = client.post(f"/api/v1/fields/{fid}/timeseries", headers=pro.h, json={**body, "images": True}).json()
+    assert client.get(f"/api/v1/jobs/{job['id']}", headers=pro.h).json()["result"]["processed"] == 6
+    ndmi = client.get(f"/api/v1/fields/{fid}/observations?index=ndmi", headers=pro.h).json()
+    assert len(ndmi) == 6 and all(o["image_url"] and o["contrast_url"] for o in ndmi)
+
+
+def _local_cogs(tmp_path):
+    """Sentinel-2-like GeoTIFFs around the test FIELD (UTM 36N) with a west→east vigour gradient."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from shapely.geometry import shape
+
+    from app.services.geo import to_utm
+
+    gp, crs = to_utm(shape(FIELD))
+    x0, y0, x1, y1 = gp.buffer(300).bounds
+    w, h = int((x1 - x0) / 10), int((y1 - y0) / 10)
+    vig = np.tile(np.linspace(0.3, 0.85, w, dtype=np.float32), (h, 1))
+    red = np.full((h, w), 0.06, np.float32)
+    nir = red * (1 + vig) / (1 - vig)
+    data = {"red": red, "nir": nir, "blue": red * 0.7, "green": red * 1.3, "rededge1": (nir + red) / 2.2, "nir08": nir, "swir16": nir * 0.6, "swir22": nir * 0.4}
+    assets = {}
+    for n, a in [*data.items(), ("scl", np.full((h, w), 4, np.float32))]:
+        path = tmp_path / f"{n}.tif"
+        dt = "uint8" if n == "scl" else "uint16"
+        with rasterio.open(path, "w", driver="GTiff", width=w, height=h, count=1, dtype=dt, crs=crs, transform=from_origin(x0, y1, 10, 10)) as ds:
+            ds.write((a if n == "scl" else np.clip(a * 10000, 1, 20000)).astype(dt), 1)
+        assets[n] = {"href": str(path), "scale": None if n == "scl" else 1e-4, "offset": None if n == "scl" else 0.0}
+    return assets
+
+
+def test_farm_overview_values_and_live_farm_tiles(client, pro, fake_sentinel, monkeypatch, tmp_path):
+    import io as _io
+    import math
+
+    import numpy as np
+    from PIL import Image
+
+    from app.api.v1 import imagery
+
+    fid = client.post("/api/v1/fields", headers=pro.h, json={"name": "Farm tile", "geometry": FIELD}).json()["id"]
+    client.post(f"/api/v1/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-07-31", "indices": ["ndvi"], "max_scenes": 6})
+    ov = client.get("/api/v1/fields-overview?index=ndvi", headers=pro.h).json()
+    assert fid in ov and 0 < ov[fid]["value"] < 1 and ov[fid]["delta"] is not None and ov[fid]["scene_id"]
+    assets = _local_cogs(tmp_path)
+    real_get = sentinel.get_scene
+    monkeypatch.setattr(sentinel, "get_scene", lambda sid: {**real_get(sid), "assets": assets})
+    imagery._scene_cache.clear()
+    lon, lat, z = 32.0034, 48.50135, 16
+    x = int((lon + 180) / 360 * 2 ** z)
+    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** z)
+    r = client.get(f"/api/v1/farm-tiles/ndvi/{z}/{x}/{y}.png", headers=pro.h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    img = np.asarray(Image.open(_io.BytesIO(r.content)).convert("RGBA"))
+    assert (img[..., 3] == 255).sum() > 1000
+    far = client.get(f"/api/v1/farm-tiles/ndvi/{z}/{x + 40}/{y}.png", headers=pro.h)
+    assert np.asarray(Image.open(_io.BytesIO(far.content)).convert("RGBA"))[..., 3].max() == 0
+
+
+def test_detect_field_boundary_by_click(client, pro, monkeypatch):
+    """Two fields with different vigour side by side, a road between them: clicking inside the left one returns
+    (about) the left field only."""
+    import numpy as np
+    from affine import Affine
+    from rasterio.features import geometry_mask
+    from shapely.geometry import box, shape
+
+    from app.services import geo, indices
+
+    lon0, lat0 = 32.0, 48.5
+    def scenes(g, s, e, max_cloud=40, limit=50):
+        return [{"id": f"S2X_DET_2026060{i}_0", "date": f"2026-06-0{i}", "cloud_cover": 1.0, "assets": {}} for i in (1, 4, 7)]
+    monkeypatch.setattr(sentinel, "search_scenes", scenes)
+    pt_utm, crs = geo.to_utm(geo.point(lon0, lat0))
+    left = box(pt_utm.x - 400, pt_utm.y - 300, pt_utm.x + 100, pt_utm.y + 300)    # ~30 ha
+    right = box(pt_utm.x + 130, pt_utm.y - 300, pt_utm.x + 600, pt_utm.y + 300)
+
+    def read_bands(scene, g4326, names):
+        gp = geo.project(g4326, "EPSG:4326", crs)
+        minx, miny, maxx, maxy = gp.buffer(20).bounds
+        t = Affine(10, 0, np.floor(minx / 10) * 10, 0, -10, np.ceil(maxy / 10) * 10)
+        w, h = int(np.ceil((maxx - t.c) / 10)), int(np.ceil((t.f - miny) / 10))
+        ndvi = np.full((h, w), 0.05, np.float32)                                      # bare desert
+        day = int(scene["date"][-1])
+        ndvi[geometry_mask([left], (h, w), t, invert=True)] = 0.55 + 0.02 * day        # crop A, growing
+        ndvi[geometry_mask([right], (h, w), t, invert=True)] = 0.75 - 0.03 * day       # crop B, senescing
+        red = np.full((h, w), 0.06, np.float32)
+        nir = red * (1 + ndvi) / (1 - ndvi)
+        ins = np.ones((h, w), bool)
+        return indices.BandStack({"red": red, "nir": nir, "scl": np.full((h, w), 4, np.uint8)}, ins, ins.copy(), t, crs, gp)
+    monkeypatch.setattr(indices, "read_bands", read_bands)
+    click = geo.project(geo.point(0, 0).__class__(pt_utm.x - 150, pt_utm.y), crs, "EPSG:4326")
+    r = client.post("/api/v1/fields/detect", headers=pro.h, json={"lon": click.x, "lat": click.y})
+    assert r.status_code == 200, r.text
+    got = geo.project(shape(r.json()["geometry"]), "EPSG:4326", crs)
+    iou = got.intersection(left).area / got.union(left).area
+    assert iou > 0.85, iou
+    assert got.intersection(right).area < 0.02 * right.area
+    # clicking the bare desert is refused with a clear message
+    desert = geo.project(geo.point(0, 0).__class__(pt_utm.x - 700, pt_utm.y), crs, "EPSG:4326")
+    assert client.post("/api/v1/fields/detect", headers=pro.h, json={"lon": desert.x, "lat": desert.y}).status_code == 400

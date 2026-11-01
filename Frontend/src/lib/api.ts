@@ -90,32 +90,99 @@ export async function download(path: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Fetch an authenticated image and return an object URL (for <img> and MapLibre image sources). */
+type ImageCacheEntry = { promise: Promise<string>; refs: number };
+const imageUrlCache = new Map<string, ImageCacheEntry>();
+
+/**
+ * Fetch an authenticated image and return an object URL (for <img> and MapLibre image sources).
+ * The object URL is shared/cached by path: every caller for the same path gets the SAME blob
+ * URL. Callers MUST pair this with `releaseImageUrl(path)` in their cleanup instead of calling
+ * `URL.revokeObjectURL` themselves — revoking the shared URL directly would break every other
+ * consumer still displaying it (this previously caused imagery to randomly go blank when
+ * switching tabs/layers while another view held the same observation image).
+ */
 export async function imageUrl(path: string): Promise<string> {
-  const blob = await api<Blob>(path.replace(/^\/api\/v1/, ""));
-  return URL.createObjectURL(blob);
+  const key = path.replace(/^\/api\/v1/, "");
+  let entry = imageUrlCache.get(key);
+  if (!entry) {
+    const promise = api<Blob>(key).then((blob) => URL.createObjectURL(blob));
+    entry = { promise, refs: 0 };
+    imageUrlCache.set(key, entry);
+    promise.catch(() => { imageUrlCache.delete(key); });
+  }
+  entry.refs += 1;
+  return entry.promise;
+}
+
+/** Release a reference obtained from `imageUrl(path)`. Revokes the underlying object URL once
+ *  no other caller still holds it, so the image stays valid for whoever else is using it. */
+export function releaseImageUrl(path: string) {
+  const key = path.replace(/^\/api\/v1/, "");
+  const entry = imageUrlCache.get(key);
+  if (!entry) return;
+  entry.refs -= 1;
+  if (entry.refs <= 0) {
+    imageUrlCache.delete(key);
+    entry.promise.then((u) => URL.revokeObjectURL(u)).catch(() => { /* never resolved */ });
+  }
 }
 
 // ---------------------------------------------------------------- types
 export type Membership = { org_id: string; org_name: string; role: string; permissions: string[] };
 export type Me = { user: { id: string; email: string; full_name: string; locale: string; is_superadmin: boolean; created_at: string }; memberships: Membership[] };
 export type Crop = { id: string; season_id: string; crop: string; variety: string; sowing_date: string | null; harvest_date: string | null; expected_yield_t_ha: number | null; actual_yield_t_ha: number | null };
-export type FieldT = { id: string; name: string; farm_id: string | null; area_ha: number; notes: string; geometry: GeoJSON.MultiPolygon; centroid: [number, number]; bbox: [number, number, number, number]; crops: Crop[]; latest_ndvi: number | null; created_at: string };
+export type FieldStatus = "active" | "fallow" | "archived";
+export type FieldT = {
+  id: string; name: string; farm_id: string | null; group_id: string | null; area_ha: number; notes: string;
+  geometry: GeoJSON.MultiPolygon; centroid: [number, number]; bbox: [number, number, number, number]; crops: Crop[];
+  latest_ndvi: number | null; latest_ndvi_date: string | null; created_at: string; status: FieldStatus;
+  irrigation: string; soil_type: string; is_favorite: boolean; geom_updated_at: string | null;
+};
+export type FieldGroup = { id: string; name: string; color: string };
 export type Season = { id: string; name: string; start_date: string; end_date: string };
 export type Farm = { id: string; name: string; description: string };
 export type Scene = { id: string; date: string; datetime: string; cloud_cover: number | null; mgrs_tile: string; thumbnail: string | null };
 export type Corners = [[number, number], [number, number], [number, number], [number, number]];
-export type Observation = { id: string; scene_id: string; date: string; index: string; mean: number | null; median: number | null; std: number | null; p10: number | null; p90: number | null; min: number | null; max: number | null; valid_fraction: number; cloud_cover: number | null; corners: Corners | null; image_url: string | null; range?: [number, number] };
-export type Job = { id: string; kind: string; status: "queued" | "running" | "succeeded" | "failed"; progress: number; params: any; result: any; error: string | null };
+export type Observation = { id: string; scene_id: string; date: string; index: string; mean: number | null; median: number | null; std: number | null; p10: number | null; p90: number | null; min: number | null; max: number | null; valid_fraction: number; cloud_cover: number | null; corners: Corners | null; image_url: string | null; contrast_url?: string | null; range?: [number, number]; range_contrast?: [number, number] | null };
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+export type Job = { id: string; kind: string; status: JobStatus; progress: number; params: any; result: any; error: string | null; cancel_requested?: boolean };
+export type SceneCandidate = { id: string; date: string; cloud_cover: number | null; thumbnail?: string | null; mean_ndvi?: number; mean_index?: number; status?: "used" | "skipped"; reason?: string; season?: number };
+export type ZoneRow = {
+  id: string; zone_class: number; area_ha: number; mean_value: number | null; homogeneity_pct: number | null;
+  stable_pct: number | null; pct: number | null; rel_pct: number | null; name?: string;
+};
 export type ZoneMapT = {
-  id: string; field_id: string; name: string; source: string; method: string; n_zones: number;
-  scenes: { id: string; date: string }[]; corners: Corners | null; image_url: string | null; created_at: string;
-  zones: { zone_class: number; area_ha: number; mean_value: number | null; homogeneity_pct: number | null }[];
-  stats?: { count: number; avg_ha: number; min_ha: number; max_ha: number };
+  id: string; field_id: string; name: string; source: "productivity" | "vegetation" | "sampling" | "custom" | "manual" | string;
+  method: string; n_zones: number; scenes: SceneCandidate[]; corners: Corners | null; image_url: string | null; created_at: string;
+  zones: ZoneRow[]; params: Record<string, any>; algorithm_version: string; class_names: string[] | null;
+  parent_id: string | null; version: number; total_area_ha: number; stale?: boolean;
+  stats: {
+    count?: number; avg_ha?: number; min_ha?: number; max_ha?: number; field_area_ha?: number; valid_pct?: number;
+    stable_pct?: number | null; seasons_used?: number; seasons_available?: number; scenes_used?: number; breaks?: number[];
+    candidates?: SceneCandidate[];
+  };
   geojson?: GeoJSON.FeatureCollection;
 };
-export type Product = { name: string; unit: string; standard_rate: number; rates: Record<string, number> };
-export type Prescription = { id: string; field_id: string; zone_map_id: string; name: string; kind: string; products: Product[]; summary: { area_ha: number; products: { name: string; unit: string; total: number; flat_rate_total: number; difference: number; difference_pct: number }[] }; application_date: string | null; created_at: string; geojson?: GeoJSON.FeatureCollection };
+export const RATE_UNITS = ["seeds/ha", "kg/ha", "t/ha", "l/ha", "ml/ha", "g/ha", "units/ha", "plants/ha", "mm", "m3/ha"] as const;
+export type Product = {
+  name: string; unit: string; standard_rate: number; rates: Record<string, number>;
+  min_rate?: number | null; max_rate?: number | null; price_per_unit?: number | null; currency?: string; notes?: string;
+};
+export type TrialConfig = { enabled: boolean; direction_deg: number; orientation: "parallel" | "perpendicular"; n_strips: number; control_width_m: number };
+export type RxZoneLine = { zone_class: number; role: "zone" | "control"; area_ha: number; rate: number; quantity: number; cost?: number };
+export type RxProductSummary = {
+  name: string; unit: string; quantity_unit: string; total: number; flat_rate_total: number; difference: number; difference_pct: number;
+  avg_rate: number; per_zone: RxZoneLine[]; price_per_unit?: number; currency?: string; cost?: number; flat_cost?: number; saving?: number;
+};
+export type RxSummary = {
+  area_ha: number; field_area_ha: number | null; coverage_pct: number | null; products: RxProductSummary[];
+  errors: string[]; warnings: string[]; valid: boolean; trial: boolean; total_cost?: number; currency?: string;
+};
+export type Prescription = {
+  id: string; field_id: string; zone_map_id: string; name: string; kind: string; products: Product[]; summary: RxSummary;
+  application_date: string | null; created_at: string; updated_at?: string | null; geojson?: GeoJSON.FeatureCollection;
+  trial?: TrialConfig | null; trial_geojson?: GeoJSON.FeatureCollection | null; zone_notes: Record<string, string>; notes: string;
+};
 export type SamplePointT = { id: string; number: number; zone_class: number | null; lon: number; lat: number; status: string; results: Record<string, number | string>; depth_cm: number | null };
 export type SamplingPlanT = { id: string; field_id: string; zone_map_id: string | null; name: string; strategy: string; params: any; status: string; point_count: number; collected: number; created_at: string; points?: SamplePointT[]; recommendations?: Rec[]; zone_averages?: Record<string, Record<string, number>> };
 export type Rec = { severity: "critical" | "warning" | "info"; topic: string; message: string; date?: string };

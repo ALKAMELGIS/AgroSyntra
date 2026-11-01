@@ -3,7 +3,16 @@ import { Cloud, CloudRain, CloudSun, Droplets, FlaskConical, Leaf, Sun, Thermome
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Spinner } from "@/design-system/components";
 import type { FieldWeather } from "@/lib/weather";
-import { dewPointC, formatTemp, formatWindMs, hourlySpark, windArrow } from "@/lib/weather";
+import {
+  WEATHER_PROVIDER_LABEL,
+  dewPointC,
+  formatTemp,
+  formatWindMs,
+  hourlyDewSpark,
+  hourlySpark,
+  hourlySparkTimeLabels,
+  windArrow,
+} from "@/lib/weather";
 import { dateShort, num } from "@/lib/format";
 
 function SparkBars({ values, tone = "neutral" }: { values: number[]; tone?: "warm" | "neutral" | "blue" }) {
@@ -31,6 +40,7 @@ function MetricCard({
   hint,
   spark,
   sparkTone,
+  sparkLabels,
 }: {
   icon: ReactNode;
   label: string;
@@ -38,8 +48,9 @@ function MetricCard({
   hint?: string;
   spark?: number[];
   sparkTone?: "warm" | "neutral" | "blue";
+  sparkLabels?: [string, string, string];
 }) {
-  const showChart = spark && spark.length > 0 && !hint;
+  const showChart = spark && spark.length > 0;
   return (
     <div className="wx-metric">
       <div className="wx-metric-top">
@@ -49,13 +60,18 @@ function MetricCard({
         </div>
         <b className="wx-metric-val">{value}</b>
       </div>
-      {hint && <p className="wx-metric-hint">{hint}</p>}
+      {hint && !showChart && <p className="wx-metric-hint">{hint}</p>}
       {showChart && (
         <div className="wx-metric-chart">
           <SparkBars values={spark!} tone={sparkTone} />
-          <div className="wx-spark-labels"><span>Now</span><span>08:00</span><span>19:00</span></div>
+          <div className="wx-spark-labels">
+            <span>{sparkLabels?.[0] ?? "Now"}</span>
+            <span>{sparkLabels?.[1] ?? "—"}</span>
+            <span>{sparkLabels?.[2] ?? "—"}</span>
+          </div>
         </div>
       )}
+      {hint && showChart && <p className="wx-metric-hint">{hint}</p>}
     </div>
   );
 }
@@ -119,8 +135,23 @@ export function WeatherMapPanel({
   const c = data?.current;
   const h = data?.hourly;
   const d = data?.daily;
+  const stepH = data?.step_hours ?? 3;
+  const sparkTimes = hourlySparkTimeLabels(h);
   const dew = c ? dewPointC(c.temperature_2m, c.relative_humidity_2m) : null;
-  const rainNext24 = h?.precipitation?.slice(0, Math.ceil(24 / (data?.step_hours ?? 3))).reduce((s, v) => s + (v ?? 0), 0) ?? 0;
+  const slots24 = Math.ceil(24 / stepH);
+  const rainNext24 = h?.precipitation?.slice(0, slots24).reduce((s, v) => s + (v ?? 0), 0) ?? 0;
+  const popNext24 = h?.precipitation_probability?.slice(0, slots24).reduce((m, v) => Math.max(m, v ?? 0), 0) ?? 0;
+  const precipSpark =
+    rainNext24 >= 0.05
+      ? hourlySpark(h, "precipitation")
+      : hourlySpark(h, "precipitation_probability");
+  const precipHint =
+    rainNext24 < 0.1
+      ? popNext24 >= 15
+        ? `Up to ${Math.round(popNext24)}% chance of rain in the next 24 hours (OpenWeatherMap forecast).`
+        : "Precipitation is not expected in the next 24 hours."
+      : undefined;
+  const providerLabel = data ? (WEATHER_PROVIDER_LABEL[data.provider] ?? data.provider) : "";
 
   const forecastDays = useMemo(() => {
     if (!d?.time?.length || !data) return [];
@@ -155,7 +186,10 @@ export function WeatherMapPanel({
       <header className="wx-panel-head">
         <div>
           <h2>Weather</h2>
-          <p className="wx-panel-sub">{fieldName}</p>
+          <p className="wx-panel-sub">
+            {fieldName}
+            {c?.description ? ` · ${c.description.charAt(0).toUpperCase()}${c.description.slice(1)}` : ""}
+          </p>
         </div>
         <button type="button" className="wx-panel-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </header>
@@ -170,41 +204,48 @@ export function WeatherMapPanel({
               value={formatTemp(c?.temperature_2m)}
               spark={hourlySpark(h, "temperature_2m")}
               sparkTone="warm"
+              sparkLabels={sparkTimes}
             />
             <MetricCard
               icon={<FlaskConical size={15} strokeWidth={2} />}
               label="Precipitation"
-              value={formatPrecipMm(c?.precipitation)}
-              hint={rainNext24 < 0.1 ? "Precipitation is not expected in the next 24 hours." : undefined}
-              spark={rainNext24 >= 0.1 ? hourlySpark(h, "precipitation") : undefined}
+              value={
+                popNext24 > 0 && rainNext24 < 0.05
+                  ? `${formatPrecipMm(c?.precipitation)} · ${Math.round(h?.precipitation_probability?.[0] ?? popNext24)}%`
+                  : formatPrecipMm(c?.precipitation)
+              }
+              hint={precipHint}
+              spark={precipSpark}
               sparkTone="blue"
+              sparkLabels={sparkTimes}
             />
             <MetricCard
               icon={<Wind size={15} strokeWidth={2} />}
               label="Wind"
               value={`${windArrow(c?.wind_direction_10m)} ${formatWindMs(c?.wind_speed_10m)}`}
               spark={hourlySpark(h, "wind_speed_10m")}
+              sparkLabels={sparkTimes}
             />
             <MetricCard
               icon={<Cloud size={15} strokeWidth={2} />}
               label="Cloud cover"
               value={`${Math.round(c?.cloud_cover ?? 0)}%`}
               spark={hourlySpark(h, "cloud_cover")}
+              sparkLabels={sparkTimes}
             />
             <MetricCard
               icon={<Droplets size={15} strokeWidth={2} />}
               label="Humidity"
               value={`${Math.round(c?.relative_humidity_2m ?? 0)}%`}
               spark={hourlySpark(h, "relative_humidity_2m")}
+              sparkLabels={sparkTimes}
             />
             <MetricCard
               icon={<Leaf size={15} strokeWidth={2} />}
               label="Dew point"
               value={formatTemp(dew ?? undefined)}
-              spark={hourlySpark(h, "temperature_2m").map((t, idx) => {
-                const rh = h?.relative_humidity_2m?.[idx * Math.max(1, Math.floor((h.time.length) / 12))];
-                return rh != null ? dewPointC(t, rh) : t;
-              })}
+              spark={hourlyDewSpark(h)}
+              sparkLabels={sparkTimes}
             />
           </div>
 
@@ -271,7 +312,10 @@ export function WeatherMapPanel({
             </div>
           </div>
 
-          <p className="wx-updated">{relativeUpdated(c?.time)}</p>
+          <p className="wx-updated">
+            {relativeUpdated(c?.time)}
+            {providerLabel ? ` · ${providerLabel} (${stepH}h steps)` : ""}
+          </p>
         </div>
       )}
     </div>

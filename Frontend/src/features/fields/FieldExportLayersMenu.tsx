@@ -86,7 +86,8 @@ export function FieldExportLayersMenu({ fields, onDone }: { fields: FieldT[]; on
         disabled={multi || !productivity.length}
         onClick={() => run(async () => {
           const zm = productivity[0];
-          await download(`/zone-maps/${zm.id}/export?format=geojson`, `${zm.name}.geojson`);
+          if (!zm.image_url) { toast("No raster image for this zone map", true); return; }
+          await download(zm.image_url.replace(/^\/api\/v1/, ""), `${zm.name}.png`);
           toast("Productivity map exported");
         })}
       />

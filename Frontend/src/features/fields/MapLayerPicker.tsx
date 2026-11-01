@@ -1,10 +1,10 @@
 import { Check, ChevronRight, ChevronsUpDown, Layers } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldT } from "@/lib/api";
-import { INDEX_INFO, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexRampCss, pickBestObservation } from "./indices";
+import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import {
-  MOISTURE_MAP_INDICES,
-  VEGETATION_MAP_INDICES,
+  isIndexLayer,
   mapLayerForIndex,
   type FieldMapLabel,
   type MapLayerSelection,
@@ -22,6 +22,7 @@ function layerTitle(layer: MapLayerSelection): string {
     case "vegetation":
       return INDEX_INFO[layer.index].label;
     case "moisture":
+    case "soil":
       return INDEX_INFO[layer.index].label;
     case "yield":
       return "Yield";
@@ -35,16 +36,26 @@ function layerTitle(layer: MapLayerSelection): string {
 }
 
 const LABEL_OPTIONS: { id: FieldMapLabel; label: string }[] = [
+  { id: "name_area", label: "Name & area" },
   { id: "field_name", label: "Field name" },
   { id: "crop", label: "Crop" },
   { id: "area", label: "Area (ha)" },
   { id: "none", label: "Off" },
 ];
 
-type SubMenu = "vegetation" | "moisture" | "labels" | null;
+type SubMenu = "vegetation" | "water" | "soil" | "labels" | null;
 
 export function MapLayerPicker({ field }: { field: FieldT }) {
-  const { mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, setActiveIndex, setIndexLayerVisible } = useWorkspace();
+  const {
+    mapLayer,
+    setMapLayer,
+    fieldMapLabel,
+    setFieldMapLabel,
+    setActiveIndex,
+    setActiveObservation,
+    setIndexLayerVisible,
+  } = useWorkspace();
+  const indexObs = useFieldIndexObservations(field.id);
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<SubMenu>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -62,15 +73,18 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
   }, [open]);
 
   const labelSummary = useMemo(
-    () => LABEL_OPTIONS.find((o) => o.id === fieldMapLabel)?.label ?? "Field name",
+    () => LABEL_OPTIONS.find((o) => o.id === fieldMapLabel)?.label ?? "Name & area",
     [fieldMapLabel],
   );
 
   const pickLayer = (layer: MapLayerSelection) => {
     setMapLayer(layer);
-    if (layer.kind === "vegetation" || layer.kind === "moisture") {
-      setActiveIndex(layer.index);
+    if (isIndexLayer(layer)) {
+      const ix = layer.index;
+      setActiveIndex(ix);
       setIndexLayerVisible(true);
+      const immediate = pickBestObservation(indexObs.pick(ix).data, ix);
+      setActiveObservation(immediate);
     } else {
       setIndexLayerVisible(false);
     }
@@ -78,17 +92,8 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
     setSub(null);
   };
 
-  const pickIndex = (_kind: "vegetation" | "moisture", index: FieldIndex) => {
-    pickLayer(mapLayerForIndex(index));
-  };
-
   const isSelected = (layer: MapLayerSelection): boolean => {
-    if (layer.kind === "vegetation" || layer.kind === "moisture") {
-      return (
-        (mapLayer.kind === "vegetation" || mapLayer.kind === "moisture")
-        && mapLayer.index === layer.index
-      );
-    }
+    if (isIndexLayer(layer)) return isIndexLayer(mapLayer) && mapLayer.index === layer.index;
     return mapLayer.kind === layer.kind;
   };
 
@@ -132,69 +137,30 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
 
           <hr className="map-layer-divider" />
 
-          <div
-            className={`map-layer-row ${sub === "vegetation" ? "sub-open" : ""}`}
-            onMouseEnter={() => setSub("vegetation")}
-          >
-            <button
-              type="button"
-              className="map-layer-row-btn"
-              aria-expanded={sub === "vegetation"}
-              onClick={() => setSub((s) => (s === "vegetation" ? null : "vegetation"))}
-            >
-              <span>Vegetation</span>
-              <ChevronRight size={16} aria-hidden />
-            </button>
-            {sub === "vegetation" && (
-              <div className="map-layer-flyout" role="listbox" aria-label="Vegetation indices">
-                {VEGETATION_MAP_INDICES.map((ix) => (
-                  <button
-                    key={ix}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected({ kind: "vegetation", index: ix })}
-                    className={isSelected({ kind: "vegetation", index: ix }) ? "selected" : undefined}
-                    onClick={() => pickIndex("vegetation", ix)}
-                  >
-                    <span>{INDEX_INFO[ix].label}</span>
-                    {isSelected({ kind: "vegetation", index: ix }) && <Check size={16} aria-hidden />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div
-            className={`map-layer-row ${sub === "moisture" ? "sub-open" : ""}`}
-            onMouseEnter={() => setSub("moisture")}
-          >
-            <button
-              type="button"
-              className="map-layer-row-btn"
-              aria-expanded={sub === "moisture"}
-              onClick={() => setSub((s) => (s === "moisture" ? null : "moisture"))}
-            >
-              <span>Moisture</span>
-              <ChevronRight size={16} aria-hidden />
-            </button>
-            {sub === "moisture" && (
-              <div className="map-layer-flyout" role="listbox" aria-label="Moisture indices">
-                {MOISTURE_MAP_INDICES.map((ix) => (
-                  <button
-                    key={ix}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected({ kind: "moisture", index: ix })}
-                    className={isSelected({ kind: "moisture", index: ix }) ? "selected" : undefined}
-                    onClick={() => pickIndex("moisture", ix)}
-                  >
-                    <span>{INDEX_INFO[ix].label}</span>
-                    {isSelected({ kind: "moisture", index: ix }) && <Check size={16} aria-hidden />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {INDEX_GROUPS.map((g) => (
+            <div key={g.id} className={`map-layer-row ${sub === g.id ? "sub-open" : ""}`} onMouseEnter={() => setSub(g.id)}>
+              <button type="button" className="map-layer-row-btn" aria-expanded={sub === g.id} onClick={() => setSub((s) => (s === g.id ? null : g.id))}>
+                <span>{g.label}</span>
+                <span className="map-layer-row-meta">
+                  {isIndexLayer(mapLayer) && INDEX_INFO[mapLayer.index].group === g.id ? INDEX_INFO[mapLayer.index].label : ""}
+                  <ChevronRight size={16} aria-hidden />
+                </span>
+              </button>
+              {sub === g.id && (
+                <div className="map-layer-flyout" role="listbox" aria-label={`${g.label} indices`}>
+                  {g.indices.map((ix) => {
+                    const on = isSelected(mapLayerForIndex(ix));
+                    return (
+                      <button key={ix} type="button" role="option" aria-selected={on} className={on ? "selected" : undefined} onClick={() => pickLayer(mapLayerForIndex(ix))} title={INDEX_INFO[ix].desc}>
+                        <span className="map-layer-ix"><span className="map-layer-ix-ramp" style={{ background: indexRampCss(ix) }} /><span>{INDEX_INFO[ix].label}<small>{INDEX_INFO[ix].desc}</small></span></span>
+                        {on && <Check size={16} aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
 
           <hr className="map-layer-divider" />
 

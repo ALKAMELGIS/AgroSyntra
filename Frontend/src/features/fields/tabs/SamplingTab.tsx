@@ -206,10 +206,10 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
             </div>
           </div>
           {sel.stats && (
-            <div className="grid grid-3">
-              <div className="zone-row"><span><b>Zones</b></span><span className="num">{sel.stats.count}</span></div>
-              <div className="zone-row"><span><b>Avg size</b></span><span className="num">{ha(sel.stats.avg_ha)}</span></div>
-              <div className="zone-row"><span><b>Min / max</b></span><span className="num">{ha(sel.stats.min_ha)} / {ha(sel.stats.max_ha)}</span></div>
+            <div className="kv">
+              <div><span>Zones</span><b>{sel.stats.count}</b></div>
+              <div><span>Avg size</span><b>{ha(sel.stats.avg_ha)}</b></div>
+              <div><span>Min / max</span><b>{ha(sel.stats.min_ha)} / {ha(sel.stats.max_ha)}</b></div>
             </div>
           )}
           <div className="row wrap">{sel.scenes.map((s) => <Badge key={s.id}>{date(s.date)}</Badge>)}</div>

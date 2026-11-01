@@ -33,6 +33,7 @@ export function OverviewPage() {
   const o = useApi<Overview>("/admin/overview");
   const u = useApi<UsageData>("/admin/analytics/usage?days=30");
   if (o.loading) return <Spinner />;
+  if (o.error) return <Alert tone="error">{o.error.message}</Alert>;
   const d = o.data!;
   return (
     <div className="page">
@@ -134,6 +135,7 @@ function OrgModal({ id, onClose }: { id: string; onClose: () => void }) {
   const [credits, setCredits] = useState({ amount: "", note: "" });
   const [plan, setPlan] = useState({ plan_code: "", interval: "month", grant_credits: true });
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); d.reload(); } catch (e) { toast(errorMessage(e), true); } };
+  if (d.error) return <Modal wide title="Organization" onClose={onClose}><Alert tone="error">{d.error.message}</Alert></Modal>;
   if (!d.data) return <Modal wide title="Organization" onClose={onClose}><Spinner /></Modal>;
   const o = d.data;
   return (
@@ -405,6 +407,7 @@ export function PlatformSettingsPage() {
   const s = useApi<{ settings: Record<string, any>; roles: Record<string, string[]> }>("/admin/settings");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   if (s.loading) return <Spinner />;
+  if (s.error) return <Alert tone="error">{s.error.message}</Alert>;
   const save = async (key: string) => {
     try { await api(`/admin/settings/${key}`, { method: "PUT", body: { value: JSON.parse(drafts[key]) } }); toast(`${key} saved`); setDrafts((d) => { const { [key]: _, ...rest } = d; return rest; }); s.reload(); }
     catch (e) { toast(e instanceof SyntaxError ? "Invalid JSON" : errorMessage(e), true); }

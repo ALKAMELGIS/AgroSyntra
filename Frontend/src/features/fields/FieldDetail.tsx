@@ -1,203 +1,242 @@
-import { FileDown, Map, MoreVertical, Pencil, Sprout, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button, Field, Input, Modal, Select, Tabs, useToast } from "@/design-system/components";
-import { api, download, type FieldT, type Season } from "@/lib/api";
+import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Sprout, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Badge, Tabs, useToast } from "@/design-system/components";
+import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
-import { errorMessage } from "@/lib/hooks";
-import { CompareTab } from "./tabs/CompareTab";
+import { errorMessage, useApi } from "@/lib/hooks";
+import { FieldThumb } from "./FieldExplorer";
+import { ConfirmDialog, CropModal, FieldAttributesModal, STATUS_LABEL } from "./FieldModals";
+import { CreateVraModal } from "./tabs/CreateVra";
+import { DataPage, ReportPage, RxGallery } from "./tabs/FieldPages";
+import type { RxKind } from "./tabs/RxEditor";
 import { NotesTab } from "./tabs/NotesTab";
-import { OperationsTab } from "./tabs/OperationsTab";
-import { PrescriptionsTab } from "./tabs/PrescriptionsTab";
+import { RxTool } from "./tabs/RxTool";
 import { SamplingTab } from "./tabs/SamplingTab";
-import { StatusTab } from "./tabs/StatusTab";
-import { TimeSeriesTab } from "./tabs/TimeSeriesTab";
-import { WeatherTab } from "./tabs/WeatherTab";
+import { StatusPage } from "./tabs/StatusPage";
+import { YieldTab } from "./tabs/YieldTab";
 import { ZonesTab } from "./tabs/ZonesTab";
 import { useWorkspace } from "./workspace";
 
-export type FieldDetailTab = "status" | "report" | "rx" | "data" | "yield" | "zones" | "sampling" | "weather" | "operations" | "notes";
+export type SheetSize = "peek" | "half" | "full";
 
-const REF_TABS: { id: FieldDetailTab; label: string }[] = [
+/** Deep-link targets (bulk bar, explorer, notifications…). */
+export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports";
+
+/** OneSoil-style field page tabs (wide panel). */
+type Page = "status" | "report" | "rx" | "data" | "yield";
+/** Work that needs the map next to it: the panel narrows to a side column while it is open. */
+type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" };
+
+const PAGES: { id: Page; label: string }[] = [
   { id: "status", label: "Status" },
-  { id: "rx", label: "Prescription map" },
-  { id: "sampling", label: "Soil sampling map" },
+  { id: "report", label: "Field report" },
+  { id: "rx", label: "Prescription maps" },
   { id: "data", label: "Data" },
-  { id: "yield", label: "Yield Analysis" },
+  { id: "yield", label: "Yield analysis" },
 ];
+const TOOL_TITLE: Record<Tool["kind"], string> = { zones: "Productivity zones", rx: "Prescription map", sampling: "Soil sampling", notes: "Scouting notes" };
+const BACK_TO: Record<Tool["kind"], Page> = { zones: "report", rx: "rx", sampling: "data", notes: "data" };
 
-function normalizeStartTab(t?: FieldDetailTab | "timeseries" | "compare" | "zones"): FieldDetailTab {
-  if (t === "timeseries") return "data";
-  if (t === "compare") return "yield";
-  if (t === "zones") return "zones";
-  return t ?? "status";
+function fromDeepLink(t: FieldDetailTab | undefined): { page: Page; tool: Tool | null } {
+  switch (t) {
+    case "zones": return { page: "report", tool: { kind: "zones" } };
+    case "rx": return { page: "rx", tool: null };
+    case "sampling": return { page: "data", tool: { kind: "sampling" } };
+    case "notes": return { page: "data", tool: { kind: "notes" } };
+    case "operations": case "reports": return { page: "data", tool: null };
+    case "yield": return { page: "yield", tool: null };
+    default: return { page: "status", tool: null };
+  }
 }
 
-export function FieldDetail({
-  field,
-  seasons,
-  startTab,
-  onClose,
-  onDeleted,
-  onChanged,
-}: {
+type Props = {
   field: FieldT;
+  fields: FieldT[];
   seasons: Season[];
-  startTab?: FieldDetailTab | "timeseries" | "compare" | "zones";
+  farms: Farm[];
+  groups: FieldGroup[];
+  startTab?: FieldDetailTab;
   onClose: () => void;
+  onDeselect: () => void;
   onDeleted: () => void;
   onChanged: () => void;
-}) {
-  const [tab, setTab] = useState<FieldDetailTab>(normalizeStartTab(startTab));
+  onSplit: (created: FieldT[]) => void;
+  onGroupsChanged: () => void;
+  /** Wide page · side column (a tool that needs the map) · VRA workspace (editor left, rate | source maps). */
+  onLayout?: (layout: "wide" | "side" | "vra") => void;
+  /** Phone bottom-sheet size (ignored on wider screens). */
+  sheet?: SheetSize;
+  onSheet?: (s: SheetSize) => void;
+};
+
+const UP: Record<SheetSize, SheetSize> = { peek: "half", half: "full", full: "full" };
+const DOWN: Record<SheetSize, SheetSize> = { peek: "peek", half: "peek", full: "half" };
+
+/** Grab handle of the phone bottom sheet: tap cycles peek → half → full → peek, swipe up/down resizes. */
+function SheetHandle({ sheet, onSheet }: { sheet: SheetSize; onSheet: (s: SheetSize) => void }) {
+  const y0 = useRef<number | null>(null);
+  return (
+    <button type="button" className="fdx-handle" aria-label={sheet === "full" ? "Collapse details" : "Expand details"}
+      onPointerDown={(e) => { y0.current = e.clientY; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+      onPointerUp={(e) => {
+        const dy = y0.current == null ? 0 : e.clientY - y0.current;
+        y0.current = null;
+        if (dy < -24) onSheet(UP[sheet]);
+        else if (dy > 24) onSheet(DOWN[sheet]);
+        else onSheet(sheet === "full" ? "peek" : UP[sheet]);
+      }}>
+      <span />
+    </button>
+  );
+}
+
+export function FieldDetail({ field, fields, seasons, farms, groups, startTab, onClose, onDeselect, onDeleted, onChanged, onSplit, onGroupsChanged, onLayout, sheet = "half", onSheet }: Props) {
+  const init = fromDeepLink(startTab);
+  const [page, setPage] = useState<Page>(init.page);
+  const [tool, setToolMode] = useState<Tool | null>(init.tool);
   const [menu, setMenu] = useState(false);
-  const [editing, setEditing] = useState<"name" | "crop" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [modal, setModal] = useState<"attrs" | "crop" | "delete" | "vra" | null>(null);
   const { can } = useAuth();
   const toast = useToast();
-  const { setFieldPanel } = useWorkspace();
+  const { setTool } = useWorkspace();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const zms = useApi<ZoneMapT[]>(`/fields/${field.id}/zone-maps`, [field.id, tool?.kind]);
   const crop = field.crops[0];
-  useEffect(() => {
-    if (startTab) setTab(normalizeStartTab(startTab));
-  }, [field.id, startTab]);
+  const farm = farms.find((f) => f.id === field.farm_id);
+  const group = groups.find((g) => g.id === field.group_id);
+  const season = seasons.find((s) => s.id === crop?.season_id);
+  const write = can("fields:write");
 
-  const report = async () => {
-    setBusy(true);
-    try { await download(`/fields/${field.id}/report.pdf`, `${field.name}-report.pdf`); toast("Report generated (2 credits)"); }
-    catch (e) { toast(errorMessage(e), true); }
-    finally { setBusy(false); }
+  useEffect(() => { if (startTab) { const d = fromDeepLink(startTab); setPage(d.page); setToolMode(d.tool); } }, [startTab]);
+  useEffect(() => { onLayout?.(!tool ? "wide" : tool.kind === "rx" ? "vra" : "side"); }, [tool, onLayout]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  const openTool = (t: Tool) => { setToolMode(t); if (sheet === "peek") onSheet?.("half"); };
+  const run = async (fn: () => Promise<void>) => { setMenu(false); try { await fn(); } catch (e) { toast(errorMessage(e), true); } };
+  const editBoundary = () => {
+    setMenu(false);
+    setToolMode(null);
+    onClose();
+    setTool({
+      kind: "edit", label: `Editing ${field.name}`, geometry: field.geometry,
+      onSave: async (g) => {
+        try {
+          await api(`/fields/${field.id}`, { method: "PATCH", body: { geometry: g } });
+          setTool(null);
+          toast("Boundary saved — satellite statistics will be recomputed for the new shape");
+          onChanged();
+        } catch (e) { toast(errorMessage(e), true); }
+      },
+    });
   };
-  const remove = async () => {
-    if (!confirm(`Delete field “${field.name}” and all its analyses? This cannot be undone.`)) return;
-    try { await api(`/fields/${field.id}`, { method: "DELETE" }); toast("Field deleted"); onDeleted(); }
-    catch (e) { toast(errorMessage(e), true); }
+  const split = () => {
+    setMenu(false);
+    onClose();
+    setTool({
+      kind: "line", label: `Draw a line across ${field.name}`,
+      onLine: async (line) => {
+        try {
+          const created = await api<FieldT[]>(`/fields/${field.id}/split`, { body: { line } });
+          setTool(null);
+          onSplit(created);
+        } catch (e) { toast(errorMessage(e), true); }
+      },
+    });
   };
+  const setStatus = (status: FieldT["status"]) => run(async () => {
+    await api(`/fields/${field.id}`, { method: "PATCH", body: { status } });
+    toast(status === "archived" ? "Field archived — find it with the Archived filter" : "Field restored");
+    onChanged();
+  });
+  const exportField = (fmt: "geojson" | "shp") => run(() => download(`/fields/${field.id}/export?format=${fmt}`, `${field.name}.${fmt === "shp" ? "zip" : "geojson"}`));
+  const newRx = () => setModal("vra");
 
   return (
     <>
-      <div className="fd-scroll">
-        <header className="fd-ref-head">
-          <div className="fd-ref-title-row">
+      <div className={`fdx ${tool ? "fdx--tool" : "fdx--page"} ${tool?.kind === "rx" ? "fdx--vra" : ""}`}>
+        {onSheet && <SheetHandle sheet={sheet} onSheet={onSheet} />}
+        <header className="fdx-head" onClick={(e) => { if (sheet === "peek" && onSheet && !(e.target as HTMLElement).closest("button")) onSheet("half"); }}>
+          {tool && (
+            <button type="button" className="fdx-back" onClick={() => { setPage(BACK_TO[tool.kind]); setToolMode(null); }}>
+              <ArrowLeft size={15} /> {PAGES.find((p) => p.id === BACK_TO[tool.kind])!.label}
+            </button>
+          )}
+          <div className="fdx-title-row">
+            {!tool && <span className="fdx-thumb"><FieldThumb field={field} size={46} /></span>}
             <div className="grow" style={{ minWidth: 0 }}>
-              <h1 className="fd-ref-title truncate">{field.name}</h1>
-              <p className="fd-ref-sub num">
-                {ha(field.area_ha)} ha.{crop ? ` ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}.` : " No crop."}
-              </p>
+              <h2 className="fdx-title truncate" title={field.name}>{tool ? `${TOOL_TITLE[tool.kind]} · ${field.name}` : field.name}</h2>
+              <div className="fdx-meta num">
+                <span>{ha(field.area_ha, 2)}{crop ? `, ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}` : ", No crop"}</span>
+                {season && <span>{season.name}</span>}
+                {farm && <span className="fdx-hide-sm">{farm.name}</span>}
+                {field.status !== "active" && <Badge tone={field.status === "archived" ? "danger" : "warn"}>{STATUS_LABEL[field.status]}</Badge>}
+                {group && <span className="fdx-group" style={{ borderColor: group.color, color: group.color }}>{group.name}</span>}
+              </div>
             </div>
-            <div className="fd-ref-head-actions">
-              {can("reports:create") && (
-                <button type="button" className="fd-ref-icon-btn" title="Field report (PDF)" disabled={busy} onClick={() => void report()}>
-                  <FileDown size={18} />
-                </button>
-              )}
-              <button type="button" className="fd-ref-icon-btn" title="Show on map" onClick={() => setFieldPanel("minimized")}><Map size={18} /></button>
-              {can("fields:write") && (
-                <div style={{ position: "relative" }}>
-                  <button type="button" className="fd-ref-icon-btn" aria-label="More actions" onClick={() => setMenu(!menu)}><MoreVertical size={18} /></button>
-                  {menu && (
-                    <div className="fd-ref-menu card" onMouseLeave={() => setMenu(false)}>
-                      <button type="button" onClick={() => { setEditing("name"); setMenu(false); }}><Pencil size={14} /> Rename</button>
-                      <button type="button" onClick={() => { setEditing("crop"); setMenu(false); }}><Sprout size={14} /> Set crop</button>
-                      <button type="button" className="danger" onClick={remove}><Trash2 size={14} /> Delete</button>
-                    </div>
-                  )}
+            <div className="fdx-actions" ref={menuRef}>
+              {!tool && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={() => { setPage("rx"); newRx(); }}><MapIcon size={18} /><span>Prescription map</span></button>}
+              {!tool && can("analysis:run") && <button type="button" className="fdx-act" onClick={() => { setPage("data"); openTool({ kind: "sampling" }); }}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
+              {!tool && write && <button type="button" className="fdx-act" onClick={() => { setPage("report"); openTool({ kind: "zones" }); }}><Upload size={18} /><span>Upload data</span></button>}
+              <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
+              <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
+              <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
+              {menu && (
+                <div className="wx-pop fdx-menu" role="menu">
+                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("crop"); }}><Sprout size={14} /> Crop & season</button>}
+                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("attrs"); }}><Pencil size={14} /> Edit details</button>}
+                  {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
+                  {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
+                  <button type="button" role="menuitem" onClick={() => exportField("geojson")}><Download size={14} /> Export GeoJSON</button>
+                  <button type="button" role="menuitem" onClick={() => exportField("shp")}><Download size={14} /> Export Shapefile</button>
+                  {can("reports:create") && <button type="button" role="menuitem" onClick={() => { setMenu(false); setToolMode(null); setPage("data"); }}><FileDown size={14} /> PDF report</button>}
+                  {write && (field.status === "archived"
+                    ? <button type="button" role="menuitem" onClick={() => setStatus("active")}><ArchiveRestore size={14} /> Restore from archive</button>
+                    : <button type="button" role="menuitem" onClick={() => setStatus("archived")}><Archive size={14} /> Archive</button>)}
+                  {write && <><hr /><button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); setModal("delete"); }}><Trash2 size={14} /> Delete field</button></>}
                 </div>
               )}
-              <button type="button" className="fd-ref-icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
             </div>
-          </div>
-          <div className="fd-quick fd-quick-ref">
-            <button type="button" className="fd-quick-chip" onClick={() => setTab("data")}><Upload size={14} /> Upload data</button>
           </div>
         </header>
-
-        <div className="fd-tabs fd-tabs-ref">
-          <Tabs
-            tabs={tab === "zones" || tab === "weather" || tab === "operations" || tab === "notes" || tab === "report"
-              ? [...REF_TABS, { id: tab, label: tab === "zones" ? "Productivity" : tab === "report" ? "Field report" : tab }]
-              : REF_TABS}
-            value={tab}
-            onChange={setTab}
-          />
-        </div>
-        <div className="fd-body fd-body-ref">
-          {tab === "status" && (
-            <StatusTab
-              field={field}
-              onAddCrop={() => setEditing("crop")}
-              onAddPlanting={() => setEditing("crop")}
-            />
+        {!tool && (
+          <div className="fdx-tabs"><Tabs tabs={PAGES} value={page} onChange={(t) => { setPage(t); if (sheet === "peek") onSheet?.("half"); }} /></div>
+        )}
+        <div className={`fdx-body ${tool ? "" : "fdx-body--page"}`} key={tool ? `t:${tool.kind}` : page}>
+          {tool?.kind === "zones" && <ZonesTab field={field} onUseForRx={(id) => { setPage("rx"); setToolMode({ kind: "rx", zm: id }); }} />}
+          {tool?.kind === "rx" && <RxTool field={field} rxId={tool.selId} zoneMapId={tool.zm} kind={tool.rxKind}
+            onExit={() => { setPage("rx"); setToolMode(null); void zms.reload(); }} onEditZones={() => { setPage("report"); setToolMode({ kind: "zones" }); }} />}
+          {tool?.kind === "sampling" && <SamplingTab field={field} />}
+          {tool?.kind === "notes" && <NotesTab field={field} />}
+          {!tool && page === "status" && (
+            <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => setModal("crop")}
+              onCreateRx={() => { setPage("rx"); newRx(); }} onShowMap={onClose} />
           )}
-          {tab === "report" && (
-            <div className="card-flat col gap-3">
-              <h3>Field report</h3>
-              <p className="subtle">PDF summary with latest indices, zones and recommendations for this field.</p>
-              {can("reports:create") ? (
-                <Button variant="primary" icon={<FileDown size={15} />} loading={busy} onClick={report}>Download report (2 credits)</Button>
-              ) : (
-                <p className="subtle">Your role cannot generate reports.</p>
-              )}
-            </div>
-          )}
-          {tab === "data" && <TimeSeriesTab field={field} />}
-          {tab === "yield" && <CompareTab field={field} />}
-          {tab === "zones" && <ZonesTab field={field} />}
-          {tab === "rx" && <PrescriptionsTab field={field} />}
-          {tab === "sampling" && <SamplingTab field={field} />}
-          {tab === "weather" && <WeatherTab field={field} />}
-          {tab === "operations" && <OperationsTab field={field} seasons={seasons} />}
-          {tab === "notes" && <NotesTab field={field} />}
+          {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
+          {!tool && page === "rx" && <RxGallery field={field} zoneMaps={zms.data} onOpen={(id) => openTool({ kind: "rx", selId: id })} onNew={newRx} />}
+          {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} />}
+          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")} />}
         </div>
       </div>
 
-      {editing === "name" && <RenameModal field={field} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />}
-      {editing === "crop" && <CropModal field={field} seasons={seasons} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />}
-    </>
-  );
-}
-
-function RenameModal({ field, onClose, onSaved }: { field: FieldT; onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState(field.name);
-  const toast = useToast();
-  const save = async () => {
-    try { await api(`/fields/${field.id}`, { method: "PATCH", body: { name } }); onSaved(); }
-    catch (e) { toast(errorMessage(e), true); }
-  };
-  return (
-    <Modal title="Rename field" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
-      <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-    </Modal>
-  );
-}
-
-function CropModal({ field, seasons, onClose, onSaved }: { field: FieldT; seasons: Season[]; onClose: () => void; onSaved: () => void }) {
-  const toast = useToast();
-  const [seasonId, setSeasonId] = useState(seasons[0]?.id ?? "");
-  const [newSeason, setNewSeason] = useState(`Season '${String(new Date().getFullYear()).slice(2)}`);
-  const [f, setF] = useState({ crop: field.crops[0]?.crop ?? "", variety: field.crops[0]?.variety ?? "", sowing_date: field.crops[0]?.sowing_date ?? "" });
-  const save = async () => {
-    try {
-      let sid = seasonId;
-      if (!sid) {
-        const y = new Date().getFullYear();
-        sid = (await api<Season>("/seasons", { body: { name: newSeason, start_date: `${y - 1}-09-01`, end_date: `${y}-08-31` } })).id;
-      }
-      await api(`/fields/${field.id}/crops`, { method: "PUT", body: { season_id: sid, crop: f.crop, variety: f.variety, sowing_date: f.sowing_date || null } });
-      onSaved();
-    } catch (e) { toast(errorMessage(e), true); }
-  };
-  return (
-    <Modal title="Crop for season" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!f.crop} onClick={save}>Save</Button></>}>
-      {seasons.length ? (
-        <Field label="Season"><Select value={seasonId} onChange={(e) => setSeasonId(e.target.value)} options={seasons.map((s) => ({ value: s.id, label: s.name }))} /></Field>
-      ) : (
-        <Field label="New season" hint="Your first season (Sep 1 – Aug 31)"><Input value={newSeason} onChange={(e) => setNewSeason(e.target.value)} /></Field>
+      {modal === "attrs" && <FieldAttributesModal field={field} farms={farms} groups={groups} onGroupsChanged={onGroupsChanged} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
+      {modal === "vra" && (
+        <CreateVraModal field={field} zoneMaps={zms.data ?? []} onClose={() => setModal(null)}
+          onReady={(k, zm) => { setModal(null); setPage("rx"); void zms.reload(); openTool({ kind: "rx", isNew: true, zm, rxKind: k }); }} />
       )}
-      <div className="grid grid-2">
-        <Field label="Crop"><Input value={f.crop} onChange={(e) => setF({ ...f, crop: e.target.value })} placeholder="Corn, grain" list="crops" /></Field>
-        <Field label="Variety / hybrid"><Input value={f.variety} onChange={(e) => setF({ ...f, variety: e.target.value })} /></Field>
-      </div>
-      <Field label="Sowing date"><Input type="date" value={f.sowing_date} onChange={(e) => setF({ ...f, sowing_date: e.target.value })} /></Field>
-      <datalist id="crops">{["Corn, grain", "Wheat, winter", "Wheat, spring", "Sunflower", "Soybean", "Rapeseed, winter", "Barley, spring", "Sugar beet", "Potato", "Cotton", "Rice"].map((c) => <option key={c} value={c} />)}</datalist>
-    </Modal>
+      {modal === "crop" && <CropModal field={field} seasons={seasons} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
+      {modal === "delete" && (
+        <ConfirmDialog title={`Delete “${field.name}”?`} onClose={() => setModal(null)}
+          onConfirm={async () => { await api(`/fields/${field.id}`, { method: "DELETE" }); toast("Field deleted"); onDeleted(); }}>
+          <p>The field ({ha(field.area_ha)}) and every satellite analysis, zone map, prescription, sampling plan, note and operation recorded on it will be deleted. This cannot be undone.</p>
+          <p className="subtle">To keep the history but hide the field, archive it instead.</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

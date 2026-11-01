@@ -1,0 +1,218 @@
+import { Check, ChevronDown, Cloud, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useToast } from "@/design-system/components";
+import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type Scene } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
+import { errorMessage, useApi, useJob } from "@/lib/hooks";
+import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "./indices";
+import { useFieldIndexObservations } from "./useFieldIndexObservations";
+import { mapLayerForIndex, useWorkspace } from "./workspace";
+
+/** A date in the strip: an analysed observation and/or a catalogue scene not analysed yet for this index. */
+type Card = { key: string; date: string; sceneId: string; obs: Observation | null; cloud: number | null };
+
+const CLEAR = 0.3;
+/** field:index pairs already back-filled in this browser session (one automatic fill each). */
+const filled = new Set<string>();
+
+function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; o: Observation | null; contrast: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [seen, setSeen] = useState(false);
+  const path = o && observationMapReady(o) ? observationImage(o, contrast) : null;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  useEffect(() => {
+    if (!path || !seen) { setSrc(null); return; }
+    let live = true;
+    imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => undefined);
+    return () => { live = false; releaseImageUrl(path); };
+  }, [path, seen]);
+  const cloudy = o != null && o.valid_fraction < CLEAR;
+  return (
+    <span ref={ref} className="ixd-thumb">
+      {src && !cloudy ? <img src={src} alt="" draggable={false} /> : (
+        <svg viewBox="0 0 64 64" aria-hidden>
+          <path d={thumbPath(field.geometry, 64, 4)} fill={cloudy ? "#D0D5DD" : o?.mean != null ? indexColor(ix, o.mean) : "rgba(255,255,255,.08)"}
+            stroke={o ? "none" : "rgba(255,255,255,.45)"} strokeDasharray={o ? undefined : "3 3"} strokeWidth={1.2} />
+        </svg>
+      )}
+      {cloudy && <Cloud className="ixd-thumb-cloud" size={18} />}
+    </span>
+  );
+}
+
+/**
+ * OneSoil-style index dock on the map: a strip of date cards (thumbnail · date · value · change), and under it the
+ * index selector ("Contrasted NDVI ▾") with a horizontal legend. Works on the existing workspace map only.
+ */
+export function IndexDock({ field }: { field: FieldT }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const { activeIndex: ix, setIndexLayerVisible, activeObservation, setActiveObservation, contrast } = useWorkspace();
+  const obs = useFieldIndexObservations(field.id);
+  const scenes = useApi<Scene[]>(`/fields/${field.id}/scenes?start=${daysAgo(180)}&end=${iso(new Date())}&max_cloud=60`, [field.id]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const info = INDEX_INFO[ix];
+  const [jobId, setJobId] = useState<string | null>(null);
+  const job = useJob(jobId, () => { setJobId(null); void obs.all.reloadSilent(); }, 1500);
+  useEffect(() => { if (jobId && job?.status === "running") void obs.all.reloadSilent(); }, [jobId, job?.progress]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cards = useMemo<Card[]>(() => {
+    const byScene = new Map<string, Observation>();
+    for (const o of obs.pick(ix).data ?? []) byScene.set(o.scene_id, o);
+    const out = new Map<string, Card>();
+    for (const s of scenes.data ?? []) out.set(s.id, { key: s.id, date: s.date, sceneId: s.id, obs: byScene.get(s.id) ?? null, cloud: s.cloud_cover });
+    for (const o of byScene.values()) if (!out.has(o.scene_id)) out.set(o.scene_id, { key: o.scene_id, date: o.date, sceneId: o.scene_id, obs: o, cloud: o.cloud_cover });
+    // one card per day (S2A/S2B or two tiles on one date): prefer the analysed one, then the clearer one
+    const perDay = new Map<string, Card>();
+    for (const c of out.values()) {
+      const cur = perDay.get(c.date);
+      const score = (x: Card) => (x.obs ? 2 : 0) + (x.obs ? x.obs.valid_fraction : 1 - (x.cloud ?? 100) / 100);
+      if (!cur || score(c) > score(cur)) perDay.set(c.date, c);
+    }
+    return [...perDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }, [obs, ix, scenes.data]);
+
+  const deltas = useMemo(() => {
+    const d = new Map<string, number | null>();
+    let prev: number | null = null;
+    for (const c of cards) {
+      const v = c.obs && c.obs.valid_fraction >= CLEAR ? c.obs.mean : null;
+      d.set(c.key, v != null && prev != null ? v - prev : null);
+      if (v != null) prev = v;
+    }
+    return d;
+  }, [cards]);
+
+  // OneSoil shows every date with its picture: fill the strip in one background job (stats + images, all dates)
+  useEffect(() => {
+    const key = `${field.id}:${ix}`;
+    if (jobId || filled.has(key) || !can("analysis:run") || scenes.loading || obs.all.loading || !cards.length) return;
+    const missing = cards.filter((c) => !c.obs || (!observationMapReady(c.obs) && c.obs.valid_fraction >= CLEAR)).length;
+    if (missing < 2) return;
+    filled.add(key);
+    api<Job>(`/fields/${field.id}/timeseries`, { body: { start: daysAgo(180), end: iso(new Date()), indices: [ix], max_cloud: 60, max_scenes: 40, images: true } })
+      .then((j) => setJobId(j.id))
+      .catch(() => undefined); // plan without time series / no credits: cards still analyse one by one on click
+  }, [field.id, ix, cards, scenes.loading, obs.all.loading, jobId, can]);
+
+  const activeKey = activeObservation && activeObservation.index === ix ? activeObservation.scene_id : null;
+  // keep the selected date in view (newest on first open)
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const on = el.querySelector<HTMLElement>(".ixd-card.is-on");
+    if (on) on.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    else el.scrollLeft = el.scrollWidth;
+  }, [activeKey, cards.length]);
+
+  const open = async (c: Card) => {
+    setIndexLayerVisible(true);
+    if (c.obs && observationMapReady(c.obs)) { setActiveObservation(c.obs); return; }
+    if (c.obs && c.obs.valid_fraction < CLEAR) { toast(`${dateShort(c.date)}: the field was covered by clouds`); }
+    // live tiles render this date immediately; statistics follow from the analysis below
+    setActiveObservation(c.obs ?? { id: `live:${c.sceneId}`, scene_id: c.sceneId, date: c.date, index: ix, mean: null, median: null, std: null, p10: null, p90: null,
+      min: null, max: null, valid_fraction: 1, cloud_cover: c.cloud, corners: null, image_url: null });
+    if (!can("analysis:run")) return;
+    setBusy(c.key);
+    try {
+      const fresh = await api<Observation>(`/fields/${field.id}/analysis`, { body: { scene_id: c.sceneId, index: ix, stretch: "absolute" } });
+      obs.upsert(fresh);
+      setActiveObservation(fresh);
+    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+
+  const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
+  const loading = (scenes.loading || obs.all.loading) && !cards.length;
+
+  return (
+    <div className="ixd" role="region" aria-label={`${info.label} by date`}>
+      <div className="ixd-strip" ref={strip} role="listbox" aria-label="Satellite dates">
+        {loading && Array.from({ length: 5 }, (_, i) => <span key={i} className="ixd-card ixd-card--ghost" />)}
+        {!loading && !cards.length && (
+          <span className="ixd-empty">{scenes.error ? "Satellite catalogue unavailable — try again shortly" : "No Sentinel-2 dates in the last 6 months"}</span>
+        )}
+        {cards.map((c) => {
+          const o = c.obs;
+          const cloudy = o != null && o.valid_fraction < CLEAR;
+          const d = deltas.get(c.key) ?? null;
+          const on = activeKey === c.sceneId;
+          return (
+            <button key={c.key} type="button" role="option" aria-selected={on} className={`ixd-card ${on ? "is-on" : ""} ${!o ? "is-new" : ""}`}
+              onClick={() => void open(c)} disabled={busy === c.key}
+              title={o ? `${info.label} ${num(o.mean)} · ${Math.round(o.valid_fraction * 100)}% clear` : `Not analysed yet · ${c.cloud != null ? `${Math.round(c.cloud)}% cloud in the tile` : ""}`}>
+              <CardThumb field={field} ix={ix} o={o} contrast={contrast} />
+              {busy === c.key && <Loader2 className="ixd-spin" size={18} />}
+              <span className="ixd-date">{dateShort(c.date)}</span>
+              <span className="ixd-val">
+                {cloudy ? <span className="ixd-cloudy">Clouds</span> : o?.mean != null ? <b className="num">{num(o.mean)}</b> : <span className="ixd-cloudy">{c.cloud != null ? `☁ ${Math.round(c.cloud)}%` : "—"}</span>}
+                {d != null && <span className={`ixd-delta num ${d < 0 ? "is-down" : "is-up"}`}>{d >= 0 ? "+" : "−"}{num(Math.abs(d))}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="ixd-bar">
+        <IndexPicker />
+        <div className="ixd-legend" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
+          <span className="num">{legendLabels[0]}</span>
+          <span className="ixd-ramp" style={{ background: indexRampCss(ix) }} />
+          <span className="num">{legendLabels[1]}</span>
+        </div>
+        {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>
+          : <span className="ixd-clouds"><i /> Clouds</span>}
+      </div>
+    </div>
+  );
+}
+
+/** "Contrasted NDVI ▾" — index + colour-scale picker shared by the map dock and the field page previews. */
+export function IndexPicker({ variant = "light", up = true }: { variant?: "light" | "dark"; up?: boolean }) {
+  const { activeIndex: ix, setActiveIndex, setMapLayer, setIndexLayerVisible, contrast, setContrast } = useWorkspace();
+  const [menu, setMenu] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [menu]);
+  const pick = (k: FieldIndex) => { setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); setMenu(false); };
+  const group = INDEX_GROUPS.find((g) => g.id === INDEX_INFO[ix].group)!;
+  return (
+    <div className={`ixd-pick ixd-pick--${variant}`} ref={ref}>
+      <button type="button" className="ixd-pick-btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+        {variant === "dark" ? <span className="ixd-pick-mode">{group.label}</span> : contrast && <span className="ixd-pick-mode">Contrasted</span>}
+        <b>{INDEX_INFO[ix].label}</b><ChevronDown size={14} />
+      </button>
+      {menu && (
+        <div className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} role="menu">
+          <div className="ixd-mode" role="group" aria-label="Colour scale">
+            <button type="button" aria-pressed={contrast} onClick={() => setContrast(true)}>Contrasted</button>
+            <button type="button" aria-pressed={!contrast} onClick={() => setContrast(false)}>Absolute</button>
+          </div>
+          {INDEX_GROUPS.map((g) => (
+            <div key={g.id} className="ixd-menu-group">
+              <p>{g.label}</p>
+              {g.indices.map((k) => (
+                <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => pick(k)}>
+                  <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
+                  <span className="ixd-menu-text"><b>{INDEX_INFO[k].label}</b><small>{INDEX_INFO[k].desc}</small></span>
+                  {k === ix && <Check size={15} />}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

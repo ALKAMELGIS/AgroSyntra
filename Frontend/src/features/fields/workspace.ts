@@ -1,50 +1,128 @@
 import { createContext, useContext } from "react";
 import type { Overlay } from "@/gis/GisMap";
-import type { Observation } from "@/lib/api";
-import type { FieldIndex } from "./indices";
+import type { Corners, Observation } from "@/lib/api";
+import { INDEX_INFO, type FieldIndex } from "./indices";
 
+export type LegendSpec = {
+  title: string;
+  subtitle?: string;
+  ramp?: string;
+  labels?: [string, string];
+  items?: { color: string; label: string }[];
+  message?: string;
+} | null;
+
+export type ZoneLayer = {
+  fc: GeoJSON.FeatureCollection;
+  n: number;
+  colorBy?: "class" | "productivity" | "rate";
+  /** Zone ids drawn with a selection outline (Productivity editing, VRA zone selection). */
+  selected?: string[];
+  /** When set, clicking a zone on the main map calls this (shift/ctrl = add to selection). */
+  onZoneClick?: (zoneId: string, additive: boolean) => void;
+} | null;
+
+/** Source data shown next to a prescription (OneSoil's split view): the raster/zones the rates were built from. */
+export type SourceSpec = {
+  key: string;
+  leftTitle: string;
+  leftSubtitle: string;
+  title: string;
+  subtitle: string;
+  imagePath: string | null;
+  corners: Corners | null;
+  /** Colour ramp the image was rendered with (low → high) — used to read values back under the pointer. */
+  ramp: string[] | null;
+  rampLabels: [string, string];
+  /** Zone polygons (outlines on the source map; filled with `color` when there is no image). */
+  zones: GeoJSON.FeatureCollection | null;
+  valueName: string;
+} | null;
+
+/**
+ * Everything drawn on the ONE workspace map. Two owners never write the same key:
+ *  - imagery (`overlay`, `imageryLegend`, `productivityZones`) is owned by FieldMapLayer (the base-layer picker);
+ *  - analysis keys (`zones`, `points`, `notes`, `trialStrips`, `legend`) are owned by the open detail tab.
+ */
 export type MapLayers = {
   overlay: Overlay;
-  zones: { fc: GeoJSON.FeatureCollection; n: number; colorBy?: "class" | "productivity" } | null;
+  /** Raster owned by an analysis tab (e.g. a productivity composite); wins over `overlay` while set. */
+  analysisOverlay: Overlay;
+  imageryLegend: LegendSpec;
+  productivityZones: ZoneLayer;
+  zones: ZoneLayer;
   points: GeoJSON.FeatureCollection | null;
   notes: GeoJSON.FeatureCollection | null;
-  legend: { title: string; ramp?: string; labels?: [string, string]; items?: { color: string; label: string }[] } | null;
+  /** On-farm strip-trial design overlay for the currently selected prescription, if it has one. */
+  trialStrips: GeoJSON.FeatureCollection | null;
+  legend: LegendSpec;
+  /** Split view: source data beside the main map (owned by the prescription tab). */
+  source: SourceSpec;
 };
 
-export const emptyLayers: MapLayers = { overlay: null, zones: null, points: null, notes: null, legend: null };
+export const emptyLayers: MapLayers = {
+  overlay: null, analysisOverlay: null, imageryLegend: null, productivityZones: null, zones: null, points: null, notes: null, trialStrips: null, legend: null,
+  source: null,
+};
+
+/** Layer-manager groups: visibility + opacity per group (persisted per browser). */
+export type LayerKey = "fields" | "labels" | "imagery" | "zones" | "trial" | "samples" | "notes";
+export type LayerState = Record<LayerKey, { visible: boolean; opacity: number }>;
+export const defaultLayerState: LayerState = {
+  fields: { visible: true, opacity: 1 },
+  labels: { visible: true, opacity: 1 },
+  imagery: { visible: true, opacity: 1 },
+  zones: { visible: true, opacity: 0.85 },
+  trial: { visible: true, opacity: 1 },
+  samples: { visible: true, opacity: 1 },
+  notes: { visible: true, opacity: 1 },
+};
 
 export type FieldPanelMode = "closed" | "open" | "minimized";
 
-/** Main map layer (reference UI: Crop, productivity, satellite, indices, dates, yield). */
+/** Main map layer (base imagery for the selected field). */
 export type MapLayerSelection =
   | { kind: "crop" }
   | { kind: "productivity" }
   | { kind: "satellite" }
   | { kind: "vegetation"; index: FieldIndex }
   | { kind: "moisture"; index: FieldIndex }
+  | { kind: "soil"; index: FieldIndex }
   | { kind: "yield" }
   | { kind: "planting" }
   | { kind: "harvest" };
 
-export type FieldMapLabel = "field_name" | "crop" | "area" | "none";
+export type FieldMapLabel = "field_name" | "name_area" | "crop" | "area" | "none";
 
-export const VEGETATION_MAP_INDICES: FieldIndex[] = ["ndvi", "savi", "ndre"];
-export const MOISTURE_MAP_INDICES: FieldIndex[] = ["ndmi", "ndwi"];
+export type IndexLayer = Extract<MapLayerSelection, { index: FieldIndex }>;
+
+export function isIndexLayer(layer: MapLayerSelection): layer is IndexLayer {
+  return layer.kind === "vegetation" || layer.kind === "moisture" || layer.kind === "soil";
+}
 
 export function mapLayerForIndex(ix: FieldIndex): MapLayerSelection {
-  if (MOISTURE_MAP_INDICES.includes(ix)) return { kind: "moisture", index: ix };
-  return { kind: "vegetation", index: ix };
+  const g = INDEX_INFO[ix].group;
+  return g === "water" ? { kind: "moisture", index: ix } : g === "soil" ? { kind: "soil", index: ix } : { kind: "vegetation", index: ix };
 }
 
 export function indexFromMapLayer(layer: MapLayerSelection): FieldIndex | null {
-  if (layer.kind === "vegetation" || layer.kind === "moisture") return layer.index;
-  return null;
+  return isIndexLayer(layer) ? layer.index : null;
 }
+
+/** Map interaction modes driven from panels (all on the same map). */
+export type MapTool =
+  | { kind: "none" }
+  | { kind: "point"; label: string; onPick: (lngLat: [number, number]) => void }
+  | { kind: "line"; label: string; onLine: (line: GeoJSON.LineString) => void }
+  | { kind: "edit"; label: string; geometry: GeoJSON.MultiPolygon; onSave: (g: GeoJSON.MultiPolygon) => void };
 
 export type WorkspaceCtx = {
   layers: MapLayers;
   setLayers: (patch: Partial<MapLayers>) => void;
+  /** Ask the user to click a point on the map (notes, sampling). */
   pickPoint: ((cb: (lngLat: [number, number]) => void) => void) | null;
+  /** Start a map tool (draw a line, edit a boundary…); `null` cancels. */
+  setTool: (tool: MapTool | null) => void;
   refreshFields: () => void;
   fieldPanel: FieldPanelMode;
   setFieldPanel: (mode: FieldPanelMode) => void;
@@ -58,12 +136,21 @@ export type WorkspaceCtx = {
   setMapLayer: (layer: MapLayerSelection) => void;
   fieldMapLabel: FieldMapLabel;
   setFieldMapLabel: (mode: FieldMapLabel) => void;
+  /** Zoom the map to a bbox (e.g. a zone). */
+  zoomTo: (bbox: [number, number, number, number]) => void;
+  /** True while the Satellite (Status) tab is mounted: it then owns the active observation. */
+  statusOpen: boolean;
+  setStatusOpen: (v: boolean) => void;
+  /** Index rasters drawn with the field's own 2–98 % stretch ("Contrasted") instead of the absolute scale. */
+  contrast: boolean;
+  setContrast: (v: boolean) => void;
 };
 
 export const Workspace = createContext<WorkspaceCtx>({
   layers: emptyLayers,
   setLayers: () => {},
   pickPoint: null,
+  setTool: () => {},
   refreshFields: () => {},
   fieldPanel: "closed",
   setFieldPanel: () => {},
@@ -75,7 +162,25 @@ export const Workspace = createContext<WorkspaceCtx>({
   setIndexLayerVisible: () => {},
   mapLayer: { kind: "crop" },
   setMapLayer: () => {},
-  fieldMapLabel: "field_name",
+  fieldMapLabel: "name_area",
   setFieldMapLabel: () => {},
+  zoomTo: () => {},
+  statusOpen: false,
+  setStatusOpen: () => {},
+  contrast: true,
+  setContrast: () => {},
 });
 export const useWorkspace = () => useContext(Workspace);
+
+/** Bounding box of any GeoJSON geometry. */
+export function bboxOf(g: GeoJSON.Geometry): [number, number, number, number] {
+  const b: [number, number, number, number] = [180, 90, -180, -90];
+  const walk = (c: unknown): void => {
+    if (Array.isArray(c) && typeof c[0] === "number") {
+      const [x, y] = c as number[];
+      b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
+    } else if (Array.isArray(c)) c.forEach(walk);
+  };
+  if ("coordinates" in g) walk(g.coordinates);
+  return b;
+}

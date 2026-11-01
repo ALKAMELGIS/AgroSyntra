@@ -61,7 +61,7 @@
   --shadow-sm: 0 1px 2px rgba(10,22,40,0.06), 0 1px 3px rgba(10,22,40,0.08);
   --shadow-md: 0 4px 12px rgba(10,22,40,0.08), 0 2px 4px rgba(10,22,40,0.05);
   --shadow-lg: 0 16px 40px rgba(10,22,40,0.14), 0 4px 12px rgba(10,22,40,0.06);
-  --shadow-glow: 0 0 0 1px rgba(59,203,127,0.35), 0 8px 30px rgba(22,179,100,0.25);
+  --shadow-glow: 0 1px 3px rgba(10, 22, 40, .14);
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 360ms;

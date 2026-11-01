@@ -99,12 +99,17 @@ def _synthetic(shape_=(60, 80)):
 def test_zoning_pipeline_on_synthetic_gradient():
     ndvi = _synthetic()
     valid = np.ones(ndvi.shape, bool)
-    pi, v = zoning.productivity_index([(ndvi, valid), (ndvi * 0.9, valid)])
-    classes = zoning.classify(pi, v, 3, "quantile")
-    assert set(np.unique(classes)) == {1, 2, 3}
+    pi, v, seasons = zoning.productivity_index([(ndvi, valid), (ndvi * 0.9, valid)])
+    assert len(seasons) == 2
+    classes, breaks = zoning.classify(pi, v, 3, "quantile")
+    assert set(np.unique(classes)) == {1, 2, 3} and len(breaks) == 2
     assert classes[:, 0].max() == 1 and classes[:, -1].min() == 3
-    km = zoning.classify(pi, v, 3, "kmeans")
-    assert set(np.unique(km)) == {1, 2, 3}
+    for method in ("kmeans", "jenks", "equal_interval"):
+        km, _ = zoning.classify(pi, v, 3, method)
+        assert set(np.unique(km)) == {1, 2, 3}, method
+        assert km[:, 0].max() == 1 and km[:, -1].min() == 3, method
+    stable = zoning.stability(classes, v, seasons, breaks)
+    assert stable is not None and stable.mean() > 0.9  # same pattern both seasons → stable
     # vectorize in a UTM zone 36N grid
     from pyproj import CRS
     crs = CRS.from_epsg(32636)
@@ -113,7 +118,9 @@ def test_zoning_pipeline_on_synthetic_gradient():
     zones = zoning.vectorize(classes, v, transform, crs, field_proj, 3, pi)
     assert [z["zone_class"] for z in zones] == [1, 2, 3]
     total = sum(z["area_ha"] for z in zones)
-    assert total == pytest.approx(48, rel=0.03)  # 800 m × 600 m
+    from app.services.geo import area_ha, project
+    assert total == pytest.approx(area_ha(project(field_proj, crs, "EPSG:4326")), rel=1e-4)  # exact coverage of the field
+    assert total == pytest.approx(48, rel=0.003)  # 800 m × 600 m (UTM scale factor)
     assert zones[0]["mean_value"] < zones[2]["mean_value"]
 
 
@@ -165,7 +172,7 @@ def test_prescription_summary_and_exports():
     names = z.namelist()
     assert {"rx_test.shp", "rx_test.shx", "rx_test.dbf", "rx_test.prj"} <= set(names)
     r = shapefile.Reader(shp=io.BytesIO(z.read("rx_test.shp")), shx=io.BytesIO(z.read("rx_test.shx")), dbf=io.BytesIO(z.read("rx_test.dbf")))
-    assert [rec[2] for rec in r.records()] == [60000, 75000]
+    assert [rec[3] for rec in r.records()] == [60000, 75000]  # ZONE, ROLE, AREA_HA, product…
 
 
 def test_ndvi_anomaly_detection():
@@ -193,6 +200,8 @@ def test_all_index_formulas_on_known_reflectances():
         "savi": 1.5 * 0.36 / (0.44 + 0.5), "gndvi": 0.34 / 0.46, "ndre": 0.32 / 0.52, "reci": 0.40 / 0.10 - 1,
         "ndii": 0.22 / 0.62, "nbr": 0.30 / 0.50, "evi": 2.5 * 0.36 / (0.40 + 0.24 - 0.225 + 1),
         "msavi": (1.8 - np.sqrt(1.8 ** 2 - 8 * 0.36)) / 2,
+        "msi": 0.20 / 0.40, "bsi": ((0.20 + 0.04) - (0.40 + 0.03)) / ((0.20 + 0.04) + (0.40 + 0.03)), "ndti": 0.10 / 0.30,
+        "si": np.sqrt(0.03 * 0.04), "cmr": 0.20 / 0.10,
     }
     assert set(expect) == set(indices.INDEX_DEFS)
     for ix, v in expect.items():
@@ -213,3 +222,246 @@ def test_composite_png_is_rgba_and_masks_outside():
     img = Image.open(io.BytesIO(indices.composite_png(b, inside, "truecolor", upscale=1)))
     assert img.mode == "RGBA" and img.size == (3, 3)
     assert img.getpixel((0, 0))[3] == 0 and img.getpixel((1, 1))[3] == 255
+
+
+def test_jenks_finds_natural_gaps():
+    rng = np.random.default_rng(0)
+    v = np.concatenate([rng.normal(0.2, 0.01, 300), rng.normal(0.5, 0.01, 300), rng.normal(0.8, 0.01, 300)])
+    b = zoning.jenks_breaks(v, 3)
+    assert 0.25 < b[0] < 0.45 and 0.55 < b[1] < 0.75
+
+
+def test_custom_breaks_validated():
+    with pytest.raises(BadRequest):
+        zoning.breaks_for(np.linspace(0, 1, 100), 3, "custom", [0.5])
+    with pytest.raises(BadRequest):
+        zoning.breaks_for(np.linspace(0, 1, 100), 3, "custom", [0.8, 0.5])
+    assert list(zoning.breaks_for(np.linspace(0, 1, 100), 3, "custom", [0.9, 1.1])) == [0.9, 1.1]
+
+
+def test_coverage_has_no_gaps_or_overlaps_with_clouds_and_ragged_boundary():
+    from pyproj import CRS
+    from rasterio.features import geometry_mask
+    from shapely.ops import unary_union
+
+    rng = np.random.default_rng(1)
+    h, w = 120, 160
+    yy, xx = np.mgrid[0:h, 0:w]
+    pi = (np.sin(xx / 9) + np.cos(yy / 7) + rng.normal(0, 0.6, (h, w))).astype(np.float32) + 3
+    field_proj = Polygon([(500005, 5371205), (501590, 5371230), (501500, 5372390), (500040, 5372300)])
+    transform = Affine(10, 0, 500000, 0, -10, 5372400)
+    valid = geometry_mask([field_proj], out_shape=(h, w), transform=transform, invert=True)
+    valid[40:50, 40:60] = False  # a cloud
+    classes, _ = zoning.classify(pi, valid, 4, "quantile")
+    zones = zoning.vectorize(classes, valid, transform, CRS.from_epsg(32636), field_proj, 4, pi)
+    from app.services.geo import project
+    parts = [project(z["geom"], "EPSG:4326", CRS.from_epsg(32636)) for z in zones]
+    overlap = sum(parts[i].intersection(parts[j]).area for i in range(len(parts)) for j in range(i + 1, len(parts)))
+    gap = field_proj.difference(unary_union(parts)).area
+    assert overlap < 1 and gap < 1  # m²: float noise only
+    assert sum(z["area_ha"] for z in zones) == pytest.approx(field_proj.area / 10_000, rel=1e-3)
+
+
+def test_season_windows_by_latitude_and_crop():
+    from datetime import date
+
+    today = date(2026, 10, 31)
+    north = zoning.season_windows(49.0, 3, today)
+    assert north[-1] == (date(2026, 5, 1), date(2026, 8, 31)) and len(north) == 3
+    gulf = zoning.season_windows(25.0, 2, today)  # winter crops: Dec–Mar, wrapping over new year
+    assert gulf[-1] == (date(2025, 12, 1), date(2026, 3, 31))
+    crop = zoning.season_windows(25.0, 3, today, crop_windows=[(date(2025, 11, 15), date(2026, 4, 10))])
+    # the recorded season (sowing + a quarter of the season → harvest) plus the same calendar in the two seasons before
+    assert crop == [(date(2023, 12, 21), date(2024, 4, 10)), (date(2024, 12, 21), date(2025, 4, 10)), (date(2025, 12, 21), date(2026, 4, 10))]
+    two = zoning.season_windows(25.0, 3, today, crop_windows=[(date(2024, 11, 1), date(2025, 4, 1)), (date(2025, 11, 15), date(2026, 4, 10))])
+    assert len(two) == 3 and two[1][0] == date(2024, 12, 8) and two[2][0] == date(2025, 12, 21)
+    months = zoning.season_windows(25.0, 1, today, months=(6, 9))
+    assert months == [(date(2026, 6, 1), date(2026, 9, 30))]
+
+
+def test_band_cache_is_keyed_by_geometry(monkeypatch):
+    from shapely.geometry import box
+
+    reads = []
+
+    def fake(scene, g, names):
+        reads.append(g.bounds)
+        z = np.zeros((2, 2), np.float32)
+        return indices.BandStack({n: z for n in {*names, "red"}}, z > 0, z > 0, None, None, g)
+
+    monkeypatch.setattr(indices, "read_bands", fake)
+    a = indices.read_bands_cached({"id": "S2X"}, box(55, 25, 55.01, 25.01), ["nir", "red"])
+    b = indices.read_bands_cached({"id": "S2X"}, box(56, 24, 56.01, 24.01), ["nir", "red"])
+    c = indices.read_bands_cached({"id": "S2X"}, box(56, 24, 56.01, 24.01), ["red", "nir"])
+    assert len(reads) == 2 and a.geom_proj.bounds != b.geom_proj.bounds and b is c
+
+
+def test_prescription_summary_validation_quantities_cost_and_trial():
+    from app.services import exports
+
+    g, field_ha = geo.validate_field_geometry(FIELD)
+    minx, miny, maxx, maxy = g.bounds
+    mid = (minx + maxx) / 2
+    z1 = MultiPolygon([Polygon([(minx, miny), (mid, miny), (mid, maxy), (minx, maxy)])])
+    z2 = MultiPolygon([Polygon([(mid, miny), (maxx, miny), (maxx, maxy), (mid, maxy)])])
+    zones = [{"zone_class": 1, "geom": z1, "area_ha": geo.area_ha(z1)}, {"zone_class": 2, "geom": z2, "area_ha": geo.area_ha(z2)}]
+    prod = {"name": "Urea", "unit": "kg/ha", "standard_rate": 100, "rates": {"1": 80, "2": 120}, "min_rate": 50, "max_rate": 150,
+            "price_per_unit": 0.5, "currency": "USD"}
+    s = exports.prescription_summary(zones, [prod], field_area=field_ha)
+    p = s["products"][0]
+    assert s["valid"] and not s["errors"] and s["coverage_pct"] == pytest.approx(100, abs=0.1)
+    assert p["total"] == pytest.approx(zones[0]["area_ha"] * 80 + zones[1]["area_ha"] * 120, abs=0.01)
+    assert p["cost"] == pytest.approx(p["total"] * 0.5, abs=0.01) and s["total_cost"] == p["cost"]
+    assert [r["zone_class"] for r in p["per_zone"]] == [1, 2]
+    water = exports.prescription_summary(zones, [{"name": "Water", "unit": "mm", "standard_rate": 30, "rates": {"1": 30, "2": 30}}], field_area=field_ha)
+    assert water["products"][0]["quantity_unit"] == "m3" and water["products"][0]["total"] == pytest.approx(field_ha * 300, rel=1e-3)
+    bad = exports.prescription_summary(zones, [{**prod, "rates": {"1": 10, "2": 120}}], field_area=field_ha)
+    assert not bad["valid"] and "outside" in bad["errors"][0]
+    trial = geo.generate_trial_strips(g, 90, "parallel", 4, 50)  # north–south strips
+    t = exports.prescription_summary(zones, [prod], field_area=field_ha, trial_fc=trial)
+    assert t["trial"] and {r["role"] for r in t["products"][0]["per_zone"]} == {"zone", "control"}
+    assert t["products"][0]["total"] != p["total"]  # control strips at the flat 100 kg/ha
+    parts = exports.task_features(zones, trial)
+    assert sum(x["area_ha"] for x in parts) == pytest.approx(sum(z["area_ha"] for z in zones), rel=1e-4)
+    tif = exports.geotiff(parts, [prod], 5)
+    assert tif[:4] in (b"II*\x00", b"MM\x00*")
+    csv_ = exports.csv_bytes(parts, [prod]).decode("utf-8-sig")
+    assert csv_.splitlines()[0].startswith("zone,role,area_ha,Urea rate (kg/ha),Urea quantity (kg)")
+
+
+def test_rate_schema_rejects_negative_and_out_of_range():
+    from pydantic import ValidationError
+
+    from app.schemas.common import ProductIn
+
+    with pytest.raises(ValidationError):
+        ProductIn(name="N", unit="kg/ha", standard_rate=100, rates={"1": -5})
+    with pytest.raises(ValidationError):
+        ProductIn(name="N", unit="kg/ha", standard_rate=100, rates={"1": 300}, max_rate=200)
+    with pytest.raises(ValidationError):
+        ProductIn(name="N", unit="bags", standard_rate=1, rates={})
+    assert ProductIn(name="N", unit="kg/ha", standard_rate=100, rates={"1": 120}, min_rate=50, max_rate=200).rates == {"1": 120}
+
+
+def test_zone_edit_merge_split_reclassify():
+    from app.services import zone_edit
+
+    g, _ = geo.validate_field_geometry(FIELD)
+    minx, miny, maxx, maxy = g.bounds
+    mid = (minx + maxx) / 2
+    rows = [{"id": "a", "zone_class": 1, "geom": MultiPolygon([Polygon([(minx, miny), (mid, miny), (mid, maxy), (minx, maxy)])]), "area_ha": 7.0,
+             "mean_value": 0.9, "homogeneity_pct": None, "stable_pct": None},
+            {"id": "b", "zone_class": 3, "geom": MultiPolygon([Polygon([(mid, miny), (maxx, miny), (maxx, maxy), (mid, maxy)])]), "area_ha": 8.0,
+             "mean_value": 1.1, "homogeneity_pct": None, "stable_pct": None}]
+    merged = zone_edit.apply(rows, "merge", n_zones=3, field_geom=g, zone_ids=["a", "b"])
+    assert len(merged) == 1 and merged[0]["zone_class"] == 3 and merged[0]["mean_value"] == pytest.approx((0.9 * 7 + 1.1 * 8) / 15, abs=1e-4)
+    cut = {"type": "LineString", "coordinates": [[minx - 0.001, (miny + maxy) / 2], [mid + 0.0001, (miny + maxy) / 2]]}
+    split = zone_edit.apply(rows, "split", n_zones=3, field_geom=g, zone_ids=["a"], line=cut, zone_class=2)
+    assert len(split) == 3 and sorted(r["zone_class"] for r in split) == [1, 2, 3]
+    total = sum(geo.area_ha(r["geom"]) for r in split)
+    assert total == pytest.approx(geo.area_ha(g), rel=1e-6)
+    re_ = zone_edit.apply(rows, "reclassify", n_zones=3, field_geom=g, zone_ids=["a"], zone_class=2)
+    assert [r["zone_class"] for r in re_] == [2, 3]
+    with pytest.raises(BadRequest):
+        zone_edit.apply(rows, "reclassify", n_zones=3, field_geom=g, zone_ids=["a"], zone_class=9)
+    cmp = zone_edit.compare(rows, re_)
+    assert cmp["agreement_pct"] == pytest.approx(100 * geo.area_ha(rows[1]["geom"]) / geo.area_ha(g), abs=0.5)
+
+
+def test_every_index_is_finite_and_within_its_clip():
+    rng = np.random.default_rng(3)
+    shape_ = (20, 20)
+    bands = {b: rng.uniform(0.01, 0.5, shape_).astype(np.float32) for b in indices.OPTICAL_BANDS}
+    bands["red"][0, 0] = 0  # zero denominators must not leak NaN/inf
+    for ix, d in indices.INDEX_DEFS.items():
+        v = indices.compute(ix, bands)
+        lo, hi = d["clip"]
+        assert np.all(np.isfinite(v)) and v.min() >= lo and v.max() <= hi, ix
+        assert d["ramp"] in indices.RAMPS, ix
+    # bare soil (bright SWIR, low NIR) scores high on BSI, vegetation low
+    soil = {**bands, "nir": np.full(shape_, 0.2, np.float32), "swir16": np.full(shape_, 0.35, np.float32), "red": np.full(shape_, 0.2, np.float32), "blue": np.full(shape_, 0.1, np.float32)}
+    veg = {**bands, "nir": np.full(shape_, 0.45, np.float32), "swir16": np.full(shape_, 0.15, np.float32), "red": np.full(shape_, 0.04, np.float32), "blue": np.full(shape_, 0.03, np.float32)}
+    assert indices.compute("bsi", soil).mean() > 0 > indices.compute("bsi", veg).mean()
+
+
+def test_read_bands_real_geotiffs_parallel_mixed_resolution(tmp_path):
+    """The production reader (no fakes) on local GeoTIFFs laid out like Sentinel-2 L2A: 10 m and 20 m bands, SCL cloud
+    mask, DN scale — checks windowing, resampling to 10 m, parallel reads, masking and the all-band cache."""
+    import rasterio
+    from rasterio.transform import from_origin
+
+    x0, y0 = 360000.0, 2690000.0  # UTM 40N near Al Ain
+    crs = "EPSG:32640"
+    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500),
+            "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
+    assets = {}
+    for name, (res, val) in spec.items():
+        n = int(2000 / res)
+        arr = np.full((n, n), val, dtype=np.uint16 if name != "scl" else np.uint8)
+        if name == "scl":
+            arr[: n // 10, :] = 9  # a cloud band along the top
+        path = tmp_path / f"{name}.tif"
+        with rasterio.open(path, "w", driver="GTiff", height=n, width=n, count=1, dtype=arr.dtype, crs=crs, transform=from_origin(x0, y0, res, res)) as ds:
+            ds.write(arr, 1)
+        assets[name] = {"href": str(path), "scale": 1e-4 if name != "scl" else None, "offset": 0.0 if name != "scl" else None}
+    scene = {"id": "LOCAL_TEST", "date": "2026-01-15", "assets": assets, "boa_offset_applied": True}
+    from app.services.geo import project
+    field = project(Polygon([(360300, 2689700), (361700, 2689700), (361700, 2688300), (360300, 2688300)]), crs, "EPSG:4326")
+    st = indices.read_bands(scene, field, ["nir", "red", "rededge1", "swir16"])
+    assert set(st.bands) == {"nir", "red", "rededge1", "swir16", "scl"}
+    h, w = st.bands["red"].shape
+    assert all(b.shape == (h, w) for b in st.bands.values())  # 20 m bands resampled onto the 10 m grid
+    assert st.bands["nir"][st.valid].mean() == pytest.approx(0.35, abs=1e-4)
+    assert st.bands["swir16"][st.valid].mean() == pytest.approx(0.20, abs=1e-4)
+    assert 0.5 < st.valid.sum() / st.inside.sum() <= 1  # cloud rows masked, rest valid
+    ndvi = indices.compute("ndvi", st.bands)
+    assert ndvi[st.valid].mean() == pytest.approx((0.35 - 0.05) / 0.40, abs=1e-4)
+    # cached path reads every optical band once; a second index needs no new read
+    indices._BAND_STACK_CACHE.clear()
+    a = indices.read_bands_cached(scene, field, ["nir", "red"])
+    assert set(indices.OPTICAL_BANDS) <= set(a.bands)
+    assert indices.read_bands_cached(scene, field, ["swir16", "swir22"]) is a
+    assert indices.analyze(scene, field, "bsi")["stats"]["mean"] is not None
+
+
+def test_live_tile_from_real_geotiffs(tmp_path):
+    """XYZ live tile read straight from (local) COGs: index colours inside the field, transparent outside, grey clouds."""
+    import io as _io
+    import math
+
+    import rasterio
+    from PIL import Image
+    from rasterio.transform import from_origin
+
+    from app.services import live_tiles
+    from app.services.geo import project
+
+    x0, y0, crs = 360000.0, 2690000.0, "EPSG:32640"
+    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500),
+            "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
+    assets = {}
+    for name, (res, val) in spec.items():
+        n = int(4000 / res)
+        arr = np.full((n, n), val, dtype=np.uint16 if name != "scl" else np.uint8)
+        if name == "scl":
+            arr[: n // 2, : n // 2] = 9
+        path = tmp_path / f"{name}.tif"
+        with rasterio.open(path, "w", driver="GTiff", height=n, width=n, count=1, dtype=arr.dtype, crs=crs, transform=from_origin(x0, y0, res, res)) as ds:
+            ds.write(arr, 1)
+        assets[name] = {"href": str(path), "scale": 1e-4 if name != "scl" else None, "offset": 0.0 if name != "scl" else None}
+    scene = {"id": "LOCAL_LIVE", "date": "2026-01-15", "assets": assets, "boa_offset_applied": True}
+    field = project(Polygon([(360500, 2689500), (363500, 2689500), (363500, 2686500), (360500, 2686500)]), crs, "EPSG:4326")
+    lon, lat = field.centroid.x, field.centroid.y
+    z = 14
+    x = int((lon + 180) / 360 * 2 ** z)
+    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** z)
+    png = live_tiles.render(scene, field, "ndvi", z, x, y)
+    img = np.asarray(Image.open(_io.BytesIO(png)).convert("RGBA"))
+    assert img.shape == (256, 256, 4)
+    alpha = img[..., 3]
+    assert (alpha == 255).any() and (alpha == 0).any()  # field coloured, outside the AOI transparent
+    assert ((img[..., 0] == 208) & (img[..., 1] == 213)).any()  # cloud quadrant drawn grey
+    assert live_tiles.render(scene, field, "ndvi", z, x, y) is png  # cached
+    assert live_tiles.render(scene, field, "ndvi", z, x + 50, y) == live_tiles.EMPTY_PNG  # far from the field
+    tc = np.asarray(Image.open(_io.BytesIO(live_tiles.render(scene, field, "truecolor", z, x, y))).convert("RGBA"))
+    assert (tc[..., 3] == 255).any()

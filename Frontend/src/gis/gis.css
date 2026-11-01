@@ -1,11 +1,11 @@
 .gis-map { position: relative; width: 100%; height: 100%; background: #0A1628; overflow: hidden; container-type: size; }
 .gis-canvas { position: absolute; inset: 0; }
 .gis-map-tools {
-  position: absolute; right: 14px; top: 14px; bottom: 14px;
-  display: flex; flex-direction: row-reverse; align-items: center; gap: 10px;
-  z-index: 10; pointer-events: none; max-width: calc(100% - 28px);
+  position: absolute; right: 14px; top: 14px;
+  z-index: 10; pointer-events: none;
 }
 .gis-tools-col {
+  position: relative;
   flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
   pointer-events: none;
 }
@@ -172,8 +172,10 @@
 .gis-controls button:hover { background: rgba(22,41,74,.95); transform: scale(1.05); }
 .gis-controls button.active { background: var(--c-green-600); border-color: transparent; }
 .gis-basemap-panel {
+  position: absolute; right: calc(100% + 10px); top: 0;
   flex: none; pointer-events: auto;
-  width: min(240px, calc(100cqw - 80px)); max-height: min(100%, calc(100cqh - 28px));
+  width: min(240px, calc(100cqw - 80px));
+  max-height: min(520px, calc(100cqh - 28px));
   overflow: auto; padding: 10px 0;
   background: #0A1628; color: #fff;
   border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--r-md);
@@ -200,8 +202,60 @@
 .gis-drawbar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: transparent; color: #fff; cursor: pointer; font-weight: 600; }
 .gis-drawbar button.primary { background: var(--c-green-500); border-color: transparent; }
 .gis-drawbar button:disabled { opacity: .4; cursor: default; }
-.gis-legend { position: absolute; left: 14px; bottom: 28px; background: rgba(10,22,40,.85); color: #e8eef8; padding: 12px 14px; border-radius: var(--r-md); font-size: 12px; z-index: 2; backdrop-filter: blur(8px); min-width: 180px; }
-.gis-legend .ramp { height: 8px; border-radius: 4px; margin: 6px 0 4px; }
+/* Zone / productivity legends (horizontal, with item rows) */
+.gis-legend:not(.gis-legend--vertical) {
+  background: rgba(10, 22, 40, .85); color: #e8eef8;
+  padding: 12px 14px; border-radius: var(--r-md); font-size: 12px;
+  backdrop-filter: blur(8px); min-width: 180px; pointer-events: none;
+}
+.gis-legend:not(.gis-legend--vertical) strong { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.gis-legend:not(.gis-legend--vertical) .ramp { height: 8px; border-radius: 4px; margin: 6px 0 4px; }
+.gis-legend-range {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: #a9b8d0;
+}
+/* Feedback banner for "no imagery found / catalog unreachable" cases — same dark capsule as
+   the zone legend so a missing overlay always has a visible, legible reason instead of silence. */
+.gis-legend--message { border-left: 3px solid var(--c-warning); max-width: 260px; line-height: 1.45; }
+.gis-legend--message strong { margin-bottom: 2px; }
+
+
+/* Index ramp — vertical capsule (map + previews) */
+.gis-legend--vertical {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 7px;
+  border-radius: 999px;
+  background: rgba(10, 22, 40, .88);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  min-width: 0;
+  box-shadow: 0 4px 16px rgba(10, 22, 40, .35);
+}
+.gis-legend--vertical .gis-legend-title {
+  display: none;
+}
+.gis-legend-ramp-v {
+  width: 11px; height: 80px; flex: none;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15);
+}
+.gis-legend-tick {
+  font-size: 11px; font-weight: 700; color: #fff; line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  font-variant-numeric: tabular-nums;
+}
+.gis-map > .gis-map-legend {
+  position: absolute; left: 14px; bottom: 28px; z-index: 5;
+}
+.ws-map > .gis-legend:not(.gis-legend--vertical) {
+  position: absolute; left: 14px; bottom: 28px; z-index: 2;
+}
+.fd-preview .gis-legend--vertical {
+  position: absolute; left: 10px; bottom: 10px; z-index: 4;
+}
+.fd-preview .gis-legend-ramp-v { height: 72px; width: 10px; }
+.fd-preview .gis-legend-tick { font-size: 10px; }
 .gis-topbar { position: absolute; top: 14px; left: 14px; right: 70px; display: flex; gap: 8px; z-index: 2; flex-wrap: wrap; }
 .gis-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(10,22,40,.85); color: #fff; font-size: 12.5px; font-weight: 600; border: 1px solid rgba(255,255,255,.08); cursor: pointer; backdrop-filter: blur(8px); }
 .gis-chip[aria-pressed="true"] { background: var(--c-green-600); }
@@ -213,3 +267,51 @@
 .swipe-divider span { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #BEF264; box-shadow: 0 0 0 4px rgba(190,242,100,.25); }
 .swipe-divider span::before { content: "⟷"; display: grid; place-items: center; height: 100%; color: #0A1628; font-weight: 800; }
 .swipe-label { position: absolute; top: 12px; z-index: 3; background: rgba(10,22,40,.85); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px; }
+
+/* ---------- layer manager (extends the basemap panel) */
+.gis-layer-panel {
+  position: absolute; top: 0; right: calc(100% + 10px); z-index: 30; pointer-events: auto;
+  width: 290px; max-height: min(78cqh, 640px); overflow-y: auto; scrollbar-width: thin;
+  background: rgba(10, 22, 40, .95); color: #e8eef8; border-radius: 14px; padding: 8px 0 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .4); backdrop-filter: blur(10px);
+  animation: gis-wx-rise 180ms var(--motion-ease, ease-out);
+}
+.gis-layer-panel .gis-basemap-heading { margin: 0; padding: 8px 14px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7f92b0; }
+.gis-layer-panel .gis-basemap-heading:not(:first-child) { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; }
+.gis-layer-list { list-style: none; margin: 0; padding: 0 8px; }
+.gis-layer-list li { display: grid; grid-template-columns: 30px 1fr 74px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 8px; }
+.gis-layer-list li:hover { background: rgba(255,255,255,.05); }
+.gis-layer-name { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gis-layer-eye { width: 28px; height: 28px; border-radius: 8px; border: none; background: transparent; color: #a9b8d0; display: grid; place-items: center; cursor: pointer; }
+.gis-layer-eye[aria-pressed="true"] { color: #BEF264; }
+.gis-layer-eye:hover { background: rgba(255,255,255,.08); }
+.gis-layer-list input[type="range"] { width: 100%; accent-color: #3BCB7F; height: 4px; }
+.gis-layer-list input[type="range"]:disabled { opacity: .3; }
+.gis-basemap-grid { list-style: none; margin: 0; padding: 0 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gis-basemap-grid button {
+  width: 100%; text-align: left; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: #cbd5e1;
+  border-radius: 8px; padding: 7px 9px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gis-basemap-grid button:hover:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; }
+.gis-basemap-grid button.selected { background: rgba(22,163,74,.35); border-color: rgba(59,203,127,.6); color: #fff; }
+.gis-basemap-grid button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ---------- hover tooltip + HTML labels */
+.gis-hover {
+  position: absolute; z-index: 20; pointer-events: none; display: flex; flex-direction: column; gap: 1px;
+  background: rgba(10, 22, 40, .92); color: #fff; padding: 7px 10px; border-radius: 8px; font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 260px; backdrop-filter: blur(6px);
+}
+.gis-hover strong { font-weight: 700; font-size: 12.5px; }
+.gis-hover span { color: #a9b8d0; font-size: 11.5px; }
+.map-label { pointer-events: none; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; }
+.map-label-text {
+  font-family: var(--font-display); font-weight: 700; font-size: 12px; color: #fff; white-space: nowrap;
+  text-shadow: 0 0 3px rgba(10,22,40,.95), 0 1px 2px rgba(10,22,40,.9), 0 0 8px rgba(10,22,40,.6);
+  max-width: 180px; overflow: hidden; text-overflow: ellipsis;
+}
+.map-label-sub { font-size: 10.5px; font-weight: 600; color: #e2e8f0; text-shadow: 0 0 3px rgba(10,22,40,.95), 0 1px 2px rgba(10,22,40,.9); white-space: nowrap; }
+.map-label--field.is-selected .map-label-text { color: #BEF264; font-size: 13px; }
+.map-label--zone .map-label-text { font-size: 11px; }
+.gis-drawbar { z-index: 26; }
+.gis-drawbar-warn { color: #FDA29B; font-weight: 600; }

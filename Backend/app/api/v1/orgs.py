@@ -37,7 +37,9 @@ def current_limits(ctx: OrgContext = Depends(get_org_context)):
     bypass = bool(ctx.user.is_superadmin)
     plan = billing.current_plan(ctx.db, ctx.org.id)
     limits = plan.limits or {}
-    from sqlalchemy import func, select as _select
+    from sqlalchemy import func
+    from sqlalchemy import select as _select
+
     from app.models import Field as _Field
     used = ctx.db.scalar(_select(func.coalesce(func.sum(_Field.area_ha), 0)).where(_Field.org_id == ctx.org.id)) or 0
     max_area = None if bypass else limits.get("max_area_ha")

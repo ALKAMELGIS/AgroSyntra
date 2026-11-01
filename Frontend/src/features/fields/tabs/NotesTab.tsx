@@ -1,7 +1,7 @@
 import { Bug, Camera, MapPin, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge, Button, Empty, Field, Modal, Select, Spinner, useToast } from "@/design-system/components";
-import { api, imageUrl, type FieldT, type Note } from "@/lib/api";
+import { api, imageUrl, releaseImageUrl, type FieldT, type Note } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, titleCase } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -13,9 +13,9 @@ const CATEGORIES = ["pest", "disease", "weed", "water", "nutrient", "damage", "o
 function Photo({ path }: { path: string }) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
-    let u: string | undefined;
-    imageUrl(path).then((x) => { u = x; setSrc(x); }).catch(() => {});
-    return () => { if (u) URL.revokeObjectURL(u); };
+    let held = false;
+    imageUrl(path).then((x) => { held = true; setSrc(x); }).catch(() => {});
+    return () => { if (held) releaseImageUrl(path); };
   }, [path]);
   return src ? <img src={src} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 10 }} /> : <div className="skeleton" style={{ width: 72, height: 72 }} />;
 }
