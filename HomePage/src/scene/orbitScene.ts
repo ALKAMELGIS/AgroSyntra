@@ -118,10 +118,10 @@ export function mountOrbit(host: HTMLElement, opts: { bare?: boolean; ratio?: nu
         const [gx, gy] = S(sp);
         const dx = gx - x, dy = gy - y, L = Math.hypot(dx, dy) || 1, px = -dy / L, py = dx / L, w = R * 0.09;
         const bg = ctx.createLinearGradient(x, y, gx, gy);
-        bg.addColorStop(0, "rgba(79,191,133,0.0)"); bg.addColorStop(1, "rgba(79,191,133,0.22)");
+        bg.addColorStop(0, "rgba(235,238,240,0.0)"); bg.addColorStop(1, "rgba(235,238,240,0.2)");
         ctx.fillStyle = bg;
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(gx + px * w, gy + py * w); ctx.lineTo(gx - px * w, gy - py * w); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "rgba(79,191,133,0.5)";
+        ctx.strokeStyle = "rgba(235,238,240,0.45)";
         ctx.beginPath(); ctx.ellipse(gx, gy, w, w * 0.45 * sp[2] + 1, Math.atan2(py, px), 0, Math.PI * 2); ctx.stroke();
       }
       const ang = Math.atan2(p[1], p[0]);

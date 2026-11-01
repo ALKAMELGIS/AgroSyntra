@@ -117,7 +117,8 @@ function Screens({ shots, every = 4200, alt }: { shots: string[]; every?: number
 }
 
 /** iPhone-style frame: titanium edge, thin bezel, Dynamic Island, status bar, side buttons, home indicator. */
-function IPhone() {
+function IPhone({ dark }: { dark: boolean }) {
+  const v = (n: string) => (dark ? `${n}-dark` : n);
   return (
     <div className="phone" aria-label="AgroSyntra on iPhone">
       <span className="ib ib-action" /><span className="ib ib-vol1" /><span className="ib ib-vol2" /><span className="ib ib-power" /><span className="ib ib-cam" />
@@ -127,7 +128,7 @@ function IPhone() {
             <b>9:41</b><span className="island" />
             <span className="sb-icons"><i className="sig"><em /><em /><em /><em /></i><i className="wifi" /><i className="bat"><em /></i></span>
           </div>
-          <div className="glass-screen phone-view"><Screens shots={["mobile-field", "mobile-list", "mobile-fleet"]} every={3600} alt="AgroSyntra on a phone" /></div>
+          <div className="glass-screen phone-view"><Screens key={String(dark)} shots={["mobile-field", "mobile-list", "mobile-fleet"].map(v)} every={3600} alt="AgroSyntra on a phone" /></div>
           <span className="home-ind" />
         </div>
       </div>
@@ -152,7 +153,8 @@ function Globe({ pins }: { pins: string[] }) {
 }
 
 /** Laptop, tablet and phone in a 3D stage that tilts with the pointer and straightens as it scrolls in. */
-function Devices({ t }: { t: Copy }) {
+function Devices({ t, dark }: { t: Copy; dark: boolean }) {
+  const v = (n: string) => (dark ? `${n}-dark` : n);
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = stage.current;
@@ -188,12 +190,12 @@ function Devices({ t }: { t: Copy }) {
       </div>
       <div className="stage" ref={stage} dir="ltr">
         <div className="rig">
-          <div className="tablet"><div className="glass-screen"><Screens shots={["tablet-analytics"]} alt="AgroSyntra on a tablet" /></div></div>
+          <div className="tablet"><div className="glass-screen"><Screens key={String(dark)} shots={["tablet-analytics"].map(v)} alt="AgroSyntra on a tablet" /></div></div>
           <div className="laptop">
-            <div className="lid"><div className="glass-screen"><Screens shots={["gis", "rx", "yieldtab", "irrigation"]} alt="AgroSyntra on a laptop" /></div></div>
+            <div className="lid"><div className="glass-screen"><Screens key={String(dark)} shots={["gis", "rx", "yieldtab", "irrigation"].map(v)} alt="AgroSyntra on a laptop" /></div></div>
             <div className="deck" />
           </div>
-          <IPhone />
+          <IPhone dark={dark} />
         </div>
       </div>
     </section>
@@ -347,7 +349,7 @@ export function Home() {
         </div>
       </div>
 
-      <Devices t={t} />
+      <Devices t={t} dark={theme === "dark"} />
 
       <section id="orbit" className="sec orbit">
         <div className="orbit-in">

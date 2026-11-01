@@ -64,14 +64,15 @@ export function CobeGlobe({ markers, arcs, className = "", speed = 0.0025, dark 
         globe = createGlobe(canvas!, {
           devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
           width, height: width, phi, theta: 0.28,
-          dark: dark ? 1 : 0, diffuse: dark ? 1.4 : 1.5, mapSamples: 16000, mapBrightness: dark ? 5 : 10,
-          baseColor: dark ? [0.22, 0.26, 0.24] : [1, 1, 1],
+          // silver Earth with a soft, translucent white halo
+          dark: dark ? 1 : 0, diffuse: 1.25, mapSamples: 16000, mapBrightness: dark ? 7 : 10, mapBaseBrightness: 0.04,
+          baseColor: dark ? [0.74, 0.76, 0.78] : [1, 1, 1],
           markerColor: [0.31, 0.75, 0.52],
-          glowColor: dark ? [0.07, 0.16, 0.11] : [0.94, 0.93, 0.91],
+          glowColor: dark ? [0.36, 0.37, 0.38] : [0.94, 0.93, 0.91],
           markerElevation: 0.02,
           markers: markers.map((m) => ({ location: m.location, size: 0.03, id: m.id })),
           arcs: arcs.map((a) => ({ from: a.from, to: a.to, id: a.id })),
-          arcColor: [0.31, 0.75, 0.52], arcWidth: 0.5, arcHeight: 0.22, opacity: 0.85,
+          arcColor: [0.88, 0.9, 0.92], arcWidth: 0.5, arcHeight: 0.22, opacity: 0.9,
         });
       } catch { return; } // no WebGL: the section still reads fine without the globe
       io.observe(canvas!);

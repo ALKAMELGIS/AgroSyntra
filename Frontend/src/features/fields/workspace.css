@@ -1426,7 +1426,7 @@
 
 /* phones: the field list is a full screen over the map, the top bar keeps its filters as icon buttons */
 @media (max-width: 560px) {
-  .wx-explorer:not(.is-collapsed) { width: 100%; box-shadow: none; border-right: none; }
+  .wx-explorer:not(.is-collapsed) { width: 100%; box-shadow: none; border-right: none; background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .wx-topbar .dd-btn { padding: 0; width: 34px; height: 34px; justify-content: center; position: relative; }
   .wx-topbar .dd-value, .wx-topbar .dd-chev { display: none; }
   .wx-topbar .dd-icon { display: inline-flex; }
