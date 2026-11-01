@@ -39,9 +39,10 @@ from app.models.precision import (
     Zone,
     ZoneMap,
 )
+from app.models.reports import ReportSchedule, ReportShare
 
 __all__ = [
-    "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession",
+    "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession", "ReportSchedule", "ReportShare",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",

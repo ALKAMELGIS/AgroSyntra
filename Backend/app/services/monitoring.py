@@ -13,10 +13,8 @@ Alerts are de-duplicated (one per field and image / per farm and day) and option
 from __future__ import annotations
 
 import logging
-import smtplib
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from email.message import EmailMessage
 
 import numpy as np
 from sqlalchemy import select, text
@@ -286,8 +284,10 @@ def scan_all(db: Session) -> dict:
 
 # ------------------------------------------------------------------ e-mail
 def send_emails(db: Session, org_id: uuid.UUID) -> int:
+    from app.services import mailer
+
     s = get_settings()
-    if not s.smtp_host:
+    if not mailer.configured(db):
         return 0
     pending = list(db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.emailed_at.is_(None), Alert.severity != "info")
                               .order_by(Alert.created_at)))
@@ -304,17 +304,9 @@ def send_emails(db: Session, org_id: uuid.UUID) -> int:
         mine = [a for a in pending if p.get(KIND_FOR_PREF.get(a.kind, a.kind), True)]
         if not mine:
             continue
-        msg = EmailMessage()
-        msg["From"], msg["To"] = s.smtp_from, email
-        msg["Subject"] = mine[0].title if len(mine) == 1 else f"{len(mine)} field alerts — {mine[0].title}"
+        subject = mine[0].title if len(mine) == 1 else f"{len(mine)} field alerts — {mine[0].title}"
         lines = [f"• {a.title}\n  {a.body}" for a in mine]
-        msg.set_content("\n\n".join(lines) + f"\n\nOpen AgroSyntra: {s.public_web_url}/fields\n")
-        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
-            if s.smtp_tls:
-                smtp.starttls()
-            if s.smtp_user:
-                smtp.login(s.smtp_user, s.smtp_password or "")
-            smtp.send_message(msg)
+        mailer.send(db, [email], subject, "\n\n".join(lines) + f"\n\nOpen AgroSyntra: {s.public_web_url}/fields\n")
         sent += 1
     now = datetime.now(UTC)
     for a in pending:

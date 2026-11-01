@@ -3,6 +3,7 @@ import { Button, Field, Input, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
+import { ReportDelivery } from "./ReportDelivery";
 
 type Org = { id: string; name: string; country: string | null; billing_email: string | null; timezone: string | null; work_start_h: number; work_end_h: number };
 
@@ -65,6 +66,7 @@ export default function SettingsPage() {
           {can("org:manage") && <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/orgs/current", { method: "PATCH", body: { ...o, country: o.country || undefined, ...(o.timezone === null ? { timezone: "" } : {}) } }); org.reload(); reload(); setO({}); }, "Organization saved")}>Save organization</Button>}
         </div>
       )}
+      <ReportDelivery />
     </div>
   );
 }

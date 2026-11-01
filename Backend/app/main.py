@@ -30,6 +30,7 @@ async def lifespan(_: FastAPI):
     if settings.monitoring_enabled and settings.env != "test":
         tasks.append(asyncio.create_task(_monitoring_loop()))
         tasks.append(asyncio.create_task(_fleet_loop()))
+        tasks.append(asyncio.create_task(_reports_loop()))
     yield
     for t in tasks:
         t.cancel()
@@ -64,6 +65,32 @@ async def _fleet_loop() -> None:
         except Exception:  # noqa: BLE001 - keep the loop alive
             log.exception("fleet sync failed")
         await asyncio.sleep(max(15, settings.fleet_poll_seconds))
+
+
+async def _reports_loop() -> None:
+    """E-mail scheduled season / field reports when their time comes (checked every 5 minutes)."""
+    log = logging.getLogger("agrosyntra.reports")
+    await asyncio.sleep(60)
+    while True:
+        try:
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services.report_delivery import run_due
+
+                db = SessionLocal()
+                try:
+                    return run_due(db)
+                finally:
+                    db.close()
+
+            r = await asyncio.to_thread(run)
+            if r.get("sent") or r.get("failed"):
+                log.info("scheduled reports: %s", r)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("scheduled reports failed")
+        await asyncio.sleep(300)
 
 
 async def _monitoring_loop() -> None:

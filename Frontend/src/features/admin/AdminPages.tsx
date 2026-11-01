@@ -415,6 +415,7 @@ export function PlatformSettingsPage() {
   return (
     <div className="page">
       <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
+      <EmailServerCard />
       <div className="grid grid-2">
         {Object.entries(s.data!.settings).map(([k, v]) => (
           <div key={k} className="card col gap-3">
@@ -425,6 +426,58 @@ export function PlatformSettingsPage() {
       </div>
       <div className="card"><h3>Role permissions (read-only, defined in code)</h3>
         <div className="table-wrap" style={{ marginTop: 12 }}><table className="table"><tbody>{Object.entries(s.data!.roles).map(([r, perms]) => <tr key={r}><td><Badge tone="navy">{r}</Badge></td><td className="subtle mono">{perms.join("  ")}</td></tr>)}</tbody></table></div>
+      </div>
+    </div>
+  );
+}
+
+type EmailCfg = { host: string; port: number; user: string; sender: string; tls: boolean; has_password: boolean; active_source: "admin" | "environment" | null };
+
+/** Outgoing e-mail server for scheduled reports and alerts. The password is write-only: it is stored encrypted and never shown again. */
+function EmailServerCard() {
+  const toast = useToast();
+  const cfg = useApi<EmailCfg>("/admin/email");
+  const [d, setD] = useState<Partial<EmailCfg> & { password?: string }>({});
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!cfg.data) return null;
+  const v = { ...cfg.data, ...d };
+  const set = (p: Partial<typeof d>) => setD({ ...d, ...p });
+  const save = async () => {
+    setBusy("save");
+    try { await api("/admin/email", { method: "PUT", body: { ...v, port: Number(v.port) || 587 } }); toast("E-mail server saved"); setD({}); cfg.reload(); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const test = async () => {
+    setBusy("test");
+    try {
+      const r = await api<{ ok: boolean; error?: string; to?: string }>("/admin/email/test", { body: { to }, signal: AbortSignal.timeout(60_000) });
+      r.ok ? toast(`Test e-mail sent to ${r.to}`) : toast(r.error ?? "Failed", true);
+    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const src = cfg.data.active_source;
+  return (
+    <div className="card col gap-3">
+      <div className="row between">
+        <div><h3>E-mail server (SMTP)</h3><p className="subtle">Used for scheduled reports and alert e-mails.</p></div>
+        <Badge tone={src ? "green" : "warn"}>{src === "admin" ? "Active — set here" : src === "environment" ? "Active — from server environment" : "Not set up"}</Badge>
+      </div>
+      <div className="grid grid-3">
+        <Field label="Host"><Input placeholder="smtp.example.com" value={v.host} onChange={(e) => set({ host: e.target.value })} /></Field>
+        <Field label="Port"><Input type="number" value={v.port} onChange={(e) => set({ port: Number(e.target.value) })} /></Field>
+        <Field label="Sender" hint="e.g. AgroSyntra <reports@your-domain.com>"><Input value={v.sender} onChange={(e) => set({ sender: e.target.value })} /></Field>
+        <Field label="User name"><Input autoComplete="off" value={v.user} onChange={(e) => set({ user: e.target.value })} /></Field>
+        <Field label="Password" hint={cfg.data.has_password ? "Saved — leave empty to keep it" : undefined}>
+          <Input type="password" autoComplete="new-password" placeholder={cfg.data.has_password ? "••••••••" : ""} value={d.password ?? ""} onChange={(e) => set({ password: e.target.value })} /></Field>
+        <Field label="Security">
+          <select className="select" value={v.tls ? "tls" : "none"} onChange={(e) => set({ tls: e.target.value === "tls" })}>
+            <option value="tls">STARTTLS (recommended)</option><option value="none">None</option>
+          </select></Field>
+      </div>
+      <div className="row wrap" style={{ gap: 8, alignItems: "flex-end" }}>
+        <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
+        <Field label="Send a test to"><Input type="email" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <Button loading={busy === "test"} disabled={!src} onClick={test}>Send test e-mail</Button>
       </div>
     </div>
   );

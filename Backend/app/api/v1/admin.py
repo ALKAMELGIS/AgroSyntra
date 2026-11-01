@@ -42,7 +42,7 @@ from app.schemas.common import (
 )
 from app.services import billing, credits
 from app.services.audit import audit
-from app.services.settings_store import DEFAULTS, all_settings, set_setting
+from app.services.settings_store import DEFAULTS, PRIVATE, all_settings, set_setting
 
 router = APIRouter(prefix="/admin", tags=["owner admin"])
 
@@ -398,7 +398,7 @@ def get_settings_(admin: User = Depends(require_superadmin), db: Session = Depen
 
 @router.put("/settings/{key}")
 def put_setting(key: str, request: Request, value: Any = Body(..., embed=True), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
-    if key not in DEFAULTS:
+    if key not in DEFAULTS or key in PRIVATE:
         raise NotFound("Setting")
     if isinstance(DEFAULTS[key], dict) and not isinstance(value, dict):
         raise BadRequest("Value must be an object")
@@ -408,6 +408,40 @@ def put_setting(key: str, request: Request, value: Any = Body(..., embed=True), 
     audit(db, "admin.setting_changed", actor_id=admin.id, data={"key": key, "value": value}, ip=client_ip(request))
     db.commit()
     return {"key": key, "value": value}
+
+
+# ------------------------------------------------------------------ outgoing e-mail (report delivery, alerts)
+@router.get("/email")
+def email_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import mailer
+
+    return mailer.public_config(db)
+
+
+@router.put("/email")
+def save_email_settings(request: Request, body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import mailer
+
+    port = body.get("port") or 587
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise BadRequest("Port must be between 1 and 65535")
+    mailer.save_config(db, body)
+    audit(db, "admin.email_changed", actor_id=admin.id, data={"host": body.get("host"), "user": body.get("user"), "password_changed": bool(body.get("password"))},
+          ip=client_ip(request))
+    db.commit()
+    return mailer.public_config(db)
+
+
+@router.post("/email/test")
+def test_email(body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import mailer
+
+    to = (body.get("to") or admin.email or "").strip()
+    try:
+        mailer.send(db, [to], "AgroSyntra — test e-mail", "Your e-mail server works: AgroSyntra can send scheduled reports and alerts.")
+    except Exception as e:  # noqa: BLE001 - shown to the admin as-is
+        return {"ok": False, "error": str(e)[:300] or e.__class__.__name__}
+    return {"ok": True, "to": to}
 
 
 @router.get("/audit")

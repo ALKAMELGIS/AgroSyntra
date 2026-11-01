@@ -1,9 +1,10 @@
-import { FileSpreadsheet, FileText, FileType2, Download } from "lucide-react";
+import { FileSpreadsheet, FileText, FileType2, Download, Share2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { download, type Season } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
+import { ShareReportModal } from "@/features/settings/ReportDelivery";
 
 type Fmt = "pdf" | "docx" | "xlsx";
 const FORMATS: { id: Fmt; icon: ReactNode; title: string; who: string }[] = [
@@ -24,6 +25,7 @@ export function SeasonReportModal({ onClose }: { onClose: () => void }) {
   const [lang, setLang] = useState<"en" | "ar">(currentLang() === "ar" ? "ar" : "en");
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useEffect(() => { if (vra.data) setPrices(Object.fromEntries(vra.data.crops.map((c) => [c, readPrice(c)]))); }, [vra.data]);
 
   const go = async () => {
@@ -40,7 +42,10 @@ export function SeasonReportModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Season report" onClose={onClose}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={<Download size={15} />} loading={busy} onClick={go}>Download</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button icon={<Share2 size={15} />} onClick={() => setSharing(true)}>Share link</Button>
+        <Button variant="primary" icon={<Download size={15} />} loading={busy} onClick={go}>Download</Button></>}>
+      {sharing && <ShareReportModal title="Season report — AgroSyntra" onClose={() => setSharing(false)}
+        body={{ kind: "season", format: fmt, lang, ...(season ? { season_id: season } : {}), prices: Object.fromEntries(Object.entries(prices).filter(([, v]) => v > 0)) }} />}
       <div className="sr">
         <p className="fc-intro">One clear report for the season: production, what the variable rate saved and earned, a traffic light per field and what to do next season.</p>
         <div className="sr-formats" role="radiogroup" aria-label="Format">

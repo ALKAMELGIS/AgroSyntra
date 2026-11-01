@@ -21,7 +21,10 @@ DEFAULTS: dict[str, Any] = {
     "tax_rate_percent": 0,
     "company": {"name": "AgroSyntra", "address": "", "tax_id": "", "email": "billing@agrosyntra.app"},
     "maintenance_message": "",
+    # outgoing e-mail (report delivery, alerts); the password is stored sealed and never returned by the API
+    "smtp": {"host": "", "port": 587, "user": "", "password_enc": None, "sender": "", "tls": True},
 }
+PRIVATE = {"smtp"}  # edited through their own endpoints, never listed with the generic settings
 
 
 def get_setting(db: Session, key: str) -> Any:
@@ -44,7 +47,7 @@ def set_setting(db: Session, key: str, value: Any) -> None:
 
 
 def all_settings(db: Session) -> dict[str, Any]:
-    return {k: get_setting(db, k) for k in DEFAULTS}
+    return {k: get_setting(db, k) for k in DEFAULTS if k not in PRIVATE}
 
 
 def credit_cost(db: Session, action: str) -> int:

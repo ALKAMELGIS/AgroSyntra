@@ -1,9 +1,10 @@
-import { Download, FileDown, FileSpreadsheet, FileText, FileType2 } from "lucide-react";
+import { Download, FileDown, FileSpreadsheet, FileText, FileType2, Share2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Spinner, useToast } from "@/design-system/components";
 import { download, type FieldT, type Prescription, type Season, type ZoneMapT } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
 import "@/features/fleet/fleet.css";
+import { ShareReportModal } from "@/features/settings/ReportDelivery";
 
 type Fmt = "pdf" | "docx" | "xlsx";
 const FORMATS: { id: Fmt; icon: ReactNode; title: string; who: string }[] = [
@@ -25,6 +26,7 @@ export function ReportsTab({ field }: { field: FieldT }) {
   const [fmt, setFmt] = useState<Fmt>("pdf");
   const [lang, setLang] = useState<"en" | "ar">(currentLang() === "ar" ? "ar" : "en");
   const [season, setSeason] = useState("");
+  const [sharing, setSharing] = useState(false);
   const get = async (key: string, path: string, name: string, credits?: string) => {
     setBusy(key);
     try { await download(path, name); if (credits) toast(credits); } catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
@@ -56,9 +58,12 @@ export function ReportsTab({ field }: { field: FieldT }) {
                   <option value="ar">العربية</option><option value="en">English</option>
                 </select></label>
             </div>
-            <div><Button variant="primary" icon={<FileDown size={15} />} loading={busy === "report"}
+            <div className="row wrap" style={{ gap: 8 }}><Button variant="primary" icon={<FileDown size={15} />} loading={busy === "report"}
               onClick={() => get("report", `/fields/${field.id}/report?${new URLSearchParams({ format: fmt, lang, ...(season ? { season_id: season } : {}) }).toString()}`,
-                `${safe}-report.${fmt}`, "Report generated (2 credits)")}>Download report</Button></div>
+                `${safe}-report.${fmt}`, "Report generated (2 credits)")}>Download report</Button>
+              <Button icon={<Share2 size={15} />} onClick={() => setSharing(true)}>Share link</Button></div>
+            {sharing && <ShareReportModal title={`${field.name} — AgroSyntra`} onClose={() => setSharing(false)}
+              body={{ kind: "field", field_id: field.id, format: fmt, lang, ...(season ? { season_id: season } : {}) }} />}
           </div>
         ) : <p className="subtle">Your role cannot generate reports.</p>}
       </section>
