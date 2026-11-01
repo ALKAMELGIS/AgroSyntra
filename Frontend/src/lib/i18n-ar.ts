@@ -341,7 +341,9 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Machine left the farm": "خروج آلة من المزرعة", "Machine idling with the engine on": "آلة متوقفة والمحرك يعمل", "Low fuel": "انخفاض الوقود",
+  "On": "مفعّل", "Machine used outside working hours": "استخدام آلة خارج ساعات العمل", "Time zone": "المنطقة الزمنية",
+  "Used for working hours and machine alerts": "تُستخدم لساعات العمل وتنبيهات الآلات", "Automatic (from the country)": "تلقائي (حسب الدولة)",
+  "Working hours": "ساعات العمل", "Machines moving outside these hours raise an alert": "تحرّك الآلات خارج هذه الساعات يُصدر تنبيهاً", "Machine left the farm": "خروج آلة من المزرعة", "Machine idling with the engine on": "آلة متوقفة والمحرك يعمل", "Low fuel": "انخفاض الوقود",
   "Machine stopped reporting while working": "توقف آلة عن الإرسال أثناء العمل", "Farm boundary margin": "هامش حدود المزرعة", "Idle alert after": "تنبيه التوقف بعد",
   "Low fuel below": "انخفاض الوقود تحت", "Alert when it leaves the farm": "تنبيه عند خروجها من المزرعة", "Usually on for field machinery, off for road vehicles": "عادةً مفعّل للآليات الحقلية ومعطّل لمركبات الطرق",
   "Plan refuelling before it stops in the field.": "خطّط للتزود بالوقود قبل أن تتوقف في الحقل.",
@@ -352,6 +354,10 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^(.+) moving outside working hours \((\d\d:\d\d)\)$/, (m) => `${m[1]} تتحرك خارج ساعات العمل (${m[2]})`],
+  [/^(In (.+)|Outside your fields)(?: at (\d+) km\/h)?\. Working hours are (\d\d:\d\d)–(\d\d:\d\d)\.$/,
+    (m) => `${m[2] ? `في ${m[2]}` : "خارج حقولك"}${m[3] ? ` بسرعة ${m[3]} كم/س` : ""}. ساعات العمل ${m[4]}–${m[5]}.`],
+  [/^This device: (.+)$/, (m) => `هذا الجهاز: ${m[1]}`],
   [/^(.+) left the farm$/, (m) => `${m[1]} خرجت من المزرعة`],
   [/^([\d.]+) km from the nearest field(?:, moving at (\d+) km\/h)?\. Open it to follow it live\.$/, (m) => `على بعد ${m[1]} كم من أقرب حقل${m[2] ? ` وتسير بسرعة ${m[2]} كم/س` : ""}. افتحها لمتابعتها مباشرة.`],
   [/^(.+) idle for (?:(\d+) h )?(\d+) min with the engine on$/, (m) => `${m[1]} متوقفة منذ ${m[2] ? `${m[2]} س ` : ""}${m[3]} دقيقة والمحرك يعمل`],

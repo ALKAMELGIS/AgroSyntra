@@ -4,7 +4,11 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
 
-type Org = { id: string; name: string; country: string | null; billing_email: string | null };
+type Org = { id: string; name: string; country: string | null; billing_email: string | null; timezone: string | null; work_start_h: number; work_end_h: number };
+
+const ZONES: string[] = (() => { try { return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("timeZone"); } catch { return ["UTC", "Asia/Dubai", "Asia/Riyadh", "Africa/Cairo", "Europe/London"]; } })();
+const HOURS = Array.from({ length: 48 }, (_, i) => i / 2);
+const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 
 export default function SettingsPage() {
   const { me, can, reload } = useAuth();
@@ -41,8 +45,24 @@ export default function SettingsPage() {
             <Field label="Name"><Input disabled={!can("org:manage")} value={cur.name ?? ""} onChange={(e) => setO({ ...o, name: e.target.value })} /></Field>
             <Field label="Country (ISO-2)"><Input disabled={!can("org:manage")} maxLength={2} value={cur.country ?? ""} onChange={(e) => setO({ ...o, country: e.target.value })} /></Field>
             <Field label="Billing email"><Input disabled={!can("org:manage")} type="email" value={cur.billing_email ?? ""} onChange={(e) => setO({ ...o, billing_email: e.target.value })} /></Field>
+            <Field label="Time zone" hint="Used for working hours and machine alerts">
+              <select className="select" disabled={!can("org:manage")} value={cur.timezone ?? ""} onChange={(e) => setO({ ...o, timezone: e.target.value || null })}>
+                <option value="">Automatic (from the country)</option>
+                {!ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone) ? null : <option value={Intl.DateTimeFormat().resolvedOptions().timeZone}>This device: {Intl.DateTimeFormat().resolvedOptions().timeZone}</option>}
+                {ZONES.map((z) => <option key={z} value={z} data-no-i18n>{z}</option>)}
+              </select>
+            </Field>
+            <Field label="Working hours" hint="Machines moving outside these hours raise an alert">
+              <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                <select className="select" disabled={!can("org:manage")} value={cur.work_start_h ?? 5} onChange={(e) => setO({ ...o, work_start_h: Number(e.target.value) })}>
+                  {HOURS.slice(0, 47).map((h) => <option key={h} value={h}>{hhmm(h)}</option>)}</select>
+                <span>–</span>
+                <select className="select" disabled={!can("org:manage")} value={cur.work_end_h ?? 20} onChange={(e) => setO({ ...o, work_end_h: Number(e.target.value) })}>
+                  {[...HOURS.slice(1), 24].map((h) => <option key={h} value={h}>{h === 24 ? "24:00" : hhmm(h)}</option>)}</select>
+              </div>
+            </Field>
           </div>
-          {can("org:manage") && <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/orgs/current", { method: "PATCH", body: { ...o, country: o.country || undefined } }); org.reload(); reload(); setO({}); }, "Organization saved")}>Save organization</Button>}
+          {can("org:manage") && <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/orgs/current", { method: "PATCH", body: { ...o, country: o.country || undefined, ...(o.timezone === null ? { timezone: "" } : {}) } }); org.reload(); reload(); setO({}); }, "Organization saved")}>Save organization</Button>}
         </div>
       )}
     </div>

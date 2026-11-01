@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
+import { Bell, CheckCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -26,6 +26,7 @@ const KIND: Record<string, { icon: ReactNode; label: string }> = {
   fleet_idle: { icon: <Timer size={15} />, label: "Machine idling with the engine on" },
   fleet_fuel: { icon: <Fuel size={15} />, label: "Low fuel" },
   fleet_offline: { icon: <WifiOff size={15} />, label: "Machine stopped reporting while working" },
+  fleet_after_hours: { icon: <Moon size={15} />, label: "Machine used outside working hours" },
 };
 
 function ago(iso: string): string {

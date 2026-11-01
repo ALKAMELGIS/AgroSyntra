@@ -5,7 +5,8 @@ Checked every fleet cycle (about a minute) from each machine's latest position:
                       (all fields + a margin) to outside it;
   * long idle       – engine on, not moving, for N minutes (fuel burnt for nothing);
   * low fuel        – below N % (once per tank: re-armed after a refill);
-  * stopped reporting while it was working or driving (tracker unplugged, no coverage, theft).
+  * stopped reporting while it was working or driving (tracker unplugged, no coverage, theft);
+  * used outside working hours – a machine (not a worker's phone) moves at night, in the organisation's time zone.
 Alerts de-duplicate per episode (key = machine + the moment the episode started).
 """
 from __future__ import annotations
@@ -13,7 +14,8 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from pyproj import Transformer
 from shapely import contains_xy, prepare
@@ -22,7 +24,7 @@ from shapely.ops import transform, unary_union
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.models import FleetAsset
+from app.models import FleetAsset, Organization
 from app.services import geo
 from app.services.fleet.service import MOVING_KMH, field_index, geofence_on, status
 
@@ -51,12 +53,47 @@ def farm_zone(db: Session, org_id: uuid.UUID, margin_m: float):
     return out
 
 
+COUNTRY_TZ = {
+    "AE": "Asia/Dubai", "SA": "Asia/Riyadh", "OM": "Asia/Muscat", "QA": "Asia/Qatar", "KW": "Asia/Kuwait", "BH": "Asia/Bahrain",
+    "EG": "Africa/Cairo", "JO": "Asia/Amman", "IQ": "Asia/Baghdad", "LB": "Asia/Beirut", "SY": "Asia/Damascus", "YE": "Asia/Aden",
+    "MA": "Africa/Casablanca", "DZ": "Africa/Algiers", "TN": "Africa/Tunis", "LY": "Africa/Tripoli", "SD": "Africa/Khartoum",
+    "TR": "Europe/Istanbul", "UA": "Europe/Kyiv", "PK": "Asia/Karachi", "IN": "Asia/Kolkata", "GB": "Europe/London",
+    "DE": "Europe/Berlin", "FR": "Europe/Paris", "ES": "Europe/Madrid", "IT": "Europe/Rome", "NL": "Europe/Amsterdam",
+}
+
+
+def org_timezone(db: Session, org_id: uuid.UUID) -> ZoneInfo:
+    """The organisation's time zone; without one set: its country's, else the solar offset of its fields."""
+    org = db.get(Organization, org_id)
+    for name in (org.timezone if org else None, COUNTRY_TZ.get((org.country or "").upper()) if org else None):
+        if name:
+            try:
+                return ZoneInfo(name)
+            except Exception:  # noqa: BLE001 - unknown name: fall through
+                pass
+    fields = field_index(db, org_id)
+    if fields:
+        lon = sum(g.centroid.x for _, _, g in fields) / len(fields)
+        off = max(-12, min(14, round(lon / 15)))
+        return ZoneInfo("Etc/UTC" if off == 0 else f"Etc/GMT{-off:+d}")  # Etc/GMT-4 is UTC+4
+    return ZoneInfo("Etc/UTC")
+
+
+def outside_hours(local: datetime, start_h: float, end_h: float) -> bool:
+    h = local.hour + local.minute / 60
+    return not (start_h <= h < end_h) if start_h < end_h else (end_h <= h < start_h)
+
+
 def _idle_since(db: Session, a: FleetAsset) -> datetime | None:
     """Start of the current stop with the engine running: just after the last moving / engine-off position."""
     last_active = db.execute(text("SELECT max(ts) FROM fleet_positions WHERE asset_id = :a AND (speed_kmh >= :v OR engine_on IS FALSE)"),
                              {"a": a.id, "v": MOVING_KMH}).scalar()
     q = "SELECT min(ts) FROM fleet_positions WHERE asset_id = :a" + (" AND ts > :t" if last_active else "")
     return db.execute(text(q), {"a": a.id, "t": last_active}).scalar()
+
+
+def _hhmm(h: float) -> str:
+    return f"{int(h) % 24:02d}:{int(round((h % 1) * 60)):02d}"
 
 
 def _fmt_min(m: float) -> str:
@@ -70,6 +107,9 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
     now = now or datetime.now(UTC)
     th = org_thresholds(db, org_id)
     zone = None
+    tz = org_timezone(db, org_id)
+    org = db.get(Organization, org_id)
+    start_h, end_h = (org.work_start_h, org.work_end_h) if org else (5.0, 20.0)
     n = 0
     for a in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org_id, FleetAsset.active.is_(True), FleetAsset.last_at.is_not(None))):
         st = dict(a.alert_state or {})
@@ -130,6 +170,17 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
                     body=(f"Last position in {last['field_name']}" if last.get("field_name") else "Last position outside your fields")
                     + " — tracker unplugged, no mobile coverage or the machine was switched off abruptly.", data=data):
                 n += 1
+        # used outside working hours (one alert per machine per night)
+        if cur in ("working", "moving") and a.kind != "worker" and th["fleet_after_hours"]:
+            local = a.last_at.astimezone(tz)
+            if outside_hours(local, start_h, end_h):
+                night = (local - timedelta(hours=start_h)).date().isoformat()
+                sp = last.get("speed_kmh")
+                if _add(db, org_id, f"fleet_after_hours:{a.id}:{night}", field_id=fid, kind="fleet_after_hours", severity="critical",
+                        title=f"{a.name} moving outside working hours ({local:%H:%M})",
+                        body=(f"In {last['field_name']}" if last.get("field_name") else "Outside your fields")
+                        + (f" at {sp:.0f} km/h" if sp else "") + f". Working hours are {_hhmm(start_h)}–{_hhmm(end_h)}.", data=data):
+                    n += 1
         st["status"] = cur
         if st != (a.alert_state or {}):
             a.alert_state = st

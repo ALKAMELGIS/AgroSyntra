@@ -273,3 +273,40 @@ def test_track_ignores_gps_jumps(client, make_account):
     aid = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]["id"]
     st = client.get(f"{BASE}/fleet/assets/{aid}/track", headers=a.h, params={"from": (t0 - timedelta(minutes=1)).isoformat()}).json()["stats"]
     assert st["distance_km"] < 0.7 and st["max_kmh"] < 20
+
+
+def test_after_hours_alert_uses_org_time_zone(client, make_account, db):
+    import uuid as _uuid
+
+    from app.services.fleet import alerts as fleet_alerts
+
+    a = make_account()
+    assert client.patch(f"{BASE}/orgs/current", headers=a.h, json={"timezone": "Mars/Base"}).status_code == 422
+    o = client.patch(f"{BASE}/orgs/current", headers=a.h, json={"timezone": "Asia/Dubai", "work_start_h": 6, "work_end_h": 19}).json()
+    assert o["timezone"] == "Asia/Dubai" and o["work_end_h"] == 19
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    org = _uuid.UUID(a.org_id)
+
+    def at(utc: datetime, dev="TR", **kw):
+        client.post(f"{BASE}/fleet/ingest/{tok}", json={"device_id": dev, "lat": 48.53, "lon": 32.0, "ts": utc.isoformat(), "speed": 20, **kw})
+        db.expire_all()
+        return fleet_alerts.check_org(db, org, now=utc + timedelta(seconds=30))
+
+    day = datetime(2026, 10, 31, 8, 0, tzinfo=UTC)  # 12:00 in Dubai
+    assert at(day) == 0
+    night = datetime(2026, 10, 31, 19, 30, tzinfo=UTC)  # 23:30 in Dubai
+    assert at(night) == 1
+    assert at(night + timedelta(hours=4)) == 0  # 03:30, same night: no repeat
+    assert at(night + timedelta(hours=4), dev="PHONE") == 1  # another machine…
+    pid = next(x["id"] for x in client.get(f"{BASE}/fleet/assets", headers=a.h).json() if x["external_id"] == "PHONE")
+    client.patch(f"{BASE}/fleet/assets/{pid}", headers=a.h, json={"kind": "worker"})
+    at(night + timedelta(days=1), dev="PHONE")  # …but workers' phones are never "after hours"
+    ah = [x for x in client.get(f"{BASE}/alerts", headers=a.h).json()["items"] if x["kind"] == "fleet_after_hours"]
+    assert len(ah) == 2
+    t = ah[-1]
+    assert "(23:30)" in t["title"] and "06:00–19:00" in t["body"]
+    # without a time zone: from the country, else from the fields' longitude
+    client.patch(f"{BASE}/orgs/current", headers=a.h, json={"timezone": "", "country": "AE"})
+    db.expire_all()
+    assert str(fleet_alerts.org_timezone(db, org)) == "Asia/Dubai"
+    assert fleet_alerts.outside_hours(datetime(2026, 1, 1, 23, 0), 22, 6) is False and fleet_alerts.outside_hours(datetime(2026, 1, 1, 12, 0), 22, 6) is True

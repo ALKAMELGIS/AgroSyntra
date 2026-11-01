@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class ORM(BaseModel):
@@ -75,12 +75,31 @@ class OrgUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     country: str | None = Field(default=None, min_length=2, max_length=2)
     billing_email: EmailStr | None = None
+    timezone: str | None = Field(default=None, max_length=64)
+    work_start_h: float | None = Field(default=None, ge=0, lt=24)
+    work_end_h: float | None = Field(default=None, gt=0, le=24)
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v: str | None) -> str | None:
+        if v in (None, ""):
+            return None
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ValueError("Unknown time zone") from e
+        return v
 
 
 class OrgOut(ORM):
     id: uuid.UUID
     name: str
     country: str | None
+    timezone: str | None = None
+    work_start_h: float = 5.0
+    work_end_h: float = 20.0
     billing_email: str | None
     is_suspended: bool
     created_at: datetime
