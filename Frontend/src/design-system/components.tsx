@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
@@ -80,7 +81,8 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
-  return (
+  // portal: a modal opened from inside a panel must not be trapped under the top bar by the panel's stacking context
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="row between" style={{ marginBottom: 16 }}>
@@ -90,7 +92,8 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
         <div className="col gap-4">{children}</div>
         {footer && <div className="row" style={{ justifyContent: "flex-end", marginTop: 20, gap: 8 }}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

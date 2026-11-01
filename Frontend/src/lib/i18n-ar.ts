@@ -341,7 +341,11 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Machine used outside working hours": "استخدام آلة خارج ساعات العمل", "Time zone": "المنطقة الزمنية",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "km": "كم", "km/h": "كم/س", "Work report": "تقرير العمل", "This month": "هذا الشهر",
+  "Machines": "الآلات", "Machine": "الآلة", "In fields": "داخل الحقول", "Idle, engine on": "توقف والمحرك يعمل", "Area covered": "المساحة المغطاة",
+  "Hours per day": "الساعات يومياً", "Covered": "المغطاة", "Fuel used": "الوقود المستهلك", "Machine hours": "ساعات الآلات", "Export Excel": "تصدير Excel",
+  "Show on the map": "عرض على الخريطة", "width?": "العرض؟", "Set the implement width to compute it": "حدّد عرض المعدّة لحسابها",
+  "No machine positions in this period.": "لا توجد مواقع للآلات في هذه الفترة.", "Choose a period of up to 31 days": "اختر فترة حتى 31 يوماً", "Machine used outside working hours": "استخدام آلة خارج ساعات العمل", "Time zone": "المنطقة الزمنية",
   "Used for working hours and machine alerts": "تُستخدم لساعات العمل وتنبيهات الآلات", "Automatic (from the country)": "تلقائي (حسب الدولة)",
   "Working hours": "ساعات العمل", "Machines moving outside these hours raise an alert": "تحرّك الآلات خارج هذه الساعات يُصدر تنبيهاً", "Machine left the farm": "خروج آلة من المزرعة", "Machine idling with the engine on": "آلة متوقفة والمحرك يعمل", "Low fuel": "انخفاض الوقود",
   "Machine stopped reporting while working": "توقف آلة عن الإرسال أثناء العمل", "Farm boundary margin": "هامش حدود المزرعة", "Idle alert after": "تنبيه التوقف بعد",
@@ -354,6 +358,9 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^Local days · (.+)$/, (m) => `أيام محلية · ${m[1]}`],
+  [/^([\d.,]+) km$/, (m) => `${m[1]} كم`],
+  [/^([\d.,]+) ha \(([\d.,]+)%\)$/, (m) => `${m[1]} هكتار (${m[2]}%)`],
   [/^(.+) moving outside working hours \((\d\d:\d\d)\)$/, (m) => `${m[1]} تتحرك خارج ساعات العمل (${m[2]})`],
   [/^(In (.+)|Outside your fields)(?: at (\d+) km\/h)?\. Working hours are (\d\d:\d\d)–(\d\d:\d\d)\.$/,
     (m) => `${m[2] ? `في ${m[2]}` : "خارج حقولك"}${m[3] ? ` بسرعة ${m[3]} كم/س` : ""}. ساعات العمل ${m[4]}–${m[5]}.`],

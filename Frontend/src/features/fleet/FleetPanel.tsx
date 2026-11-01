@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, Battery, Cable, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
+  ArrowLeft, Battery, Cable, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { ConnectionsModal } from "./ConnectionsModal";
+import { FleetReport } from "./FleetReport";
 import "./fleet.css";
 import { KINDS, STATUS_COLOR, STATUS_LABEL, ago, type FleetAssetT, type FleetLive, type FleetStatus, type TrackT } from "./types";
 
@@ -49,7 +50,8 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
   const { can } = useAuth();
   const toast = useToast();
   const [q, setQ] = useState("");
-  const [peek, setPeek] = useState(false); // phone bottom sheet: collapsed to its header
+  const [peek, setPeek] = useState(false);
+  const [report, setReport] = useState(false); // phone bottom sheet: collapsed to its header
   const [filter, setFilter] = useState<FleetStatus | "">("");
   const [conns, setConns] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -77,6 +79,7 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
             <span className="subtle num">{assets.length} machines{live ? ` · updated ${ago(live.server_time)}` : ""}</span>
           </div>
           <div className="row" style={{ gap: 4 }}>
+            <button type="button" className="wx-icon-btn" title="Work report" aria-label="Work report" onClick={() => setReport(true)}><FileBarChart size={17} /></button>
             <button type="button" className="wx-icon-btn" title="Connections" aria-label="Connections" onClick={() => setConns(true)}><Cable size={17} /></button>
             {can("fields:write") && <button type="button" className="wx-icon-btn" title="Add machine" aria-label="Add machine" onClick={() => setAddOpen(true)}><Plus size={17} /></button>}
           </div>
@@ -117,6 +120,7 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
         ))}
       </div>
       {conns && <ConnectionsModal onClose={() => setConns(false)} />}
+      {report && <FleetReport onClose={() => setReport(false)} onSelect={(id) => onSelect(id)} />}
       {addOpen && <AssetModal onClose={() => setAddOpen(false)} onSaved={(a) => { setAddOpen(false); onSelect(a.id); }} />}
     </aside>
   );

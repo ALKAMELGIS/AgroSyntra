@@ -8,6 +8,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from pyproj import Transformer
 from shapely import contains_xy, prepare
 from shapely.geometry import LineString, mapping
 from shapely.ops import unary_union
@@ -140,6 +141,41 @@ def _hav_m(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 2 * r * math.asin(min(1, math.sqrt(h)))
 
 
+def _swath(segs: list[tuple], crs, width: float):
+    """Worked strip: consecutive segments chained into polylines, projected in one call, buffered once per chain
+    (thousands of tiny buffers + a big union were the slow part)."""
+    chains: list[list] = []
+    for a, b in segs:
+        if chains and chains[-1][-1] == a:
+            chains[-1].append(b)
+        else:
+            chains.append([a, b])
+    tr = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    polys = []
+    for ch in chains:
+        xs, ys = tr.transform([c[0] for c in ch], [c[1] for c in ch])
+        ln = LineString(list(zip(xs, ys, strict=True)))
+        if ln.length > 0:
+            polys.append(ln.buffer(width / 2, cap_style="flat", join_style="round"))
+    return unary_union(polys)
+
+
+def segments(pts: list[dict]):
+    """Consecutive position pairs that are real driving or standing: (p0, p1, seconds, metres, km/h).
+    Gaps over 10 min are not driving; GPS jumps and out-of-order fixes (impossible movement) are dropped."""
+    for i in range(1, len(pts)):
+        p0, p1 = pts[i - 1], pts[i]
+        dt = (p1["ts"] - p0["ts"]).total_seconds()
+        if dt <= 0 or dt > 600:
+            continue
+        d = _hav_m((p0["lon"], p0["lat"]), (p1["lon"], p1["lat"]))
+        implied = d / dt * 3.6
+        v = p1["speed"] if p1["speed"] is not None else implied
+        if v > 160 or (implied > 60 and implied > 2.5 * v + 20):
+            continue
+        yield p0, p1, dt, d, v
+
+
 def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points: int = 6000) -> dict:
     rows = db.execute(text(
         "SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, heading, engine_on, working, field_id, fuel_pct FROM fleet_positions "
@@ -150,16 +186,7 @@ def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points
     dist = moving_s = idle_s = 0.0
     vmax = 0.0
     per_field: dict = {}
-    for i in range(1, len(pts)):
-        p0, p1 = pts[i - 1], pts[i]
-        dt = (p1["ts"] - p0["ts"]).total_seconds()
-        if dt <= 0 or dt > 600:  # gaps over 10 min are not driving
-            continue
-        d = _hav_m((p0["lon"], p0["lat"]), (p1["lon"], p1["lat"]))
-        implied = d / dt * 3.6
-        v = p1["speed"] if p1["speed"] is not None else implied
-        if v > 160 or (implied > 60 and implied > 2.5 * v + 20):  # GPS jump / out-of-order fix: the movement is impossible
-            continue
+    for p0, p1, dt, d, v in segments(pts):
         vmax = max(vmax, v)
         moving = v >= MOVING_KMH
         dist += d if moving else 0
@@ -180,8 +207,7 @@ def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points
         cov_ha = field_ha = None
         if width and f["segments"] and fid in geoms:
             fg, crs = geo.to_utm(geoms[fid])
-            lines = [geo.project(LineString(s), "EPSG:4326", crs) for s in f["segments"]]
-            sw = unary_union([ln.buffer(width / 2, cap_style="flat") for ln in lines if ln.length > 0]).intersection(fg)
+            sw = _swath(f["segments"], crs, width).intersection(fg)
             cov_ha = round(sw.area / 10_000, 2)
             coverage_feats.append({"type": "Feature", "properties": {"field_id": str(fid), "covered_ha": cov_ha},
                                    "geometry": mapping(geo.project(sw.simplify(0.5), crs, "EPSG:4326"))})

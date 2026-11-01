@@ -1,10 +1,10 @@
 """Fleet & live tracking API: provider connections, machines, live positions, tracks, push ingest."""
 import secrets as pysecrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 from pydantic import Field as PField
 from sqlalchemy import func, select
@@ -265,6 +265,22 @@ def asset_track(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
     if end <= start or end - start > timedelta(days=31):
         raise BadRequest("Choose a period of up to 31 days")
     return fleet.track(ctx.db, a, start if start.tzinfo else start.replace(tzinfo=UTC), end if end.tzinfo else end.replace(tzinfo=UTC))
+
+
+@router.get("/fleet/report")
+def fleet_report(ctx: OrgContext = Depends(require(Perm.fields_read)), start: date = Query(alias="from"), end: date = Query(alias="to"),
+                 format: str = Query(default="json", pattern="^(json|xlsx)$")):  # noqa: A002
+    """Work per machine, per field and per day (local days of the organisation), up to 31 days; `format=xlsx` for Excel."""
+    from app.services.fleet import report
+    from app.services.fleet.alerts import org_timezone
+
+    if end < start or (end - start).days > 30:
+        raise BadRequest("Choose a period of up to 31 days")
+    rep = report.build(ctx.db, ctx.org.id, start, end, org_timezone(ctx.db, ctx.org.id))
+    if format == "xlsx":
+        return Response(report.xlsx(rep, ctx.org.name), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="fleet-report-{start}-{end}.xlsx"'})
+    return rep
 
 
 @router.post("/fleet/assets/{aid}/import")

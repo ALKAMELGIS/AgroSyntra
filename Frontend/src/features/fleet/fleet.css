@@ -93,3 +93,28 @@
   .fl-grab span { width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong, #D0D5DD); }
   .wx-explorer.fl .wx-explorer-head { padding-top: 2px; }
 }
+
+/* ---------- work report */
+.fr { display: flex; flex-direction: column; gap: 12px; }
+.fr-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fr-dates { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); }
+.fr-dates .input { width: 150px; height: 34px; }
+.fr-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.fr-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); min-width: 0; }
+.fr-kpis small { font-size: 11px; color: var(--text-3); }
+.fr-kpis b { font-family: var(--font-display); font-size: 17px; white-space: nowrap; }
+.fr-kpis em { font-style: normal; font-size: 11.5px; color: var(--text-3); font-weight: 600; }
+.fr-warn { color: #DC6803; }
+.fr-chart { border: .5px solid var(--border); border-radius: 12px; padding: 8px 10px 4px; }
+.fr-chart .fl-h { margin: 0 0 6px; }
+.fr-table-wrap { overflow-x: auto; border: .5px solid var(--border); border-radius: 12px; }
+.fr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.fr-table th { text-align: start; font-size: 11px; font-weight: 600; color: var(--text-3); padding: 8px 10px; background: var(--surface-sunken); white-space: nowrap; }
+.fr-table td { padding: 8px 10px; border-top: .5px solid var(--border); white-space: nowrap; }
+.fr-table td:first-child { font-weight: 600; }
+.fr-table td i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 7px; vertical-align: 1px; }
+.fr-table tbody tr:not(.is-static) { cursor: pointer; }
+.fr-table tbody tr:not(.is-static):hover { background: var(--surface-sunken); }
+.fr-machines { white-space: normal !important; color: var(--text-2); min-width: 160px; }
+.fr-tz { font-size: 11.5px; }
+@media (max-width: 720px) { .fr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fr-dates .input { width: 128px; } }

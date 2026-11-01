@@ -310,3 +310,36 @@ def test_after_hours_alert_uses_org_time_zone(client, make_account, db):
     db.expire_all()
     assert str(fleet_alerts.org_timezone(db, org)) == "Asia/Dubai"
     assert fleet_alerts.outside_hours(datetime(2026, 1, 1, 23, 0), 22, 6) is False and fleet_alerts.outside_hours(datetime(2026, 1, 1, 12, 0), 22, 6) is True
+
+
+def test_fleet_report_and_excel(client, make_account):
+    import io
+
+    from openpyxl import load_workbook
+
+    a = make_account()
+    client.patch(f"{BASE}/orgs/current", headers=a.h, json={"timezone": "Europe/Kyiv"})
+    fid = client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD}).json()["id"]
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    t0 = datetime.now(UTC).replace(hour=8, minute=0, second=0, microsecond=0) - timedelta(days=1)
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=[{"device_id": "A", "working": True, **p} for p in _passes(t0=t0)])
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=[{"device_id": "B", "working": True, **p} for p in _passes(t0=t0 + timedelta(days=1))])  # same strips again
+    for x in client.get(f"{BASE}/fleet/assets", headers=a.h).json():
+        client.patch(f"{BASE}/fleet/assets/{x['id']}", headers=a.h, json={"implement_width_m": 12})
+    day = (t0 + timedelta(hours=3)).date()
+    r = client.get(f"{BASE}/fleet/report", headers=a.h, params={"from": day.isoformat(), "to": (day + timedelta(days=1)).isoformat()})
+    assert r.status_code == 200, r.text
+    rep = r.json()
+    assert rep["timezone"] == "Europe/Kyiv" and rep["totals"]["machines"] == 2 and len(rep["days"]) == 2
+    a1, b1 = sorted(rep["assets"], key=lambda x: x["name"])
+    assert a1["moving_h"] > 0.3 and a1["field_h"] > 0.2 and a1["covered_ha"] > 0
+    f = rep["fields"][0]
+    assert f["field_id"] == fid and set(f["machines"]) == {"A", "B"}
+    assert f["covered_ha"] == pytest.approx(a1["covered_ha"], rel=0.05)  # union: the same strips are not counted twice
+    assert rep["days"][0]["assets"] and rep["days"][1]["assets"] and len(rep["days"][0]["assets"]) == 1
+    x = client.get(f"{BASE}/fleet/report", headers=a.h, params={"from": day.isoformat(), "to": day.isoformat(), "format": "xlsx"})
+    assert x.status_code == 200 and x.headers["content-type"].startswith("application/vnd.openxml")
+    wb = load_workbook(io.BytesIO(x.content))
+    assert wb.sheetnames == ["Machines", "Fields", "Daily", "Machine × field"]
+    assert wb["Machines"]["A4"].value == "A" and wb["Machines"]["A5"].value == "Total"
+    assert client.get(f"{BASE}/fleet/report", headers=a.h, params={"from": "2026-01-01", "to": "2026-03-01"}).status_code == 400
