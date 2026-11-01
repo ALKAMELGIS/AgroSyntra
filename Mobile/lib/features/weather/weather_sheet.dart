@@ -3,9 +3,15 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import '../../core/theme/tokens.dart';
 
-class WeatherSheet extends StatelessWidget {
+class WeatherSheet extends StatefulWidget {
   const WeatherSheet({super.key, required this.fieldId});
   final String fieldId;
+  @override
+  State<WeatherSheet> createState() => _WeatherSheetState();
+}
+
+class _WeatherSheetState extends State<WeatherSheet> {
+  late final Future<dynamic> _weather = ApiClient.instance.get('/fields/${widget.fieldId}/weather');
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +19,7 @@ class WeatherSheet extends StatelessWidget {
       expand: false,
       initialChildSize: 0.6,
       builder: (context, controller) => FutureBuilder(
-        future: ApiClient.instance.get('/fields/$fieldId/weather'),
+        future: _weather,
         builder: (context, snap) {
           if (!snap.hasData) return Center(child: snap.hasError ? Text('${snap.error}') : const CircularProgressIndicator());
           final w = snap.data as Map<String, dynamic>;
@@ -42,7 +48,7 @@ class WeatherSheet extends StatelessWidget {
                   title: Text(d['time'][i]),
                   trailing: Text('${d['temperature_2m_min'][i]}° / ${d['temperature_2m_max'][i]}°  ·  ${d['precipitation_sum'][i]} mm'),
                 )),
-            Text('Forecast: ${w['provider'] == 'openweathermap' ? 'OpenWeatherMap' : 'Open-Meteo'} · ${w['step_hours'] ?? 1}-hour steps', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            Text('Forecast: ${w['provider'] == 'openweathermap' ? 'OpenWeatherMap' : 'Open-Meteo'} · ${w['step_hours'] ?? 1}-hour steps', style: const TextStyle(color: SyntraColors.gray500, fontSize: 12)),
           ]);
         },
       ),

@@ -64,6 +64,20 @@ Legend: ✅ built & verified · 🧪 built, not yet verified by a test or live r
   soil-sample collection with distance/bearing, weather sheet — **source only, not compiled** (no Flutter SDK)
 - ⏳ Offline cache & background sync, push notifications
 
+## Phase 4b — Field workspace, productivity v2, VRA v2 (2026-10-31)
+- ✅ Fixed: prescription creation (NameError), cross-field band cache, shared zone PNG deletion, unvalidated rates,
+  stale analyses after boundary edits, overlapping/gapped zone polygons (now an exact coverage of the field)
+- ✅ Map-first workspace: top bar (farm, season, crop, field search, imagery date, account), farm-grouped explorer with
+  filters/favourites/visibility, layer manager (visibility + opacity), hover, docked detail panel, bottom analytics,
+  mobile bottom sheet; boundary vertex editing, split, merge, archive, groups — all on the single MapLibre map
+- ✅ Productivity v2: NDVI/NDRE/EVI/MSAVI/GNDVI, quantile/k-means/Jenks/equal interval/custom, per-season weighting,
+  minimum observations, crop-calendar season windows, scene gallery with include/exclude, stable-area %, versions,
+  merge/split/reclassify, comparison, single-date vegetation zones, imported zone layers (alembic 0005)
+- ✅ VRA v2: seeding/fertilization/spraying/irrigation/multiple, min/max/price/notes, live server preview, per-zone
+  quantities & cost, trial control strips applied in totals + exports, Shapefile/GeoJSON/CSV/GeoTIFF, export re-validation
+- ✅ Jobs: cooperative cancel, automatic failure + refund of jobs whose process died
+- ⏳ ISOXML, yield-monitor import, background worker process
+
 ## Phase 9 — Hardening (next)
 - ⏳ Run `docker compose --profile test run --rm api-test` in CI (GitHub Actions)
 - ⏳ End-to-end browser tests (Playwright) of the workspace and admin panel

@@ -23,6 +23,7 @@ class _SamplingScreenState extends State<SamplingScreen> {
   List<SamplePoint> _points = [];
   Position? _pos;
   String? _error;
+  String? _loadError;
 
   @override
   void initState() {
@@ -38,17 +39,25 @@ class _SamplingScreenState extends State<SamplingScreen> {
     } catch (e) {
       _error = e.toString();
     }
-    final plans = await ApiClient.instance.get('/fields/${widget.field.id}/sampling-plans') as List;
-    setState(() => _plans = plans.cast<Map<String, dynamic>>());
-    if (_plans.isNotEmpty) await _loadPlan(_plans.first['id']);
+    try {
+      final plans = await ApiClient.instance.get('/fields/${widget.field.id}/sampling-plans') as List;
+      setState(() => _plans = plans.cast<Map<String, dynamic>>());
+      if (_plans.isNotEmpty) await _loadPlan(_plans.first['id']);
+    } catch (e) {
+      if (mounted) setState(() => _loadError = e.toString());
+    }
   }
 
   Future<void> _loadPlan(String id) async {
-    final p = await ApiClient.instance.get('/sampling-plans/$id') as Map<String, dynamic>;
-    setState(() {
-      _planId = id;
-      _points = (p['points'] as List).map((e) => SamplePoint.fromJson(e)).toList();
-    });
+    try {
+      final p = await ApiClient.instance.get('/sampling-plans/$id') as Map<String, dynamic>;
+      setState(() {
+        _planId = id;
+        _points = (p['points'] as List).map((e) => SamplePoint.fromJson(e)).toList();
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   Future<void> _collect(SamplePoint p) async {
@@ -82,7 +91,7 @@ class _SamplingScreenState extends State<SamplingScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Soil sampling')),
       body: _plans.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No sampling plan for this field. Create one in the web app.')))
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_loadError ?? 'No sampling plan for this field. Create one in the web app.')))
           : ListView(padding: const EdgeInsets.all(12), children: [
               if (_plans.length > 1)
                 DropdownButtonFormField<String>(

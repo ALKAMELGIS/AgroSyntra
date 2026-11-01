@@ -5,18 +5,28 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/theme/tokens.dart';
 
 const _colors = ['#E5484D', '#F5A524', '#E9D23C', '#16B364', '#3BCB7F', '#3B82F6', '#6366F1', '#A855F7', '#EC4899'];
 const _categories = {'pest': 'Pests', 'disease': 'Disease', 'weed': 'Weeds', 'water': 'Water', 'nutrient': 'Nutrient', 'damage': 'Damage', 'other': 'Other'};
 
 Color hex(String h) => Color(int.parse('FF${h.substring(1)}', radix: 16));
 
+/// Thrown by [currentPosition]; toString() returns a clean, user-facing message
+/// (unlike a plain Exception, which prints with an "Exception: " prefix).
+class LocationException implements Exception {
+  LocationException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 /// Requests location permission and returns the current GPS fix.
 Future<Position> currentPosition() async {
-  if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on location services');
+  if (!await Geolocator.isLocationServiceEnabled()) throw LocationException('Turn on location services');
   var p = await Geolocator.checkPermission();
   if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
-  if (p == LocationPermission.denied || p == LocationPermission.deniedForever) throw Exception('Location permission is required');
+  if (p == LocationPermission.denied || p == LocationPermission.deniedForever) throw LocationException('Location permission is required');
   return Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.best));
 }
 
@@ -120,7 +130,7 @@ class _NewNoteScreenState extends State<NewNoteScreen> {
         TextField(controller: _text, maxLines: 5, decoration: const InputDecoration(labelText: 'Note', alignLabelWithHint: true)),
         const SizedBox(height: 12),
         Text(_pos != null ? 'GPS ${_pos!.latitude.toStringAsFixed(6)}, ${_pos!.longitude.toStringAsFixed(6)} (±${_pos!.accuracy.toStringAsFixed(0)} m)' : (_error ?? 'Getting GPS position…'),
-            style: TextStyle(color: _error != null ? Colors.red : Colors.grey)),
+            style: TextStyle(color: _error != null ? SyntraColors.danger : SyntraColors.gray500)),
         if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
       ]),
     );

@@ -96,7 +96,7 @@ function Pricing() {
                 <h3>{p.name}</h3>
                 <p className="plan-desc">{p.description}</p>
                 <div className="price">{price === 0 ? "Free" : money(price, p.currency)}{price > 0 && <small>/{yearly ? "year" : "month"}</small>}</div>
-                <p className="plan-meta">{p.monthly_credits.toLocaleString()} credits / month · {p.limits.max_area_ha ? `${p.limits.max_area_ha.toLocaleString()} ha` : "unlimited ha"}</p>
+                <p className="plan-meta">{p.monthly_credits.toLocaleString()} credits / month · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString()} ha` : "unlimited ha"}</p>
                 <a className={`btn ${featured ? "btn-primary" : "btn-ghost"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? "Start free" : `Choose ${p.name}`}</a>
                 <ul>{p.features.slice(0, 9).map((f) => <li key={f}><Check size={15} />{FEATURE_LABELS[f] ?? f}</li>)}</ul>
               </div>
