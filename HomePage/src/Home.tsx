@@ -1,5 +1,7 @@
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+
+const CobeGlobe = lazy(() => import("./components/ui/cobe-globe").then((m) => ({ default: m.CobeGlobe })));
 
 const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
 const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
@@ -24,6 +26,7 @@ const TX_EN = {
   orbEy: "Satellite intelligence", orbT: "Watching from", orbT2: "seven hundred kilometres up.",
   orbP: "Each clear Sentinel-2 pass becomes field-level maps, curves and alerts — automatically.",
   orbF: [["10 m", "per pixel"], ["5 days", "revisit"], ["22", "indices"], ["Auto", "cloud filter"]],
+  pins: ["Al Ain · NDMI", "Nile Delta · NDWI", "Punjab · EVI", "Central Valley · NDRE", "Pampas · SAVI"],
   chEy: "The platform", chT: "Six disciplines,", chT2: "one map.",
   chapters: [
     ["GIS", "Every farm on one map", "Fields, zones, machines, notes and imagery as layers of one workspace.", "gis"],
@@ -54,6 +57,7 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   orbEy: "ذكاء الأقمار الصناعية", orbT: "مراقبة من", orbT2: "سبعمئة كيلومتر.",
   orbP: "كل مرور صافٍ لـ Sentinel-2 يتحول إلى خرائط ومنحنيات وتنبيهات للحقل — تلقائياً.",
   orbF: [["10 م", "للبكسل"], ["5 أيام", "تكرار المرور"], ["22", "مؤشراً"], ["تلقائي", "تنقية السحب"]],
+  pins: ["العين · NDMI", "دلتا النيل · NDWI", "البنجاب · EVI", "الوادي الأوسط · NDRE", "البامبا · SAVI"],
   chEy: "المنصة", chT: "ستة تخصصات،", chT2: "خريطة واحدة.",
   chapters: [
     ["GIS", "كل مزرعة على خريطة واحدة", "الحقول والمناطق والآليات والملاحظات والصور كطبقات في مساحة عمل واحدة.", "gis"],
@@ -112,6 +116,41 @@ function Screens({ shots, every = 4200, alt }: { shots: string[]; every?: number
   return <>{shots.map((s, k) => <img key={s} src={S(s)} alt={k === i ? alt : ""} loading="lazy" decoding="async" className={k === i ? "on" : ""} />)}</>;
 }
 
+/** iPhone-style frame: titanium edge, thin bezel, Dynamic Island, status bar, side buttons, home indicator. */
+function IPhone() {
+  return (
+    <div className="phone" aria-label="AgroSyntra on iPhone">
+      <span className="ib ib-action" /><span className="ib ib-vol1" /><span className="ib ib-vol2" /><span className="ib ib-power" /><span className="ib ib-cam" />
+      <div className="phone-glass">
+        <div className="phone-screen">
+          <div className="phone-status" aria-hidden="true">
+            <b>9:41</b><span className="island" />
+            <span className="sb-icons"><i className="sig"><em /><em /><em /><em /></i><i className="wifi" /><i className="bat"><em /></i></span>
+          </div>
+          <div className="glass-screen phone-view"><Screens shots={["mobile-field", "mobile-list", "mobile-fleet"]} every={3600} alt="AgroSyntra on a phone" /></div>
+          <span className="home-ind" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const PIN_LOC: [string, [number, number]][] = [
+  ["alain", [24.2, 55.75]], ["nile", [30.8, 31.0]], ["punjab", [30.9, 75.8]], ["cvalley", [36.7, -119.8]], ["pampas", [-34.6, -60.9]],
+];
+
+/** The WebGL Earth (drag to turn) with the satellites, orbits and scan beams drawn around it. */
+function Globe({ pins }: { pins: string[] }) {
+  const markers = useMemo(() => PIN_LOC.map(([id, location], i) => ({ id, location, label: pins[i] })), [pins]);
+  const arcs = useMemo(() => PIN_LOC.slice(1).map(([id, to]) => ({ id: `a-${id}`, from: PIN_LOC[0][1], to })), []);
+  return (
+    <div className="globe">
+      <Suspense fallback={null}><CobeGlobe markers={markers} arcs={arcs} className="globe-earth" /></Suspense>
+      <Canvas className="globe-orbits" load={() => import("./scene/orbitScene").then(({ mountOrbit }) => (el: HTMLElement) => mountOrbit(el, { bare: true, ratio: 0.34 }))} />
+    </div>
+  );
+}
+
 /** Laptop, tablet and phone in a 3D stage that tilts with the pointer and straightens as it scrolls in. */
 function Devices({ t }: { t: Copy }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -151,10 +190,10 @@ function Devices({ t }: { t: Copy }) {
         <div className="rig">
           <div className="tablet"><div className="glass-screen"><Screens shots={["tablet-analytics"]} alt="AgroSyntra on a tablet" /></div></div>
           <div className="laptop">
-            <div className="lid"><div className="glass-screen"><Screens shots={["gis", "field", "rx", "yieldtab"]} alt="AgroSyntra on a laptop" /></div></div>
+            <div className="lid"><div className="glass-screen"><Screens shots={["gis", "rx", "yieldtab", "irrigation"]} alt="AgroSyntra on a laptop" /></div></div>
             <div className="deck" />
           </div>
-          <div className="phone"><div className="glass-screen"><Screens shots={["mobile-field", "mobile-list"]} every={3600} alt="AgroSyntra on a phone" /></div></div>
+          <IPhone />
         </div>
       </div>
     </section>
@@ -318,7 +357,7 @@ export function Home() {
             <p className="sec-lead">{t.orbP}</p>
             <div className="facts">{t.orbF.map(([a, b]) => <div key={b} className="glass"><b>{a}</b><span>{b}</span></div>)}</div>
           </div>
-          <Canvas className="globe" load={() => import("./scene/orbitScene").then(({ mountOrbit }) => mountOrbit)} />
+          <Globe pins={t.pins} />
         </div>
       </section>
 

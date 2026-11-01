@@ -245,3 +245,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 }
 [data-theme="dark"] :is(.wx-topbar, .wx-explorer) { background: rgba(14, 17, 16, .78); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
 [data-theme="dark"] .wx--wide .wx-detail :is(.card, .fp-card, .ov-card) { background: rgba(255, 255, 255, .035); }
+
+/* phones: tables keep only their key columns */
+@media (max-width: 720px) { .table .hide-sm { display: none; } }
+@media (max-width: 720px) { .table td:first-child b { white-space: nowrap; } }

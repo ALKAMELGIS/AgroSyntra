@@ -8,11 +8,12 @@ type V = [number, number, number];
 const rotY = ([x, y, z]: V, a: number): V => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
 const rotX = ([x, y, z]: V, a: number): V => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
 
-export function mountOrbit(host: HTMLElement): () => void {
+export function mountOrbit(host: HTMLElement, opts: { bare?: boolean; ratio?: number } = {}): () => void {
+  const bare = opts.bare ?? false; // bare: orbits, satellites and beams only, around a globe drawn by someone else
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none";
   host.appendChild(canvas);
   const ctx = canvas.getContext("2d")!;
 
@@ -53,9 +54,10 @@ export function mountOrbit(host: HTMLElement): () => void {
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const R = Math.min(W, H) * 0.34, cx = W / 2, cy = H / 2;
+    const R = Math.min(W, H) * (opts.ratio ?? 0.34), cx = W / 2, cy = H / 2;
     const spin = -0.9 + t * 0.0009;
     const S = (p: V) => [cx + p[0] * R, cy - p[1] * R] as const;
+    if (!bare) {
     // atmosphere
     const g = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R * 1.5);
     g.addColorStop(0, "rgba(79,191,133,0.10)"); g.addColorStop(1, "rgba(79,191,133,0)");
@@ -64,6 +66,7 @@ export function mountOrbit(host: HTMLElement): () => void {
     body.addColorStop(0, "rgba(255,255,255,0.07)"); body.addColorStop(1, "rgba(255,255,255,0.015)");
     ctx.fillStyle = body; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.10)"; ctx.lineWidth = 1; ctx.stroke();
+    }
 
     // orbits behind the globe first
     const drawOrbits = (front: boolean) => {
@@ -86,7 +89,7 @@ export function mountOrbit(host: HTMLElement): () => void {
     drawOrbits(false);
 
     // the surface dots
-    for (const d of pts) {
+    if (!bare) for (const d of pts) {
       let p = rotY(d.p, spin); p = rotX(p, tilt);
       if (p[2] <= 0) continue;
       const [x, y] = S(p);

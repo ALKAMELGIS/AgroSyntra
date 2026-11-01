@@ -28,17 +28,17 @@ export default function OperationsPage() {
           <div className="card-head"><h3>All operations</h3><span className="subtle">{ops.data.length} total</span></div>
           <div className="table-wrap" style={{ marginTop: 16 }}>
           <table className="table">
-            <thead><tr><th>Field</th><th>Type</th><th>Status</th><th>Planned</th><th>Completed</th><th>Inputs</th><th>Cost</th></tr></thead>
+            <thead><tr><th>Field</th><th>Type</th><th>Status</th><th className="hide-sm">Planned</th><th>Completed</th><th className="hide-sm">Inputs</th><th className="hide-sm">Cost</th></tr></thead>
             <tbody>
               {ops.data.map((o) => (
                 <tr key={o.id} style={{ cursor: "pointer" }} onClick={() => can("operations:write") && setEdit(o)}>
                   <td><b>{names.get(o.field_id) ?? "—"}</b></td>
                   <td>{titleCase(o.kind)}</td>
                   <td><Badge tone={statusTone(o.status)}>{titleCase(o.status)}</Badge></td>
-                  <td>{date(o.planned_date)}</td>
+                  <td className="hide-sm">{date(o.planned_date)}</td>
                   <td>{date(o.completed_date)}</td>
-                  <td className="subtle">{o.inputs.map((i) => `${i.product} ${i.rate} ${i.unit}`).join(", ") || "—"}</td>
-                  <td className="num">{o.cost != null ? `${o.cost} ${o.currency}` : "—"}</td>
+                  <td className="subtle hide-sm">{o.inputs.map((i) => `${i.product} ${i.rate} ${i.unit}`).join(", ") || "—"}</td>
+                  <td className="num hide-sm">{o.cost != null ? `${o.cost} ${o.currency}` : "—"}</td>
                 </tr>
               ))}
             </tbody>
