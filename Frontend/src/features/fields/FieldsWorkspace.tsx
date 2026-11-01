@@ -236,6 +236,19 @@ export default function FieldsWorkspace() {
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
     return () => { live = false; };
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // farm map: open scouting notes of every field (OneSoil shows them on the overview too); click → that field's notes
+  const farmNotes = useApi<import("@/lib/api").Note[]>(!selected && !tool ? "/notes?status=open" : null, [!selected && !tool]);
+  useEffect(() => {
+    if (selected || tool || !farmNotes.data) return;
+    const ids = new Set(mapFields.map((f) => f.id));
+    const list = farmNotes.data.filter((n) => n.field_id && ids.has(n.field_id));
+    setLayers({
+      notes: { type: "FeatureCollection", features: list.map((n) => ({ type: "Feature", geometry: { type: "Point", coordinates: [n.lon, n.lat] },
+        properties: { id: n.id, color: n.color, status: n.status, pending: false, selected: false } })) },
+      onNoteClick: (id: string) => { const n = list.find((x) => x.id === id); if (n?.field_id) openField(n.field_id, "notes"); },
+    });
+    return () => setLayers({ notes: null, onNoteClick: null });
+  }, [selected, tool, farmNotes.data, mapFields, setLayers, openField]);
   const dropped = useMemo(() => mapFields.filter((f) => (overview.data?.[f.id]?.delta ?? 0) <= -0.05).length, [mapFields, overview.data]);
   const split = !!layers.source && (splitOn || vra) && !tool && !drawing;
   const dock = !!selected && !tool && !drawing && isIndexLayer(mapLayer) && !layers.zones && !layers.analysisOverlay && bulkFields.length === 0;
@@ -272,6 +285,8 @@ export default function FieldsWorkspace() {
                 zones={zonesOnMap}
                 points={layers.points}
                 notes={layers.notes}
+                onNoteClick={layers.onNoteClick ?? undefined}
+                nav={layers.nav}
                 trialStrips={layers.trialStrips}
                 drawing={!!drawing}
                 remainingHa={limits.data ? limits.data.remaining_ha : undefined}

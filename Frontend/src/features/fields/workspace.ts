@@ -53,6 +53,10 @@ export type MapLayers = {
   zones: ZoneLayer;
   points: GeoJSON.FeatureCollection | null;
   notes: GeoJSON.FeatureCollection | null;
+  /** Click on a note pin → owner (notes tool / farm notes). */
+  onNoteClick: ((id: string) => void) | null;
+  /** GPS navigation to a target (note, weak spot, sample point). */
+  nav: { me: [number, number, number] | null; target: [number, number] | null; follow?: boolean } | null;
   /** On-farm strip-trial design overlay for the currently selected prescription, if it has one. */
   trialStrips: GeoJSON.FeatureCollection | null;
   legend: LegendSpec;
@@ -61,7 +65,7 @@ export type MapLayers = {
 };
 
 export const emptyLayers: MapLayers = {
-  overlay: null, analysisOverlay: null, imageryLegend: null, productivityZones: null, zones: null, points: null, notes: null, trialStrips: null, legend: null,
+  overlay: null, analysisOverlay: null, imageryLegend: null, productivityZones: null, zones: null, points: null, notes: null, onNoteClick: null, nav: null, trialStrips: null, legend: null,
   source: null,
 };
 

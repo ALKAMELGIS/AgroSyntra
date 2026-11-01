@@ -1,6 +1,6 @@
 """Operations, scouting notes, weather, decision support, reports and analytics."""
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import Response
@@ -23,7 +23,7 @@ from app.models import (
     UsageEvent,
     ZoneMap,
 )
-from app.schemas.common import NoteIn, NoteOut, OperationIn, OperationOut
+from app.schemas.common import NoteIn, NoteOut, NotePatch, OperationIn, OperationOut
 from app.services import credits, geo, insights, reports, sampling, storage, weather
 
 router = APIRouter(tags=["operations, weather & insights"])
@@ -79,23 +79,48 @@ def delete_operation(op_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.op
 
 
 # ------------------------------------------------------------------ notes
-def note_out(n: Note) -> NoteOut:
+def note_out(n: Note, names: dict | None = None) -> NoteOut:
     p = geo.from_db(n.geom)
+    names = names or {}
     return NoteOut(id=n.id, field_id=n.field_id, author_id=n.author_id, lon=p.x, lat=p.y, color=n.color, category=n.category,
                    subcategory=n.subcategory, text=n.text, photos=[f"/api/v1/notes/{n.id}/photos/{i}" for i in range(len(n.photos))],
-                   observed_at=n.observed_at, created_at=n.created_at)
+                   observed_at=n.observed_at, created_at=n.created_at, status=n.status, resolved_at=n.resolved_at, severity=n.severity,
+                   client_id=n.client_id, author_name=names.get(("u", n.author_id), ""), field_name=names.get(("f", n.field_id), ""))
+
+
+def _names(ctx: OrgContext, notes: list[Note]) -> dict:
+    from app.models import User
+
+    uids = {n.author_id for n in notes if n.author_id}
+    fids = {n.field_id for n in notes if n.field_id}
+    out: dict = {}
+    if uids:
+        out |= {("u", i): (nm or em.split("@")[0]) for i, nm, em in ctx.db.execute(select(User.id, User.full_name, User.email).where(User.id.in_(uids)))}
+    if fids:
+        out |= {("f", i): nm for i, nm in ctx.db.execute(select(Field.id, Field.name).where(Field.id.in_(fids)))}
+    return out
 
 
 @router.get("/notes", response_model=list[NoteOut])
-def list_notes(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None):
+def list_notes(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None,
+               status: str | None = Query(default=None, pattern="^(open|resolved)$")):
     stmt = select(Note).where(Note.org_id == ctx.org.id)
     if field_id:
         stmt = stmt.where(Note.field_id == field_id)
-    return [note_out(n) for n in ctx.db.scalars(stmt.order_by(Note.created_at.desc()))]
+    if status:
+        stmt = stmt.where(Note.status == status)
+    notes = list(ctx.db.scalars(stmt.order_by(Note.created_at.desc()).limit(2000)))
+    names = _names(ctx, notes)
+    return [note_out(n, names) for n in notes]
 
 
 @router.post("/notes", response_model=NoteOut, status_code=201)
-def create_note(body: NoteIn, ctx: OrgContext = Depends(require(Perm.notes_write))):
+def create_note(body: NoteIn, response: Response, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    if body.client_id:  # offline queue retry: the note may already be stored
+        dup = ctx.db.scalar(select(Note).where(Note.org_id == ctx.org.id, Note.client_id == body.client_id))
+        if dup is not None:
+            response.status_code = 200
+            return note_out(dup, _names(ctx, [dup]))
     if body.field_id:
         get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
     try:
@@ -104,21 +129,39 @@ def create_note(body: NoteIn, ctx: OrgContext = Depends(require(Perm.notes_write
         raise BadRequest(str(e)) from e
     data = body.model_dump(exclude={"lon", "lat"})
     n = Note(org_id=ctx.org.id, author_id=ctx.user.id, geom=geo.to_db(pt), **data)
+    if n.status == "resolved":
+        n.resolved_at, n.resolved_by = datetime.now(UTC), ctx.user.id
     ctx.db.add(n)
     ctx.db.commit()
-    return note_out(n)
+    return note_out(n, _names(ctx, [n]))
+
+
+@router.get("/notes/{note_id}", response_model=NoteOut)
+def get_note(note_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    n = get_owned(ctx.db, Note, note_id, ctx.org.id, "Note")
+    return note_out(n, _names(ctx, [n]))
 
 
 @router.patch("/notes/{note_id}", response_model=NoteOut)
-def update_note(note_id: uuid.UUID, body: NoteIn, ctx: OrgContext = Depends(require(Perm.notes_write))):
+def update_note(note_id: uuid.UUID, body: NotePatch, ctx: OrgContext = Depends(require(Perm.notes_write))):
     n = get_owned(ctx.db, Note, note_id, ctx.org.id, "Note")
-    if body.field_id:
-        get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
-    n.geom = geo.to_db(geo.point(body.lon, body.lat))
-    for k, v in body.model_dump(exclude={"lon", "lat"}).items():
+    data = body.model_dump(exclude_unset=True)
+    if data.get("field_id"):
+        get_owned(ctx.db, Field, data["field_id"], ctx.org.id, "Field")
+    lon, lat = data.pop("lon", None), data.pop("lat", None)
+    if lon is not None and lat is not None:
+        try:
+            n.geom = geo.to_db(geo.point(lon, lat))
+        except geo.GeometryError as e:
+            raise BadRequest(str(e)) from e
+    st = data.pop("status", None)
+    if st and st != n.status:
+        n.status = st
+        n.resolved_at, n.resolved_by = (datetime.now(UTC), ctx.user.id) if st == "resolved" else (None, None)
+    for k, v in data.items():
         setattr(n, k, v)
     ctx.db.commit()
-    return note_out(n)
+    return note_out(n, _names(ctx, [n]))
 
 
 @router.post("/notes/{note_id}/photos", response_model=NoteOut)
@@ -135,7 +178,7 @@ async def add_photo(note_id: uuid.UUID, file: UploadFile = File(...), ctx: OrgCo
     key = storage.put(f"orgs/{ctx.org.id}/notes/{n.id}", data, ext)
     n.photos = [*n.photos, {"key": key, "content_type": file.content_type}]
     ctx.db.commit()
-    return note_out(n)
+    return note_out(n, _names(ctx, [n]))
 
 
 @router.get("/notes/{note_id}/photos/{idx}")

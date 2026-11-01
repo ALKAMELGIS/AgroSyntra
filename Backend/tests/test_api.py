@@ -258,6 +258,28 @@ def test_note_photo_upload(client, make_account):
     assert client.post(f"/api/v1/notes/{n['id']}/photos", headers=a.h, files={"file": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 400
 
 
+def test_note_offline_idempotency_resolve_and_filters(client, make_account):
+    import uuid as _uuid
+
+    a = make_account()
+    cid = str(_uuid.uuid4())
+    body = {"lon": 32.003, "lat": 48.501, "category": "weed", "text": "Patch of nutsedge", "severity": 2, "client_id": cid}
+    r1 = client.post("/api/v1/notes", headers=a.h, json=body)
+    r2 = client.post("/api/v1/notes", headers=a.h, json=body)  # the phone retries after a lost response
+    assert r1.status_code == 201 and r2.status_code == 200 and r1.json()["id"] == r2.json()["id"]
+    n = r1.json()
+    assert n["status"] == "open" and n["severity"] == 2 and n["author_name"]
+    assert len(client.get("/api/v1/notes", headers=a.h).json()) == 1
+    r = client.patch(f"/api/v1/notes/{n['id']}", headers=a.h, json={"status": "resolved"})
+    assert r.status_code == 200 and r.json()["status"] == "resolved" and r.json()["resolved_at"] and r.json()["text"] == "Patch of nutsedge"
+    assert client.get("/api/v1/notes?status=open", headers=a.h).json() == []
+    assert len(client.get("/api/v1/notes?status=resolved", headers=a.h).json()) == 1
+    r = client.patch(f"/api/v1/notes/{n['id']}", headers=a.h, json={"status": "open", "lon": 32.004, "lat": 48.502})
+    assert r.json()["status"] == "open" and r.json()["resolved_at"] is None and abs(r.json()["lon"] - 32.004) < 1e-9
+    other = make_account()
+    assert client.post("/api/v1/notes", headers=other.h, json=body).status_code == 201  # client ids are per organisation
+
+
 # ------------------------------------------------------------------ milestone 6/7: billing & owner admin
 def test_admin_requires_superadmin(client, make_account):
     a = make_account()

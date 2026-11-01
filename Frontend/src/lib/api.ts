@@ -187,7 +187,13 @@ export type SamplePointT = { id: string; number: number; zone_class: number | nu
 export type SamplingPlanT = { id: string; field_id: string; zone_map_id: string | null; name: string; strategy: string; params: any; status: string; point_count: number; collected: number; created_at: string; points?: SamplePointT[]; recommendations?: Rec[]; zone_averages?: Record<string, Record<string, number>> };
 export type Rec = { severity: "critical" | "warning" | "info"; topic: string; message: string; date?: string };
 export type Operation = { id: string; field_id: string; season_id: string | null; prescription_id: string | null; kind: string; status: string; planned_date: string | null; completed_date: string | null; area_ha: number | null; inputs: { product: string; rate: number; unit: string }[]; cost: number | null; currency: string; notes: string; created_at: string };
-export type Note = { id: string; field_id: string | null; lon: number; lat: number; color: string; category: string; subcategory: string; text: string; photos: string[]; created_at: string };
+export type Note = {
+  id: string; field_id: string | null; lon: number; lat: number; color: string; category: string; subcategory: string; text: string; photos: string[];
+  created_at: string; observed_at?: string | null; status: "open" | "resolved"; resolved_at?: string | null; severity?: number | null; client_id?: string | null;
+  author_name?: string; field_name?: string;
+  /** Local only: queued on this device, not yet on the server. */
+  pending?: boolean;
+};
 export type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[]; is_public: boolean; is_active: boolean; sort_order: number };
 export type Invoice = { id: string; org_id: string; number: string; status: string; kind: string; currency: string; subtotal_cents: number; tax_cents: number; total_cents: number; lines: { description: string; quantity: number; unit_cents: number; amount_cents: number }[]; meta: any; due_at: string | null; paid_at: string | null; created_at: string; org_name?: string };
 export type CreditTxn = { id: string; kind: string; amount: number; balance_after: number; action: string | null; reference: string | null; note: string; created_at: string };

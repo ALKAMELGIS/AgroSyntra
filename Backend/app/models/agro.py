@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -93,6 +93,7 @@ class Note(IdMixin, TimestampMixin, TenantMixin, Base):
     """Geo-referenced scouting note."""
 
     __tablename__ = "notes"
+    __table_args__ = (UniqueConstraint("org_id", "client_id", name="uq_notes_org_client"), Index("ix_notes_org_status", "org_id", "status"))
 
     field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
     author_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
@@ -103,6 +104,11 @@ class Note(IdMixin, TimestampMixin, TenantMixin, Base):
     text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     photos: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)  # storage keys
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(12), default="open", server_default="open", nullable=False)  # open | resolved
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    client_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # generated on the device (offline queue)
+    severity: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class WeatherCache(IdMixin, TimestampMixin, Base):

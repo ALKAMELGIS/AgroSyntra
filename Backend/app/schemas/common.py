@@ -258,9 +258,25 @@ class NoteIn(BaseModel):
     lat: float
     color: str = Field(default="#E5484D", pattern="^#[0-9A-Fa-f]{6}$")
     category: str = Field(default="other", pattern="^(pest|disease|weed|water|nutrient|damage|other)$")
-    subcategory: str = ""
-    text: str = ""
+    subcategory: str = Field(default="", max_length=120)
+    text: str = Field(default="", max_length=5000)
     observed_at: datetime | None = None
+    severity: int | None = Field(default=None, ge=1, le=3)
+    status: str = Field(default="open", pattern="^(open|resolved)$")
+    client_id: uuid.UUID | None = None
+
+
+class NotePatch(BaseModel):
+    """Partial update — e.g. resolve from the list without resending the note."""
+    field_id: uuid.UUID | None = None
+    lon: float | None = None
+    lat: float | None = None
+    color: str | None = Field(default=None, pattern="^#[0-9A-Fa-f]{6}$")
+    category: str | None = Field(default=None, pattern="^(pest|disease|weed|water|nutrient|damage|other)$")
+    subcategory: str | None = Field(default=None, max_length=120)
+    text: str | None = Field(default=None, max_length=5000)
+    severity: int | None = Field(default=None, ge=1, le=3)
+    status: str | None = Field(default=None, pattern="^(open|resolved)$")
 
 
 class NoteOut(BaseModel):
@@ -276,6 +292,12 @@ class NoteOut(BaseModel):
     photos: list[str]
     observed_at: datetime | None
     created_at: datetime
+    status: str = "open"
+    resolved_at: datetime | None = None
+    severity: int | None = None
+    client_id: uuid.UUID | None = None
+    author_name: str = ""
+    field_name: str = ""
 
 
 # ---------- analysis

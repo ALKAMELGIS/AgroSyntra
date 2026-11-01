@@ -31,6 +31,10 @@ type Props = {
   zones?: ZoneLayer;
   points?: GeoJSON.FeatureCollection | null;
   notes?: GeoJSON.FeatureCollection | null;
+  /** Click on a note pin (properties.id). */
+  onNoteClick?: (id: string) => void;
+  /** Field navigation: my GPS position (+accuracy, m) and the target I'm walking to. */
+  nav?: { me: [number, number, number] | null; target: [number, number] | null; follow?: boolean } | null;
   /** On-farm strip-trial design (control/treatment bands), drawn as a thin-lined overlay above `zones`. */
   trialStrips?: GeoJSON.FeatureCollection | null;
   drawing?: boolean;
@@ -200,6 +204,7 @@ export function GisMap(p: Props) {
       m.addSource("trial-strips", { type: "geojson", data: EMPTY });
       m.addSource("points", { type: "geojson", data: EMPTY });
       m.addSource("notes", { type: "geojson", data: EMPTY });
+      m.addSource("nav", { type: "geojson", data: EMPTY });
       m.addSource("draft", { type: "geojson", data: EMPTY });
       m.addSource("edit", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.28 } });
@@ -223,7 +228,23 @@ export function GisMap(p: Props) {
           "circle-stroke-color": ["case", ["get", "selected"], "#BEF264", "#ffffff"], "circle-stroke-width": ["case", ["get", "selected"], 3, 1.5],
           "circle-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0], "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0] } });
       m.addLayer({ id: "points-circle", type: "circle", source: "points", paint: { "circle-radius": 6, "circle-color": ["case", ["==", ["get", "status"], "pending"], "#ffffff", "#16B364"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 2 } });
-      m.addLayer({ id: "notes-circle", type: "circle", source: "notes", paint: { "circle-radius": 8, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+      // scouting notes: category colour; resolved = hollow; queued offline = amber ring; selected = larger
+      m.addLayer({ id: "notes-halo", type: "circle", source: "notes", filter: ["==", ["get", "selected"], true],
+        paint: { "circle-radius": 17, "circle-color": "#ffffff", "circle-opacity": 0.22, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.9 } });
+      m.addLayer({ id: "notes-circle", type: "circle", source: "notes", paint: {
+        "circle-radius": ["case", ["==", ["get", "selected"], true], 10, 8],
+        "circle-color": ["case", ["==", ["get", "status"], "resolved"], "#ffffff", ["get", "color"]],
+        "circle-stroke-color": ["case", ["==", ["get", "pending"], true], "#F5A524", ["==", ["get", "status"], "resolved"], ["get", "color"], "#ffffff"],
+        "circle-stroke-width": ["case", ["==", ["get", "status"], "resolved"], 3, 2.5],
+        "circle-opacity": ["case", ["==", ["get", "status"], "resolved"], 0.85, 1] } });
+      // navigation: accuracy disc, dashed line to the target, target ring, my position
+      m.addLayer({ id: "nav-acc", type: "fill", source: "nav", filter: ["==", ["get", "kind"], "acc"], paint: { "fill-color": "#3B82F6", "fill-opacity": 0.14 } });
+      m.addLayer({ id: "nav-line", type: "line", source: "nav", filter: ["==", ["get", "kind"], "line"],
+        paint: { "line-color": "#ffffff", "line-width": 2.5, "line-dasharray": [1.5, 1.5], "line-opacity": 0.95 } });
+      m.addLayer({ id: "nav-target", type: "circle", source: "nav", filter: ["==", ["get", "kind"], "target"],
+        paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+      m.addLayer({ id: "nav-me", type: "circle", source: "nav", filter: ["==", ["get", "kind"], "me"],
+        paint: { "circle-radius": 7.5, "circle-color": "#2F80ED", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
       m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", "$type", "Polygon"], paint: { "fill-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "fill-opacity": 0.28 } });
       m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "line-width": 2, "line-dasharray": [2, 1] } });
       m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", "$type", "Point"], paint: { "circle-radius": 4, "circle-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 1.5 } });
@@ -275,6 +296,11 @@ export function GisMap(p: Props) {
           setEdit(next);
         }
         return;
+      }
+      if (cbs.current.onNoteClick && m.getLayer("notes-circle")) {
+        const n = m.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["notes-circle"] })[0];
+        const nid = n?.properties?.id as string | undefined;
+        if (nid) { cbs.current.onNoteClick(nid); return; }
       }
       const zl = cbs.current.zones;
       if (zl?.onZoneClick) {
@@ -361,6 +387,41 @@ export function GisMap(p: Props) {
   useEffect(() => { if (ready) (map.current!.getSource("points") as GeoJSONSource).setData(p.points ?? EMPTY); }, [ready, p.points]);
   useEffect(() => { if (ready) (map.current!.getSource("trial-strips") as GeoJSONSource).setData(p.trialStrips ?? EMPTY); }, [ready, p.trialStrips]);
   useEffect(() => { if (ready) (map.current!.getSource("notes") as GeoJSONSource).setData(p.notes ?? EMPTY); }, [ready, p.notes]);
+  useEffect(() => {
+    if (!ready) return;
+    const m = map.current!;
+    const nv = p.nav;
+    const feats: GeoJSON.Feature[] = [];
+    if (nv?.me) {
+      const [lon, lat, acc] = nv.me;
+      if (acc > 3 && acc < 2000) {
+        const ring = Array.from({ length: 41 }, (_, i) => {
+          const a = (i / 40) * 2 * Math.PI;
+          return [lon + (acc * Math.cos(a)) / (111320 * Math.cos((lat * Math.PI) / 180)), lat + (acc * Math.sin(a)) / 110540];
+        });
+        feats.push({ type: "Feature", properties: { kind: "acc" }, geometry: { type: "Polygon", coordinates: [ring] } });
+      }
+      if (nv.target) feats.push({ type: "Feature", properties: { kind: "line" }, geometry: { type: "LineString", coordinates: [[lon, lat], nv.target] } });
+      feats.push({ type: "Feature", properties: { kind: "me" }, geometry: { type: "Point", coordinates: [lon, lat] } });
+    }
+    if (nv?.target) feats.push({ type: "Feature", properties: { kind: "target" }, geometry: { type: "Point", coordinates: nv.target } });
+    (m.getSource("nav") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: feats });
+    if (nv?.follow && nv.me) {
+      const pts: [number, number][] = nv.target ? [[nv.me[0], nv.me[1]], nv.target] : [[nv.me[0], nv.me[1]]];
+      const b = m.getBounds();
+      const phone = window.innerWidth < 720;
+      const visibleTop = phone ? m.unproject([0, 0]).lat : b.getNorth();
+      const visibleBottom = phone ? m.unproject([0, m.getContainer().clientHeight * 0.36]).lat : b.getSouth();
+      const inView = pts.every(([x, y]) => x >= b.getWest() && x <= b.getEast() && y <= visibleTop && y >= visibleBottom);
+      if (!inView) {
+        if (pts.length === 2) {
+          m.fitBounds([[Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1])], [Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])]],
+            // phones: the bottom sheet covers roughly the lower half — keep both points above it
+            { padding: { top: 90, bottom: Math.max((p.fitPaddingBottom ?? 0) + 90, window.innerWidth < 720 ? m.getContainer().clientHeight * 0.64 : 0), left: 60, right: 60 }, maxZoom: 18, duration: 600 });
+        } else m.easeTo({ center: pts[0], duration: 600 });
+      }
+    }
+  }, [ready, p.nav?.me?.[0], p.nav?.me?.[1], p.nav?.me?.[2], p.nav?.target?.[0], p.nav?.target?.[1], p.nav?.follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live index / productivity raster — above field fill, under outlines
   useEffect(() => {
@@ -429,6 +490,7 @@ export function GisMap(p: Props) {
     ["trial-strips-fill", "trial-strips-line"].forEach((id) => vis(id, ls.trial.visible));
     vis("points-circle", ls.samples.visible);
     vis("notes-circle", ls.notes.visible);
+    vis("notes-halo", ls.notes.visible);
   }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
 
   /** Fit only when the requested target changes — not when fields are reloaded (preserves zoom). */
