@@ -33,7 +33,15 @@ Push-Location Backend; & $py -m alembic upgrade head; Pop-Location
 if (-not (Test-Path 'Frontend\node_modules')) { Push-Location Frontend; npm install; Pop-Location }
 if (-not (Test-Path 'HomePage\node_modules\cobe') -or -not (Test-Path 'HomePage\node_modules\@fontsource\instrument-serif')) { Push-Location HomePage; npm install; Pop-Location }
 
-# 4) servers, each in its own window
+# 4) servers, each in its own window. Anything already listening on these ports (an older copy) is stopped first,
+#    so what opens is always the current code.
+foreach ($port in 8000, 5173, 5174) {
+  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "Stopping the old server on port $port (pid $($_.OwningProcess))..."
+    Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+  }
+}
+Start-Sleep -Seconds 1
 if (-not (Test-Port 8000)) { Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$root\Backend'; `$host.UI.RawUI.WindowTitle='AgroSyntra API'; .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000" }
 if (-not (Test-Port 5173)) { Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$root\Frontend'; `$host.UI.RawUI.WindowTitle='AgroSyntra web'; npm run dev -- --host 127.0.0.1 --port 5173" }
 if (-not (Test-Port 5174)) { Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$root\HomePage'; `$host.UI.RawUI.WindowTitle='AgroSyntra site'; npm run dev -- --host 127.0.0.1" }
@@ -41,7 +49,8 @@ if (-not (Test-Port 5174)) { Start-Process powershell -ArgumentList '-NoExit', '
 $ok = (Wait-Port 8000 60) -and (Wait-Port 5173 60) -and (Wait-Port 5174 60)
 if ($ok) {
   Write-Host 'API http://127.0.0.1:8000  |  App http://127.0.0.1:5173  |  Site http://127.0.0.1:5174' -ForegroundColor Green
-  Start-Process 'http://127.0.0.1:5174'
+  Write-Host 'If the browser still shows the old look, press Ctrl+F5 once to clear its cache.' -ForegroundColor Yellow
+  Start-Process ('http://127.0.0.1:5174/?v=' + [DateTimeOffset]::Now.ToUnixTimeSeconds())
   Start-Process 'http://127.0.0.1:5173'
 } else { Write-Host 'A server did not start; check its window for the error.' -ForegroundColor Yellow }
 Read-Host 'Press Enter to close this window (the servers keep running in theirs)'
