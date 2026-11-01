@@ -30,7 +30,8 @@ async def _read_upload(file: UploadFile) -> bytes:
 
 
 def _out(y: YieldMap) -> dict:
-    return {"id": str(y.id), "field_id": str(y.field_id), "season_id": str(y.season_id) if y.season_id else None, "name": y.name, "crop": y.crop,
+    return {"id": str(y.id), "field_id": str(y.field_id), "season_id": str(y.season_id) if y.season_id else None,
+            "prescription_id": str(y.prescription_id) if y.prescription_id else None, "name": y.name, "crop": y.crop,
             "harvested_on": y.harvested_on.isoformat() if y.harvested_on else None, "source_file": y.source_file, "yield_column": y.yield_column,
             "unit": y.unit, "stats": y.stats, "range": y.value_range, "corners": y.corners, "created_at": y.created_at.isoformat(),
             "image_url": f"/api/v1/yield-maps/{y.id}/image.png" if y.image_key else None}
@@ -181,6 +182,110 @@ def next_prescription(ym_id: uuid.UUID, body: NextRxIn, ctx: OrgContext = Depend
         zone_notes=notes, notes=(f"Built from the yield of {when} and the trial of “{old.name}” at a crop price of {body.crop_price:g} "
                                  f"{eco['currency']}/t. Control strips keep the standard rate so the response can be measured again.")[:2000])
     return create_prescription(old.field_id, payload, ctx)
+
+
+def _applied_rx(db, y: YieldMap) -> tuple[Prescription | None, bool]:
+    """The prescription applied in this yield map's season: the one saved with it, else the latest one dated before the harvest."""
+    if y.prescription_id:
+        return db.get(Prescription, y.prescription_id), True
+    rxs = list(db.scalars(select(Prescription).where(Prescription.field_id == y.field_id).order_by(Prescription.created_at.desc())))
+    if y.harvested_on:
+        dated = [r for r in rxs if r.application_date and r.application_date <= y.harvested_on]
+        if dated:
+            return max(dated, key=lambda r: r.application_date), False
+        rxs = [r for r in rxs if r.created_at.date() <= y.harvested_on]
+    return (rxs[0] if rxs else None), False
+
+
+@router.get("/analytics/vra")
+def vra_results(ctx: OrgContext = Depends(require(Perm.fields_read)), prices: str = Query(default="", max_length=2000),
+                season_id: uuid.UUID | None = None):
+    """Variable-rate results across the farm: per harvested field, input planned vs a uniform rate, the strip-trial yield effect
+    and — with crop prices (`prices=wheat:1250,alfalfa:900`) — what the variable rate earned."""
+    from app.models import Field
+    from app.services.rx_economics import economics
+
+    price_of: dict[str, float] = {}
+    for part in prices.split(","):
+        k, _, v = part.partition(":")
+        try:
+            if k.strip() and float(v) > 0:
+                price_of[k.strip().lower()] = float(v)
+        except ValueError:
+            continue
+    q = select(YieldMap).where(YieldMap.org_id == ctx.org.id)
+    if season_id:
+        q = q.where(YieldMap.season_id == season_id)
+    ymaps = list(ctx.db.scalars(q.order_by(YieldMap.harvested_on.desc().nulls_last(), YieldMap.created_at.desc()).limit(200)))
+    fields = {f.id: f for f in ctx.db.scalars(select(Field).where(Field.org_id == ctx.org.id))}
+    rows, saved, crops = [], {}, set()
+    gain_total, gain_ha_area, trial_diffs = 0.0, 0.0, []
+    for y in ymaps:
+        f = fields.get(y.field_id)
+        if f is None:
+            continue
+        rx, linked = _applied_rx(ctx.db, y)
+        crop_key = (y.crop or "").lower()
+        crops.add(y.crop or "")
+        row = {"yield_map_id": str(y.id), "field_id": str(f.id), "field_name": f.name, "area_ha": f.area_ha, "crop": y.crop, "harvested_on":
+               y.harvested_on.isoformat() if y.harvested_on else None, "mean_t_ha": (y.stats or {}).get("mean_t_ha"), "prescription": None,
+               "inputs": [], "trial": None, "vra_gain": None, "vra_gain_ha": None, "advice": None}
+        if rx is not None:
+            row["prescription"] = {"id": str(rx.id), "name": rx.name, "linked": linked}
+            for pr in (rx.summary or {}).get("products") or []:
+                item = {"name": pr.get("name"), "quantity_unit": pr.get("quantity_unit"), "total": pr.get("total"), "flat_total": pr.get("flat_rate_total"),
+                        "difference_pct": pr.get("difference_pct"), "saving": pr.get("saving"), "currency": pr.get("currency")}
+                row["inputs"].append(item)
+                if pr.get("difference") is not None:
+                    s_ = saved.setdefault((pr.get("name"), pr.get("quantity_unit")), {"name": pr.get("name"), "quantity_unit": pr.get("quantity_unit"),
+                                                                                        "saved": 0.0, "money": 0.0, "currency": pr.get("currency")})
+                    s_["saved"] += pr["difference"]
+                    s_["money"] += pr.get("saving") or 0.0
+            try:
+                rep = yield_report(y.id, ctx, None, rx.id)
+            except Exception:  # noqa: BLE001 - a broken zone map must not break the farm overview
+                rep = None
+            if rep and rep.get("trial"):
+                t = rep["trial"]
+                row["trial"] = {"diff_t_ha": t["diff_t_ha"], "diff_pct": t["diff_pct"], "reliable": t["reliable"]}
+                if t.get("diff_pct") is not None:
+                    trial_diffs.append((t["diff_pct"], t.get("vra_ha") or 0))
+            price = price_of.get(crop_key)
+            if rep and price and rx.products:
+                e = economics(rep, rx.products[0], price)
+                row["vra_gain"], row["vra_gain_ha"] = e["totals"]["vra_gain"], e["totals"]["vra_gain_ha"]
+                acts = [z["advice"]["action"] for z in e["zones"]]
+                row["advice"] = {k: acts.count(k) for k in ("increase", "decrease", "keep", "test") if acts.count(k)}
+                row["currency"] = e["currency"]
+                if e["totals"]["vra_gain"] is not None:
+                    gain_total += e["totals"]["vra_gain"]
+                    gain_ha_area += sum(z["area_ha"] for z in e["zones"] if z["trial"] and z["trial"]["gain_ha"] is not None)
+        rows.append(row)
+    w = sum(a for _, a in trial_diffs)
+    return {"rows": rows, "crops": sorted(c for c in crops if c), "prices": price_of,
+            "totals": {"harvests": len(rows), "with_prescription": sum(1 for r in rows if r["prescription"]),
+                       "with_trial": sum(1 for r in rows if r["trial"]), "inputs_saved": [
+                           {**v, "saved": round(v["saved"], 1), "money": round(v["money"], 2)} for v in saved.values()],
+                       "trial_yield_effect_pct": round(sum(d * a for d, a in trial_diffs) / w, 1) if w else None,
+                       "vra_gain": round(gain_total, 2) if gain_ha_area else None,
+                       "vra_gain_ha": round(gain_total / gain_ha_area, 2) if gain_ha_area else None}}
+
+
+class YieldRxIn(BaseModel):
+    prescription_id: uuid.UUID | None = None
+
+
+@router.put("/yield-maps/{ym_id}/prescription")
+def set_yield_prescription(ym_id: uuid.UUID, body: YieldRxIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """Remember which prescription was applied in the season of this yield map (used by the farm-level results)."""
+    y = get_owned(ctx.db, YieldMap, ym_id, ctx.org.id, "Yield map")
+    if body.prescription_id:
+        rx = get_owned(ctx.db, Prescription, body.prescription_id, ctx.org.id, "Prescription")
+        if rx.field_id != y.field_id:
+            raise BadRequest("Prescription belongs to another field")
+    y.prescription_id = body.prescription_id
+    ctx.db.commit()
+    return _out(y)
 
 
 @router.delete("/yield-maps/{ym_id}", status_code=204)

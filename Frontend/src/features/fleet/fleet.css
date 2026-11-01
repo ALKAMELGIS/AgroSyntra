@@ -225,3 +225,26 @@
 .pf-next b { font-size: 13.5px; }
 .pf-next small { font-size: 12px; }
 .pf-trial { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+
+/* ---------- analytics: variable-rate results */
+.vr { display: flex; flex-direction: column; gap: 12px; }
+.vr .card-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+.vr-prices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px; }
+.vr-price { display: inline-flex; align-items: center; gap: 6px; }
+.vr-price .input { width: 100px; height: 32px; }
+.vr-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.vr-kpis > div { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--surface-sunken); min-width: 0; }
+.vr-kpis small { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+.vr-kpis b { font-family: var(--font-display); font-size: 18px; }
+.vr-kpis b.vr-line { font-size: 14px; }
+.vr-kpis em { font-style: normal; font-size: 11.5px; color: var(--text-3); font-weight: 500; }
+.vr-kpis .is-win { background: color-mix(in srgb, #12B76A 12%, var(--surface)); }
+.vr-kpis .is-win b { color: #067647; }
+.vr-kpis .is-loss { background: color-mix(in srgb, #F04438 10%, var(--surface)); }
+.vr-kpis .is-loss b { color: #B42318; }
+.vr-table td { vertical-align: top; }
+.vr-crop { display: block; font-size: 11.5px; }
+.vr-up { color: #067647; display: inline-flex; align-items: center; gap: 2px; }
+.vr-down { color: #B42318; display: inline-flex; align-items: center; gap: 2px; }
+.vr-adv { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 900px) { .vr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

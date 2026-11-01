@@ -16,7 +16,7 @@ export type YieldStats = {
   removed: Record<string, number>;
 };
 export type YieldMapT = {
-  id: string; field_id: string; season_id: string | null; name: string; crop: string; harvested_on: string | null; source_file: string;
+  id: string; field_id: string; season_id: string | null; prescription_id: string | null; name: string; crop: string; harvested_on: string | null; source_file: string;
   yield_column: string; unit: string; stats: YieldStats; range: [number, number] | null; corners: Corners | null; image_url: string | null; created_at: string;
 };
 type Report = {
@@ -55,6 +55,15 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
   const [upload, setUpload] = useState(false);
   const cur = maps.data?.find((m) => m.id === sel) ?? maps.data?.[0] ?? null;
   const [src, setSrc] = useState<string | null>(null);
+  // the prescription applied that season is remembered with the yield map (farm-level results use it)
+  useEffect(() => { setRxId(cur?.prescription_id ?? ""); }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickRx = (id: string) => {
+    setRxId(id);
+    if (cur && can("fields:write")) {
+      void api(`/yield-maps/${cur.id}/prescription`, { method: "PUT", body: { prescription_id: id || null } })
+        .then(() => maps.setData((d) => d?.map((m) => (m.id === cur.id ? { ...m, prescription_id: id || null } : m)))).catch(() => undefined);
+    }
+  };
   const report = useApi<Report>(cur ? `/yield-maps/${cur.id}/report${rxId ? `?prescription_id=${rxId}` : ""}` : null, [cur?.id, rxId]);
 
   // map: the cleaned yield raster + legend
@@ -166,7 +175,7 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
             <div className="yl-title">
               <div><b>Prescription &amp; trial result</b><small>Did the variable rate pay off?</small></div>
             </div>
-            <Dropdown className="dd--block" icon={<FlaskConical size={14} />} label="Prescription applied this season" value={rxId} onChange={setRxId} options={rxOptions} />
+            <Dropdown className="dd--block" icon={<FlaskConical size={14} />} label="Prescription applied this season" value={rxId} onChange={pickRx} options={rxOptions} />
             {!rxId && <p className="yl-hint">Pick the prescription you applied to see yield by rate and the strip-trial comparison (control vs variable rate).</p>}
             {rxId && report.data && <RateAndTrial r={report.data} />}
           </div>

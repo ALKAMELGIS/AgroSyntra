@@ -152,6 +152,7 @@ class YieldMap(IdMixin, TimestampMixin, TenantMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     crop: Mapped[str] = mapped_column(String(80), default="", server_default="", nullable=False)
     harvested_on: Mapped[date | None] = mapped_column(Date)
+    prescription_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id", ondelete="SET NULL"))  # applied that season
     source_file: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
     yield_column: Mapped[str] = mapped_column(String(80), nullable=False)
     unit: Mapped[str] = mapped_column(String(10), nullable=False)  # unit of the source column (converted to t/ha)

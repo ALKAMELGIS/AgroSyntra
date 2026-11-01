@@ -518,6 +518,13 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
     assert full["products"][0]["rates"] == {str(z["zone_class"]): z["advice"]["suggested_rate"] for z in eco["zones"]}
     assert full["trial_geojson"] and full["trial_geojson"]["features"] and set(full["zone_notes"]) == {"1", "2", "3"}
     assert "900" in full["notes"] and len(client.get(f"{BASE}/fields/{fid}/prescriptions", headers=pro.h).json()) == 2
+    # farm-level results: the applied prescription is remembered with the yield map
+    assert client.put(f"{BASE}/yield-maps/{y['id']}/prescription", headers=pro.h, json={"prescription_id": rx["id"]}).json()["prescription_id"] == rx["id"]
+    farm = client.get(f"{BASE}/analytics/vra", headers=pro.h, params={"prices": "wheat:900, bad:x"}).json()
+    row = next(r for r in farm["rows"] if r["yield_map_id"] == y["id"])
+    assert row["prescription"] == {"id": rx["id"], "name": "Seeding", "linked": True} and row["trial"] and row["inputs"][0]["name"] == "Seed"
+    assert row["advice"] and farm["prices"] == {"wheat": 900} and farm["totals"]["with_trial"] >= 1
+    assert farm["totals"]["inputs_saved"] and farm["totals"]["inputs_saved"][0]["quantity_unit"] == "seeds"
     # wrong column / unit gives a clear error, delete cleans up
     bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})
     assert bad.status_code == 400

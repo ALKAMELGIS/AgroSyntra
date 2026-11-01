@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Alert, Empty, Spinner, Stat } from "@/design-system/components";
 import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { VraResults } from "./VraResults";
+import "@/features/fleet/fleet.css";
 
 type Overview = {
   fields: number; area_ha: number; crops: { crop: string; fields: number; area_ha: number }[]; operations: Record<string, number>;
@@ -50,6 +52,7 @@ export default function AnalyticsPage() {
           ) : <div style={{ marginTop: 16 }}><Empty title="No vegetation data" text="Run an NDVI analysis on your fields." /></div>}
         </div>
       </div>
+      <VraResults />
       <div className="card">
         <div className="card-head"><h3>Weakest fields — scout first</h3></div>
         <div className="table-wrap" style={{ marginTop: 12 }}><table className="table">

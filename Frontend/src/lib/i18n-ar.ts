@@ -341,7 +341,13 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Profitability": "الربحية", "Next season's prescription": "وصفة الموسم القادم", "With trial strips": "مع شرائط تجربة", "Create prescription": "إنشاء الوصفة",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Profitability": "الربحية", "Variable-rate results": "نتائج المعدل المتغير", "Crop prices per tonne": "أسعار المحاصيل للطن", "Harvests analysed": "حصاد محلَّل",
+  "Input vs uniform rate": "المُدخل مقابل المعدل الموحّد", "Yield effect in trials": "أثر الإنتاج في التجارب", "variable rate vs control strips": "المعدل المتغير مقابل الشرائط القياسية",
+  "Earned by variable rate": "ربح المعدل المتغير", "enter crop prices; needs trial strips": "أدخل أسعار المحاصيل؛ يحتاج شرائط تجربة", "Harvest": "الحصاد",
+  "Prescription": "الوصفة", "Input vs uniform": "المُدخل مقابل الموحّد", "Trial: yield": "التجربة: الإنتاج", "Earned / ha": "الربح / هكتار", "Uniform": "موحّد",
+  "No harvests yet": "لا يوجد حصاد بعد", "Upload yield data or connect John Deere — results appear here once a field with a prescription is harvested.": "ارفع بيانات المحصول أو اربط John Deere — تظهر النتائج هنا بعد حصاد حقل طُبّقت عليه وصفة.",
+  "Every harvested field with the prescription applied that season: input saved vs a uniform rate, the yield effect measured by strip trials, and what it earned.": "كل حقل محصود مع الوصفة المطبّقة في موسمه: المُدخل الموفَّر مقابل المعدل الموحّد، وأثر الإنتاج المقاس بشرائط التجربة، وما ربحه.",
+  "Guessed from dates — pick it in the field's yield analysis to confirm": "مستنتجة من التواريخ — اخترها في تحليل إنتاج الحقل للتأكيد", "Next season's prescription": "وصفة الموسم القادم", "With trial strips": "مع شرائط تجربة", "Create prescription": "إنشاء الوصفة",
   "Same zones and products, the advised rates, and the reason written on each zone.": "نفس المناطق والمنتجات، بالمعدلات الموصى بها، مع سبب التوصية مكتوباً على كل منطقة.", "Margin per zone, what the variable rate earned, and next season's rates": "الهامش لكل منطقة، وما ربحه المعدل المتغير، ومعدلات الموسم القادم",
   "Crop price": "سعر المحصول", "Input": "المُدخل", "Revenue": "الإيراد", "Input cost": "تكلفة المُدخل", "Margin over input": "الهامش بعد المُدخل",
   "Variable rate vs uniform": "المعدل المتغير مقابل الموحّد", "needs trial strips": "يحتاج شرائط تجربة", "Margin / ha": "الهامش / هكتار",
@@ -390,6 +396,8 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^(\d+) (increase|decrease|keep|test)$/, (m) => `${m[1]} ${{ increase: "زيادة", decrease: "خفض", keep: "إبقاء", test: "اختبار" }[m[2]]}`],
+  [/^(\d+) with a prescription · (\d+) with trial strips$/, (m) => `${m[1]} بوصفة · ${m[2]} بشرائط تجربة`],
   [/^Created “(.+)”$/, (m) => `تم إنشاء «${m[1]}»`],
   [/^(Increase|Decrease|Keep) · ([\d,.]+)$/, (m) => `${{ Increase: "زيادة", Decrease: "خفض", Keep: "إبقاء" }[m[1]]} · ${m[2]}`],
   [/^Rate, (.+)$/, (m) => `المعدل، ${m[1]}`],
