@@ -32,10 +32,10 @@ log = logging.getLogger("agrosyntra.monitoring")
 LOOKBACK_DAYS = 12
 CLEAR = 0.55  # share of the field visible for an image to count as clear
 DEFAULT_PREFS: dict = {
-    "new_image": True, "vegetation_drop": True, "moisture_drop": True, "heat": True, "frost": True, "wind": True, "rain": True,
+    "new_image": True, "vegetation_drop": True, "moisture_drop": True, "irrigation": True, "heat": True, "frost": True, "wind": True, "rain": True,
     "email": False, "drop_ndvi": 0.10, "drop_area_pct": 5.0, "heat_c": 44.0, "frost_c": 2.0, "wind_kmh": 40.0, "rain_mm": 10.0,
 }
-KIND_FOR_PREF = {"new_image": "new_image", "vegetation_drop": "vegetation_drop", "moisture_drop": "moisture_drop",
+KIND_FOR_PREF = {"new_image": "new_image", "vegetation_drop": "vegetation_drop", "moisture_drop": "moisture_drop", "irrigation": "irrigation",
                  "heat": "heat", "frost": "frost", "wind": "wind", "rain": "rain"}
 
 
@@ -202,6 +202,33 @@ def _weather_alerts(db: Session, org_id, fields: list[Field], th: dict, today: d
     return n
 
 
+def _irrigation_alerts(db: Session, org_id, fields: list[Field], today: date) -> int:
+    """Soil-water balance per irrigated field: alert when the root zone has used its readily available water."""
+    from app.services import irrigation
+
+    n = 0
+    for f in fields:
+        if (f.irrigation or "").lower() in ("", "rainfed"):
+            continue
+        try:
+            p = irrigation.plan(db, f, today)
+        except Exception as e:  # noqa: BLE001 - weather unavailable
+            log.info("irrigation plan for %s unavailable: %s", f.id, e)
+            continue
+        if p["status"] not in ("irrigate_now", "stress"):
+            continue
+        w = p["week"]
+        sev = "critical" if p["status"] == "stress" else "warning"
+        extra = f" ≈ {w['pump_hours']:.0f} pump hours" if w.get("pump_hours") else ""
+        if _add(db, org_id, f"irrigation:{f.id}:{today.isoformat()}", field_id=f.id, kind="irrigation", severity=sev,
+                title=f"{'Water stress' if sev == 'critical' else 'Irrigate'} {f.name} now — soil water {p['soil']['soil_water_pct']:.0f}%",
+                body=f"Root zone used {p['soil']['depletion_mm']:.0f} of {p['soil']['taw_mm']:.0f} mm. This week: {w['gross_mm']:.0f} mm gross "
+                     f"({w['volume_m3']:.0f} m³){extra}.", data={"soil": p["soil"], "week": w}):
+            n += 1
+    db.commit()
+    return n
+
+
 def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
     s = get_settings()
     today = today or datetime.now(UTC).date()
@@ -215,6 +242,7 @@ def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
         res["alerts"] += r["alerts"]
     if fields:
         res["alerts"] += _weather_alerts(db, org_id, fields, th, today)
+        res["alerts"] += _irrigation_alerts(db, org_id, fields, today)
     st = db.scalar(select(MonitoringState).where(MonitoringState.org_id == org_id))
     if st is None:
         st = MonitoringState(org_id=org_id)

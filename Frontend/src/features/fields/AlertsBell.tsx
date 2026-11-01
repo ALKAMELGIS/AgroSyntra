@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, CloudRain, Droplets, Flame, ImageIcon, RefreshCw, Settings2, Snowflake, TrendingDown, Wind, X } from "lucide-react";
+import { Bell, CheckCheck, CloudRain, Droplets, Flame, ImageIcon, RefreshCw, Settings2, Snowflake, TrendingDown, Waves, Wind, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -16,6 +16,7 @@ const KIND: Record<string, { icon: ReactNode; label: string }> = {
   new_image: { icon: <ImageIcon size={15} />, label: "New clear satellite image" },
   vegetation_drop: { icon: <TrendingDown size={15} />, label: "Vegetation dropped" },
   moisture_drop: { icon: <Droplets size={15} />, label: "Canopy moisture dropped" },
+  irrigation: { icon: <Waves size={15} />, label: "Irrigation needed (soil water)" },
   heat: { icon: <Flame size={15} />, label: "Extreme heat" },
   frost: { icon: <Snowflake size={15} />, label: "Frost" },
   wind: { icon: <Wind size={15} />, label: "Strong wind" },

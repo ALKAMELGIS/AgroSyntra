@@ -1352,3 +1352,59 @@
 .als-in { display: flex; align-items: center; gap: 6px; }
 .als-in input { height: 32px; width: 100%; }
 .als-in em { font-style: normal; font-size: 11px; color: var(--text-3); white-space: nowrap; font-weight: 500; }
+
+/* ---------- irrigation planning */
+.ir { display: flex; flex-direction: column; gap: 12px; }
+.ir-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 16px; text-align: center; color: var(--text-3); }
+.ir-empty b { color: var(--text); }
+.ir-empty p { margin: 0; font-size: 12.5px; max-width: 420px; }
+.ir-top { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 12px; }
+.ir-gauge { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: .5px solid var(--border); }
+.ir-tank { position: relative; flex: none; width: 58px; height: 120px; border-radius: 14px; background: var(--surface-sunken); overflow: hidden; border: 1.5px solid var(--border-strong); }
+.ir-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #53B1FD, #1570EF); transition: height .6s var(--motion-ease); }
+.ir-gauge--soon .ir-fill { background: linear-gradient(180deg, #FDB022, #F79009); }
+.ir-gauge--now .ir-fill, .ir-gauge--stress .ir-fill { background: linear-gradient(180deg, #F97066, #D92D20); }
+.ir-raw { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px dashed rgba(16, 24, 40, .55); }
+.ir-gauge-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ir-gauge-txt small { font-size: 11.5px; color: var(--text-3); }
+.ir-gauge-txt strong { font-size: 30px; font-weight: 750; letter-spacing: -.02em; color: var(--text); line-height: 1.05; }
+.ir-gauge-txt em { font-style: normal; font-size: 12px; color: var(--text-2); }
+.ir-chip { align-self: flex-start; height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.ir-chip--ok { background: color-mix(in srgb, #12B76A 15%, transparent); color: #067647; }
+.ir-chip--soon { background: color-mix(in srgb, #F79009 18%, transparent); color: #B54708; }
+.ir-chip--now { background: color-mix(in srgb, #F04438 15%, transparent); color: #B42318; }
+.ir-chip--stress { background: #D92D20; color: #fff; }
+.ir-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ir-kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: var(--surface-sunken); min-width: 0; }
+.ir-kpi--main { grid-column: 1 / -1; background: color-mix(in srgb, #2E90FA 9%, var(--surface)); }
+.ir-kpi small { font-size: 11px; color: var(--text-3); }
+.ir-kpi strong { font-size: 16px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.ir-kpi--main strong { font-size: 26px; letter-spacing: -.01em; }
+.ir-kpi strong span { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.ir-kpi em { font-style: normal; font-size: 12px; font-weight: 600; color: #175CD3; }
+.ir-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; border: .5px solid var(--border); background: var(--surface); }
+.ir-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ir-title b { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text); }
+.ir-title small { font-size: 11.5px; color: var(--text-3); }
+.ir-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; border: .5px solid var(--border-strong); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.ir-sched-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ir-sched-grid > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: var(--surface-sunken); }
+.ir-sched-grid small { font-size: 11px; color: var(--text-3); }
+.ir-sched-grid strong { font-size: 18px; font-weight: 700; color: var(--text); }
+.ir-sched-grid strong span { font-size: 11.5px; color: var(--text-2); font-weight: 600; }
+.ir-sched-grid em { font-style: normal; font-size: 10.5px; color: var(--text-3); }
+.ir-chart { margin: 0 -4px; }
+.ir-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 11px; color: var(--text-3); }
+.ir-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: -6px; }
+.ir-legend .ir-line { width: 14px; height: 0; border-top: 2.2px solid #0B4F35; border-radius: 0; }
+.ir-legend .ir-line--red { border-top: 2px dashed #D92D20; }
+.ir-table td, .ir-table th { font-size: 12px; }
+.ir-table tr.is-low td { color: #B42318; }
+.ir-note { display: flex; gap: 6px; margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+.ir-note svg { flex: none; margin-top: 2px; }
+.ir-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.ir-f { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--text-2); min-width: 0; }
+.ir-f--wide { grid-column: 1 / -1; }
+.ir-f small { font-size: 10.5px; font-weight: 400; color: var(--text-3); }
+@media (max-width: 900px) { .ir-top { grid-template-columns: 1fr; } .ir-kpis, .ir-sched-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ir-form { grid-template-columns: 1fr; } }
+.al-ic--irrigation { background: color-mix(in srgb, #12B76A 14%, transparent); color: #067647; }

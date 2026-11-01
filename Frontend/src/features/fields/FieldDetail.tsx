@@ -14,6 +14,7 @@ import { NotesTab } from "./tabs/NotesTab";
 import { RxTool } from "./tabs/RxTool";
 import { SamplingTab } from "./tabs/SamplingTab";
 import { StatusPage } from "./tabs/StatusPage";
+import { IrrigationPage } from "./tabs/IrrigationPage";
 import { YieldTab } from "./tabs/YieldTab";
 import { ZonesTab } from "./tabs/ZonesTab";
 import { useWorkspace } from "./workspace";
@@ -24,7 +25,7 @@ export type SheetSize = "peek" | "half" | "full";
 export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports";
 
 /** OneSoil-style field page tabs (wide panel). */
-type Page = "status" | "report" | "rx" | "data" | "yield";
+type Page = "status" | "report" | "rx" | "water" | "data" | "yield";
 /** Work that needs the map next to it: the panel narrows to a side column while it is open. */
 type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" };
 
@@ -32,6 +33,7 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "status", label: "Status" },
   { id: "report", label: "Field report" },
   { id: "rx", label: "Prescription maps" },
+  { id: "water", label: "Irrigation" },
   { id: "data", label: "Data" },
   { id: "yield", label: "Yield analysis" },
 ];
@@ -219,6 +221,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           )}
           {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
           {!tool && page === "rx" && <RxGallery field={field} zoneMaps={zms.data} onOpen={(id) => openTool({ kind: "rx", selId: id })} onNew={newRx} />}
+          {!tool && page === "water" && <IrrigationPage field={field} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} />}
           {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")} />}
         </div>

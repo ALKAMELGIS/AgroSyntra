@@ -47,6 +47,8 @@ class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)  # active, fallow, archived
     irrigation: Mapped[str] = mapped_column(String(40), default="", server_default="", nullable=False)  # rainfed, pivot, drip, sprinkler, flood, ...
     soil_type: Mapped[str] = mapped_column(String(60), default="", server_default="", nullable=False)
+    # Irrigation system details for water planning: efficiency, pump flow, pivot depth at 100 % speed, root depth, ...
+    irrigation_config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     # Set whenever the boundary changes: analyses computed before this moment describe an old boundary.
     geom_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
