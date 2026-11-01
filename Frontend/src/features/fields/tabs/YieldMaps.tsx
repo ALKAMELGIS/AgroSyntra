@@ -183,7 +183,7 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
           {rxId && (
             <div className="yl-card">
               <div className="yl-title">
-                <div><b>Profitability</b><small>Margin per zone, what the variable rate earned, and next season's rates</small></div>
+                <div><b>Profitability</b></div>
               </div>
               <Profitability yieldId={cur.id} rxId={rxId} crop={cur.crop} onOpenRx={onOpenRx} />
             </div>

@@ -1,6 +1,6 @@
 /* Field workspace: shared pieces used by the panels and tabs (layout lives in workspace.css). */
 .field-thumb { flex: none; border-radius: 10px; background: var(--c-navy-800); }
-.ndvi-pill { font-size: 11px; font-weight: 700; color: #0A1628; padding: 3px 7px; border-radius: 6px; }
+.ndvi-pill { font-size: 11px; font-weight: 700; color: #0E1210; padding: 3px 7px; border-radius: 6px; }
 .ws-map-canvas { position: absolute; inset: 0; }
 
 /* Base-layer picker (imagery shown for the selected field) */
@@ -17,7 +17,7 @@
   border: none; border-radius: 999px;
   background: rgba(12, 14, 18, .94);
   color: #fff; cursor: pointer;
-  box-shadow: 0 8px 24px rgba(10, 22, 40, .35);
+  box-shadow: 0 8px 24px rgba(14, 18, 16, .35);
   backdrop-filter: blur(10px);
   max-width: 100%;
 }
@@ -136,8 +136,8 @@
   min-width: 268px; max-width: min(320px, calc(100vw - 24px));
   padding: 8px 0; border-radius: 12px;
   background: #fff; color: #1a1f26;
-  border: 1px solid rgba(10, 22, 40, .08);
-  box-shadow: 0 16px 40px rgba(10, 22, 40, .22);
+  border: 1px solid rgba(14, 18, 16, .08);
+  box-shadow: 0 16px 40px rgba(14, 18, 16, .22);
   z-index: 30;
 }
 .ws-export-layers-menu button {
@@ -187,7 +187,7 @@
   position: fixed; inset: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center;
   padding: 16px;
-  background: rgba(10, 22, 40, .42);
+  background: rgba(14, 18, 16, .42);
   backdrop-filter: blur(3px);
   pointer-events: auto;
   animation: fadein var(--motion-base) var(--motion-ease);
@@ -241,7 +241,7 @@
 }
 .fd-preview {
   border: 1px solid var(--border); border-radius: 12px;
-  overflow: hidden; background: #0a1628;
+  overflow: hidden; background: #0E1210;
   aspect-ratio: 16 / 10;
   min-height: 200px;
   position: relative;
@@ -253,7 +253,7 @@
 .fd-preview-cap {
   position: absolute; left: 0; right: 0; top: 0; z-index: 4;
   padding: 10px 12px; font-size: 12px; font-weight: 600;
-  background: linear-gradient(180deg, rgba(10, 22, 40, .78) 0%, rgba(10, 22, 40, 0) 100%);
+  background: linear-gradient(180deg, rgba(14, 18, 16, .78) 0%, rgba(14, 18, 16, 0) 100%);
   color: #fff; pointer-events: none; letter-spacing: 0.01em;
 }
 .fd-preview-tools {
@@ -263,7 +263,7 @@
 .fd-preview-nav {
   display: flex; align-items: stretch;
   border-radius: 8px; overflow: hidden;
-  background: rgba(10, 22, 40, .88);
+  background: rgba(14, 18, 16, .88);
   border: 1px solid rgba(255, 255, 255, .12);
   backdrop-filter: blur(6px);
 }
@@ -277,7 +277,7 @@
 .fd-preview-nav button:disabled { opacity: .35; cursor: default; }
 .fd-preview-expand {
   width: 32px; height: 32px; border: none; border-radius: 8px;
-  background: rgba(10, 22, 40, .88); color: #fff; cursor: pointer;
+  background: rgba(14, 18, 16, .88); color: #fff; cursor: pointer;
   display: grid; place-items: center;
   border: 1px solid rgba(255, 255, 255, .12);
   backdrop-filter: blur(6px);
@@ -288,7 +288,7 @@
 }
 .fd-preview-placeholder--overlay {
   position: absolute; inset: 0; z-index: 2;
-  background: rgba(10, 22, 40, .35);
+  background: rgba(14, 18, 16, .35);
 }
 .fd-preview--expanded { aspect-ratio: auto; height: min(72vh, 640px); width: 100%; }
 .fd-preview-fs {
@@ -298,7 +298,7 @@
 }
 .fd-preview-fs-backdrop {
   position: absolute; inset: 0;
-  background: rgba(10, 22, 40, .55); backdrop-filter: blur(4px);
+  background: rgba(14, 18, 16, .55); backdrop-filter: blur(4px);
 }
 .fd-preview-fs-inner {
   position: relative; z-index: 1;

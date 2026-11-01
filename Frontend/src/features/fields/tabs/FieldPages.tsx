@@ -154,9 +154,9 @@ function RxThumb({ id }: { id: string }) {
   const strips = p.trial_geojson && p.trial?.enabled ? p.trial_geojson : null;
   return (
     <svg className="fp-rx-thumb" viewBox="0 0 300 190" aria-hidden>
-      <defs><pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0A1628" strokeWidth="1.2" strokeOpacity=".55" /></pattern></defs>
-      {p.geojson.features.map((f, i) => f.geometry && <path key={i} d={path(f.geometry)} fill={rateColorFor(rate(f), lo, hi)} stroke="#0A1628" strokeOpacity=".7" strokeWidth={0.8} />)}
-      {strips?.features.map((f, i) => f.geometry && f.properties?.role === "control" && <path key={`s${i}`} d={path(f.geometry)} fill={`url(#hatch-${id})`} stroke="#0A1628" strokeWidth={0.8} />)}
+      <defs><pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0E1210" strokeWidth="1.2" strokeOpacity=".55" /></pattern></defs>
+      {p.geojson.features.map((f, i) => f.geometry && <path key={i} d={path(f.geometry)} fill={rateColorFor(rate(f), lo, hi)} stroke="#0E1210" strokeOpacity=".7" strokeWidth={0.8} />)}
+      {strips?.features.map((f, i) => f.geometry && f.properties?.role === "control" && <path key={`s${i}`} d={path(f.geometry)} fill={`url(#hatch-${id})`} stroke="#0E1210" strokeWidth={0.8} />)}
     </svg>
   );
 }

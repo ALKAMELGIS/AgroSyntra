@@ -17,7 +17,7 @@ import { useWorkspace } from "../workspace";
 export const NOTE_TYPES: { id: string; label: string; color: string; icon: ReactNode }[] = [
   { id: "pest", label: "Pests", color: "#E5484D", icon: <Bug size={15} /> },
   { id: "disease", label: "Disease", color: "#A855F7", icon: <Leaf size={15} /> },
-  { id: "weed", label: "Weeds", color: "#16B364", icon: <Sprout size={15} /> },
+  { id: "weed", label: "Weeds", color: "#167046", icon: <Sprout size={15} /> },
   { id: "water", label: "Water / irrigation", color: "#3B82F6", icon: <Droplets size={15} /> },
   { id: "nutrient", label: "Nutrients", color: "#F5A524", icon: <FlaskConical size={15} /> },
   { id: "damage", label: "Damage", color: "#F97316", icon: <TriangleAlert size={15} /> },

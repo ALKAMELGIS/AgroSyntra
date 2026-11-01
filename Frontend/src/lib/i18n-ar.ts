@@ -442,6 +442,10 @@ const FLEET: Record<string, string> = {
   "Content SID (English)": "Content SID (إنجليزي)",
   "Send test message": "إرسال رسالة تجربة",
   "WhatsApp saved": "تم حفظ واتساب",
+  "Every field.": "كل حقل.",
+  "Seen from space.": "من الفضاء.",
+  "Sign in to your workspace": "سجّل الدخول إلى مساحة عملك",
+  "Free to start": "ابدأ مجاناً",
   "For the office — every number, with filters, per field and per zone.": "للمكتب — كل الأرقام مع الفلاتر، لكل حقل ولكل منطقة.",
   "All seasons (latest harvest per field)": "كل المواسم (آخر حصاد لكل حقل)", "Crop prices per tonne (for the money figures)": "أسعار المحاصيل للطن (للأرقام المالية)",
   "One clear report for the season: production, what the variable rate saved and earned, a traffic light per field and what to do next season.":

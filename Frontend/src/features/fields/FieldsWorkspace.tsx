@@ -265,7 +265,7 @@ export default function FieldsWorkspace() {
       setDetecting(true);
       try {
         const r = await api<{ geometry: GeoJSON.Polygon; area_ha: number }>("/fields/detect", { body: { lon, lat } });
-        setLayers({ zones: { fc: { type: "FeatureCollection", features: [{ type: "Feature", geometry: r.geometry, properties: { zone_id: "detected", color: "#BEF264", label: `${r.area_ha} ha`, sublabel: "Detected field" } }] }, n: 1 } });
+        setLayers({ zones: { fc: { type: "FeatureCollection", features: [{ type: "Feature", geometry: r.geometry, properties: { zone_id: "detected", color: "#6FD9A0", label: `${r.area_ha} ha`, sublabel: "Detected field" } }] }, n: 1 } });
         setNewGeom({ geometry: r.geometry, farmId: farmId || undefined });
       } catch (e) { toast(errorMessage(e), true); } finally { setDetecting(false); }
     } });

@@ -14,7 +14,7 @@ type Overview = {
   credits_spent_30d: number; usage_30d: { action: string; count: number; credits: number }[];
   field_vigor: { field_id: string; name: string; ndvi: number; date: string; area_ha: number }[]; wallet_balance: number;
 };
-const PIE = ["#16B364", "#3BCB7F", "#A3E635", "#0B4F35", "#3B82F6", "#F5A524", "#A855F7", "#E9D8A6"];
+const PIE = ["#167046", "#4BA876", "#82C59D", "#B3DDC2", "#37403B", "#9CA59F", "#0B3825", "#D8EEDF"];
 
 export default function AnalyticsPage() {
   const o = useApi<Overview>("/analytics/overview");
@@ -25,7 +25,7 @@ export default function AnalyticsPage() {
   return (
     <div className="page">
       <div className="row between wrap" style={{ gap: 12 }}>
-        <div><h1>Analytics</h1><p className="muted">Farm-wide overview of area, crops, vegetation and activity.</p></div>
+        <div><h1>Analytics</h1></div>
         <Button variant="primary" icon={<FileText size={16} />} onClick={() => setReport(true)}>Season report</Button>
       </div>
       {report && <SeasonReportModal onClose={() => setReport(false)} />}

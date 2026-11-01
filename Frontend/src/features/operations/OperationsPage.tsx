@@ -19,7 +19,7 @@ export default function OperationsPage() {
   return (
     <div className="page">
       <div className="row between wrap">
-        <div><h1>Operations</h1><p className="muted">Plan, assign and record field work across the farm.</p></div>
+        <div><h1>Operations</h1></div>
         {can("operations:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setEdit("new")}>New operation</Button>}
       </div>
       <Segmented options={[{ id: "all", label: "All" }, { id: "planned", label: "Planned" }, { id: "in_progress", label: "In progress" }, { id: "done", label: "Done" }]} value={status} onChange={setStatus} />

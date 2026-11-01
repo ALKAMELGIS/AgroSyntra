@@ -48,7 +48,6 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
           onCreated={(c) => { setAdding(null); conns.reload(); if (c.kind === "oauth") void act(c, "connect"); }} />
       ) : (
         <div className="fc">
-          <p className="fc-intro">Every source feeds the same map through one unified connector — mix John Deere, Trimble and ordinary GPS trackers on any machine.</p>
           {conns.loading && <Spinner />}
           {conns.data?.map((c) => {
             const [label, tone] = STATUS[c.status];

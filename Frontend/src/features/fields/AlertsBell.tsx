@@ -196,11 +196,11 @@ function AlertSettings({ onClose }: { onClose: () => void }) {
             {num("fleet_fuel_pct", "Low fuel below", "%", 5)}
           </div>
           <a className="als-row als-email als-link" href="/settings">
-            <span className="grow"><b>WhatsApp and daily weather brief</b><small>Link your number and choose the morning weather message in Settings → Notifications</small></span>
+            <span className="grow"><b>WhatsApp and daily weather brief</b></span>
             <span aria-hidden>›</span>
           </a>
           <label className="als-row als-email">
-            <span className="grow"><b>E-mail me</b><small>Warnings and critical alerts, grouped per check (needs SMTP set up on the server)</small></span>
+            <span className="grow"><b>E-mail me</b></span>
             <input type="checkbox" className="als-sw" checked={Boolean(p.email)} onChange={(e) => setP({ ...p, email: e.target.checked })} />
           </label>
         </div>

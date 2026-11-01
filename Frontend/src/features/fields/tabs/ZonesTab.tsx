@@ -180,10 +180,10 @@ function Builder({ field, onQueued, onImported, onCancel, initial }: {
 
       {source === "import" && (
         <>
-          <StepHead n={2} title="Layer" hint="Clipped to the field; overlaps and gaps are resolved automatically" />
+          <StepHead n={2} title="Layer" />
           <label className={`dropzone ${file ? "has-file" : ""}`}><input type="file" accept=".geojson,.json,.zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><span><Upload size={14} /> {file ? file.name : "GeoJSON or zipped Shapefile"}</span></label>
           <div className="grid grid-2">
-            <Field label="Class attribute (optional)" hint="Numbers are ranked low→high; text becomes categories"><Input value={attr} onChange={(e) => setAttr(e.target.value)} placeholder="e.g. zone, ec, class" /></Field>
+            <Field label="Class attribute (optional)"><Input value={attr} onChange={(e) => setAttr(e.target.value)} placeholder="e.g. zone, ec, class" /></Field>
             <Field label="Name"><Input value={cfg.name} onChange={(e) => setCfg({ ...cfg, name: e.target.value })} /></Field>
           </div>
         </>
@@ -422,7 +422,7 @@ export function ZonesTab({ field, onUseForRx }: { field: FieldT; onUseForRx?: (z
               </div>
               {editing && (
                 <>
-                  <p className="subtle">Click zones on the map (Shift-click to add). Every change is saved as a new version; the original stays untouched.</p>
+                  <p className="subtle">Click zones on the map (Shift-click to add).</p>
                   <div className="row wrap">
                     <span className="subtle">{pickedZones.length ? `${pickedZones.length} selected · ${ha(pickedZones.reduce((s, z) => s + z.area_ha, 0))}` : "Nothing selected"}</span>
                   </div>

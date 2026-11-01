@@ -36,7 +36,7 @@ export default function SettingsPage() {
         <div className="card-head"><h3>Password</h3></div>
         <div className="grid grid-2">
           <Field label="Current password"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
-          <Field label="New password" hint="At least 10 characters. Signs out other devices."><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+          <Field label="New password" hint="10+ characters"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
         </div>
         <Button style={{ alignSelf: "flex-start" }} disabled={pw.new_password.length < 10} onClick={() => run(async () => { await api("/auth/change-password", { body: pw }); setPw({ current_password: "", new_password: "" }); }, "Password changed")}>Change password</Button>
       </div>
@@ -48,14 +48,14 @@ export default function SettingsPage() {
             <Field label="Name"><Input disabled={!can("org:manage")} value={cur.name ?? ""} onChange={(e) => setO({ ...o, name: e.target.value })} /></Field>
             <Field label="Country (ISO-2)"><Input disabled={!can("org:manage")} maxLength={2} value={cur.country ?? ""} onChange={(e) => setO({ ...o, country: e.target.value })} /></Field>
             <Field label="Billing email"><Input disabled={!can("org:manage")} type="email" value={cur.billing_email ?? ""} onChange={(e) => setO({ ...o, billing_email: e.target.value })} /></Field>
-            <Field label="Time zone" hint="Used for working hours and machine alerts">
+            <Field label="Time zone">
               <select className="select" disabled={!can("org:manage")} value={cur.timezone ?? ""} onChange={(e) => setO({ ...o, timezone: e.target.value || null })}>
                 <option value="">Automatic (from the country)</option>
                 {!ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone) ? null : <option value={Intl.DateTimeFormat().resolvedOptions().timeZone}>This device: {Intl.DateTimeFormat().resolvedOptions().timeZone}</option>}
                 {ZONES.map((z) => <option key={z} value={z} data-no-i18n>{z}</option>)}
               </select>
             </Field>
-            <Field label="Working hours" hint="Machines moving outside these hours raise an alert">
+            <Field label="Working hours">
               <div className="row" style={{ gap: 8, alignItems: "center" }}>
                 <select className="select" disabled={!can("org:manage")} value={cur.work_start_h ?? 5} onChange={(e) => setO({ ...o, work_start_h: Number(e.target.value) })}>
                   {HOURS.slice(0, 47).map((h) => <option key={h} value={h}>{hhmm(h)}</option>)}</select>

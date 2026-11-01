@@ -55,14 +55,14 @@ export function ReportDelivery() {
   return (
     <div className="card col gap-4 rd">
       <div className="card-head row between">
-        <div><h3>Report delivery</h3><p className="subtle">Send the reports to owners and farmers automatically, or share a link they open on their phone.</p></div>
+        <h3>Report delivery</h3>
         {may && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit("new")}>New schedule</Button>}
       </div>
       {ov.data && !ov.data.email_configured && (
         <div className="rd-note"><Mail size={16} /><span>No e-mail server is set up yet, so scheduled e-mails cannot go out. The platform administrator can add one in Admin → E-mail. Share links work without it.</span></div>
       )}
       <div className="rd-list">
-        {(ov.data?.schedules ?? []).length === 0 && <p className="subtle">No schedules yet. A weekly field report every Sunday morning is a good start.</p>}
+        {(ov.data?.schedules ?? []).length === 0 && <p className="subtle">No schedules yet.</p>}
         {(ov.data?.schedules ?? []).map((s) => {
           return (
             <div key={s.id} className={`rd-item ${s.enabled ? "" : "is-off"}`}>
@@ -167,7 +167,7 @@ function ScheduleModal({ value, timezone, onClose, onSaved }: { value: Schedule 
           <Segmented options={[{ id: "field", label: "Field report" }, { id: "season", label: "Season report" }]} value={s.kind} onChange={(k) => set({ kind: k })} />
         </Field>
         {s.kind === "field" && (
-          <Field label="Fields" hint="One file per field, all in the same e-mail">
+          <Field label="Fields">
             <div className="rd-fields">
               <label className="rd-chk"><input type="checkbox" checked={allFields} onChange={() => set({ field_ids: [] })} /><span>All fields</span></label>
               {(fields.data ?? []).map((f) => (
@@ -213,7 +213,7 @@ function ScheduleModal({ value, timezone, onClose, onSaved }: { value: Schedule 
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
             </select></Field>
         </div>
-        <Field label="Send to" hint="Press Enter after each address — up to 20">
+        <Field label="Send to">
           <div className="rd-emails">
             {s.recipients.map((r) => (
               <span key={r} className="rd-chip" data-no-i18n>{r}<button type="button" aria-label="Remove" onClick={() => set({ recipients: s.recipients.filter((x) => x !== r) })}>×</button></span>
@@ -255,8 +255,7 @@ export function ShareReportModal({ body, title, onClose }: { body: Record<string
       footer={link ? <Button onClick={onClose}>Done</Button> : <><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={<Link2 size={15} />} loading={busy} onClick={create}>Create link</Button></>}>
       {!link ? (
         <div className="col gap-3">
-          <p className="subtle">Anyone with the link can open this report on their phone without an account. It always shows the latest data.</p>
-          <Field label="Link valid for">
+                    <Field label="Link valid for">
             <select className="select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {[1, 7, 14, 30, 90].map((d) => <option key={d} value={d} data-no-i18n>{d === 1 ? L("1 day", "يوم واحد") : L(`${d} days`, `${d} يوماً`)}</option>)}
             </select></Field>

@@ -91,8 +91,8 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
               <YAxis domain={[-0.2, 1]} tick={{ fontSize: 11 }} stroke="var(--text-3)" />
               <Tooltip labelFormatter={(d) => dateShort(String(d))} formatter={(v: any) => (Array.isArray(v) ? `${num(v[0])}–${num(v[1])}` : num(v))} />
               <Legend />
-              <Area dataKey="band" name="NDVI P10–P90" fill="#16B364" fillOpacity={0.15} stroke="none" />
-              <Line dataKey="ndvi" name="NDVI" stroke="#099250" strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
+              <Area dataKey="band" name="NDVI P10–P90" fill="#167046" fillOpacity={0.15} stroke="none" />
+              <Line dataKey="ndvi" name="NDVI" stroke="#167046" strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
               <Line dataKey="ndmi" name="NDMI" stroke="#3B82F6" strokeWidth={2} dot={false} connectNulls />
               <Line dataKey="ndwi" name="NDWI" stroke="#6366F1" strokeWidth={1.75} dot={false} connectNulls strokeDasharray="4 3" />
             </ComposedChart>
@@ -100,7 +100,6 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
         </div>
       )}
       <h3>Decision support</h3>
-      <p className="subtle">Statistical anomaly detection and agronomic rules applied to your field’s observations, zones and soil results.</p>
       {ins.data?.recommendations.length === 0 && <Alert tone="success">No alerts for this field.</Alert>}
       {ins.data?.recommendations.map((r, i) => (
         <Alert key={i} tone={r.severity === "critical" ? "critical" : r.severity === "warning" ? "warning" : "info"}>

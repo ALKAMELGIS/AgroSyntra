@@ -130,7 +130,7 @@ export type FleetLayer = {
   quality?: GeoJSON.FeatureCollection | null;
   playhead?: { lon: number; lat: number; heading: number | null } | null;
 };
-const FLEET_STATUS_COLOR = ["match", ["get", "status"], "working", "#12B76A", "moving", "#2E90FA", "idle", "#F79009", "off", "#98A2B3", "offline", "#475467", "#667085"];
+const FLEET_STATUS_COLOR = ["match", ["get", "status"], "working", "#167046", "moving", "#2E90FA", "idle", "#F79009", "off", "#98A2B3", "offline", "#475467", "#667085"];
 
 /** Direction arrow drawn once into the map sprite (no sprite server needed). */
 function fleetArrow(): ImageData {
@@ -251,25 +251,25 @@ export function GisMap(p: Props) {
       m.addSource("edit", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.28 } });
       m.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": "#888", "fill-opacity": 0.85 } });
-      m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#0A1628", "line-width": 1, "line-opacity": 0.55 } });
+      m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#0E1210", "line-width": 1, "line-opacity": 0.55 } });
       m.addLayer({ id: "zones-selected", type: "line", source: "zones", filter: ["in", ["get", "zone_id"], ["literal", []]],
-        paint: { "line-color": "#BEF264", "line-width": 3 } });
+        paint: { "line-color": "#6FD9A0", "line-width": 3 } });
       m.addLayer({ id: "trial-strips-fill", type: "fill", source: "trial-strips",
-        paint: { "fill-color": ["case", ["==", ["get", "role"], "control"], "#0A1628", "#BEF264"], "fill-opacity": ["case", ["==", ["get", "role"], "control"], 0.22, 0.04] } });
+        paint: { "fill-color": ["case", ["==", ["get", "role"], "control"], "#0E1210", "#6FD9A0"], "fill-opacity": ["case", ["==", ["get", "role"], "control"], 0.22, 0.04] } });
       m.addLayer({ id: "trial-strips-line", type: "line", source: "trial-strips",
-        paint: { "line-color": ["case", ["==", ["get", "role"], "control"], "#0A1628", "#BEF264"], "line-width": 1.4,
+        paint: { "line-color": ["case", ["==", ["get", "role"], "control"], "#0E1210", "#6FD9A0"], "line-width": 1.4,
           "line-dasharray": ["case", ["==", ["get", "role"], "control"], ["literal", [2, 1.5]], ["literal", [1, 0]]], "line-opacity": 0.95 } });
       m.addLayer({ id: "fields-line", type: "line", source: "fields",
         paint: {
-          "line-color": ["case", ["get", "selected"], "#BEF264", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.85)"],
+          "line-color": ["case", ["get", "selected"], "#6FD9A0", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.85)"],
           "line-width": ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3],
         } });
       // zoomed out, small fields are sub-pixel: show a dot per field so they stay visible and clickable
       m.addLayer({ id: "field-dots", type: "circle", source: "field-points", maxzoom: 11.5,
         paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 11, 7], "circle-color": ["get", "color"],
-          "circle-stroke-color": ["case", ["get", "selected"], "#BEF264", "#ffffff"], "circle-stroke-width": ["case", ["get", "selected"], 3, 1.5],
+          "circle-stroke-color": ["case", ["get", "selected"], "#6FD9A0", "#ffffff"], "circle-stroke-width": ["case", ["get", "selected"], 3, 1.5],
           "circle-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0], "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 10, 1, 11.5, 0] } });
-      m.addLayer({ id: "points-circle", type: "circle", source: "points", paint: { "circle-radius": 6, "circle-color": ["case", ["==", ["get", "status"], "pending"], "#ffffff", "#16B364"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "points-circle", type: "circle", source: "points", paint: { "circle-radius": 6, "circle-color": ["case", ["==", ["get", "status"], "pending"], "#ffffff", "#167046"], "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
       // scouting notes: category colour; resolved = hollow; queued offline = amber ring; selected = larger
       m.addLayer({ id: "notes-halo", type: "circle", source: "notes", filter: ["==", ["get", "selected"], true],
         paint: { "circle-radius": 17, "circle-color": "#ffffff", "circle-opacity": 0.22, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.9 } });
@@ -280,7 +280,7 @@ export function GisMap(p: Props) {
         "circle-stroke-width": ["case", ["==", ["get", "status"], "resolved"], 3, 2.5],
         "circle-opacity": ["case", ["==", ["get", "status"], "resolved"], 0.85, 1] } });
       // fleet: worked area, track coloured by speed (grey when the implement is lifted), machines with heading arrows
-      m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": ["coalesce", ["get", "color"], "#12B76A"], "fill-opacity": 0.38 } });
+      m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": ["coalesce", ["get", "color"], "#167046"], "fill-opacity": 0.38 } });
       m.addLayer({ id: "fleet-quality", type: "fill", source: "fleet-quality",
         paint: { "fill-color": ["match", ["get", "kind"], "overlap", "#F04438", "gap", "#FDB022", "#667085"], "fill-opacity": 0.72 } });
       m.addLayer({ id: "fleet-quality-line", type: "line", source: "fleet-quality",
@@ -298,7 +298,7 @@ export function GisMap(p: Props) {
       m.addLayer({ id: "fleet-arrow", type: "symbol", source: "fleet", filter: ["in", ["get", "status"], ["literal", ["working", "moving"]]],
         layout: { "icon-image": "fleet-arrow", "icon-size": 0.62, "icon-rotate": ["coalesce", ["get", "heading"], 0], "icon-rotation-alignment": "map",
           "icon-allow-overlap": true, "icon-ignore-placement": true } });
-      m.addLayer({ id: "fleet-play", type: "circle", source: "fleet-play", paint: { "circle-radius": 9, "circle-color": "#ffffff", "circle-stroke-color": "#0B4F35", "circle-stroke-width": 4 } });
+      m.addLayer({ id: "fleet-play", type: "circle", source: "fleet-play", paint: { "circle-radius": 9, "circle-color": "#ffffff", "circle-stroke-color": "#0B3825", "circle-stroke-width": 4 } });
       m.addLayer({ id: "fleet-play-arrow", type: "symbol", source: "fleet-play", layout: { "icon-image": "fleet-arrow", "icon-size": 0.5,
         "icon-rotate": ["coalesce", ["get", "heading"], 0], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true },
         paint: { "icon-opacity": 0.95 } });
@@ -310,13 +310,13 @@ export function GisMap(p: Props) {
         paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
       m.addLayer({ id: "nav-me", type: "circle", source: "nav", filter: ["==", ["get", "kind"], "me"],
         paint: { "circle-radius": 7.5, "circle-color": "#2F80ED", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
-      m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", "$type", "Polygon"], paint: { "fill-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "fill-opacity": 0.28 } });
-      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "line-width": 2, "line-dasharray": [2, 1] } });
-      m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", "$type", "Point"], paint: { "circle-radius": 4, "circle-color": ["case", ["get", "over"], "#F04438", "#BEF264"], "circle-stroke-color": "#0A1628", "circle-stroke-width": 1.5 } });
-      m.addLayer({ id: "edit-fill", type: "fill", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#BEF264", "fill-opacity": 0.18 } });
-      m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#BEF264", "line-width": 2 } });
-      m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0A1628", "circle-opacity": 0.7, "circle-stroke-color": "#BEF264", "circle-stroke-width": 1.5 } });
-      m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#0A1628", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", "$type", "Polygon"], paint: { "fill-color": ["case", ["get", "over"], "#F04438", "#6FD9A0"], "fill-opacity": 0.28 } });
+      m.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": ["case", ["get", "over"], "#F04438", "#6FD9A0"], "line-width": 2, "line-dasharray": [2, 1] } });
+      m.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", "$type", "Point"], paint: { "circle-radius": 4, "circle-color": ["case", ["get", "over"], "#F04438", "#6FD9A0"], "circle-stroke-color": "#0E1210", "circle-stroke-width": 1.5 } });
+      m.addLayer({ id: "edit-fill", type: "fill", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#6FD9A0", "fill-opacity": 0.18 } });
+      m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#6FD9A0", "line-width": 2 } });
+      m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0E1210", "circle-opacity": 0.7, "circle-stroke-color": "#6FD9A0", "circle-stroke-width": 1.5 } });
+      m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
       setReady(true);
       setMapObj(m);
       cbs.current.onReady?.(m);
@@ -562,7 +562,7 @@ export function GisMap(p: Props) {
       : ["case", ["get", "selected"], hasOverlay ? 0 : 0.06, ["get", "bulk"], hasOverlay ? 0.3 : 0.18, (hasOverlay ? 0.42 : 0.28) * ls.fields.opacity]);
     // OneSoil look: with an index raster the selected field gets a crisp white outline, neighbours stay tinted by their
     // latest NDVI so the whole farm still reads at a glance
-    m.setPaintProperty("fields-line", "line-color", ["case", ["get", "selected"], hasOverlay ? "#FFFFFF" : "#BEF264",
+    m.setPaintProperty("fields-line", "line-color", ["case", ["get", "selected"], hasOverlay ? "#FFFFFF" : "#6FD9A0",
       ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", hasOverlay ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.85)"]);
     m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], hasOverlay ? 2.4 : 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3]);
     m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);

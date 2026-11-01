@@ -12,7 +12,7 @@ import { mapLayerForIndex, useWorkspace } from "./workspace";
 
 /** Line colour per index (distinct hues; vegetation greens/purples, water blues, soil browns). */
 const LINE: Record<FieldIndex, string> = {
-  ndvi: "#16B364", evi: "#0E9384", savi: "#66C61C", msavi: "#A6EF67", gndvi: "#3B7C0F", ndre: "#7A5AF8", reci: "#BA24D5",
+  ndvi: "#167046", evi: "#0E9384", savi: "#66C61C", msavi: "#A6EF67", gndvi: "#3B7C0F", ndre: "#7A5AF8", reci: "#BA24D5",
   ndmi: "#2E90FA", ndwi: "#0BA5EC", ndii: "#155EEF", msi: "#F79009",
   bsi: "#B54708", ndti: "#93370D", si: "#E04F16", cmr: "#7E5700", nbr: "#475467",
 };

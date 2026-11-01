@@ -1,36 +1,47 @@
 import { getLang, setLang } from "@/lib/i18n";
-import { Leaf, Satellite, Sprout } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Field, Input, Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/hooks";
 import "./auth.css";
 
+function Scene() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let alive = true;
+    import("@/scene/farmScene").then(({ mountFarmScene }) => {
+      if (alive && ref.current) {
+        try { off = mountFarmScene(ref.current, { theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" }); } catch { /* no WebGL: the panel stays plain */ }
+      }
+    });
+    return () => { alive = false; off?.(); };
+  }, []);
+  return <div ref={ref} className="auth-scene" />;
+}
+
 function Frame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <div className="auth">
-      <aside className="auth-hero">
-        <Logo size={34} light />
-        <div className="auth-hero-copy">
-          <h1>See every hectare.<br /><span>Decide with precision.</span></h1>
-          <p>Satellite monitoring, productivity zones, variable-rate prescriptions and soil sampling — in one workspace for web, Android and iOS.</p>
-          <ul>
-            <li><Satellite size={16} /> Sentinel-2 NDVI · NDMI · NDWI every few days</li>
-            <li><Sprout size={16} /> Productivity zones and task maps for any terminal</li>
-            <li><Leaf size={16} /> Scouting notes and lab results synced from the field</li>
-          </ul>
-        </div>
-        <div className="auth-orbit" aria-hidden><span /><span /><span /></div>
-      </aside>
       <main className="auth-panel">
-        <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
+        <div className="auth-top">
+          <Logo size={30} />
+          <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
+        </div>
         <div className="auth-card">
           <h2>{title}</h2>
-          <p className="muted" style={{ marginBottom: 20 }}>{subtitle}</p>
+          <p className="muted">{subtitle}</p>
           {children}
         </div>
+        <p className="auth-foot subtle">© {new Date().getFullYear()} AgroSyntra</p>
       </main>
+      <aside className="auth-hero" aria-hidden>
+        <Scene />
+        <div className="auth-hero-copy">
+          <h1>Every field.<br /><span>Seen from space.</span></h1>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -52,7 +63,7 @@ export function LoginPage() {
     finally { setBusy(false); }
   };
   return (
-    <Frame title="Welcome back" subtitle="Sign in to your AgroSyntra workspace">
+    <Frame title="Welcome back" subtitle="Sign in to your workspace">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
         <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -81,7 +92,7 @@ export function RegisterPage() {
     finally { setBusy(false); }
   };
   return (
-    <Frame title="Create your workspace" subtitle="Free plan · 5 fields · 20 analysis credits every month">
+    <Frame title="Create your workspace" subtitle="Free to start">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
         <Field label="Your name"><Input autoComplete="name" value={f.full_name} onChange={set("full_name")} /></Field>

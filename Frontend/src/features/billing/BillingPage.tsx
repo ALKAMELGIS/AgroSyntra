@@ -57,7 +57,7 @@ export default function BillingPage() {
   const sub = o.subscription;
   return (
     <div className="page">
-      <div><h1>Billing & credits</h1><p className="muted">Your plan, credit wallet, invoices and payments.</p></div>
+      <div><h1>Billing & credits</h1></div>
       {sub?.status === "past_due" && <Alert tone="warning">Your renewal invoice is unpaid. Pay it to keep {o.plan.name} features; the account moves to Free after the grace period.</Alert>}
       <div className="grid grid-3">
         <div className="card col stat">

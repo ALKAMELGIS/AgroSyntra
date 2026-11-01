@@ -80,7 +80,6 @@ export function NewFieldModal({ geometry, farms, defaultFarmId, onClose, onCreat
         <Field label="Farm"><Select value={farmId} onChange={(e) => setFarmId(e.target.value)} options={[{ value: "", label: "No farm" }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} /></Field>
         <Field label="Irrigation"><Select value={irrigation} onChange={(e) => setIrrigation(e.target.value)} options={IRRIGATION} /></Field>
       </div>
-      <p className="subtle">The area is computed on the server from the WGS84 boundary (geodesic).</p>
     </Modal>
   );
 }
@@ -203,7 +202,6 @@ export function CropModal({ field, seasons, onClose, onSaved }: { field: FieldT;
         <Field label="Expected yield (t/ha)"><Input type="number" min={0} step="0.1" value={f.expected_yield_t_ha} onChange={(e) => setF({ ...f, expected_yield_t_ha: e.target.value })} /></Field>
         <Field label="Measured yield (t/ha)" hint="From a scale or yield monitor"><Input type="number" min={0} step="0.1" value={f.actual_yield_t_ha} onChange={(e) => setF({ ...f, actual_yield_t_ha: e.target.value })} /></Field>
       </div>
-      <p className="subtle">Sowing and harvest dates also tell productivity analysis which months to read for this field.</p>
     </Modal>
   );
 }

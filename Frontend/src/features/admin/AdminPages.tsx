@@ -7,7 +7,7 @@ import { date, dateShort, ha, money, titleCase } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 
 type Page<T> = { total: number; items: T[] };
-const COLORS = ["#16B364", "#3B82F6", "#A3E635", "#F5A524", "#A855F7", "#0B4F35"];
+const COLORS = ["#167046", "#4BA876", "#82C59D", "#37403B", "#9CA59F", "#0B3825"];
 
 function usePaged<T>(base: string, extra = "") {
   const [page, setPage] = useState(1);
@@ -53,7 +53,7 @@ export function OverviewPage() {
           <div className="row wrap">{d.plan_mix.map((p, i) => <Badge key={p.plan}><span style={{ width: 8, height: 8, borderRadius: 2, background: COLORS[i % COLORS.length] }} />{titleCase(p.plan)} · {p.orgs}</Badge>)}</div>
         </div>
         <div className="card"><h3>Activity by platform (30d)</h3>
-          {u.data && <div style={{ height: 260 }}><ResponsiveContainer><BarChart data={u.data.by_platform}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="platform" /><YAxis /><Tooltip /><Bar dataKey="events" fill="#16B364" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+          {u.data && <div style={{ height: 260 }}><ResponsiveContainer><BarChart data={u.data.by_platform}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="platform" /><YAxis /><Tooltip /><Bar dataKey="events" fill="#167046" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>}
         </div>
       </div>
     </div>
@@ -388,7 +388,7 @@ export function UsagePage() {
       {u.loading ? <Spinner /> : u.data && (
         <>
           <div className="card"><h3>Credits consumed per day</h3>
-            <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={u.data.by_day}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="date" tickFormatter={dateShort} /><YAxis /><Tooltip labelFormatter={(l) => dateShort(String(l))} /><Line dataKey="credits" stroke="#16B364" strokeWidth={2.5} dot={false} /><Line dataKey="events" stroke="#3B82F6" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div>
+            <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={u.data.by_day}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="date" tickFormatter={dateShort} /><YAxis /><Tooltip labelFormatter={(l) => dateShort(String(l))} /><Line dataKey="credits" stroke="#167046" strokeWidth={2.5} dot={false} /><Line dataKey="events" stroke="#3B82F6" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div>
           </div>
           <div className="grid grid-3">
             <div className="card"><h3>By action</h3>{u.data.by_action.map((a) => <div key={a.action} className="row between"><span>{titleCase(a.action)}</span><span className="num">{a.events} · {a.credits} cr</span></div>)}</div>

@@ -40,7 +40,7 @@ export default function TeamPage() {
   return (
     <div className="page">
       <div className="row between wrap">
-        <div><h1>Team</h1><p className="muted">Members of {org?.org_name} and their roles.</p></div>
+        <div><h1>Team</h1></div>
         {can("members:manage") && <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setInviting(true)}>Invite</Button>}
       </div>
       {members.loading ? <Spinner /> : (

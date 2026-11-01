@@ -308,7 +308,7 @@ function AssetDetail({ a, grab, peek, onBack, onTrack, onPlayhead, onFocus }: {
 export function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; onClose: () => void; onSaved: (a: FleetAssetT) => void }) {
   const toast = useToast();
   const [v, setV] = useState({ name: asset?.name ?? "", kind: asset?.kind ?? "tractor", make: asset?.make ?? "", model: asset?.model ?? "",
-    color: asset?.color ?? "#16B364", implement_width_m: asset?.implement_width_m ?? "" as number | "", active: asset?.active ?? true,
+    color: asset?.color ?? "#167046", implement_width_m: asset?.implement_width_m ?? "" as number | "", active: asset?.active ?? true,
     geofence: asset?.geofence ?? true });
   const [busy, setBusy] = useState(false);
   const save = async () => {

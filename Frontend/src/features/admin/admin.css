@@ -2,7 +2,7 @@
 .admin-nav { width: 248px; flex: none; background: var(--c-navy-950); color: #cfdaeb; padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; }
 .admin-link { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: #a9b8d0; font-weight: 600; font-size: 13.5px; text-decoration: none !important; }
 .admin-link:hover { background: rgba(255,255,255,.05); color: #fff; }
-.admin-link.active { background: rgba(22,179,100,.18); color: #fff; box-shadow: inset 3px 0 0 #BEF264; }
+.admin-link.active { background: rgba(22, 112, 70,.18); color: #fff; box-shadow: inset 3px 0 0 #6FD9A0; }
 .admin-main { flex: 1; min-width: 0; }
 .admin-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

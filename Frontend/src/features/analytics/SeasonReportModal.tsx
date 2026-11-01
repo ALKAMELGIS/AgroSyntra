@@ -47,12 +47,11 @@ export function SeasonReportModal({ onClose }: { onClose: () => void }) {
       {sharing && <ShareReportModal title="Season report — AgroSyntra" onClose={() => setSharing(false)}
         body={{ kind: "season", format: fmt, lang, ...(season ? { season_id: season } : {}), prices: Object.fromEntries(Object.entries(prices).filter(([, v]) => v > 0)) }} />}
       <div className="sr">
-        <p className="fc-intro">One clear report for the season: production, what the variable rate saved and earned, a traffic light per field and what to do next season.</p>
         <div className="sr-formats" role="radiogroup" aria-label="Format">
           {FORMATS.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={fmt === f.id} className={`sr-fmt ${fmt === f.id ? "is-on" : ""}`} onClick={() => setFmt(f.id)}>
               <span className={`sr-ic sr-ic--${f.id}`}>{f.icon}</span>
-              <span><b>{f.title}</b>{f.id === "pdf" && <em className="sr-rec">Recommended</em>}<small>{f.who}</small></span>
+              <span><b>{f.title}</b>{f.id === "pdf" && <em className="sr-rec">Recommended</em>}</span>
             </button>
           ))}
         </div>

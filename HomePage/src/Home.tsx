@@ -1,104 +1,125 @@
-import { ArrowRight, Check, CloudSun, FlaskConical, Layers, LineChart, MapPinned, Menu, Satellite, ShieldCheck, Smartphone, Sprout, Tractor, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, BarChart3, Check, CloudSun, Layers, Menu, MessageCircle, Satellite, Tractor, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
 const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
 
+type Lang = "en" | "ar";
+type Copy = typeof TX_EN;
 type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[] };
 
-const MODULES = [
-  { icon: Satellite, title: "Satellite monitoring", text: "Sentinel-2 imagery every 2–5 days. NDVI, NDMI and NDWI clipped to each field with automatic cloud masking." },
-  { icon: LineChart, title: "Time series & MapSwipe", text: "Follow crop development through the season and swipe between dates or indices to see exactly what changed." },
-  { icon: Layers, title: "Productivity zones", text: "Multi-year, normalised vegetation history reveals the stable high- and low-yielding parts of every field." },
-  { icon: Tractor, title: "Prescription maps", text: "Variable-rate seeding, fertiliser and crop-protection task maps with totals, savings and Shapefile export." },
-  { icon: FlaskConical, title: "Soil sampling", text: "Grid or zone-based sampling points with buffers and walking order. Collect on mobile, enter lab results, get advice." },
-  { icon: CloudSun, title: "Weather & spray windows", text: "Hyperlocal forecasts, growing degree days, season rainfall and hour-by-hour spraying suitability." },
-  { icon: Sprout, title: "Trials & operations", text: "Plan field work, log inputs and costs, and run replicated strip trials with automatic control comparison." },
-  { icon: ShieldCheck, title: "Teams & security", text: "Isolated tenant data, five roles, audit trail, rotating tokens — the same account on web, Android and iOS." },
-];
-const FLOW = ["Monitor", "Zone", "Prescribe", "Sample", "Act"];
-const FEATURE_LABELS: Record<string, string> = {
-  fields: "Field management", ndvi: "NDVI monitoring", ndmi: "NDMI moisture", ndwi: "NDWI water", timeseries: "Time series", mapswipe: "MapSwipe",
-  zones: "Productivity zones", prescriptions: "Prescription maps", sampling: "Soil sampling", trials: "Field trials", weather: "Weather", notes: "Scouting notes",
-  operations: "Operations", reports: "PDF reports", insights: "Decision support", api: "API access", priority_support: "Priority support",
+const TX_EN = {
+    nav: ["Platform", "How it works", "Pricing"], signin: "Sign in", start: "Start free", lang: "العربية",
+    h1a: "Every field.", h1b: "Seen from space.",
+    lead: "Satellite monitoring, variable-rate maps and clear reports — for farms that run on data.",
+    facts: [["10 m", "resolution"], ["5 days", "revisit"], ["Web · iOS · Android", ""]],
+    chips: ["NDVI 0.82", "Pivot 3 · irrigate today"],
+    stripT: "Works with",
+    platT: "One platform for the whole season",
+    feats: [
+      [Satellite, "Crop monitoring", "NDVI and moisture maps after every clear satellite pass."],
+      [Layers, "Productivity zones", "Stable high and low areas from several seasons."],
+      [Tractor, "Variable rate", "Prescriptions sent straight to John Deere and ISOXML terminals."],
+      [CloudSun, "Weather & irrigation", "Forecasts, spray windows and soil-water balance per field."],
+      [BarChart3, "Clear reports", "Season and field reports in PDF, Word and Excel."],
+      [MessageCircle, "Alerts on WhatsApp", "Heat, frost, crop stress and machinery — where farmers already are."],
+    ] as [typeof Satellite, string, string][],
+    howT: "How it works",
+    steps: [["Monitor", "Fields are watched from orbit, automatically."], ["Zone", "The field is split by real productivity."], ["Apply", "Rates follow the zones, machines follow the map."], ["Report", "Results and next steps, in one page."]],
+    darkT: "Built for the people who run the farm",
+    darkP: "Owners see the result. Agronomists get the detail. Operators get the map.",
+    darkS: [["Arabic & English", "Every screen and report"], ["White & dark", "Two themes, one look"], ["Your data", "Isolated, encrypted, audited"]],
+    priceT: "Simple pricing", monthly: "Monthly", yearly: "Yearly", popular: "Most popular", free: "Free", perM: "/month", perY: "/year",
+    credits: "credits / month", unlimited: "unlimited ha", choose: "Choose", priceErr: "Live pricing is unavailable right now.",
+    ctaT: "Your fields are already being photographed.", ctaP: "Start reading them.",
+    foot: "Contains modified Copernicus Sentinel data. Weather by Open-Meteo.",
 };
-const money = (c: number, cur: string) => new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
+const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
+    nav: ["المنصة", "كيف تعمل", "الأسعار"], signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
+    h1a: "كل حقل.", h1b: "من الفضاء.",
+    lead: "مراقبة بالأقمار الصناعية، وخرائط معدل متغير، وتقارير واضحة — لمزارع تُدار بالبيانات.",
+    facts: [["10 م", "دقة الصورة"], ["5 أيام", "تكرار المرور"], ["ويب · iOS · Android", ""]],
+    chips: ["NDVI 0.82", "المحور 3 · اسقِ اليوم"],
+    stripT: "يعمل مع",
+    platT: "منصة واحدة للموسم كله",
+    feats: [
+      [Satellite, "مراقبة المحاصيل", "خرائط النمو والرطوبة بعد كل مرور صافٍ للقمر الصناعي."],
+      [Layers, "المناطق الإنتاجية", "المناطق القوية والضعيفة الثابتة عبر عدة مواسم."],
+      [Tractor, "المعدل المتغير", "وصفات تُرسل مباشرة إلى شاشات John Deere وISOXML."],
+      [CloudSun, "الطقس والري", "توقعات ونوافذ الرش وميزان ماء التربة لكل حقل."],
+      [BarChart3, "تقارير واضحة", "تقارير الموسم والحقل بصيغ PDF وWord وExcel."],
+      [MessageCircle, "تنبيهات واتساب", "الحر والصقيع وإجهاد المحصول والآليات — حيث يوجد المزارع."],
+    ] as [typeof Satellite, string, string][],
+    howT: "كيف تعمل",
+    steps: [["راقب", "الحقول تحت المراقبة من المدار تلقائياً."], ["قسّم", "يُقسَّم الحقل حسب إنتاجيته الفعلية."], ["طبّق", "المعدلات تتبع المناطق، والآليات تتبع الخريطة."], ["قرّر", "النتائج والخطوة التالية في صفحة واحدة."]],
+    darkT: "صُممت لمن يدير المزرعة",
+    darkP: "المالك يرى النتيجة، والمهندس يرى التفاصيل، والمشغّل يرى الخريطة.",
+    darkS: [["العربية والإنجليزية", "في كل شاشة وتقرير"], ["أبيض وداكن", "مظهران بروح واحدة"], ["بياناتك", "معزولة ومشفّرة ومُراجَعة"]],
+    priceT: "أسعار بسيطة", monthly: "شهري", yearly: "سنوي", popular: "الأكثر طلباً", free: "مجاني", perM: "/شهر", perY: "/سنة",
+    credits: "رصيد / شهر", unlimited: "مساحة غير محدودة", choose: "اختر", priceErr: "الأسعار غير متاحة الآن.",
+    ctaT: "حقولك تُصوَّر من الفضاء الآن.", ctaP: "ابدأ بقراءتها.",
+    foot: "يحتوي على بيانات Copernicus Sentinel معدّلة. الطقس من Open-Meteo.",
+  },
+};
+const FEATURES: Record<string, [string, string]> = {
+  fields: ["Field management", "إدارة الحقول"], ndvi: ["NDVI monitoring", "مراقبة NDVI"], ndmi: ["Moisture (NDMI)", "الرطوبة (NDMI)"], ndwi: ["Water (NDWI)", "المياه (NDWI)"],
+  timeseries: ["Season curves", "منحنيات الموسم"], mapswipe: ["Map compare", "مقارنة الخرائط"], zones: ["Productivity zones", "المناطق الإنتاجية"],
+  prescriptions: ["Variable-rate maps", "خرائط المعدل المتغير"], sampling: ["Soil sampling", "عينات التربة"], trials: ["Field trials", "التجارب الحقلية"],
+  weather: ["Weather", "الطقس"], notes: ["Scouting notes", "ملاحظات ميدانية"], operations: ["Operations", "العمليات"], reports: ["Reports", "التقارير"],
+  insights: ["Decision support", "دعم القرار"], api: ["API access", "واجهة API"], priority_support: ["Priority support", "دعم مُقدَّم"],
+};
+const PARTNERS = ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Open-Meteo", "WhatsApp"];
+const money = (c: number, cur: string, lang: Lang) => new Intl.NumberFormat(lang === "ar" ? "ar-AE" : "en", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
 
 function Logo() {
   return (
-    <a href="#top" className="logo" aria-label="AgroSyntra home">
-      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3BCB7F" /><stop offset="1" stopColor="#087443" /></linearGradient></defs><rect width="64" height="64" rx="16" fill="#0A1628" stroke="rgba(255,255,255,.12)" /><path d="M14 44 L30 14 L50 44 Z" fill="none" stroke="url(#hg)" strokeWidth="5" strokeLinejoin="round" /><path d="M22 44 C28 34 36 34 42 44" fill="none" stroke="#BEF264" strokeWidth="4" strokeLinecap="round" /><circle cx="30" cy="27" r="3.5" fill="#BEF264" /></svg>
-      <span>Agro<b>Syntra</b></span>
+    <a href="#top" className="logo" aria-label="AgroSyntra">
+      <img src="/brand/agrosyntra-mark.svg" alt="" width={34} height={34} />
+      <span dir="ltr">Agro<b>Syntra</b></span>
     </a>
   );
 }
 
-/** Original hero illustration: fields being scanned by a satellite pass. */
-function HeroVisual() {
-  const cells = [
-    { d: "M40 70 L210 40 L250 170 L70 200 Z", c: ["#1A9850", "#66BD63", "#A6D96A"] },
-    { d: "M230 30 L400 20 L420 150 L265 165 Z", c: ["#FEE08B", "#A6D96A", "#66BD63"] },
-    { d: "M75 215 L255 185 L280 320 L95 340 Z", c: ["#006837", "#1A9850", "#66BD63"] },
-    { d: "M270 180 L425 165 L440 300 L295 315 Z", c: ["#F46D43", "#FDAE61", "#FEE08B"] },
-  ];
-  return (
-    <div className="hero-visual" aria-hidden>
-      <svg viewBox="0 0 480 380" className="hero-svg">
-        <defs>
-          {cells.map((cell, i) => (
-            <linearGradient key={i} id={`f${i}`} x1="0" y1="0" x2="1" y2="1">{cell.c.map((col, j) => <stop key={j} offset={j / 2} stopColor={col} />)}</linearGradient>
-          ))}
-          <linearGradient id="scan" x1="0" x2="1"><stop offset="0" stopColor="#BEF264" stopOpacity="0" /><stop offset=".5" stopColor="#BEF264" stopOpacity=".55" /><stop offset="1" stopColor="#BEF264" stopOpacity="0" /></linearGradient>
-          <clipPath id="clip"><rect width="480" height="380" rx="28" /></clipPath>
-        </defs>
-        <g clipPath="url(#clip)">
-          <rect width="480" height="380" fill="#10213B" />
-          {Array.from({ length: 16 }).map((_, i) => <line key={i} x1={i * 32} y1="0" x2={i * 32 - 120} y2="380" stroke="rgba(255,255,255,.04)" />)}
-          {cells.map((cell, i) => <path key={i} d={cell.d} fill={`url(#f${i})`} stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" className={`cell cell-${i}`} />)}
-          <path d="M270 180 L425 165 L440 300 L295 315 Z" fill="none" stroke="#BEF264" strokeWidth="2.5" strokeDasharray="6 5" className="sel" />
-          <rect className="scanline" x="-120" y="0" width="120" height="380" fill="url(#scan)" />
-          {[[330, 220], [372, 240], [340, 280], [400, 205]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="#fff" stroke="#0A1628" strokeWidth="2" className="pt" style={{ animationDelay: `${i * 0.3}s` }} />)}
-        </g>
-      </svg>
-      <div className="float-card c1"><span className="dot" style={{ background: "#1A9850" }} /> NDVI 0.78 <small>+0.06 vs last pass</small></div>
-      <div className="float-card c2"><Layers size={14} /> 3 zones · 105.3 ha</div>
-      <div className="float-card c3"><Tractor size={14} /> Seeding 68–86k/ha <small>−4.1% seed</small></div>
-      <div className="orbit"><span className="sat"><Satellite size={18} /></span></div>
-    </div>
-  );
+function Scene() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let alive = true;
+    import("./scene/farmScene").then(({ mountFarmScene }) => {
+      if (alive && ref.current) {
+        try { off = mountFarmScene(ref.current, { theme: "light" }); } catch { ref.current.classList.add("no-webgl"); }
+      }
+    });
+    return () => { alive = false; off?.(); };
+  }, []);
+  return <div ref={ref} className="scene" />;
 }
 
-function Pricing() {
+function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [err, setErr] = useState(false);
   const [yearly, setYearly] = useState(false);
-  useEffect(() => {
-    fetch(`${API}/api/v1/plans`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setPlans).catch(() => setErr(true));
-  }, []);
+  useEffect(() => { fetch(`${API}/api/v1/plans`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setPlans).catch(() => setErr(true)); }, []);
   return (
     <section id="pricing" className="section">
-      <div className="section-head">
-        <span className="eyebrow">Pricing</span>
-        <h2>Start free. Scale to every hectare.</h2>
-        <p>Every plan includes monthly analysis credits. Top up with credit packs any time — unused pack credits never expire.</p>
-        <div className="toggle"><button aria-pressed={!yearly} onClick={() => setYearly(false)}>Monthly</button><button aria-pressed={yearly} onClick={() => setYearly(true)}>Yearly <em>−17%</em></button></div>
+      <div className="head reveal">
+        <h2>{t.priceT}</h2>
+        <div className="toggle"><button aria-pressed={!yearly} onClick={() => setYearly(false)}>{t.monthly}</button><button aria-pressed={yearly} onClick={() => setYearly(true)}>{t.yearly} <em>−17%</em></button></div>
       </div>
-      {err && <p className="pricing-error">Live pricing is unavailable right now. Please check back shortly or <a href={`${APP}/register`}>start on the Free plan</a>.</p>}
-      {!plans && !err && <div className="pricing-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="plan skeleton" />)}</div>}
+      {err && <p className="muted center">{t.priceErr}</p>}
+      {!plans && !err && <div className="plans">{[0, 1, 2, 3].map((i) => <div key={i} className="plan ghost" />)}</div>}
       {plans && (
-        <div className="pricing-grid">
+        <div className="plans">
           {plans.map((p) => {
             const price = yearly ? p.price_yearly_cents : p.price_monthly_cents;
             const featured = p.code === "professional";
             return (
-              <div key={p.id} className={`plan ${featured ? "featured" : ""}`}>
-                {featured && <span className="ribbon">Most popular</span>}
-                <h3>{p.name}</h3>
-                <p className="plan-desc">{p.description}</p>
-                <div className="price">{price === 0 ? "Free" : money(price, p.currency)}{price > 0 && <small>/{yearly ? "year" : "month"}</small>}</div>
-                <p className="plan-meta">{p.monthly_credits.toLocaleString()} credits / month · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString()} ha` : "unlimited ha"}</p>
-                <a className={`btn ${featured ? "btn-primary" : "btn-ghost"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? "Start free" : `Choose ${p.name}`}</a>
-                <ul>{p.features.slice(0, 9).map((f) => <li key={f}><Check size={15} />{FEATURE_LABELS[f] ?? f}</li>)}</ul>
+              <div key={p.id} className={`plan reveal ${featured ? "featured" : ""}`}>
+                <div className="plan-top"><h3>{p.name}</h3>{featured && <span className="tag">{t.popular}</span>}</div>
+                <div className="price">{price === 0 ? t.free : money(price, p.currency, lang)}{price > 0 && <small>{yearly ? t.perY : t.perM}</small>}</div>
+                <p className="plan-meta">{p.monthly_credits.toLocaleString()} {t.credits} · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString()} ha` : t.unlimited}</p>
+                <a className={`btn ${featured ? "btn-primary" : "btn-line"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? t.start : `${t.choose} ${p.name}`}</a>
+                <ul>{p.features.slice(0, 6).map((f) => <li key={f}><Check size={14} />{FEATURES[f]?.[lang === "ar" ? 1 : 0] ?? f.replace(/_/g, " ")}</li>)}</ul>
               </div>
             );
           })}
@@ -109,104 +130,103 @@ function Pricing() {
 }
 
 export function Home() {
+  const [lang, setLang] = useState<Lang>(() => { try { return (localStorage.getItem("ags.lang") as Lang) || (navigator.language.startsWith("ar") ? "ar" : "en"); } catch { return "en"; } });
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const t = TX[lang];
   useEffect(() => {
-    const h = () => setScrolled(window.scrollY > 12);
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    try { localStorage.setItem("ags.lang", lang); } catch { /* storage blocked */ }
+  }, [lang]);
+  useEffect(() => {
+    const h = () => setScrolled(window.scrollY > 8);
     window.addEventListener("scroll", h, { passive: true });
     return () => window.removeEventListener("scroll", h);
   }, []);
   useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.15 });
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+  }, [lang]);
+  const ids = ["platform", "how", "pricing"];
 
   return (
     <div id="top">
       <header className={`nav ${scrolled ? "scrolled" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-          <a href="#modules">Platform</a><a href="#workflow">Workflow</a><a href="#apps">Apps</a><a href="#pricing">Pricing</a>
-          <a href={`${APP}/login`} className="nav-login">Sign in</a>
-          <a href={`${APP}/register`} className="btn btn-primary">Get started</a>
+          {t.nav.map((n, i) => <a key={n} href={`#${ids[i]}`}>{n}</a>)}
+          <button type="button" className="lang" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>{t.lang}</button>
+          <a href={`${APP}/login`} className="signin">{t.signin}</a>
+          <a href={`${APP}/register`} className="btn btn-primary">{t.start}</a>
         </nav>
         <button className="burger" onClick={() => setMenu(!menu)} aria-label="Menu">{menu ? <X /> : <Menu />}</button>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow pill"><span className="live" /> Sentinel-2 · Web · Android · iOS</span>
-          <h1>Precision farming,<br /><span className="grad">seen from orbit.</span></h1>
-          <p className="lead">AgroSyntra turns satellite data into decisions — vegetation health, productivity zones, variable-rate prescriptions and soil sampling plans for every field, on every device.</p>
-          <div className="cta-row">
-            <a className="btn btn-primary btn-lg" href={`${APP}/register`}>Create free workspace <ArrowRight size={18} /></a>
-            <a className="btn btn-ghost btn-lg" href="#workflow">See the workflow</a>
+          <h1>{t.h1a}<br /><span>{t.h1b}</span></h1>
+          <p className="lead">{t.lead}</p>
+          <div className="cta">
+            <a className="btn btn-primary btn-lg" href={`${APP}/register`}>{t.start} <ArrowRight size={18} className="flip" /></a>
+            <a className="btn btn-line btn-lg" href={`${APP}/login`}>{t.signin}</a>
           </div>
-          <div className="trust"><span><b>10 m</b> resolution</span><span><b>2–5 days</b> revisit</span><span><b>3</b> spectral indices</span><span><b>5</b> team roles</span></div>
+          <div className="facts">{t.facts.map(([a, b]) => <span key={a}><b>{a}</b>{b && <em>{b}</em>}</span>)}</div>
         </div>
-        <HeroVisual />
+        <div className="hero-visual">
+          <Scene />
+          <div className="chip c1"><i className="dot" />{t.chips[0]}</div>
+          <div className="chip c2">{t.chips[1]}</div>
+        </div>
       </section>
 
-      <section id="modules" className="section">
-        <div className="section-head reveal"><span className="eyebrow">Platform</span><h2>One workspace for the whole season</h2><p>Built for agronomists who need answers, and for farmers who need them on the go.</p></div>
-        <div className="modules">
-          {MODULES.map((m, i) => (
-            <article key={m.title} className="module reveal" style={{ transitionDelay: `${(i % 4) * 60}ms` }}>
-              <span className="module-icon"><m.icon size={22} /></span>
-              <h3>{m.title}</h3>
-              <p>{m.text}</p>
+      <div className="strip"><span>{t.stripT}</span>{PARTNERS.map((p) => <b key={p} dir="ltr">{p}</b>)}</div>
+
+      <section id="platform" className="section">
+        <div className="head reveal"><h2>{t.platT}</h2></div>
+        <div className="feats">
+          {t.feats.map(([Icon, title, text], i) => (
+            <article key={title} className="feat reveal" style={{ transitionDelay: `${(i % 3) * 70}ms` }}>
+              <span className="ic"><Icon size={20} strokeWidth={1.75} /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <section id="workflow" className="section dark">
-        <div className="section-head reveal"><span className="eyebrow">Workflow</span><h2>From pixel to prescription in five steps</h2></div>
-        <ol className="flow">
-          {FLOW.map((s, i) => (
-            <li key={s} className="reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-              <span className="flow-n">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{s}</h3>
-              <p>{["Draw or import fields and get fresh index maps after every clear pass.", "Build stable productivity zones from several seasons of imagery.", "Assign rates per zone, see totals vs. flat rate, export to the terminal.", "Place soil samples by zone, collect them with GPS, record lab results.", "Plan operations, check spray windows, compare trial strips, report."][i]}</p>
+      <section id="how" className="section">
+        <div className="head reveal"><h2>{t.howT}</h2></div>
+        <ol className="steps">
+          {t.steps.map(([h, p], i) => (
+            <li key={h} className="reveal" style={{ transitionDelay: `${i * 80}ms` }}>
+              <span className="n">{String(i + 1).padStart(2, "0")}</span>
+              <h3>{h}</h3>
+              <p>{p}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section id="apps" className="section">
-        <div className="apps reveal">
-          <div>
-            <span className="eyebrow">Mobile & Pro</span>
-            <h2>Pro on the desktop. Field-ready in your pocket.</h2>
-            <p>The Pro workspace gives agronomists a full GIS: split-screen comparisons, zone editing, task-map export and analytics. The mobile app for Android and iOS puts vegetation maps, GPS-tagged scouting notes with photos, and soil-sample collection in the field — synced to the same account.</p>
-            <ul className="checks">
-              <li><Check size={16} /> Vegetation map with your position</li>
-              <li><Check size={16} /> Scouting notes with camera & categories</li>
-              <li><Check size={16} /> Navigate to soil sampling points</li>
-              <li><Check size={16} /> Weather and spray windows</li>
-            </ul>
-          </div>
-          <div className="phone" aria-hidden>
-            <div className="phone-screen">
-              <div className="phone-map"><span className="pin"><MapPinned size={18} /></span></div>
-              <div className="phone-sheet"><b>New note</b><div className="chips"><i style={{ background: "#E5484D" }} /><i style={{ background: "#F5A524" }} /><i style={{ background: "#16B364" }} /><i style={{ background: "#3B82F6" }} /></div><p>Pests · Stink bugs — nymphs on leaf undersides, re-scout in 3–5 days.</p></div>
-            </div>
-            <Smartphone className="phone-badge" size={20} />
-          </div>
+      <section className="dark">
+        <div className="dark-in reveal">
+          <h2>{t.darkT}</h2>
+          <p>{t.darkP}</p>
+          <div className="dark-grid">{t.darkS.map(([a, b]) => <div key={a} className="glass"><b>{a}</b><span>{b}</span></div>)}</div>
         </div>
       </section>
 
-      <Pricing />
+      <Pricing t={t} lang={lang} />
 
-      <section className="section cta-final reveal">
-        <h2>Your fields are already being photographed.<br />Start reading them.</h2>
-        <a className="btn btn-primary btn-lg" href={`${APP}/register`}>Get started free <ArrowRight size={18} /></a>
+      <section className="final reveal">
+        <h2>{t.ctaT}<br /><span>{t.ctaP}</span></h2>
+        <a className="btn btn-primary btn-lg" href={`${APP}/register`}>{t.start} <ArrowRight size={18} className="flip" /></a>
       </section>
 
       <footer className="footer">
         <Logo />
-        <p>© {new Date().getFullYear()} AgroSyntra. Contains modified Copernicus Sentinel data. Weather by Open-Meteo.</p>
+        <p>© {new Date().getFullYear()} AgroSyntra · {t.foot}</p>
       </footer>
     </div>
   );

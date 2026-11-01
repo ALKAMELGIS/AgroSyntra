@@ -151,7 +151,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
       legend: { title: `${p.name} · ${p.unit}`, subtitle: "Prescription preview", items: classes.map((c) => {
         const v = p.rates[String(c.zone_class)] ?? p.standard_rate;
         return { color: rateColorFor(v, lo, hi), label: `${c.name} · ${fmtRate(v)}` };
-      }).concat(trial.enabled ? [{ color: "#0A1628", label: `Control strips · ${fmtRate(p.standard_rate)}` }] : []) } });
+      }).concat(trial.enabled ? [{ color: "#0E1210", label: `Control strips · ${fmtRate(p.standard_rate)}` }] : []) } });
   }, [zm, p, classes, trial.enabled, preview?.trial_geojson, setLayers]);
   useEffect(() => { if (zm) setLayers({ source: sourceSpecFor(zm, kindOf(kind).label) }); }, [zm, kind, setLayers]);
   useEffect(() => () => setLayers({ zones: null, trialStrips: null, legend: null, source: null }), [setLayers]);

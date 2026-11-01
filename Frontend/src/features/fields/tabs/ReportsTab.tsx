@@ -36,14 +36,13 @@ export function ReportsTab({ field }: { field: FieldT }) {
     <div className="col gap-4">
       <section className="ov-card">
         <h3>Field report</h3>
-        <p className="subtle">One clear report: how the field is today, the crop curve this season, what to do, zones, soil and operations.</p>
         {can("reports:create") ? (
           <div className="sr">
             <div className="sr-formats" role="radiogroup" aria-label="Format">
               {FORMATS.map((f) => (
                 <button key={f.id} type="button" role="radio" aria-checked={fmt === f.id} className={`sr-fmt ${fmt === f.id ? "is-on" : ""}`} onClick={() => setFmt(f.id)}>
                   <span className={`sr-ic sr-ic--${f.id}`}>{f.icon}</span>
-                  <span><b>{f.title}</b>{f.id === "pdf" && <em className="sr-rec">Recommended</em>}<small>{f.who}</small></span>
+                  <span><b>{f.title}</b>{f.id === "pdf" && <em className="sr-rec">Recommended</em>}</span>
                 </button>
               ))}
             </div>

@@ -38,15 +38,14 @@ export function Notifications() {
 
   return (
     <div className="card col gap-4 nt">
-      <div className="card-head"><h3>Notifications</h3><p className="subtle">Get important alerts and the daily weather on WhatsApp — the app farmers already use every day.</p></div>
+      <div className="card-head"><h3>Notifications</h3></div>
 
       <section className="nt-sec">
         <div className="nt-title"><span className="nt-ic nt-ic--wa"><MessageCircle size={18} /></span><b>WhatsApp alerts</b></div>
         {!wa && <p className="nt-note">WhatsApp is not connected on this server yet. The platform administrator can connect it in Admin → Platform settings.</p>}
         {wa && !linked && (
           <div className="col gap-2">
-            <p className="subtle">Link your number: we send you a 6-digit code on WhatsApp to confirm it is yours.</p>
-            {!sentTo ? (
+                        {!sentTo ? (
               <div className="row wrap nt-row">
                 <Input className="nt-phone" type="tel" dir="ltr" placeholder="+971 50 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} />
                 <Button variant="primary" loading={busy === "verify"} disabled={phone.replace(/\D/g, "").length < 8}
@@ -70,7 +69,7 @@ export function Notifications() {
               <Button size="sm" icon={<Send size={14} />} loading={busy === "test"} disabled={!wa} onClick={() => run("test", () => api("/alerts/whatsapp/test", { method: "POST" }), "Test message sent")}>Send test</Button>
               <Button size="sm" variant="ghost" loading={busy === "unlink"} onClick={() => run("unlink", async () => setP(await api<Prefs>("/alerts/whatsapp", { method: "DELETE" })), "WhatsApp unlinked")}>Unlink</Button>
             </div>
-            <label className="als-row"><span className="grow"><b>Send my alerts to WhatsApp</b><small>The alert types chosen in the bell → Alert settings</small></span>
+            <label className="als-row"><span className="grow"><b>Send my alerts to WhatsApp</b></span>
               <input type="checkbox" className="als-sw" checked={Boolean(p.whatsapp)} onChange={(e) => save({ whatsapp: e.target.checked })} /></label>
             <div className="grid grid-2">
               <label className="nt-f"><span>Which alerts</span>
@@ -90,7 +89,6 @@ export function Notifications() {
       <section className="nt-sec">
         <div className="nt-title"><span className="nt-ic nt-ic--wx"><CloudSun size={18} /></span><b>Daily weather brief</b>
           <input type="checkbox" className="als-sw" aria-label="Daily weather brief" checked={Boolean(p.weather_brief)} onChange={(e) => save({ weather_brief: e.target.checked })} /></div>
-        <p className="subtle">Every morning for each farm: today and tomorrow's temperatures, wind and rain, when spraying is possible, and heat, frost or wind to watch.</p>
         {p.weather_brief && (
           <div className="col gap-3">
             <div className="grid grid-2">

@@ -49,7 +49,7 @@ export function YieldTab({ field, seasons, onEditCrop, onOpenRx }: { field: Fiel
               </table>
             </div>
           )}
-          <p className="subtle">Upload yield-monitor files in “Yield maps” — the cleaned field average is recorded here automatically.</p>
+          
         </>
       )}
       {view === "trends" && <TimeSeriesTab field={field} />}

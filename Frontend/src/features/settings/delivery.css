@@ -6,7 +6,7 @@
 .rd-list { display: flex; flex-direction: column; gap: 8px; }
 .rd-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .rd-item.is-off { opacity: .62; }
-.rd-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, #12B76A 12%, var(--surface)); color: #039855; }
+.rd-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: #039855; }
 .rd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rd-main b { font-size: 14px; color: var(--text); }
 .rd-main .subtle { font-size: 12.5px; overflow-wrap: anywhere; }
@@ -17,9 +17,9 @@
 .rd-form { display: flex; flex-direction: column; gap: 14px; }
 .rd-fields { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
 .rd-chk { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
-.rd-chk:has(input:checked) { border-color: #12B76A; background: color-mix(in srgb, #12B76A 8%, var(--surface)); }
+.rd-chk:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 .rd-emails { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-height: 40px; }
-.rd-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: color-mix(in srgb, #12B76A 12%, var(--surface)); font-size: 13px; direction: ltr; }
+.rd-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: 13px; direction: ltr; }
 .rd-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 5px; color: var(--text-2); }
 .rd-email-input { flex: 1; min-width: 180px; border: 0; outline: 0; background: transparent; font: inherit; color: var(--text); padding: 4px; direction: ltr; }
 .rd-prices { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12.5px; }
@@ -50,7 +50,7 @@
 .nt .als-row small { display: block; font-size: 11.5px; color: var(--text-3, #98A2B3); font-weight: 400; }
 .nt .als-sw { appearance: none; width: 36px; height: 20px; border-radius: 99px; background: var(--border-strong, #D0D5DD); position: relative; cursor: pointer; flex: none; }
 .nt .als-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.nt .als-sw:checked { background: var(--accent, #12B76A); }
+.nt .als-sw:checked { background: var(--accent); }
 .nt .als-sw:checked::after { transform: translateX(16px); }
 [dir="rtl"] .nt .als-sw::after { left: auto; right: 2px; }
 [dir="rtl"] .nt .als-sw:checked::after { transform: translateX(-16px); }

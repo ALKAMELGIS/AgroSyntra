@@ -16,7 +16,7 @@ export function satelliteStyle(basemapId = currentBasemapId()): StyleSpecificati
     version: 8,
     sources: { sat: basemapRasterSource(preset) },
     layers: [
-      { id: "bg", type: "background", paint: { "background-color": "#0A1628" } },
+      { id: "bg", type: "background", paint: { "background-color": "#0E1210" } },
       { id: "sat", type: "raster", source: "sat", paint: basemapRasterPaint(preset) },
     ],
   };

@@ -85,9 +85,8 @@ export function WorkSessions({ items, loading, onClose, onChanged, onShow }: {
       footer={<>{write && done.length > 1 && <Button icon={<ClipboardCheck size={15} />} loading={busy === "all"} onClick={recordAll}>{`Record all (${done.length})`}</Button>}
         <span className="grow" /><Button onClick={onClose}>Close</Button></>}>
       <div className="ws">
-        <p className="fc-intro">When a machine finishes working a field, AgroSyntra suggests it as an operation — with the date, time worked and area covered from the track.</p>
         {loading && !items.length && <Spinner />}
-        {!loading && !items.length && <p className="subtle">Nothing to record. Sessions appear here when a machine has worked at least 10 minutes in a field.</p>}
+        {!loading && !items.length && <p className="subtle">Nothing to record.</p>}
         {done.length > 0 && <p className="fl-h">Finished — to record</p>}
         {done.map(card)}
         {open.length > 0 && <p className="fl-h">In progress</p>}

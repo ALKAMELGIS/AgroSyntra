@@ -43,7 +43,7 @@ export function SamplingTab({ field }: { field: FieldT }) {
     if (view !== "plan" || !plan.data?.points) return;
     setLayers({
       points: { type: "FeatureCollection", features: plan.data.points.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { number: p.number, status: p.status } })) },
-      legend: { title: `${plan.data.name}`, items: [{ color: "#ffffff", label: "Pending" }, { color: "#16B364", label: "Collected / analysed" }] },
+      legend: { title: `${plan.data.name}`, items: [{ color: "#ffffff", label: "Pending" }, { color: "#167046", label: "Collected / analysed" }] },
     });
     return () => setLayers({ points: null, legend: null });
   }, [plan.data, view, setLayers]);
@@ -165,7 +165,6 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
       {can("analysis:run") && (
         <div className="card-flat col gap-3">
           <h3>Build soil sampling map</h3>
-          <p className="subtle">Productivity-aware sampling zones sized to a target hectare count, each scored by internal homogeneity — the basis for lab sampling. 5 credits (free when matched to an existing VRA zone map).</p>
           <label className="row" style={{ gap: 8 }}>
             <input type="checkbox" checked={matchVra} onChange={(e) => setMatchVra(e.target.checked)} disabled={!vraMaps.length} />
             Match with VRA zones

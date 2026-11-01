@@ -71,7 +71,7 @@ export function SourcePane({ main, spec, onClose }: { main: MlMap; spec: NonNull
       done = true;
       m.addSource("src-zones", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "src-zones-fill", type: "fill", source: "src-zones", paint: { "fill-color": ["coalesce", ["get", "color"], "#888"], "fill-opacity": 0 } });
-      m.addLayer({ id: "src-zones-line", type: "line", source: "src-zones", paint: { "line-color": "#0A1628", "line-width": 1.1, "line-opacity": 0.75 } });
+      m.addLayer({ id: "src-zones-line", type: "line", source: "src-zones", paint: { "line-color": "#0E1210", "line-width": 1.1, "line-opacity": 0.75 } });
       setReady(true);
     };
     if (m.isStyleLoaded()) init(); else { m.once("style.load", init); m.once("load", init); }

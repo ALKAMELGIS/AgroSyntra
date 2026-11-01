@@ -35,7 +35,7 @@ export function VraResults() {
   return (
     <div className="card vr">
       <div className="card-head"><h3>Variable-rate results</h3>
-        <p className="muted" style={{ margin: 0 }}>Every harvested field with the prescription applied that season: input saved vs a uniform rate, the yield effect measured by strip trials, and what it earned.</p></div>
+        </div>
       {crops.loading && !d && <Spinner />}
       {d && !d.rows.length && <Empty icon={<Sprout size={22} />} title="No harvests yet" text="Upload yield data or connect John Deere — results appear here once a field with a prescription is harvested." />}
       {d && d.rows.length > 0 && (

@@ -34,7 +34,6 @@ export function SendRxModal({ rxId, rxName, onClose }: { rxId: string; rxName: s
         {ready.length > 0 && <Button variant="primary" icon={<Send size={15} />} loading={busy} onClick={send}>Send</Button>}</>}>
       <div className="srx">
         <b className="srx-name" data-no-i18n>{rxName}</b>
-        <p className="fc-intro">The prescription is sent as ISOXML to the machine data platform. In John Deere Operations Center it appears in Files, from where Wireless Data Transfer delivers it to the display — no USB stick needed.</p>
         {d.loading && !d.data && <Spinner />}
         {d.data && !d.data.destinations.length && (
           <div className="mp-empty">

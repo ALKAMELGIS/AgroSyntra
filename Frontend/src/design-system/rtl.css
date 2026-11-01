@@ -1,9 +1,5 @@
 /* Arabic / right-to-left. Flex and grid rows mirror by themselves with dir="rtl"; this file fixes what uses physical
-   left/right (absolute positions, paddings, chevrons) and sets an Arabic typeface that pairs with Inter. */
-:root[dir="rtl"] {
-  --font-body: 'IBM Plex Sans Arabic', 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --font-display: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-}
+   left/right (absolute positions, paddings, chevrons) and uses the same typeface (IBM Plex Sans Arabic) as English. */
 [dir="rtl"] body { font-family: var(--font-body); letter-spacing: 0; }
 [dir="rtl"] * { letter-spacing: 0 !important; }
 /* numbers, coordinates, units and codes stay left-to-right inside Arabic text */

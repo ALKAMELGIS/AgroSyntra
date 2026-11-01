@@ -108,18 +108,18 @@ export function IrrigationPage({ field }: { field: FieldT }) {
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10.5, fill: "var(--text-3)" }} tickLine={false} axisLine={false} interval={0} />
               <YAxis yAxisId="mm" tick={{ fontSize: 10.5, fill: "var(--text-3)" }} tickLine={false} axisLine={false} unit=" mm" width={56} />
-              <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tick={{ fontSize: 10.5, fill: "#0B4F35" }} tickLine={false} axisLine={false} unit="%" width={38} />
+              <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tick={{ fontSize: 10.5, fill: "#0B3825" }} tickLine={false} axisLine={false} unit="%" width={38} />
               <Tooltip contentStyle={{ borderRadius: 10, fontSize: 12 }} formatter={(v: number, n: string) => [n === "Soil water" ? `${v}%` : `${num(v, 1)} mm`, n]} />
               <ReferenceLine x={chart.find((d) => d.forecast)?.label} yAxisId="mm" stroke="var(--text-3)" strokeDasharray="3 3" label={{ value: "today", fontSize: 10, fill: "var(--text-3)", position: "insideTopLeft" }} />
               <Bar yAxisId="mm" dataKey="etc" name="Crop water use" fill="#F79009" radius={[3, 3, 0, 0]} maxBarSize={14} />
               <Bar yAxisId="mm" dataKey="rainBar" name="Effective rain" fill="#2E90FA" radius={[3, 3, 0, 0]} maxBarSize={14} />
-              <Bar yAxisId="mm" dataKey="irrBar" name="Irrigation (net)" fill="#12B76A" radius={[3, 3, 0, 0]} maxBarSize={14} />
-              <Line yAxisId="pct" dataKey="soil_water_pct" name="Soil water" stroke="#0B4F35" strokeWidth={2.2} dot={false} strokeDasharray="0" />
+              <Bar yAxisId="mm" dataKey="irrBar" name="Irrigation (net)" fill="#167046" radius={[3, 3, 0, 0]} maxBarSize={14} />
+              <Line yAxisId="pct" dataKey="soil_water_pct" name="Soil water" stroke="#0B3825" strokeWidth={2.2} dot={false} strokeDasharray="0" />
               <ReferenceLine yAxisId="pct" y={rawLine} stroke="#D92D20" strokeDasharray="4 3" />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <div className="ir-legend"><i style={{ background: "#F79009" }} />Crop water use <i style={{ background: "#2E90FA" }} />Rain <i style={{ background: "#12B76A" }} />Irrigation <i className="ir-line" />Soil water <i className="ir-line ir-line--red" />Irrigate below</div>
+        <div className="ir-legend"><i style={{ background: "#F79009" }} />Crop water use <i style={{ background: "#2E90FA" }} />Rain <i style={{ background: "#167046" }} />Irrigation <i className="ir-line" />Soil water <i className="ir-line ir-line--red" />Irrigate below</div>
         <div className="table-wrap">
           <table className="table ir-table">
             <thead><tr><th>Day</th><th className="num">ET0</th><th className="num">Crop use</th><th className="num">Rain</th><th className="num">Soil water</th></tr></thead>

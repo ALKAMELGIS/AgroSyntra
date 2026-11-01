@@ -37,7 +37,7 @@ export default function TrialsPage() {
   return (
     <div className="page">
       <div className="row between wrap">
-        <div><h1>Field trials</h1><p className="muted">Compare hybrids, rates and products with replicated strip or plot trials.</p></div>
+        <div><h1>Field trials</h1></div>
         {can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>}
       </div>
       <div className="grid trial-layout">

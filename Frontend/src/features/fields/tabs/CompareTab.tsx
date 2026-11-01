@@ -52,7 +52,7 @@ export function CompareTab({ field }: { field: FieldT }) {
         <Field label="Right"><Select value={b} onChange={(e) => setB(e.target.value)} options={opts} /></Field>
       </div>
       <div style={{ height: 420 }}><MapSwipe left={left} right={right} bbox={field.bbox} outline={field.geometry} /></div>
-      <p className="subtle">Drag the divider (or use ← →) to reveal changes between dates — e.g. before/after a hail event, or NDVI vs. NDMI on the same day.</p>
+      <p className="subtle">Drag the divider or use ← →</p>
     </>
   );
 }
