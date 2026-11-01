@@ -15,6 +15,7 @@ import { RxTool } from "./tabs/RxTool";
 import { SamplingTab } from "./tabs/SamplingTab";
 import { StatusPage } from "./tabs/StatusPage";
 import { IrrigationPage } from "./tabs/IrrigationPage";
+import { MachineryPage } from "./tabs/MachineryPage";
 import { YieldTab } from "./tabs/YieldTab";
 import { ZonesTab } from "./tabs/ZonesTab";
 import { useWorkspace } from "./workspace";
@@ -25,20 +26,21 @@ export type SheetSize = "peek" | "half" | "full";
 export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports";
 
 /** OneSoil-style field page tabs (wide panel). */
-type Page = "status" | "report" | "rx" | "water" | "data" | "yield";
+type Page = "status" | "report" | "rx" | "water" | "machinery" | "data" | "yield";
 /** Work that needs the map next to it: the panel narrows to a side column while it is open. */
-type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" };
+type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" } | { kind: "machinery"; sel?: string };
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "status", label: "Status" },
   { id: "report", label: "Field report" },
   { id: "rx", label: "Prescription maps" },
   { id: "water", label: "Irrigation" },
+  { id: "machinery", label: "Machinery" },
   { id: "data", label: "Data" },
   { id: "yield", label: "Yield analysis" },
 ];
-const TOOL_TITLE: Record<Tool["kind"], string> = { zones: "Productivity zones", rx: "Prescription map", sampling: "Soil sampling", notes: "Scouting notes" };
-const BACK_TO: Record<Tool["kind"], Page> = { zones: "report", rx: "rx", sampling: "data", notes: "data" };
+const TOOL_TITLE: Record<Tool["kind"], string> = { zones: "Productivity zones", rx: "Prescription map", sampling: "Soil sampling", notes: "Scouting notes", machinery: "Machinery" };
+const BACK_TO: Record<Tool["kind"], Page> = { zones: "report", rx: "rx", sampling: "data", notes: "data", machinery: "machinery" };
 
 function fromDeepLink(t: FieldDetailTab | undefined): { page: Page; tool: Tool | null } {
   switch (t) {
@@ -222,6 +224,8 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
           {!tool && page === "rx" && <RxGallery field={field} zoneMaps={zms.data} onOpen={(id) => openTool({ kind: "rx", selId: id })} onNew={newRx} />}
           {!tool && page === "water" && <IrrigationPage field={field} />}
+          {!tool && page === "machinery" && <MachineryPage field={field} onShowMap={(sel) => openTool({ kind: "machinery", sel })} />}
+          {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} />}
           {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")} />}
         </div>

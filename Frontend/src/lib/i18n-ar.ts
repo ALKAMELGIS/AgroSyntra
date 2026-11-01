@@ -341,7 +341,10 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Work detected in fields": "عمل مكتشف في الحقول", "Working now": "تعمل الآن",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "h": "س", "Work sessions": "جلسات العمل", "Recorded as operations": "مسجلة كعمليات",
+  "To record": "بانتظار التسجيل", "Recorded": "مسجلة", "Dismissed": "متجاهلة", "Open Fleet": "فتح الأسطول", "No machine work recorded here yet": "لا يوجد عمل آليات مسجل هنا بعد",
+  "Connect your machines or GPS trackers in Fleet — every time one works this field it appears here with its time, area covered and track.":
+    "اربط آلاتك أو أجهزة تتبع GPS في الأسطول — كلما عملت آلة في هذا الحقل تظهر هنا مع وقتها والمساحة المغطاة ومسارها.", "Work detected in fields": "عمل مكتشف في الحقول", "Working now": "تعمل الآن",
   "Finished — to record": "منتهية — بانتظار التسجيل", "In progress": "قيد التنفيذ", "Dismiss": "تجاهل", "Operation type": "نوع العملية",
   "Machine finished work in a field (record as operation)": "انتهاء آلة من العمل في حقل (تسجيل كعملية)",
   "When a machine finishes working a field, AgroSyntra suggests it as an operation — with the date, time worked and area covered from the track.":
@@ -363,6 +366,7 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^To record \((\d+)\)$/, (m) => `بانتظار التسجيل (${m[1]})`],
   [/^(\d+) finished work sessions? to record$/, (m) => `${m[1]} جلسة عمل منتهية بانتظار التسجيل`],
   [/^(\d+) machines? working in fields$/, (m) => `${m[1]} آلة تعمل في الحقول`],
   [/^(.+) finished work on (.+)$/, (m) => `${m[1]} أنهت العمل في ${m[2]}`],

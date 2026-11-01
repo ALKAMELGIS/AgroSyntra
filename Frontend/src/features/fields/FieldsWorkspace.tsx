@@ -137,16 +137,17 @@ export default function FieldsWorkspace() {
   const onTrack = useCallback((t: TrackT | null, upto?: number) => setFleetTrack({ t, upto }), []);
   const fleetLayer = useMemo<FleetLayer | null>(() => {
     const assets = (fleetLive.data?.assets ?? []).filter((a) => a.last.lon != null && a.last.lat != null && (fleetMode || a.status !== "offline"));
-    if (!assets.length && !fleetTrack.t) return null;
+    const mach = !fleetMode ? layers.machinery : null; // a field's machinery page draws its sessions with the same layers
+    if (!assets.length && !fleetTrack.t && !mach) return null;
     return {
       assets: assets.map((a) => ({ id: a.id, lon: a.last.lon!, lat: a.last.lat!, heading: a.last.heading ?? null, status: a.status, color: a.color, name: a.name,
         sub: fleetMode ? statusLine(a) : undefined })),
       selectedId: fleetMode ? assetId ?? null : null,
-      track: fleetMode ? trackSegments(fleetTrack.t, fleetTrack.upto) : null,
-      coverage: fleetMode && fleetTrack.upto == null ? fleetTrack.t?.coverage ?? null : null,
+      track: fleetMode ? trackSegments(fleetTrack.t, fleetTrack.upto) : mach?.track ?? null,
+      coverage: fleetMode ? (fleetTrack.upto == null ? fleetTrack.t?.coverage ?? null : null) : mach?.coverage ?? null,
       playhead: fleetMode ? playhead : null,
     };
-  }, [fleetLive.data, fleetMode, assetId, fleetTrack, playhead]);
+  }, [fleetLive.data, fleetMode, assetId, fleetTrack, playhead, layers.machinery]);
 
   // fit: on field selection, or to the farm when the farm filter changes
   useEffect(() => { if (selected) setFit({ key: `f:${selected.id}`, bbox: selected.bbox }); }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps

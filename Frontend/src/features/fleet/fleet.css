@@ -140,3 +140,30 @@
 .al-ic--fleet_work { background: color-mix(in srgb, #12B76A 14%, transparent); color: #067647; }
 [dir="rtl"] .ws-title span, [dir="rtl"] .fr-dates > span { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] .fl-work svg:last-child { transform: scaleX(-1); }
+
+/* ---------- field page: machinery timeline */
+.mp { display: flex; flex-direction: column; gap: 12px; }
+.mp > .nt-seg { align-self: flex-start; }
+.mp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mp-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); }
+.mp-kpis small { font-size: 11px; color: var(--text-3); }
+.mp-kpis b { font-family: var(--font-display); font-size: 18px; }
+.mp-kpis em { font-style: normal; font-size: 12px; color: var(--text-3); }
+.mp-day { display: flex; flex-direction: column; gap: 6px; }
+.mp-item { display: flex; gap: 10px; padding: 10px 12px 10px 0; border: .5px solid var(--border); border-radius: 12px; cursor: pointer; overflow: hidden; }
+.mp-item:hover { background: var(--surface-sunken); }
+.mp-item.is-sel { border-color: var(--accent-strong, #0B4F35); box-shadow: 0 0 0 1px var(--accent-strong, #0B4F35) inset; }
+.mp-item--dismissed { opacity: .55; }
+.mp-rail { width: 4px; border-radius: 0 4px 4px 0; flex: none; }
+.mp-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mp-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.mp-time { color: var(--text-2); font-size: 12.5px; }
+.mp-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 16px; text-align: center; color: var(--text-3); }
+.mp-empty b { color: var(--text); }
+.mp-empty p { margin: 0; max-width: 420px; font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 720px) { .mp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mp--compact .mp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mp--compact .mp-kpis b { font-size: 16px; }
+.ws-actions { flex-wrap: wrap; }
+.mp--compact .ws-actions .select { min-width: 0; flex: 1 1 120px; }

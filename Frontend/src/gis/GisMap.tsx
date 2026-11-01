@@ -277,7 +277,7 @@ export function GisMap(p: Props) {
         "circle-stroke-width": ["case", ["==", ["get", "status"], "resolved"], 3, 2.5],
         "circle-opacity": ["case", ["==", ["get", "status"], "resolved"], 0.85, 1] } });
       // fleet: worked area, track coloured by speed (grey when the implement is lifted), machines with heading arrows
-      m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": "#12B76A", "fill-opacity": 0.32 } });
+      m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": ["coalesce", ["get", "color"], "#12B76A"], "fill-opacity": 0.38 } });
       m.addLayer({ id: "fleet-track-casing", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "rgba(16,24,40,.55)", "line-width": 5.5 } });
       m.addLayer({ id: "fleet-track", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },

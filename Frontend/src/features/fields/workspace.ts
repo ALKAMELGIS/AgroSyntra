@@ -62,11 +62,13 @@ export type MapLayers = {
   legend: LegendSpec;
   /** Split view: source data beside the main map (owned by the prescription tab). */
   source: SourceSpec;
+  /** Field "Machinery" page: worked strips (feature property `color`) and the selected session's track. */
+  machinery: { coverage: GeoJSON.FeatureCollection | null; track: GeoJSON.FeatureCollection | null } | null;
 };
 
 export const emptyLayers: MapLayers = {
   overlay: null, analysisOverlay: null, imageryLegend: null, productivityZones: null, zones: null, points: null, notes: null, onNoteClick: null, nav: null, trialStrips: null, legend: null,
-  source: null,
+  source: null, machinery: null,
 };
 
 /** Layer-manager groups: visibility + opacity per group (persisted per browser). */
