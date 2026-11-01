@@ -395,3 +395,53 @@ def test_work_sessions_suggest_record_dismiss(client, make_account, db):
     assert client.post(f"{BASE}/fleet/sessions/{s2[0]['id']}/dismiss", headers=a.h).status_code == 200
     assert client.get(f"{BASE}/fleet/sessions", headers=a.h).json() == []
     assert len(client.get(f"{BASE}/fleet/sessions", headers=a.h, params={"status": "all"}).json()) == 2
+
+
+def test_session_quality_overlap_gaps_and_prescription(client, make_account, db):
+    import uuid as _uuid
+
+    from app.models import Prescription, Zone, ZoneMap
+    from app.services.fleet import sessions
+    from app.services.geo import to_db
+
+    a = make_account()
+    org = _uuid.UUID(a.org_id)
+    fid = client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD}).json()["id"]
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    t0 = datetime.now(UTC) - timedelta(hours=2)
+    pts = _passes(t0=t0, n_passes=6, spacing_m=40)  # passes 40 m apart
+    per = len(pts) // 6
+    run = [{"device_id": "SP", **p, "working": i // per != 3} for i, p in enumerate(pts)]  # the 4th pass is driven with the implement up
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=run)
+    sp = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]
+    client.patch(f"{BASE}/fleet/assets/{sp['id']}", headers=a.h, json={"kind": "sprayer", "implement_width_m": 48})  # 48 m on 40 m spacing → 8 m overlaps
+    db.expire_all()
+    sessions.detect_org(db, org, now=datetime.fromisoformat(run[-1]["ts"]) + timedelta(hours=1))
+    sid = client.get(f"{BASE}/fleet/sessions", headers=a.h).json()[0]["id"]
+    q = client.get(f"{BASE}/fleet/sessions/{sid}/quality", headers=a.h).json()
+    assert q["passes"] == 5 and q["covered_ha"] > 0 and q["overlap_ha"] > 0 and q["gaps_ha"] > 0
+    assert 5 < q["overlap_pct"] < 25  # the 3 pairs of adjacent passes overlap by 8 m of 48 m
+    kinds = {f["properties"]["kind"] for f in q["geojson"]["features"]}
+    assert kinds == {"overlap", "gap"}
+    # prescription: two zones (south / north half) with different rates
+    zm = ZoneMap(org_id=org, field_id=_uuid.UUID(fid), name="Z", source="manual", n_zones=2)
+    db.add(zm)
+    db.flush()
+    x0, y0, x1, y1 = shape(FIELD).bounds
+    ym = (y0 + y1) / 2
+    from shapely.geometry import MultiPolygon, box
+    for cls, bb in ((1, box(x0, y0, x1, ym)), (2, box(x0, ym, x1, y1))):
+        db.add(Zone(org_id=org, zone_map_id=zm.id, zone_class=cls, geom=to_db(MultiPolygon([bb])), area_ha=1.0))
+    rx = Prescription(org_id=org, field_id=_uuid.UUID(fid), zone_map_id=zm.id, name="N top-dress", kind="fertilizer",
+                      products=[{"name": "Urea", "unit": "kg/ha", "rates": {"1": 100, "2": 200}}])
+    db.add(rx)
+    db.commit()
+    q = client.get(f"{BASE}/fleet/sessions/{sid}/quality", headers=a.h, params={"prescription_id": str(rx.id)}).json()
+    assert [z["zone_class"] for z in q["zones"]] == [1, 2] and all(0 < z["covered_pct"] <= 100 for z in q["zones"])
+    p = q["prescription"]
+    assert p["product"] == "Urea" and p["planned_total"] > p["applied_estimate"] > 0 and p["difference_pct"] < 0
+    other = client.post(f"{BASE}/fields", headers=a.h, json={"name": "Other", "geometry": FIELD}).json()["id"]
+    rx2 = Prescription(org_id=org, field_id=_uuid.UUID(other), zone_map_id=zm.id, name="x", kind="fertilizer", products=[{"name": "U", "rates": {}}])
+    db.add(rx2)
+    db.commit()
+    assert client.get(f"{BASE}/fleet/sessions/{sid}/quality", headers=a.h, params={"prescription_id": str(rx2.id)}).status_code == 400

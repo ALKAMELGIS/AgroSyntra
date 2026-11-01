@@ -145,6 +145,7 @@ export default function FieldsWorkspace() {
       selectedId: fleetMode ? assetId ?? null : null,
       track: fleetMode ? trackSegments(fleetTrack.t, fleetTrack.upto) : mach?.track ?? null,
       coverage: fleetMode ? (fleetTrack.upto == null ? fleetTrack.t?.coverage ?? null : null) : mach?.coverage ?? null,
+      quality: fleetMode ? null : mach?.quality ?? null,
       playhead: fleetMode ? playhead : null,
     };
   }, [fleetLive.data, fleetMode, assetId, fleetTrack, playhead, layers.machinery]);

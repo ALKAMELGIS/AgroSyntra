@@ -126,6 +126,8 @@ export type FleetLayer = {
   selectedId?: string | null;
   track?: GeoJSON.FeatureCollection | null;
   coverage?: GeoJSON.FeatureCollection | null;
+  /** As-applied check: polygons with property kind = "overlap" | "gap". */
+  quality?: GeoJSON.FeatureCollection | null;
   playhead?: { lon: number; lat: number; heading: number | null } | null;
 };
 const FLEET_STATUS_COLOR = ["match", ["get", "status"], "working", "#12B76A", "moving", "#2E90FA", "idle", "#F79009", "off", "#98A2B3", "offline", "#475467", "#667085"];
@@ -242,6 +244,7 @@ export function GisMap(p: Props) {
       m.addSource("fleet", { type: "geojson", data: EMPTY });
       m.addSource("fleet-track", { type: "geojson", data: EMPTY });
       m.addSource("fleet-coverage", { type: "geojson", data: EMPTY });
+      m.addSource("fleet-quality", { type: "geojson", data: EMPTY });
       m.addSource("fleet-play", { type: "geojson", data: EMPTY });
       if (!m.hasImage("fleet-arrow")) m.addImage("fleet-arrow", fleetArrow(), { pixelRatio: 2 });
       m.addSource("draft", { type: "geojson", data: EMPTY });
@@ -278,6 +281,10 @@ export function GisMap(p: Props) {
         "circle-opacity": ["case", ["==", ["get", "status"], "resolved"], 0.85, 1] } });
       // fleet: worked area, track coloured by speed (grey when the implement is lifted), machines with heading arrows
       m.addLayer({ id: "fleet-coverage", type: "fill", source: "fleet-coverage", paint: { "fill-color": ["coalesce", ["get", "color"], "#12B76A"], "fill-opacity": 0.38 } });
+      m.addLayer({ id: "fleet-quality", type: "fill", source: "fleet-quality",
+        paint: { "fill-color": ["match", ["get", "kind"], "overlap", "#F04438", "gap", "#FDB022", "#667085"], "fill-opacity": 0.72 } });
+      m.addLayer({ id: "fleet-quality-line", type: "line", source: "fleet-quality",
+        paint: { "line-color": ["match", ["get", "kind"], "overlap", "#B42318", "gap", "#B54708", "#344054"], "line-width": 1.2 } });
       m.addLayer({ id: "fleet-track-casing", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "rgba(16,24,40,.55)", "line-width": 5.5 } });
       m.addLayer({ id: "fleet-track", type: "line", source: "fleet-track", layout: { "line-cap": "round", "line-join": "round" },
@@ -459,6 +466,7 @@ export function GisMap(p: Props) {
       properties: { id: a.id, status: a.status, color: a.color, heading: a.heading, selected: a.id === fl?.selectedId } })) });
     (m.getSource("fleet-track") as GeoJSONSource | undefined)?.setData(fl?.track ?? EMPTY);
     (m.getSource("fleet-coverage") as GeoJSONSource | undefined)?.setData(fl?.coverage ?? EMPTY);
+    (m.getSource("fleet-quality") as GeoJSONSource | undefined)?.setData(fl?.quality ?? EMPTY);
     (m.getSource("fleet-play") as GeoJSONSource | undefined)?.setData(fl?.playhead
       ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [fl.playhead.lon, fl.playhead.lat] }, properties: { heading: fl.playhead.heading } }] }
       : EMPTY);
@@ -568,7 +576,7 @@ export function GisMap(p: Props) {
     vis("notes-circle", ls.notes.visible);
     vis("notes-halo", ls.notes.visible);
     const fv = ls.fleet?.visible ?? true;
-    ["fleet-coverage", "fleet-track-casing", "fleet-track", "fleet-halo", "fleet-dot", "fleet-arrow", "fleet-play", "fleet-play-arrow"].forEach((id) => vis(id, fv));
+    ["fleet-coverage", "fleet-quality", "fleet-quality-line", "fleet-track-casing", "fleet-track", "fleet-halo", "fleet-dot", "fleet-arrow", "fleet-play", "fleet-play-arrow"].forEach((id) => vis(id, fv));
   }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
 
   /** Fit only when the requested target changes — not when fields are reloaded (preserves zoom). */

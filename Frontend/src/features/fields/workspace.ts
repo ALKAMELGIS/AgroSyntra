@@ -63,7 +63,7 @@ export type MapLayers = {
   /** Split view: source data beside the main map (owned by the prescription tab). */
   source: SourceSpec;
   /** Field "Machinery" page: worked strips (feature property `color`) and the selected session's track. */
-  machinery: { coverage: GeoJSON.FeatureCollection | null; track: GeoJSON.FeatureCollection | null } | null;
+  machinery: { coverage: GeoJSON.FeatureCollection | null; track: GeoJSON.FeatureCollection | null; quality?: GeoJSON.FeatureCollection | null } | null;
 };
 
 export const emptyLayers: MapLayers = {

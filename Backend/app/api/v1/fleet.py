@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.models import Field, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession, Operation
+from app.models import Field, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession, Operation, Prescription
 from app.services.fleet import service as fleet
 from app.services.fleet.base import ConnectorError
 from app.services.fleet.providers import REGISTRY, SECRET_KEYS, PushConnector, RestConnector, parse_track_file
@@ -327,6 +327,18 @@ def record_session(sid: uuid.UUID, body: SessionRecord, ctx: OrgContext = Depend
         a.default_operation = body.kind
     ctx.db.commit()
     return {"session_id": str(s.id), "operation_id": str(op.id)}
+
+
+@router.get("/fleet/sessions/{sid}/quality")
+def session_quality(sid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), prescription_id: uuid.UUID | None = None):
+    """As-applied check of one session: overlap, gaps, unworked area — and per prescription zone, applied vs planned."""
+    from app.services.fleet.quality import quality
+
+    s = get_owned(ctx.db, FleetWorkSession, sid, ctx.org.id, "Work session")
+    rx = get_owned(ctx.db, Prescription, prescription_id, ctx.org.id, "Prescription") if prescription_id else None
+    if rx is not None and rx.field_id != s.field_id:
+        raise BadRequest("That prescription belongs to another field")
+    return quality(ctx.db, s, rx)
 
 
 @router.post("/fleet/sessions/{sid}/dismiss")
