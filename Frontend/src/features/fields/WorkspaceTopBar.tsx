@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import type { Farm, FieldT, Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, ha } from "@/lib/format";
+import { AlertsBell } from "./AlertsBell";
 import { Dropdown } from "./Dropdown";
 import { FieldThumb } from "./FieldExplorer";
 
@@ -136,6 +137,7 @@ export function WorkspaceTopBar(p: Props) {
           <Satellite size={15} /> <b>{p.imagery.label}</b> <span className="num">{p.imagery.date ? date(p.imagery.date) : "no image yet"}</span>
         </button>
       )}
+      <AlertsBell onOpenField={p.onOpenField} />
       <UserMenu />
     </header>
   );

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -25,7 +26,36 @@ async def lifespan(_: FastAPI):
             logging.getLogger("agrosyntra.jobs").warning("recovered %d interrupted job(s)", n)
     except Exception:  # noqa: BLE001 - never block startup (e.g. database not migrated yet)
         logging.getLogger("agrosyntra.jobs").exception("job recovery skipped")
+    task = None
+    if settings.monitoring_enabled and settings.env != "test":
+        task = asyncio.create_task(_monitoring_loop())
     yield
+    if task:
+        task.cancel()
+
+
+async def _monitoring_loop() -> None:
+    """New Sentinel-2 images + weather → alerts, every `monitoring_interval_hours` (first run 2 minutes after start)."""
+    log = logging.getLogger("agrosyntra.monitoring")
+    await asyncio.sleep(120)
+    while True:
+        try:
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services.monitoring import scan_all
+
+                db = SessionLocal()
+                try:
+                    return scan_all(db)
+                finally:
+                    db.close()
+
+            log.info("monitoring run: %s", await asyncio.to_thread(run))
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("monitoring run failed")
+        await asyncio.sleep(max(0.25, settings.monitoring_interval_hours) * 3600)
 
 
 app = FastAPI(

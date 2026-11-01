@@ -128,3 +128,40 @@ class FieldFavorite(IdMixin, TimestampMixin, TenantMixin, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
     field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+
+
+class Alert(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Something the farmer should know without opening the app: new clear image, vegetation/moisture drop, weather."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("org_id", "dedupe_key", name="uq_alert_org_key"), Index("ix_alerts_org_created", "org_id", "created_at"))
+
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # new_image | vegetation_drop | moisture_drop | heat | frost | wind | rain
+    severity: Mapped[str] = mapped_column(String(10), default="info", nullable=False)  # info | warning | critical
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    read_by: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)  # user ids
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlertPreference(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Per-user alert choices within an organisation."""
+
+    __tablename__ = "alert_preferences"
+    __table_args__ = (UniqueConstraint("org_id", "user_id", name="uq_alert_pref_user"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    prefs: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class MonitoringState(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Last automatic scan of an organisation (shown as "checked 2 h ago")."""
+
+    __tablename__ = "monitoring_state"
+    __table_args__ = (UniqueConstraint("org_id", name="uq_monitoring_org"),)
+
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_result: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)

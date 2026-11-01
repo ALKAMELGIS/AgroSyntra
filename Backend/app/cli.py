@@ -3,6 +3,7 @@
     python -m app.cli seed                      # plans + credit packs
     python -m app.cli create-owner EMAIL        # platform super-admin (password from AGS_OWNER_PASSWORD or prompt)
     python -m app.cli renew                     # subscription renewals (run hourly from cron)
+    python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
     python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
 """
 import getpass
@@ -52,6 +53,10 @@ def main(argv: list[str]) -> int:
             u.is_active = True
             db.commit()
             print(f"owner ready: {email}")
+        elif cmd == "monitor":
+            from app.services.monitoring import scan_all
+
+            print(scan_all(db))
         elif cmd == "renew":
             stats = billing.run_renewals(db)
             db.commit()

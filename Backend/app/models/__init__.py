@@ -1,4 +1,17 @@
-from app.models.agro import Farm, Field, FieldFavorite, FieldGroup, FieldSeason, Note, Operation, Season, WeatherCache
+from app.models.agro import (
+    Alert,
+    AlertPreference,
+    Farm,
+    Field,
+    FieldFavorite,
+    FieldGroup,
+    FieldSeason,
+    MonitoringState,
+    Note,
+    Operation,
+    Season,
+    WeatherCache,
+)
 from app.models.billing import (
     CreditPack,
     CreditTransaction,
@@ -27,7 +40,7 @@ from app.models.precision import (
 )
 
 __all__ = [
-    "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
+    "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
     "Subscription", "Trial", "TrialObservation", "TrialPlot", "TrialTreatment", "UsageEvent", "User",

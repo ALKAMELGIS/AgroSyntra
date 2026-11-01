@@ -1,0 +1,290 @@
+"""Automatic field monitoring (OneSoil-style "new image" / "vegetation dropped" notifications) + weather alerts.
+
+Each run, per organisation:
+  * looks for Sentinel-2 acquisitions of the last days that are not analysed yet, computes NDVI and NDMI for every
+    active field from one band read, stores the observations (with the map images the timeline shows);
+  * a clear new image  → "new image" alert;
+  * compares it pixel-by-pixel with the previous clear image of that field: if part of the field lost vegetation
+    (NDVI −0.10 or more), a "vegetation dropped" alert with the affected area and where it is (for navigation);
+    the same for canopy moisture (NDMI);
+  * reads the forecast once per farm area: heat, frost, strong wind, heavy rain in the next 3 days.
+Alerts are de-duplicated (one per field and image / per farm and day) and optionally e-mailed.
+"""
+from __future__ import annotations
+
+import logging
+import smtplib
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from email.message import EmailMessage
+
+import numpy as np
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.models import Alert, AlertPreference, Field, IndexObservation, Membership, MonitoringState, Organization, User
+from app.services import geo, indices, jobs, sentinel, weather
+
+log = logging.getLogger("agrosyntra.monitoring")
+
+LOOKBACK_DAYS = 12
+CLEAR = 0.55  # share of the field visible for an image to count as clear
+DEFAULT_PREFS: dict = {
+    "new_image": True, "vegetation_drop": True, "moisture_drop": True, "heat": True, "frost": True, "wind": True, "rain": True,
+    "email": False, "drop_ndvi": 0.10, "drop_area_pct": 5.0, "heat_c": 44.0, "frost_c": 2.0, "wind_kmh": 40.0, "rain_mm": 10.0,
+}
+KIND_FOR_PREF = {"new_image": "new_image", "vegetation_drop": "vegetation_drop", "moisture_drop": "moisture_drop",
+                 "heat": "heat", "frost": "frost", "wind": "wind", "rain": "rain"}
+
+
+def org_thresholds(db: Session, org_id: uuid.UUID) -> dict:
+    """Thresholds used when creating alerts: the most sensitive value any member asked for."""
+    t = dict(DEFAULT_PREFS)
+    for (p,) in db.execute(select(AlertPreference.prefs).where(AlertPreference.org_id == org_id)):
+        for k in ("drop_ndvi", "drop_area_pct", "wind_kmh", "rain_mm", "heat_c"):
+            if isinstance(p.get(k), (int, float)):
+                t[k] = min(t[k], float(p[k]))
+        if isinstance(p.get("frost_c"), (int, float)):
+            t["frost_c"] = max(t["frost_c"], float(p["frost_c"]))
+    return t
+
+
+def _add(db: Session, org_id, key: str, **kw) -> Alert | None:
+    if db.scalar(select(Alert.id).where(Alert.org_id == org_id, Alert.dedupe_key == key)) is not None:
+        return None
+    a = Alert(org_id=org_id, dedupe_key=key[:200], **kw)
+    try:
+        with db.begin_nested():
+            db.add(a)
+            db.flush()
+    except IntegrityError:
+        return None
+    return a
+
+
+def _drop_area(prev, cur, index: str, threshold: float) -> dict | None:
+    """Pixel comparison of two clear images of the same field: share/area that dropped by ≥ threshold + its centre."""
+    if prev.bands["red"].shape != cur.bands["red"].shape:
+        return None
+    a = indices.compute(index, prev.bands)
+    b = indices.compute(index, cur.bands)
+    both = prev.valid & cur.valid
+    if both.sum() < 20:
+        return None
+    drop = both & ((b - a) <= -threshold)
+    n_in = int(cur.inside.sum())
+    share = 100.0 * float(drop.sum()) / max(n_in, 1)
+    if not drop.any():
+        return {"share_pct": 0.0, "area_ha": 0.0, "mean_delta": float((b - a)[both].mean())}
+    rows, cols = np.nonzero(drop)
+    # centre of the largest cluster ≈ median position of dropped pixels (robust to scattered noise)
+    r, c = float(np.median(rows)) + 0.5, float(np.median(cols)) + 0.5
+    x, y = cur.transform * (c, r)
+    pt = geo.project(geo.point(0, 0).__class__(x, y), cur.crs, "EPSG:4326")
+    px_ha = abs(cur.transform.a * cur.transform.e) / 10_000
+    return {"share_pct": round(share, 1), "area_ha": round(float(drop.sum()) * px_ha, 2), "mean_delta": round(float((b - a)[both].mean()), 3),
+            "lon": round(pt.x, 6), "lat": round(pt.y, 6)}
+
+
+def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
+    g = geo.from_db(f.geom)
+    out = {"new_obs": 0, "alerts": 0}
+    try:
+        scenes = sentinel.search_scenes(g, today - timedelta(days=LOOKBACK_DAYS), today, max_cloud=60, limit=20)
+    except Exception as e:  # noqa: BLE001 - catalogue down: try again next run
+        log.warning("field %s: scene search failed: %s", f.id, e)
+        return out
+    have = {sid for (sid,) in db.execute(select(IndexObservation.scene_id).where(IndexObservation.field_id == f.id, IndexObservation.index == "ndvi"))}
+    for sc in sorted(scenes, key=lambda s: s["date"]):
+        if sc["id"] in have:
+            continue
+        try:
+            stack = indices.read_bands_cached(sc, g, ["red", "nir", "swir16"])
+        except Exception as e:  # noqa: BLE001 - one unreadable scene must not stop the run
+            log.warning("field %s scene %s skipped: %s", f.id, sc["id"], e)
+            continue
+        res = {}
+        for ix in ("ndvi", "ndmi"):
+            v = indices.compute(ix, stack.bands)
+            r: dict = {"stats": indices.statistics(v, stack.valid, stack.inside)}
+            if ix == "ndvi" and stack.valid.any():
+                ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
+                cmin, cmax = indices.render_range(ix, v, stack.valid, "relative")
+                r |= {"png": indices.render_smooth(v, stack, ramp, *indices.ABS_RANGE[ix]), "png_contrast": indices.render_smooth(v, stack, ramp, cmin, cmax),
+                      "corners": indices.corners(stack.transform, v.shape, stack.crs)}
+            res[ix] = r
+            jobs.save_observation(db, f.org_id, f.id, sc, ix, r, store_image="png" in r)
+        out["new_obs"] += 1
+        vf = res["ndvi"]["stats"]["valid_fraction"] or 0
+        if vf < CLEAR:
+            db.commit()
+            continue
+        mean = res["ndvi"]["stats"]["mean"]
+        prev = db.scalars(select(IndexObservation).where(
+            IndexObservation.field_id == f.id, IndexObservation.index == "ndvi", IndexObservation.scene_id != sc["id"],
+            IndexObservation.acquired_on < date.fromisoformat(sc["date"]), IndexObservation.valid_fraction >= CLEAR,
+            IndexObservation.mean.is_not(None)).order_by(IndexObservation.acquired_on.desc())).first()
+        delta = (mean - prev.mean) if prev and mean is not None else None
+        body = f"NDVI {mean:.2f}" + (f" ({'+' if delta >= 0 else ''}{delta:.2f} since {prev.acquired_on:%b %d})" if delta is not None else "")
+        if _add(db, f.org_id, f"img:{f.id}:{sc['id']}", field_id=f.id, kind="new_image", severity="info",
+                title=f"New clear image of {f.name}", body=body,
+                data={"scene_id": sc["id"], "date": sc["date"], "ndvi": mean, "delta": delta, "cloud_cover": sc.get("cloud_cover")}):
+            out["alerts"] += 1
+        if prev is not None:
+            try:
+                pscene = sentinel.get_scene(prev.scene_id)
+                pstack = indices.read_bands_cached(pscene, g, ["red", "nir", "swir16"])
+            except Exception as e:  # noqa: BLE001
+                log.info("field %s: previous scene unreadable (%s) — using field means only", f.id, e)
+                pstack = None
+            for ix, kind, label in (("ndvi", "vegetation_drop", "Vegetation"), ("ndmi", "moisture_drop", "Canopy moisture")):
+                thr = th["drop_ndvi"] if ix == "ndvi" else max(th["drop_ndvi"] * 0.8, 0.06)
+                d = _drop_area(pstack, stack, ix, thr) if pstack is not None else None
+                if d is None:
+                    pm = db.scalar(select(IndexObservation.mean).where(IndexObservation.field_id == f.id, IndexObservation.index == ix,
+                                                                      IndexObservation.scene_id == prev.scene_id))
+                    cm = res[ix]["stats"]["mean"]
+                    if pm is None or cm is None or cm - pm > -thr:
+                        continue
+                    d = {"share_pct": 100.0, "area_ha": round(f.area_ha, 2), "mean_delta": round(cm - pm, 3)}
+                if d["share_pct"] < th["drop_area_pct"]:
+                    continue
+                sev = "critical" if d["share_pct"] >= 25 or d["mean_delta"] <= -0.12 else "warning"
+                where = f" — {d['area_ha']:.1f} ha ({d['share_pct']:.0f}% of the field)" if d["share_pct"] < 99 else ""
+                if _add(db, f.org_id, f"{kind}:{f.id}:{sc['id']}", field_id=f.id, kind=kind, severity=sev,
+                        title=f"{label} dropped in {f.name}{where}",
+                        body=f"{ix.upper()} fell by {thr:.2f} or more between {prev.acquired_on:%b %d} and {date.fromisoformat(sc['date']):%b %d}. "
+                             f"Field average change {d['mean_delta']:+.2f}. Scout the area.",
+                        data={**d, "index": ix, "scene_id": sc["id"], "date": sc["date"], "prev_scene_id": prev.scene_id, "prev_date": prev.acquired_on.isoformat()}):
+                    out["alerts"] += 1
+        db.commit()
+    return out
+
+
+def _weather_alerts(db: Session, org_id, fields: list[Field], th: dict, today: date) -> int:
+    """One forecast per ~10 km cluster of fields."""
+    clusters: dict[tuple[float, float], list[Field]] = {}
+    for f in fields:
+        c = geo.from_db(f.geom).centroid
+        clusters.setdefault((round(c.y, 1), round(c.x, 1)), []).append(f)
+    n = 0
+    for (lat, lon), fs in clusters.items():
+        try:
+            fc = weather.forecast(db, lat, lon)
+        except Exception as e:  # noqa: BLE001 - weather provider down / not configured
+            log.info("weather for %s,%s unavailable: %s", lat, lon, e)
+            continue
+        d = fc.get("daily") or {}
+        names = ", ".join(sorted({f.name for f in fs})[:4]) + ("…" if len(fs) > 4 else "")
+        for i, day in enumerate((d.get("time") or [])[:3]):
+            if date.fromisoformat(day) < today:
+                continue
+            tmax, tmin = (d.get("temperature_2m_max") or [None])[i], (d.get("temperature_2m_min") or [None])[i]
+            wind, rain = (d.get("wind_speed_10m_max") or [None])[i], (d.get("precipitation_sum") or [None])[i]
+            when = "today" if day == today.isoformat() else ("tomorrow" if day == (today + timedelta(days=1)).isoformat() else date.fromisoformat(day).strftime("%A"))
+            checks = [
+                ("heat", tmax is not None and tmax >= th["heat_c"], "critical" if (tmax or 0) >= th["heat_c"] + 3 else "warning",
+                 f"Extreme heat {when}: {tmax:.0f} °C" if tmax is not None else "", "Irrigate early morning / night, avoid spraying and field work at midday."),
+                ("frost", tmin is not None and tmin <= th["frost_c"], "critical" if (tmin or 9) <= 0 else "warning",
+                 f"Frost risk {when}: {tmin:.0f} °C" if tmin is not None else "", "Protect sensitive crops; consider irrigation before dawn."),
+                ("wind", wind is not None and wind >= th["wind_kmh"], "warning", f"Strong wind {when}: {wind:.0f} km/h" if wind is not None else "",
+                 "Postpone spraying; check pivots and shade nets."),
+                ("rain", rain is not None and rain >= th["rain_mm"], "warning", f"Heavy rain {when}: {rain:.0f} mm" if rain is not None else "",
+                 "Pause irrigation; postpone fertiliser and spraying."),
+            ]
+            for kind, hit, sev, title, advice in checks:
+                if hit and _add(db, org_id, f"{kind}:{lat}:{lon}:{day}", field_id=fs[0].id if len(fs) == 1 else None, kind=kind, severity=sev,
+                                title=title, body=f"{names}. {advice}", data={"date": day, "lat": lat, "lon": lon, "field_ids": [str(f.id) for f in fs]}):
+                    n += 1
+    db.commit()
+    return n
+
+
+def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
+    s = get_settings()
+    today = today or datetime.now(UTC).date()
+    th = org_thresholds(db, org_id)
+    fields = list(db.scalars(select(Field).where(Field.org_id == org_id, Field.status == "active").order_by(Field.created_at)
+                             .limit(s.monitoring_max_fields_per_org)))
+    res = {"fields": len(fields), "new_obs": 0, "alerts": 0}
+    for f in fields:
+        r = _field_scan(db, f, th, today)
+        res["new_obs"] += r["new_obs"]
+        res["alerts"] += r["alerts"]
+    if fields:
+        res["alerts"] += _weather_alerts(db, org_id, fields, th, today)
+    st = db.scalar(select(MonitoringState).where(MonitoringState.org_id == org_id))
+    if st is None:
+        st = MonitoringState(org_id=org_id)
+        db.add(st)
+    st.last_run_at, st.last_result = datetime.now(UTC), res
+    db.commit()
+    try:
+        send_emails(db, org_id)
+    except Exception:  # noqa: BLE001 - mail problems never break monitoring
+        log.exception("alert e-mail failed")
+    return res
+
+
+def scan_all(db: Session) -> dict:
+    """Every organisation with fields (suspended ones skipped). Guarded by a Postgres advisory lock."""
+    got = db.execute(text("SELECT pg_try_advisory_lock(727301)")).scalar()
+    if not got:
+        return {"skipped": "another worker is running the scan"}
+    try:
+        orgs = list(db.scalars(select(Organization.id).where(Organization.is_suspended.is_(False),
+                                                            Organization.id.in_(select(Field.org_id).distinct()))))
+        out = {"orgs": len(orgs), "alerts": 0, "new_obs": 0}
+        for oid in orgs:
+            try:
+                r = scan_org(db, oid)
+                out["alerts"] += r["alerts"]
+                out["new_obs"] += r["new_obs"]
+            except Exception:  # noqa: BLE001 - one tenant's failure must not stop the others
+                db.rollback()
+                log.exception("monitoring failed for org %s", oid)
+        return out
+    finally:
+        db.execute(text("SELECT pg_advisory_unlock(727301)"))
+        db.commit()
+
+
+# ------------------------------------------------------------------ e-mail
+def send_emails(db: Session, org_id: uuid.UUID) -> int:
+    s = get_settings()
+    if not s.smtp_host:
+        return 0
+    pending = list(db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.emailed_at.is_(None), Alert.severity != "info")
+                              .order_by(Alert.created_at)))
+    if not pending:
+        return 0
+    users = db.execute(select(User.id, User.email, AlertPreference.prefs).join(Membership, Membership.user_id == User.id)
+                       .outerjoin(AlertPreference, (AlertPreference.user_id == User.id) & (AlertPreference.org_id == org_id))
+                       .where(Membership.org_id == org_id, User.is_active.is_(True))).all()
+    sent = 0
+    for _uid, email, prefs in users:
+        p = {**DEFAULT_PREFS, **(prefs or {})}
+        if not p.get("email"):
+            continue
+        mine = [a for a in pending if p.get(KIND_FOR_PREF.get(a.kind, a.kind), True)]
+        if not mine:
+            continue
+        msg = EmailMessage()
+        msg["From"], msg["To"] = s.smtp_from, email
+        msg["Subject"] = mine[0].title if len(mine) == 1 else f"{len(mine)} field alerts — {mine[0].title}"
+        lines = [f"• {a.title}\n  {a.body}" for a in mine]
+        msg.set_content("\n\n".join(lines) + f"\n\nOpen AgroSyntra: {s.public_web_url}/fields\n")
+        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
+            if s.smtp_tls:
+                smtp.starttls()
+            if s.smtp_user:
+                smtp.login(s.smtp_user, s.smtp_password or "")
+            smtp.send_message(msg)
+        sent += 1
+    now = datetime.now(UTC)
+    for a in pending:
+        a.emailed_at = now
+    db.commit()
+    return sent
