@@ -133,15 +133,9 @@ def _data_sheet(wb, title: str, rtl: bool, head: list[str], rows: list[list], wi
     return ws
 
 
-def render(d: dict, lang: str = "en") -> bytes:
-    v = build(d, lang)
-    rtl = v["rtl"]
-    wb = Workbook()
-    ws = wb.active
-    ws.title = t("summary_sheet", lang)[:31]
-    s = Sheet(ws, rtl)
-
-    # ---- header band with the logo (logo unchanged)
+def band(s: Sheet, title: str, subtitle: str):
+    """Brand band with the logo (unchanged), title and subtitle on rows 1–4."""
+    ws = s.ws
     for r in range(1, 5):
         for c in range(1, 8):
             ws.cell(row=r, column=c).fill = _fill(tx.BRAND)
@@ -155,13 +149,43 @@ def render(d: dict, lang: str = "en") -> bytes:
     ws.add_image(img)
     ws.row_dimensions[1].height = 8
     s.r = 2
-    s.merge(3, 7, v["title"], F(20, True, "FFFFFF"), _fill(tx.BRAND), s.al(v="bottom"))
+    s.merge(3, 7, title, F(20, True, "FFFFFF"), _fill(tx.BRAND), s.al(v="bottom"))
     s.height(30)
     s.r = 3
-    s.merge(3, 7, v["subtitle"], F(10, False, "#CFE3D6"), _fill(tx.BRAND), s.al(v="top"))
+    s.merge(3, 7, subtitle, F(10, False, "#CFE3D6"), _fill(tx.BRAND), s.al(v="top"))
     s.height(20)
     s.r = 4
     s.height(8)
+
+
+def print_setup(wb, summary, footer: str, lang: str):
+    summary.page_setup.orientation = "portrait"
+    summary.page_setup.paperSize = summary.PAPERSIZE_A4
+    summary.sheet_properties.pageSetUpPr.fitToPage = True
+    summary.page_setup.fitToWidth, summary.page_setup.fitToHeight = 1, 0
+    summary.print_options.horizontalCentered = True
+    summary.page_margins.left = summary.page_margins.right = 0.4
+    for s_ in wb.worksheets:
+        s_.sheet_properties.tabColor = _hex(tx.BRAND)
+        s_.oddFooter.left.text = footer
+        s_.oddFooter.right.text = t("page_of", lang, n="&P", m="&N")
+        if s_ is not summary:
+            s_.page_setup.orientation = "landscape"
+            s_.page_setup.paperSize = s_.PAPERSIZE_A4
+            s_.sheet_properties.pageSetUpPr.fitToPage = True
+            s_.page_setup.fitToWidth, s_.page_setup.fitToHeight = 1, 0
+            s_.print_title_rows = "1:1"
+
+
+def render(d: dict, lang: str = "en") -> bytes:
+    v = build(d, lang)
+    rtl = v["rtl"]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = t("summary_sheet", lang)[:31]
+    s = Sheet(ws, rtl)
+
+    band(s, v["title"], v["subtitle"])
 
     # ---- the season at a glance
     s.section(v["h"]["at_a_glance"])
@@ -203,15 +227,6 @@ def render(d: dict, lang: str = "en") -> bytes:
         s.r += 1
         s.merge(2, 7, f"•  {n_}", F(9, False, tx.MUTED), align=s.al(wrap=True))
         s.height(max(16, 13 * _lines(n_, 120) + 3))
-
-    ws.page_setup.orientation = "portrait"
-    ws.page_setup.paperSize = ws.PAPERSIZE_A4
-    ws.sheet_properties.pageSetUpPr.fitToPage = True
-    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
-    ws.print_options.horizontalCentered = True
-    ws.page_margins.left = ws.page_margins.right = 0.4
-    ws.oddFooter.left.text = v["footer"]
-    ws.oddFooter.right.text = t("page_of", lang, n="&P", m="&N")
 
     # ---- fields (every number, filterable)
     cur = tx.cur(d["totals"].get("currency") or "", lang)
@@ -263,16 +278,7 @@ def render(d: dict, lang: str = "en") -> bytes:
         ws4.cell(row=i, column=2).font = F(10.5)
         ws4.row_dimensions[i].height = 24
 
-    for s_ in wb.worksheets:
-        s_.sheet_properties.tabColor = _hex(tx.BRAND)
-        if s_ is not ws:
-            s_.page_setup.orientation = "landscape"
-            s_.page_setup.paperSize = s_.PAPERSIZE_A4
-            s_.sheet_properties.pageSetUpPr.fitToPage = True
-            s_.page_setup.fitToWidth, s_.page_setup.fitToHeight = 1, 0
-            s_.print_title_rows = "1:1"
-            s_.oddFooter.left.text = v["footer"]
-            s_.oddFooter.right.text = t("page_of", lang, n="&P", m="&N")
+    print_setup(wb, ws, v["footer"], lang)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

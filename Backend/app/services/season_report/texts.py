@@ -1,6 +1,7 @@
 """Report wording in English and Arabic — short, plain sentences an owner reads in seconds."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -15,6 +16,7 @@ GREEN_BG = "#ECFDF3"
 AMBER = "#DC6803"
 AMBER_BG = "#FFFAEB"
 RED = "#D92D20"
+RED_BG = "#FEF3F2"
 GREY = "#98A2B3"
 GREY_BG = "#F2F4F7"
 INK = "#101828"
@@ -130,6 +132,20 @@ REASONS_AR = {
 }
 UNITS_AR = {"kg/ha": "كغ/هكتار", "l/ha": "لتر/هكتار", "seeds/ha": "بذرة/هكتار", "t/ha": "طن/هكتار", "kg": "كغ", "l": "لتر", "seeds": "بذرة", "t": "طن",
             "mm": "مم", "m3": "م³", "plants/ha": "نبتة/هكتار", "plants": "نبتة"}
+
+
+_NUM = re.compile(r"[+\-]?\d[\d,.]*%?")
+_ARABIC = re.compile("[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+_LATIN = re.compile("[A-Za-z]")
+
+
+def isolate_numbers(text: str) -> str:
+    """Wrap numbers in Arabic text in LTR isolates so "+0.16" / "-16%" keep their sign in front and lists of dates keep their order.
+    A number that follows a Latin word ("Pivot 1", "Urea 46% N") is left alone: it already reads with that word."""
+    def rep(m):
+        before = next((c for c in reversed(text[:m.start()]) if _ARABIC.match(c) or _LATIN.match(c)), "")
+        return m.group(0) if before and _LATIN.match(before) else f"\u2066{m.group(0)}\u2069"
+    return _NUM.sub(rep, text)
 
 
 def t(key: str, lang: str, **kw) -> str:

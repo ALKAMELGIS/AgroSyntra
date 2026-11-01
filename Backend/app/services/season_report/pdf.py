@@ -9,7 +9,7 @@ import io
 import re
 
 import arabic_reshaper
-from bidi.algorithm import get_display
+from bidi import get_display  # Rust UBA: supports isolates (LRI/PDI)
 from PIL import Image as PILImage
 from reportlab.graphics.shapes import Circle, Drawing, Rect, String
 from reportlab.lib import colors
@@ -30,7 +30,8 @@ from app.services.yield_maps import YIELD_RAMP
 
 C = {k: colors.HexColor(getattr(tx, k)) for k in ("BRAND", "GREEN", "GREEN_BG", "AMBER", "AMBER_BG", "RED", "GREY", "GREY_BG", "INK", "MUTED", "LINE")}
 TILE_BG = colors.HexColor("#F6F7F5")
-STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["MUTED"], C["GREY_BG"])}
+STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["MUTED"], C["GREY_BG"]),
+          "alert": (C["RED"], colors.HexColor(tx.RED_BG))}
 W, H = A4
 M = 16 * mm
 CW = W - 2 * M
@@ -49,7 +50,35 @@ def _register():
     _fonts = True
 
 
-_NUM = re.compile(r"([+\-]?\d[\d,.]*%?)")
+_MIRROR = {"(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "«": "»", "»": "«"}
+_ARABIC = re.compile("[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
+_LATIN = re.compile("[A-Za-z]")
+_ISO = re.compile("[⁦-⁩]")
+
+
+def _mirror(text: str) -> str:
+    """The Rust bidi reorders but does not mirror brackets: swap each bracket pair that sits next to Arabic."""
+    def strong(seq) -> str:
+        return next((c for c in seq if _ARABIC.match(c) or _LATIN.match(c)), "")
+
+    out, stack = list(text), []
+    for i, ch in enumerate(text):
+        if ch in "([{«":
+            stack.append(i)
+        elif ch in ")]}»" and stack:
+            j = stack.pop()
+            if any(_ARABIC.match(c) for c in (strong(reversed(text[:j])), strong(text[i + 1:]), strong(text[j + 1:i])) if c):
+                out[i], out[j] = _MIRROR[ch], _MIRROR[text[j]]
+    return "".join(out)
+
+
+def visual(text: str) -> str:
+    """Arabic line -> glyph order for drawing. Numbers are LTR isolates: signs stay in front and lists of dates keep their order."""
+    if not text:
+        return ""
+    marked = tx.isolate_numbers(_mirror(text))
+    return _ISO.sub("", get_display(arabic_reshaper.reshape(marked), base_dir="R"))
+
 
 
 class R:
@@ -59,10 +88,7 @@ class R:
         self.lang, self.rtl = lang, lang == "ar"
 
     def s(self, text: str) -> str:
-        if not (self.rtl and text):
-            return text or ""
-        marked = _NUM.sub("‪\\1‬", text)  # LTR embedding: "-16%" / "+0.16" keep their sign in front inside Arabic
-        return get_display(arabic_reshaper.reshape(marked), base_dir="R").replace("‪", "").replace("‬", "")
+        return visual(text) if self.rtl else (text or "")
 
     def width(self, text: str, font: str, size: float) -> float:
         return pdfmetrics.stringWidth(arabic_reshaper.reshape(text) if self.rtl else text, font, size)
@@ -148,9 +174,10 @@ def _badge(i: int) -> Drawing:
     return d
 
 
-def _ramp(w: float, h: float = 6, reverse: bool = False) -> Drawing:
+def _ramp(w: float, h: float = 6, reverse: bool = False, ramp: list[str] | None = None) -> Drawing:
     d = Drawing(w, h)
-    ramp = list(reversed(YIELD_RAMP)) if reverse else YIELD_RAMP
+    ramp = ramp or YIELD_RAMP
+    ramp = list(reversed(ramp)) if reverse else ramp
     k = len(ramp)
     for i, c in enumerate(ramp):
         d.add(Rect(i * w / k, 0, w / k + 0.3, h, fillColor=colors.HexColor(c), strokeColor=None))
@@ -257,13 +284,17 @@ def _canvas_class(r: R, lang: str):
     return NumberedCanvas
 
 
-# ---------------------------------------------------------------- the document
-def render(d: dict, lang: str = "en") -> bytes:
-    _register()
-    v = build(d, lang)
-    r = R(lang)
-    st = _styles(r.rtl)
-    buf = io.BytesIO()
+def branded_doc(buf, r: R, title: str, subtitle: str, running: str, footer_text: str) -> BaseDocTemplate:
+    """A4 document with the brand band on page 1 (logo, title, subtitle), a thin running band after, and the footer line."""
+
+    def footer(c):
+        c.setStrokeColor(C["LINE"])
+        c.setLineWidth(0.5)
+        c.line(M, 12 * mm, W - M, 12 * mm)
+        c.setFillColor(C["MUTED"])
+        c.setFont("Plex", 7.5)
+        a = r.s(footer_text)
+        (c.drawRightString(W - M, 8 * mm, a) if r.rtl else c.drawString(M, 8 * mm, a))
 
     def first_page(c, doc):
         c.saveState()
@@ -275,10 +306,10 @@ def render(d: dict, lang: str = "en") -> bytes:
         tx_ = lx - 6 * mm if r.rtl else M + 26 * mm
         draw = c.drawRightString if r.rtl else c.drawString
         c.setFont("Plex-B", 22)
-        draw(tx_, H - 19.5 * mm, r.s(v["title"]))
+        draw(tx_, H - 19.5 * mm, r.s(title))
         c.setFont("Plex", 10)
         c.setFillColor(colors.HexColor("#CFE3D6"))
-        draw(tx_, H - 26.5 * mm, r.s(v["subtitle"]))
+        draw(tx_, H - 26.5 * mm, r.s(subtitle))
         footer(c)
         c.restoreState()
 
@@ -289,27 +320,30 @@ def render(d: dict, lang: str = "en") -> bytes:
         c.drawImage(ImageReader(str(tx.LOGO_WHITE)), (W - M - 6 * mm) if r.rtl else M, H - 8 * mm, 6 * mm, 6 * mm, mask="auto")
         c.setFillColor(colors.white)
         c.setFont("Plex-SB", 8.5)
-        txt = r.s(f"{v['title']} · {v['org']} · {v['season']}")
+        txt = r.s(running)
         (c.drawRightString(W - M - 9 * mm, H - 6.3 * mm, txt) if r.rtl else c.drawString(M + 9 * mm, H - 6.3 * mm, txt))
         footer(c)
         c.restoreState()
 
-    def footer(c):
-        c.setStrokeColor(C["LINE"])
-        c.setLineWidth(0.5)
-        c.line(M, 12 * mm, W - M, 12 * mm)
-        c.setFillColor(C["MUTED"])
-        c.setFont("Plex", 7.5)
-        a = r.s(v["footer"])
-        (c.drawRightString(W - M, 8 * mm, a) if r.rtl else c.drawString(M, 8 * mm, a))
-
     doc = BaseDocTemplate(buf, pagesize=A4, leftMargin=M, rightMargin=M, topMargin=16 * mm, bottomMargin=18 * mm,
-                          title=f"{v['title']} — {v['org']} — {v['season']}", author="AgroSyntra")
+                          title=running.replace(" · ", " — "), author="AgroSyntra")
     doc.addPageTemplates([
         PageTemplate(id="first", frames=[Frame(M, 18 * mm, CW, H - 46 * mm - 18 * mm, id="f1", leftPadding=0, rightPadding=0, topPadding=0)],
                      onPage=first_page, autoNextPageTemplate="later"),
         PageTemplate(id="later", frames=[Frame(M, 18 * mm, CW, H - 18 * mm - 18 * mm, id="f2", leftPadding=0, rightPadding=0, topPadding=0)],
                      onPage=later_pages)])
+    return doc
+
+
+# ---------------------------------------------------------------- the document
+def render(d: dict, lang: str = "en") -> bytes:
+    _register()
+    v = build(d, lang)
+    r = R(lang)
+    st = _styles(r.rtl)
+    buf = io.BytesIO()
+
+    doc = branded_doc(buf, r, v["title"], v["subtitle"], f"{v['title']} · {v['org']} · {v['season']}", v["footer"])
     story: list = []
 
     # ---- 1. the season at a glance

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import io
-import re
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
@@ -118,7 +117,7 @@ class Doc:
 
     def run(self, p, text: str, size: float = 10, bold: bool = False, color: str = tx.INK):
         if self.rtl:
-            text = re.sub(r"([+\-]?\d[\d,.]*%?)", "‪\\1‬", text)  # LTR embedding: "-16%" / "+0.16" keep the sign in front
+            text = tx.isolate_numbers(text)  # LTR isolates: signs stay in front, "Pivot 1" stays whole
         r = p.add_run(text)
         r.font.size, r.font.bold = Pt(size), bold
         r.font.color.rgb = _rgb(color)
@@ -173,9 +172,9 @@ class Doc:
         _borders(tb, {})
         return tb
 
-    def grid(self, head: list[str], rows: list[list], widths: list[float], num: set[int] = frozenset(), bold: int | None = 0):
+    def grid(self, head: list[str], rows: list[list], widths: list[float], num: set[int] = frozenset(), bold: int | None = 0, container=None):
         """Grey header band, hairlines between rows, numbers centred — the PDF table style."""
-        tb = self.table(self.d, len(rows) + 1, len(head), widths)
+        tb = self.table(container if container is not None else self.d, len(rows) + 1, len(head), widths)
         _cell_margins(tb, 1.8, 2.0)
         tb._tbl.tblPr.remove(tb._tbl.tblPr.find(qn("w:tblBorders")))
         _borders(tb, {"insideH": (tx.LINE, 4), "bottom": (tx.LINE, 4)})
@@ -264,18 +263,14 @@ def _footer(doc: Doc, v: dict, lang: str):
     ft.add_paragraph()
 
 
-def render(d: dict, lang: str = "en") -> bytes:
-    v = build(d, lang)
-    doc = Doc(lang)
-    _footer(doc, v, lang)
-
-    # ---- header band with the logo (logo unchanged)
-    band = doc.table(doc.d, 1, 2, [28, PAGE_W - 28])
-    _cell_margins(band, 3.5, 3.5)
-    for c in band.rows[0].cells:
+def band(doc: Doc, title: str, subtitle: str):
+    """Brand band with the logo (unchanged), title and subtitle — page 1 of every report."""
+    tb = doc.table(doc.d, 1, 2, [28, PAGE_W - 28])
+    _cell_margins(tb, 3.5, 3.5)
+    for c in tb.rows[0].cells:
         _shade(c, tx.BRAND)
         c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-    lc, tc = band.rows[0].cells
+    lc, tc = tb.rows[0].cells
     logo = PILImage.open(tx.LOGO_WHITE)
     logo.thumbnail((240, 240))
     lb = io.BytesIO()
@@ -284,8 +279,30 @@ def render(d: dict, lang: str = "en") -> bytes:
     lp = lc.paragraphs[0]
     lp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     lp.add_run().add_picture(lb, width=Mm(18))
-    doc.cell(tc, v["title"], 22, True, "FFFFFF", after=2)
-    doc.para(tc, v["subtitle"], 10, False, "#CFE3D6")
+    doc.cell(tc, title, 22, True, "FFFFFF", after=2)
+    doc.para(tc, subtitle, 10, False, "#CFE3D6")
+    return tb
+
+
+def picture(cell_or_doc, png: bytes, width_mm: float, max_h_mm: float | None = None):
+    im = PILImage.open(io.BytesIO(png)).convert("RGBA")
+    flat = PILImage.new("RGB", im.size, "white")
+    flat.paste(im, mask=im.split()[3])
+    b = io.BytesIO()
+    flat.save(b, "PNG")
+    b.seek(0)
+    w = width_mm
+    if max_h_mm:
+        w = min(w, max_h_mm * im.size[0] / im.size[1])
+    cell_or_doc.add_paragraph().add_run().add_picture(b, width=Mm(w))
+
+
+def render(d: dict, lang: str = "en") -> bytes:
+    v = build(d, lang)
+    doc = Doc(lang)
+    _footer(doc, v, lang)
+
+    band(doc, v["title"], v["subtitle"])
 
     # ---- the season at a glance
     doc.section(v["h"]["at_a_glance"])

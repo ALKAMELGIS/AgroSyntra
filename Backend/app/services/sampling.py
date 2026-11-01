@@ -115,9 +115,10 @@ def recommendations(results: list[dict]) -> list[dict]:
         ph = float(np.mean(vals["ph"]))
         low = sum(1 for v in vals["ph"] if v < 6.0)
         if ph < 6.0 or low:
-            recs.append({"severity": "warning", "topic": "liming", "message": f"Mean pH {ph:.1f}; {low} sample(s) below 6.0 — consider variable-rate liming in acidic zones."})
+            recs.append({"severity": "warning", "topic": "liming",
+                            "params": {"ph": round(ph, 1), "low": low}, "message": f"Mean pH {ph:.1f}; {low} sample(s) below 6.0 — consider variable-rate liming in acidic zones."})
         elif ph > 7.8:
-            recs.append({"severity": "info", "topic": "alkalinity", "message": f"Mean pH {ph:.1f} — watch micronutrient availability (Fe, Zn, Mn)."})
+            recs.append({"severity": "info", "topic": "alkalinity", "params": {"ph": round(ph, 1)}, "message": f"Mean pH {ph:.1f} — watch micronutrient availability (Fe, Zn, Mn)."})
     if vals["om"] and float(np.mean(vals["om"])) < 2.0:
         recs.append({"severity": "warning", "topic": "organic_matter", "message": "Organic matter below 2% — cover crops / residue retention recommended."})
     if vals["p"] and float(np.mean(vals["p"])) < 15:

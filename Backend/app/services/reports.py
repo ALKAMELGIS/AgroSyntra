@@ -1,6 +1,5 @@
-"""PDF documents: field reports and invoices (ReportLab)."""
+"""PDF invoices (ReportLab). Field and season reports live in services/field_report and services/season_report."""
 import io
-from datetime import date
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -30,54 +29,6 @@ def _table(rows, widths=None):
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
     return t
-
-
-def _fmt(v, nd=3):
-    return "—" if v is None else f"{v:.{nd}f}"
-
-
-def field_report(org_name: str, field: dict, crop: dict | None, ndvi: list[dict], zones: list[dict], operations: list[dict],
-                 weather: dict | None, insights: list[dict]) -> bytes:
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
-                            title=f"Field report — {field['name']}", author="AgroSyntra")
-    ss = _styles()
-    el = [Paragraph("AgroSyntra · Field report", ss["Brand"]),
-          Paragraph(f"{org_name} · generated {date.today().isoformat()}", ss["Sub"]), Spacer(1, 6)]
-    info = [["Field", "Area (ha)", "Crop", "Variety", "Sowing date"],
-            [field["name"], f"{field['area_ha']:.2f}", (crop or {}).get("crop", "—"), (crop or {}).get("variety") or "—", str((crop or {}).get("sowing_date") or "—")]]
-    el += [_table(info)]
-    el += [Paragraph("Vegetation (NDVI) — recent observations", ss["H"])]
-    if ndvi:
-        rows = [["Date", "Mean", "Median", "P10", "P90", "Valid %"]]
-        rows += [[o["date"], _fmt(o["mean"]), _fmt(o.get("median")), _fmt(o.get("p10")), _fmt(o.get("p90")), f"{o['valid_fraction'] * 100:.0f}"] for o in ndvi[-12:]]
-        el.append(_table(rows))
-    else:
-        el.append(Paragraph("No satellite observations recorded yet.", ss["Normal"]))
-    el += [Paragraph("Productivity zones", ss["H"])]
-    if zones:
-        el.append(_table([["Zone", "Area (ha)", "Relative productivity"]] + [[str(z["zone_class"]), f"{z['area_ha']:.2f}", _fmt(z.get("mean_value"), 2)] for z in zones]))
-    else:
-        el.append(Paragraph("No zone map created.", ss["Normal"]))
-    if weather:
-        el += [Paragraph("Season weather", ss["H"]),
-               _table([["From", "To", "Precipitation (mm)", f"GDD (base {weather.get('base_temp', 10)}°C)"],
-                       [weather["start"], weather["end"], f"{weather['precipitation_mm']}", f"{weather['gdd']}"]])]
-    el += [Paragraph("Operations", ss["H"])]
-    if operations:
-        el.append(_table([["Type", "Status", "Planned", "Done", "Inputs"]] + [
-            [o["kind"], o["status"], str(o.get("planned_date") or "—"), str(o.get("completed_date") or "—"),
-             ", ".join(f"{i.get('product')} {i.get('rate')} {i.get('unit')}" for i in o.get("inputs", []))[:80] or "—"] for o in operations]))
-    else:
-        el.append(Paragraph("No operations logged.", ss["Normal"]))
-    el += [Paragraph("Decision support", ss["H"])]
-    if insights:
-        for r in insights:
-            el.append(Paragraph(f"<b>{r['severity'].upper()}</b> · {r['message']}", ss["Normal"]))
-    else:
-        el.append(Paragraph("No alerts.", ss["Normal"]))
-    doc.build(el)
-    return buf.getvalue()
 
 
 def invoice_pdf(company: dict, org_name: str, inv) -> bytes:

@@ -344,6 +344,12 @@ const FLEET: Record<string, string> = {
   "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Profitability": "الربحية", "Season report": "تقرير الموسم", "Download": "تنزيل", "Recommended": "موصى به", "Report downloaded": "تم تنزيل التقرير",
   "For owners — print it or send it on WhatsApp. Summary on page one, a page per field.": "لأصحاب العمل — اطبعه أو أرسله عبر واتساب. الملخص في الصفحة الأولى، وصفحة لكل حقل.",
   "For your agronomist or consultant — edit it and add comments before sending.": "للمهندس الزراعي أو المستشار — عدّله وأضف ملاحظاتك قبل الإرسال.",
+  "To print or send — the field today, the season curve and what to do.": "للطباعة أو الإرسال — الحقل اليوم ومنحنى الموسم وماذا نفعل.",
+  "For your agronomist — edit it and add a comment before sending.": "للمهندس الزراعي — عدّله وأضف تعليقاً قبل الإرسال.",
+  "Every number by date, zone and operation, with a live chart.": "كل الأرقام حسب التاريخ والمنطقة والعملية، مع رسم بياني تفاعلي.",
+  "One clear report: how the field is today, the crop curve this season, what to do, zones, soil and operations.":
+    "تقرير واضح واحد: حال الحقل اليوم، ومنحنى المحصول هذا الموسم، وماذا نفعل، والمناطق والتربة والعمليات.",
+  "Report generated (2 credits)": "تم إنشاء التقرير (2 رصيد)", "Field report (PDF, Word, Excel) and exports": "تقرير الحقل (PDF وWord وExcel) والتصدير",
   "For the office — every number, with filters, per field and per zone.": "للمكتب — كل الأرقام مع الفلاتر، لكل حقل ولكل منطقة.",
   "All seasons (latest harvest per field)": "كل المواسم (آخر حصاد لكل حقل)", "Crop prices per tonne (for the money figures)": "أسعار المحاصيل للطن (للأرقام المالية)",
   "One clear report for the season: production, what the variable rate saved and earned, a traffic light per field and what to do next season.":

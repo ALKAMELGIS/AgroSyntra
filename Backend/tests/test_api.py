@@ -246,6 +246,20 @@ def test_trials_and_operations(client, make_account, owner):
     assert client.get(f"/api/v1/operations?field_id={fid}", headers=a.h).json()[0]["kind"] == "spraying"
     pdf = client.get(f"/api/v1/fields/{fid}/report.pdf", headers=a.h)
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    # field report in every format and language
+    import io as _io
+
+    from docx import Document as _Doc
+    from openpyxl import load_workbook as _lwb
+    for lang in ("en", "ar"):
+        r = client.get(f"/api/v1/fields/{fid}/report", headers=a.h, params={"format": "pdf", "lang": lang})
+        assert r.status_code == 200 and r.content[:4] == b"%PDF"
+        dx = client.get(f"/api/v1/fields/{fid}/report", headers=a.h, params={"format": "docx", "lang": lang})
+        cells = " ".join(c.text for t_ in _Doc(_io.BytesIO(dx.content)).tables for row in t_.rows for c in row.cells)
+        assert ("Field report" if lang == "en" else "تقرير الحقل") in cells
+        wb = _lwb(_io.BytesIO(client.get(f"/api/v1/fields/{fid}/report", headers=a.h, params={"format": "xlsx", "lang": lang}).content))
+        assert wb.worksheets[0].sheet_view.rightToLeft == (lang == "ar") and ("Operations" if lang == "en" else "العمليات") in wb.sheetnames
+    assert client.get(f"/api/v1/fields/{fid}/report", headers=a.h, params={"format": "odt"}).status_code == 422
 
 
 def test_note_photo_upload(client, make_account):

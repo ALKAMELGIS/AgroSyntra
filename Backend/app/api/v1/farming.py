@@ -24,7 +24,7 @@ from app.models import (
     ZoneMap,
 )
 from app.schemas.common import NoteIn, NoteOut, NotePatch, OperationIn, OperationOut
-from app.services import credits, geo, insights, reports, sampling, storage, weather
+from app.services import credits, geo, insights, sampling, storage, weather
 
 router = APIRouter(tags=["operations, weather & insights"])
 
@@ -255,29 +255,28 @@ def field_insights(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.f
             "recommendations": insights.field_insights(ndvi, _series(ctx, field_id, "ndmi"), _latest_zones(ctx, field_id), _soil_recs(ctx, field_id))}
 
 
-@router.get("/fields/{field_id}/report.pdf")
-def field_report(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.reports_create)), season_id: uuid.UUID | None = None):
+REPORT_MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+@router.get("/fields/{field_id}/report")
+@router.get("/fields/{field_id}/report.pdf", include_in_schema=False)
+def field_report(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.reports_create)), season_id: uuid.UUID | None = None,
+                 format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"), lang: str = Query(default="en", pattern="^(en|ar)$")):  # noqa: A002
+    """Field report for the farmer: today's condition, the season curve, what to do, zones, soil and operations — PDF, Word or Excel."""
+    import re as _re
+
+    from app.services.field_report import data as fr_data
+    from app.services.field_report import docx as fr_docx
+    from app.services.field_report import pdf as fr_pdf
+    from app.services.field_report import xlsx as fr_xlsx
+
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    crop_q = select(FieldSeason).where(FieldSeason.field_id == f.id, FieldSeason.org_id == ctx.org.id)
-    if season_id:
-        crop_q = crop_q.where(FieldSeason.season_id == season_id)
-    crop = ctx.db.scalars(crop_q.order_by(FieldSeason.created_at.desc())).first()
-    ndvi = _series(ctx, f.id, "ndvi")
-    ops = ctx.db.scalars(select(Operation).where(Operation.org_id == ctx.org.id, Operation.field_id == f.id).order_by(Operation.planned_date)).all()
     with credits.metered(ctx.db, ctx.org.id, "report_pdf", user_id=ctx.user.id, reference=f"field:{f.id}", platform=ctx.platform):
-        lat, lon = _centroid(f)
-        try:
-            start = (crop.sowing_date if crop and crop.sowing_date else date.today() - timedelta(days=120))
-            wx = weather.season_summary(ctx.db, lat, lon, start)
-        except Exception:  # noqa: BLE001 - report still useful without weather
-            wx = None
-        pdf = reports.field_report(
-            ctx.org.name, {"name": f.name, "area_ha": f.area_ha},
-            {"crop": crop.crop, "variety": crop.variety, "sowing_date": crop.sowing_date} if crop else None,
-            ndvi, _latest_zones(ctx, f.id),
-            [{"kind": o.kind, "status": o.status, "planned_date": o.planned_date, "completed_date": o.completed_date, "inputs": o.inputs} for o in ops],
-            wx, insights.field_insights(ndvi, _series(ctx, f.id, "ndmi"), _latest_zones(ctx, f.id), _soil_recs(ctx, f.id)))
-    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="field-report-{f.id}.pdf"'})
+        d = fr_data.collect(ctx, f.id, season_id)
+        body = {"pdf": fr_pdf.render, "docx": fr_docx.render, "xlsx": fr_xlsx.render}[format](d, lang)
+    name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-field-report-{f.name}-{d['season'] or d['generated']}").strip("-")[:90]
+    return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
 # ------------------------------------------------------------------ analytics
