@@ -20,7 +20,7 @@ export type ProviderT = { provider: string; label: string; kind: "push" | "pull"
 export type ConnectionT = {
   id: string; provider: string; provider_label: string; kind: string; name: string; status: "active" | "needs_auth" | "error" | "disabled";
   config: Record<string, string>; secrets_set: string[]; authorized: boolean; last_sync_at: string | null; last_error: string | null; assets: number;
-  ingest_url: string | null; osmand_url: string | null;
+  ingest_url: string | null; osmand_url: string | null; can_import_field_data: boolean; field_data_at: string | null;
 };
 
 export const STATUS_LABEL: Record<FleetStatus, string> = {

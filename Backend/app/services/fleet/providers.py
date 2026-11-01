@@ -307,7 +307,7 @@ class JohnDeereConnector(RestConnector):
               ("organization_id", "Operations Center organisation id", False, True, "123456"),
               ("api_base", "API base URL", False, False, "https://partnerapi.deere.com/platform")]
     oauth = {"authorize": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/authorize",
-             "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token", "scope": "ag1 eq1 files offline_access"}
+             "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token", "scope": "ag1 ag2 eq1 files offline_access"}
     accept = "application/vnd.deere.axiom.v3+json"
 
     def _base(self) -> str:
@@ -370,6 +370,69 @@ class JohnDeereConnector(RestConnector):
         except httpx.HTTPError as e:
             raise ConnectorError(f"{self.label} unreachable: {e}") from e
         return file_id
+
+
+    # ---- field operations (harvest / application / seeding / tillage) → yield maps and operations
+    can_import_field_ops = True
+
+    def _get_raw(self, url: str, accept: str) -> httpx.Response:
+        self.ensure_token()
+        try:
+            with httpx.Client(timeout=httpx.Timeout(120, connect=15), transport=_TRANSPORT.get(self.provider), follow_redirects=True) as c:
+                r = c.get(url, headers={**self.headers(), "Accept": accept})
+                if r.status_code == 401 and self.secrets.get("refresh_token"):
+                    self.refresh()
+                    r = c.get(url, headers={**self.headers(), "Accept": accept})
+        except httpx.HTTPError as e:
+            raise ConnectorError(f"{self.label} unreachable: {e}") from e
+        if r.status_code == 403:
+            raise AuthRequired("John Deere refused access to field data — reconnect to grant the production-data (ag2) permission")
+        if r.status_code == 401:
+            raise AuthRequired(f"{self.label} rejected the credentials — reconnect")
+        return r
+
+    def _pages(self, url: str) -> list[dict]:
+        out: list[dict] = []
+        for _ in range(50):  # pagination: links[rel=nextPage]
+            data = self._request(url)
+            out += [v for v in (data.get("values") or []) if isinstance(v, dict)]
+            nxt = next((ln.get("uri") for ln in data.get("links") or [] if ln.get("rel") == "nextPage"), None)
+            if not nxt:
+                break
+            url = nxt
+        return out
+
+    def list_field_operations(self, since: datetime, until: datetime) -> list[dict]:
+        """Field operations of the organisation (per field, as the API exposes them), started in [since, until]."""
+        org = self.config.get("organization_id")
+        if not org:
+            raise ConnectorError("Set the Operations Center organisation id")
+        q = f"startDate={_iso(since)}&endDate={_iso(until)}"
+        out = []
+        for fld in self._pages(f"{self._base()}/organizations/{org}/fields"):
+            fid = str(fld.get("id") or "")
+            if not fid:
+                continue
+            for op in self._pages(f"{self._base()}/organizations/{org}/fields/{fid}/fieldOperations?{q}"):
+                out.append({"id": str(op.get("id")), "type": str(op.get("fieldOperationType") or "").lower(),
+                            "crop": str(op.get("cropName") or _get(op, "crop.name") or ""), "start": parse_ts(op.get("startDate")),
+                            "end": parse_ts(op.get("endDate")), "provider_field": str(fld.get("name") or fid), "provider_field_id": fid})
+        return [o for o in out if o["id"] and o["id"] != "None"]
+
+    def field_operation_file(self, op_id: str) -> bytes | None:
+        """Point shapefile (zip) of the operation; None while Operations Center is still preparing it (HTTP 202)."""
+        r = self._get_raw(f"{self._base()}/fieldOps/{op_id}?shapeType=Point&resolution=EachSensor", "application/zip")
+        if r.status_code == 202:
+            return None
+        if r.status_code >= 400:
+            raise ConnectorError(f"John Deere could not export operation {op_id} ({r.status_code})")
+        return r.content
+
+    def field_operation_measurements(self, op_id: str) -> list[dict]:
+        try:
+            return [v for v in (self._request(f"{self._base()}/fieldOperations/{op_id}/measurementTypes").get("values") or []) if isinstance(v, dict)]
+        except ConnectorError:
+            return []
 
 
 class TrimbleConnector(RestConnector):

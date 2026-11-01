@@ -341,7 +341,9 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Send to machines": "إرسال إلى الآلات", "The prescription is sent as ISOXML to the machine data platform. In John Deere Operations Center it appears in Files, from where Wireless Data Transfer delivers it to the display — no USB stick needed.":
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Failed": "فشل", "Import now": "استيراد الآن", "Harvest → yield map": "حصاد ← خريطة إنتاج", "Application": "تطبيق",
+  "Seeding": "زراعة", "Being prepared": "قيد التجهيز", "No matching field": "لا يوجد حقل مطابق", "Imported": "مستورد", "Nothing new to import": "لا جديد للاستيراد",
+  "Operations Center is still preparing some data — it will be imported automatically": "ما زال Operations Center يجهّز بعض البيانات — ستُستورد تلقائياً", "Send to machines": "إرسال إلى الآلات", "The prescription is sent as ISOXML to the machine data platform. In John Deere Operations Center it appears in Files, from where Wireless Data Transfer delivers it to the display — no USB stick needed.":
     "تُرسل الوصفة بصيغة ISOXML إلى منصة بيانات الآلات. في John Deere Operations Center تظهر في Files، ومنها تنقلها خدمة Wireless Data Transfer إلى الشاشة — دون الحاجة إلى ذاكرة USB.", "John Deere Operations Center…": "John Deere Operations Center…",
   "Wireless to the display, no USB": "لاسلكياً إلى الشاشة، دون USB", "Send": "إرسال", "Send to": "إرسال إلى", "Format": "الصيغة", "Sent": "تم الإرسال",
   "ISOXML · grid (recommended)": "ISOXML · شبكة (موصى به)", "ISOXML · zones (older displays)": "ISOXML · مناطق (شاشات أقدم)",
@@ -374,6 +376,8 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^Harvests become yield maps, applications and seeding become operations · checked (.+)$/, (m) => `الحصاد يصبح خرائط إنتاج، والتطبيقات والزراعة تصبح عمليات · آخر فحص ${tf(m[1])}`],
+  [/^(\d+) field operations imported$/, (m) => `تم استيراد ${m[1]} عمليات حقلية`],
   [/^([\d.,]+)% of field$/, (m) => `${m[1]}% من الحقل`],
   [/^([\d.,]+)% applied twice$/, (m) => `${m[1]}% طُبّق مرتين`],
   [/^([\d.,]+)% skipped$/, (m) => `${m[1]}% فائت`],

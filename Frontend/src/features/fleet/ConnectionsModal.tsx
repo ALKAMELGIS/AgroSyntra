@@ -1,4 +1,5 @@
-import { CheckCircle2, Copy, ExternalLink, KeyRound, Plus, RefreshCw, Satellite, Smartphone, Trash2, Webhook, AlertTriangle, Server, Tractor } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, KeyRound, Plus, RefreshCw, Satellite, Smartphone, Trash2, Webhook, AlertTriangle, Server, Tractor, Wheat } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -75,6 +76,7 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
                     </details>
                   </div>
                 )}
+                {c.can_import_field_data && c.authorized && <FieldData c={c} admin={admin} />}
                 {admin && (
                   <div className="fc-actions">
                     {c.kind === "oauth" && <Button size="sm" variant={c.authorized ? "ghost" : "primary"} icon={<KeyRound size={14} />} loading={busy === `${c.id}:connect`} onClick={() => act(c, "connect")}>{c.authorized ? "Reconnect" : "Connect"}</Button>}
@@ -152,6 +154,49 @@ function AddConnection({ p, redirectUri, onCancel, onCreated }: { p: ProviderT; 
           {p.kind === "oauth" ? "Save & sign in" : p.kind === "push" ? "Create ingest URL" : "Save & test"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+type Imp = { id: string; external_id: string; kind: string; status: "pending" | "imported" | "skipped" | "failed"; field_id: string | null; field_name: string;
+  operation_id: string | null; yield_map_id: string | null; started_at: string | null; info: Record<string, unknown>; error: string | null };
+const IMP_KIND: Record<string, string> = { harvest: "Harvest → yield map", application: "Application", seeding: "Seeding", tillage: "Tillage", other: "Operation" };
+const IMP_STATUS: Record<Imp["status"], [string, string]> = { imported: ["Imported", "ok"], pending: ["Being prepared", "soon"], skipped: ["No matching field", "off"], failed: ["Failed", "now"] };
+
+/** Harvest and application data pulled from the platform: yield maps and operations appear on the fields by themselves. */
+function FieldData({ c, admin }: { c: ConnectionT; admin: boolean }) {
+  const toast = useToast();
+  const nav = useNavigate();
+  const list = useApi<Imp[]>(`/fleet/connections/${c.id}/imports?limit=8`, [c.id]);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ listed: number; imported: number; pending: number; skipped: number; failed: number }>(`/fleet/connections/${c.id}/import-field-data`, { method: "POST" });
+      toast(r.imported ? `${r.imported} field operations imported` : r.pending ? "Operations Center is still preparing some data — it will be imported automatically" : "Nothing new to import");
+      void list.reload();
+    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="fc-fd">
+      <div className="fc-fd-head">
+        <b><Wheat size={14} /> Field data</b>
+        <small className="subtle">{`Harvests become yield maps, applications and seeding become operations · checked ${ago(c.field_data_at)}`}</small>
+        <span className="grow" />
+        {admin && <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} loading={busy} onClick={run}>Import now</Button>}
+      </div>
+      {(list.data ?? []).map((i) => {
+        const [label, tone] = IMP_STATUS[i.status];
+        return (
+          <button key={i.id} type="button" className="fc-fd-row" disabled={!i.field_id} title={i.error ?? undefined}
+            onClick={() => i.field_id && nav(`/fields/${i.field_id}`)}>
+            <span>{IMP_KIND[i.kind] ?? i.kind}</span>
+            <span className="subtle num">{i.started_at ? new Date(i.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}</span>
+            <span className="truncate" data-no-i18n>{i.field_name || String(i.info.provider_field ?? "")}</span>
+            <span className={`ir-chip ir-chip--${tone}`}>{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -57,6 +57,7 @@ class Connector:
     fields: ClassVar[list[tuple[str, str, bool, bool, str]]] = []
 
     can_send_files = False  # prescriptions can be delivered to this platform (machine displays)
+    can_import_field_ops = False  # harvest / application data can be imported (yield maps, operations)
 
     def send_file(self, name: str, data: bytes) -> str:
         raise ConnectorError(f"{self.label} can't receive files")

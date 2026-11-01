@@ -640,3 +640,97 @@ def test_send_prescription_to_john_deere(client, pro, fake_sentinel):
         assert client.post(f"{BASE}/prescriptions/{rx['id']}/send", headers=pro.h, json={"connection_id": push["id"]}).status_code == 400
     finally:
         providers._TRANSPORT.clear()
+
+
+def test_john_deere_field_operations_import(client, pro):
+    from datetime import UTC, datetime, timedelta
+    from urllib.parse import parse_qs, urlparse
+
+    import httpx
+
+    from app.services.fleet import providers
+
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "North 40", "geometry": FIELD}).json()
+    harvest_zip, true_mean = _yield_shapefile()
+    far_zip = _yield_shapefile(n_rows=6)[0]  # reused geometry, shifted below by serving it for a field we don't have
+    now = datetime.now(UTC)
+    state = {"ready": False, "listed": 0}
+
+    def ops():
+        base = {"cropName": "WHEAT_HARD_RED", "startDate": (now - timedelta(days=2)).isoformat(), "endDate": (now - timedelta(days=2, hours=-3)).isoformat()}
+        return [{"id": "H1", "fieldOperationType": "harvest", **base}, {"id": "A1", "fieldOperationType": "application", **base},
+                {"id": "S1", "fieldOperationType": "seeding", **base}, {"id": "X1", "fieldOperationType": "application", **base}]
+
+    def handler(req: httpx.Request):
+        p = req.url.path
+        if p.endswith("/v1/token"):
+            return httpx.Response(200, json={"access_token": "jd-a", "refresh_token": "jd-r", "expires_in": 3600})
+        if p.endswith("/organizations/4242/fields"):
+            return httpx.Response(200, json={"values": [{"id": "F9", "name": "JD north"}], "links": []})
+        if p.endswith("/fields/F9/fieldOperations"):
+            state["listed"] += 1
+            assert "startDate=" in str(req.url)
+            return httpx.Response(200, json={"values": ops(), "links": []})
+        if "/fieldOps/" in p:
+            assert req.headers["accept"] == "application/zip"
+            op = p.rsplit("/", 1)[1]
+            if op == "H1" and not state["ready"]:
+                return httpx.Response(202)  # Operations Center still preparing the export
+            if op == "X1":
+                return httpx.Response(200, content=_shift_zip(far_zip))
+            return httpx.Response(200, content=harvest_zip)
+        if p.endswith("/measurementTypes"):
+            op = p.split("/")[-2]
+            if op == "A1":
+                return httpx.Response(200, json={"values": [{"@type": "ApplicationRateResult", "area": {"value": 98.8, "unitId": "ac"},
+                                                             "averageMaterial": {"value": 150, "unitId": "kg1ha-1"}, "productTotals": [{"name": "Urea 46%"}]}]})
+            return httpx.Response(200, json={"values": [{"@type": "HarvestYieldResult", "area": {"value": 39.5, "unitId": "ha"},
+                                                         "averageYield": {"value": 7.9, "unitId": "t1ha-1"}}]})
+        return httpx.Response(404, json={})
+
+    providers._TRANSPORT["john_deere"] = httpx.MockTransport(handler)
+    try:
+        c = client.post(f"{BASE}/fleet/connections", headers=pro.h, json={"provider": "john_deere", "name": "JD",
+                        "values": {"client_id": "app", "client_secret": "s", "organization_id": "4242"}}).json()
+        assert c["can_import_field_data"] is True
+        q = parse_qs(urlparse(client.get(f"{BASE}/fleet/connections/{c['id']}/oauth/start", headers=pro.h).json()["url"]).query)
+        client.get(f"{BASE}/fleet/oauth/callback?state={q['state'][0]}&code=abc", follow_redirects=False)
+        r = client.post(f"{BASE}/fleet/connections/{c['id']}/import-field-data", headers=pro.h).json()
+        assert r == {"listed": 4, "imported": 2, "pending": 1, "skipped": 1, "failed": 0}, r
+        ops_ = {o["kind"]: o for o in client.get(f"{BASE}/operations", headers=pro.h, params={"field_id": field["id"]}).json()}
+        assert ops_["fertilizing"]["area_ha"] == pytest.approx(39.98, abs=0.05) and "Urea 46%" in ops_["fertilizing"]["notes"]
+        assert ops_["planting"]["status"] == "done" and "John Deere" in ops_["planting"]["notes"]
+        imp = {i["external_id"]: i for i in client.get(f"{BASE}/fleet/connections/{c['id']}/imports", headers=pro.h).json()}
+        assert imp["H1"]["status"] == "pending" and imp["X1"]["status"] == "skipped" and imp["A1"]["field_name"] == "North 40"
+        # next run: the harvest export is ready → a yield map + a harvest operation; nothing is imported twice
+        state["ready"] = True
+        r = client.post(f"{BASE}/fleet/connections/{c['id']}/import-field-data", headers=pro.h).json()
+        assert r["imported"] == 1 and r["listed"] == 4
+        ymaps = client.get(f"{BASE}/fields/{field['id']}/yield-maps", headers=pro.h).json()
+        assert len(ymaps) == 1 and "John Deere" in ymaps[0]["name"] and ymaps[0]["crop"] == "Wheat Hard Red"
+        assert ymaps[0]["stats"]["mean_t_ha"] == pytest.approx(true_mean, rel=0.08)
+        assert sum(o["kind"] == "harvest" for o in client.get(f"{BASE}/operations", headers=pro.h, params={"field_id": field["id"]}).json()) == 1
+        assert client.post(f"{BASE}/fleet/connections/{c['id']}/import-field-data", headers=pro.h).json()["imported"] == 0
+    finally:
+        providers._TRANSPORT.clear()
+
+
+def _shift_zip(zbytes: bytes, dlat: float = 0.45) -> bytes:
+    """Same yield shapefile moved ~50 km north (a field that isn't drawn in AgroSyntra)."""
+    import shapefile
+
+    zin = zipfile.ZipFile(io.BytesIO(zbytes))
+    r = shapefile.Reader(shp=io.BytesIO(zin.read("harvest.shp")), shx=io.BytesIO(zin.read("harvest.shx")), dbf=io.BytesIO(zin.read("harvest.dbf")))
+    shp, shx, dbf = io.BytesIO(), io.BytesIO(), io.BytesIO()
+    w = shapefile.Writer(shp=shp, shx=shx, dbf=dbf, shapeType=shapefile.POINT)
+    w.fields = r.fields[1:]
+    for sr in r.iterShapeRecords():
+        x, y = sr.shape.points[0]
+        w.point(x, y + dlat)
+        w.record(*sr.record)
+    w.close()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for ext, b in (("shp", shp), ("shx", shx), ("dbf", dbf)):
+            z.writestr(f"harvest.{ext}", b.getvalue())
+    return buf.getvalue()

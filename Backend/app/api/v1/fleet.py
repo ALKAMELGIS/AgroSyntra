@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.models import Field, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession, Operation, Prescription
+from app.models import ExternalImport, Field, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession, Operation, Prescription
 from app.services.fleet import service as fleet
 from app.services.fleet.base import ConnectorError
 from app.services.fleet.providers import REGISTRY, SECRET_KEYS, PushConnector, RestConnector, parse_track_file
@@ -37,7 +37,8 @@ def conn_out(c: FleetConnection, n_assets: int = 0) -> dict:
             "name": c.name, "status": c.status, "config": {k: v for k, v in (c.config or {}).items() if k != "oauth_state"},
             "secrets_set": sorted(k for k in sec if k in SECRET_KEYS and k not in ("access_token", "refresh_token")),
             "authorized": bool(sec.get("access_token")), "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
-            "last_error": c.last_error, "assets": n_assets,
+            "last_error": c.last_error, "assets": n_assets, "can_import_field_data": bool(cls and cls.can_import_field_ops),
+            "field_data_at": (c.cursor or {}).get("__field_ops_at"),
             "ingest_url": f"{base}/api/v1/fleet/ingest/{c.ingest_token}" if c.ingest_token else None,
             "osmand_url": f"{base}/api/v1/fleet/osmand/{c.ingest_token}" if c.ingest_token else None}
 
@@ -265,6 +266,34 @@ def asset_track(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
     if end <= start or end - start > timedelta(days=31):
         raise BadRequest("Choose a period of up to 31 days")
     return fleet.track(ctx.db, a, start if start.tzinfo else start.replace(tzinfo=UTC), end if end.tzinfo else end.replace(tzinfo=UTC))
+
+
+# ------------------------------------------------------------------ field data imported from platforms
+@router.post("/fleet/connections/{cid}/import-field-data")
+def import_field_data(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org_manage))):
+    """Import harvests (→ yield maps) and applications/seeding/tillage (→ operations) now (otherwise every 6 h)."""
+    from app.services.fleet.base import AuthRequired, ConnectorError
+    from app.services.fleet.field_ops import import_connection
+
+    conn = get_owned(ctx.db, FleetConnection, cid, ctx.org.id, "Connection")
+    try:
+        if not fleet.connector_for(conn).can_import_field_ops:
+            raise BadRequest("This source has no field data to import")
+        return import_connection(ctx.db, conn, force=True)
+    except (AuthRequired, ConnectorError) as e:
+        raise BadRequest(str(e)) from e
+
+
+@router.get("/fleet/connections/{cid}/imports")
+def list_imports(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), limit: int = Query(default=50, le=200)):
+    conn = get_owned(ctx.db, FleetConnection, cid, ctx.org.id, "Connection")
+    rows = list(ctx.db.scalars(select(ExternalImport).where(ExternalImport.connection_id == conn.id)
+                               .order_by(ExternalImport.started_at.desc().nulls_last(), ExternalImport.created_at.desc()).limit(limit)))
+    names = dict(ctx.db.execute(select(Field.id, Field.name).where(Field.org_id == ctx.org.id)).all())
+    return [{"id": str(r.id), "external_id": r.external_id, "kind": r.kind, "status": r.status, "field_id": str(r.field_id) if r.field_id else None,
+             "field_name": names.get(r.field_id, ""), "operation_id": str(r.operation_id) if r.operation_id else None,
+             "yield_map_id": str(r.yield_map_id) if r.yield_map_id else None, "started_at": r.started_at.isoformat() if r.started_at else None,
+             "info": r.info, "error": r.error} for r in rows]
 
 
 # ------------------------------------------------------------------ work sessions → operations

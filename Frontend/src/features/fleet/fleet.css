@@ -185,3 +185,12 @@
 .srx { display: flex; flex-direction: column; gap: 10px; }
 .srx-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; }
 .srx-row svg { color: #12B76A; flex: none; }
+.fc-fd { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: .5px solid var(--border); }
+.fc-fd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
+.fc-fd-head b { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.fc-fd-head small { font-size: 11.5px; }
+.fc-fd-row { display: grid; grid-template-columns: 150px 60px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 8px;
+  background: none; text-align: start; font-size: 12.5px; color: var(--text); cursor: pointer; }
+.fc-fd-row:hover:not(:disabled) { background: var(--surface-sunken); }
+.fc-fd-row:disabled { cursor: default; }
+@media (max-width: 720px) { .fc-fd-row { grid-template-columns: minmax(0, 1fr) auto; } .fc-fd-row > :nth-child(2), .fc-fd-row > :nth-child(3) { display: none; } }

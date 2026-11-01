@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -84,3 +84,22 @@ class FleetWorkSession(IdMixin, TimestampMixin, TenantMixin, Base):
     operation_kind: Mapped[str] = mapped_column(String(40), default="other", nullable=False)
     operation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("operations.id", ondelete="SET NULL"))
     coverage: Mapped[dict | None] = mapped_column(JSONB)  # worked strips (GeoJSON) for the map
+
+
+class ExternalImport(IdMixin, TimestampMixin, TenantMixin, Base):
+    """A field operation (harvest, application, seeding, tillage) imported from a machine-data platform."""
+
+    __tablename__ = "external_imports"
+    __table_args__ = (UniqueConstraint("connection_id", "external_id", name="uq_external_import"),)
+
+    connection_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fleet_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    external_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # harvest | application | seeding | tillage | other
+    status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)  # pending | imported | skipped | failed
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="SET NULL"))
+    operation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("operations.id", ondelete="SET NULL"))
+    yield_map_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("yield_maps.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    info: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # crop, product, area, averages, field name at the provider
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

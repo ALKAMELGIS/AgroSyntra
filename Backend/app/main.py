@@ -44,6 +44,7 @@ async def _fleet_loop() -> None:
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services.fleet.alerts import check_all
+                from app.services.fleet.field_ops import import_all
                 from app.services.fleet.service import sync_all
                 from app.services.fleet.sessions import detect_all
 
@@ -52,6 +53,7 @@ async def _fleet_loop() -> None:
                     r = sync_all(db, settings.fleet_poll_seconds)
                     r["alerts"] = check_all(db)
                     r["sessions"] = detect_all(db)
+                    r["field_ops"] = import_all(db)  # every 6 h per connection
                     return r
                 finally:
                     db.close()
