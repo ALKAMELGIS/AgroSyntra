@@ -306,3 +306,13 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 :root[data-theme="dark"] .home-ind { background: rgba(237,237,232,.9); }
 :root[data-theme="dark"] .lid { background: linear-gradient(#3A3C3E, #222426); }
 @media (max-width: 720px) { .cobe-pin span { font-size: 9.5px; padding: 4px 7px; } }
+
+/* header over the night band: dark glass, light ink (both themes) */
+.nav.on-dark { background: rgba(11, 13, 12, .72); border-color: rgba(255, 255, 255, .08); color: #EDEDE8; --ink: #EDEDE8; --ink-2: #B4B8B2; --glass: rgba(255, 255, 255, .06); --glass-2: rgba(255, 255, 255, .1); --glass-line: rgba(255, 255, 255, .14); --glass-shadow: 0 1px 0 rgba(255,255,255,.06) inset; }
+.nav.on-dark .logo { color: #EDEDE8; }
+.nav { color: var(--ink); }
+
+/* the brand mark: the white version on dark grounds */
+.logo .mark-w { display: none; }
+:root[data-theme="dark"] .logo .mark:not(.mark-w), .nav.on-dark .logo .mark:not(.mark-w) { display: none; }
+:root[data-theme="dark"] .logo .mark-w, .nav.on-dark .logo .mark-w { display: block; }

@@ -11,7 +11,8 @@ type Theme = "light" | "dark";
 type Copy = typeof TX_EN;
 type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[] };
 
-const S = (n: string) => `/shots/${n}.webp`;
+const BASE = import.meta.env.BASE_URL;
+const S = (n: string) => `${BASE}shots/${n}.webp`;
 
 const TX_EN = {
   nav: ["Platform", "Satellites", "Devices", "Pricing"], signin: "Sign in", start: "Start free", lang: "العربية",
@@ -88,7 +89,8 @@ const money = (c: number, cur: string, lang: Lang) => new Intl.NumberFormat(lang
 function Logo() {
   return (
     <a href="#top" className="logo" aria-label="AgroSyntra">
-      <img src="/brand/agrosyntra-mark.svg" alt="" width={32} height={32} />
+      <img className="mark" src={`${BASE}brand/agrosyntra-mark.svg`} alt="" width={32} height={32} />
+      <img className="mark mark-w" src={`${BASE}brand/agrosyntra-mark-white.svg`} alt="" width={32} height={32} />
       <span dir="ltr">Agro<b>Syntra</b></span>
     </a>
   );
@@ -245,7 +247,9 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [err, setErr] = useState(false);
   const [yearly, setYearly] = useState(false);
-  useEffect(() => { fetch(`${API}/api/v1/plans`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setPlans).catch(() => setErr(true)); }, []);
+  useEffect(() => { fetch(`${API}/api/v1/plans`).then((r) => (r.ok ? r.json() : Promise.reject()))
+      .catch(() => fetch(`${BASE}plans.json`).then((r) => (r.ok ? r.json() : Promise.reject()))) // static preview: last published plans
+      .then(setPlans).catch(() => setErr(true)); }, []);
   return (
     <section id="pricing" className="sec">
       <div className="sec-head row-head reveal">
@@ -280,6 +284,7 @@ export function Home() {
   const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.home.theme") as Theme) || "light"; } catch { return "light"; } });
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [onDark, setOnDark] = useState(false);
   const t = TX[lang];
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -291,7 +296,13 @@ export function Home() {
     try { localStorage.setItem("ags.home.theme", theme); } catch { /* storage blocked */ }
   }, [theme]);
   useEffect(() => {
-    const h = () => setScrolled(window.scrollY > 8);
+    // the header turns to night glass while it sits over the night band (satellites)
+    const h = () => {
+      setScrolled(window.scrollY > 8);
+      const band = document.getElementById("orbit")?.getBoundingClientRect();
+      setOnDark(Boolean(band && band.top < 40 && band.bottom > 40));
+    };
+    h();
     window.addEventListener("scroll", h, { passive: true });
     return () => window.removeEventListener("scroll", h);
   }, []);
@@ -305,7 +316,7 @@ export function Home() {
 
   return (
     <div id="top">
-      <header className={`nav ${scrolled ? "scrolled" : ""}`}>
+      <header className={`nav ${scrolled ? "scrolled" : ""} ${onDark ? "on-dark" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
           {t.nav.map((n, i) => <a key={n} href={`#${ids[i]}`}>{n}</a>)}
