@@ -372,7 +372,8 @@ export function moonGlow(c: CanvasRenderingContext2D, cx: number, cy: number, R:
  * A standalone moon for a page backdrop: painted once, then a very slow breathing glow and a faint drift.
  * `place` positions it in the host (fractions of width/height; radius as a fraction of the smaller side).
  */
-export function mountMoon(host: HTMLElement, opts: { theme?: MoonTheme; x?: number; y?: number; r?: number } = {}): () => void {
+export function mountMoon(host: HTMLElement, opts: { theme?: MoonTheme; x?: number; y?: number; r?: number; alpha?: number } = {}): () => void {
+  const alpha = opts.alpha ?? 1; // how much of the moon shows through: a backdrop wants a whisper
   const theme: MoonTheme = opts.theme === "dark" ? "dark" : "light";
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const canvas = document.createElement("canvas");
@@ -399,9 +400,9 @@ export function mountMoon(host: HTMLElement, opts: { theme?: MoonTheme; x?: numb
     ctx.clearRect(0, 0, W, H);
     const sec = t / 60;
     const cx = W * (opts.x ?? 0.5), cy = H * (opts.y ?? 0.45) + Math.sin(sec / 7) * 3;
-    moonGlow(ctx, cx, cy, R, theme, 0.75 + 0.25 * Math.sin(sec / 4));
+    moonGlow(ctx, cx, cy, R, theme, (0.75 + 0.25 * Math.sin(sec / 4)) * alpha);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(sec / 11) * 0.02);
-    ctx.globalAlpha = theme === "dark" ? 0.86 : 1;
+    ctx.globalAlpha = (theme === "dark" ? 0.86 : 1) * alpha;
     ctx.drawImage(disk, -(R + 1), -(R + 1), disk.width / dpr, disk.height / dpr);
     ctx.globalAlpha = 1;
     ctx.restore();
