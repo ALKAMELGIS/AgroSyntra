@@ -28,7 +28,7 @@ T: dict[str, dict[str, str]] = {
     "at_a_glance": {"en": "The season at a glance", "ar": "الموسم في لمحة"},
     "production": {"en": "Production", "ar": "الإنتاج"},
     "avg_yield": {"en": "Average yield", "ar": "متوسط الإنتاج"},
-    "input_saved": {"en": "Input saved by variable rate", "ar": "المُدخلات الموفَّرة بالمعدل المتغير"},
+    "input_saved": {"en": "Input saved", "ar": "المُدخلات الموفَّرة"},
     "vra_earned": {"en": "Earned by variable rate", "ar": "ربح المعدل المتغير"},
     "harvested_of": {"en": "{h} of {n} fields harvested · {a} ha", "ar": "حُصد {h} من {n} حقول · {a} هكتار"},
     "across_harvested": {"en": "across harvested fields", "ar": "على الحقول المحصودة"},
@@ -45,7 +45,7 @@ T: dict[str, dict[str, str]] = {
     "col_yield": {"en": "Yield, t/ha", "ar": "الإنتاج، طن/هكتار"}, "col_result": {"en": "Result", "ar": "النتيجة"},
     "col_zone": {"en": "Zone", "ar": "المنطقة"}, "col_rate": {"en": "Rate", "ar": "المعدل"}, "col_margin": {"en": "Margin / ha", "ar": "الهامش / هكتار"},
     "col_vs_field": {"en": "vs field", "ar": "مقابل الحقل"}, "col_next": {"en": "Next season", "ar": "الموسم القادم"},
-    "col_trial": {"en": "Trial Δ", "ar": "فرق التجربة"},
+    "col_trial": {"en": "Trial difference", "ar": "فرق التجربة"},
     "harvested_on": {"en": "Harvested {d}", "ar": "حُصد في {d}"},
     "yield_map": {"en": "Yield map", "ar": "خريطة الإنتاج"},
     "low": {"en": "low", "ar": "منخفض"}, "high": {"en": "high", "ar": "مرتفع"},
@@ -69,7 +69,7 @@ T: dict[str, dict[str, str]] = {
     "act_upload": {"en": "{field}: upload the yield data (or connect the combine) to get results", "ar": "{field}: ارفع بيانات المحصول (أو اربط الحصادة) للحصول على النتائج"},
     "act_none": {"en": "Keep the current plan — no change is backed by this season's data.", "ar": "استمر على الخطة الحالية — لا تغيير تدعمه بيانات هذا الموسم."},
     "adv_increase": {"en": "Raise to {r}", "ar": "ارفع إلى {r}"}, "adv_decrease": {"en": "Cut to {r}", "ar": "خفّض إلى {r}"},
-    "adv_keep": {"en": "Keep", "ar": "أبقِ"}, "adv_test": {"en": "Test", "ar": "اختبر"},
+    "adv_keep": {"en": "Keep", "ar": "أبقِ"}, "adv_test": {"en": "Test with strips", "ar": "اختبر بالشرائط"},
     "how_to_read": {"en": "How to read this report", "ar": "كيف تقرأ هذا التقرير"},
     "note_1": {"en": "Yields come from the yield monitor, cleaned of start/stop and edge errors and averaged on a 10 m grid.",
                "ar": "الإنتاج من حسّاس الحصادة، بعد تنظيف أخطاء التوقف والبدء والحواف وتجميعه على شبكة 10 م."},
@@ -90,12 +90,37 @@ T: dict[str, dict[str, str]] = {
     "col_vra": {"en": "Earned by VRA / ha", "ar": "ربح المعدل المتغير / هكتار"}, "col_status": {"en": "Status", "ar": "الحالة"},
     "col_message": {"en": "Comment", "ar": "تعليق"}, "col_action": {"en": "Action", "ar": "الإجراء"}, "col_reason": {"en": "Why", "ar": "السبب"},
     "col_item": {"en": "Item", "ar": "البند"}, "col_value": {"en": "Value", "ar": "القيمة"},
+    "page_of": {"en": "Page {n} of {m}", "ar": "صفحة {n} من {m}"},
+    "act_trial_many": {"en": "{fields}: add trial strips to the prescription to measure what the variable rate earns",
+                       "ar": "{fields}: أضف شرائط تجربة إلى الوصفة لقياس ربح المعدل المتغير"},
+    "act_upload_many": {"en": "{fields}: upload the yield data (or connect the combine) to get results",
+                        "ar": "{fields}: ارفع بيانات الحصاد (أو اربط الحصادة) للحصول على النتائج"},
+    "of_flat": {"en": "{p}: {s} {u} of {f} {u}", "ar": "{p}: {s} من {f} {u}"},
+    "same_as_uniform": {"en": "{p}: same total as a uniform rate", "ar": "{p}: نفس كمية المعدل الموحّد"},
+    "ops_tile": {"en": "Operations recorded", "ar": "العمليات المسجّلة"},
+    "hours_tile": {"en": "Machine hours in fields", "ar": "ساعات الآليات في الحقول"},
+    "covered_tile": {"en": "Area worked by machines", "ar": "المساحة التي عملت عليها الآليات"},
+    "from_tracks": {"en": "from machine tracks", "ar": "من مسارات الآليات"},
+    "none_recorded": {"en": "none recorded", "ar": "لا شيء مسجّل"},
+    "map_unit": {"en": "t/ha", "ar": "طن/هكتار"},
+    "notes_title": {"en": "Notes", "ar": "ملاحظات"},
+    "advice_title": {"en": "Why this advice", "ar": "سبب التوصية"},
+    "contents_fields": {"en": "Field pages follow — one page per harvested field.", "ar": "تليها صفحة لكل حقل محصود."},
 }
+
+OPS = {"tillage": ("Tillage", "حراثة"), "planting": ("Planting", "زراعة"), "fertilizing": ("Fertilizing", "تسميد"), "spraying": ("Spraying", "رش"),
+       "irrigation": ("Irrigation", "ري"), "harvest": ("Harvest", "حصاد"), "scouting": ("Scouting", "استكشاف"), "other": ("Other", "أخرى")}
+CURRENCY_AR = {"AED": "درهم", "SAR": "ريال", "QAR": "ريال قطري", "OMR": "ريال عماني", "KWD": "دينار كويتي", "BHD": "دينار بحريني",
+               "JOD": "دينار أردني", "EGP": "جنيه", "MAD": "درهم مغربي", "USD": "دولار", "EUR": "يورو"}
+MONTHS = {"en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+          "ar": ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]}
 
 CROPS_AR = {"wheat": "قمح", "wheat, winter": "قمح شتوي", "wheat, spring": "قمح ربيعي", "barley": "شعير", "maize": "ذرة", "corn": "ذرة",
             "alfalfa": "برسيم حجازي", "rhodes grass": "حشيشة رودس", "date palm": "نخيل التمر", "sorghum": "ذرة رفيعة", "potato": "بطاطس",
             "tomato": "طماطم", "cotton": "قطن", "soybean": "فول الصويا", "sunflower": "عباد الشمس", "rice": "أرز", "onion": "بصل"}
 REASONS_AR = {
+    "Not enough trial data in this zone to measure the response": "بيانات التجربة في هذه المنطقة غير كافية لقياس الاستجابة",
+    "Same rate as the control strips — vary it next season to measure the response": "نفس معدل الشرائط القياسية — غيّره الموسم القادم لقياس الاستجابة",
     "Each extra unit paid back well — try a little more": "كل وحدة إضافية أعادت عائداً جيداً — جرّب زيادة طفيفة",
     "The extra input paid for itself — keep this rate": "غطّى المُدخل الإضافي تكلفته — أبقِ هذا المعدل",
     "The extra input did not pay back — go back towards the standard rate": "لم يغطِّ المُدخل الإضافي تكلفته — عُد نحو المعدل القياسي",
@@ -110,6 +135,26 @@ UNITS_AR = {"kg/ha": "كغ/هكتار", "l/ha": "لتر/هكتار", "seeds/ha":
 def t(key: str, lang: str, **kw) -> str:
     s = T[key].get(lang) or T[key]["en"]
     return s.format(**kw) if kw else s
+
+
+def cur(code: str, lang: str) -> str:
+    return CURRENCY_AR.get(code or "", code or "") if lang == "ar" else (code or "")
+
+
+def money(v, code: str, lang: str, sign: bool = False) -> str:
+    return "—" if v is None else f"{n(v, 0, sign=sign)} {cur(code, lang)}".strip()
+
+
+def date(iso: str | None, lang: str) -> str:
+    if not iso:
+        return ""
+    y, m, d = (int(x) for x in iso[:10].split("-"))
+    return f"{d} {MONTHS['ar' if lang == 'ar' else 'en'][m - 1]} {y}"
+
+
+def op(kind: str, lang: str) -> str:
+    e, a = OPS.get(kind, (kind.title(), kind))
+    return a if lang == "ar" else e
 
 
 def crop(name: str, lang: str) -> str:
@@ -138,7 +183,7 @@ def message(row: dict, lang: str) -> str:
     if key == "nodata":
         return t("msg_nodata", lang)
     if key in ("vra_gain", "vra_loss"):
-        return t(f"msg_{key}", lang, v=n(abs(kw["v"]) if key == "vra_loss" else kw["v"], 0, sign=key == "vra_gain"), cur=kw["cur"])
+        return t(f"msg_{key}", lang, v=n(abs(kw["v"]) if key == "vra_loss" else kw["v"], 0, sign=key == "vra_gain"), cur=cur(kw["cur"], lang))
     if key == "vs_expected":
         return t("msg_vs_expected", lang, mean=n(kw["mean"], 2), pct=n(kw["pct"], 0, sign=True))
     return t("msg_yield_only", lang, mean=n(kw["mean"], 2))

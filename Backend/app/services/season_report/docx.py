@@ -1,4 +1,4 @@
-"""Season report — Word: the same layout as the PDF, fully editable so an agronomist or consultant can add comments before sending."""
+"""Season report — Word: the same layout and wording as the PDF, fully editable so an agronomist or consultant can add comments before sending."""
 from __future__ import annotations
 
 import io
@@ -6,7 +6,7 @@ import re
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -15,9 +15,13 @@ from PIL import Image as PILImage
 
 from app.services.season_report import texts as tx
 from app.services.season_report.texts import t
+from app.services.season_report.view import build
+from app.services.yield_maps import YIELD_RAMP
 
 STATUS_HEX = {"good": (tx.GREEN, tx.GREEN_BG), "watch": (tx.AMBER, tx.AMBER_BG), "nodata": (tx.MUTED, tx.GREY_BG)}
+TILE_BG = "#F6F7F5"
 LATIN, ARABIC = "Calibri", "Arial"
+PAGE_W = 178  # mm between margins
 
 
 def _rgb(h: str) -> RGBColor:
@@ -33,40 +37,41 @@ def _shade(cell, hex_: str):
     tc.append(sh)
 
 
-def _borders(table, color: str = tx.LINE, inner: bool = True):
-    tbl = table._tbl.tblPr
+def _borders(table, edges: dict[str, tuple[str, int]]):
+    """edges: {"insideH": (color, eighths of a point), ...}; anything not listed has no border."""
     b = OxmlElement("w:tblBorders")
     for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
         e = OxmlElement(f"w:{edge}")
-        on = edge in ("bottom", "insideH") and inner
-        e.set(qn("w:val"), "single" if on else "nil")
-        if on:
-            e.set(qn("w:sz"), "4")
-            e.set(qn("w:color"), color.lstrip("#"))
-        b.append(e)
-    tbl.append(b)
-
-
-def _box(table, color: str = tx.LINE):
-    b = OxmlElement("w:tblBorders")
-    for edge in ("top", "left", "bottom", "right"):
-        e = OxmlElement(f"w:{edge}")
-        e.set(qn("w:val"), "single")
-        e.set(qn("w:sz"), "6")
-        e.set(qn("w:color"), color.lstrip("#"))
+        if edge in edges:
+            col, sz = edges[edge]
+            e.set(qn("w:val"), "single")
+            e.set(qn("w:sz"), str(sz))
+            e.set(qn("w:color"), col.lstrip("#"))
+        else:
+            e.set(qn("w:val"), "nil")
         b.append(e)
     table._tbl.tblPr.append(b)
 
 
-def _cell_margins(table, mm_: float = 2.2):
-    tbl = table._tbl.tblPr
+def _cell_border(cell, side: str, color: str, sz: int = 24):
+    tcpr = cell._tc.get_or_add_tcPr()
+    b = OxmlElement("w:tcBorders")
+    e = OxmlElement(f"w:{side}")
+    e.set(qn("w:val"), "single")
+    e.set(qn("w:sz"), str(sz))
+    e.set(qn("w:color"), color.lstrip("#"))
+    b.append(e)
+    tcpr.append(b)
+
+
+def _cell_margins(table, top: float = 1.6, side: float = 2.2):
     m = OxmlElement("w:tblCellMar")
-    for side in ("top", "bottom", "left", "right"):
-        e = OxmlElement(f"w:{side}")
-        e.set(qn("w:w"), str(int(mm_ * 56.7)))
+    for s_, v in (("top", top), ("bottom", top), ("left", side), ("right", side)):
+        e = OxmlElement(f"w:{s_}")
+        e.set(qn("w:w"), str(int(v * 56.7)))
         e.set(qn("w:type"), "dxa")
         m.append(e)
-    tbl.append(m)
+    table._tbl.tblPr.append(m)
 
 
 class Doc:
@@ -77,7 +82,8 @@ class Doc:
         sec.orientation = WD_ORIENT.PORTRAIT
         sec.page_width, sec.page_height = Mm(210), Mm(297)
         sec.left_margin = sec.right_margin = Mm(16)
-        sec.top_margin, sec.bottom_margin = Mm(14), Mm(16)
+        sec.top_margin, sec.bottom_margin = Mm(12), Mm(16)
+        sec.footer_distance = Mm(8)
         st = self.d.styles["Normal"]
         st.font.name, st.font.size = LATIN, Pt(10)
         rpr = st.element.get_or_add_rPr()
@@ -88,24 +94,31 @@ class Doc:
         for k in ("w:ascii", "w:hAnsi"):
             fonts.set(qn(k), LATIN)
         fonts.set(qn("w:cs"), ARABIC)
-        st.paragraph_format.space_after = Pt(3)
-        self.width = Mm(178)
+        st.paragraph_format.space_after = Pt(0)
 
-    # ---- text helpers
-    def para(self, container, text: str = "", size: float = 10, bold: bool = False, color: str = tx.INK, after: float = 3, before: float = 0, align=None):
+    @property
+    def start(self):
+        return WD_ALIGN_PARAGRAPH.RIGHT if self.rtl else WD_ALIGN_PARAGRAPH.LEFT
+
+    # ---- text
+    def para(self, container, text: str = "", size: float = 10, bold: bool = False, color: str = tx.INK, after: float = 0, before: float = 0,
+             align=None, line: float | None = None):
         p = container.add_paragraph() if hasattr(container, "add_paragraph") else container
         if self.rtl:
-            ppr = p._p.get_or_add_pPr()
-            ppr.append(OxmlElement("w:bidi"))
-        p.alignment = align if align is not None else (WD_ALIGN_PARAGRAPH.RIGHT if self.rtl else WD_ALIGN_PARAGRAPH.LEFT)
-        p.paragraph_format.space_after, p.paragraph_format.space_before = Pt(after), Pt(before)
+            p._p.get_or_add_pPr().append(OxmlElement("w:bidi"))
+        if align is not None or not self.rtl:  # an RTL paragraph starts on the right by itself; "right" would mean "end" in some readers
+            p.alignment = align if align is not None else self.start
+        pf = p.paragraph_format
+        pf.space_after, pf.space_before = Pt(after), Pt(before)
+        if line:
+            pf.line_spacing = line
         if text:
             self.run(p, text, size, bold, color)
         return p
 
     def run(self, p, text: str, size: float = 10, bold: bool = False, color: str = tx.INK):
         if self.rtl:
-            text = re.sub(r"([+\-]?\d[\d,.]*%?)", "\u202a\\1\u202c", text)  # LTR embedding: "-16%" / "+0.16" keep the sign in front
+            text = re.sub(r"([+\-]?\d[\d,.]*%?)", "‪\\1‬", text)  # LTR embedding: "-16%" / "+0.16" keep the sign in front
         r = p.add_run(text)
         r.font.size, r.font.bold = Pt(size), bold
         r.font.color.rgb = _rgb(color)
@@ -119,13 +132,27 @@ class Doc:
                 rpr.append(OxmlElement("w:bCs"))
         return r
 
-    def cell(self, cell, text: str, size: float = 9.5, bold: bool = False, color: str = tx.INK, align=None):
-        p = cell.paragraphs[0]
-        self.para(p, text, size, bold, color, after=0, align=align)
+    def cell(self, cell, text: str, size: float = 9.5, bold: bool = False, color: str = tx.INK, align=None, after: float = 0):
+        return self.para(cell.paragraphs[0], text, size, bold, color, after=after, align=align)
+
+    def section(self, title: str, first: bool = False):
+        """Section title with a green bar on the reading side — the same as the PDF."""
+        p = self.para(self.d, title, 13, True, before=0 if first else 16, after=6)
+        ppr = p._p.get_or_add_pPr()
+        bdr = OxmlElement("w:pBdr")
+        e = OxmlElement("w:right" if self.rtl else "w:left")
+        for k, v_ in (("w:val", "single"), ("w:sz", "24"), ("w:space", "6"), ("w:color", tx.GREEN.lstrip("#"))):
+            e.set(qn(k), v_)
+        bdr.append(e)
+        ppr.append(bdr)
         return p
 
-    def table(self, rows: int, cols: int, widths_mm: list[float]):
-        tb = self.d.add_table(rows=rows, cols=cols)
+    # ---- tables
+    def table(self, container, rows: int, cols: int, widths_mm: list[float]):
+        try:
+            tb = container.add_table(rows=rows, cols=cols)
+        except TypeError:  # header/footer tables need a width
+            tb = container.add_table(rows=rows, cols=cols, width=Mm(sum(widths_mm)))
         tb.alignment = WD_TABLE_ALIGNMENT.CENTER
         tb.autofit = False
         if self.rtl:
@@ -143,33 +170,58 @@ class Doc:
         for row in tb.rows:
             for i, w in enumerate(widths_mm):
                 row.cells[i].width = Mm(w)
-        _cell_margins(tb)
+        _borders(tb, {})
         return tb
 
-    def grid(self, head: list[str], rows: list[list[str]], widths: list[float], first_bold: bool = True):
-        tb = self.table(len(rows) + 1, len(head), widths)
-        _borders(tb)
+    def grid(self, head: list[str], rows: list[list], widths: list[float], num: set[int] = frozenset(), bold: int | None = 0):
+        """Grey header band, hairlines between rows, numbers centred — the PDF table style."""
+        tb = self.table(self.d, len(rows) + 1, len(head), widths)
+        _cell_margins(tb, 1.8, 2.0)
+        tb._tbl.tblPr.remove(tb._tbl.tblPr.find(qn("w:tblBorders")))
+        _borders(tb, {"insideH": (tx.LINE, 4), "bottom": (tx.LINE, 4)})
         for i, h in enumerate(head):
-            self.cell(tb.rows[0].cells[i], h, 8.5, True, "FFFFFF")
-            _shade(tb.rows[0].cells[i], tx.BRAND)
-        hdr = tb.rows[0]._tr.get_or_add_trPr()
-        th = OxmlElement("w:tblHeader")
-        hdr.append(th)
+            c = tb.rows[0].cells[i]
+            self.cell(c, h, 8, True, tx.MUTED, align=WD_ALIGN_PARAGRAPH.CENTER if i in num else None)
+            _shade(c, tx.GREY_BG)
+        trpr = tb.rows[0]._tr.get_or_add_trPr()
+        trpr.append(OxmlElement("w:tblHeader"))
         for r, row in enumerate(rows, 1):
-            for i, v in enumerate(row):
-                self.cell(tb.rows[r].cells[i], v, 9.5, first_bold and i == 0)
+            for i, v_ in enumerate(row):
+                c = tb.rows[r].cells[i]
+                c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                if isinstance(v_, tuple):  # (text, colour, bold)
+                    self.cell(c, v_[0], 9, v_[2], v_[1], align=WD_ALIGN_PARAGRAPH.CENTER if i in num else None)
+                else:
+                    self.cell(c, v_, 9, i == bold, align=WD_ALIGN_PARAGRAPH.CENTER if i in num else None)
+        for c in tb.rows[0].cells:
+            c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
         return tb
 
-    def kpis(self, items: list[tuple[str, str, str, str | None]]):
-        n = len(items)
-        tb = self.table(1, n * 2 - 1, sum(([42, 3] for _ in range(n)), [])[:-1])
-        for i, (label, value, sub, tone) in enumerate(items):
+    def tiles(self, container, items: list[dict], width: float, size: float = 17):
+        """Equal-height number tiles separated by white gaps — the PDF tiles."""
+        n, gap = len(items), 2.2
+        w = (width - gap * (n - 1)) / n
+        tb = self.table(container, 1, n * 2 - 1, sum(([w, gap] for _ in range(n)), [])[:-1])
+        _cell_margins(tb, 2.4, 3.0)
+        for i, k in enumerate(items):
             c = tb.rows[0].cells[i * 2]
-            _shade(c, {"good": tx.GREEN_BG, "watch": tx.AMBER_BG}.get(tone or "", "#F6F7F5"))
-            self.cell(c, label, 8, True, tx.MUTED)
-            self.para(c, value, (15 if self.rtl else 17) if len(value) < 14 else 12, True, tx.GREEN if tone == "good" else tx.AMBER if tone == "watch" else tx.INK, after=0)
-            self.para(c, sub, 8, False, tx.MUTED, after=2)
+            tone = k.get("tone")
+            _shade(c, {"good": tx.GREEN_BG, "watch": tx.AMBER_BG}.get(tone or "", TILE_BG))
+            self.cell(c, k["label"], 8, True, tx.MUTED, after=2)
+            vsize = size if len(k["value"]) <= 9 else size - 3 if len(k["value"]) <= 13 else size - 5
+            self.para(c, k["value"], vsize, True, tx.GREEN if tone == "good" else tx.AMBER if tone == "watch" else tx.INK)
+            self.para(c, k["sub"] or " ", 7.5, False, tx.MUTED, after=2)
         return tb
+
+    def bullets(self, container, items: list[str], size: float = 8.5, color: str = tx.MUTED):
+        for x in items:
+            p = self.para(container, f"•  {x}", size, False, color, after=2)
+            pf = p.paragraph_format
+            pf.left_indent = pf.right_indent = None
+            if self.rtl:
+                pf.right_indent, pf.first_line_indent = Mm(4), Mm(-4)
+            else:
+                pf.left_indent, pf.first_line_indent = Mm(4), Mm(-4)
 
     def save(self) -> bytes:
         b = io.BytesIO()
@@ -177,182 +229,163 @@ class Doc:
         return b.getvalue()
 
 
-def _footer(doc: Doc, lang: str):
-    sec = doc.d.sections[0]
-    p = sec.footer.paragraphs[0]
-    doc.para(p, f"{t('footer', lang)}  ·  ", 8, False, tx.MUTED, after=0)
-    r = p.add_run()
-    for kind, txt in (("begin", None), (None, "PAGE"), ("end", None)):
-        if kind:
+def _field(doc: Doc, p, code: str, size: float = 7.5):
+    """A Word field (PAGE / NUMPAGES) whose result keeps the footer's small grey type."""
+    for kind in ("begin", "instr", "separate", "result", "end"):
+        r = doc.run(p, "1" if kind == "result" else "", size, False, tx.MUTED)
+        if kind == "instr":
+            it = OxmlElement("w:instrText")
+            it.set(qn("xml:space"), "preserve")
+            it.text = f" {code} "
+            r._r.append(it)
+        elif kind != "result":
             fc = OxmlElement("w:fldChar")
             fc.set(qn("w:fldCharType"), kind)
             r._r.append(fc)
-        else:
-            it = OxmlElement("w:instrText")
-            it.set(qn("xml:space"), "preserve")
-            it.text = txt
-            r._r.append(it)
-    r.font.size = Pt(8)
+
+
+def _footer(doc: Doc, v: dict, lang: str):
+    """Footer: brand on the reading side, "page x of y" on the other — as in the PDF."""
+    ft = doc.d.sections[0].footer
+    ft.paragraphs[0]._p.getparent().remove(ft.paragraphs[0]._p)
+    tb = doc.table(ft, 1, 2, [120, PAGE_W - 120])
+    _cell_margins(tb, 0, 0)
+    a, b = tb.rows[0].cells
+    doc.cell(a, v["footer"], 7.5, False, tx.MUTED)
+    p = doc.para(b.paragraphs[0], "", align=WD_ALIGN_PARAGRAPH.RIGHT)  # RIGHT is the line's end in both directions here
+    before, between = t("page_of", lang, n="\x00", m="\x01").split("\x00")
+    mid, after = between.split("\x01")
+    doc.run(p, before, 7.5, False, tx.MUTED)
+    _field(doc, p, "PAGE")
+    doc.run(p, mid, 7.5, False, tx.MUTED)
+    _field(doc, p, "NUMPAGES")
+    if after:
+        doc.run(p, after, 7.5, False, tx.MUTED)
+    ft.add_paragraph()
 
 
 def render(d: dict, lang: str = "en") -> bytes:
+    v = build(d, lang)
     doc = Doc(lang)
-    rtl = doc.rtl
-    tot = d["totals"]
-    cur = tot.get("currency") or ""
-    season = d["season"]["name"] if d["season"] else t("all_seasons", lang)
-    _footer(doc, lang)
+    _footer(doc, v, lang)
 
-    # ---- header band with the logo
-    band = doc.table(1, 2, [26, 152])
+    # ---- header band with the logo (logo unchanged)
+    band = doc.table(doc.d, 1, 2, [28, PAGE_W - 28])
+    _cell_margins(band, 3.5, 3.5)
     for c in band.rows[0].cells:
         _shade(c, tx.BRAND)
+        c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
     lc, tc = band.rows[0].cells
     logo = PILImage.open(tx.LOGO_WHITE)
-    logo.thumbnail((220, 220))
+    logo.thumbnail((240, 240))
     lb = io.BytesIO()
     logo.save(lb, "PNG")
     lb.seek(0)
     lp = lc.paragraphs[0]
     lp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    lp.add_run().add_picture(lb, width=Mm(19))
-    doc.cell(tc, t("title", lang), 22, True, "FFFFFF")
-    doc.para(tc, f"{d['org']} · {season} · {t('generated', lang, d=d['generated'])}", 10, False, "FFFFFF", after=4)
-    doc.para(doc.d, "", after=4)
+    lp.add_run().add_picture(lb, width=Mm(18))
+    doc.cell(tc, v["title"], 22, True, "FFFFFF", after=2)
+    doc.para(tc, v["subtitle"], 10, False, "#CFE3D6")
 
-    # ---- at a glance
-    doc.para(doc.d, t("at_a_glance", lang), 15, True, before=4)
-    saved = tot["inputs_saved"]
-    money = sum(x["money"] for x in saved) if saved else 0
-    sv = (f"{tx.n(money, 0, sign=True)} {saved[0]['currency']}" if money else " · ".join(
-        f"{tx.n(x['saved'], 0, sign=True)} {tx.unit(x['quantity_unit'] or '', lang)}" for x in saved[:2])) if saved else "—"
-    ss = " · ".join(f"{x['name']}: {tx.n(x['saved'], 0, sign=True)} {tx.unit(x['quantity_unit'] or '', lang)}" for x in saved[:2]) if saved else t("no_rx", lang)
-    gain = tot.get("vra_gain")
-    doc.kpis([
-        (t("production", lang), f"{tx.n(tot['production_t'], 0)} {tx.unit('t', lang)}",
-         t("harvested_of", lang, h=tot["harvested_fields"], n=tot["fields"], a=tx.n(tot["harvested_ha"], 0)), None),
-        (t("avg_yield", lang), f"{tx.n(tot['mean_t_ha'], 2)} {tx.unit('t/ha', lang)}", t("across_harvested", lang), None),
-        (t("input_saved", lang), sv, ss, "good" if saved and sum(x["saved"] for x in saved) > 0 else None),
-        (t("vra_earned", lang), f"{tx.n(gain, 0, sign=True)} {cur}" if gain is not None else "—",
-         t("per_ha", lang, v=f"{tx.n(tot['vra_gain_ha'], 0, sign=True)} {cur}") if gain is not None else t("needs_trial", lang),
-         None if gain is None else "good" if gain >= 0 else "watch"),
-    ])
+    # ---- the season at a glance
+    doc.section(v["h"]["at_a_glance"])
+    doc.d.paragraphs[-1].paragraph_format.space_before = Pt(14)
+    doc.tiles(doc.d, v["kpis"], PAGE_W)
 
     # ---- results by field
-    doc.para(doc.d, t("field_results", lang), 13, True, before=10)
-    rows = []
-    for f in d["fields"]:
-        h = f["harvest"]
-        rows.append([f["name"], tx.crop(f["crop"], lang) or "—", tx.n(f["area_ha"], 1), tx.n(h["mean_t_ha"], 2) if h else "—",
-                     t(f"status_{f['status']}", lang), tx.message(f, lang)])
-    tb = doc.grid([t("col_field", lang), t("col_crop", lang), t("col_area", lang), t("col_yield", lang), t("col_status", lang), t("col_result", lang)],
-                  rows, [32, 26, 17, 19, 18, 66])
-    for i, f in enumerate(d["fields"], 1):
-        col, bg = STATUS_HEX[f["status"]]
-        c = tb.rows[i].cells[4]
-        _shade(c, bg)
-        for r in c.paragraphs[0].runs:
-            r.font.color.rgb, r.font.bold = _rgb(col), True
+    doc.section(v["h"]["field_results"])
+    rows = [[(x["status_label"], STATUS_HEX[x["status"]][0], True), x["name"], x["crop"], x["area"], x["yield"], x["message"]] for x in v["results"]]
+    tb = doc.grid(v["cols_results"], rows, [20, 32, 26, 17, 19, 64], num={0, 3, 4}, bold=1)
+    for i, x in enumerate(v["results"], 1):
+        _shade(tb.rows[i].cells[0], STATUS_HEX[x["status"]][1])
 
-    # ---- next season
-    doc.para(doc.d, "", after=2)
-    box = doc.table(1, 1, [178])
-    _shade(box.rows[0].cells[0], tx.GREEN_BG)
-    bc = box.rows[0].cells[0]
-    doc.cell(bc, t("next_season", lang), 13, True, tx.GREEN)
-    acts = [tx.action_text(a, lang) for a in d["actions"]] or [t("act_none", lang)]
-    for i, a in enumerate(acts, 1):
-        doc.para(bc, f"{i}.  {a}", 10, after=2)
-    work = t("ops_done", lang, n=tot["operations_total"]) + (" · " + t("machine_hours", lang, h=tx.n(tot["machine_hours"], 0), a=tx.n(tot["machine_ha"], 0))
-                                                             if tot["machine_hours"] else "")
-    doc.para(doc.d, t("activity", lang), 12, True, before=10)
-    doc.para(doc.d, work, 10)
+    # ---- next season: what to do
+    doc.section(v["h"]["next_season"])
+    box = doc.table(doc.d, len(v["actions"]), 2, [10, PAGE_W - 10])
+    _cell_margins(box, 1.8, 2.4)
+    for i, a in enumerate(v["actions"]):
+        nc, ac = box.rows[i].cells
+        _shade(nc, tx.GREEN)
+        _shade(ac, tx.GREEN_BG)
+        nc.vertical_alignment = ac.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+        doc.cell(nc, str(i + 1), 10, True, "FFFFFF", align=WD_ALIGN_PARAGRAPH.CENTER)
+        doc.cell(ac, a, 10)
+
+    # ---- work done
+    doc.section(v["h"]["activity"])
+    doc.tiles(doc.d, v["work"], PAGE_W, size=15)
+    if v["pages"]:
+        doc.para(doc.d, v["h"]["contents_fields"], 8, False, tx.MUTED, before=8)
 
     # ---- one section per harvested field
-    for f in d["fields"]:
-        h = f["harvest"]
-        if not h:
-            continue
+    for p in v["pages"]:
         doc.d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
-        col, bg = STATUS_HEX[f["status"]]
-        p = doc.para(doc.d, "", after=0)
-        doc.run(p, f["name"] + "   ", 18, True)
-        doc.run(p, t(f"status_{f['status']}", lang), 11, True, col)
-        meta = " · ".join(x for x in [tx.crop(f["crop"], lang), f"{tx.n(f['area_ha'], 1)} {'هكتار' if rtl else 'ha'}",
-                                       t("harvested_on", lang, d=h["date"]) if h["date"] else ""] if x)
-        doc.para(doc.d, meta, 9, False, tx.MUTED)
-        doc.para(doc.d, tx.message(f, lang), 12, True, col, after=6)
-        two = doc.table(1, 2, [86, 92])
-        left, right = two.rows[0].cells
-        if f["image"]:
-            im = PILImage.open(io.BytesIO(f["image"])).convert("RGBA")
+        col, _bg = STATUS_HEX[p["status"]]
+        hp = doc.para(doc.d, "", after=0)
+        doc.run(hp, p["name"] + "    ", 20, True)
+        doc.run(hp, p["status_label"], 11, True, col)
+        doc.para(doc.d, p["meta"], 8.5, False, tx.MUTED, after=6)
+        lead = doc.para(doc.d, p["lead"], 11.5, True, col if p["status"] != "nodata" else tx.INK, after=10)
+        bdr = OxmlElement("w:pBdr")
+        e = OxmlElement("w:bottom")
+        for k, v_ in (("w:val", "single"), ("w:sz", "4"), ("w:space", "8"), ("w:color", tx.LINE.lstrip("#"))):
+            e.set(qn(k), v_)
+        bdr.append(e)
+        lead._p.get_or_add_pPr().append(bdr)
+
+        two = doc.table(doc.d, 1, 3, [82, 4, PAGE_W - 86])
+        _cell_margins(two, 0, 0)
+        left, _sp, right = two.rows[0].cells
+        if p["image"]:
+            im = PILImage.open(io.BytesIO(p["image"])).convert("RGBA")
             flat = PILImage.new("RGB", im.size, "white")
             flat.paste(im, mask=im.split()[3])
             ib = io.BytesIO()
             flat.save(ib, "PNG")
             ib.seek(0)
-            doc.cell(left, t("yield_map", lang), 8.5, True, tx.MUTED)
+            doc.cell(left, v["h"]["yield_map"], 8, True, tx.MUTED, after=3)
             ratio = im.size[1] / im.size[0]
-            w = min(80, 78 / ratio)
-            left.add_paragraph().add_run().add_picture(ib, width=Mm(w))
-            rng = h.get("range") or [h.get("p10"), h.get("p90")]
-            if rng and rng[0] is not None:
-                doc.para(left, f"{t('low', lang)} {tx.n(rng[0], 1)}  →  {t('high', lang)} {tx.n(rng[1], 1)} {tx.unit('t/ha', lang)}", 8, False, tx.MUTED)
-        e = f["economics"]
-        vs = h.get("vs_expected_pct")
-        g = e["totals"]["vra_gain_ha"] if e else None
-        tr = f["trial"]
-        lines = [(t("avg_yield", lang), f"{tx.n(h['mean_t_ha'], 2)} {tx.unit('t/ha', lang)}" + (f"  ({tx.n(vs, 0, sign=True)}% {t('col_expected', lang)})" if vs is not None else "")),
-                 (t("production", lang), f"{tx.n(h['total_t'], 0)} {tx.unit('t', lang)}"),
-                 (t("vra_earned", lang), f"{tx.n(g, 0, sign=True)} {e['currency']} / ha" if g is not None else "—"),
-                 (t("col_trial", lang), f"{tx.n(tr['diff_t_ha'], 2, sign=True)} {tx.unit('t/ha', lang)}" + (f" {t('indicative', lang)}" if not tr["reliable"] else "")
-                  if tr else "—")]
-        first = True
-        for label, value in lines:
-            pp = right.paragraphs[0] if first else right.add_paragraph()
-            first = False
-            doc.para(pp, label, 8.5, True, tx.MUTED, after=0)
-            doc.para(right, value, 13, True, after=5)
-        if g is None and not tr:
-            doc.para(right, t("needs_trial", lang), 8.5, False, tx.MUTED)
-        if f["rx"]:
-            doc.para(right, f"{t('prescription', lang)}: {f['rx']['name']} {'' if f['rx']['linked'] else t('guessed', lang)}", 9.5, True, before=4)
-            for pr in f["rx"]["products"]:
-                if pr.get("total") is not None:
-                    doc.para(right, t("used_vs_flat", lang, p=pr["name"], u=tx.n(pr["total"], 0), q=tx.unit(pr.get("quantity_unit") or "", lang),
-                                      d=tx.n(-(pr.get("difference_pct") or 0), 1, sign=True)), 9)
-        else:
-            doc.para(right, t("uniform", lang), 9.5, before=4)
-        if f["zones"]:
-            doc.para(doc.d, t("zones_title", lang), 13, True, before=10)
-            ez = {z["zone_class"]: z for z in (e["zones"] if e else [])}
-            u = e["product"]["unit"] if e else ""
-            zr = []
-            for z in f["zones"]:
-                x = ez.get(z["zone_class"])
-                zname = z.get("name") or ""
-                zr.append([f"{t('col_zone', lang)} {z['zone_class']}" if not zname or re.fullmatch(r"Zone \d+", zname) else zname, tx.n(z["area_ha"], 1),
-                           tx.n(z["mean_t_ha"], 2), f"{tx.n(z.get('vs_field_pct'), 0, sign=True)}%" if z.get("vs_field_pct") is not None else "—",
-                           f"{tx.n(x['rate'], 0)} {tx.unit(u, lang)}" if x else "—",
-                           f"{tx.n(x['margin_ha'], 0)} {e['currency']}" if x and x["margin_ha"] is not None else "—",
-                           tx.advice_text(x["advice"], u, lang) if x else "—"])
-            doc.grid([t("col_zone", lang), t("col_area", lang), t("col_yield", lang), t("col_vs_field", lang), t("col_rate", lang), t("col_margin", lang),
-                      t("col_next", lang)], zr, [26, 18, 22, 18, 30, 28, 36])
-            for x in ez.values():
-                if x["advice"]["action"] != "test":
-                    doc.para(doc.d, f"• {t('col_zone', lang)} {x['zone_class']}: {tx.reason(x['advice']['reason'], lang)}", 8.5, False, tx.MUTED, after=1)
-        doc.para(doc.d, t("col_message", lang) + ":", 9, True, tx.MUTED, before=10)
-        note = doc.table(1, 1, [178])
-        _box(note)
-        doc.cell(note.rows[0].cells[0], "", 10)
-        doc.para(note.rows[0].cells[0], "", 10)
+            left.add_paragraph().add_run().add_picture(ib, width=Mm(min(80, 76 / ratio)))
+            lg = p["legend"]
+            if lg:
+                lp_ = doc.para(left, "", before=3)
+                doc.run(lp_, f"{lg['low_l']} {lg['low']}  ", 8, False, tx.MUTED)
+                for c_ in YIELD_RAMP:
+                    doc.run(lp_, "█", 8, False, c_)
+                doc.run(lp_, f"  {lg['high_l']} {lg['high']} {lg['unit']}", 8, False, tx.MUTED)
+        doc.tiles(right, p["figures"][:2], PAGE_W - 86, size=15)
+        doc.para(right, "", after=0).paragraph_format.line_spacing = Pt(5)
+        doc.tiles(right, p["figures"][2:], PAGE_W - 86, size=15)
+        right.paragraphs[0]._p.getparent().remove(right.paragraphs[0]._p)
+        doc.para(right, p["rx_title"], 9.5, True, before=8, after=2)
+        doc.bullets(right, p["rx_lines"], 9, tx.INK)
 
-    # ---- how to read
-    doc.para(doc.d, t("how_to_read", lang), 12, True, before=14)
-    for k in ("note_1", "note_2", "note_3"):
-        doc.para(doc.d, f"• {t(k, lang)}", 8.5, False, tx.MUTED, after=1)
-    pr = ", ".join(f"{tx.crop(k.title(), lang)} {tx.n(v, 0)}" for k, v in (d.get("prices") or {}).items())
-    doc.para(doc.d, t("prices_used", lang, p=pr) if pr else t("no_prices", lang), 8.5, False, tx.MUTED)
-    doc.d.core_properties.title = f"{t('title', lang)} — {d['org']} — {season}"
+        if p["zones"]:
+            doc.section(v["h"]["zones_title"])
+            zr = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"],
+                   (z["next"], tx.GREEN, True) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
+            doc.grid(v["cols_zones"], zr, [26, 17, 20, 18, 28, 28, 41], num={1, 2, 3, 4, 5})
+            if p["reasons"]:
+                doc.para(doc.d, v["h"]["advice_title"], 8, True, tx.MUTED, before=8, after=2)
+                doc.bullets(doc.d, p["reasons"])
+        doc.para(doc.d, v["h"]["col_message"] + ":", 9, True, tx.MUTED, before=14, after=3)
+        note = doc.table(doc.d, 1, 1, [PAGE_W])
+        note._tbl.tblPr.remove(note._tbl.tblPr.find(qn("w:tblBorders")))
+        _borders(note, {e_: (tx.LINE, 6) for e_ in ("top", "left", "bottom", "right")})
+        nc = note.rows[0].cells[0]
+        nc.height = Mm(28)
+        note.rows[0].height = Mm(28)
+
+    # ---- how to read (grey box)
+    howto = doc.table(doc.d, 1, 1, [PAGE_W])
+    _cell_margins(howto, 3, 4)
+    hc = howto.rows[0].cells[0]
+    _shade(hc, TILE_BG)
+    doc.cell(hc, v["h"]["how_to_read"], 10, True, after=4)
+    doc.bullets(hc, v["notes"])
+    doc.para(doc.d, "", after=0)
+    howto._tbl.addprevious(doc.para(doc.d, "", before=12)._p)
+
+    doc.d.core_properties.title = f"{v['title']} — {v['org']} — {v['season']}"
     doc.d.core_properties.author = "AgroSyntra"
     return doc.save()

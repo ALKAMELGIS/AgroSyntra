@@ -539,7 +539,7 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
         wb = _lwb(_io.BytesIO(client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "xlsx", "lang": lang, "prices": "wheat:900"}).content))
         assert len(wb.sheetnames) == 4 and wb.worksheets[0].sheet_view.rightToLeft == (lang == "ar")
         zones = wb.worksheets[2]
-        assert zones.max_row >= 4 and any(c.value for c in zones["J"][1:])  # advice per zone filled from the trial
+        assert zones.max_row >= 4 and any(c.value for c in zones["I"][1:])  # advice per zone filled from the trial
     assert client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "odt"}).status_code == 422
     # wrong column / unit gives a clear error, delete cleans up
     bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})

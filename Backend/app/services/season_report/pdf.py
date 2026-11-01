@@ -1,4 +1,8 @@
-"""Season report — PDF (A4). Page 1 answers "how did the season go and what do I do next"; then one page per harvested field."""
+"""Season report — PDF (A4). Page 1 answers "how did the season go and what do I do next"; then one page per harvested field.
+
+One visual system on every page: 16 mm margins, section titles with a green accent bar, grey-headed tables, tiles for numbers,
+status pills (green good / amber watch / grey no data), numbered action badges, "page x of y" footer.
+"""
 from __future__ import annotations
 
 import io
@@ -7,7 +11,7 @@ import re
 import arabic_reshaper
 from bidi.algorithm import get_display
 from PIL import Image as PILImage
-from reportlab.graphics.shapes import Circle, Drawing, Rect
+from reportlab.graphics.shapes import Circle, Drawing, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
@@ -16,17 +20,22 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import BaseDocTemplate, Frame, Image, KeepTogether, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 from app.services.season_report import texts as tx
 from app.services.season_report.texts import t
+from app.services.season_report.view import build
 from app.services.yield_maps import YIELD_RAMP
 
 C = {k: colors.HexColor(getattr(tx, k)) for k in ("BRAND", "GREEN", "GREEN_BG", "AMBER", "AMBER_BG", "RED", "GREY", "GREY_BG", "INK", "MUTED", "LINE")}
-STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["GREY"], C["GREY_BG"])}
+TILE_BG = colors.HexColor("#F6F7F5")
+STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["MUTED"], C["GREY_BG"])}
 W, H = A4
 M = 16 * mm
 CW = W - 2 * M
+GAP = 6  # pt between tiles
+SECTION = 7 * mm  # space above every section title
 _fonts = False
 
 
@@ -52,8 +61,11 @@ class R:
     def s(self, text: str) -> str:
         if not (self.rtl and text):
             return text or ""
-        marked = _NUM.sub("\u202a\\1\u202c", text)  # LTR embedding: "-16%" / "+0.16" keep their sign in front inside Arabic
-        return get_display(arabic_reshaper.reshape(marked), base_dir="R").replace("\u202a", "").replace("\u202c", "")
+        marked = _NUM.sub("‪\\1‬", text)  # LTR embedding: "-16%" / "+0.16" keep their sign in front inside Arabic
+        return get_display(arabic_reshaper.reshape(marked), base_dir="R").replace("‪", "").replace("‬", "")
+
+    def width(self, text: str, font: str, size: float) -> float:
+        return pdfmetrics.stringWidth(arabic_reshaper.reshape(text) if self.rtl else text, font, size)
 
     def lines(self, text: str, font: str, size: float, width: float) -> str:
         if not self.rtl:
@@ -63,7 +75,7 @@ class R:
             cur = ""
             for w in para.split(" "):
                 cand = f"{cur} {w}".strip()
-                if cur and pdfmetrics.stringWidth(arabic_reshaper.reshape(cand), font, size) > width:
+                if cur and self.width(cand, font, size) > width:
                     out.append(cur)
                     cur = w
                 else:
@@ -77,6 +89,10 @@ class R:
     def row(self, cells: list) -> list:
         return list(reversed(cells)) if self.rtl else cells
 
+    @property
+    def start(self) -> str:
+        return "RIGHT" if self.rtl else "LEFT"
+
 
 def _esc(s: str) -> str:
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -86,301 +102,295 @@ def _styles(rtl: bool) -> dict:
     al = TA_RIGHT if rtl else TA_LEFT
     base = dict(fontName="Plex", textColor=C["INK"], alignment=al)
     return {
-        "h1": ParagraphStyle("h1", **{**base, "fontName": "Plex-B"}, fontSize=15, leading=20, spaceBefore=4, spaceAfter=6),
-        "h2": ParagraphStyle("h2", **{**base, "fontName": "Plex-B"}, fontSize=12.5, leading=17, spaceBefore=8, spaceAfter=4),
+        "title": ParagraphStyle("title", **{**base, "fontName": "Plex-B"}, fontSize=19, leading=24),
+        "h2": ParagraphStyle("h2", **{**base, "fontName": "Plex-B"}, fontSize=12.5, leading=16),
         "body": ParagraphStyle("body", **base, fontSize=9.5, leading=14),
-        "small": ParagraphStyle("small", **{**base, "textColor": C["MUTED"]}, fontSize=8, leading=11),
+        "bodyb": ParagraphStyle("bodyb", **{**base, "fontName": "Plex-SB"}, fontSize=9.5, leading=14),
+        "lead": ParagraphStyle("lead", **{**base, "fontName": "Plex-SB"}, fontSize=11, leading=15),
+        "small": ParagraphStyle("small", **{**base, "textColor": C["MUTED"]}, fontSize=8, leading=11.5),
         "cell": ParagraphStyle("cell", **base, fontSize=8.8, leading=12),
         "cellb": ParagraphStyle("cellb", **{**base, "fontName": "Plex-SB"}, fontSize=8.8, leading=12),
+        "num": ParagraphStyle("num", **{**base, "alignment": TA_CENTER}, fontSize=8.8, leading=12),
         "th": ParagraphStyle("th", **{**base, "fontName": "Plex-SB", "textColor": C["MUTED"]}, fontSize=7.8, leading=10),
+        "thc": ParagraphStyle("thc", **{**base, "fontName": "Plex-SB", "textColor": C["MUTED"], "alignment": TA_CENTER}, fontSize=7.8, leading=10),
         "kpi": ParagraphStyle("kpi", **{**base, "fontName": "Plex-B"}, fontSize=19, leading=23),
-        "kpil": ParagraphStyle("kpil", **{**base, "fontName": "Plex-SB", "textColor": C["MUTED"]}, fontSize=8, leading=10),
+        "kpil": ParagraphStyle("kpil", **{**base, "fontName": "Plex-SB", "textColor": C["MUTED"]}, fontSize=8, leading=10.5),
         "kpis": ParagraphStyle("kpis", **{**base, "textColor": C["MUTED"]}, fontSize=7.8, leading=10),
-        "act": ParagraphStyle("act", **base, fontSize=9.5, leading=14),
-        "center": ParagraphStyle("center", **{**base, "alignment": TA_CENTER}, fontSize=8, leading=10),
+        "act": ParagraphStyle("act", **base, fontSize=9.5, leading=13.5),
     }
 
 
-def _dot(color, size=7) -> Drawing:
-    d = Drawing(size + 2, size + 2)
-    d.add(Circle(size / 2 + 1, size / 2 + 1, size / 2, fillColor=color, strokeColor=None))
+# ---------------------------------------------------------------- building blocks
+def _section(r: R, st: dict, title: str, first: bool = False) -> list:
+    """Section title with a short green bar on the reading side — the same on every page."""
+    tb = Table([r.row(["", r.P(title, st["h2"], CW - 10)])], colWidths=r.row([3, CW - 3]))
+    tb.setStyle(TableStyle([("BACKGROUND", (0 if not r.rtl else 1, 0), (0 if not r.rtl else 1, 0), C["GREEN"]),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 1),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                            ("LEFTPADDING" if not r.rtl else "RIGHTPADDING", (1 if not r.rtl else 0, 0), (1 if not r.rtl else 0, 0), 7)]))
+    return ([] if first else [Spacer(1, SECTION)]) + [tb, Spacer(1, 2.5 * mm)]
+
+
+def _pill(r: R, text: str, status: str, size: float = 7.8, min_w: float = 0) -> Drawing:
+    col, bg = STATUS[status]
+    tw = r.width(text, "Plex-SB", size)
+    w, h = max(tw + 14, min_w), size + 7
+    d = Drawing(w, h)
+    d.add(Rect(0, 0, w, h, rx=h / 2, ry=h / 2, fillColor=bg, strokeColor=None))
+    d.add(String(w / 2, h / 2 - size * 0.36, r.s(text), fontName="Plex-SB", fontSize=size, fillColor=col, textAnchor="middle"))
     return d
 
 
-def _ramp(w: float, h: float = 5) -> Drawing:
+def _badge(i: int) -> Drawing:
+    d = Drawing(15, 15)
+    d.add(Circle(7.5, 7.5, 7.5, fillColor=C["GREEN"], strokeColor=None))
+    d.add(String(7.5, 4.6, str(i), fontName="Plex-B", fontSize=8, fillColor=colors.white, textAnchor="middle"))
+    return d
+
+
+def _ramp(w: float, h: float = 6, reverse: bool = False) -> Drawing:
     d = Drawing(w, h)
-    k = len(YIELD_RAMP)
-    for i, c in enumerate(YIELD_RAMP):
+    ramp = list(reversed(YIELD_RAMP)) if reverse else YIELD_RAMP
+    k = len(ramp)
+    for i, c in enumerate(ramp):
         d.add(Rect(i * w / k, 0, w / k + 0.3, h, fillColor=colors.HexColor(c), strokeColor=None))
     return d
 
 
-def _kpi(r: R, st: dict, label: str, value: str, sub: str, w: float, tone: str | None = None) -> tuple[list, object]:
+def _kpi(r: R, st: dict, k: dict, w: float, size: float = 19) -> tuple[list, object]:
     """Tile content (label, big value shrunk to fit on one line, sub-line) + its background; laid out by _tiles."""
-    bg = {"good": C["GREEN_BG"], "watch": C["AMBER_BG"]}.get(tone or "", colors.HexColor("#F6F7F5"))
-    size = st["kpi"].fontSize
-    shown = r.s(value)
-    while size > 11 and pdfmetrics.stringWidth(arabic_reshaper.reshape(value) if r.rtl else value, "Plex-B", size) > w - 18:
+    tone = k.get("tone")
+    bg = {"good": C["GREEN_BG"], "watch": C["AMBER_BG"]}.get(tone or "", TILE_BG)
+    inner = w - 18
+    while size > 11 and r.width(k["value"], "Plex-B", size) > inner:
         size -= 1
     vs = ParagraphStyle("v", parent=st["kpi"], fontSize=size, leading=size + 4,
                         textColor=C["GREEN"] if tone == "good" else C["AMBER"] if tone == "watch" else C["INK"])
-    return [r.P(label, st["kpil"], w - 18), Paragraph(_esc(shown), vs), r.P(sub, st["kpis"], w - 18)], bg
+    return [r.P(k["label"], st["kpil"], inner), Spacer(1, 2), Paragraph(_esc(r.s(k["value"])), vs), r.P(k["sub"] or " ", st["kpis"], inner)], bg
 
 
-def _tiles(r: R, tiles: list[tuple[list, object]], widths: list[float], gap: float = 6) -> Table:
+def _tiles(r: R, tiles: list[tuple[list, object]], widths: list[float]) -> Table:
     """Equal-height tiles in one table (gaps are empty columns)."""
-    cells, cw, style = [], [], [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                                ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9)]
+    cells, cw = [], []
+    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+             ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9)]
     order = list(zip(tiles, widths, strict=True))
     if r.rtl:
         order.reverse()
     for i, ((content, bg), w) in enumerate(order):
         if i:
             cells.append("")
-            cw.append(gap)
+            cw.append(GAP)
         cells.append(content)
         cw.append(w)
         style.append(("BACKGROUND", (len(cells) - 1, 0), (len(cells) - 1, 0), bg))
-        style.append(("ROUNDEDCORNERS", [6, 6, 6, 6]))
     tb = Table([cells], colWidths=cw)
-    tb.setStyle(TableStyle([x for x in style if x[0] != "ROUNDEDCORNERS"]))
+    tb.setStyle(TableStyle(style))
     return tb
 
 
-def _table(r: R, st: dict, head: list[str], rows: list[list], widths: list[float], bold_first: bool = True) -> Table:
-    data = [r.row([r.P(h, st["th"], w - 8) for h, w in zip(head, widths, strict=True)])]
+def _row_of_tiles(r: R, st: dict, items: list[dict], width: float, size: float = 19) -> Table:
+    w = (width - GAP * (len(items) - 1)) / len(items)
+    return _tiles(r, [_kpi(r, st, k, w, size) for k in items], [w] * len(items))
+
+
+def _table(r: R, st: dict, head: list[str], rows: list[list], widths: list[float], num: set[int] = frozenset(), bold: int | None = 0) -> Table:
+    """Grey header band, hairlines between rows, numbers centred — the one table style of the report."""
+    data = [r.row([r.P(h, st["thc" if i in num else "th"], w - 10) for i, (h, w) in enumerate(zip(head, widths, strict=True))])]
     for row in rows:
         cells = []
         for i, (v, w) in enumerate(zip(row, widths, strict=True)):
-            cells.append(v if not isinstance(v, str) else r.P(v, st["cellb" if (i == 0 and bold_first) else "cell"], w - 8))
+            style = st["num"] if i in num else st["cellb" if i == bold else "cell"]
+            cells.append(v if not isinstance(v, str) else r.P(v, style, w - 10))
         data.append(r.row(cells))
     tb = Table(data, colWidths=r.row(widths), repeatRows=1)
-    tb.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, C["BRAND"]), ("LINEBELOW", (0, 1), (-1, -1), 0.3, C["LINE"]),
-                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                            ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
+    tb.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), C["GREY_BG"]), ("LINEBELOW", (0, 1), (-1, -1), 0.4, C["LINE"]),
+                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 5.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+                            ("TOPPADDING", (0, 0), (-1, 0), 6), ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5)]))
     return tb
 
 
+def _bullets(r: R, st: dict, items: list[str], style: str = "small", width: float = CW, marker: str = "•") -> Table:
+    """Bullet list with the marker on the reading side (right in Arabic)."""
+    sty = st[style]
+    data = [r.row([Paragraph(marker, ParagraphStyle("m", parent=sty, alignment=TA_CENTER)), r.P(x, sty, width - 14)]) for x in items]
+    tb = Table(data, colWidths=r.row([10, width - 10]))
+    tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
+    return tb
+
+
+def _flat_png(png: bytes) -> io.BytesIO:
+    im = PILImage.open(io.BytesIO(png)).convert("RGBA")
+    flat = PILImage.new("RGB", im.size, "white")
+    flat.paste(im, mask=im.split()[3])
+    b = io.BytesIO()
+    flat.save(b, "PNG")
+    b.seek(0)
+    return b, im.size
+
+
+def _canvas_class(r: R, lang: str):
+    """Two-pass canvas so the footer can say "page x of y"."""
+
+    class NumberedCanvas(rl_canvas.Canvas):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self._pages = []
+
+        def showPage(self):  # noqa: N802 - reportlab API
+            self._pages.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            total = len(self._pages)
+            for state in self._pages:
+                self.__dict__.update(state)
+                self.setFillColor(C["MUTED"])
+                self.setFont("Plex", 7.5)
+                txt = r.s(t("page_of", lang, n=self._pageNumber, m=total))
+                (self.drawString(M, 8 * mm, txt) if r.rtl else self.drawRightString(W - M, 8 * mm, txt))
+                super().showPage()
+            super().save()
+
+    return NumberedCanvas
+
+
+# ---------------------------------------------------------------- the document
 def render(d: dict, lang: str = "en") -> bytes:
     _register()
+    v = build(d, lang)
     r = R(lang)
     st = _styles(r.rtl)
     buf = io.BytesIO()
-    season = d["season"]["name"] if d["season"] else t("all_seasons", lang)
-    subtitle = f"{d['org']} · {season} · {t('generated', lang, d=d['generated'])}"
 
     def first_page(c, doc):
         c.saveState()
         c.setFillColor(C["BRAND"])
-        c.rect(0, H - 40 * mm, W, 40 * mm, fill=1, stroke=0)
-        logo = ImageReader(str(tx.LOGO_WHITE))
-        lx = W - M - 22 * mm if r.rtl else M
-        c.drawImage(logo, lx, H - 33 * mm, 22 * mm, 22 * mm, mask="auto")
+        c.rect(0, H - 38 * mm, W, 38 * mm, fill=1, stroke=0)
+        lx = W - M - 20 * mm if r.rtl else M
+        c.drawImage(ImageReader(str(tx.LOGO_WHITE)), lx, H - 29 * mm, 20 * mm, 20 * mm, mask="auto")
         c.setFillColor(colors.white)
+        tx_ = lx - 6 * mm if r.rtl else M + 26 * mm
+        draw = c.drawRightString if r.rtl else c.drawString
         c.setFont("Plex-B", 22)
-        title = r.s(t("title", lang))
+        draw(tx_, H - 19.5 * mm, r.s(v["title"]))
         c.setFont("Plex", 10)
-        sub = r.s(subtitle)
-        if r.rtl:
-            c.setFont("Plex-B", 22)
-            c.drawRightString(lx - 6 * mm, H - 21 * mm, title)
-            c.setFont("Plex", 10)
-            c.drawRightString(lx - 6 * mm, H - 28 * mm, sub)
-        else:
-            c.setFont("Plex-B", 22)
-            c.drawString(M + 28 * mm, H - 21 * mm, title)
-            c.setFont("Plex", 10)
-            c.drawString(M + 28 * mm, H - 28 * mm, sub)
-        footer(c, doc)
+        c.setFillColor(colors.HexColor("#CFE3D6"))
+        draw(tx_, H - 26.5 * mm, r.s(v["subtitle"]))
+        footer(c)
         c.restoreState()
 
     def later_pages(c, doc):
         c.saveState()
         c.setFillColor(C["BRAND"])
-        c.rect(0, H - 9 * mm, W, 9 * mm, fill=1, stroke=0)
+        c.rect(0, H - 10 * mm, W, 10 * mm, fill=1, stroke=0)
+        c.drawImage(ImageReader(str(tx.LOGO_WHITE)), (W - M - 6 * mm) if r.rtl else M, H - 8 * mm, 6 * mm, 6 * mm, mask="auto")
         c.setFillColor(colors.white)
         c.setFont("Plex-SB", 8.5)
-        txt = r.s(f"{t('title', lang)} · {d['org']} · {season}")
-        (c.drawRightString(W - M, H - 6 * mm, txt) if r.rtl else c.drawString(M, H - 6 * mm, txt))
-        footer(c, doc)
+        txt = r.s(f"{v['title']} · {v['org']} · {v['season']}")
+        (c.drawRightString(W - M - 9 * mm, H - 6.3 * mm, txt) if r.rtl else c.drawString(M + 9 * mm, H - 6.3 * mm, txt))
+        footer(c)
         c.restoreState()
 
-    def footer(c, doc):
+    def footer(c):
         c.setStrokeColor(C["LINE"])
         c.setLineWidth(0.5)
         c.line(M, 12 * mm, W - M, 12 * mm)
         c.setFillColor(C["MUTED"])
         c.setFont("Plex", 7.5)
-        a, b = r.s(t("footer", lang)), r.s(t("page", lang, n=doc.page))
-        if r.rtl:
-            c.drawRightString(W - M, 8 * mm, a)
-            c.drawString(M, 8 * mm, b)
-        else:
-            c.drawString(M, 8 * mm, a)
-            c.drawRightString(W - M, 8 * mm, b)
+        a = r.s(v["footer"])
+        (c.drawRightString(W - M, 8 * mm, a) if r.rtl else c.drawString(M, 8 * mm, a))
 
     doc = BaseDocTemplate(buf, pagesize=A4, leftMargin=M, rightMargin=M, topMargin=16 * mm, bottomMargin=18 * mm,
-                          title=f"{t('title', 'en')} — {d['org']} — {season}", author="AgroSyntra")
+                          title=f"{v['title']} — {v['org']} — {v['season']}", author="AgroSyntra")
     doc.addPageTemplates([
-        PageTemplate(id="first", frames=[Frame(M, 18 * mm, CW, H - 46 * mm - 18 * mm, id="f1", leftPadding=0, rightPadding=0)],
+        PageTemplate(id="first", frames=[Frame(M, 18 * mm, CW, H - 46 * mm - 18 * mm, id="f1", leftPadding=0, rightPadding=0, topPadding=0)],
                      onPage=first_page, autoNextPageTemplate="later"),
-        PageTemplate(id="later", frames=[Frame(M, 18 * mm, CW, H - 15 * mm - 18 * mm, id="f2", leftPadding=0, rightPadding=0)], onPage=later_pages)])
-    tot = d["totals"]
-    cur = tot.get("currency") or ""
+        PageTemplate(id="later", frames=[Frame(M, 18 * mm, CW, H - 18 * mm - 18 * mm, id="f2", leftPadding=0, rightPadding=0, topPadding=0)],
+                     onPage=later_pages)])
     story: list = []
 
     # ---- 1. the season at a glance
-    story.append(r.P(t("at_a_glance", lang), st["h1"], CW))
-    kw = (CW - 3 * 6) / 4
-    saved = tot["inputs_saved"]
-    if saved:
-        money = sum(x["money"] for x in saved)
-        sv = f"{tx.n(money, 0, sign=True)} {saved[0]['currency']}" if money else " · ".join(
-            f"{tx.n(x['saved'], 0, sign=True)} {tx.unit(x['quantity_unit'] or '', lang)}" for x in saved[:2])
-        ss = " · ".join(f"{x['name']}: {tx.n(x['saved'], 0, sign=True)} {tx.unit(x['quantity_unit'] or '', lang)}" for x in saved[:2])
-    else:
-        sv, ss = "—", t("no_rx", lang)
-    gain = tot.get("vra_gain")
-    tiles = [
-        _kpi(r, st, t("production", lang), f"{tx.n(tot['production_t'], 0)} {tx.unit('t', lang)}",
-             t("harvested_of", lang, h=tot["harvested_fields"], n=tot["fields"], a=tx.n(tot["harvested_ha"], 0)), kw),
-        _kpi(r, st, t("avg_yield", lang), f"{tx.n(tot['mean_t_ha'], 2)} {tx.unit('t/ha', lang)}", t("across_harvested", lang), kw),
-        _kpi(r, st, t("input_saved", lang), sv, ss, kw, "good" if saved and sum(x["saved"] for x in saved) > 0 else None),
-        _kpi(r, st, t("vra_earned", lang), f"{tx.n(gain, 0, sign=True)} {cur}" if gain is not None else "—",
-             t("per_ha", lang, v=f"{tx.n(tot['vra_gain_ha'], 0, sign=True)} {cur}") if gain is not None else t("needs_trial", lang), kw,
-             None if gain is None else "good" if gain >= 0 else "watch"),
-    ]
-    story += [_tiles(r, tiles, [kw] * 4), Spacer(1, 4 * mm)]
+    story += _section(r, st, v["h"]["at_a_glance"], first=True)
+    story.append(_row_of_tiles(r, st, v["kpis"], CW))
 
-    # ---- 2. results by field (traffic light + one sentence)
-    story.append(r.P(t("field_results", lang), st["h2"], CW))
-    widths = [8 * mm, 34 * mm, 26 * mm, 18 * mm, 20 * mm, CW - 106 * mm]
-    rows = []
-    for f in d["fields"]:
-        h = f["harvest"]
-        rows.append([_dot(STATUS[f["status"]][0]), f["name"], tx.crop(f["crop"], lang) or "—", tx.n(f["area_ha"], 1),
-                     tx.n(h["mean_t_ha"], 2) if h else "—", tx.message(f, lang)])
-    story.append(_table(r, st, ["", t("col_field", lang), t("col_crop", lang), t("col_area", lang), t("col_yield", lang), t("col_result", lang)],
-                        rows, widths, bold_first=False))
-    story.append(Spacer(1, 2 * mm))
-    legend = "   ".join(t(f"status_{k}", lang) for k in ("good", "watch", "nodata"))
-    lg = Table([r.row([_dot(STATUS["good"][0], 6), r.P(t("status_good", lang), st["small"], 20 * mm), _dot(STATUS["watch"][0], 6),
-                       r.P(t("status_watch", lang), st["small"], 20 * mm), _dot(STATUS["nodata"][0], 6), r.P(t("status_nodata", lang), st["small"], 25 * mm)])],
-               colWidths=r.row([4 * mm, 22 * mm, 4 * mm, 22 * mm, 4 * mm, 27 * mm]), hAlign="RIGHT" if r.rtl else "LEFT")
-    lg.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
-    del legend
-    story += [lg, Spacer(1, 3 * mm)]
+    # ---- 2. results by field (status pill + one sentence)
+    story += _section(r, st, v["h"]["field_results"])
+    widths = [24 * mm, 34 * mm, 26 * mm, 18 * mm, 20 * mm, CW - 122 * mm]
+    rows = [[_pill(r, x["status_label"], x["status"], min_w=15 * mm), x["name"], x["crop"], x["area"], x["yield"], x["message"]] for x in v["results"]]
+    story.append(_table(r, st, v["cols_results"], rows, widths, num={3, 4}, bold=1))
 
     # ---- 3. next season: what to do (the part an owner acts on)
-    acts = [tx.action_text(a, lang) for a in d["actions"]] or [t("act_none", lang)]
-    items = [[r.P(f"{i}.  {a}" if not r.rtl else f"{a}  .{i}", st["act"], CW - 16)] for i, a in enumerate(acts, 1)]
-    box = Table([[r.P(t("next_season", lang), st["h2"], CW - 16)], *items], colWidths=[CW])
-    box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), C["GREEN_BG"]), ("LINEBEFORE" if not r.rtl else "LINEAFTER", (0, 0), (0, -1), 3, C["GREEN"]),
-                             ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 3),
-                             ("BOTTOMPADDING", (0, -1), (-1, -1), 8)]))
-    story += [KeepTogether([box]), Spacer(1, 3 * mm)]
-    work = t("ops_done", lang, n=tot["operations_total"])
-    if tot["machine_hours"]:
-        work += " · " + t("machine_hours", lang, h=tx.n(tot["machine_hours"], 0), a=tx.n(tot["machine_ha"], 0))
-    story += [r.P(t("activity", lang), st["h2"], CW), r.P(work, st["body"], CW)]
+    items = [r.row([_badge(i), r.P(a, st["act"], CW - 44)]) for i, a in enumerate(v["actions"], 1)]
+    box = Table([[r.P(v["h"]["next_season"], st["h2"], CW - 30), ""], *items], colWidths=r.row([26, CW - 26]))
+    bar = ("LINEAFTER", (-1, 0), (-1, -1)) if r.rtl else ("LINEBEFORE", (0, 0), (0, -1))
+    box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), C["GREEN_BG"]), (*bar, 3, C["GREEN"]),
+                             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                             ("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                             ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 0), (-1, 0), 5), ("BOTTOMPADDING", (0, -1), (-1, -1), 10),
+                             ("SPAN", (0, 0), (-1, 0))]))
+    story += [Spacer(1, SECTION), KeepTogether([box])]
 
-    # ---- 4. one page per harvested field
-    for f in d["fields"]:
-        h = f["harvest"]
-        if not h:
-            continue
+    # ---- 4. work done
+    story += _section(r, st, v["h"]["activity"])
+    story.append(_row_of_tiles(r, st, v["work"], CW, size=16))
+    if v["pages"]:
+        story += [Spacer(1, 4 * mm), r.P(v["h"]["contents_fields"], st["small"], CW)]
+
+    # ---- 5. one page per harvested field
+    for p in v["pages"]:
         story.append(PageBreak())
-        col, bg = STATUS[f["status"]]
-        head = Table([r.row([_dot(col, 10), r.P(f["name"], st["h1"], CW - 70 * mm),
-                             r.P(t(f"status_{f['status']}", lang), ParagraphStyle("pill", parent=st["cellb"], textColor=col, alignment=TA_CENTER), 30 * mm)])],
-                     colWidths=r.row([7 * mm, CW - 45 * mm, 38 * mm]))
-        head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-                                  ("BACKGROUND", (2 if not r.rtl else 0, 0), (2 if not r.rtl else 0, 0), bg), ("ROUNDEDCORNERS", [6, 6, 6, 6])]))
-        meta = " · ".join(x for x in [tx.crop(f["crop"], lang), f"{tx.n(f['area_ha'], 1)} {'هكتار' if r.rtl else 'ha'}",
-                                       t("harvested_on", lang, d=h["date"]) if h["date"] else ""] if x)
-        story += [head, r.P(meta, st["small"], CW), Spacer(1, 2 * mm), r.P(tx.message(f, lang), ParagraphStyle("lead", parent=st["body"], fontName="Plex-SB",
-                                                                                                                  fontSize=11, leading=16, textColor=col), CW),
-                  Spacer(1, 3 * mm)]
+        col, _bg = STATUS[p["status"]]
+        pill = _pill(r, p["status_label"], p["status"], size=9, min_w=22 * mm)
+        head = Table([r.row([r.P(p["name"], st["title"], CW - 30 * mm), pill])], colWidths=r.row([CW - 28 * mm, 28 * mm]))
+        head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                  ("ALIGN", (0 if r.rtl else 1, 0), (0 if r.rtl else 1, 0), "LEFT" if r.rtl else "RIGHT")]))
+        rule = Table([[""]], colWidths=[CW], rowHeights=[1])
+        rule.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.6, C["LINE"])]))
+        story += [head, Spacer(1, 1), r.P(p["meta"], st["small"], CW), Spacer(1, 3 * mm),
+                  r.P(p["lead"], ParagraphStyle("lead2", parent=st["lead"], textColor=col if p["status"] != "nodata" else C["INK"]), CW),
+                  Spacer(1, 3 * mm), rule, Spacer(1, 4 * mm)]
         # map + key figures side by side
-        left_w, right_w = 82 * mm, CW - 88 * mm
+        left_w, right_w = 80 * mm, CW - 86 * mm
         left: list = []
-        if f["image"]:
-            im = PILImage.open(io.BytesIO(f["image"])).convert("RGBA")
-            canvas_im = PILImage.new("RGB", im.size, "white")
-            canvas_im.paste(im, mask=im.split()[3])
-            b = io.BytesIO()
-            canvas_im.save(b, "PNG")
-            b.seek(0)
-            ratio = im.size[1] / im.size[0]
-            iw = left_w
-            ih = min(iw * ratio, 78 * mm)
-            iw = ih / ratio
-            left += [r.P(t("yield_map", lang), st["th"], left_w), Image(b, iw, ih)]
-            rng = h.get("range") or [h.get("p10"), h.get("p90")]
-            if rng and rng[0] is not None:
-                lgd = Table([r.row([r.P(f"{tx.n(rng[0], 1)} · {t('low', lang)}", st["small"], 24 * mm), _ramp(30 * mm),
-                                    r.P(f"{t('high', lang)} · {tx.n(rng[1], 1)} {tx.unit('t/ha', lang)}", st["small"], 30 * mm)])],
-                            colWidths=r.row([25 * mm, 32 * mm, 30 * mm]), hAlign="RIGHT" if r.rtl else "LEFT")
+        if p["image"]:
+            b, (iw0, ih0) = _flat_png(p["image"])
+            ratio = ih0 / iw0
+            ih = min(left_w * ratio, 76 * mm)
+            left += [r.P(v["h"]["yield_map"], st["th"], left_w), Spacer(1, 2), Image(b, ih / ratio, ih)]
+            lg = p["legend"]
+            if lg:
+                lgd = Table([r.row([r.P(f"{lg['low']} · {lg['low_l']}", st["small"], 22 * mm), _ramp(34 * mm, reverse=r.rtl),
+                                    r.P(f"{lg['high_l']} · {lg['high']} {lg['unit']}", st["small"], 30 * mm)])],
+                            colWidths=r.row([22 * mm, 36 * mm, 30 * mm]), hAlign=r.start)
                 lgd.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
-                left.append(lgd)
-        kw2 = (right_w - 6) / 2
-        e = f["economics"]
-        vs = h.get("vs_expected_pct")
-        figs = [
-            _kpi(r, st, t("avg_yield", lang), f"{tx.n(h['mean_t_ha'], 2)} {tx.unit('t/ha', lang)}",
-                 f"{tx.n(vs, 0, sign=True)}% · {t('col_expected', lang)}" if vs is not None else " ", kw2, None if vs is None else "good" if vs >= -5 else "watch"),
-            _kpi(r, st, t("production", lang), f"{tx.n(h['total_t'], 0)} {tx.unit('t', lang)}", f"{tx.n(f['area_ha'], 1)} {'هكتار' if r.rtl else 'ha'}", kw2),
-        ]
-        g = e["totals"]["vra_gain_ha"] if e else None
-        figs2 = [_kpi(r, st, t("vra_earned", lang), f"{tx.n(g, 0, sign=True)} {e['currency']}" if g is not None else "—",
-                      t("per_ha", lang, v="") .strip() if g is not None else t("needs_trial", lang), kw2, None if g is None else "good" if g >= 0 else "watch")]
-        tr = f["trial"]
-        figs2.append(_kpi(r, st, t("col_trial", lang), f"{tx.n(tr['diff_t_ha'], 2, sign=True)} {tx.unit('t/ha', lang)}" if tr else "—",
-                          (t("indicative", lang) if tr and not tr["reliable"] else t("vs_uniform", lang)) if tr else t("needs_trial", lang), kw2))
-        right: list = [_tiles(r, figs, [kw2, kw2]), Spacer(1, 6), _tiles(r, figs2, [kw2, kw2]), Spacer(1, 6)]
-        if f["rx"]:
-            right.append(r.P(f"{t('prescription', lang)}: {f['rx']['name']} {'' if f['rx']['linked'] else t('guessed', lang)}", st["cellb"], right_w))
-            for p in f["rx"]["products"]:
-                if p.get("total") is not None:
-                    right.append(r.P(t("used_vs_flat", lang, p=p["name"], u=tx.n(p["total"], 0), q=tx.unit(p.get("quantity_unit") or "", lang),
-                                       d=tx.n(-(p.get("difference_pct") or 0), 1, sign=True)), st["cell"], right_w))
-        else:
-            right.append(r.P(t("uniform", lang), st["cell"], right_w))
-        if tr:
-            right.append(r.P(t("trial_result", lang, s=tx.n(tr["diff_t_ha"], 2, sign=True)) + (f" {t('indicative', lang)}" if not tr["reliable"] else ""),
-                             st["cell"], right_w))
+                left += [Spacer(1, 2), lgd]
+        right: list = [_row_of_tiles(r, st, p["figures"][:2], right_w), Spacer(1, GAP), _row_of_tiles(r, st, p["figures"][2:], right_w), Spacer(1, 4 * mm),
+                       r.P(p["rx_title"], st["bodyb"], right_w)]
+        if p["rx_lines"]:
+            right.append(_bullets(r, st, p["rx_lines"], "cell", right_w))
         two = Table([r.row([left, right])], colWidths=r.row([left_w + 6 * mm, right_w]))
-        two.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
-        story += [two, Spacer(1, 5 * mm)]
+        two.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                 ("TOPPADDING", (0, 0), (-1, -1), 0)]))
+        story.append(two)
         # zones
-        if f["zones"]:
-            story.append(r.P(t("zones_title", lang), st["h2"], CW))
-            ez = {z["zone_class"]: z for z in (e["zones"] if e else [])}
-            u = e["product"]["unit"] if e else ""
-            zrows = []
-            for z in f["zones"]:
-                x = ez.get(z["zone_class"])
-                zname = z.get("name") or ""
-                zrows.append([f"{t('col_zone', lang)} {z['zone_class']}" if not zname or re.fullmatch(r"Zone \d+", zname) else zname, tx.n(z["area_ha"], 1), tx.n(z["mean_t_ha"], 2),
-                              f"{tx.n(z.get('vs_field_pct'), 0, sign=True)}%" if z.get("vs_field_pct") is not None else "—",
-                              f"{tx.n(x['rate'], 0)} {tx.unit(u, lang)}" if x else "—",
-                              f"{tx.n(x['margin_ha'], 0)} {e['currency']}" if x and x["margin_ha"] is not None else "—",
-                              tx.advice_text(x["advice"], u, lang) if x else "—"])
-            zw = [30 * mm, 18 * mm, 22 * mm, 18 * mm, 28 * mm, 26 * mm, CW - 142 * mm]
-            story.append(_table(r, st, [t("col_zone", lang), t("col_area", lang), t("col_yield", lang), t("col_vs_field", lang), t("col_rate", lang),
-                                        t("col_margin", lang), t("col_next", lang)], zrows, zw))
-            story.append(Spacer(1, 2 * mm))
-            for x in ez.values():
-                if x["advice"]["action"] in ("increase", "decrease", "keep"):
-                    w_ = f"{t('col_zone', lang)} {x['zone_class']}: {tx.reason(x['advice']['reason'], lang)}"
-                    story.append(r.P(f"• {w_}" if not r.rtl else f"{w_} •", st["small"], CW))
+        if p["zones"]:
+            story += _section(r, st, v["h"]["zones_title"])
+            zw = [28 * mm, 18 * mm, 22 * mm, 18 * mm, 26 * mm, 28 * mm, CW - 140 * mm]
+            adv = ParagraphStyle("adv", parent=st["cellb"], textColor=C["GREEN"])  # a change of rate stands out in green
+            zrows = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"],
+                      r.P(z["next"], adv, zw[6] - 10) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
+            story.append(_table(r, st, v["cols_zones"], zrows, zw, num={1, 2, 3, 4, 5}))
+            if p["reasons"]:
+                story += [Spacer(1, 3 * mm), r.P(v["h"]["advice_title"], st["th"], CW), Spacer(1, 1), _bullets(r, st, p["reasons"])]
 
-    # ---- 5. how to read
-    story += [Spacer(1, 6 * mm), r.P(t("how_to_read", lang), st["h2"], CW)]
-    for k in ("note_1", "note_2", "note_3"):
-        story.append(r.P(f"• {t(k, lang)}" if not r.rtl else f"{t(k, lang)} •", st["small"], CW))
-    pr = ", ".join(f"{tx.crop(k.title(), lang)} {tx.n(v, 0)}" for k, v in (d.get("prices") or {}).items())
-    story.append(r.P(t("prices_used", lang, p=pr) if pr else t("no_prices", lang), st["small"], CW))
+    # ---- 6. how to read (a quiet grey box at the end)
+    note = Table([[r.P(v["h"]["how_to_read"], st["bodyb"], CW - 24)], [_bullets(r, st, v["notes"], width=CW - 20)]], colWidths=[CW])
+    note.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), TILE_BG), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                              ("TOPPADDING", (0, 0), (-1, 0), 8), ("BOTTOMPADDING", (0, -1), (-1, -1), 8)]))
+    story += [Spacer(1, SECTION + 2 * mm), KeepTogether([note])]
 
-    doc.build(story)
+    doc.build(story, canvasmaker=_canvas_class(r, lang))
     return buf.getvalue()

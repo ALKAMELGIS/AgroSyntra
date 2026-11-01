@@ -83,8 +83,9 @@ def collect(ctx, season_id: uuid.UUID | None, prices: dict[str, float]) -> dict:
                                                                          "difference_pct", "saving", "currency", "avg_rate")})
                     if pr.get("difference") is not None:
                         s = tot["inputs_saved"].setdefault((pr.get("name"), pr.get("quantity_unit")), {"name": pr.get("name"), "quantity_unit":
-                                                            pr.get("quantity_unit"), "saved": 0.0, "money": 0.0, "currency": pr.get("currency") or ""})
+                                                            pr.get("quantity_unit"), "saved": 0.0, "money": 0.0, "flat": 0.0, "currency": pr.get("currency") or ""})
                         s["saved"] += pr["difference"]
+                        s["flat"] += pr.get("flat_rate_total") or 0.0
                         s["money"] += pr.get("saving") or 0.0
                 price = prices.get((row["crop"] or "").lower()) or prices.get((y.crop or "").lower())
                 if rep and price and rx.products:
@@ -131,7 +132,7 @@ def collect(ctx, season_id: uuid.UUID | None, prices: dict[str, float]) -> dict:
     work_min, work_ha = db.execute(wq).one()
 
     money_actions = sorted([a for a in actions if a["action"] in ("increase", "decrease")], key=lambda a: -a["value"])
-    other = [a for a in actions if a["action"] == "trial"][:3] + [a for a in actions if a["action"] == "upload"][:3]
+    other = [a for a in actions if a["action"] == "trial"] + [a for a in actions if a["action"] == "upload"]
     harvested = [r for r in out_fields if r["harvest"]]
     return {
         "org": org.name if org else "", "season": {"name": season.name, "start": season.start_date.isoformat(), "end": season.end_date.isoformat()} if season else None,
@@ -141,10 +142,11 @@ def collect(ctx, season_id: uuid.UUID | None, prices: dict[str, float]) -> dict:
                    "mean_t_ha": round(tot["production_t"] / tot["harvested_ha"], 2) if tot["harvested_ha"] else None,
                    "vra_gain": round(tot["vra_gain"], 0) if tot["vra_gain_area"] else None,
                    "vra_gain_ha": round(tot["vra_gain"] / tot["vra_gain_area"], 1) if tot["vra_gain_area"] else None, "currency": tot["currency"],
-                   "inputs_saved": [{**v, "saved": round(v["saved"], 1), "money": round(v["money"], 0)} for v in tot["inputs_saved"].values()],
+                   "inputs_saved": [{**v, "saved": round(v["saved"], 1), "money": round(v["money"], 0), "flat": round(v["flat"], 1),
+                                     "pct": round(v["saved"] / v["flat"] * 100, 1) if v["flat"] else None} for v in tot["inputs_saved"].values()],
                    "with_rx": tot["with_rx"], "with_trial": tot["with_trial"], "operations": {k: int(v) for k, v in ops.items()},
                    "operations_total": int(sum(ops.values())), "machine_hours": round(float(work_min) / 60, 1), "machine_ha": round(float(work_ha), 1)},
-        "fields": out_fields, "actions": (money_actions[:5] + other)[:7],
+        "fields": out_fields, "actions": money_actions[:5] + other,
     }
 
 
