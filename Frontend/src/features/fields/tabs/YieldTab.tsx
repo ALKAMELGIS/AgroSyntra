@@ -10,7 +10,7 @@ import { YieldMaps } from "./YieldMaps";
 
 /** Measured yields per season (what was actually harvested) + index trends + date comparison. Vegetation indices are
  * shown as indicators only — they are never presented as yield. */
-export function YieldTab({ field, seasons, onEditCrop }: { field: FieldT; seasons: Season[]; onEditCrop: () => void }) {
+export function YieldTab({ field, seasons, onEditCrop, onOpenRx }: { field: FieldT; seasons: Season[]; onEditCrop: () => void; onOpenRx?: (id: string) => void }) {
   const { can } = useAuth();
   const [view, setView] = useState<"maps" | "yield" | "trends" | "compare">("maps");
   const rows = [...field.crops].sort((a, b) => (b.sowing_date ?? "").localeCompare(a.sowing_date ?? ""));
@@ -18,7 +18,7 @@ export function YieldTab({ field, seasons, onEditCrop }: { field: FieldT; season
   return (
     <div className="col gap-4">
       <Segmented options={[{ id: "maps", label: "Yield maps" }, { id: "yield", label: "Seasons" }, { id: "trends", label: "Index trends" }, { id: "compare", label: "Compare dates" }]} value={view} onChange={setView} />
-      {view === "maps" && <YieldMaps field={field} seasons={seasons} />}
+      {view === "maps" && <YieldMaps field={field} seasons={seasons} onOpenRx={onOpenRx} />}
       {view === "yield" && (
         <>
           <div className="row between">

@@ -1,6 +1,8 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Coins, FlaskConical } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Coins, FlaskConical, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Spinner } from "@/design-system/components";
+import { Button, Spinner, useToast } from "@/design-system/components";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
 import { errorMessage, useApi, useDebounced } from "@/lib/hooks";
 
@@ -21,7 +23,11 @@ const key = (crop: string) => `ags.cropPrice.${crop.toLowerCase() || "any"}`;
 const read = (crop: string) => { try { return Number(localStorage.getItem(key(crop))) || 0; } catch { return 0; } };
 
 /** Revenue, input cost and margin per zone for the applied prescription, the rate response measured by the trial, next season's rates. */
-export function Profitability({ yieldId, rxId, crop }: { yieldId: string; rxId: string; crop: string }) {
+export function Profitability({ yieldId, rxId, crop, onOpenRx }: { yieldId: string; rxId: string; crop: string; onOpenRx?: (id: string) => void }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [trial, setTrial] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState<number>(() => read(crop));
   const [prod, setProd] = useState(0);
   const p = useDebounced(price, 400);
@@ -29,6 +35,14 @@ export function Profitability({ yieldId, rxId, crop }: { yieldId: string; rxId: 
   const eco = useApi<Eco>(p > 0 ? `/yield-maps/${yieldId}/economics?prescription_id=${rxId}&crop_price=${p}&product=${prod}` : null, [yieldId, rxId, p, prod]);
   const e = eco.data;
   const cur = e?.currency ? ` ${e.currency}` : "";
+  const createNext = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ id: string; name: string }>(`/yield-maps/${yieldId}/next-prescription`, { body: { prescription_id: rxId, crop_price: p, product: prod, trial } });
+      toast(`Created “${r.name}”`);
+      onOpenRx?.(r.id);
+    } catch (err) { toast(errorMessage(err), true); } finally { setBusy(false); }
+  };
   const money = (v: number | null | undefined, d = 0) => (v == null ? "—" : `${num(v, d)}${cur}`);
 
   return (
@@ -81,6 +95,16 @@ export function Profitability({ yieldId, rxId, crop }: { yieldId: string; rxId: 
             {e.zones.filter((z) => z.advice.action !== "test").map((z) => <li key={z.zone_class}><b>{`Zone ${z.zone_class}`}</b>: {z.advice.reason}</li>)}
             {e.notes.map((n) => <li key={n} className="subtle">{n}</li>)}
           </ul>
+          {can("prescriptions:write") && (
+            <div className="pf-next">
+              <div className="col" style={{ gap: 2, minWidth: 0 }}>
+                <b>Next season's prescription</b>
+                <small className="subtle">Same zones and products, the advised rates, and the reason written on each zone.</small>
+              </div>
+              <label className="pf-trial"><input type="checkbox" checked={trial} onChange={(ev) => setTrial(ev.target.checked)} /> With trial strips</label>
+              <Button variant="primary" icon={<Sparkles size={15} />} loading={busy} onClick={createNext}>Create prescription</Button>
+            </div>
+          )}
         </>
       )}
     </div>

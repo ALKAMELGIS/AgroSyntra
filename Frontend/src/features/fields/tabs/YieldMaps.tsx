@@ -44,7 +44,7 @@ function zoneColor(c: number, n: number) {
   return ZONE_COLORS[Math.round(((c - 1) / (n - 1)) * (ZONE_COLORS.length - 1))];
 }
 
-export function YieldMaps({ field, seasons }: { field: FieldT; seasons: Season[] }) {
+export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons: Season[]; onOpenRx?: (id: string) => void }) {
   const { can } = useAuth();
   const toast = useToast();
   const { setLayers } = useWorkspace();
@@ -176,7 +176,7 @@ export function YieldMaps({ field, seasons }: { field: FieldT; seasons: Season[]
               <div className="yl-title">
                 <div><b>Profitability</b><small>Margin per zone, what the variable rate earned, and next season's rates</small></div>
               </div>
-              <Profitability yieldId={cur.id} rxId={rxId} crop={cur.crop} />
+              <Profitability yieldId={cur.id} rxId={rxId} crop={cur.crop} onOpenRx={onOpenRx} />
             </div>
           )}
         </>

@@ -509,6 +509,15 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
     assert eco["products"] == ["Seed"] and {z["advice"]["action"] for z in eco["zones"]} <= {"increase", "decrease", "keep", "test"}
     assert "price" in eco["notes"][0]  # no seed price in this prescription
     assert client.get(f"{BASE}/yield-maps/{y['id']}/economics", headers=pro.h, params={"prescription_id": rx["id"], "crop_price": 0}).status_code == 422
+    # next season's prescription from the advice, with a strip trial to keep measuring
+    nx = client.post(f"{BASE}/yield-maps/{y['id']}/next-prescription", headers=pro.h, json={"prescription_id": rx["id"], "crop_price": 900})
+    assert nx.status_code == 201, nx.text
+    nx = nx.json()
+    assert nx["name"] == "Seeding · next season" and nx["kind"] == "planting" and nx["id"] != rx["id"]
+    full = client.get(f"{BASE}/prescriptions/{nx['id']}", headers=pro.h).json()
+    assert full["products"][0]["rates"] == {str(z["zone_class"]): z["advice"]["suggested_rate"] for z in eco["zones"]}
+    assert full["trial_geojson"] and full["trial_geojson"]["features"] and set(full["zone_notes"]) == {"1", "2", "3"}
+    assert "900" in full["notes"] and len(client.get(f"{BASE}/fields/{fid}/prescriptions", headers=pro.h).json()) == 2
     # wrong column / unit gives a clear error, delete cleans up
     bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})
     assert bad.status_code == 400

@@ -227,7 +227,8 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {!tool && page === "machinery" && <MachineryPage field={field} onShowMap={(sel) => openTool({ kind: "machinery", sel })} />}
           {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} />}
-          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")} />}
+          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")}
+            onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}
         </div>
       </div>
 

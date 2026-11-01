@@ -4,6 +4,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlalchemy import select
 
 from app.api.deps import OrgContext, get_owned, require
@@ -138,6 +140,47 @@ def yield_economics(ym_id: uuid.UUID, prescription_id: uuid.UUID, crop_price: fl
     out["products"] = [p.get("name", "") for p in prods]
     out["prescription"] = rep.get("prescription")
     return out
+
+
+class NextRxIn(BaseModel):
+    prescription_id: uuid.UUID
+    crop_price: float = PField(gt=0, le=1_000_000)
+    product: int = PField(default=0, ge=0, le=7)
+    name: str | None = PField(default=None, max_length=200)
+    trial: bool = True
+
+
+@router.post("/yield-maps/{ym_id}/next-prescription", status_code=201)
+def next_prescription(ym_id: uuid.UUID, body: NextRxIn, ctx: OrgContext = Depends(require(Perm.prescriptions_write))):
+    """New prescription for next season: same zones and products, the analysed product at the advised rates, a strip trial to keep measuring."""
+    from app.api.v1.precision import create_prescription
+    from app.schemas.common import PrescriptionIn
+
+    eco = yield_economics(ym_id, body.prescription_id, body.crop_price, body.product, ctx)
+    old = ctx.db.get(Prescription, body.prescription_id)
+    y = ctx.db.get(YieldMap, ym_id)
+    prods = [dict(p) for p in old.products]
+    target = prods[body.product]
+    target["rates"] = {str(z["zone_class"]): z["advice"]["suggested_rate"] for z in eco["zones"]} | {
+        k: v for k, v in (target.get("rates") or {}).items() if k not in {str(z["zone_class"]) for z in eco["zones"]}}
+    unit = target.get("unit", "")
+    notes = {}
+    for z in eco["zones"]:
+        a = z["advice"]
+        delta = a["suggested_rate"] - z["rate"]
+        change = f"{'+' if delta > 0 else ''}{delta:g} {unit}" if abs(delta) > 1e-9 else "unchanged"
+        notes[str(z["zone_class"])] = f"{change} ({z['rate']:g} → {a['suggested_rate']:g}). {a['reason']}"[:500]
+    trial = None
+    if body.trial:
+        tc = old.trial_config or {}
+        trial = {"enabled": True, "direction_deg": tc.get("direction_deg", 0), "orientation": tc.get("orientation", "parallel"),
+                 "n_strips": tc.get("n_strips", 4), "control_width_m": tc.get("control_width_m", 30)}
+    when = y.harvested_on.isoformat() if y and y.harvested_on else "the last harvest"
+    payload = PrescriptionIn(
+        zone_map_id=old.zone_map_id, name=(body.name or f"{old.name} · next season")[:200], kind=old.kind, products=prods, trial=trial,
+        zone_notes=notes, notes=(f"Built from the yield of {when} and the trial of “{old.name}” at a crop price of {body.crop_price:g} "
+                                 f"{eco['currency']}/t. Control strips keep the standard rate so the response can be measured again.")[:2000])
+    return create_prescription(old.field_id, payload, ctx)
 
 
 @router.delete("/yield-maps/{ym_id}", status_code=204)
