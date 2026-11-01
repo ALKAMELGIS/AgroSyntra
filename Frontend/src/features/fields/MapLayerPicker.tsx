@@ -43,7 +43,7 @@ const LABEL_OPTIONS: { id: FieldMapLabel; label: string }[] = [
   { id: "none", label: "Off" },
 ];
 
-type SubMenu = "vegetation" | "water" | "soil" | "labels" | null;
+type SubMenu = "vegetation" | "chlorophyll" | "water" | "soil" | "labels" | null;
 
 export function MapLayerPicker({ field }: { field: FieldT }) {
   const {
@@ -151,8 +151,8 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
                   {g.indices.map((ix) => {
                     const on = isSelected(mapLayerForIndex(ix));
                     return (
-                      <button key={ix} type="button" role="option" aria-selected={on} className={on ? "selected" : undefined} onClick={() => pickLayer(mapLayerForIndex(ix))} title={INDEX_INFO[ix].desc}>
-                        <span className="map-layer-ix"><span className="map-layer-ix-ramp" style={{ background: indexRampCss(ix) }} /><span>{INDEX_INFO[ix].label}<small>{INDEX_INFO[ix].desc}</small></span></span>
+                      <button key={ix} type="button" role="option" aria-selected={on} className={on ? "selected" : undefined} onClick={() => pickLayer(mapLayerForIndex(ix))} title={`${INDEX_INFO[ix].desc} · ${INDEX_INFO[ix].formula}`}>
+                        <span className="map-layer-ix"><span className="map-layer-ix-ramp" style={{ background: indexRampCss(ix) }} /><span>{INDEX_INFO[ix].label}</span></span>
                         {on && <Check size={16} aria-hidden />}
                       </button>
                     );

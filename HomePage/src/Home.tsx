@@ -13,7 +13,6 @@ const TX_EN = {
     h1a: "Every field.", h1b: "Seen from space.",
     lead: "Satellite monitoring, variable-rate maps and clear reports — for farms that run on data.",
     facts: [["10 m", "resolution"], ["5 days", "revisit"], ["Web · iOS · Android", ""]],
-    chips: ["NDVI 0.82", "Pivot 3 · irrigate today"],
     stripT: "Works with",
     platT: "One platform for the whole season",
     feats: [
@@ -39,7 +38,6 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
     h1a: "كل حقل.", h1b: "من الفضاء.",
     lead: "مراقبة بالأقمار الصناعية، وخرائط معدل متغير، وتقارير واضحة — لمزارع تُدار بالبيانات.",
     facts: [["10 م", "دقة الصورة"], ["5 أيام", "تكرار المرور"], ["ويب · iOS · Android", ""]],
-    chips: ["NDVI 0.82", "المحور 3 · اسقِ اليوم"],
     stripT: "يعمل مع",
     platT: "منصة واحدة للموسم كله",
     feats: [
@@ -85,10 +83,8 @@ function Scene() {
   useEffect(() => {
     let off: (() => void) | undefined;
     let alive = true;
-    import("./scene/farmScene").then(({ mountFarmScene }) => {
-      if (alive && ref.current) {
-        try { off = mountFarmScene(ref.current, { theme: "light" }); } catch { ref.current.classList.add("no-webgl"); }
-      }
+    import("./scene/treeScene").then(({ mountTree }) => {
+      if (alive && ref.current) off = mountTree(ref.current, { theme: "light" });
     });
     return () => { alive = false; off?.(); };
   }, []);
@@ -176,8 +172,6 @@ export function Home() {
         </div>
         <div className="hero-visual">
           <Scene />
-          <div className="chip c1"><i className="dot" />{t.chips[0]}</div>
-          <div className="chip c2">{t.chips[1]}</div>
         </div>
       </section>
 

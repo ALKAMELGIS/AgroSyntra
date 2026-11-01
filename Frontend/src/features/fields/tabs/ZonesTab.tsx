@@ -25,11 +25,9 @@ const METHODS = [
   { value: "custom", label: "Custom thresholds" },
 ];
 const INDICES = [
-  { value: "ndvi", label: "NDVI — biomass (default)" },
-  { value: "ndre", label: "NDRE — chlorophyll, dense canopies" },
-  { value: "evi", label: "EVI — high biomass, less saturation" },
-  { value: "msavi", label: "MSAVI — sparse cover, bright soils" },
-  { value: "gndvi", label: "GNDVI — chlorophyll" },
+  { value: "ndvi", label: "NDVI" }, { value: "ndre", label: "NDRE" }, { value: "evi", label: "EVI" }, { value: "msavi", label: "MSAVI" },
+  { value: "savi", label: "SAVI" }, { value: "gndvi", label: "GNDVI" }, { value: "reci", label: "RECI" }, { value: "cigreen", label: "CIgreen" },
+  { value: "cire", label: "CIRE" },
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SKIP_REASON: Record<string, string> = {

@@ -194,10 +194,12 @@ def test_scale_offset_respects_earth_search_harmonization():
 def test_all_index_formulas_on_known_reflectances():
     # healthy canopy: low red/blue, high NIR, moderate SWIR
     b = {k: np.full((2, 2), v, np.float32) for k, v in
-         {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+         {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
     expect = {
         "ndvi": (0.40 - 0.04) / 0.44, "ndmi": (0.40 - 0.20) / 0.60, "ndwi": (0.06 - 0.40) / 0.46,
-        "savi": 1.5 * 0.36 / (0.44 + 0.5), "gndvi": 0.34 / 0.46, "ndre": 0.32 / 0.52, "reci": 0.40 / 0.10 - 1,
+        "savi": 1.5 * 0.36 / (0.44 + 0.5), "gndvi": 0.34 / 0.46, "ndre": 0.30 / 0.50, "reci": 0.40 / 0.10 - 1,
+        "cigreen": 0.40 / 0.06 - 1, "cire": 0.40 / 0.25 - 1, "psri": (0.04 - 0.03) / 0.25, "vari": (0.06 - 0.04) / (0.06 + 0.04 - 0.03),
+        "mndwi": (0.06 - 0.20) / 0.26, "lswi": (0.40 - 0.20) / 0.60,
         "ndii": 0.22 / 0.62, "nbr": 0.30 / 0.50, "evi": 2.5 * 0.36 / (0.40 + 0.24 - 0.225 + 1),
         "msavi": (1.8 - np.sqrt(1.8 ** 2 - 8 * 0.36)) / 2,
         "msi": 0.20 / 0.40, "bsi": ((0.20 + 0.04) - (0.40 + 0.03)) / ((0.20 + 0.04) + (0.40 + 0.03)), "ndti": 0.10 / 0.30,
@@ -392,7 +394,7 @@ def test_read_bands_real_geotiffs_parallel_mixed_resolution(tmp_path):
 
     x0, y0 = 360000.0, 2690000.0  # UTM 40N near Al Ain
     crs = "EPSG:32640"
-    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500),
+    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500), "rededge2": (20, 2500),
             "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
     assets = {}
     for name, (res, val) in spec.items():
@@ -437,7 +439,7 @@ def test_live_tile_from_real_geotiffs(tmp_path):
     from app.services.geo import project
 
     x0, y0, crs = 360000.0, 2690000.0, "EPSG:32640"
-    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500),
+    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500), "rededge2": (20, 2500),
             "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
     assets = {}
     for name, (res, val) in spec.items():

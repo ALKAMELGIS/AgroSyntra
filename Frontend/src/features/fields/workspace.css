@@ -410,7 +410,10 @@
 .ix-chip-ramp { width: 18px; height: 18px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(14, 18, 16,.15); }
 .ix-chip-n { font-size: 10.5px; font-weight: 700; color: var(--text-3); }
 .ix-desc { font-size: 12px; color: var(--text-3); }
-.wx-ix-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.wx-ix-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wx-ix-select { position: relative; display: inline-flex; align-items: center; }
+.wx-ix-select .wx-dot { position: absolute; inset-inline-start: 12px; pointer-events: none; }
+.wx-ix-select .select { height: 34px; width: auto; min-width: 190px; padding-inline-start: 28px; font-weight: 600; }
 .wx-ix-group { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .wx-ix-group-label { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin-right: 2px; }
 .wx-ix, .wx-series-btn {

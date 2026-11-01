@@ -32,7 +32,8 @@ def _msavi(b: dict) -> np.ndarray:
     return (2 * n + 1 - np.sqrt(np.maximum((2 * n + 1) ** 2 - 8 * (n - r), 0))) / 2
 
 
-# Earth Search asset names: blue=B02 green=B03 red=B04 rededge1=B05 nir=B08 nir08=B8A swir16=B11 swir22=B12
+# Earth Search asset names: blue=B02 green=B03 red=B04 rededge1=B05 rededge2=B06 nir=B08 nir08=B8A swir16=B11 swir22=B12
+# Formulas follow the usual Sentinel-2 definitions (B8 = nir, B5/B6 = red edge 1/2, B11/B12 = SWIR 1/2).
 INDEX_DEFS: dict[str, dict[str, Any]] = {
     "ndvi":  {"bands": ("nir", "red"), "f": lambda b: _nd(b["nir"], b["red"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ndvi", "feature": "ndvi"},
     "ndmi":  {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "ndmi"},
@@ -42,8 +43,16 @@ INDEX_DEFS: dict[str, dict[str, Any]] = {
     "evi":   {"bands": ("nir", "red", "blue"), "f": lambda b: 2.5 * (b["nir"] - b["red"]) / (b["nir"] + 6 * b["red"] - 7.5 * b["blue"] + 1),
               "range": (0.0, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
     "gndvi": {"bands": ("nir", "green"), "f": lambda b: _nd(b["nir"], b["green"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
-    "ndre":  {"bands": ("nir08", "rededge1"), "f": lambda b: _nd(b["nir08"], b["rededge1"]), "range": (0.0, 0.6), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
+    "ndre":  {"bands": ("nir", "rededge1"), "f": lambda b: _nd(b["nir"], b["rededge1"]), "range": (0.0, 0.6), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
     "reci":  {"bands": ("nir", "rededge1"), "f": lambda b: b["nir"] / b["rededge1"] - 1, "range": (0.0, 6.0), "clip": (-1, 20), "ramp": "ndvi", "feature": "advanced_indices"},
+    "cigreen": {"bands": ("nir", "green"), "f": lambda b: b["nir"] / b["green"] - 1, "range": (0.0, 8.0), "clip": (-1, 30), "ramp": "ndvi", "feature": "advanced_indices"},
+    "cire":  {"bands": ("nir", "rededge2"), "f": lambda b: b["nir"] / b["rededge2"] - 1, "range": (0.0, 3.0), "clip": (-1, 20), "ramp": "ndvi", "feature": "advanced_indices"},
+    "psri":  {"bands": ("red", "blue", "rededge2"), "f": lambda b: (b["red"] - b["blue"]) / b["rededge2"], "range": (-0.1, 0.3), "clip": (-1, 1), "ramp": "stress",
+              "feature": "advanced_indices"},
+    "vari":  {"bands": ("green", "red", "blue"), "f": lambda b: (b["green"] - b["red"]) / (b["green"] + b["red"] - b["blue"]), "range": (-0.2, 0.5), "clip": (-1, 1),
+              "ramp": "ndvi", "feature": "advanced_indices"},
+    "mndwi": {"bands": ("green", "swir16"), "f": lambda b: _nd(b["green"], b["swir16"]), "range": (-0.6, 0.4), "clip": (-1, 1), "ramp": "ndwi", "feature": "advanced_indices"},
+    "lswi":  {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "advanced_indices"},
     "ndii":  {"bands": ("nir08", "swir16"), "f": lambda b: _nd(b["nir08"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ndmi", "feature": "advanced_indices"},
     "nbr":   {"bands": ("nir", "swir22"), "f": lambda b: _nd(b["nir"], b["swir22"]), "range": (-0.2, 0.8), "clip": (-1, 1), "ramp": "ndvi", "feature": "advanced_indices"},
     # --- water stress & soil (bare-soil / residue / salinity mapping between seasons)
@@ -185,7 +194,7 @@ def _stack_bytes(st: BandStack) -> int:
     return sum(a.nbytes for a in st.bands.values()) + st.inside.nbytes + st.valid.nbytes
 
 
-OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "nir", "nir08", "swir16", "swir22")
+OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "rededge2", "nir", "nir08", "swir16", "swir22")
 SUPERSET_MAX_HA = 2_000  # above this, read only what the index needs (memory)
 
 

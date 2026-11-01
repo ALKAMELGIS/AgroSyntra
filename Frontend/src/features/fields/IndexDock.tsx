@@ -205,7 +205,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
               {g.indices.map((k) => (
                 <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => pick(k)}>
                   <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
-                  <span className="ixd-menu-text"><b>{INDEX_INFO[k].label}</b><small>{INDEX_INFO[k].desc}</small></span>
+                  <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
                   {k === ix && <Check size={15} />}
                 </button>
               ))}

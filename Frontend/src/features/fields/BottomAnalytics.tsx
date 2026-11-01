@@ -12,7 +12,8 @@ import { mapLayerForIndex, useWorkspace } from "./workspace";
 
 /** Line colour per index (distinct hues; vegetation greens/purples, water blues, soil browns). */
 const LINE: Record<FieldIndex, string> = {
-  ndvi: "#167046", evi: "#0E9384", savi: "#66C61C", msavi: "#A6EF67", gndvi: "#3B7C0F", ndre: "#7A5AF8", reci: "#BA24D5",
+  ndvi: "#167046", evi: "#0E9384", savi: "#66C61C", msavi: "#A6EF67", vari: "#4E8A2E", gndvi: "#3B7C0F", ndre: "#7A5AF8", reci: "#BA24D5",
+  cigreen: "#6941C6", cire: "#9E77ED", psri: "#DC6803", lswi: "#1570EF", mndwi: "#0086C9",
   ndmi: "#2E90FA", ndwi: "#0BA5EC", ndii: "#155EEF", msi: "#F79009",
   bsi: "#B54708", ndti: "#93370D", si: "#E04F16", cmr: "#7E5700", nbr: "#475467",
 };
@@ -95,17 +96,17 @@ export function BottomAnalytics({ field, open, setOpen }: { field: FieldT; open:
       {open && (
         <div className="wx-bottom-body">
           <div className="wx-ix-row">
-            {INDEX_GROUPS.map((g) => (
-              <span key={g.id} className="wx-ix-group">
-                <span className="wx-ix-group-label">{g.label}</span>
-                {g.indices.map((k) => (
-                  <button key={k} type="button" className="wx-ix" aria-pressed={k === ix} onClick={() => selectIndex(k)} title={INDEX_INFO[k].desc}>
-                    <span className="wx-dot" style={{ background: LINE[k] }} />{INDEX_INFO[k].label}
-                    {counts[k] ? <span className="wx-ix-n num">{counts[k]}</span> : null}
-                  </button>
+            <label className="wx-ix-select">
+              <span className="wx-dot" style={{ background: LINE[ix] }} />
+              <select className="select" value={ix} onChange={(e) => selectIndex(e.target.value as FieldIndex)} aria-label="Index" title={INDEX_INFO[ix].formula}>
+                {INDEX_GROUPS.map((g) => (
+                  <optgroup key={g.id} label={g.label}>
+                    {g.indices.map((k) => <option key={k} value={k}>{INDEX_INFO[k].label}{counts[k] ? ` · ${counts[k]}` : ""}</option>)}
+                  </optgroup>
                 ))}
-              </span>
-            ))}
+              </select>
+            </label>
+            <span className="subtle num" data-no-i18n>{INDEX_INFO[ix].formula}</span>
           </div>
           <div className="wx-bottom-grid">
             <div className="wx-bottom-chart">

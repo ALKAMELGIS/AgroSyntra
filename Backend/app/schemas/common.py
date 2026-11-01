@@ -322,14 +322,14 @@ class NoteOut(BaseModel):
 # ---------- analysis
 class AnalysisIn(BaseModel):
     scene_id: str
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|gndvi|ndre|reci|ndii|nbr|msi|bsi|ndti|si|cmr|truecolor|falsecolor)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|vari|gndvi|ndre|reci|cigreen|cire|psri|lswi|mndwi|ndii|nbr|msi|bsi|ndti|si|cmr|truecolor|falsecolor)$")
     stretch: str = Field(default="absolute", pattern="^(absolute|relative)$")
 
 
 class TimeseriesIn(BaseModel):
     start: date
     end: date
-    indices: list[str] = Field(default=["ndvi"], min_length=1, max_length=20)
+    indices: list[str] = Field(default=["ndvi"], min_length=1, max_length=40)
     max_cloud: float = Field(default=50, ge=0, le=100)
     max_scenes: int = Field(default=24, ge=1, le=80)
     # store map / timeline-card images for every requested index (NDVI always gets them)
@@ -341,7 +341,7 @@ class ZoneMapIn(BaseModel):
     name: str = "Productivity zones"
     n_zones: int = Field(default=3, ge=2, le=7)
     method: str = Field(default="quantile", pattern="^(quantile|kmeans|jenks|equal_interval|custom)$")
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|savi|gndvi|reci|cigreen|cire)$")
     years: int = Field(default=4, ge=1, le=8)
     per_year: int = Field(default=2, ge=1, le=6)
     max_cloud: float = Field(default=10, ge=0, le=60)
@@ -368,7 +368,7 @@ class VegetationZonesIn(BaseModel):
     """Zones from one clear acquisition (current crop status) — labelled as vegetation, never as productivity."""
     name: str = "Vegetation zones"
     scene_id: str
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi|savi|ndmi|reci)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi|savi|vari|ndmi|lswi|reci|cigreen|cire)$")
     n_zones: int = Field(default=3, ge=2, le=7)
     method: str = Field(default="quantile", pattern="^(quantile|kmeans|jenks|equal_interval|custom)$")
     custom_breaks: list[float] | None = Field(default=None, max_length=6)

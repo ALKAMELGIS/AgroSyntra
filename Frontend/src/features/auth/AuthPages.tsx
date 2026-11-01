@@ -11,10 +11,8 @@ function Scene() {
   useEffect(() => {
     let off: (() => void) | undefined;
     let alive = true;
-    import("@/scene/farmScene").then(({ mountFarmScene }) => {
-      if (alive && ref.current) {
-        try { off = mountFarmScene(ref.current, { theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" }); } catch { /* no WebGL: the panel stays plain */ }
-      }
+    import("@/scene/treeScene").then(({ mountTree }) => {
+      if (alive && ref.current) off = mountTree(ref.current, { theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
     });
     return () => { alive = false; off?.(); };
   }, []);

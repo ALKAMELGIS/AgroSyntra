@@ -49,7 +49,13 @@ const SH_EXPR: Record<FieldIndex, string> = {
   savi: "1.5*(s.B08-s.B04)/(s.B08+s.B04+0.5)",
   msavi: "(2*s.B08+1-Math.sqrt(Math.max((2*s.B08+1)*(2*s.B08+1)-8*(s.B08-s.B04),0)))/2",
   gndvi: "(s.B08-s.B03)/(s.B08+s.B03)",
-  ndre: "(s.B8A-s.B05)/(s.B8A+s.B05)",
+  ndre: "(s.B08-s.B05)/(s.B08+s.B05)",
+  cigreen: "s.B08/s.B03-1",
+  cire: "s.B08/s.B06-1",
+  psri: "(s.B04-s.B02)/s.B06",
+  vari: "(s.B03-s.B04)/(s.B03+s.B04-s.B02)",
+  mndwi: "(s.B03-s.B11)/(s.B03+s.B11)",
+  lswi: "(s.B08-s.B11)/(s.B08+s.B11)",
   reci: "s.B08/s.B05-1",
   ndmi: "(s.B08-s.B11)/(s.B08+s.B11)",
   ndwi: "(s.B03-s.B08)/(s.B03+s.B08)",
@@ -66,7 +72,7 @@ const hexRgb = (h: string) => `[${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 
 
 function evalscript(layer: FieldIndex | "truecolor", lo: number, hi: number): string {
   const head = `//VERSION=3
-function setup(){return{input:[{bands:["B02","B03","B04","B05","B08","B8A","B11","B12","SCL","dataMask"]}],output:{bands:4}};}
+function setup(){return{input:[{bands:["B02","B03","B04","B05","B06","B08","B8A","B11","B12","SCL","dataMask"]}],output:{bands:4}};}
 `;
   if (layer === "truecolor") {
     return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/0.3,0),1),1/1.6);};return[g(s.B04),g(s.B03),g(s.B02),s.dataMask];}`;

@@ -30,7 +30,7 @@ _token_expires: float = 0.0
 _token_lock = threading.Lock()
 
 # AgroSyntra band name -> Sentinel-2 L2A band (Sentinel Hub returns L2A reflectance, harmonized across baselines)
-SH_BANDS = {"blue": "B02", "green": "B03", "red": "B04", "rededge1": "B05", "nir": "B08", "nir08": "B8A", "swir16": "B11", "swir22": "B12"}
+SH_BANDS = {"blue": "B02", "green": "B03", "red": "B04", "rededge1": "B05", "rededge2": "B06", "nir": "B08", "nir08": "B8A", "swir16": "B11", "swir22": "B12"}
 
 
 class AuthError(UpstreamError):
