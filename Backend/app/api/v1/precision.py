@@ -409,12 +409,13 @@ def get_prescription(rx_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fi
 
 
 EXPORTS = {"shp": ("application/zip", "zip"), "geojson": ("application/geo+json", "geojson"), "csv": ("text/csv", "csv"),
-           "tif": ("image/tiff", "tif")}
+           "tif": ("image/tiff", "tif"), "isoxml": ("application/zip", "zip")}
 
 
 @router.get("/prescriptions/{rx_id}/export")
-def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pattern="^(shp|geojson|csv|tif)$"),
-                        resolution_m: float = Query(default=5, ge=1, le=30), ctx: OrgContext = Depends(require(Perm.prescriptions_write))):
+def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pattern="^(shp|geojson|csv|tif|isoxml)$"),
+                        resolution_m: float = Query(default=5, ge=1, le=30), ctx: OrgContext = Depends(require(Perm.prescriptions_write)),
+                        isoxml_mode: str = Query(default="grid", pattern="^(grid|zones)$")):
     p = get_owned(ctx.db, Prescription, rx_id, ctx.org.id, "Prescription")
     zm = ctx.db.get(ZoneMap, p.zone_map_id)
     field = ctx.db.get(Field, p.field_id)
@@ -424,6 +425,13 @@ def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pat
                                                      "errors": summary["errors"]})
     parts = _parts(p, zm)
     mt, ext = EXPORTS[format]
+    if format == "isoxml":
+        from app.services import isoxml
+
+        try:
+            isoxml.check_products(p.products)  # before charging credits
+        except isoxml.IsoxmlError as e:
+            raise BadRequest(str(e)) from e
     with credits.metered(ctx.db, ctx.org.id, "prescription_export", user_id=ctx.user.id, reference=f"rx:{p.id}:{format}", platform=ctx.platform):
         if format == "geojson":
             data = exports.geojson(parts, p.products)
@@ -434,9 +442,21 @@ def export_prescription(rx_id: uuid.UUID, format: str = Query(default="shp", pat
                 data = exports.geotiff(parts, p.products, resolution_m)
             except ValueError as e:
                 raise BadRequest(str(e)) from e
+        elif format == "isoxml":
+            from app.models import Farm
+
+            farm = ctx.db.get(Farm, field.farm_id) if field.farm_id else None
+            try:
+                data = isoxml.task_zip(parts, p.products, task_name=p.name, field_name=field.name, field_geom=geo.from_db(field.geom),
+                                       field_area_ha=field.area_ha, farm_name=farm.name if farm else "", customer=ctx.org.name,
+                                       mode=isoxml_mode, cell_m=resolution_m)
+            except isoxml.IsoxmlError as e:
+                raise BadRequest(str(e)) from e
         else:
             data = exports.shapefile_zip(parts, p.products, p.name)
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", p.name).strip("_")[:40] or "prescription"
+    if format == "isoxml":
+        safe = f"{safe}_ISOXML"
     return Response(data, media_type=mt, headers={"Content-Disposition": f'attachment; filename="{safe}.{ext}"'})
 
 

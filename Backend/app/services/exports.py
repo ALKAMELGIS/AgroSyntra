@@ -1,7 +1,7 @@
 """Variable-rate task maps (prescriptions): quantities, validation and machine exports.
 
-Exports: GeoJSON, ESRI Shapefile (zip, WGS84), CSV, GeoTIFF (one float32 band per product, local UTM).
-ISOXML is deliberately not produced: it needs validation against a real terminal before we claim compatibility.
+Exports: GeoJSON, ESRI Shapefile (zip, WGS84), CSV, GeoTIFF (one float32 band per product, local UTM) and ISOXML
+(ISO 11783-10 TASKDATA, see isoxml.py).
 
 When a prescription carries an on-farm strip trial, control strips are cut out of the zones and receive the
 product's standard (flat) rate — in the totals and in every export — so the comparison the trial promises is real.

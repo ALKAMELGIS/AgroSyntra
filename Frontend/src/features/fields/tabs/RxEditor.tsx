@@ -238,11 +238,15 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
     return { value: String(n), label: `${n} zones`, hint: has || n === zm?.n_zones ? undefined : canRebuild ? "Built when selected" : "Not available for this source" };
   });
 
-  const exp = async (fmtKey: "shp" | "geojson" | "csv" | "tif") => {
+  const exp = async (fmtKey: "shp" | "geojson" | "csv" | "tif" | "isoxml" | "isoxml-zones") => {
     if (!saved) return;
     setExportOpen(false);
+    const q = fmtKey === "tif" ? "format=tif&resolution_m=5" : fmtKey === "isoxml" ? "format=isoxml&isoxml_mode=grid&resolution_m=5"
+      : fmtKey === "isoxml-zones" ? "format=isoxml&isoxml_mode=zones" : `format=${fmtKey}`;
+    const ext = fmtKey === "shp" ? "zip" : fmtKey.startsWith("isoxml") ? "zip" : fmtKey;
+    const base = fmtKey.startsWith("isoxml") ? `${saved.name}_ISOXML` : saved.name;
     try {
-      await download(`/prescriptions/${saved.id}/export?format=${fmtKey}${fmtKey === "tif" ? "&resolution_m=5" : ""}`, `${saved.name}.${fmtKey === "shp" ? "zip" : fmtKey}`);
+      await download(`/prescriptions/${saved.id}/export?${q}`, `${base}.${ext}`);
       toast("Task map exported");
     } catch (e) { toast(errorMessage(e), true); }
   };
@@ -395,6 +399,9 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
               <button type="button" role="menuitem" onClick={() => void exp("geojson")}>GeoJSON</button>
               <button type="button" role="menuitem" onClick={() => void exp("csv")}>CSV</button>
               <button type="button" role="menuitem" onClick={() => void exp("tif")}>GeoTIFF (5 m)</button>
+              <p className="vra-exp-h">Tractor terminals (ISO 11783)</p>
+              <button type="button" role="menuitem" onClick={() => void exp("isoxml")}><span>ISOXML · grid</span><small>Trimble, CNH, Raven, Topcon, Müller…</small></button>
+              <button type="button" role="menuitem" onClick={() => void exp("isoxml-zones")}><span>ISOXML · zones</span><small>Older terminals without grid support</small></button>
             </div>
           )}
         </div>

@@ -527,3 +527,56 @@ def test_yield_csv_bushels(client, pro):
     r = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files={"file": ("y.csv", data, "text/csv")},
                     data={"yield_column": pv["yield_column"], "unit": "bu/ac", "crop": "Corn"}).json()
     assert abs(r["stats"]["mean_t_ha"] - 180 * 25.40 / 1000 / 0.404686) < 0.4  # ≈ 11.3 t/ha
+
+
+def test_prescription_isoxml_export_grid_and_zones(client, pro, fake_sentinel):
+    import io as _io
+    import zipfile as _zip
+
+    import numpy as np
+
+    from app.services import isoxml
+
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "ISO", "geometry": FIELD}).json()
+    zm = _zones(client, pro, field["id"])
+    seed = {"name": "Corn seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 60000, "2": 70000, "3": 80000}}
+    urea = {"name": "Urea", "unit": "kg/ha", "standard_rate": 150, "rates": {"1": 120, "2": 150, "3": 185.5}}
+    rx = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={
+        "zone_map_id": zm["id"], "name": "Corn VRA 2027", "kind": "multiple", "products": [seed, urea],
+        "trial": {"enabled": True, "direction_deg": 0, "n_strips": 4, "control_width_m": 30}}).json()
+    r = client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=isoxml&resolution_m=5", headers=pro.h)
+    assert r.status_code == 200, r.text
+    assert "ISOXML" in r.headers["content-disposition"]
+    names = _zip.ZipFile(_io.BytesIO(r.content)).namelist()
+    assert {"TASKDATA/TASKDATA.XML", "TASKDATA/GRD00001.BIN"} <= set(names)
+    root, grid = isoxml.read_grid(r.content)
+    assert root.tag == "ISO11783_TaskData" and root.get("VersionMajor") == "4"
+    assert [p.get("B") for p in root.findall("PDT")] == ["Corn seed", "Urea"]
+    tsk = root.find("TSK")
+    assert tsk.get("E") == "PFD1" and tsk.get("H") == "1" and tsk.get("J") == "2"
+    tpl = [z for z in tsk.findall("TZN") if z.get("A") == "1"][0]
+    assert [(v.get("A"), v.get("C")) for v in tpl.findall("PDV")] == [("000B", "PDT1"), ("0006", "PDT2")]
+    assert root.find("PFD/PLN").get("A") == "1" and len(root.findall("PFD/PLN/LSG/PNT")) > 3
+    vpn = {v.get("A"): v for v in root.findall("VPN")}
+    assert vpn["VPN1"].get("E") == "seeds/ha" and float(vpn["VPN1"].get("C")) == 10 and float(vpn["VPN2"].get("C")) == 0.01
+    seeds, kg = grid[..., 0], grid[..., 1]
+    inside = seeds > 0
+    assert inside.mean() > 0.5 and (seeds[~inside] == 0).all()  # out of field = 0
+    assert set(np.unique(seeds[inside])) <= {6000, 7000, 8000}  # seeds/ha × 0.1 (count per m², resolution 0.001)
+    assert set(np.unique(kg[inside])) <= {12000, 15000, 18550}  # kg/ha × 100 (mg/m²)
+    assert {6000, 8000} <= set(np.unique(seeds[inside]))
+    # zones mode: one treatment zone per zone (+ control strips), polygons, no binary
+    z = client.get(f"{BASE}/prescriptions/{rx['id']}/export?format=isoxml&isoxml_mode=zones", headers=pro.h)
+    root2, g2 = isoxml.read_grid(z.content)
+    assert g2 is None
+    tz = [t for t in root2.findall("TSK/TZN") if int(t.get("A")) >= 4]
+    assert len(tz) >= 3 and all(t.find("PLN") is not None and t.find("PLN").get("A") == "2" for t in tz)
+    ctrl = [t for t in tz if "control" in t.get("B")]
+    assert ctrl and all(t.find("PDV").get("B") == "7000" for t in ctrl)
+    # an irrigation prescription in mm is refused with a clear message (and not charged)
+    water = client.post(f"{BASE}/fields/{field['id']}/prescriptions", headers=pro.h, json={
+        "zone_map_id": zm["id"], "name": "Water", "kind": "irrigation",
+        "products": [{"name": "Water", "unit": "mm", "standard_rate": 8, "rates": {"1": 10, "2": 8, "3": 6}}]})
+    if water.status_code == 201:
+        bad = client.get(f"{BASE}/prescriptions/{water.json()['id']}/export?format=isoxml", headers=pro.h)
+        assert bad.status_code == 400 and "Shapefile" in bad.text

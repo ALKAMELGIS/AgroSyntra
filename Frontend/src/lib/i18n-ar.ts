@@ -277,6 +277,9 @@ const W: Record<string, string> = {
   "Open details ": "فتح التفاصيل ", "Fallow": "متروك", "Active": "نشط", "active": "نشط", "fallow": "متروك", "archived": "مؤرشف",
   "Open in Google Maps ": "فتح في خرائط Google ",
   // ---------------------------------------------------------------- misc not caught by the extractor
+  "Tractor terminals (ISO 11783)": "شاشات الجرارات (ISO 11783)", "ISOXML · grid": "ISOXML · شبكة", "ISOXML · zones": "ISOXML · مناطق",
+  "Trimble, CNH, Raven, Topcon, Müller…": "Trimble وCNH وRaven وTopcon وMüller…", "Older terminals without grid support": "الشاشات الأقدم التي لا تدعم الشبكة",
+  "Save first": "احفظ أولاً", "Save your changes first": "احفظ تغييراتك أولاً", "Saved": "تم الحفظ", "Saving…": "جارٍ الحفظ…",
   "mm": "مم", "m/s": "م/ث", "km/h": "كم/س", "Min": "الأدنى", "Max": "الأعلى", "Last check": "آخر فحص", "Excellent VRA potential": "إمكانية ممتازة للمعدل المتغير", "Good VRA potential": "إمكانية جيدة للمعدل المتغير",
   "Low VRA potential": "إمكانية منخفضة للمعدل المتغير", "Add sowing date": "أضف تاريخ البذر", "today": "اليوم", "Satellite image,": "صورة القمر الصناعي،",
   // ---------------------------------------------------------------- misc
