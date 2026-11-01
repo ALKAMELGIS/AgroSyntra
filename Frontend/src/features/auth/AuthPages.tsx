@@ -1,3 +1,4 @@
+import { getLang, setLang } from "@/lib/i18n";
 import { Leaf, Satellite, Sprout } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -23,6 +24,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle: string;
         <div className="auth-orbit" aria-hidden><span /><span /><span /></div>
       </aside>
       <main className="auth-panel">
+        <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
         <div className="auth-card">
           <h2>{title}</h2>
           <p className="muted" style={{ marginBottom: 20 }}>{subtitle}</p>

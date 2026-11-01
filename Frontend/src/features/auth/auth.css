@@ -16,3 +16,5 @@
 .auth-panel { display: grid; place-items: center; padding: 32px 16px; background: var(--bg); }
 .auth-card { width: min(400px, 100%); }
 @media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { padding: 28px 20px; min-height: 0; } .auth-hero h1 { font-size: 30px; } .auth-hero ul, .auth-orbit { display: none; } }
+.auth-panel { position: relative; }
+.auth-lang { position: absolute; top: 16px; inset-inline-end: 16px; height: 32px; padding: 0 14px; border-radius: 99px; border: .5px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }

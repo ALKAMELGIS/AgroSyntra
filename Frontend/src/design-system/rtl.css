@@ -1,0 +1,36 @@
+/* Arabic / right-to-left. Flex and grid rows mirror by themselves with dir="rtl"; this file fixes what uses physical
+   left/right (absolute positions, paddings, chevrons) and sets an Arabic typeface that pairs with Inter. */
+:root[dir="rtl"] {
+  --font-body: 'IBM Plex Sans Arabic', 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+}
+[dir="rtl"] body { font-family: var(--font-body); letter-spacing: 0; }
+[dir="rtl"] * { letter-spacing: 0 !important; }
+/* numbers, coordinates, units and codes stay left-to-right inside Arabic text */
+[dir="rtl"] .num, [dir="rtl"] .mono, [dir="rtl"] input[type="number"], [dir="rtl"] input[type="date"], [dir="rtl"] input[type="email"], [dir="rtl"] input[type="password"] { unicode-bidi: plaintext; }
+[dir="rtl"] input, [dir="rtl"] textarea, [dir="rtl"] select { text-align: start; }
+[dir="rtl"] .table th, [dir="rtl"] .table td { text-align: start; }
+[dir="rtl"] .table .num { text-align: end; }
+/* direction icons point the other way */
+[dir="rtl"] .lucide-chevron-right, [dir="rtl"] .lucide-chevron-left, [dir="rtl"] .lucide-arrow-left, [dir="rtl"] .lucide-arrow-right { transform: scaleX(-1); }
+/* the map keeps its own left-to-right world (controls, attribution, scale) */
+[dir="rtl"] .maplibregl-map { direction: ltr; }
+[dir="rtl"] .maplibregl-map .wx-field-label, [dir="rtl"] .maplibregl-map [class*="label"] { direction: rtl; }
+/* menus and popovers anchored to the end edge */
+[dir="rtl"] .al-pop { right: auto; left: -48px; }
+[dir="rtl"] .wx-user-menu { right: auto; left: 0; }
+[dir="rtl"] .nt-menu, [dir="rtl"] .nt-menu--right { right: auto; left: 0; }
+[dir="rtl"] .al-count { right: auto; left: -4px; }
+[dir="rtl"] .al-item, [dir="rtl"] .nt-menu > button, [dir="rtl"] .nt-menu > a { text-align: right; }
+[dir="rtl"] .fmc { left: auto; right: 12px; }
+[dir="rtl"] .fmc-menu { left: auto; right: 0; }
+[dir="rtl"] .yl-bar-fill { inset: 0 0 0 auto; }
+[dir="rtl"] .yl-avgmark { left: auto; right: 0; }
+[dir="rtl"] .yl-legend { padding-left: 0; padding-right: 10px; }
+[dir="rtl"] .ir-legend i { margin-right: 0; margin-left: -6px; }
+[dir="rtl"] .nt-viewer button { right: auto; left: 14px; }
+[dir="rtl"] .nm-thumb button { right: auto; left: 3px; }
+[dir="rtl"] .als-sw::after { left: auto; right: 2px; }
+[dir="rtl"] .als-sw:checked::after { transform: translateX(-16px); }
+/* charts keep their axes left-to-right */
+[dir="rtl"] .recharts-wrapper, [dir="rtl"] .recharts-responsive-container, [dir="rtl"] .ir-chart { direction: ltr; }

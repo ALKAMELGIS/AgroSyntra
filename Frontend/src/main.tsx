@@ -1,12 +1,16 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./design-system/base.css";
+import "./design-system/rtl.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { ToastProvider } from "./design-system/components";
 import { AuthProvider } from "./lib/auth";
+import { initI18n } from "./lib/i18n";
+
+initI18n();
 
 try {
   const t = localStorage.getItem("ags.theme");

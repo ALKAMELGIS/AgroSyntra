@@ -208,7 +208,7 @@ function ZoneBars({ r, fieldMean }: { r: Report; fieldMean: number }) {
           <span className="yl-bar-name"><i style={{ background: zoneColor(z.zone_class, n) }} />{z.name}<small className="num">{num(z.area_ha, 1)} ha</small></span>
           <span className="yl-bar-track">
             <span className="yl-bar-fill" style={{ width: `${((z.mean_t_ha ?? 0) / max) * 100}%`, background: zoneColor(z.zone_class, n) }} />
-            <span className="yl-bar-avg" style={{ left: `${(fieldMean / max) * 100}%` }} title={`Field average ${num(fieldMean, 2)} t/ha`} />
+            <span className="yl-bar-avg" style={{ insetInlineStart: `${(fieldMean / max) * 100}%` }} title={`Field average ${num(fieldMean, 2)} t/ha`} />
           </span>
           <span className="yl-bar-val num"><b>{num(z.mean_t_ha, 2)}</b>
             {z.vs_field_pct != null && <small className={Math.round(z.vs_field_pct) > 0 ? "is-up" : Math.round(z.vs_field_pct) < 0 ? "is-down" : ""}>{pct(z.vs_field_pct)}</small>}

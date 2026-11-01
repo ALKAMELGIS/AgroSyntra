@@ -1,4 +1,5 @@
-import { Building2, CalendarDays, LogOut, Moon, Satellite, Search, Settings, Sprout, Sun, Tractor } from "lucide-react";
+import { Building2, CalendarDays, Languages, LogOut, Moon, Satellite, Search, Settings, Sprout, Sun, Tractor } from "lucide-react";
+import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Farm, FieldT, Season } from "@/lib/api";
@@ -109,6 +110,9 @@ function UserMenu() {
           )}
           <hr />
           <button type="button" role="menuitem" onClick={() => { nav("/settings"); setOpen(false); }}><Settings size={14} /> Settings</button>
+          <button type="button" role="menuitem" onClick={() => setLang(getLang() === "ar" ? "en" : "ar")} data-no-i18n>
+            <Languages size={14} /> {getLang() === "ar" ? "English" : "العربية"}
+          </button>
           <button type="button" role="menuitem" onClick={toggleTheme}>{theme === "dark" ? <Sun size={14} /> : <Moon size={14} />} {theme === "dark" ? "Light theme" : "Dark theme"}</button>
           <button type="button" role="menuitem" onClick={logout}><LogOut size={14} /> Sign out</button>
         </div>
