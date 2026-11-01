@@ -45,6 +45,7 @@ class FleetAsset(IdMixin, TimestampMixin, TenantMixin, Base):
     last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     geofence: Mapped[bool | None] = mapped_column(Boolean)  # alert when it leaves the farm; None = by kind (field machinery yes, road vehicles no)
     alert_state: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    default_operation: Mapped[str | None] = mapped_column(String(40))  # last operation kind recorded from this machine
 
 
 class FleetPosition(IdMixin, TenantMixin, Base):
@@ -63,3 +64,23 @@ class FleetPosition(IdMixin, TenantMixin, Base):
     working: Mapped[bool | None] = mapped_column(Boolean)  # implement engaged / PTO on, when the source reports it
     field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="SET NULL"), index=True)
     extra: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class FleetWorkSession(IdMixin, TimestampMixin, TenantMixin, Base):
+    """A machine's continuous work inside one field, detected from its track; suggested as an operation when it ends."""
+
+    __tablename__ = "fleet_work_sessions"
+    __table_args__ = (Index("ix_fleet_sessions_org_status", "org_id", "status"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fleet_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    work_min: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    distance_km: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    covered_ha: Mapped[float | None] = mapped_column(Float)
+    covered_pct: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)  # open | suggested | recorded | dismissed
+    operation_kind: Mapped[str] = mapped_column(String(40), default="other", nullable=False)
+    operation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("operations.id", ondelete="SET NULL"))
+    coverage: Mapped[dict | None] = mapped_column(JSONB)  # worked strips (GeoJSON) for the map

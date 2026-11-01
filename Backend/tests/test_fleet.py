@@ -343,3 +343,55 @@ def test_fleet_report_and_excel(client, make_account):
     assert wb.sheetnames == ["Machines", "Fields", "Daily", "Machine × field"]
     assert wb["Machines"]["A4"].value == "A" and wb["Machines"]["A5"].value == "Total"
     assert client.get(f"{BASE}/fleet/report", headers=a.h, params={"from": "2026-01-01", "to": "2026-03-01"}).status_code == 400
+
+
+def test_work_sessions_suggest_record_dismiss(client, make_account, db):
+    import uuid as _uuid
+
+    from app.services.fleet import sessions
+
+    a = make_account()
+    org = _uuid.UUID(a.org_id)
+    fid = client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD}).json()["id"]
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    now = datetime.now(UTC)
+    t0 = now - timedelta(minutes=70)
+    run = [{"device_id": "SP", "working": True, **p} for p in _passes(t0=t0)]  # ~25 min of passes
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=run)
+    sp = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]
+    client.patch(f"{BASE}/fleet/assets/{sp['id']}", headers=a.h, json={"kind": "sprayer", "implement_width_m": 24})
+
+    def detect(at):
+        db.expire_all()
+        return sessions.detect_org(db, org, now=at)
+
+    end = datetime.fromisoformat(run[-1]["ts"])
+    assert detect(end + timedelta(minutes=5)) == 0  # still at it → open, no suggestion yet
+    s = client.get(f"{BASE}/fleet/sessions", headers=a.h).json()
+    assert len(s) == 1 and s[0]["status"] == "open" and s[0]["field_name"] == "North" and s[0]["operation_kind"] == "spraying"
+    assert s[0]["work_min"] > 10 and s[0]["covered_ha"] > 0 and s[0]["coverage"]["type"] in ("Polygon", "MultiPolygon")
+    assert detect(end + timedelta(minutes=40)) == 1  # finished → suggestion + bell notification
+    assert detect(end + timedelta(minutes=41)) == 0
+    s = client.get(f"{BASE}/fleet/sessions", headers=a.h).json()[0]
+    assert s["status"] == "suggested"
+    bell = [x for x in client.get(f"{BASE}/alerts", headers=a.h).json()["items"] if x["kind"] == "fleet_work"]
+    assert bell and "finished work on North" in bell[0]["title"] and bell[0]["data"]["session_id"] == s["id"]
+    # record as an operation; the machine remembers the kind for its next sessions
+    r = client.post(f"{BASE}/fleet/sessions/{s['id']}/record", headers=a.h, json={"kind": "fertilizing", "notes": "UAN 32"})
+    assert r.status_code == 200, r.text
+    ops = client.get(f"{BASE}/operations", headers=a.h, params={"field_id": fid}).json()
+    op = next(o for o in ops if o["id"] == r.json()["operation_id"])
+    assert op["kind"] == "fertilizing" and op["status"] == "done" and op["area_ha"] == pytest.approx(s["covered_ha"], abs=0.01)
+    assert op["notes"].startswith("UAN 32") and "fleet tracking" in op["notes"]
+    assert client.post(f"{BASE}/fleet/sessions/{s['id']}/record", headers=a.h, json={"kind": "spraying"}).status_code == 400
+    assert client.get(f"{BASE}/fleet/sessions", headers=a.h).json() == []
+    # a recorded session is not suggested again; the next one starts with the remembered kind; dismissing hides it
+    run2 = [{"device_id": "SP", "working": True, **p} for p in _passes(t0=end + timedelta(minutes=50), n_passes=4)]
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=run2)
+    end2 = datetime.fromisoformat(run2[-1]["ts"])
+    assert detect(end2 + timedelta(minutes=45)) == 1
+    s2 = client.get(f"{BASE}/fleet/sessions", headers=a.h).json()
+    assert len(s2) == 1 and s2[0]["operation_kind"] == "fertilizing"
+    assert client.post(f"{BASE}/fleet/sessions/{s2[0]['id']}/dismiss", headers=a.h).status_code == 200
+    assert client.get(f"{BASE}/fleet/sessions", headers=a.h).json() == []
+    assert len(client.get(f"{BASE}/fleet/sessions", headers=a.h, params={"status": "all"}).json()) == 2

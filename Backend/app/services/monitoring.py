@@ -34,13 +34,13 @@ CLEAR = 0.55  # share of the field visible for an image to count as clear
 DEFAULT_PREFS: dict = {
     "new_image": True, "vegetation_drop": True, "moisture_drop": True, "irrigation": True, "heat": True, "frost": True, "wind": True, "rain": True,
     "email": False, "drop_ndvi": 0.10, "drop_area_pct": 5.0, "heat_c": 44.0, "frost_c": 2.0, "wind_kmh": 40.0, "rain_mm": 10.0,
-    "fleet_geofence": True, "fleet_idle": True, "fleet_fuel": True, "fleet_offline": True, "fleet_after_hours": True,
+    "fleet_geofence": True, "fleet_idle": True, "fleet_fuel": True, "fleet_offline": True, "fleet_after_hours": True, "fleet_work": True,
     "fleet_geofence_m": 300.0, "fleet_idle_min": 20.0, "fleet_fuel_pct": 15.0,
 }
 KIND_FOR_PREF = {"new_image": "new_image", "vegetation_drop": "vegetation_drop", "moisture_drop": "moisture_drop", "irrigation": "irrigation",
                  "heat": "heat", "frost": "frost", "wind": "wind", "rain": "rain",
                  "fleet_geofence": "fleet_geofence", "fleet_idle": "fleet_idle", "fleet_fuel": "fleet_fuel", "fleet_offline": "fleet_offline",
-                 "fleet_after_hours": "fleet_after_hours"}
+                 "fleet_after_hours": "fleet_after_hours", "fleet_work": "fleet_work"}
 
 
 def org_thresholds(db: Session, org_id: uuid.UUID) -> dict:

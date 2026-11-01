@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
+import { Bell, CheckCheck, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -27,6 +27,7 @@ const KIND: Record<string, { icon: ReactNode; label: string }> = {
   fleet_fuel: { icon: <Fuel size={15} />, label: "Low fuel" },
   fleet_offline: { icon: <WifiOff size={15} />, label: "Machine stopped reporting while working" },
   fleet_after_hours: { icon: <Moon size={15} />, label: "Machine used outside working hours" },
+  fleet_work: { icon: <ClipboardCheck size={15} />, label: "Machine finished work in a field (record as operation)" },
 };
 
 function ago(iso: string): string {
@@ -69,6 +70,7 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
       setData((d) => d && { ...d, unread: Math.max(0, d.unread - 1), items: d.items.map((x) => (x.id === a.id ? { ...x, read: true } : x)) });
       void api(`/alerts/${a.id}/read`, { method: "POST" }).catch(() => undefined);
     }
+    if (typeof a.data.session_id === "string") { setOpen(false); nav("/fleet?work=1"); return; } // finished work → record it as an operation
     if (typeof a.data.asset_id === "string") { setOpen(false); nav(`/fleet/${a.data.asset_id}`); return; } // fleet alerts open the machine live
     const fid = a.field_id ?? (Array.isArray(a.data.field_ids) ? (a.data.field_ids as string[])[0] : null);
     if (fid) { setOpen(false); onOpenField(fid); }

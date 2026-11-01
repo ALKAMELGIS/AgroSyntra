@@ -341,7 +341,12 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "km": "كم", "km/h": "كم/س", "Work report": "تقرير العمل", "This month": "هذا الشهر",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Work detected in fields": "عمل مكتشف في الحقول", "Working now": "تعمل الآن",
+  "Finished — to record": "منتهية — بانتظار التسجيل", "In progress": "قيد التنفيذ", "Dismiss": "تجاهل", "Operation type": "نوع العملية",
+  "Machine finished work in a field (record as operation)": "انتهاء آلة من العمل في حقل (تسجيل كعملية)",
+  "When a machine finishes working a field, AgroSyntra suggests it as an operation — with the date, time worked and area covered from the track.":
+    "عندما تنهي آلة العمل في حقل، يقترحه AgroSyntra كعملية — بالتاريخ ومدة العمل والمساحة المغطاة من مسارها.",
+  "Nothing to record. Sessions appear here when a machine has worked at least 10 minutes in a field.": "لا شيء للتسجيل. تظهر الجلسات هنا عندما تعمل آلة 10 دقائق على الأقل في حقل.", "km": "كم", "km/h": "كم/س", "Work report": "تقرير العمل", "This month": "هذا الشهر",
   "Machines": "الآلات", "Machine": "الآلة", "In fields": "داخل الحقول", "Idle, engine on": "توقف والمحرك يعمل", "Area covered": "المساحة المغطاة",
   "Hours per day": "الساعات يومياً", "Covered": "المغطاة", "Fuel used": "الوقود المستهلك", "Machine hours": "ساعات الآلات", "Export Excel": "تصدير Excel",
   "Show on the map": "عرض على الخريطة", "width?": "العرض؟", "Set the implement width to compute it": "حدّد عرض المعدّة لحسابها",
@@ -358,6 +363,15 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^(\d+) finished work sessions? to record$/, (m) => `${m[1]} جلسة عمل منتهية بانتظار التسجيل`],
+  [/^(\d+) machines? working in fields$/, (m) => `${m[1]} آلة تعمل في الحقول`],
+  [/^(.+) finished work on (.+)$/, (m) => `${m[1]} أنهت العمل في ${m[2]}`],
+  [/^(?:(\d+) h )?(\d+) min(?: · ([\d.]+) ha \((\d+)%\))? — record it as an operation\?$/,
+    (m) => `${m[1] ? `${m[1]} س ` : ""}${m[2]} د${m[3] ? ` · ${m[3]} هكتار (${m[4]}%)` : ""} — تسجيلها كعملية؟`],
+  [/^Operation recorded on (.+)$/, (m) => `تم تسجيل العملية على ${m[1]}`],
+  [/^(\d+) operations recorded$/, (m) => `تم تسجيل ${m[1]} عمليات`],
+  [/^Record all \((\d+)\)$/, (m) => `تسجيل الكل (${m[1]})`],
+  [/^(?:(\d+) h )?(\d+) min$/, (m) => `${m[1] ? `${m[1]} س ` : ""}${m[2]} د`],
   [/^Local days · (.+)$/, (m) => `أيام محلية · ${m[1]}`],
   [/^([\d.,]+) km$/, (m) => `${m[1]} كم`],
   [/^([\d.,]+) ha \(([\d.,]+)%\)$/, (m) => `${m[1]} هكتار (${m[2]}%)`],

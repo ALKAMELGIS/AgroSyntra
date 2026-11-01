@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.models import FleetAsset, FleetConnection, FleetPosition
+from app.models import Field, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession, Operation
 from app.services.fleet import service as fleet
 from app.services.fleet.base import ConnectorError
 from app.services.fleet.providers import REGISTRY, SECRET_KEYS, PushConnector, RestConnector, parse_track_file
@@ -265,6 +265,77 @@ def asset_track(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
     if end <= start or end - start > timedelta(days=31):
         raise BadRequest("Choose a period of up to 31 days")
     return fleet.track(ctx.db, a, start if start.tzinfo else start.replace(tzinfo=UTC), end if end.tzinfo else end.replace(tzinfo=UTC))
+
+
+# ------------------------------------------------------------------ work sessions → operations
+OP_KINDS = "^(tillage|planting|fertilizing|spraying|irrigation|harvest|scouting|other)$"
+
+
+def _session_out(s: FleetWorkSession, assets: dict, fields: dict) -> dict:
+    a = assets.get(s.asset_id)
+    return {"id": str(s.id), "asset_id": str(s.asset_id), "asset_name": a.name if a else "", "asset_color": a.color if a else "#667085",
+            "asset_kind": a.kind if a else "other", "field_id": str(s.field_id), "field_name": fields.get(s.field_id, ""),
+            "started_at": s.started_at.isoformat(), "ended_at": s.ended_at.isoformat(), "work_min": s.work_min, "distance_km": s.distance_km,
+            "covered_ha": s.covered_ha, "covered_pct": s.covered_pct, "status": s.status, "operation_kind": s.operation_kind,
+            "operation_id": str(s.operation_id) if s.operation_id else None, "coverage": s.coverage}
+
+
+@router.get("/fleet/sessions")
+def list_sessions(ctx: OrgContext = Depends(require(Perm.fields_read)), status: str = Query(default="pending", pattern="^(pending|recorded|dismissed|all)$"),
+                  field_id: uuid.UUID | None = None, limit: int = Query(default=100, le=500)):
+    """Machine work detected in fields. `pending` = still working (open) + finished and waiting to be recorded (suggested)."""
+    q = select(FleetWorkSession).where(FleetWorkSession.org_id == ctx.org.id)
+    if status == "pending":
+        q = q.where(FleetWorkSession.status.in_(["open", "suggested"]))
+    elif status != "all":
+        q = q.where(FleetWorkSession.status == status)
+    if field_id:
+        q = q.where(FleetWorkSession.field_id == field_id)
+    rows = list(ctx.db.scalars(q.order_by(FleetWorkSession.ended_at.desc()).limit(limit)))
+    assets = {a.id: a for a in ctx.db.scalars(select(FleetAsset).where(FleetAsset.org_id == ctx.org.id))}
+    fields = dict(ctx.db.execute(select(Field.id, Field.name).where(Field.org_id == ctx.org.id)).all())
+    return [_session_out(s, assets, fields) for s in rows]
+
+
+class SessionRecord(BaseModel):
+    kind: str = PField(pattern=OP_KINDS)
+    area_ha: float | None = PField(default=None, gt=0)
+    notes: str = PField(default="", max_length=2000)
+
+
+@router.post("/fleet/sessions/{sid}/record")
+def record_session(sid: uuid.UUID, body: SessionRecord, ctx: OrgContext = Depends(require(Perm.operations_write))):
+    """Turn a detected work session into a done operation on its field (dated in the organisation's time zone)."""
+    from app.services.fleet.alerts import org_timezone
+
+    s = get_owned(ctx.db, FleetWorkSession, sid, ctx.org.id, "Work session")
+    if s.status == "recorded":
+        raise BadRequest("Already recorded")
+    a = ctx.db.get(FleetAsset, s.asset_id)
+    tz = org_timezone(ctx.db, ctx.org.id)
+    t0, t1 = s.started_at.astimezone(tz), s.ended_at.astimezone(tz)
+    area = body.area_ha or s.covered_ha
+    m = int(round(s.work_min))
+    auto = (f"Recorded from {a.name if a else 'fleet'} (fleet tracking): {t0:%Y-%m-%d %H:%M}–{t1:%H:%M}, "
+            f"{m // 60} h {m % 60} min worked, {s.distance_km:.1f} km" + (f", {s.covered_ha:.2f} ha covered" if s.covered_ha else "") + ".")
+    op = Operation(org_id=ctx.org.id, field_id=s.field_id, kind=body.kind, status="done", completed_date=t1.date(),
+                   area_ha=round(area, 2) if area else None, notes=f"{body.notes}\n\n{auto}".strip())
+    ctx.db.add(op)
+    ctx.db.flush()
+    s.status, s.operation_id, s.operation_kind = "recorded", op.id, body.kind
+    if a is not None:
+        a.default_operation = body.kind
+    ctx.db.commit()
+    return {"session_id": str(s.id), "operation_id": str(op.id)}
+
+
+@router.post("/fleet/sessions/{sid}/dismiss")
+def dismiss_session(sid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.operations_write))):
+    s = get_owned(ctx.db, FleetWorkSession, sid, ctx.org.id, "Work session")
+    if s.status != "recorded":
+        s.status = "dismissed"
+        ctx.db.commit()
+    return {"ok": True}
 
 
 @router.get("/fleet/report")

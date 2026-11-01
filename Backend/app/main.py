@@ -45,11 +45,13 @@ async def _fleet_loop() -> None:
                 from app.db.session import SessionLocal
                 from app.services.fleet.alerts import check_all
                 from app.services.fleet.service import sync_all
+                from app.services.fleet.sessions import detect_all
 
                 db = SessionLocal()
                 try:
                     r = sync_all(db, settings.fleet_poll_seconds)
                     r["alerts"] = check_all(db)
+                    r["sessions"] = detect_all(db)
                     return r
                 finally:
                     db.close()

@@ -1,7 +1,8 @@
 import {
-  ArrowLeft, Battery, Cable, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
+  ArrowLeft, Battery, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -9,6 +10,7 @@ import { num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { ConnectionsModal } from "./ConnectionsModal";
 import { FleetReport } from "./FleetReport";
+import { WorkSessions, type WorkSessionT } from "./WorkSessions";
 import "./fleet.css";
 import { KINDS, STATUS_COLOR, STATUS_LABEL, ago, type FleetAssetT, type FleetLive, type FleetStatus, type TrackT } from "./types";
 
@@ -50,8 +52,21 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
   const { can } = useAuth();
   const toast = useToast();
   const [q, setQ] = useState("");
-  const [peek, setPeek] = useState(false);
-  const [report, setReport] = useState(false); // phone bottom sheet: collapsed to its header
+  const [peek, setPeek] = useState(false); // phone bottom sheet: collapsed to its header
+  const [report, setReport] = useState(false);
+  const [sp, setSp] = useSearchParams();
+  const workOpen = sp.get("work") === "1";
+  const setWorkOpen = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set("work", "1"); else n.delete("work"); setSp(n, { replace: true }); };
+  const sessions = useApi<WorkSessionT[]>("/fleet/sessions");
+  const sessRef = useRef(sessions.reloadSilent);
+  sessRef.current = sessions.reloadSilent;
+  const reloadSessions = () => sessRef.current();
+  useEffect(() => { // the panel re-renders with every live update: keep one steady 60 s timer
+    const t = setInterval(() => { if (document.visibilityState === "visible") void sessRef.current(); }, 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const toRecord = (sessions.data ?? []).filter((x) => x.status === "suggested").length;
+  const working = (sessions.data ?? []).filter((x) => x.status === "open").length;
   const [filter, setFilter] = useState<FleetStatus | "">("");
   const [conns, setConns] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -96,6 +111,13 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
             </button>
           ))}
         </div>
+        {(toRecord > 0 || working > 0) && (
+          <button type="button" className={`fl-work ${toRecord ? "has-todo" : ""}`} onClick={() => setWorkOpen(true)}>
+            <ClipboardCheck size={16} />
+            <span>{toRecord > 0 ? `${toRecord} finished work session${toRecord > 1 ? "s" : ""} to record` : `${working} machine${working > 1 ? "s" : ""} working in fields`}</span>
+            <ChevronRight size={15} />
+          </button>
+        )}
       </header>
       <div className="fl-list">
         {!assets.length && (
@@ -120,6 +142,8 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
         ))}
       </div>
       {conns && <ConnectionsModal onClose={() => setConns(false)} />}
+      {workOpen && <WorkSessions items={sessions.data ?? []} loading={sessions.loading} onClose={() => setWorkOpen(false)} onChanged={() => void reloadSessions()}
+        onShow={(id) => { setWorkOpen(false); onSelect(id); }} />}
       {report && <FleetReport onClose={() => setReport(false)} onSelect={(id) => onSelect(id)} />}
       {addOpen && <AssetModal onClose={() => setAddOpen(false)} onSaved={(a) => { setAddOpen(false); onSelect(a.id); }} />}
     </aside>
