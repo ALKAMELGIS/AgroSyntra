@@ -503,6 +503,12 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
     assert abs(sum(z["area_ha"] for z in rep["zones"]) - st["area_ha"]) / st["area_ha"] < 0.1
     assert len(rep["rates"]) == 3 and rep["product"]["unit"] == "seeds/ha" and rep["expected_t_ha"] == 8
     assert rep["trial"] and rep["trial"]["control_t_ha"] > 0 and rep["trial"]["vra_t_ha"] > 0
+    # economics: margins per zone and advice for next season
+    eco = client.get(f"{BASE}/yield-maps/{y['id']}/economics", headers=pro.h, params={"prescription_id": rx["id"], "crop_price": 900}).json()
+    assert [z["zone_class"] for z in eco["zones"]] == [1, 2, 3] and all(z["revenue_ha"] > 0 for z in eco["zones"])
+    assert eco["products"] == ["Seed"] and {z["advice"]["action"] for z in eco["zones"]} <= {"increase", "decrease", "keep", "test"}
+    assert "price" in eco["notes"][0]  # no seed price in this prescription
+    assert client.get(f"{BASE}/yield-maps/{y['id']}/economics", headers=pro.h, params={"prescription_id": rx["id"], "crop_price": 0}).status_code == 422
     # wrong column / unit gives a clear error, delete cleans up
     bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})
     assert bad.status_code == 400

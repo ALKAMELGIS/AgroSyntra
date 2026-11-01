@@ -194,3 +194,28 @@
 .fc-fd-row:hover:not(:disabled) { background: var(--surface-sunken); }
 .fc-fd-row:disabled { cursor: default; }
 @media (max-width: 720px) { .fc-fd-row { grid-template-columns: minmax(0, 1fr) auto; } .fc-fd-row > :nth-child(2), .fc-fd-row > :nth-child(3) { display: none; } }
+
+/* ---------- yield report: profitability */
+.pf { display: flex; flex-direction: column; gap: 10px; }
+.pf-inputs { display: flex; flex-wrap: wrap; gap: 10px; }
+.pf-price { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.pf-price .als-in { display: flex; align-items: center; gap: 6px; }
+.pf-price .input { width: 140px; height: 34px; }
+.pf-price em { font-style: normal; color: var(--text-3); font-size: 12px; }
+.pf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pf-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); min-width: 0; }
+.pf-kpis small { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-3); }
+.pf-kpis b { font-family: var(--font-display); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-kpis em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.pf-kpis .is-win { background: color-mix(in srgb, #12B76A 12%, var(--surface)); }
+.pf-kpis .is-win b { color: #067647; }
+.pf-kpis .is-loss { background: color-mix(in srgb, #F04438 10%, var(--surface)); }
+.pf-kpis .is-loss b { color: #B42318; }
+.pf-adv { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: help; }
+.pf-adv--increase { background: color-mix(in srgb, #12B76A 14%, transparent); color: #067647; }
+.pf-adv--decrease { background: color-mix(in srgb, #F79009 16%, transparent); color: #B54708; }
+.pf-adv--keep { background: color-mix(in srgb, #2E90FA 14%, transparent); color: #175CD3; }
+.pf-adv--test { background: var(--surface-sunken); color: var(--text-2); }
+[dir="rtl"] .pf-adv svg { transform: scaleX(-1); }
+.pf-why { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-2); }
+@media (max-width: 720px) { .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

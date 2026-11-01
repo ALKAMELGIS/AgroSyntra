@@ -123,6 +123,23 @@ def yield_report(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields
     return rep
 
 
+@router.get("/yield-maps/{ym_id}/economics")
+def yield_economics(ym_id: uuid.UUID, prescription_id: uuid.UUID, crop_price: float = Query(gt=0, le=1_000_000),
+                    product: int = Query(default=0, ge=0, le=7), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Revenue, input cost and margin per zone for the applied prescription; rate response from the strip trial and next season's rates."""
+    from app.services.rx_economics import economics
+
+    rep = yield_report(ym_id, ctx, None, prescription_id)
+    rx = ctx.db.get(Prescription, prescription_id)
+    prods = rx.products or []
+    if product >= len(prods):
+        raise BadRequest("No such product in the prescription")
+    out = economics(rep, prods[product], crop_price)
+    out["products"] = [p.get("name", "") for p in prods]
+    out["prescription"] = rep.get("prescription")
+    return out
+
+
 @router.delete("/yield-maps/{ym_id}", status_code=204)
 def delete_yield_map(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
     y = get_owned(ctx.db, YieldMap, ym_id, ctx.org.id, "Yield map")

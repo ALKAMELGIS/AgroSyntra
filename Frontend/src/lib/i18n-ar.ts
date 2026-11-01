@@ -341,7 +341,20 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
-  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Failed": "فشل", "Import now": "استيراد الآن", "Harvest → yield map": "حصاد ← خريطة إنتاج", "Application": "تطبيق",
+  "On": "مفعّل", "Fleet work report": "تقرير عمل الأسطول", "Machinery": "الآليات", "Field data": "بيانات الحقول", "Profitability": "الربحية", "Margin per zone, what the variable rate earned, and next season's rates": "الهامش لكل منطقة، وما ربحه المعدل المتغير، ومعدلات الموسم القادم",
+  "Crop price": "سعر المحصول", "Input": "المُدخل", "Revenue": "الإيراد", "Input cost": "تكلفة المُدخل", "Margin over input": "الهامش بعد المُدخل",
+  "Variable rate vs uniform": "المعدل المتغير مقابل الموحّد", "needs trial strips": "يحتاج شرائط تجربة", "Margin / ha": "الهامش / هكتار",
+  "Trial: Δ yield": "التجربة: فرق الإنتاج", "Return": "العائد", "Next season": "الموسم القادم", "Increase": "زيادة", "Decrease": "خفض", "Keep": "إبقاء",
+  "Enter the price you get per tonne to see revenue, input cost and margin per zone — and whether the variable rate paid.": "أدخل سعر بيع الطن لعرض الإيراد وتكلفة المُدخل والهامش لكل منطقة — ومعرفة إن كان المعدل المتغير مربحاً.",
+  "Each extra unit paid back well — try a little more": "كل وحدة إضافية أعادت عائداً جيداً — جرّب زيادة طفيفة",
+  "The extra input paid for itself — keep this rate": "غطّى المُدخل الإضافي تكلفته — أبقِ هذا المعدل",
+  "The extra input did not pay back — go back towards the standard rate": "لم يغطِّ المُدخل الإضافي تكلفته — عُد نحو المعدل القياسي",
+  "Cutting the rate cost no measurable yield — try cutting a little more": "خفض المعدل لم يُفقد إنتاجاً ملحوظاً — جرّب خفضاً إضافياً طفيفاً",
+  "The saving was worth more than the yield lost — keep this rate": "التوفير فاق قيمة الإنتاج المفقود — أبقِ هذا المعدل",
+  "The yield lost cost more than the input saved — go back towards the standard rate": "الإنتاج المفقود كلّف أكثر من التوفير — عُد نحو المعدل القياسي",
+  "Add the product price in the prescription to see input costs and margins": "أضف سعر المنتج في الوصفة لعرض تكاليف المُدخلات والهوامش",
+  "No strip trial in this prescription: zone differences mix soil potential and rate, so the rate response can't be measured": "لا توجد شرائط تجربة في هذه الوصفة: فروق المناطق تخلط بين قدرة التربة والمعدل، فلا يمكن قياس استجابة المعدل",
+  "The trial strips have few yield cells — treat the response as indicative": "خلايا الإنتاج في شرائط التجربة قليلة — اعتبر الاستجابة استرشادية", "Failed": "فشل", "Import now": "استيراد الآن", "Harvest → yield map": "حصاد ← خريطة إنتاج", "Application": "تطبيق",
   "Seeding": "زراعة", "Being prepared": "قيد التجهيز", "No matching field": "لا يوجد حقل مطابق", "Imported": "مستورد", "Nothing new to import": "لا جديد للاستيراد",
   "Operations Center is still preparing some data — it will be imported automatically": "ما زال Operations Center يجهّز بعض البيانات — ستُستورد تلقائياً", "Send to machines": "إرسال إلى الآلات", "The prescription is sent as ISOXML to the machine data platform. In John Deere Operations Center it appears in Files, from where Wireless Data Transfer delivers it to the display — no USB stick needed.":
     "تُرسل الوصفة بصيغة ISOXML إلى منصة بيانات الآلات. في John Deere Operations Center تظهر في Files، ومنها تنقلها خدمة Wireless Data Transfer إلى الشاشة — دون الحاجة إلى ذاكرة USB.", "John Deere Operations Center…": "John Deere Operations Center…",
@@ -376,6 +389,9 @@ function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^(Increase|Decrease|Keep) · ([\d,.]+)$/, (m) => `${{ Increase: "زيادة", Decrease: "خفض", Keep: "إبقاء" }[m[1]]} · ${m[2]}`],
+  [/^Rate, (.+)$/, (m) => `المعدل، ${m[1]}`],
+  [/^([+-]?[\d,.]+) t$/, (m) => `${m[1]} طن`],
   [/^Harvests become yield maps, applications and seeding become operations · checked (.+)$/, (m) => `الحصاد يصبح خرائط إنتاج، والتطبيقات والزراعة تصبح عمليات · آخر فحص ${tf(m[1])}`],
   [/^(\d+) field operations imported$/, (m) => `تم استيراد ${m[1]} عمليات حقلية`],
   [/^([\d.,]+)% of field$/, (m) => `${m[1]}% من الحقل`],

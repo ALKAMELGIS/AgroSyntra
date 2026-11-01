@@ -8,6 +8,7 @@ import { errorMessage, useApi } from "@/lib/hooks";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { Dropdown } from "../Dropdown";
 import { useWorkspace } from "../workspace";
+import { Profitability } from "./Profitability";
 
 export type YieldStats = {
   mean_t_ha: number; median_t_ha: number; p10_t_ha: number; p90_t_ha: number; min_t_ha: number; max_t_ha: number; cv_pct: number | null;
@@ -169,6 +170,15 @@ export function YieldMaps({ field, seasons }: { field: FieldT; seasons: Season[]
             {!rxId && <p className="yl-hint">Pick the prescription you applied to see yield by rate and the strip-trial comparison (control vs variable rate).</p>}
             {rxId && report.data && <RateAndTrial r={report.data} />}
           </div>
+
+          {rxId && (
+            <div className="yl-card">
+              <div className="yl-title">
+                <div><b>Profitability</b><small>Margin per zone, what the variable rate earned, and next season's rates</small></div>
+              </div>
+              <Profitability yieldId={cur.id} rxId={rxId} crop={cur.crop} />
+            </div>
+          )}
         </>
       )}
 
