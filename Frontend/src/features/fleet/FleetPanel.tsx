@@ -280,7 +280,8 @@ function AssetDetail({ a, grab, peek, onBack, onTrack, onPlayhead, onFocus }: {
 export function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; onClose: () => void; onSaved: (a: FleetAssetT) => void }) {
   const toast = useToast();
   const [v, setV] = useState({ name: asset?.name ?? "", kind: asset?.kind ?? "tractor", make: asset?.make ?? "", model: asset?.model ?? "",
-    color: asset?.color ?? "#16B364", implement_width_m: asset?.implement_width_m ?? "" as number | "", active: asset?.active ?? true });
+    color: asset?.color ?? "#16B364", implement_width_m: asset?.implement_width_m ?? "" as number | "", active: asset?.active ?? true,
+    geofence: asset?.geofence ?? true });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -299,13 +300,17 @@ export function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; o
       footer={<>{asset && <Button variant="ghost" onClick={del}>Delete</Button>}<span className="grow" /><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!v.name.trim()} onClick={save}>Save</Button></>}>
       <div className="ir-form">
         <label className="ir-f ir-f--wide"><span>Name</span><input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. JD 8R 410, Pickup 3" /></label>
-        <label className="ir-f"><span>Type</span><select className="select" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="ir-f"><span>Type</span><select className="select" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value, geofence: ["tractor", "sprayer", "combine", "implement", "drone"].includes(e.target.value) })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="ir-f"><span>Colour</span><input className="input" type="color" value={v.color} onChange={(e) => setV({ ...v, color: e.target.value })} /></label>
         <label className="ir-f"><span>Make</span><input className="input" value={v.make} onChange={(e) => setV({ ...v, make: e.target.value })} placeholder="John Deere, Case IH…" /></label>
         <label className="ir-f"><span>Model</span><input className="input" value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })} /></label>
         <label className="ir-f"><span>Implement / working width</span>
           <span className="als-in"><input className="input num" type="number" min={0} step={0.5} value={v.implement_width_m} onChange={(e) => setV({ ...v, implement_width_m: e.target.value === "" ? "" : Number(e.target.value) })} /><em>m</em></span>
           <small>Used to compute the area covered</small></label>
+        <label className="ir-f"><span>Alert when it leaves the farm</span>
+          <select className="select" value={v.geofence ? "1" : "0"} onChange={(e) => setV({ ...v, geofence: e.target.value === "1" })}>
+            <option value="1">On</option><option value="0">Off</option></select>
+          <small>Usually on for field machinery, off for road vehicles</small></label>
         {asset && <label className="ir-f"><span>Tracking</span><select className="select" value={v.active ? "1" : "0"} onChange={(e) => setV({ ...v, active: e.target.value === "1" })}><option value="1">Active</option><option value="0">Paused (ignore new positions)</option></select></label>}
         {!asset && <p className="subtle ir-f--wide" style={{ margin: 0, fontSize: 12 }}>Machines from connected sources are added automatically. Add one by hand to import GPX/CSV tracks for it.</p>}
       </div>

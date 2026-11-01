@@ -118,10 +118,17 @@ def status(a: FleetAsset, now: datetime | None = None) -> str:
     return "off" if a.last.get("engine_on") is False else "idle"
 
 
+FIELD_MACHINERY = {"tractor", "sprayer", "combine", "implement", "drone"}
+
+
+def geofence_on(a: FleetAsset) -> bool:
+    return a.geofence if a.geofence is not None else a.kind in FIELD_MACHINERY
+
+
 def asset_out(a: FleetAsset, conn_names: dict | None = None) -> dict:
     return {"id": str(a.id), "name": a.name, "kind": a.kind, "make": a.make, "model": a.model, "color": a.color, "external_id": a.external_id,
             "connection_id": str(a.connection_id) if a.connection_id else None, "connection": (conn_names or {}).get(a.connection_id, "Manual"),
-            "implement_width_m": a.implement_width_m, "active": a.active, "last": a.last, "last_at": a.last_at.isoformat() if a.last_at else None,
+            "implement_width_m": a.implement_width_m, "active": a.active, "geofence": geofence_on(a), "last": a.last, "last_at": a.last_at.isoformat() if a.last_at else None,
             "status": status(a)}
 
 
@@ -149,8 +156,9 @@ def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points
         if dt <= 0 or dt > 600:  # gaps over 10 min are not driving
             continue
         d = _hav_m((p0["lon"], p0["lat"]), (p1["lon"], p1["lat"]))
-        v = p1["speed"] if p1["speed"] is not None else d / dt * 3.6
-        if v > 120:  # GPS jump
+        implied = d / dt * 3.6
+        v = p1["speed"] if p1["speed"] is not None else implied
+        if v > 160 or (implied > 60 and implied > 2.5 * v + 20):  # GPS jump / out-of-order fix: the movement is impossible
             continue
         vmax = max(vmax, v)
         moving = v >= MOVING_KMH

@@ -1,4 +1,5 @@
-import { Bell, CheckCheck, CloudRain, Droplets, Flame, ImageIcon, RefreshCw, Settings2, Snowflake, TrendingDown, Waves, Wind, X } from "lucide-react";
+import { Bell, CheckCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -21,6 +22,10 @@ const KIND: Record<string, { icon: ReactNode; label: string }> = {
   frost: { icon: <Snowflake size={15} />, label: "Frost" },
   wind: { icon: <Wind size={15} />, label: "Strong wind" },
   rain: { icon: <CloudRain size={15} />, label: "Heavy rain" },
+  fleet_geofence: { icon: <MapPinOff size={15} />, label: "Machine left the farm" },
+  fleet_idle: { icon: <Timer size={15} />, label: "Machine idling with the engine on" },
+  fleet_fuel: { icon: <Fuel size={15} />, label: "Low fuel" },
+  fleet_offline: { icon: <WifiOff size={15} />, label: "Machine stopped reporting while working" },
 };
 
 function ago(iso: string): string {
@@ -41,6 +46,7 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
   const [settings, setSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const nav = useNavigate();
 
   const load = useCallback(async () => {
     try { setData(await api<AlertList>("/alerts?limit=60")); } catch { /* offline: keep the last list */ }
@@ -62,6 +68,7 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
       setData((d) => d && { ...d, unread: Math.max(0, d.unread - 1), items: d.items.map((x) => (x.id === a.id ? { ...x, read: true } : x)) });
       void api(`/alerts/${a.id}/read`, { method: "POST" }).catch(() => undefined);
     }
+    if (typeof a.data.asset_id === "string") { setOpen(false); nav(`/fleet/${a.data.asset_id}`); return; } // fleet alerts open the machine live
     const fid = a.field_id ?? (Array.isArray(a.data.field_ids) ? (a.data.field_ids as string[])[0] : null);
     if (fid) { setOpen(false); onOpenField(fid); }
   };
@@ -117,7 +124,7 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
               <div className="al-empty">
                 <Bell size={24} />
                 <b>No alerts yet</b>
-                <p>AgroSyntra checks every field for new Sentinel-2 images and weather risks every few hours. You'll see new clear images, drops in vegetation or moisture, heat, frost, wind and heavy rain here.</p>
+                <p>AgroSyntra checks every field for new Sentinel-2 images and weather risks every few hours. You'll see new clear images, drops in vegetation or moisture, heat, frost, wind, heavy rain and machine alerts here.</p>
               </div>
             )}
             {groups.map(([label, list]) => list.length > 0 && (
@@ -181,6 +188,9 @@ function AlertSettings({ onClose }: { onClose: () => void }) {
             {num("frost_c", "Frost below", "°C", 1)}
             {num("wind_kmh", "Wind from", "km/h", 5)}
             {num("rain_mm", "Rain from", "mm/day", 1)}
+            {num("fleet_geofence_m", "Farm boundary margin", "m", 50)}
+            {num("fleet_idle_min", "Idle alert after", "min", 5)}
+            {num("fleet_fuel_pct", "Low fuel below", "%", 5)}
           </div>
           <label className="als-row als-email">
             <span className="grow"><b>E-mail me</b><small>Warnings and critical alerts, grouped per check (needs SMTP set up on the server)</small></span>

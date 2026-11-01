@@ -341,11 +341,25 @@ const FLEET: Record<string, string> = {
   "Speed key": "مفتاح السرعة", "Speed unit (kmh, kn, mps, mph)": "وحدة السرعة (kmh، kn، mps، mph)", "API key header name": "اسم ترويسة مفتاح API", "API key / bearer token": "مفتاح API / رمز Bearer",
   "Application (client) id": "معرّف التطبيق (العميل)", "Client secret": "سر العميل", "Operations Center organisation id": "معرّف المؤسسة في Operations Center", "API base URL": "الرابط الأساسي للواجهة",
   "never": "أبداً",
+  "On": "مفعّل", "Machine left the farm": "خروج آلة من المزرعة", "Machine idling with the engine on": "آلة متوقفة والمحرك يعمل", "Low fuel": "انخفاض الوقود",
+  "Machine stopped reporting while working": "توقف آلة عن الإرسال أثناء العمل", "Farm boundary margin": "هامش حدود المزرعة", "Idle alert after": "تنبيه التوقف بعد",
+  "Low fuel below": "انخفاض الوقود تحت", "Alert when it leaves the farm": "تنبيه عند خروجها من المزرعة", "Usually on for field machinery, off for road vehicles": "عادةً مفعّل للآليات الحقلية ومعطّل لمركبات الطرق",
+  "Plan refuelling before it stops in the field.": "خطّط للتزود بالوقود قبل أن تتوقف في الحقل.",
+  "AgroSyntra checks every field for new Sentinel-2 images and weather risks every few hours. You'll see new clear images, drops in vegetation or moisture, heat, frost, wind, heavy rain and machine alerts here.":
+    "يفحص AgroSyntra كل حقل بحثاً عن صور Sentinel-2 جديدة ومخاطر الطقس كل بضع ساعات. ستظهر هنا الصور الصافية الجديدة وانخفاضات الغطاء النباتي أو الرطوبة والحرارة والصقيع والرياح والأمطار الغزيرة وتنبيهات الآلات.",
 };
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // fleet
+  [/^(.+) left the farm$/, (m) => `${m[1]} خرجت من المزرعة`],
+  [/^([\d.]+) km from the nearest field(?:, moving at (\d+) km\/h)?\. Open it to follow it live\.$/, (m) => `على بعد ${m[1]} كم من أقرب حقل${m[2] ? ` وتسير بسرعة ${m[2]} كم/س` : ""}. افتحها لمتابعتها مباشرة.`],
+  [/^(.+) idle for (?:(\d+) h )?(\d+) min with the engine on$/, (m) => `${m[1]} متوقفة منذ ${m[2] ? `${m[2]} س ` : ""}${m[3]} دقيقة والمحرك يعمل`],
+  [/^Stopped (in (.+)|outside your fields) — check whether the engine can be switched off\.$/, (m) => `${m[2] ? `متوقفة في ${m[2]}` : "متوقفة خارج حقولك"} — تحقق من إمكانية إطفاء المحرك.`],
+  [/^(.+) fuel low: (\d+)%$/, (m) => `وقود ${m[1]} منخفض: ${m[2]}%`],
+  [/^(.+) stopped reporting while (working|driving)$/, (m) => `${m[1]} توقفت عن الإرسال أثناء ${m[2] === "working" ? "العمل" : "القيادة"}`],
+  [/^Last position (in (.+)|outside your fields) — tracker unplugged, no mobile coverage or the machine was switched off abruptly\.$/,
+    (m) => `${m[2] ? `آخر موقع في ${m[2]}` : "آخر موقع خارج حقولك"} — جهاز التتبع مفصول أو لا توجد تغطية أو أُطفئت الآلة فجأة.`],
   [/^(Working|Moving|Idle|Engine off)((?: · .+)?)$/, (m) => [FLEET[m[1]], ...m[2].split(" · ").slice(1).map((x) => x.replace(/^([\d.,]+) km\/h$/, "$1 كم/س"))].join(" · ")],
   [/^Offline · (.+)$/, (m) => `غير متصلة · ${tf(m[1])}`],
   [/^(\d+) machines?(?: · updated (.+))?$/, (m) => `${m[1]} آلات${m[2] ? ` · حُدّث ${tf(m[2])}` : ""}`],

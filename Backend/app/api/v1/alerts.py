@@ -90,7 +90,8 @@ def put_settings(body: dict, ctx: OrgContext = Depends(get_org_context)):
         if isinstance(d, bool):
             cur[k] = bool(v)
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
-            lo, hi = {"drop_ndvi": (0.03, 0.4), "drop_area_pct": (1, 100), "heat_c": (25, 60), "frost_c": (-10, 10), "wind_kmh": (10, 120), "rain_mm": (1, 200)}[k]
+            lo, hi = {"drop_ndvi": (0.03, 0.4), "drop_area_pct": (1, 100), "heat_c": (25, 60), "frost_c": (-10, 10), "wind_kmh": (10, 120), "rain_mm": (1, 200),
+                      "fleet_geofence_m": (0, 5000), "fleet_idle_min": (5, 240), "fleet_fuel_pct": (5, 50)}[k]
             cur[k] = min(max(float(v), lo), hi)
     row = ctx.db.scalar(select(AlertPreference).where(AlertPreference.org_id == ctx.org.id, AlertPreference.user_id == ctx.user.id))
     if row is None:

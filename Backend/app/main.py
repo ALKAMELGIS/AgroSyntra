@@ -36,18 +36,21 @@ async def lifespan(_: FastAPI):
 
 
 async def _fleet_loop() -> None:
-    """Pull connectors (Traccar, John Deere, Trimble, REST) every `fleet_poll_seconds`; push sources arrive on their own."""
+    """Pull connectors (Traccar, John Deere, Trimble, REST) every `fleet_poll_seconds` (push sources arrive on their own), then check fleet alerts."""
     log = logging.getLogger("agrosyntra.fleet")
     await asyncio.sleep(20)
     while True:
         try:
             def run() -> dict:
                 from app.db.session import SessionLocal
+                from app.services.fleet.alerts import check_all
                 from app.services.fleet.service import sync_all
 
                 db = SessionLocal()
                 try:
-                    return sync_all(db, settings.fleet_poll_seconds)
+                    r = sync_all(db, settings.fleet_poll_seconds)
+                    r["alerts"] = check_all(db)
+                    return r
                 finally:
                     db.close()
 

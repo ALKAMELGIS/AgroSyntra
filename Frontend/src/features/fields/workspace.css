@@ -1414,3 +1414,7 @@
 .vra-exp-menu { min-width: 236px; }
 .vra-exp-menu button:has(small) { flex-direction: column; align-items: flex-start; gap: 1px; height: auto; padding-top: 7px; padding-bottom: 7px; }
 .vra-exp-menu .vra-exp-h { white-space: nowrap; }
+.al-ic--fleet_geofence { background: color-mix(in srgb, #F04438 14%, transparent); color: #D92D20; }
+.al-ic--fleet_idle { background: color-mix(in srgb, #F79009 16%, transparent); color: #DC6803; }
+.al-ic--fleet_fuel { background: color-mix(in srgb, #F79009 16%, transparent); color: #DC6803; }
+.al-ic--fleet_offline { background: color-mix(in srgb, #667085 14%, transparent); color: #475467; }

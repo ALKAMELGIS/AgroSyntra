@@ -194,3 +194,82 @@ def test_generic_rest_mapping_and_gpx_import(client, make_account):
     assert bad.status_code == 400
     # viewers can't manage connections
     assert client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "nope", "name": "x"}).status_code == 400
+
+
+def test_fleet_alerts_geofence_idle_fuel_offline(client, make_account, db):
+    import uuid as _uuid
+
+    from app.services.fleet import alerts as fleet_alerts
+
+    a = make_account()
+    org = _uuid.UUID(a.org_id)
+    client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD})
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    now = datetime.now(UTC)
+
+    def send(dev, lat, lon, ago_min=0, **kw):
+        r = client.post(f"{BASE}/fleet/ingest/{tok}", json={"device_id": dev, "lat": lat, "lon": lon, "ts": (now - timedelta(minutes=ago_min)).isoformat(), **kw})
+        assert r.status_code == 200, r.text
+
+    def check(at=None):
+        fleet_alerts._zone_cache.clear()
+        db.expire_all()
+        return fleet_alerts.check_org(db, org, now=at)
+
+    def kinds():
+        return [x["kind"] for x in client.get(f"{BASE}/alerts", headers=a.h).json()["items"]]
+
+    # tractor inside the field, then 3 km away → "left the farm" once; a pickup outside never triggers the geofence
+    send("TR", 48.501, 32.003, 2, speed=8, ignition=True, fuel=60)
+    send("PK", 48.501, 32.003, 2, speed=30, ignition=True)
+    pk = next(x for x in client.get(f"{BASE}/fleet/assets", headers=a.h).json() if x["external_id"] == "PK")
+    assert pk["geofence"] is True  # new devices start as tractors
+    assert client.patch(f"{BASE}/fleet/assets/{pk['id']}", headers=a.h, json={"kind": "pickup"}).json()["geofence"] is False
+    assert check() == 0
+    send("TR", 48.53, 32.003, 1, speed=25, ignition=True, fuel=55)
+    send("PK", 48.53, 32.003, 1, speed=60, ignition=True)
+    assert check() == 1 and check() == 0
+    al = client.get(f"{BASE}/alerts", headers=a.h).json()["items"]
+    assert al[0]["kind"] == "fleet_geofence" and al[0]["severity"] == "critical" and "left the farm" in al[0]["title"]
+    assert "km from the nearest field" in al[0]["body"] and al[0]["data"]["asset_id"]
+    # sprayer: drove in, then engine on without moving for 25 min → idle alert (once)
+    send("SP", 48.5012, 32.002, 40, speed=12, ignition=True)
+    for m in (25, 20, 15, 10, 5, 0):
+        send("SP", 48.5012, 32.002, m, speed=0, ignition=True)
+    assert check() == 1 and "fleet_idle" in kinds()
+    idle = next(x for x in client.get(f"{BASE}/alerts", headers=a.h).json()["items"] if x["kind"] == "fleet_idle")
+    assert "25 min" in idle["title"] and idle["field_name"] == "North"
+    assert check() == 0
+    send("SP", 48.5012, 32.002, 45, speed=0, ignition=True)  # late-arriving older point: still the same stop
+    assert check() == 0
+    # low fuel: once per tank, re-armed after refuelling
+    send("TR", 48.53, 32.004, 0, speed=20, ignition=True, fuel=12)
+    assert check() == 1
+    send("TR", 48.53, 32.005, -1, speed=20, ignition=True, fuel=9)
+    assert check() == 0
+    send("TR", 48.53, 32.006, -2, speed=20, ignition=True, fuel=90)
+    assert check() == 0
+    send("TR", 48.53, 32.007, -3, speed=20, ignition=True, fuel=11)
+    assert check() == 1
+    # pickup was driving, then nothing for 20 min → "stopped reporting while driving"
+    assert check(now + timedelta(minutes=20)) >= 1
+    off = [x for x in client.get(f"{BASE}/alerts", headers=a.h).json()["items"] if x["kind"] == "fleet_offline"]
+    assert any("while driving" in x["title"] for x in off)
+    # muting a kind hides it from the bell; thresholds are clamped
+    s = client.put(f"{BASE}/alerts/settings", headers=a.h, json={"fleet_idle": False, "fleet_idle_min": 1, "fleet_fuel_pct": 90}).json()
+    assert s["fleet_idle_min"] == 5 and s["fleet_fuel_pct"] == 50
+    assert "fleet_idle" not in kinds() and "fleet_geofence" in kinds()
+    # geofence can be switched per machine
+    assert client.patch(f"{BASE}/fleet/assets/{pk['id']}", headers=a.h, json={"geofence": True}).json()["geofence"] is True
+
+
+def test_track_ignores_gps_jumps(client, make_account):
+    a = make_account()
+    tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
+    t0 = datetime.now(UTC) - timedelta(minutes=30)
+    pts = [{"device_id": "J", "lat": 48.50 + i * 0.0001, "lon": 32.0, "ts": (t0 + timedelta(seconds=5 * i)).isoformat(), "speed": 8} for i in range(60)]
+    pts[30] = {**pts[30], "lat": 48.60}  # one fix 11 km away for 5 s
+    client.post(f"{BASE}/fleet/ingest/{tok}", json=pts)
+    aid = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]["id"]
+    st = client.get(f"{BASE}/fleet/assets/{aid}/track", headers=a.h, params={"from": (t0 - timedelta(minutes=1)).isoformat()}).json()["stats"]
+    assert st["distance_km"] < 0.7 and st["max_kmh"] < 20

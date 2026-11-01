@@ -5,7 +5,7 @@ export type FleetLast = {
 };
 export type FleetAssetT = {
   id: string; name: string; kind: string; make: string; model: string; color: string; external_id: string; connection_id: string | null; connection: string;
-  implement_width_m: number | null; active: boolean; last: FleetLast; last_at: string | null; status: FleetStatus;
+  implement_width_m: number | null; active: boolean; geofence: boolean; last: FleetLast; last_at: string | null; status: FleetStatus;
 };
 export type FleetLive = { assets: FleetAssetT[]; counts: Partial<Record<FleetStatus, number>>; server_time: string };
 export type TrackT = {
@@ -48,7 +48,11 @@ export function trackSegments(t: TrackT | null, upto?: number): GeoJSON.FeatureC
   const feats: GeoJSON.Feature[] = [];
   for (let i = 1; i < n; i++) {
     const a = pts[i - 1], b = pts[i];
-    if (new Date(b.t).getTime() - new Date(a.t).getTime() > 10 * 60_000) continue; // gap
+    const dt = (new Date(b.t).getTime() - new Date(a.t).getTime()) / 1000;
+    if (dt > 600 || dt <= 0) continue; // gap
+    const dy = (b.lat - a.lat) * 111_320, dx = (b.lon - a.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+    const kmh = (Math.hypot(dx, dy) / dt) * 3.6;
+    if (kmh > 160 || (kmh > 60 && kmh > 2.5 * (b.v ?? kmh) + 20)) continue; // GPS jump: don't draw a line across the map
     feats.push({ type: "Feature", properties: { v: b.v, w: b.w }, geometry: { type: "LineString", coordinates: [[a.lon, a.lat], [b.lon, b.lat]] } });
   }
   return { type: "FeatureCollection", features: feats };

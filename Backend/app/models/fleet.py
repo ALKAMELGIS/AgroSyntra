@@ -43,6 +43,8 @@ class FleetAsset(IdMixin, TimestampMixin, TenantMixin, Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)  # latest normalised position + derived state
     last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    geofence: Mapped[bool | None] = mapped_column(Boolean)  # alert when it leaves the farm; None = by kind (field machinery yes, road vehicles no)
+    alert_state: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
 
 
 class FleetPosition(IdMixin, TenantMixin, Base):

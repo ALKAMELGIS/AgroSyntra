@@ -198,6 +198,7 @@ class AssetIn(BaseModel):
     model: str = ""
     color: str = PField(default="#16B364", pattern="^#[0-9A-Fa-f]{6}$")
     implement_width_m: float | None = PField(default=None, gt=0, le=60)
+    geofence: bool | None = None
 
 
 class AssetPatch(BaseModel):
@@ -208,6 +209,7 @@ class AssetPatch(BaseModel):
     color: str | None = PField(default=None, pattern="^#[0-9A-Fa-f]{6}$")
     implement_width_m: float | None = PField(default=None, ge=0, le=60)
     active: bool | None = None
+    geofence: bool | None = None
 
 
 def _names(ctx: OrgContext) -> dict:
