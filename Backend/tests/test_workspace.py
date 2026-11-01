@@ -525,6 +525,22 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
     assert row["prescription"] == {"id": rx["id"], "name": "Seeding", "linked": True} and row["trial"] and row["inputs"][0]["name"] == "Seed"
     assert row["advice"] and farm["prices"] == {"wheat": 900} and farm["totals"]["with_trial"] >= 1
     assert farm["totals"]["inputs_saved"] and farm["totals"]["inputs_saved"][0]["quantity_unit"] == "seeds"
+    # season report: PDF / Word / Excel, English and Arabic
+    import io as _io
+
+    from docx import Document as _Doc
+    from openpyxl import load_workbook as _lwb
+    for lang in ("en", "ar"):
+        pdf = client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "pdf", "lang": lang, "prices": "wheat:900"})
+        assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-" and pdf.headers["content-type"] == "application/pdf"
+        dx = client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "docx", "lang": lang, "prices": "wheat:900"})
+        text = "\n".join(p.text for p in _Doc(_io.BytesIO(dx.content)).paragraphs)
+        assert ("Season report" if lang == "en" else "تقرير الموسم") in "\n".join(c.text for t_ in _Doc(_io.BytesIO(dx.content)).tables for r in t_.rows for c in r.cells) + text
+        wb = _lwb(_io.BytesIO(client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "xlsx", "lang": lang, "prices": "wheat:900"}).content))
+        assert len(wb.sheetnames) == 4 and wb.worksheets[0].sheet_view.rightToLeft == (lang == "ar")
+        zones = wb.worksheets[2]
+        assert zones.max_row >= 4 and any(c.value for c in zones["J"][1:])  # advice per zone filled from the trial
+    assert client.get(f"{BASE}/reports/season", headers=pro.h, params={"format": "odt"}).status_code == 422
     # wrong column / unit gives a clear error, delete cleans up
     bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})
     assert bad.status_code == 400

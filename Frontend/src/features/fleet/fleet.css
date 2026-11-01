@@ -248,3 +248,18 @@
 .vr-down { color: #B42318; display: inline-flex; align-items: center; gap: 2px; }
 .vr-adv { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 900px) { .vr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- season report modal */
+.sr { display: flex; flex-direction: column; gap: 12px; }
+.sr-formats { display: flex; flex-direction: column; gap: 6px; }
+.sr-fmt { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  text-align: start; cursor: pointer; }
+.sr-fmt.is-on { border-color: #12B76A; box-shadow: 0 0 0 1px #12B76A inset; background: color-mix(in srgb, #12B76A 6%, var(--surface)); }
+.sr-fmt b { font-size: 13.5px; color: var(--text); }
+.sr-fmt small { display: block; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.sr-rec { font-style: normal; margin-inline-start: 8px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #12B76A; color: #fff; }
+.sr-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; flex: none; }
+.sr-ic--pdf { background: #FEE4E2; color: #B42318; }
+.sr-ic--docx { background: #D1E9FF; color: #175CD3; }
+.sr-ic--xlsx { background: #DCFAE6; color: #067647; }
+.sr-prices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px; }

@@ -1,8 +1,11 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Link } from "react-router-dom";
-import { Alert, Empty, Spinner, Stat } from "@/design-system/components";
+import { FileText } from "lucide-react";
+import { useState } from "react";
+import { Alert, Button, Empty, Spinner, Stat } from "@/design-system/components";
 import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { SeasonReportModal } from "./SeasonReportModal";
 import { VraResults } from "./VraResults";
 import "@/features/fleet/fleet.css";
 
@@ -15,12 +18,17 @@ const PIE = ["#16B364", "#3BCB7F", "#A3E635", "#0B4F35", "#3B82F6", "#F5A524", "
 
 export default function AnalyticsPage() {
   const o = useApi<Overview>("/analytics/overview");
+  const [report, setReport] = useState(false);
   if (o.loading) return <Spinner />;
   if (o.error) return <Alert tone="error">{o.error.message}</Alert>;
   const d = o.data!;
   return (
     <div className="page">
-      <div><h1>Analytics</h1><p className="muted">Farm-wide overview of area, crops, vegetation and activity.</p></div>
+      <div className="row between wrap" style={{ gap: 12 }}>
+        <div><h1>Analytics</h1><p className="muted">Farm-wide overview of area, crops, vegetation and activity.</p></div>
+        <Button variant="primary" icon={<FileText size={16} />} onClick={() => setReport(true)}>Season report</Button>
+      </div>
+      {report && <SeasonReportModal onClose={() => setReport(false)} />}
       <div className="grid grid-4">
         <Stat label="Fields" value={d.fields} />
         <Stat label="Total area" value={ha(d.area_ha, 0)} />
