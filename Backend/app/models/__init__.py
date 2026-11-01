@@ -21,6 +21,7 @@ from app.models.precision import (
     TrialObservation,
     TrialPlot,
     TrialTreatment,
+    YieldMap,
     Zone,
     ZoneMap,
 )
@@ -30,5 +31,5 @@ __all__ = [
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
     "Subscription", "Trial", "TrialObservation", "TrialPlot", "TrialTreatment", "UsageEvent", "User",
-    "WeatherCache", "Zone", "ZoneMap",
+    "WeatherCache", "YieldMap", "Zone", "ZoneMap",
 ]

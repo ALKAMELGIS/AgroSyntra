@@ -138,3 +138,23 @@ class TrialObservation(IdMixin, TimestampMixin, TenantMixin, Base):
     metric: Mapped[str] = mapped_column(String(60), nullable=False)  # yield_t_ha, ndvi, plant_count, ...
     value: Mapped[float] = mapped_column(Float, nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class YieldMap(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Cleaned yield-monitor map of one harvest (10 m grid, t/ha) + cleaning summary."""
+
+    __tablename__ = "yield_maps"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    season_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("seasons.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    crop: Mapped[str] = mapped_column(String(80), default="", server_default="", nullable=False)
+    harvested_on: Mapped[date | None] = mapped_column(Date)
+    source_file: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
+    yield_column: Mapped[str] = mapped_column(String(80), nullable=False)
+    unit: Mapped[str] = mapped_column(String(10), nullable=False)  # unit of the source column (converted to t/ha)
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    value_range: Mapped[list | None] = mapped_column(JSONB)
+    grid_key: Mapped[str | None] = mapped_column(String(300))
+    image_key: Mapped[str | None] = mapped_column(String(300))
+    corners: Mapped[list | None] = mapped_column(JSONB)

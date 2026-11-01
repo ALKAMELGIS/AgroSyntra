@@ -6,17 +6,19 @@ import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { CompareTab } from "./CompareTab";
 import { TimeSeriesTab } from "./TimeSeriesTab";
+import { YieldMaps } from "./YieldMaps";
 
 /** Measured yields per season (what was actually harvested) + index trends + date comparison. Vegetation indices are
  * shown as indicators only — they are never presented as yield. */
 export function YieldTab({ field, seasons, onEditCrop }: { field: FieldT; seasons: Season[]; onEditCrop: () => void }) {
   const { can } = useAuth();
-  const [view, setView] = useState<"yield" | "trends" | "compare">("yield");
+  const [view, setView] = useState<"maps" | "yield" | "trends" | "compare">("maps");
   const rows = [...field.crops].sort((a, b) => (b.sowing_date ?? "").localeCompare(a.sowing_date ?? ""));
   const seasonName = (id: string) => seasons.find((s) => s.id === id)?.name ?? "—";
   return (
     <div className="col gap-4">
-      <Segmented options={[{ id: "yield", label: "Seasons & yield" }, { id: "trends", label: "Index trends" }, { id: "compare", label: "Compare dates" }]} value={view} onChange={setView} />
+      <Segmented options={[{ id: "maps", label: "Yield maps" }, { id: "yield", label: "Seasons" }, { id: "trends", label: "Index trends" }, { id: "compare", label: "Compare dates" }]} value={view} onChange={setView} />
+      {view === "maps" && <YieldMaps field={field} seasons={seasons} />}
       {view === "yield" && (
         <>
           <div className="row between">
@@ -47,7 +49,7 @@ export function YieldTab({ field, seasons, onEditCrop }: { field: FieldT; season
               </table>
             </div>
           )}
-          <p className="subtle">Yield-monitor files (per-pass maps) are not imported yet; record the field average after harvest.</p>
+          <p className="subtle">Upload yield-monitor files in “Yield maps” — the cleaned field average is recorded here automatically.</p>
         </>
       )}
       {view === "trends" && <TimeSeriesTab field={field} />}

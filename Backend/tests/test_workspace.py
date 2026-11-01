@@ -413,3 +413,117 @@ def test_detect_field_boundary_by_click(client, pro, monkeypatch):
     # clicking the bare desert is refused with a clear message
     desert = geo.project(geo.point(0, 0).__class__(pt_utm.x - 700, pt_utm.y), crs, "EPSG:4326")
     assert client.post("/api/v1/fields/detect", headers=pro.h, json={"lon": desert.x, "lat": desert.y}).status_code == 400
+
+
+def _yield_shapefile(n_rows=40, spacing_m=8.0, kg=True, seed=1):
+    """Combine passes over FIELD (UTM 36N): yield 6→10 t/ha west→east, with spikes, zeros, a stop and edge points."""
+    import numpy as np
+    import shapefile
+    from pyproj import Transformer
+    from shapely.geometry import shape
+
+    from app.services.geo import to_utm
+
+    rng = np.random.default_rng(seed)
+    gp, crs = to_utm(shape(FIELD))
+    x0, y0, x1, y1 = gp.bounds
+    xs, ys = np.meshgrid(np.arange(x0 - 30, x1 + 30, spacing_m), np.linspace(y0 - 20, y1 + 20, n_rows))
+    xs, ys = xs.ravel(), ys.ravel()
+    true = 6 + 4 * (xs - x0) / (x1 - x0)
+    yld = true + rng.normal(0, 0.35, xs.size)
+    speed = np.full(xs.size, 6.5) + rng.normal(0, 0.3, xs.size)
+    k = xs.size
+    spikes = rng.choice(k, k // 50, replace=False)
+    yld[spikes] = 45.0
+    zeros = rng.choice(k, k // 50, replace=False)
+    yld[zeros] = 0.0
+    stop = rng.choice(k, k // 80, replace=False)
+    speed[stop] = 0.2
+    yld[stop] = 2.0
+    lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(xs, ys)
+    shp, shx, dbf = io.BytesIO(), io.BytesIO(), io.BytesIO()
+    w = shapefile.Writer(shp=shp, shx=shx, dbf=dbf, shapeType=shapefile.POINT)
+    w.field("Yld_Vol_Dr", "N", 12, 2)  # volume first in the table: mass must still be picked
+    w.field("Yld_Mass_D", "N", 12, 2)
+    w.field("Speed", "N", 8, 2)
+    w.field("Moisture", "N", 8, 2)
+    for i in range(k):
+        w.point(float(lon[i]), float(lat[i]))
+        w.record(float(yld[i] * 14.9), float(yld[i] * (1000 if kg else 1)), float(speed[i]), 14.0)
+    w.close()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for ext, b in (("shp", shp), ("shx", shx), ("dbf", dbf)):
+            z.writestr(f"harvest.{ext}", b.getvalue())
+        z.writestr("harvest.prj", 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]')
+    from shapely import contains_xy
+    inside = contains_xy(gp, xs, ys)
+    return buf.getvalue(), float(true[inside].mean())
+
+
+def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel):
+    field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "Y", "geometry": FIELD}).json()
+    fid = field["id"]
+    data, true_mean = _yield_shapefile()
+    files = {"file": ("harvest.zip", data, "application/zip")}
+    pv = client.post(f"{BASE}/fields/{fid}/yield-maps/preview", headers=pro.h, files=files)
+    assert pv.status_code == 200, pv.text
+    pv = pv.json()
+    assert pv["yield_column"] == "Yld_Mass_D" and pv["unit"] == "kg/ha" and pv["speed_column"] == "Speed" and pv["moisture_column"] == "Moisture"
+    assert 30 < pv["inside_pct"] < 100
+    season = client.post(f"{BASE}/seasons", headers=pro.h, json={"name": "S26", "start_date": "2025-09-01", "end_date": "2026-08-31"}).json()
+    cr = client.put(f"{BASE}/fields/{fid}/crops", headers=pro.h, json={"season_id": season["id"], "crop": "Wheat", "expected_yield_t_ha": 8})
+    assert cr.status_code == 200, cr.text
+    r = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files,
+                    data={"yield_column": "Yld_Mass_D", "unit": "kg/ha", "speed_column": "Speed", "crop": "Wheat", "harvested_on": "2026-05-02",
+                          "season_id": season["id"]})
+    assert r.status_code == 201, r.text
+    y = r.json()
+    st = y["stats"]
+    assert abs(st["mean_t_ha"] - true_mean) / true_mean < 0.04, (st["mean_t_ha"], true_mean)
+    rm = st["removed"]
+    assert rm["invalid"] > 0 and rm["outside_field"] > 0 and rm["speed"] > 0 and rm["global_outlier"] > 0
+    assert st["points_clean"] < st["points_raw"] and st["coverage_pct"] > 90 and st["max_t_ha"] < 15
+    assert abs(st["total_t"] - st["mean_t_ha"] * st["area_ha"]) < 1
+    # season yield recorded from the map
+    crops = client.get(f"{BASE}/fields/{fid}", headers=pro.h).json()["crops"]
+    assert crops[0]["actual_yield_t_ha"] is not None, (y["season_id"], y["harvested_on"], y["crop"])
+    assert abs(crops[0]["actual_yield_t_ha"] - round(st["mean_t_ha"], 2)) < 1e-6
+    assert client.get(y["image_url"], headers=pro.h).content[:4] == b"\x89PNG"
+    tif = client.get(f"{BASE}/yield-maps/{y['id']}/export.tif", headers=pro.h)
+    assert tif.status_code == 200 and tif.content[:2] in (b"II", b"MM")
+    assert len(client.get(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h).json()) == 1
+    # report by zones + prescription rates + trial strips
+    zm = _zones(client, pro, fid)
+    prod = {"name": "Seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 60000, "2": 70000, "3": 80000}}
+    rx = client.post(f"{BASE}/fields/{fid}/prescriptions", headers=pro.h, json={"zone_map_id": zm["id"], "name": "Seeding", "kind": "planting",
+                     "products": [prod], "trial": {"enabled": True, "direction_deg": 0, "n_strips": 4, "control_width_m": 40}}).json()
+    rep = client.get(f"{BASE}/yield-maps/{y['id']}/report?prescription_id={rx['id']}", headers=pro.h).json()
+    assert len(rep["zones"]) == 3 and all(z["mean_t_ha"] for z in rep["zones"])
+    assert abs(sum(z["area_ha"] for z in rep["zones"]) - st["area_ha"]) / st["area_ha"] < 0.1
+    assert len(rep["rates"]) == 3 and rep["product"]["unit"] == "seeds/ha" and rep["expected_t_ha"] == 8
+    assert rep["trial"] and rep["trial"]["control_t_ha"] > 0 and rep["trial"]["vra_t_ha"] > 0
+    # wrong column / unit gives a clear error, delete cleans up
+    bad = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files=files, data={"yield_column": "Nope", "unit": "t/ha"})
+    assert bad.status_code == 400
+    assert client.delete(f"{BASE}/yield-maps/{y['id']}", headers=pro.h).status_code == 204
+    assert client.get(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h).json() == []
+
+
+def test_yield_csv_bushels(client, pro):
+    import numpy as np
+    from shapely.geometry import shape
+
+    fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "C", "geometry": FIELD}).json()["id"]
+    g = shape(FIELD)
+    x0, y0, x1, y1 = g.bounds
+    rng = np.random.default_rng(3)
+    rows = ["Longitude,Latitude,Dry Yield (bu/ac),Speed (mph)"]
+    for _ in range(3000):
+        rows.append(f"{rng.uniform(x0, x1):.7f},{rng.uniform(y0, y1):.7f},{rng.normal(180, 12):.1f},{rng.normal(4.5, 0.2):.2f}")
+    data = "\n".join(rows).encode()
+    pv = client.post(f"{BASE}/fields/{fid}/yield-maps/preview", headers=pro.h, files={"file": ("y.csv", data, "text/csv")}).json()
+    assert pv["yield_column"] == "Dry Yield (bu/ac)" and pv["unit"] == "bu/ac" and pv["speed_column"] == "Speed (mph)"
+    r = client.post(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h, files={"file": ("y.csv", data, "text/csv")},
+                    data={"yield_column": pv["yield_column"], "unit": "bu/ac", "crop": "Corn"}).json()
+    assert abs(r["stats"]["mean_t_ha"] - 180 * 25.40 / 1000 / 0.404686) < 0.4  # ≈ 11.3 t/ha
