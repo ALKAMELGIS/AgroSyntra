@@ -1,12 +1,17 @@
 """In-app alerts (bell) + per-user alert preferences + manual "check now"."""
+import hashlib
+import hmac
+import secrets
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_org_context, require
-from app.core.errors import NotFound
+from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
 from app.db.session import SessionLocal
 from app.models import Alert, AlertPreference, Field, MonitoringState
@@ -15,6 +20,7 @@ from app.services import monitoring
 router = APIRouter(tags=["alerts"])
 
 PREF_KEYS = set(monitoring.DEFAULT_PREFS)
+CHOICES = {"whatsapp_min": ("warning", "critical"), "lang": ("ar", "en")}
 
 
 def _out(a: Alert, uid: uuid.UUID, names: dict) -> dict:
@@ -25,7 +31,15 @@ def _out(a: Alert, uid: uuid.UUID, names: dict) -> dict:
 
 def _prefs(ctx: OrgContext) -> dict:
     p = ctx.db.scalar(select(AlertPreference.prefs).where(AlertPreference.org_id == ctx.org.id, AlertPreference.user_id == ctx.user.id))
-    return {**monitoring.DEFAULT_PREFS, **(p or {})}
+    return {k: v for k, v in {**monitoring.DEFAULT_PREFS, **(p or {})}.items() if not k.startswith("_")}  # "_…" = private (verification code)
+
+
+def _row(ctx: OrgContext) -> AlertPreference:
+    row = ctx.db.scalar(select(AlertPreference).where(AlertPreference.org_id == ctx.org.id, AlertPreference.user_id == ctx.user.id))
+    if row is None:
+        row = AlertPreference(org_id=ctx.org.id, user_id=ctx.user.id, prefs={})
+        ctx.db.add(row)
+    return row
 
 
 @router.get("/alerts")
@@ -89,18 +103,19 @@ def put_settings(body: dict, ctx: OrgContext = Depends(get_org_context)):
         d = monitoring.DEFAULT_PREFS[k]
         if isinstance(d, bool):
             cur[k] = bool(v)
+        elif k in CHOICES:
+            if v in CHOICES[k]:
+                cur[k] = v
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
-            lo, hi = {"drop_ndvi": (0.03, 0.4), "drop_area_pct": (1, 100), "heat_c": (25, 60), "frost_c": (-10, 10), "wind_kmh": (10, 120), "rain_mm": (1, 200),
+            lo, hi = {"weather_brief_hour": (0, 23), "drop_ndvi": (0.03, 0.4), "drop_area_pct": (1, 100), "heat_c": (25, 60), "frost_c": (-10, 10), "wind_kmh": (10, 120), "rain_mm": (1, 200),
                       "fleet_geofence_m": (0, 5000), "fleet_idle_min": (5, 240), "fleet_fuel_pct": (5, 50)}[k]
             cur[k] = min(max(float(v), lo), hi)
-    row = ctx.db.scalar(select(AlertPreference).where(AlertPreference.org_id == ctx.org.id, AlertPreference.user_id == ctx.user.id))
-    if row is None:
-        row = AlertPreference(org_id=ctx.org.id, user_id=ctx.user.id, prefs=cur)
-        ctx.db.add(row)
-    else:
-        row.prefs = cur
+    if cur.get("whatsapp") and not cur.get("whatsapp_phone"):
+        cur["whatsapp"] = False  # WhatsApp needs a verified number first
+    row = _row(ctx)
+    row.prefs = {**(row.prefs or {}), **cur}
     ctx.db.commit()
-    return cur
+    return _prefs(ctx)
 
 
 def _scan(org_id: uuid.UUID) -> None:
@@ -119,3 +134,120 @@ def scan_now(bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.analysi
         return {"started": False, "reason": "Checked less than 2 minutes ago"}
     bg.add_task(_scan, ctx.org.id)
     return {"started": True}
+
+
+# ------------------------------------------------------------------ WhatsApp number (verified by a code) and the daily weather brief
+class PhoneIn(BaseModel):
+    phone: str = PField(min_length=6, max_length=30)
+    lang: str = PField(default="ar", pattern="^(en|ar)$")
+
+
+class CodeIn(BaseModel):
+    code: str = PField(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
+def _hash(code: str, uid) -> str:
+    return hashlib.sha256(f"{uid}:{code}".encode()).hexdigest()
+
+
+@router.get("/alerts/channels")
+def channels(ctx: OrgContext = Depends(get_org_context)):
+    from app.services import mailer, whatsapp
+
+    return {"email_configured": mailer.configured(ctx.db), "whatsapp_configured": whatsapp.configured(ctx.db)}
+
+
+@router.post("/alerts/whatsapp/verify")
+def whatsapp_verify(body: PhoneIn, ctx: OrgContext = Depends(get_org_context)):
+    """Send a 6-digit code to the number; it is linked only after the code is entered."""
+    from app.services import notify, whatsapp
+
+    try:
+        to = whatsapp.phone(body.phone)
+    except whatsapp.WhatsAppError as e:
+        raise BadRequest(str(e)) from e
+    row = _row(ctx)
+    pend = (row.prefs or {}).get("_wa_code") or {}
+    now = datetime.now(UTC)
+    if pend.get("sent_at") and (now - datetime.fromisoformat(pend["sent_at"])).total_seconds() < 60:
+        raise BadRequest("Wait a minute before asking for another code")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    try:
+        whatsapp.send(ctx.db, to, notify.t("code_h", body.lang), notify.t("code_d", body.lang, code=code), body.lang)
+    except whatsapp.WhatsAppError as e:
+        raise BadRequest(str(e)) from e
+    row.prefs = {**(row.prefs or {}), "_wa_code": {"h": _hash(code, ctx.user.id), "phone": to, "exp": (now + timedelta(minutes=10)).isoformat(),
+                                                   "sent_at": now.isoformat(), "tries": 0}, "lang": body.lang}
+    ctx.db.commit()
+    return {"sent_to": to}
+
+
+@router.post("/alerts/whatsapp/confirm")
+def whatsapp_confirm(body: CodeIn, ctx: OrgContext = Depends(get_org_context)):
+    row = _row(ctx)
+    p = dict(row.prefs or {})
+    pend = p.get("_wa_code") or {}
+    if not pend or datetime.fromisoformat(pend["exp"]) < datetime.now(UTC) or pend.get("tries", 0) >= 5:
+        p.pop("_wa_code", None)
+        row.prefs = p
+        ctx.db.commit()
+        raise BadRequest("The code has expired — ask for a new one")
+    if not hmac.compare_digest(pend["h"], _hash(body.code, ctx.user.id)):
+        p["_wa_code"] = {**pend, "tries": pend.get("tries", 0) + 1}
+        row.prefs = p
+        ctx.db.commit()
+        raise BadRequest("Wrong code")
+    p.pop("_wa_code", None)
+    row.prefs = {**p, "whatsapp_phone": pend["phone"], "whatsapp": True, "whatsapp_error": None}
+    ctx.db.commit()
+    return _prefs(ctx)
+
+
+@router.delete("/alerts/whatsapp")
+def whatsapp_unlink(ctx: OrgContext = Depends(get_org_context)):
+    row = _row(ctx)
+    p = {k: v for k, v in (row.prefs or {}).items() if k not in ("whatsapp_phone", "_wa_code", "whatsapp_error")}
+    row.prefs = {**p, "whatsapp": False}
+    ctx.db.commit()
+    return _prefs(ctx)
+
+
+@router.post("/alerts/whatsapp/test")
+def whatsapp_test(ctx: OrgContext = Depends(get_org_context)):
+    from app.services import whatsapp
+
+    p = _prefs(ctx)
+    if not p.get("whatsapp_phone"):
+        raise BadRequest("Link a WhatsApp number first")
+    lang = "ar" if p.get("lang") == "ar" else "en"
+    try:
+        whatsapp.send(ctx.db, p["whatsapp_phone"], "AgroSyntra", "تم ربط واتساب: ستصلك التنبيهات المهمة هنا." if lang == "ar"
+                      else "WhatsApp is linked: important alerts will reach you here.", lang)
+    except whatsapp.WhatsAppError as e:
+        raise BadRequest(str(e)) from e
+    return {"ok": True}
+
+
+@router.get("/alerts/weather-brief")
+def weather_brief_preview(ctx: OrgContext = Depends(require(Perm.fields_read)), lang: str = Query(default="ar", pattern="^(en|ar)$")):
+    from app.services import notify
+
+    b = notify.build_brief(ctx.db, ctx.org.id, lang)
+    return {"heading": b["heading"], "text": b["text"], "farms": b["farms"]}
+
+
+@router.post("/alerts/weather-brief/send")
+def weather_brief_send(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Send today's brief to me now, on the channels I chose."""
+    from app.services import notify
+
+    p = _prefs(ctx)
+    if not (p.get("weather_brief_whatsapp") and p.get("whatsapp_phone")) and not p.get("weather_brief_email"):
+        raise BadRequest("Choose WhatsApp (with a linked number) or e-mail for the weather brief first")
+    _row(ctx)
+    ctx.db.commit()
+    r = notify.send_briefs(ctx.db, only_user=ctx.user.id, force=True)
+    err = _prefs(ctx).get("weather_brief_error")
+    if err:
+        raise BadRequest(err)
+    return r

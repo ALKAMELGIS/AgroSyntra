@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import Field, FleetAsset, FleetConnection, FleetPosition
-from app.services import geo
+from app.services import geo, locks
 from app.services.fleet.base import AuthRequired, ConnectorError, Position
 from app.services.fleet.providers import REGISTRY
 from app.services.fleet.secrets import seal, unseal
@@ -265,7 +265,8 @@ def sync_connection(db: Session, conn: FleetConnection, now: datetime | None = N
 
 
 def sync_all(db: Session, interval_s: float = 60) -> dict:
-    if not db.execute(text("SELECT pg_try_advisory_lock(727302)")).scalar():
+    lock = locks.acquire(db, 727302)
+    if lock is None:
         return {"skipped": True}
     try:
         cutoff = datetime.now(UTC) - timedelta(seconds=interval_s * 0.9)
@@ -283,5 +284,5 @@ def sync_all(db: Session, interval_s: float = 60) -> dict:
                 log.exception("fleet sync failed for %s", conn.id)
         return {"synced": n}
     finally:
-        db.execute(text("SELECT pg_advisory_unlock(727302)"))
         db.commit()
+        locks.release(lock)

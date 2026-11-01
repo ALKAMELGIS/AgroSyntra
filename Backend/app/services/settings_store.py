@@ -23,8 +23,10 @@ DEFAULTS: dict[str, Any] = {
     "maintenance_message": "",
     # outgoing e-mail (report delivery, alerts); the password is stored sealed and never returned by the API
     "smtp": {"host": "", "port": 587, "user": "", "password_enc": None, "sender": "", "tls": True},
+    # WhatsApp Business (Meta Cloud API or Twilio); the token is stored sealed and never returned
+    "whatsapp": {"provider": "", "mode": "template", "secret_enc": None},
 }
-PRIVATE = {"smtp"}  # edited through their own endpoints, never listed with the generic settings
+PRIVATE = {"smtp", "whatsapp"}  # edited through their own endpoints, never listed with the generic settings
 
 
 def get_setting(db: Session, key: str) -> Any:

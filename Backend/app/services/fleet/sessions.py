@@ -17,7 +17,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models import FleetAsset, FleetWorkSession
-from app.services import geo
+from app.services import geo, locks
 from app.services.fleet.service import MOVING_KMH, _swath, field_index, segments
 
 log = logging.getLogger("agrosyntra.fleet")
@@ -111,7 +111,8 @@ def detect_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> i
 
 
 def detect_all(db: Session) -> dict:
-    if not db.execute(text("SELECT pg_try_advisory_lock(727304)")).scalar():
+    lock = locks.acquire(db, 727304)
+    if lock is None:
         return {"skipped": True}
     try:
         orgs = list(db.scalars(select(FleetAsset.org_id).where(FleetAsset.active.is_(True),
@@ -125,5 +126,5 @@ def detect_all(db: Session) -> dict:
                 log.exception("work sessions failed for org %s", oid)
         return {"orgs": len(orgs), "suggested": n}
     finally:
-        db.execute(text("SELECT pg_advisory_unlock(727304)"))
         db.commit()
+        locks.release(lock)

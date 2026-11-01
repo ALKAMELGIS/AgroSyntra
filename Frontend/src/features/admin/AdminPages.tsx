@@ -416,6 +416,7 @@ export function PlatformSettingsPage() {
     <div className="page">
       <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
       <EmailServerCard />
+      <WhatsAppCard />
       <div className="grid grid-2">
         {Object.entries(s.data!.settings).map(([k, v]) => (
           <div key={k} className="card col gap-3">
@@ -478,6 +479,65 @@ function EmailServerCard() {
         <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
         <Field label="Send a test to"><Input type="email" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Button loading={busy === "test"} disabled={!src} onClick={test}>Send test e-mail</Button>
+      </div>
+    </div>
+  );
+}
+
+type WaCfg = { provider: "" | "meta" | "twilio"; mode: "template" | "text"; meta_phone_number_id: string; twilio_sid: string; twilio_from: string;
+  template_ar: string; template_en: string; lang_code_ar: string; lang_code_en: string; has_secret: boolean; configured: boolean };
+
+/** WhatsApp Business for alerts, the weather brief and number verification: Meta Cloud API or Twilio. The token is write-only. */
+function WhatsAppCard() {
+  const toast = useToast();
+  const cfg = useApi<WaCfg>("/admin/whatsapp");
+  const [d, setD] = useState<Partial<WaCfg> & { secret?: string }>({});
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!cfg.data) return null;
+  const v = { ...cfg.data, ...d };
+  const set = (p: Partial<typeof d>) => setD({ ...d, ...p });
+  const save = async () => {
+    setBusy("save");
+    try { await api("/admin/whatsapp", { method: "PUT", body: v }); toast("WhatsApp saved"); setD({}); cfg.reload(); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const test = async () => {
+    setBusy("test");
+    try { const r = await api<{ ok: boolean; error?: string }>("/admin/whatsapp/test", { body: { to, lang: "ar" } }); r.ok ? toast("Test message sent") : toast(r.error ?? "Failed", true); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  return (
+    <div className="card col gap-3">
+      <div className="row between">
+        <div><h3>WhatsApp Business</h3><p className="subtle">Alerts, the daily weather brief and number verification codes. Business-started messages need an approved template with two variables: {"{{1}}"} heading, {"{{2}}"} details.</p></div>
+        <Badge tone={cfg.data.configured ? "green" : "warn"}>{cfg.data.configured ? "Connected" : "Not set up"}</Badge>
+      </div>
+      <div className="grid grid-3">
+        <Field label="Provider">
+          <select className="select" value={v.provider} onChange={(e) => set({ provider: e.target.value as WaCfg["provider"] })}>
+            <option value="">— Off —</option><option value="meta">Meta WhatsApp Cloud API</option><option value="twilio">Twilio</option>
+          </select></Field>
+        <Field label="Messages">
+          <select className="select" value={v.mode} onChange={(e) => set({ mode: e.target.value as WaCfg["mode"] })}>
+            <option value="template">Approved template (production)</option><option value="text">Free text (testing / 24-hour window)</option>
+          </select></Field>
+        {v.provider === "meta" && <Field label="Phone number ID"><Input value={v.meta_phone_number_id} onChange={(e) => set({ meta_phone_number_id: e.target.value })} /></Field>}
+        {v.provider === "twilio" && <Field label="Account SID"><Input value={v.twilio_sid} onChange={(e) => set({ twilio_sid: e.target.value })} /></Field>}
+        {v.provider === "twilio" && <Field label="WhatsApp sender number"><Input dir="ltr" placeholder="+14155238886" value={v.twilio_from.replace(/^whatsapp:/, "")} onChange={(e) => set({ twilio_from: e.target.value })} /></Field>}
+        {v.provider && (
+          <Field label={v.provider === "meta" ? "Access token" : "Auth token"} hint={cfg.data.has_secret ? "Saved — leave empty to keep it" : undefined}>
+            <Input type="password" autoComplete="new-password" placeholder={cfg.data.has_secret ? "••••••••" : ""} value={d.secret ?? ""} onChange={(e) => set({ secret: e.target.value })} /></Field>
+        )}
+        {v.provider && v.mode === "template" && <>
+          <Field label={v.provider === "meta" ? "Template name (Arabic)" : "Content SID (Arabic)"}><Input value={v.template_ar} onChange={(e) => set({ template_ar: e.target.value })} /></Field>
+          <Field label={v.provider === "meta" ? "Template name (English)" : "Content SID (English)"}><Input value={v.template_en} onChange={(e) => set({ template_en: e.target.value })} /></Field>
+        </>}
+      </div>
+      <div className="row wrap" style={{ gap: 8, alignItems: "flex-end" }}>
+        <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
+        <Field label="Send a test to"><Input dir="ltr" placeholder="+971 50 123 4567" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <Button loading={busy === "test"} disabled={!cfg.data.configured || !to} onClick={test}>Send test message</Button>
       </div>
     </div>
   );

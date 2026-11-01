@@ -147,6 +147,7 @@ class Alert(IdMixin, TimestampMixin, TenantMixin, Base):
     dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
     read_by: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)  # user ids
     emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    whatsapp_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # sent to WhatsApp subscribers (or skipped)
 
 
 class AlertPreference(IdMixin, TimestampMixin, TenantMixin, Base):

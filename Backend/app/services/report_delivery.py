@@ -11,12 +11,12 @@ import types
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Field, Organization, ReportSchedule, ReportShare
-from app.services import credits, mailer
+from app.services import credits, locks, mailer
 from app.services.season_report import texts as stx
 
 log = logging.getLogger("agrosyntra.reports")
@@ -201,7 +201,8 @@ def reschedule(db: Session, s: ReportSchedule) -> None:
 
 def run_due(db: Session) -> dict:
     """Send every enabled schedule whose time has come (one server at a time)."""
-    if not db.execute(text("SELECT pg_try_advisory_lock(727305)")).scalar():
+    lock = locks.acquire(db, 727305)
+    if lock is None:
         return {"skipped": "locked"}
     sent = failed = 0
     try:
@@ -214,8 +215,8 @@ def run_due(db: Session) -> dict:
             sent += r["status"] == "sent"
             failed += r["status"] == "failed"
     finally:
-        db.execute(text("SELECT pg_advisory_unlock(727305)"))
         db.commit()
+        locks.release(lock)
     return {"sent": sent, "failed": failed}
 
 

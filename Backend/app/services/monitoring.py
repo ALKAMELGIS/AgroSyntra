@@ -17,19 +17,22 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Alert, AlertPreference, Field, IndexObservation, Membership, MonitoringState, Organization, User
-from app.services import geo, indices, jobs, sentinel, weather
+from app.services import geo, indices, jobs, locks, sentinel, weather
 
 log = logging.getLogger("agrosyntra.monitoring")
 
 LOOKBACK_DAYS = 12
 CLEAR = 0.55  # share of the field visible for an image to count as clear
 DEFAULT_PREFS: dict = {
+    # WhatsApp and the daily weather brief (personal; the phone is set only through verification)
+    "whatsapp": False, "whatsapp_min": "warning", "lang": "ar", "weather_brief": False, "weather_brief_hour": 6.0,
+    "weather_brief_whatsapp": True, "weather_brief_email": False,
     "new_image": True, "vegetation_drop": True, "moisture_drop": True, "irrigation": True, "heat": True, "frost": True, "wind": True, "rain": True,
     "email": False, "drop_ndvi": 0.10, "drop_area_pct": 5.0, "heat_c": 44.0, "frost_c": 2.0, "wind_kmh": 40.0, "rain_mm": 10.0,
     "fleet_geofence": True, "fleet_idle": True, "fleet_fuel": True, "fleet_offline": True, "fleet_after_hours": True, "fleet_work": True,
@@ -197,9 +200,11 @@ def _weather_alerts(db: Session, org_id, fields: list[Field], th: dict, today: d
                 ("rain", rain is not None and rain >= th["rain_mm"], "warning", f"Heavy rain {when}: {rain:.0f} mm" if rain is not None else "",
                  "Pause irrigation; postpone fertiliser and spraying."),
             ]
+            values = {"heat": tmax, "frost": tmin, "wind": wind, "rain": rain}
             for kind, hit, sev, title, advice in checks:
                 if hit and _add(db, org_id, f"{kind}:{lat}:{lon}:{day}", field_id=fs[0].id if len(fs) == 1 else None, kind=kind, severity=sev,
-                                title=title, body=f"{names}. {advice}", data={"date": day, "lat": lat, "lon": lon, "field_ids": [str(f.id) for f in fs]}):
+                                title=title, body=f"{names}. {advice}", data={"date": day, "lat": lat, "lon": lon, "field_ids": [str(f.id) for f in fs],
+                                                                              "value": values[kind], "fields": names}):
                     n += 1
     db.commit()
     return n
@@ -261,8 +266,8 @@ def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
 
 def scan_all(db: Session) -> dict:
     """Every organisation with fields (suspended ones skipped). Guarded by a Postgres advisory lock."""
-    got = db.execute(text("SELECT pg_try_advisory_lock(727301)")).scalar()
-    if not got:
+    lock = locks.acquire(db, 727301)
+    if lock is None:
         return {"skipped": "another worker is running the scan"}
     try:
         orgs = list(db.scalars(select(Organization.id).where(Organization.is_suspended.is_(False),
@@ -278,8 +283,8 @@ def scan_all(db: Session) -> dict:
                 log.exception("monitoring failed for org %s", oid)
         return out
     finally:
-        db.execute(text("SELECT pg_advisory_unlock(727301)"))
         db.commit()
+        locks.release(lock)
 
 
 # ------------------------------------------------------------------ e-mail

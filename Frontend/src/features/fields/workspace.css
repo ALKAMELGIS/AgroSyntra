@@ -1419,3 +1419,4 @@
 .al-ic--fleet_fuel { background: color-mix(in srgb, #F79009 16%, transparent); color: #DC6803; }
 .al-ic--fleet_offline { background: color-mix(in srgb, #667085 14%, transparent); color: #475467; }
 .al-ic--fleet_after_hours { background: color-mix(in srgb, #7A5AF8 14%, transparent); color: #6938EF; }
+.als-link { text-decoration: none; color: inherit; }

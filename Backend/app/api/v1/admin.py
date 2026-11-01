@@ -444,6 +444,40 @@ def test_email(body: dict = Body(...), admin: User = Depends(require_superadmin)
     return {"ok": True, "to": to}
 
 
+# ------------------------------------------------------------------ WhatsApp Business (alerts, weather brief, verification codes)
+@router.get("/whatsapp")
+def whatsapp_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import whatsapp
+
+    return whatsapp.public_config(db)
+
+
+@router.put("/whatsapp")
+def save_whatsapp_settings(request: Request, body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import whatsapp
+
+    try:
+        whatsapp.save_config(db, body)
+    except whatsapp.WhatsAppError as e:
+        raise BadRequest(str(e)) from e
+    audit(db, "admin.whatsapp_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret"))},
+          ip=client_ip(request))
+    db.commit()
+    return whatsapp.public_config(db)
+
+
+@router.post("/whatsapp/test")
+def test_whatsapp(body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import whatsapp
+
+    lang = "ar" if body.get("lang") == "ar" else "en"
+    try:
+        mid = whatsapp.send(db, body.get("to") or "", "AgroSyntra", "رسالة تجربة: واتساب يعمل." if lang == "ar" else "Test message: WhatsApp works.", lang)
+    except whatsapp.WhatsAppError as e:
+        return {"ok": False, "error": str(e)[:300]}
+    return {"ok": True, "id": mid}
+
+
 @router.get("/audit")
 def audit_log(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), action: str | None = None,
               org_id: uuid.UUID | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=50, le=200)):

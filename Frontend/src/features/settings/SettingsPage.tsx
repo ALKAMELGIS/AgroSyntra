@@ -3,6 +3,7 @@ import { Button, Field, Input, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
+import { Notifications } from "./Notifications";
 import { ReportDelivery } from "./ReportDelivery";
 
 type Org = { id: string; name: string; country: string | null; billing_email: string | null; timezone: string | null; work_start_h: number; work_end_h: number };
@@ -39,6 +40,7 @@ export default function SettingsPage() {
         </div>
         <Button style={{ alignSelf: "flex-start" }} disabled={pw.new_password.length < 10} onClick={() => run(async () => { await api("/auth/change-password", { body: pw }); setPw({ current_password: "", new_password: "" }); }, "Password changed")}>Change password</Button>
       </div>
+      <Notifications />
       {org.data && (
         <div className="card col gap-4">
           <div className="card-head"><h3>Organization</h3></div>

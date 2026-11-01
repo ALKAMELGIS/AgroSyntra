@@ -68,24 +68,32 @@ async def _fleet_loop() -> None:
 
 
 async def _reports_loop() -> None:
-    """E-mail scheduled season / field reports when their time comes (checked every 5 minutes)."""
+    """Every 5 minutes: scheduled report e-mails, new alerts to WhatsApp, and the daily weather brief at each person's hour."""
     log = logging.getLogger("agrosyntra.reports")
     await asyncio.sleep(60)
     while True:
         try:
             def run() -> dict:
                 from app.db.session import SessionLocal
+                from app.services.notify import dispatch_alerts, send_briefs
                 from app.services.report_delivery import run_due
 
                 db = SessionLocal()
                 try:
-                    return run_due(db)
+                    out = {"reports": run_due(db)}
+                    for name, fn in (("whatsapp", dispatch_alerts), ("weather_brief", send_briefs)):
+                        try:
+                            out[name] = fn(db)
+                        except Exception:  # noqa: BLE001 - one channel failing never stops the others
+                            db.rollback()
+                            log.exception("%s failed", name)
+                    return out
                 finally:
                     db.close()
 
             r = await asyncio.to_thread(run)
-            if r.get("sent") or r.get("failed"):
-                log.info("scheduled reports: %s", r)
+            if any(isinstance(v, dict) and (v.get("sent") or v.get("failed")) for v in r.values()):
+                log.info("deliveries: %s", r)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - keep the loop alive
