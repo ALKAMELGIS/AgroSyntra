@@ -79,7 +79,8 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .nav { position: fixed; inset: 0 0 auto; z-index: 50; height: 76px; padding: 0 var(--pad); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; transition: background .3s, border-color .3s, height .3s var(--ease); border-bottom: 1px solid transparent; }
 .nav.scrolled { height: 64px; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border-color: var(--line); }
 .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 19px; letter-spacing: -0.02em; justify-self: start; }
-.logo b { color: #3BCB7F; font-weight: 600; }
+.logo b { color: #17824B; font-weight: 600; }
+:root[data-theme="dark"] .logo b, .nav.on-dark .logo b { color: #3BCB7F; }
 .nav nav { display: flex; gap: 34px; font-size: 14.5px; color: var(--ink); }
 .nav nav a { opacity: .78; } .nav nav a:hover { opacity: 1; }
 .nav nav a { transition: color .2s; }
@@ -97,6 +98,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 /* hero */
 .hero { position: relative; min-height: max(720px, 100svh); overflow: hidden; display: flex; align-items: flex-end; padding: 0 var(--pad) clamp(40px, 7vh, 80px); }
 .ghost-word { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); font-size: clamp(110px, 19vw, 320px); font-weight: 600; letter-spacing: -0.06em; line-height: 1; color: var(--ghost); white-space: nowrap; pointer-events: none; user-select: none; }
+.moon { position: absolute; inset: 0; }
 .tree { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(820px, 64vw); height: min(84svh, 860px); }
 .chip { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; font-size: 13px; color: var(--ink-2); animation: float 9s ease-in-out infinite; }
 .chip b { color: var(--ink); font-weight: 600; font-size: 14px; }

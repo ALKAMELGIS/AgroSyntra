@@ -5,7 +5,7 @@
  * and leaves are cached on two layers so the breeze costs two image draws a frame. Pauses off-screen; one still,
  * fully grown tree for reduced motion.
  */
-export type TreeOptions = { theme?: "light" | "dark"; speed?: number };
+export type TreeOptions = { theme?: "light" | "dark"; speed?: number; moon?: boolean };
 
 type Branch = {
   x0: number; y0: number; cx: number; cy: number; x1: number; y1: number;
@@ -65,18 +65,10 @@ export function mountTree(host: HTMLElement, opts: TreeOptions = {}): () => void
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const R = Math.min(W * 0.3, H * 0.28), cx = canopy.cx || W / 2;
     const cy = canopy.top + (canopy.bottom - canopy.top) * 0.42 + R * 0.12;
-    const g = bctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
-    g.addColorStop(0, pal.moon[0]); g.addColorStop(1, pal.moon[1]);
-    bctx.fillStyle = g;
-    bctx.beginPath(); bctx.arc(cx, cy, R, 0, Math.PI * 2); bctx.fill();
-    const r = rng(42);
-    bctx.fillStyle = pal.crater;
-    for (let i = 0; i < 14; i++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.8, cr = R * (0.025 + r() * 0.08);
-      bctx.beginPath(); bctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cr, 0, Math.PI * 2); bctx.fill();
+    if (opts.moon !== false) {
+      moonGlow(bctx, cx, cy, R, opts.theme === "dark" ? "dark" : "light", 1);
+      paintMoon(bctx, cx, cy, R, opts.theme === "dark" ? "dark" : "light");
     }
-    bctx.strokeStyle = pal.ring; bctx.lineWidth = 1;
-    bctx.beginPath(); bctx.arc(cx, cy, R * 1.16, 0, Math.PI * 2); bctx.stroke();
     // soft contact shadow where the trunk meets the ground
     const sw = Math.max(60, (canopy.right - canopy.left) * 0.42);
     const sg = bctx.createRadialGradient(cx, baseY, 0, cx, baseY, sw);
@@ -286,4 +278,151 @@ export function mountTree(host: HTMLElement, opts: TreeOptions = {}): () => void
     document.removeEventListener("visibilitychange", onVis);
     canvas.remove();
   };
+}
+
+/* ---------- the moon: a painted near side (maria, craters, Tycho's rays, limb darkening) and a soft glow */
+type MoonTheme = "light" | "dark";
+const MARIA: [number, number, number, number][] = [ // x, y (unit disk, y down), radius, darkness
+  [-0.48, 0.02, 0.42, 0.9], [-0.26, -0.36, 0.27, 1], [0.15, -0.36, 0.17, 1], [0.29, -0.08, 0.21, 0.95], [0.63, -0.3, 0.12, 1],
+  [0.5, 0.13, 0.15, 0.85], [0.31, 0.31, 0.1, 0.8], [-0.15, 0.36, 0.18, 0.75], [-0.46, 0.41, 0.1, 0.8], [0.02, -0.6, 0.3, 0.45],
+  [-0.62, -0.22, 0.14, 0.6], [0.05, 0.02, 0.12, 0.5],
+];
+
+function valueNoise(seed: number) {
+  const r = rng(seed), P = new Float32Array(256 * 256);
+  for (let i = 0; i < P.length; i++) P[i] = r();
+  const at = (x: number, y: number) => P[((y & 255) << 8) | (x & 255)];
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  const n = (x: number, y: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
+  };
+  return (x: number, y: number) => { let v = 0, amp = 0.5, f = 1; for (let o = 0; o < 5; o++) { v += amp * n(x * f, y * f); amp *= 0.5; f *= 2.03; } return v; };
+}
+
+/** Paints the near side of the Moon: noise-edged maria, regolith grain, a few soft craters, Tycho, limb darkening. */
+export function paintMoon(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme) {
+  const lit = theme === "dark";
+  const N = Math.max(96, Math.min(360, Math.round(R * 1.4)));
+  const tex = document.createElement("canvas"); tex.width = tex.height = N;
+  const tc = tex.getContext("2d")!;
+  const img = tc.createImageData(N, N);
+  const fbm = valueNoise(7), grain = valueNoise(11);
+  const hi = lit ? [222, 219, 210] : [244, 244, 240]; // highlands
+  const lo = lit ? [146, 143, 134] : [188, 189, 182]; // maria
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, rr = x * x + y * y;
+    const k = (j * N + i) * 4;
+    if (rr > 1) { img.data[k + 3] = 0; continue; }
+    const f = fbm(x * 3.2 + 9, y * 3.2 + 4);
+    // domain warp so the seas get ragged, joined coastlines instead of round blobs
+    const wx = x + (fbm(x * 2.1 + 31, y * 2.1 + 7) - 0.5) * 0.42, wy = y + (fbm(x * 2.1 + 3, y * 2.1 + 52) - 0.5) * 0.42;
+    let sea = 0;
+    for (const [mx, my, mr, dk] of MARIA) {
+      const d = Math.hypot(wx - mx, wy - my) / (mr * (0.7 + f * 0.9) * 1.15);
+      if (d < 1) sea += dk * Math.min(1, (1 - d) * 1.8);
+    }
+    sea = Math.min(1, sea) * (0.75 + 0.5 * fbm(x * 6 + 2, y * 6 + 8));
+    const g = 0.9 + 0.1 * grain(x * 22, y * 22) + (f - 0.5) * 0.12;
+    const limb = 1 - 0.32 * Math.pow(rr, 1.6);
+    const sun = 1 + 0.06 * (-x - y) * 0.5; // light from the upper left
+    for (let ch = 0; ch < 3; ch++) img.data[k + ch] = Math.min(255, (hi[ch] + (lo[ch] - hi[ch]) * sea * 0.85) * g * limb * sun);
+    img.data[k + 3] = 255 * Math.min(1, (1 - Math.sqrt(rr)) * N * 0.5); // soft edge
+  }
+  tc.putImageData(img, 0, 0);
+  c.save();
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  c.drawImage(tex, cx - R, cy - R, R * 2, R * 2);
+  c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip();
+  // a few soft craters
+  const r = rng(1969);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.9, cr = R * (0.008 + Math.pow(r(), 3) * 0.045);
+    const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+    const g = c.createRadialGradient(x + cr * 0.25, y + cr * 0.25, 0, x, y, cr);
+    g.addColorStop(0, `rgba(90,86,76,${lit ? 0.22 : 0.12})`); g.addColorStop(0.8, `rgba(90,86,76,${lit ? 0.08 : 0.05})`); g.addColorStop(1, `rgba(255,255,255,${lit ? 0.18 : 0.25})`);
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, cr, 0, Math.PI * 2); c.fill();
+  }
+  // Tycho with faint rays
+  const tx = cx - R * 0.12, ty = cy + R * 0.64;
+  for (let i = 0; i < 16; i++) {
+    const a = r() * Math.PI * 2, L = R * (0.2 + r() * 0.55);
+    const g = c.createLinearGradient(tx, ty, tx + Math.cos(a) * L, ty + Math.sin(a) * L);
+    g.addColorStop(0, `rgba(255,255,255,${lit ? 0.14 : 0.2})`); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.strokeStyle = g; c.lineWidth = R * (0.004 + r() * 0.006);
+    c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + Math.cos(a) * L, ty + Math.sin(a) * L); c.stroke();
+  }
+  const tg = c.createRadialGradient(tx, ty, 0, tx, ty, R * 0.03);
+  tg.addColorStop(0, "rgba(255,255,255,0.85)"); tg.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = tg; c.beginPath(); c.arc(tx, ty, R * 0.03, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+/** Glow around the moon; strength 0..1 lets the caller breathe it. */
+export function moonGlow(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme, strength: number) {
+  const g = c.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.9);
+  if (theme === "dark") { g.addColorStop(0, `rgba(240,238,228,${0.09 * strength})`); g.addColorStop(0.35, `rgba(240,238,228,${0.035 * strength})`); }
+  else { g.addColorStop(0, `rgba(255,255,255,${0.9 * strength})`); g.addColorStop(0.3, `rgba(255,255,255,${0.45 * strength})`); }
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.9, 0, Math.PI * 2); c.fill();
+}
+
+/**
+ * A standalone moon for a page backdrop: painted once, then a very slow breathing glow and a faint drift.
+ * `place` positions it in the host (fractions of width/height; radius as a fraction of the smaller side).
+ */
+export function mountMoon(host: HTMLElement, opts: { theme?: MoonTheme; x?: number; y?: number; r?: number } = {}): () => void {
+  const theme: MoonTheme = opts.theme === "dark" ? "dark" : "light";
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none";
+  host.appendChild(canvas);
+  const ctx = canvas.getContext("2d")!;
+  const disk = document.createElement("canvas");
+  let W = 0, H = 0, dpr = 1, R = 0, t = 0;
+  function resize() {
+    W = host.clientWidth; H = host.clientHeight;
+    if (!W || !H) return false;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    R = Math.min(W, H) * (opts.r ?? 0.3);
+    disk.width = disk.height = Math.ceil(R * 2 * dpr) + 4;
+    const d = disk.getContext("2d")!;
+    d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintMoon(d, R + 1, R + 1, R, theme);
+    return true;
+  }
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const sec = t / 60;
+    const cx = W * (opts.x ?? 0.5), cy = H * (opts.y ?? 0.45) + Math.sin(sec / 7) * 3;
+    moonGlow(ctx, cx, cy, R, theme, 0.75 + 0.25 * Math.sin(sec / 4));
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(sec / 11) * 0.02);
+    ctx.globalAlpha = theme === "dark" ? 0.86 : 1;
+    ctx.drawImage(disk, -(R + 1), -(R + 1), disk.width / dpr, disk.height / dpr);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+  let raf = 0, last = 0, visible = true, ready = false;
+  const loop = (now: number) => {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    const dt = last ? Math.min(3, ((now - last) / 1000) * 60) : 1;
+    last = now; t += dt;
+    if (!ready) ready = resize();
+    if (ready) render();
+    raf = requestAnimationFrame(loop);
+  };
+  const start = () => { if (!raf && !reduced) { last = 0; raf = requestAnimationFrame(loop); } };
+  const ro = new ResizeObserver(() => { ready = resize(); if (ready) render(); });
+  ro.observe(host);
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); });
+  io.observe(host);
+  const onVis = () => { if (!document.hidden) start(); };
+  document.addEventListener("visibilitychange", onVis);
+  start();
+  return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis); canvas.remove(); };
 }

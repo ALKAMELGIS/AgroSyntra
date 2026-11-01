@@ -162,7 +162,7 @@ export function Logo({ size = 28, withText = true, light }: { size?: number; wit
   return (
     <span className="row" style={{ gap: 10 }}>
       <LogoMark size={size} onDark={light} />
-      {withText && <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: size * 0.68, letterSpacing: "-0.03em", color: light ? "#fff" : "var(--text)" }}>Agro<span style={{ color: "#3BCB7F" }}>Syntra</span></span>}
+      {withText && <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: size * 0.68, letterSpacing: "-0.03em", color: light ? "#fff" : "var(--text)" }}>Agro<span style={{ color: light ? "#3BCB7F" : "var(--wordmark-green, #3BCB7F)" }}>Syntra</span></span>}
     </span>
   );
 }

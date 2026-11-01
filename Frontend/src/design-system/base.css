@@ -249,3 +249,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 /* phones: tables keep only their key columns */
 @media (max-width: 720px) { .table .hide-sm { display: none; } }
 @media (max-width: 720px) { .table td:first-child b { white-space: nowrap; } }
+
+/* wordmark green: deeper on white, original on dark */
+:root { --wordmark-green: #17824B; }
+:root[data-theme="dark"] { --wordmark-green: #3BCB7F; }
