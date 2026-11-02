@@ -328,3 +328,69 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 :root[data-theme="dark"] .logo .mark:not(.mark-w), .nav.on-dark .logo .mark:not(.mark-w) { display: none; }
 :root[data-theme="dark"] .logo .mark-w, .nav.on-dark .logo .mark-w { display: block; }
 @media (min-width: 1021px) and (max-height: 820px) { .tree { height: 76svh; } }
+
+/* ---------- live product mockups: the real app inside the devices */
+.live { position: absolute; inset: 0; overflow: hidden; background: #0E1110; }
+.live iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; opacity: 0; transition: opacity .8s var(--ease); background: #fff; }
+.live iframe.on { opacity: 1; }
+.live-wait { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(120deg, #EEEFEC, #E2E5E1); }
+:root[data-theme="dark"] .live-wait { background: linear-gradient(120deg, #141816, #0E1110); }
+.live-wait span { width: 34%; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; position: relative; }
+.live-wait span::after { content: ""; position: absolute; inset: 0 60% 0 0; border-radius: inherit; background: var(--green); animation: wait 1.4s var(--ease) infinite; }
+@keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+/* a soft tap where the tour clicks, and a light sweep across the glass on every step */
+.live-tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 22%, rgba(79,191,133,.35) 23% 60%, rgba(79,191,133,0) 61%);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.6); animation: tap .9s var(--ease) forwards; }
+@keyframes tap { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+.live-sweep { position: absolute; inset: -20% -60%; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.16) 50%, transparent 58%); animation: sweep 1.3s var(--ease) forwards; }
+@keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(60%); opacity: 0; } }
+.live-stage .glow { position: absolute; left: 10%; right: 10%; bottom: -6%; height: 30%; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--green) 16%, transparent), transparent); filter: blur(20px); }
+.live-stage { isolation: isolate; }
+.live-stage .rig { transform: rotateX(calc((1 - var(--p)) * 18deg)) translateY(calc((1 - var(--p)) * 50px)) scale(calc(.94 + var(--p) * .06)); }
+.live-stage .laptop { width: 70%; top: 2%; left: 46%; }
+.live-stage .phone { right: 3%; top: 16%; width: 18%; }
+.live-stage.solo { height: auto; }
+.live-stage.solo .rig { position: relative; display: grid; place-items: center; }
+.live-stage.solo .phone { position: relative; inset: auto; width: min(300px, 76vw); transform: none; }
+
+/* tour: the step being shown, with a progress hairline; tap to jump */
+.tour { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 34px; }
+.tour button { position: relative; overflow: hidden; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 500 13px/1 var(--font); padding: 9px 14px; border-radius: 99px; cursor: pointer; transition: background .25s, color .25s, border-color .25s; }
+.tour button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.tour button.on { background: var(--pill); color: var(--pill-ink); border-color: var(--pill); }
+.tour-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--green); transform-origin: 0 50%; animation: bar 5.6s linear forwards; }
+@keyframes bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tour-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--green); padding: 0 6px; }
+[dir="rtl"] .tour-live { letter-spacing: 0; }
+.tour-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 50%, transparent); animation: live 2s ease-out infinite; }
+@keyframes live { to { box-shadow: 0 0 0 9px transparent; } }
+.tour-hint { text-align: center; margin-top: 14px; font-size: 13px; color: var(--ink-3); }
+
+/* the strip under the hero: integrations and indices as quiet glass pills */
+.pill { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.marquee .track { gap: 12px; animation-duration: 60s; }
+
+/* chapters: live laptop screen in the sticky frame; a live phone on narrow screens */
+.ch-screen { position: absolute; inset: 12px; border-radius: 16px; overflow: hidden; }
+.ch-phone { display: grid; place-items: center; }
+.ch-phone .phone { position: relative; inset: auto; width: min(290px, 72vw); transform: none; }
+.ch-list li { cursor: pointer; }
+@media (max-width: 1020px) {
+  .ch-view { display: block; position: relative; top: auto; order: -1; margin-bottom: 8px; }
+  .ch-grid { display: flex; flex-direction: column; }
+  .ch-list li { opacity: .45; }
+  .ch-list li.on { opacity: 1; }
+  .live-stage .laptop { width: 74%; left: 42%; }
+  .live-stage .phone { width: 22%; right: 2%; }
+}
+@media (max-width: 720px) {
+  .ch-view { position: relative; top: auto; }
+  .ch-phone .phone { width: min(250px, 66vw); }
+  .tour { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tour button { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .live-sweep, .live-tap, .tour-bar, .tour-live i, .live-wait span::after { animation: none; } }
+/* clip (not hidden): the app inside may scroll things into view, which must never shift the device screen */
+.live, .glass-screen, .ch-screen, .phone-screen, .lid { overflow: clip; }

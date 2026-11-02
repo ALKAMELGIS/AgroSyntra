@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
 
 const CobeGlobe = lazy(() => import("./components/ui/cobe-globe").then((m) => ({ default: m.CobeGlobe })));
 
@@ -12,7 +13,6 @@ type Copy = typeof TX_EN;
 type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[] };
 
 const BASE = import.meta.env.BASE_URL;
-const S = (n: string) => `${BASE}shots/${n}.webp`;
 
 const TX_EN = {
   nav: ["Platform", "Satellites", "Devices", "Pricing"], signin: "Sign in", start: "Start free", lang: "العربية",
@@ -21,8 +21,10 @@ const TX_EN = {
   lead: "Satellite intelligence, variable-rate maps and machinery on one calm map — for farms that run on data.",
   seeAll: "Explore the platform",
   chips: [["NDVI", "0.74"], ["Sentinel-2", "10 m"]],
-  marq: [["gis", "NDVI map"], ["field", "Field status"], ["rx", "Prescription maps"], ["yieldtab", "Yield analysis"], ["report", "Productivity zones"], ["irrigation", "Irrigation"], ["fleet", "Fleet live"], ["analytics", "Analytics"], ["field-dark", "Black glass theme"]],
   devEy: "One system", devT: "Every screen,", devT2: "the same field.",
+  liveTag: "Live demo", liveHint: "This is the real app on demo data. Try it.",
+  tour: [["map", "NDVI map"], ["status", "Field status"], ["report", "Productivity zones"], ["rx", "Prescription maps"], ["water", "Irrigation"], ["yield", "Yield analysis"], ["fleet", "Fleet live"], ["analytics", "Analytics"]] as [DemoStep, string][],
+  strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "The workspace you use in the office is the one in your pocket on the pivot — web, tablet and phone.",
   orbEy: "Satellite intelligence", orbT: "Watching from", orbT2: "seven hundred kilometres up.",
   orbP: "Each clear Sentinel-2 pass becomes field-level maps, curves and alerts — automatically.",
@@ -30,12 +32,12 @@ const TX_EN = {
   pins: ["Al Ain · NDMI", "Nile Delta · NDWI", "Punjab · EVI", "Central Valley · NDRE", "Pampas · SAVI"],
   chEy: "The platform", chT: "Six disciplines,", chT2: "one map.",
   chapters: [
-    ["GIS", "Every farm on one map", "Fields, zones, machines, notes and imagery as layers of one workspace.", "gis"],
-    ["Satellite Intelligence", "22 indices, every pass", "Vegetation, chlorophyll, water and soil — cloud-filtered and charted over the season.", "field"],
+    ["GIS", "Every farm on one map", "Fields, zones, machines, notes and imagery as layers of one workspace.", "map"],
+    ["Satellite Intelligence", "22 indices, every pass", "Vegetation, chlorophyll, water and soil — cloud-filtered and charted over the season.", "status"],
     ["Precision Agriculture", "Rates that follow the field", "Productivity zones turn into variable-rate maps for John Deere, ISOXML and Shapefile terminals.", "rx"],
     ["AI", "Decisions, explained", "Automatic field boundaries, data-driven zoning and advice that shows its reasons.", "report"],
     ["IoT", "Machines that report in", "Traccar, OsmAnd, John Deere and Trimble telemetry, live on the same map.", "fleet"],
-    ["3D & Digital Twin", "A living model of each field", "Seasons, yield, water balance and layers — in 2D or 3D.", "yieldtab"],
+    ["3D & Digital Twin", "A living model of each field", "Seasons, yield, water balance and layers — in 2D or 3D.", "yield"],
   ] as [string, string, string, string][],
   drEy: "In the air", drT: "Drones and machines,", drT2: "on the same record.",
   drP: "Spray drones, sprayers and tractors are tracked live; every pass over a field becomes a logged operation with its coverage.",
@@ -52,8 +54,10 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   lead: "ذكاء الأقمار الصناعية وخرائط المعدل المتغير والآليات على خريطة واحدة هادئة — لمزارع تُدار بالبيانات.",
   seeAll: "استكشف المنصة",
   chips: [["NDVI", "0.74"], ["Sentinel-2", "10 م"]],
-  marq: [["gis", "خريطة NDVI"], ["field", "حالة الحقل"], ["rx", "خرائط الوصفات"], ["yieldtab", "تحليل الإنتاجية"], ["report", "المناطق الإنتاجية"], ["irrigation", "الري"], ["fleet", "الأسطول مباشر"], ["analytics", "التحليلات"], ["field-dark", "المظهر الزجاجي الداكن"]],
   devEy: "نظام واحد", devT: "كل شاشة،", devT2: "الحقل نفسه.",
+  liveTag: "عرض حي", liveHint: "هذا هو التطبيق الحقيقي على بيانات تجريبية. جرّبه.",
+  tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "خرائط الوصفات"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول مباشر"], ["analytics", "التحليلات"]] as [DemoStep, string][],
+  strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "مساحة العمل في المكتب هي نفسها في جيبك عند المحور — ويب وتابلت وجوال.",
   orbEy: "ذكاء الأقمار الصناعية", orbT: "مراقبة من", orbT2: "سبعمئة كيلومتر.",
   orbP: "كل مرور صافٍ لـ Sentinel-2 يتحول إلى خرائط ومنحنيات وتنبيهات للحقل — تلقائياً.",
@@ -61,12 +65,12 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   pins: ["العين · NDMI", "دلتا النيل · NDWI", "البنجاب · EVI", "الوادي الأوسط · NDRE", "البامبا · SAVI"],
   chEy: "المنصة", chT: "ستة تخصصات،", chT2: "خريطة واحدة.",
   chapters: [
-    ["GIS", "كل مزرعة على خريطة واحدة", "الحقول والمناطق والآليات والملاحظات والصور كطبقات في مساحة عمل واحدة.", "gis"],
-    ["ذكاء الأقمار الصناعية", "22 مؤشراً في كل مرور", "النمو والكلوروفيل والمياه والتربة — بعد تنقية السحب وعلى منحنى الموسم.", "field"],
+    ["GIS", "كل مزرعة على خريطة واحدة", "الحقول والمناطق والآليات والملاحظات والصور كطبقات في مساحة عمل واحدة.", "map"],
+    ["ذكاء الأقمار الصناعية", "22 مؤشراً في كل مرور", "النمو والكلوروفيل والمياه والتربة — بعد تنقية السحب وعلى منحنى الموسم.", "status"],
     ["الزراعة الدقيقة", "معدلات تتبع الحقل", "المناطق الإنتاجية تصبح خرائط معدل متغير لشاشات John Deere وISOXML وShapefile.", "rx"],
     ["الذكاء الاصطناعي", "قرارات مع أسبابها", "حدود الحقول تلقائياً، وتقسيم مبني على البيانات، وتوصيات تشرح نفسها.", "report"],
     ["إنترنت الأشياء", "آليات ترسل بياناتها", "أجهزة Traccar وOsmAnd وJohn Deere وTrimble مباشرة على الخريطة نفسها.", "fleet"],
-    ["ثلاثي الأبعاد والتوأم الرقمي", "نموذج حي لكل حقل", "المواسم والإنتاجية وميزان الماء والطبقات — ثنائي أو ثلاثي الأبعاد.", "yieldtab"],
+    ["ثلاثي الأبعاد والتوأم الرقمي", "نموذج حي لكل حقل", "المواسم والإنتاجية وميزان الماء والطبقات — ثنائي أو ثلاثي الأبعاد.", "yield"],
   ] as [string, string, string, string][],
   drEy: "في الجو", drT: "الدرونز والآليات،", drT2: "في سجل واحد.",
   drP: "درونز الرش والرشاشات والجرارات تُتابع مباشرة، وكل مرور فوق الحقل يصبح عملية مسجلة مع تغطيتها.",
@@ -107,20 +111,8 @@ function Canvas({ load, className, deps = [] }: { load: () => Promise<(el: HTMLE
   return <div ref={ref} className={className} />;
 }
 
-/** Cycles through a few real screens, cross-fading. */
-function Screens({ shots, every = 4200, alt }: { shots: string[]; every?: number; alt: string }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setI((v) => (v + 1) % shots.length), every);
-    return () => window.clearInterval(id);
-  }, [shots.length, every]);
-  return <>{shots.map((s, k) => <img key={s} src={S(s)} alt={k === i ? alt : ""} loading="lazy" decoding="async" className={k === i ? "on" : ""} />)}</>;
-}
-
 /** iPhone-style frame: titanium edge, thin bezel, Dynamic Island, status bar, side buttons, home indicator. */
-function IPhone({ dark }: { dark: boolean }) {
-  const v = (n: string) => (dark ? `${n}-dark` : n);
+function IPhone({ children }: { children: ReactNode }) {
   return (
     <div className="phone" aria-label="AgroSyntra on iPhone">
       <span className="ib ib-action" /><span className="ib ib-vol1" /><span className="ib ib-vol2" /><span className="ib ib-power" /><span className="ib ib-cam" />
@@ -130,12 +122,32 @@ function IPhone({ dark }: { dark: boolean }) {
             <b>9:41</b><span className="island" />
             <span className="sb-icons"><i className="sig"><em /><em /><em /><em /></i><i className="wifi" /><i className="bat"><em /></i></span>
           </div>
-          <div className="glass-screen phone-view"><Screens key={String(dark)} shots={["mobile-field", "mobile-list", "mobile-fleet"].map(v)} every={3600} alt="AgroSyntra on a phone" /></div>
+          <div className="glass-screen phone-view">{children}</div>
           <span className="home-ind" />
         </div>
       </div>
     </div>
   );
+}
+
+function useMedia(q: string) {
+  const [m, setM] = useState(() => window.matchMedia?.(q).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(q);
+    if (!mq) return;
+    const on = () => setM(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [q]);
+  return m;
+}
+
+/** Holds a tour while someone is using a device, and lets it go a few seconds after they leave. */
+function useHold() {
+  const [hold, setHold] = useState(false);
+  const t = useRef(0);
+  const interact = (on: boolean) => { window.clearTimeout(t.current); if (on) setHold(true); else t.current = window.setTimeout(() => setHold(false), 5000); };
+  return [hold, interact] as const;
 }
 
 const PIN_LOC: [string, [number, number]][] = [
@@ -154,10 +166,13 @@ function Globe({ pins }: { pins: string[] }) {
   );
 }
 
-/** Laptop, tablet and phone in a 3D stage that tilts with the pointer and straightens as it scrolls in. */
-function Devices({ t, dark }: { t: Copy; dark: boolean }) {
-  const v = (n: string) => (dark ? `${n}-dark` : n);
+/** Laptop and iPhone running the real app side by side, on the same tour step: one product, every screen. */
+function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
   const stage = useRef<HTMLDivElement>(null);
+  const [hold, interact] = useHold();
+  const [i, setI] = useTour(t.tour.map(([s]) => s), 5600, hold);
+  const step = t.tour[i][0];
+  const phoneOnly = useMedia("(max-width: 720px)");
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -167,21 +182,12 @@ function Devices({ t, dark }: { t: Copy; dark: boolean }) {
       raf = requestAnimationFrame(() => {
         raf = 0;
         const r = el.getBoundingClientRect(), vh = window.innerHeight;
-        const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9)));
-        el.style.setProperty("--p", p.toFixed(3));
+        el.style.setProperty("--p", Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9))).toFixed(3));
       });
     };
-    const onMove = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--mx", (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
-      el.style.setProperty("--my", (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
-    };
-    const onLeave = () => { el.style.setProperty("--mx", "0"); el.style.setProperty("--my", "0"); };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    el.addEventListener("pointermove", onMove);
-    el.addEventListener("pointerleave", onLeave);
-    return () => { window.removeEventListener("scroll", onScroll); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerleave", onLeave); cancelAnimationFrame(raf); };
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
   }, []);
   return (
     <section id="devices" className="sec devices">
@@ -190,28 +196,44 @@ function Devices({ t, dark }: { t: Copy; dark: boolean }) {
         <h2>{t.devT} <em>{t.devT2}</em></h2>
         <p className="sec-lead">{t.devP}</p>
       </div>
-      <div className="stage" ref={stage} dir="ltr">
+      <div className={`stage live-stage ${phoneOnly ? "solo" : ""}`} ref={stage} dir="ltr">
         <div className="rig">
-          <div className="tablet"><div className="glass-screen"><Screens key={String(dark)} shots={["tablet-analytics"].map(v)} alt="AgroSyntra on a tablet" /></div></div>
-          <div className="laptop">
-            <div className="lid"><div className="glass-screen"><Screens key={String(dark)} shots={["gis", "rx", "yieldtab", "irrigation"].map(v)} alt="AgroSyntra on a laptop" /></div></div>
-            <div className="deck" />
-          </div>
-          <IPhone dark={dark} />
+          {!phoneOnly && (
+            <div className="laptop">
+              <div className="lid"><div className="glass-screen"><LiveScreen device="laptop" step={step} theme={theme} lang={lang} label="AgroSyntra on a laptop" onInteract={interact} /></div></div>
+              <div className="deck" />
+            </div>
+          )}
+          <IPhone><LiveScreen device="phone" step={step} theme={theme} lang={lang} label="AgroSyntra on a phone" onInteract={interact} /></IPhone>
         </div>
+        <div className="glow" aria-hidden="true" />
       </div>
+      <div className="tour" role="tablist" aria-label={t.liveTag}>
+        <span className="tour-live"><i />{t.liveTag}</span>
+        {t.tour.map(([s, label], k) => (
+          <button key={s} type="button" role="tab" aria-selected={k === i} className={k === i ? "on" : ""} onClick={() => { setI(k); interact(true); interact(false); }}>
+            {label}{k === i && <span className="tour-bar" style={{ animationPlayState: hold ? "paused" : "running" }} />}
+          </button>
+        ))}
+      </div>
+      <p className="tour-hint">{t.liveHint}</p>
     </section>
   );
 }
 
-function Chapters({ t }: { t: Copy }) {
+const CH_STEP: DemoStep[] = ["map", "status", "rx", "report", "fleet", "yield"];
+
+/** The six capabilities; the device beside them shows each one live in the real app as you read. */
+function Chapters({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
   const [on, setOn] = useState(0);
   const refs = useRef<(HTMLElement | null)[]>([]);
+  const narrow = useMedia("(max-width: 1020px)");
   useEffect(() => {
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setOn(Number((e.target as HTMLElement).dataset.i)); }), { rootMargin: "-45% 0px -45% 0px" });
     refs.current.forEach((el) => el && io.observe(el));
     return () => io.disconnect();
   }, [t]);
+  const screen = <LiveScreen device={narrow ? "phone" : "laptop"} step={CH_STEP[on]} theme={theme} lang={lang} label={t.chapters[on][0]} />;
   return (
     <section id="platform" className="sec chapters">
       <div className="sec-head reveal">
@@ -220,23 +242,24 @@ function Chapters({ t }: { t: Copy }) {
       </div>
       <div className="ch-grid">
         <ol className="ch-list">
-          {t.chapters.map(([tag, h, p, shot], i) => (
-            <li key={tag} ref={(el) => { refs.current[i] = el; }} data-i={i} className={i === on ? "on" : ""}>
+          {t.chapters.map(([tag, h, p], i) => (
+            <li key={tag} ref={(el) => { refs.current[i] = el; }} data-i={i} className={i === on ? "on" : ""} onClick={() => setOn(i)}>
               <span className="ch-n">{String(i + 1).padStart(2, "0")}</span>
               <div>
                 <span className="ch-tag" dir="auto">{tag}</span>
                 <h3>{h}</h3>
                 <p>{p}</p>
-                <img className="ch-inline" src={S(shot)} alt="" loading="lazy" decoding="async" />
               </div>
             </li>
           ))}
         </ol>
         <div className="ch-view">
-          <div className="ch-frame glass">
-            {t.chapters.map(([tag, , , shot], i) => <img key={tag} src={S(shot)} alt={i === on ? tag : ""} loading="lazy" decoding="async" className={i === on ? "on" : ""} />)}
-            <span className="ch-badge glass" dir="auto">{t.chapters[on][0]}</span>
-          </div>
+          {narrow ? <div className="ch-phone"><IPhone>{screen}</IPhone></div> : (
+            <div className="ch-frame glass">
+              <div className="ch-screen">{screen}</div>
+              
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -312,7 +335,6 @@ export function Home() {
     return () => io.disconnect();
   }, [lang]);
   const ids = ["platform", "orbit", "devices", "pricing"];
-  const marq = [...t.marq, ...t.marq];
 
   return (
     <div id="top">
@@ -350,18 +372,11 @@ export function Home() {
         </div>
       </section>
 
-      <div className="marquee" dir="ltr" aria-label="AgroSyntra screens">
-        <div className="track">
-          {marq.map(([shot, cap], i) => (
-            <figure key={i} className="card glass" aria-hidden={i >= t.marq.length}>
-              <img src={S(shot)} alt={cap} loading="lazy" decoding="async" />
-              <figcaption dir="auto">{cap}</figcaption>
-            </figure>
-          ))}
-        </div>
+      <div className="marquee" dir="ltr" aria-hidden="true">
+        <div className="track">{[...t.strip, ...t.strip].map((x, i) => <span key={i} className="pill glass">{x}</span>)}</div>
       </div>
 
-      <Devices t={t} dark={theme === "dark"} />
+      <Devices t={t} theme={theme} lang={lang} />
 
       <section id="orbit" className="sec orbit">
         <div className="orbit-in">
@@ -375,7 +390,7 @@ export function Home() {
         </div>
       </section>
 
-      <Chapters t={t} />
+      <Chapters t={t} theme={theme} lang={lang} />
 
       <section className="sec drone">
         <div className="drone-in">

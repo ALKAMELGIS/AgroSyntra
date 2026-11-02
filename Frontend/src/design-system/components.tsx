@@ -155,7 +155,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /** AgroSyntra mark — the brand logo (hexagon · G · wheat ear · orbit · drop), traced 1:1 from the supplied artwork.
  *  `onDark` uses the white version (dark-green rail, login hero), otherwise the brand green #1B4329. */
 export function LogoMark({ size = 28, onDark }: { size?: number; onDark?: boolean }) {
-  return <img src={onDark ? "/brand/agrosyntra-mark-white.svg" : "/brand/agrosyntra-mark.svg"} width={size} height={size} alt="" aria-hidden className="logo-mark" draggable={false} />;
+  return <img src={`${import.meta.env.BASE_URL}brand/agrosyntra-mark${onDark ? "-white" : ""}.svg`} width={size} height={size} alt="" aria-hidden className="logo-mark" draggable={false} />;
 }
 
 export function Logo({ size = 28, withText = true, light }: { size?: number; withText?: boolean; light?: boolean }) {
