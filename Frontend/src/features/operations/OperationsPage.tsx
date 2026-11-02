@@ -1,6 +1,6 @@
 import { ClipboardList, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Badge, Button, Empty, Segmented, Spinner } from "@/design-system/components";
+import { Badge, Button, Empty, Segmented, Skeleton } from "@/design-system/components";
 import { PageHeader, SearchBox } from "@/design-system/PageHeader";
 import type { FieldT, Operation, Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -36,7 +36,7 @@ export default function OperationsPage() {
           <span className="grow" />
           <SearchBox value={q} onChange={setQ} placeholder="Search field, type or product" />
         </>} />
-      {ops.loading ? <Spinner /> : !ops.data?.length ? <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." /> : (
+      {ops.loading ? <Skeleton rows={6} /> : !ops.data?.length ? <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." /> : (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Field</th><th>Type</th><th>Status</th><th className="hide-sm">Planned</th><th>Completed</th><th className="hide-sm">Inputs</th><th className="hide-sm">Cost</th></tr></thead>

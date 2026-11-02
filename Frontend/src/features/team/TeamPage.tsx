@@ -1,7 +1,7 @@
 import { Copy, UserPlus , Users} from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Field, Input, Modal, Select, Skeleton, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -44,7 +44,7 @@ export default function TeamPage() {
       <PageHeader title="Team" icon={<Users size={22} />}
         sub={<span className="chip-count">Members <b>{members.data?.length ?? "—"}</b></span>}
         actions={can("members:manage") && <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setInviting(true)}>Invite</Button>} />
-      {members.loading ? <Spinner /> : (
+      {members.loading ? <Skeleton rows={3} /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th></th></tr></thead>
           <tbody>{members.data?.map((m) => (

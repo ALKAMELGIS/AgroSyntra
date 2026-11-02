@@ -112,6 +112,29 @@ export function Spinner({ label }: { label?: string }) {
   return <div className="row" style={{ padding: 16, justifyContent: "center" }}><span className="spinner" />{label && <span className="muted">{label}</span>}</div>;
 }
 
+/** Loading placeholders shaped like what is coming, so the page doesn't jump when data lands. */
+export function Skeleton({ kind = "table", rows = 5 }: { kind?: "table" | "cards" | "page"; rows?: number }) {
+  const bar = (w: string, h = 12) => <span className="sk" style={{ width: w, height: h }} />;
+  if (kind === "page") return (
+    <div className="page" aria-busy="true" aria-label="Loading">
+      <div className="row" style={{ gap: 16 }}><span className="sk" style={{ width: 44, height: 44, borderRadius: 14 }} /><div className="col" style={{ gap: 10 }}>{bar("220px", 26)}{bar("320px")}</div></div>
+      <div className="grid grid-4">{[0, 1, 2, 3].map((i) => <div key={i} className="card col" style={{ gap: 14 }}>{bar("40%")}{bar("55%", 26)}</div>)}</div>
+      <div className="grid grid-2">{[0, 1].map((i) => <div key={i} className="card col" style={{ gap: 14, minHeight: 240 }}>{bar("35%", 16)}<span className="sk" style={{ flex: 1, borderRadius: 12 }} /></div>)}</div>
+    </div>
+  );
+  if (kind === "cards") return (
+    <div className="col" style={{ gap: 12 }} aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="card col" style={{ gap: 10 }}>{bar("45%", 14)}{bar("70%")}</div>)}
+    </div>
+  );
+  return (
+    <div className="card sk-table" aria-busy="true" aria-label="Loading">
+      <div className="sk-row sk-head">{bar("14%", 10)}{bar("18%", 10)}{bar("12%", 10)}{bar("16%", 10)}</div>
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="sk-row" style={{ opacity: 1 - i * 0.12 }}>{bar("18%")}{bar("24%")}{bar("10%")}{bar("20%")}</div>)}
+    </div>
+  );
+}
+
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
     <div className="card stat">

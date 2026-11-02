@@ -372,3 +372,15 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
 .recharts-cartesian-grid line { shape-rendering: crispEdges; }
 @media (max-width: 560px) { .viz-donut { grid-template-columns: minmax(0, 1fr); } }
 .viz-donut .viz-legend-item { width: 100%; }
+
+/* skeleton placeholders: a quiet sheen, no spinner */
+.sk { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--surface-sunken, #eee) 0%, color-mix(in srgb, var(--surface-sunken, #eee) 55%, var(--surface)) 50%, var(--surface-sunken, #eee) 100%) 0 0 / 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+.sk-table { padding: 0; overflow: hidden; }
+.sk-row { display: flex; gap: 6%; align-items: center; padding: 18px 20px; border-top: 1px solid var(--border); }
+.sk-head { border-top: 0; background: var(--surface-2, transparent); padding: 14px 20px; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+/* pages arrive with a short settle, not a jump */
+.page { animation: page-in 260ms cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .sk, .page { animation: none; } }

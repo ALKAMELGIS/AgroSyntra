@@ -1,7 +1,7 @@
 import { Check, Coins, CreditCard, Download, Landmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Badge, Button, Empty, Modal, Segmented, Spinner, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Empty, Modal, Segmented, Skeleton, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan, type Subscription } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -52,7 +52,7 @@ export default function BillingPage() {
     } catch (e) { toast(errorMessage(e), true); }
   };
 
-  if (ov.loading || plans.loading) return <Spinner />;
+  if (ov.loading || plans.loading) return <Skeleton kind="page" />;
   if (ov.error) return <Alert tone="error">{ov.error.message}</Alert>;
   if (plans.error) return <Alert tone="error">{plans.error.message}</Alert>;
   const o = ov.data!;

@@ -1,8 +1,9 @@
-import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Settings, Shield, Sun, Tractor, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Search, Settings, Shield, Sun, Tractor, Users, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
+import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. */
@@ -23,12 +24,19 @@ export function AppShell() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [loc.pathname]);
-  const toggleTheme = () => {
-    const t = theme === "dark" ? "light" : "dark";
+  const toggleTheme = useCallback(() => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
     setTheme(t);
-  };
+  }, []);
+  const [cmdk, setCmdk] = useState(false);
+  const closeCmdk = useCallback(() => setCmdk(false), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk((o) => !o); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const secondaryActive = NAV.some((n) => !n.primary && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
   return (
     <div className="shell">
@@ -47,6 +55,10 @@ export function AppShell() {
           </button>
         </div>
         <div className="rail-items rail-bottom">
+          <button type="button" className="rail-item" onClick={() => setCmdk(true)} title="Search (Ctrl K)" aria-keyshortcuts="Control+K">
+            <Search size={22} strokeWidth={1.75} aria-hidden />
+            <span className="rail-label">Search</span>
+          </button>
           {me?.user.is_superadmin && (
             <NavLink to="/admin" className="rail-item" title="Owner admin">
               <Shield size={22} strokeWidth={1.75} aria-hidden />
@@ -81,6 +93,7 @@ export function AppShell() {
                 <NavLink key={to} to={to} className="rail-sheet-item" role="menuitem"><Icon size={20} aria-hidden /><span>{label}</span></NavLink>
               ))}
               {me?.user.is_superadmin && <NavLink to="/admin" className="rail-sheet-item" role="menuitem"><Shield size={20} aria-hidden /><span>Admin</span></NavLink>}
+              <button type="button" className="rail-sheet-item" role="menuitem" onClick={() => { setMore(false); setCmdk(true); }}><Search size={20} aria-hidden /><span>Search</span></button>
               <NavLink to="/settings" className="rail-sheet-item" role="menuitem"><Settings size={20} aria-hidden /><span>Settings</span></NavLink>
               <button type="button" className="rail-sheet-item" role="menuitem" onClick={toggleTheme}>
                 {theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}<span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
@@ -105,6 +118,7 @@ export function AppShell() {
         )}
         <Outlet key={org?.org_id} />
       </div>
+      <CommandPalette open={cmdk} onClose={closeCmdk} toggleTheme={toggleTheme} />
     </div>
   );
 }

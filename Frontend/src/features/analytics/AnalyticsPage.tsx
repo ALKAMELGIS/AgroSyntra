@@ -3,7 +3,7 @@ import { axis, barH, ChartTip, cursorBand, Donut, grid } from "@/design-system/c
 import { Link } from "react-router-dom";
 import { FileText , BarChart3} from "lucide-react";
 import { useState } from "react";
-import { Alert, Button, Empty, Spinner, Stat } from "@/design-system/components";
+import { Alert, Button, Empty, Skeleton, Stat } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -20,7 +20,7 @@ type Overview = {
 export default function AnalyticsPage() {
   const o = useApi<Overview>("/analytics/overview");
   const [report, setReport] = useState(false);
-  if (o.loading) return <Spinner />;
+  if (o.loading) return <Skeleton kind="page" />;
   if (o.error) return <Alert tone="error">{o.error.message}</Alert>;
   const d = o.data!;
   return (

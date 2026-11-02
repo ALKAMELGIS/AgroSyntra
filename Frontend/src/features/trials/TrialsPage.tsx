@@ -1,6 +1,6 @@
 import { FlaskConical, Plus } from "lucide-react";
 import { useState } from "react";
-import { Alert, Badge, Button, Empty, Field, Input, Modal, Select, Spinner, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Empty, Field, Input, Modal, Select, Skeleton, Spinner, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { GisMap } from "@/gis/GisMap";
 import "./trials.css";
@@ -47,7 +47,7 @@ export default function TrialsPage() {
       ) : (
       <div className="grid trial-layout">
         <div className="col">
-          {list.loading && <Spinner />}
+          {list.loading && <Skeleton kind="cards" rows={3} />}
           {list.data?.map((t) => (
             <button key={t.id} className={`card card-hover${sel === t.id ? " trial-item-active" : ""}`} style={{ textAlign: "left" }} onClick={() => setSel(t.id)}>
               <div className="row between"><b>{t.name}</b><Badge>{t.status}</Badge></div>

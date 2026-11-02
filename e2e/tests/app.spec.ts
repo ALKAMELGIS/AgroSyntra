@@ -82,3 +82,15 @@ test("Arabic: the field page sits beside the field list, not over it", async ({ 
   const panel = await page.locator(".wx-detail").boundingBox();
   expect(list && panel && panel.x + panel.width <= list.x + 1, "panel overlaps the list").toBeTruthy();
 });
+
+test("Ctrl+K opens search and jumps to a field", async ({ page }) => {
+  await login(page);
+  await page.goto(`${APP}/operations`);
+  await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
+  await page.keyboard.press("Control+K");
+  const box = page.getByRole("dialog", { name: "Search" });
+  await expect(box).toBeVisible();
+  await box.getByRole("combobox").fill("pivot");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/);
+});

@@ -2,7 +2,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, Donut, grid, line } from "@/design-system/charts";
-import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Stat, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Field, Input, Modal, Select, Skeleton, Spinner, Stat, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan } from "@/lib/api";
 import { date, dateShort, ha, money, titleCase } from "@/lib/format";
@@ -33,7 +33,7 @@ type Overview = { users: number; users_30d: number; active_users_30d: number; or
 export function OverviewPage() {
   const o = useApi<Overview>("/admin/overview");
   const u = useApi<UsageData>("/admin/analytics/usage?days=30");
-  if (o.loading) return <Spinner />;
+  if (o.loading) return <Skeleton kind="page" />;
   if (o.error) return <Alert tone="error">{o.error.message}</Alert>;
   const d = o.data!;
   return (
@@ -76,7 +76,7 @@ export function UsersPage() {
       <Header title="Users" sub="Every account across all organizations">
         <form className="row" onSubmit={(e) => { e.preventDefault(); setQuery(q); list.setPage(1); }}><Input placeholder="Search email or name" value={q} onChange={(e) => setQ(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
       </Header>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>User</th><th>Orgs</th><th>Status</th><th>Last login</th><th>Created</th><th></th></tr></thead>
           <tbody>{list.data?.items.map((u) => (
@@ -111,7 +111,7 @@ export function OrgsPage() {
       <Header title="Organizations" sub="Tenants, their plans, usage and members">
         <form className="row" onSubmit={(e) => { e.preventDefault(); setQuery(q); list.setPage(1); }}><Input placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
       </Header>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Organization</th><th>Plan</th><th>Members</th><th>Fields</th><th>Area</th><th>Credits</th><th>Created</th></tr></thead>
           <tbody>{list.data?.items.map((o) => (
@@ -289,7 +289,7 @@ export function SubscriptionsPage() {
         <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "", label: "All statuses" }, ...["active", "past_due", "cancelled"].map((s) => ({ value: s, label: titleCase(s) }))]} />
         <Button icon={<RefreshCw size={15} />} onClick={renew}>Run renewals now</Button>
       </Header>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Organization</th><th>Plan</th><th>Status</th><th>Interval</th><th>Period end</th><th>Renewal</th><th>Payment</th></tr></thead>
           <tbody>{list.data?.items.map((s) => (
@@ -315,7 +315,7 @@ export function InvoicesPage() {
       <Header title="Invoices" sub="Mark bank transfers as paid to activate plans or credit packs">
         <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "", label: "All" }, ...["open", "paid", "void", "refunded", "partially_refunded"].map((s) => ({ value: s, label: titleCase(s) }))]} />
       </Header>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Number</th><th>Organization</th><th>Kind</th><th>Total</th><th>Status</th><th>Issued</th><th></th></tr></thead>
           <tbody>{list.data?.items.map((i) => (
@@ -352,7 +352,7 @@ export function PaymentsPage() {
   return (
     <div className="page">
       <Header title="Payments & refunds" />
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Date</th><th>Organization</th><th>Invoice</th><th>Provider</th><th>Amount</th><th>Refunded</th><th>Status</th><th></th></tr></thead>
           <tbody>{list.data?.items.map((p) => (
@@ -557,7 +557,7 @@ export function AuditPage() {
         <form className="row" onSubmit={(e) => { e.preventDefault(); setQ(action); list.setPage(1); }}><Input placeholder="Action prefix, e.g. admin." value={action} onChange={(e) => setAction(e.target.value)} /><Button icon={<Search size={15} />} type="submit" /></form>
         <Button onClick={() => download("/admin/audit?size=200", "audit.json")}>Export page</Button>
       </Header>
-      {list.loading ? <Spinner /> : (
+      {list.loading ? <Skeleton /> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Data</th><th>IP</th></tr></thead>
           <tbody>{list.data?.items.map((a) => (
