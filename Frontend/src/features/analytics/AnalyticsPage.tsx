@@ -1,4 +1,5 @@
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, barH, ChartTip, cursorBand, Donut, grid } from "@/design-system/charts";
 import { Link } from "react-router-dom";
 import { FileText , BarChart3} from "lucide-react";
 import { useState } from "react";
@@ -15,7 +16,6 @@ type Overview = {
   credits_spent_30d: number; usage_30d: { action: string; count: number; credits: number }[];
   field_vigor: { field_id: string; name: string; ndvi: number; date: string; area_ha: number }[]; wallet_balance: number;
 };
-const PIE = ["#167046", "#4BA876", "#82C59D", "#B3DDC2", "#37403B", "#9CA59F", "#0B3825", "#D8EEDF"];
 
 export default function AnalyticsPage() {
   const o = useApi<Overview>("/analytics/overview");
@@ -38,22 +38,24 @@ export default function AnalyticsPage() {
         <div className="card">
           <div className="card-head"><h3>Crop structure</h3></div>
           {d.crops.length ? (
-            <div style={{ height: 260, marginTop: 16 }}><ResponsiveContainer>
-              <PieChart><Pie data={d.crops} dataKey="area_ha" nameKey="crop" innerRadius={60} outerRadius={100} paddingAngle={2}>{d.crops.map((_, i) => <Cell key={i} fill={PIE[i % PIE.length]} />)}</Pie><Tooltip formatter={(v: any) => ha(Number(v))} /></PieChart>
-            </ResponsiveContainer></div>
+            <div style={{ marginTop: 16 }}>
+              <Donut data={d.crops} value="area_ha" name="crop" fmt={(v) => ha(v, 0)} total={ha(d.crops.reduce((s, c) => s + c.area_ha, 0), 0)} totalLabel="cropped" />
+            </div>
           ) : <div style={{ marginTop: 16 }}><Empty title="No crops assigned" text="Assign crops per season from each field’s menu." /></div>}
-          <div className="row wrap">{d.crops.map((c, i) => <span key={c.crop} className="row subtle"><span style={{ width: 10, height: 10, borderRadius: 3, background: PIE[i % PIE.length] }} />{c.crop} · {ha(c.area_ha, 0)}</span>)}</div>
         </div>
         <div className="card">
           <div className="card-head"><h3>Latest NDVI by field</h3></div>
           {d.field_vigor.length ? (
             <div style={{ height: Math.max(220, d.field_vigor.length * 26), marginTop: 16 }}><ResponsiveContainer>
-              <BarChart data={d.field_vigor} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" domain={[0, 1]} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v: any) => num(Number(v), 3)} labelFormatter={(l) => String(l)} />
-                <Bar dataKey="ndvi" radius={[0, 6, 6, 0]}>{d.field_vigor.map((f) => <Cell key={f.field_id} fill={ndviColor(f.ndvi)} />)}</Bar>
+              <BarChart data={d.field_vigor} layout="vertical" margin={{ left: 4, right: 36 }}>
+                <CartesianGrid {...grid} vertical horizontal={false} />
+                <XAxis type="number" domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} {...axis} />
+                <YAxis type="category" dataKey="name" width={96} {...axis} tick={{ fontSize: 12, fill: "var(--text-2)" }} />
+                <Tooltip cursor={cursorBand} content={<ChartTip fmt={(v) => num(v, 2)} />} />
+                <Bar dataKey="ndvi" name="NDVI" {...barH} isAnimationActive={false}>
+                  {d.field_vigor.map((f) => <Cell key={f.field_id} fill={ndviColor(f.ndvi)} />)}
+                  <LabelList dataKey="ndvi" position="right" formatter={(v: number) => num(v, 2)} style={{ fontSize: 11, fill: "var(--text-2)", fontWeight: 600 }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer></div>
           ) : <div style={{ marginTop: 16 }}><Empty title="No vegetation data" text="Run an NDVI analysis on your fields." /></div>}

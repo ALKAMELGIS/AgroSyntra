@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, LineChart as LineIcon, RefreshCw, Square } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Button, Progress, useToast } from "@/design-system/components";
 import { api, ApiError, type FieldT, type Job } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -129,13 +130,12 @@ export function BottomAnalytics({ field, open, setOpen }: { field: FieldT; open:
                 {chart.length > 1 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="date" tickFormatter={(d) => dateShort(String(d))} tick={{ fontSize: 10, fill: "var(--text-3)" }} minTickGap={24} />
-                      <YAxis domain={domain} tick={{ fontSize: 10, fill: "var(--text-3)" }} width={44} />
-                      <Tooltip labelFormatter={(d) => date(String(d))} formatter={(v: number, n: string) => [num(v), INDEX_INFO[n as FieldIndex]?.label ?? n]}
-                        contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
+                      <CartesianGrid {...grid} />
+                      <XAxis dataKey="date" tickFormatter={(d) => dateShort(String(d))} {...axis} minTickGap={24} />
+                      <YAxis domain={domain} {...axis} width={44} />
+                      <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(d) => date(String(d))} fmt={(v) => num(v)} />} />
                       {shown.map((k) => (
-                        <Line key={k} type="monotone" dataKey={k} stroke={LINE[k]} strokeWidth={k === ix ? 2.6 : 1.6} dot={{ r: k === ix ? 3 : 2 }} connectNulls isAnimationActive={false} />
+                        <Line key={k} type="monotone" dataKey={k} name={INDEX_INFO[k].label} stroke={LINE[k]} {...line} strokeWidth={k === ix ? 2.5 : 1.5} strokeOpacity={k === ix ? 1 : 0.7} connectNulls />
                       ))}
                     </LineChart>
                   </ResponsiveContainer>

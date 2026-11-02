@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Spinner, useToast } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
@@ -228,15 +229,13 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
                     })}
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" />
-                <YAxis domain={yDomain} tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" width={40} tickFormatter={(v: number) => v.toFixed(2)} />
-                <Tooltip labelFormatter={(t) => date(iso(new Date(Number(t))))}
-                  formatter={(v: number | number[], n: string) => (Array.isArray(v) ? [`${num(v[0])} – ${num(v[1])}`, "P10–P90"] : [num(v), n])}
-                  contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
-                <Area dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.12} isAnimationActive={false} name="P10–P90" />
-                {cur && <ReferenceLine x={Date.parse(`${cur.date}T00:00:00`)} stroke="var(--text-2)" strokeDasharray="3 3" />}
-                <Line dataKey="mean" name={info.label} stroke={`url(#${gradId})`} strokeWidth={2.4} dot={false} activeDot={{ r: 5 }} isAnimationActive={false} connectNulls />
+                <CartesianGrid {...grid} />
+                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} {...axis} />
+                <YAxis domain={yDomain} {...axis} width={40} tickFormatter={(v: number) => v.toFixed(2)} />
+                <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => num(v)} />} />
+                <Area dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.1} isAnimationActive={false} name="P10–P90" />
+                {cur && <ReferenceLine x={Date.parse(`${cur.date}T00:00:00`)} stroke="var(--text-3)" strokeDasharray="3 3" />}
+                <Line dataKey="mean" name={info.label} stroke={`url(#${gradId})`} {...line} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           ) : (
@@ -263,12 +262,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
           {wxRows.length > 1 ? (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={wxRows} margin={{ left: -6, right: 8, top: 8, bottom: 0 }}>
-                <defs><linearGradient id="fp-rain" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#60A5FA" stopOpacity={0.55} /><stop offset="100%" stopColor="#60A5FA" stopOpacity={0.04} /></linearGradient></defs>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" />
-                <YAxis tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" width={40} />
-                <Tooltip labelFormatter={(t) => date(iso(new Date(Number(t))))} formatter={(v: number) => [`${num(v, 1)} mm`, "Accumulated"]} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Area type="stepAfter" dataKey="rain" stroke="#3B82F6" strokeWidth={2} fill="url(#fp-rain)" isAnimationActive={false} />
+                                <CartesianGrid {...grid} />
+                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} {...axis} />
+                <YAxis {...axis} width={40} unit=" mm" />
+                <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => `${num(v, 1)} mm`} />} />
+                <Area type="stepAfter" dataKey="rain" name="Accumulated rain" stroke="var(--viz-2)" strokeWidth={2} fill="var(--viz-2)" fillOpacity={0.1} isAnimationActive={false} activeDot={line.activeDot} />
               </ComposedChart>
             </ResponsiveContainer>
           ) : <div className="fp-chart-empty subtle">{season.loading ? <Spinner /> : season.error ? `Weather history unavailable · ${season.error.message}` : "No weather history"}</div>}

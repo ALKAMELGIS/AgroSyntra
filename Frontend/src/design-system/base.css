@@ -351,3 +351,29 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
   .wx-check, .als-sw { position: relative; }
   .wx-check::after, .als-sw::before { content: ""; position: absolute; inset: -10px; }
 }
+
+/* ---------- charts: one palette (validated for colour-blind separation in both themes), glass tooltip, quiet legend */
+:root { --viz-1: #1F8A55; --viz-2: #2A78D6; --viz-3: #EB6834; --viz-4: #6250D6; --viz-5: #EDA100; --viz-6: #E87BA4; --viz-other: #9AA39E; }
+[data-theme="dark"] { --viz-1: #2FA56B; --viz-2: #3987E5; --viz-3: #D95926; --viz-4: #9085E9; --viz-5: #C98500; --viz-6: #D55181; --viz-other: #6E7772; }
+.viz-tip { min-width: 150px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: 0 12px 32px rgba(14, 18, 16, .14); font-size: 12px; }
+.viz-tip-title { color: var(--text-2); font-weight: 600; margin-bottom: 6px; }
+.viz-tip-row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; padding: 2px 0; color: var(--text-2); }
+.viz-tip-row i { width: 10px; height: 10px; border-radius: 3px; }
+.viz-tip-row b { color: var(--text); font-weight: 600; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-2); }
+.viz-legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.viz-legend-item i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.viz-legend-item i.dash { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed; }
+.viz-legend-item b { color: var(--text); font-weight: 600; }
+.viz-donut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, .9fr); align-items: center; gap: 16px; }
+.viz-donut-chart { position: relative; }
+.viz-donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.viz-donut-center b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.viz-donut-center span { font-size: 12px; color: var(--text-3); }
+.viz-donut .viz-legend { flex-direction: column; gap: 10px; }
+.viz-donut .viz-legend-item { justify-content: flex-start; }
+.viz-donut .viz-legend-item b { margin-inline-start: auto; }
+.recharts-cartesian-grid line { shape-rendering: crispEdges; }
+@media (max-width: 560px) { .viz-donut { grid-template-columns: minmax(0, 1fr); } }
+.viz-donut .viz-legend-item { width: 100%; }

@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, ChartTip, cursorBand, grid } from "@/design-system/charts";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { download } from "@/lib/api";
 import { num } from "@/lib/format";
@@ -89,11 +90,11 @@ export function FleetReport({ onClose, onSelect }: { onClose: () => void; onSele
                     <p className="fl-h">Hours per day</p>
                     <ResponsiveContainer width="100%" height={180}>
                       <BarChart data={chart} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
-                        <CartesianGrid vertical={false} stroke="var(--border)" />
-                        <XAxis dataKey="day" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                        <Tooltip formatter={(v: number, k: string) => [hm(v), r.assets.find((a) => a.id === k)?.name ?? k]} />
-                        {active.map((a) => <Bar key={a.id} dataKey={a.id} stackId="h" fill={a.color} radius={[2, 2, 0, 0]} />)}
+                        <CartesianGrid {...grid} />
+                        <XAxis dataKey="day" {...axis} />
+                        <YAxis {...axis} allowDecimals={false} />
+                        <Tooltip cursor={cursorBand} content={<ChartTip fmt={(v) => hm(v)} />} />
+                        {active.map((a, i) => <Bar key={a.id} dataKey={a.id} name={a.name} stackId="h" fill={a.color} stroke="var(--surface)" strokeWidth={2} maxBarSize={24} radius={i === active.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />)}
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

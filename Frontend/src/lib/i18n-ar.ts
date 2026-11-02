@@ -223,7 +223,7 @@ const W: Record<string, string> = {
   "Yield deviation": "انحراف الإنتاج", "vs control": "مقابل القياسي", "Control": "القياسي",
   // ---------------------------------------------------------------- irrigation
   "Root-zone water": "ماء منطقة الجذور", "Soil water OK": "ماء التربة جيد", "Irrigate soon": "الري قريباً", "Irrigate now": "الري الآن", "Water stress": "إجهاد مائي",
-  "Refill the root zone now": "أعد ملء منطقة الجذور الآن", "No irrigation needed this week": "لا حاجة للري هذا الأسبوع", "Crop water use": "استهلاك المحصول للماء",
+  "Refill the root zone now": "أعد ملء منطقة الجذور الآن", "No irrigation needed this week": "لا حاجة للري هذا الأسبوع", "Crop water use": "استهلاك المحصول للماء", "Accumulated rain": "المطر التراكمي", "cropped": "مزروعة", "organisations": "منظمة", "Events": "الأحداث", "Irrigation (net)": "الري (صافي)",
   "Effective rain": "المطر الفعّال", "Refill now": "إعادة الملء الآن", "Crop coefficient": "معامل المحصول", "Pivot schedule": "جدول المحور", "Daily schedule": "الجدول اليومي",
   "Log irrigation": "تسجيل ري", "Irrigation settings": "إعدادات الري", "Passes this week": "دورات هذا الأسبوع", "Depth per pass": "العمق لكل دورة", "Speed setting": "ضبط السرعة",
   "Hours per pass": "ساعات لكل دورة", "Per day": "يومياً", "Volume per day": "الحجم اليومي", "Pump time per day": "وقت المضخة يومياً", "System efficiency": "كفاءة النظام",

@@ -1,6 +1,7 @@
 import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, Donut, grid, line } from "@/design-system/charts";
 import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Stat, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan } from "@/lib/api";
@@ -8,7 +9,6 @@ import { date, dateShort, ha, money, titleCase } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 
 type Page<T> = { total: number; items: T[] };
-const COLORS = ["#167046", "#4BA876", "#82C59D", "#37403B", "#9CA59F", "#0B3825"];
 
 function usePaged<T>(base: string, extra = "") {
   const [page, setPage] = useState(1);
@@ -50,11 +50,10 @@ export function OverviewPage() {
       </div>
       <div className="grid grid-2">
         <div className="card"><h3>Plan mix</h3>
-          <div style={{ height: 240 }}><ResponsiveContainer><PieChart><Pie data={d.plan_mix} dataKey="orgs" nameKey="plan" innerRadius={55} outerRadius={90}>{d.plan_mix.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer></div>
-          <div className="row wrap">{d.plan_mix.map((p, i) => <Badge key={p.plan}><span style={{ width: 8, height: 8, borderRadius: 2, background: COLORS[i % COLORS.length] }} />{titleCase(p.plan)} · {p.orgs}</Badge>)}</div>
+          <Donut data={d.plan_mix.map((p) => ({ ...p, plan: titleCase(p.plan) }))} value="orgs" name="plan" fmt={(v) => String(v)} total={String(d.plan_mix.reduce((s, p) => s + p.orgs, 0))} totalLabel="organisations" height={220} />
         </div>
         <div className="card"><h3>Activity by platform (30d)</h3>
-          {u.data && <div style={{ height: 260 }}><ResponsiveContainer><BarChart data={u.data.by_platform}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="platform" /><YAxis /><Tooltip /><Bar dataKey="events" fill="#167046" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+          {u.data && <div style={{ height: 260 }}><ResponsiveContainer><BarChart data={u.data.by_platform} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}><CartesianGrid {...grid} /><XAxis dataKey="platform" {...axis} /><YAxis {...axis} allowDecimals={false} /><Tooltip cursor={cursorBand} content={<ChartTip />} /><Bar dataKey="events" name="Events" fill="var(--viz-1)" {...bar} isAnimationActive={false} /></BarChart></ResponsiveContainer></div>}
         </div>
       </div>
     </div>
@@ -389,7 +388,8 @@ export function UsagePage() {
       {u.loading ? <Spinner /> : u.data && (
         <>
           <div className="card"><h3>Credits consumed per day</h3>
-            <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={u.data.by_day}><CartesianGrid stroke="var(--border)" vertical={false} /><XAxis dataKey="date" tickFormatter={dateShort} /><YAxis /><Tooltip labelFormatter={(l) => dateShort(String(l))} /><Line dataKey="credits" stroke="#167046" strokeWidth={2.5} dot={false} /><Line dataKey="events" stroke="#3B82F6" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></div>
+            <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={u.data.by_day} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}><CartesianGrid {...grid} /><XAxis dataKey="date" tickFormatter={dateShort} {...axis} minTickGap={24} /><YAxis {...axis} /><Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(l) => dateShort(String(l))} />} /><Line dataKey="credits" name="Credits" stroke="var(--viz-1)" {...line} /><Line dataKey="events" name="Events" stroke="var(--viz-2)" {...line} /></LineChart></ResponsiveContainer></div>
+            <ChartLegend items={[{ label: "Credits", color: "var(--viz-1)" }, { label: "Events", color: "var(--viz-2)" }]} />
           </div>
           <div className="grid grid-3">
             <div className="card"><h3>By action</h3>{u.data.by_action.map((a) => <div key={a.action} className="row between"><span>{titleCase(a.action)}</span><span className="num">{a.events} · {a.credits} cr</span></div>)}</div>

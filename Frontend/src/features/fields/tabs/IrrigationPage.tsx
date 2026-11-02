@@ -1,6 +1,7 @@
 import { Droplets, Gauge, Info, Plus, Settings2, Timer, Waves } from "lucide-react";
 import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, grid, line } from "@/design-system/charts";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -102,24 +103,34 @@ export function IrrigationPage({ field }: { field: FieldT }) {
 
       <div className="ir-card">
         <div className="ir-title"><b><Waves size={15} /> Water balance</b><small>last 7 days · next {p.forecast.length} days (forecast)</small></div>
+        {/* one measure per chart: water flows in mm above, the soil water it leaves (%) below, on the same days */}
         <div className="ir-chart">
-          <ResponsiveContainer width="100%" height={230}>
-            <ComposedChart data={chart} margin={{ top: 8, right: 0, left: -8, bottom: 0 }}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10.5, fill: "var(--text-3)" }} tickLine={false} axisLine={false} interval={0} />
-              <YAxis yAxisId="mm" tick={{ fontSize: 10.5, fill: "var(--text-3)" }} tickLine={false} axisLine={false} unit=" mm" width={56} />
-              <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tick={{ fontSize: 10.5, fill: "#0B3825" }} tickLine={false} axisLine={false} unit="%" width={38} />
-              <Tooltip contentStyle={{ borderRadius: 10, fontSize: 12 }} formatter={(v: number, n: string) => [n === "Soil water" ? `${v}%` : `${num(v, 1)} mm`, n]} />
-              <ReferenceLine x={chart.find((d) => d.forecast)?.label} yAxisId="mm" stroke="var(--text-3)" strokeDasharray="3 3" label={{ value: "today", fontSize: 10, fill: "var(--text-3)", position: "insideTopLeft" }} />
-              <Bar yAxisId="mm" dataKey="etc" name="Crop water use" fill="#F79009" radius={[3, 3, 0, 0]} maxBarSize={14} />
-              <Bar yAxisId="mm" dataKey="rainBar" name="Effective rain" fill="#2E90FA" radius={[3, 3, 0, 0]} maxBarSize={14} />
-              <Bar yAxisId="mm" dataKey="irrBar" name="Irrigation (net)" fill="#167046" radius={[3, 3, 0, 0]} maxBarSize={14} />
-              <Line yAxisId="pct" dataKey="soil_water_pct" name="Soil water" stroke="#0B3825" strokeWidth={2.2} dot={false} strokeDasharray="0" />
-              <ReferenceLine yAxisId="pct" y={rawLine} stroke="#D92D20" strokeDasharray="4 3" />
+          <ResponsiveContainer width="100%" height={200}>
+            <ComposedChart data={chart} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barGap={2}>
+              <CartesianGrid {...grid} />
+              <XAxis dataKey="label" {...axis} interval={0} hide />
+              <YAxis {...axis} unit=" mm" width={56} />
+              <Tooltip cursor={cursorBand} content={<ChartTip fmt={(v) => `${num(v, 1)} mm`} />} />
+              <ReferenceLine x={chart.find((d) => d.forecast)?.label} stroke="var(--text-3)" strokeDasharray="3 3" label={{ value: "today", fontSize: 10, fill: "var(--text-3)", position: "insideTopLeft" }} />
+              <Bar dataKey="etc" name="Crop water use" fill="var(--viz-3)" {...bar} maxBarSize={12} isAnimationActive={false} />
+              <Bar dataKey="rainBar" name="Effective rain" fill="var(--viz-2)" {...bar} maxBarSize={12} isAnimationActive={false} />
+              <Bar dataKey="irrBar" name="Irrigation (net)" fill="var(--viz-1)" {...bar} maxBarSize={12} isAnimationActive={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
+          <ResponsiveContainer width="100%" height={130}>
+            <ComposedChart data={chart} margin={{ top: 14, right: 8, left: -8, bottom: 0 }}>
+              <CartesianGrid {...grid} />
+              <XAxis dataKey="label" {...axis} interval={0} scale="band" />
+              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} {...axis} unit="%" width={56} />
+              <Tooltip cursor={cursorLine} content={<ChartTip fmt={(v) => `${num(v, 0)}%`} />} />
+              <ReferenceLine x={chart.find((d) => d.forecast)?.label} stroke="var(--text-3)" strokeDasharray="3 3" />
+              <ReferenceLine y={rawLine} stroke="var(--c-danger, #D92D20)" strokeDasharray="4 3" />
+              <Line dataKey="soil_water_pct" name="Soil water" stroke="var(--text)" {...line} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <div className="ir-legend"><i style={{ background: "#F79009" }} />Crop water use <i style={{ background: "#2E90FA" }} />Rain <i style={{ background: "#167046" }} />Irrigation <i className="ir-line" />Soil water <i className="ir-line ir-line--red" />Irrigate below</div>
+        <ChartLegend items={[{ label: "Crop water use", color: "var(--viz-3)" }, { label: "Rain", color: "var(--viz-2)" }, { label: "Irrigation", color: "var(--viz-1)" },
+          { label: "Soil water", color: "var(--text)" }, { label: "Irrigate below", color: "var(--c-danger, #D92D20)", dashed: true }]} />
         <div className="table-wrap">
           <table className="table ir-table">
             <thead><tr><th>Day</th><th className="num">ET0</th><th className="num">Crop use</th><th className="num">Rain</th><th className="num">Soil water</th></tr></thead>

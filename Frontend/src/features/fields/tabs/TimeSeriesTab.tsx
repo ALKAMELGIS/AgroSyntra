@@ -1,6 +1,7 @@
 import { Activity, AlertTriangle, Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis} from "recharts";
+import { axis, ChartLegend, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Alert, Button, Empty, Field, Input, Progress, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT, type Job, type Observation, type Rec } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -86,18 +87,20 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
         <div style={{ height: 260 }}>
           <ResponsiveContainer>
             <ComposedChart data={rows} margin={{ left: -18, right: 8, top: 8 }}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={dateShort} tick={{ fontSize: 11 }} stroke="var(--text-3)" />
-              <YAxis domain={[-0.2, 1]} tick={{ fontSize: 11 }} stroke="var(--text-3)" />
-              <Tooltip labelFormatter={(d) => dateShort(String(d))} formatter={(v: any) => (Array.isArray(v) ? `${num(v[0])}–${num(v[1])}` : num(v))} />
-              <Legend />
-              <Area dataKey="band" name="NDVI P10–P90" fill="#167046" fillOpacity={0.15} stroke="none" />
-              <Line dataKey="ndvi" name="NDVI" stroke="#167046" strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
-              <Line dataKey="ndmi" name="NDMI" stroke="#3B82F6" strokeWidth={2} dot={false} connectNulls />
-              <Line dataKey="ndwi" name="NDWI" stroke="#6366F1" strokeWidth={1.75} dot={false} connectNulls strokeDasharray="4 3" />
+              <CartesianGrid {...grid} />
+              <XAxis dataKey="date" tickFormatter={dateShort} {...axis} minTickGap={24} />
+              <YAxis domain={[-0.2, 1]} {...axis} />
+              <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(d) => dateShort(String(d))} fmt={(v) => num(v)} />} />
+              <Area dataKey="band" name="NDVI P10–P90" fill="var(--viz-1)" fillOpacity={0.1} stroke="none" isAnimationActive={false} />
+              <Line dataKey="ndvi" name="NDVI" stroke="var(--viz-1)" {...line} connectNulls />
+              <Line dataKey="ndmi" name="NDMI" stroke="var(--viz-2)" {...line} connectNulls />
+              <Line dataKey="ndwi" name="NDWI" stroke="var(--viz-3)" {...line} connectNulls />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+      )}
+      {rows.length >= 1 && (
+        <ChartLegend items={[{ label: "NDVI", color: "var(--viz-1)" }, { label: "NDMI", color: "var(--viz-2)" }, { label: "NDWI", color: "var(--viz-3)" }, { label: "NDVI P10–P90", color: "color-mix(in srgb, var(--viz-1) 25%, transparent)" }]} />
       )}
       <h3>Decision support</h3>
       {ins.data?.recommendations.length === 0 && <Alert tone="success">No alerts for this field.</Alert>}
