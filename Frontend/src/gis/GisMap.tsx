@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
-  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, pickBasemapId,
+  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
 } from "./basemaps";
 import { applyBasemap, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
@@ -468,8 +468,10 @@ export function GisMap(p: Props) {
     m.on("mouseleave", "edit-vertex", () => { if (!dragging.current) m.getCanvas().style.cursor = ""; });
     m.on("error", (e) => {
       const msg = String(e.error?.message ?? e.error ?? "");
-      if (/401|403|Not Authorized|Invalid Token/i.test(msg)) {
-        setBasemapTileError("Mapbox rejected the access token — create a new public token at mapbox.com and set VITE_MAPBOX_ACCESS_TOKEN in the project root .env, then restart the dev server.");
+      if (/401|403|Not Authorized|Invalid Token/i.test(msg) && currentBasemapId().startsWith("mapbox")) {
+        // a rejected Mapbox token must not leave a black map: fall back to Esri World Imagery and say why
+        setBasemapTileError("Mapbox rejected the access token, so the map switched to Esri World Imagery. Create a new public token at mapbox.com to use Mapbox again.");
+        pickBasemapId(FALLBACK_BASEMAP_ID);
       }
     });
     return () => { m.remove(); map.current = null; };

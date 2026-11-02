@@ -122,10 +122,10 @@ export function isBasemapAvailable(preset: BasemapPreset): boolean {
   return preset.tiles.length > 0;
 }
 
-export const DEFAULT_BASEMAP_ID = "mapbox-satellite";
+export const DEFAULT_BASEMAP_ID = "esri-imagery";
 export const FALLBACK_BASEMAP_ID = "esri-imagery";
 
-/** Default basemap: Mapbox Satellite when a token is set, else Esri (or env overrides). */
+/** Default basemap: Esri World Imagery (satellite, no key needed); VITE_DEFAULT_BASEMAP can pin another (e.g. mapbox-satellite). */
 export function defaultBasemapId(): string {
   const env = import.meta.env as Record<string, string | undefined>;
   const pinned = env.VITE_DEFAULT_BASEMAP?.trim();
@@ -133,7 +133,6 @@ export function defaultBasemapId(): string {
     const preset = ALL_BASEMAPS.find((b) => b.id === pinned);
     if (preset && isBasemapAvailable(preset)) return preset.id;
   }
-  if (isBasemapAvailable(MAPBOX_BASEMAPS[0])) return DEFAULT_BASEMAP_ID;
   const url = BASEMAP_URL.replace(/\/{z}\/{y}\/{x}$/, "");
   const hit = ESRI_BASEMAPS.find((b) => b.tiles[0]?.startsWith(url));
   if (hit) return hit.id;
@@ -158,7 +157,7 @@ export function basemapRasterPaint(preset: BasemapPreset): RasterLayerSpecificat
 
 const PICK_KEY = "ags.basemap.pick";
 
-/** Basemap in use: the one the user explicitly picked (if still available), else the default (Mapbox Satellite with a token). */
+/** Basemap in use: the one the user explicitly picked (if still available), else the default (Esri World Imagery). */
 export function currentBasemapId(): string {
   try {
     const id = localStorage.getItem(PICK_KEY);
