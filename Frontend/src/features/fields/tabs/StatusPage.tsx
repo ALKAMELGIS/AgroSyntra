@@ -4,6 +4,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveCont
 import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Spinner, useToast } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
+import { FieldVerdict } from "../summary/FieldVerdict";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
 import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -86,7 +87,8 @@ function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Obse
   return (
     <FieldScenePreview field={field} neighbours={neighbours} label={`Satellite image${obs ? `, ${date(obs.date)}` : ""}`} overlayUrl={src} corners={tc?.corners ?? obs?.corners ?? null}
       overlayOpacity={0.95} expanded={expanded} onExpand={() => setExpanded(true)} onCloseExpand={() => setExpanded(false)}
-      placeholder={loading ? <span className="spinner" /> : undefined} />
+      placeholder={loading ? <span className="spinner" /> : undefined}
+      emptyText={!sid ? "No clear image yet" : !loading && !src ? "True-colour image unavailable for this date" : undefined} />
   );
 }
 
@@ -165,6 +167,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
   return (
     <div className="fp">
+      <FieldVerdict field={field} ndvi={obs.pick("ndvi").data} />
       <div className="fp-cards">
         {crop ? (
           <button type="button" className="fp-card fp-card--crop" onClick={onEditCrop}>

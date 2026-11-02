@@ -322,3 +322,12 @@
 .gis-drawbar-warn { color: #FDA29B; font-weight: 600; }
 .map-label--fleet { padding-top: 66px; }
 .map-label--fleet .map-label-text { font-size: 11.5px; }
+
+/* a preview with nothing to show says so, quietly, instead of an empty dark square */
+.fd-preview-empty {
+  position: absolute; inset-inline: 16px; bottom: 14px; z-index: 3; margin-inline: auto; width: fit-content; max-width: calc(100% - 32px);
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+  background: rgba(14, 18, 16, .72); color: #E8ECE9; font-size: 12px; font-weight: 500; line-height: 1.3;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none;
+}
+.fd-preview-empty svg { flex-shrink: 0; opacity: .8; }

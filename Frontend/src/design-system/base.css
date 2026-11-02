@@ -384,3 +384,17 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
 .page { animation: page-in 260ms cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .sk, .page { animation: none; } }
+
+/* InfoTip: plain-words help for a technical term */
+.infotip { position: relative; display: inline-flex; }
+.infotip-btn { width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: var(--text-3); font: 600 11px/1 var(--font-body);
+  display: grid; place-items: center; cursor: help; padding: 0; }
+.infotip-btn::before { content: ""; position: absolute; inset: -6px; } /* a comfortable touch target around a small glyph */
+.infotip-btn { box-shadow: inset 0 0 0 1px var(--border-strong, var(--border)); transform: scale(.8); }
+.infotip-btn:hover, .infotip.open .infotip-btn { color: var(--text); box-shadow: inset 0 0 0 1px var(--text-3); }
+.infotip-pop { position: absolute; z-index: 40; bottom: calc(100% + 8px); inset-inline-start: 50%; transform: translateX(-50%); width: max-content; max-width: min(280px, 80vw);
+  padding: 10px 12px; border-radius: 12px; background: var(--c-gray-900, #121412); color: #F1F2EE; font-size: 12px; font-weight: 400; line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .22); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease; white-space: normal; text-align: start; }
+[dir="rtl"] .infotip-pop { transform: translateX(50%); }
+.infotip:hover .infotip-pop, .infotip-btn:focus-visible + .infotip-pop, .infotip.open .infotip-pop { opacity: 1; visibility: visible; }
+[data-theme="dark"] .infotip-pop { background: #F1F2EE; color: #121412; }

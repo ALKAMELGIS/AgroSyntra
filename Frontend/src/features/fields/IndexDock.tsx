@@ -110,7 +110,11 @@ export function IndexDock({ field }: { field: FieldT }) {
     const el = strip.current;
     if (!el) return;
     const on = el.querySelector<HTMLElement>(".ixd-card.is-on");
-    if (on) on.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    // scroll only the strip itself (scrollIntoView would also scroll the page sideways on phones)
+    if (on) {
+      const a = on.getBoundingClientRect(), b = el.getBoundingClientRect();
+      el.scrollTo({ left: el.scrollLeft + (a.left + a.width / 2) - (b.left + b.width / 2), behavior: "smooth" });
+    }
     else el.scrollLeft = el.scrollWidth;
   }, [activeKey, cards.length]);
 

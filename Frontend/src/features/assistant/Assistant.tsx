@@ -113,7 +113,7 @@ function Chat({ variant, onClose, pending, onPendingDone }: { variant: "pop" | "
           </div>
         )}
         {msgs.map((m, i) => (
-          <div key={i} className={`asst-msg ${m.role}${m.error ? " error" : ""}`} data-no-i18n dir="auto">
+          <div key={i} className={`asst-msg ${m.role}${m.error ? " error" : ""}`} dir="auto" {...(m.role === "user" ? { "data-no-i18n": "" } : {})}>
             {m.role === "assistant" ? rich(m.content) : m.content}
           </div>
         ))}

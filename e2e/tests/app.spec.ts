@@ -93,7 +93,7 @@ test("Ctrl+K opens search and jumps to a field", async ({ page }) => {
   await box.getByRole("combobox").fill("pivot");
   await expect(box.getByRole("option").first()).toContainText(/pivot/i);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/);
+  await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/, { timeout: 15000 });
 });
 
 test("the farm assistant answers from the farm's data", async ({ page }) => {

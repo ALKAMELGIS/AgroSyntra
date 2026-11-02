@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark";
 
@@ -132,6 +132,19 @@ export function Skeleton({ kind = "table", rows = 5 }: { kind?: "table" | "cards
       <div className="sk-row sk-head">{bar("14%", 10)}{bar("18%", 10)}{bar("12%", 10)}{bar("16%", 10)}</div>
       {Array.from({ length: rows }, (_, i) => <div key={i} className="sk-row" style={{ opacity: 1 - i * 0.12 }}>{bar("18%")}{bar("24%")}{bar("10%")}{bar("20%")}</div>)}
     </div>
+  );
+}
+
+/** A small "?" that explains a term in plain words, on hover, focus or tap. */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className={`infotip${open ? " open" : ""}`} onMouseLeave={() => setOpen(false)}>
+      <button type="button" className="infotip-btn" aria-label={label} aria-describedby={id} aria-expanded={open}
+        onClick={() => setOpen((o) => !o)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>?</button>
+      <span role="tooltip" id={id} className="infotip-pop">{children}</span>
+    </span>
   );
 }
 

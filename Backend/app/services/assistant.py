@@ -295,11 +295,11 @@ class Advisor:
             lines.append(f"- **{name}**: " + ("؛ " if self.ar else "; ").join(parts) + ".")
         crit = [a for a in self.s["alerts"] if a["severity"] in ("warning", "critical")]
         if crit:
-            native = [a for a in crit if bool(re.search(r"[\u0600-\u06FF]", a["title"])) == self.ar]
-            for a in native[:2]:
-                lines.append(f"- {a['title']}" + (f" ({a['field']})" if a["field"] else ""))
-            if len(crit) > len(native[:2]):
-                n = len(crit) - len(native[:2])
+            # alert titles are stored in English; the app's translator renders them in Arabic on screen
+            for a in crit[:2]:
+                lines.append(f"- {a['title']}")
+            if len(crit) > 2:
+                n = len(crit) - 2
                 lines.append(self.t(f"- {n} more warning{'s' if n != 1 else ''} in the alerts bell.", f"- {n} تحذيرات أخرى في جرس التنبيهات."))
         for o in self.s["planned_work"][:3]:
             lines.append(self.t(f"- Planned: {o['kind']} on **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else ""),

@@ -5,6 +5,7 @@ import type { Farm, FieldGroup, FieldT } from "@/lib/api";
 import { date, ha, ndviColor, num, thumbPath } from "@/lib/format";
 import { useLocalState } from "@/lib/hooks";
 import { STATUS_LABEL } from "./FieldModals";
+import { GettingStarted } from "./summary/GettingStarted";
 
 type Sort = "name" | "area" | "ndvi" | "change";
 export type FieldOverview = Record<string, { value: number; date: string; delta: number | null }>;
@@ -156,7 +157,10 @@ export function FieldExplorer(p: Props) {
 
       <div className="wx-explorer-body">
         {p.loading && !p.fields && <Spinner />}
-        {p.fields && !list.length && (
+        {p.fields && (!p.fields.length ? p.canWrite : true) && (
+          <GettingStarted fields={p.fields} canWrite={p.canWrite} onDraw={() => p.onDrawField()} onImport={p.onImport} onOpenField={p.onOpenField} />
+        )}
+        {p.fields && !list.length && (p.fields.length > 0 || !p.canWrite) && (
           <Empty icon={<PenLine size={26} />} title={p.fields.length ? "No matching fields" : "No fields yet"}
             text={p.fields.length ? "Change the search or filters." : "Draw a boundary on the map or import GeoJSON / Shapefile."}
             action={p.canWrite && !p.fields.length ? <Button variant="primary" onClick={() => p.onDrawField()}>Draw first field</Button> : undefined} />

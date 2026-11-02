@@ -1,7 +1,7 @@
 import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
-import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Corners, FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
@@ -32,6 +32,8 @@ type Props = {
   topLeft?: ReactNode;
   /** Other fields drawn as thin outlines for context (OneSoil look). */
   neighbours?: GeoJSON.FeatureCollection;
+  /** Shown over the field when there is no image to show (instead of an empty dark square). */
+  emptyText?: string;
 };
 
 export function FieldScenePreview({
@@ -55,10 +57,12 @@ export function FieldScenePreview({
   placeholder,
   topLeft,
   neighbours,
+  emptyText,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
+  const [baseOff, setBaseOff] = useState(false); // basemap tiles unreachable (offline, blocked network)
 
   useEffect(() => {
     if (!el.current) return;
@@ -77,6 +81,14 @@ export function FieldScenePreview({
     });
     mapRef.current = m;
     const unfollow = followBasemap(m);
+    // when the basemap can't load, show a calm neutral ground and a lightly filled field rather than a black void
+    m.on("error", (e: { sourceId?: string }) => {
+      if (e.sourceId !== "sat") return;
+      setBaseOff(true);
+      const light = document.documentElement.dataset.theme !== "dark";
+      try { m.setPaintProperty("bg", "background-color", light ? "#E7EAE5" : "#1A1E1B"); } catch { /* style not ready */ }
+      try { if (m.getLayer("field-fill")) m.setPaintProperty("field-fill", "fill-color", light ? "#CFE3D6" : "#22382B"); } catch { /* ignore */ }
+    });
     // draw as soon as the style is parsed — don't wait for basemap tiles (slow / blocked tiles must not hide the field)
     let done = false;
     const init = () => {
@@ -90,6 +102,7 @@ export function FieldScenePreview({
         type: "geojson",
         data: { type: "Feature", geometry: field.geometry, properties: {} },
       });
+      m.addLayer({ id: "field-fill", type: "fill", source: "field", paint: { "fill-color": "#ffffff", "fill-opacity": 0.08 } });
       m.addLayer({
         id: "field-line",
         type: "line",
@@ -142,6 +155,9 @@ export function FieldScenePreview({
     <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
       <div ref={el} className="fd-preview-map" aria-hidden />
       {!ready && placeholder && <div className="fd-preview-placeholder fd-preview-placeholder--overlay">{placeholder}</div>}
+      {ready && !overlayUrl && !placeholder && (emptyText || baseOff) && (
+        <div className="fd-preview-empty"><ImageOff size={16} aria-hidden /><span>{emptyText ?? "Map imagery is offline"}</span></div>
+      )}
       {topLeft ? <div className="fd-preview-tl">{topLeft}</div> : <span className="fd-preview-cap">{label}</span>}
       <div className="fd-preview-tools">
         {showNav && (
