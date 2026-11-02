@@ -311,10 +311,13 @@
   max-width: 180px; overflow: hidden; text-overflow: ellipsis;
 }
 .map-label-sub { font-size: 10.5px; font-weight: 600; color: #e2e8f0; text-shadow: 0 0 3px rgba(14, 18, 16,.95), 0 1px 2px rgba(14, 18, 16,.9); white-space: nowrap; }
-.map-label--field.is-selected .map-label-text { color: #6FD9A0; font-size: 13px; }
+.map-label--field.is-selected .map-label-text, .map-label--fleet.is-selected .map-label-text {
+  color: #fff; font-size: 12.5px; padding: 3px 9px; border-radius: 99px; background: rgba(14, 18, 16, .62); text-shadow: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.map-label--field.is-selected .map-label-sub { margin-top: 3px; }
 .map-label--zone .map-label-text { font-size: 11px; }
 .gis-drawbar { z-index: 26; }
 .gis-drawbar-warn { color: #FDA29B; font-weight: 600; }
 .map-label--fleet { padding-top: 66px; }
 .map-label--fleet .map-label-text { font-size: 11.5px; }
-.map-label--fleet.is-selected .map-label-text { color: #6FD9A0; }

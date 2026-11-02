@@ -335,7 +335,7 @@
 @media (max-width: 1024px) {
   .wx-org { display: none; }
   .wx-top-search { width: 180px; }
-  .wx--detail .wx-explorer:not(.is-collapsed) { position: absolute; left: 0; top: 0; bottom: 0; box-shadow: var(--shadow-lg); }
+  .wx--detail .wx-explorer:not(.is-collapsed) { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; box-shadow: var(--shadow-lg); }
 }
 @media (max-width: 860px) {
   .wx { --wx-top-h: 52px; }
@@ -524,13 +524,13 @@
   .wx { --wx-list-w: var(--wx-explorer-w); }
   .wx--list-closed { --wx-list-w: 48px; }
   .wx--wide .wx-detail {
-    position: absolute; top: 10px; bottom: 10px; right: 10px; left: calc(var(--wx-list-w) + 10px); width: auto; z-index: 36;
+    position: absolute; top: 10px; bottom: 10px; inset-inline-end: 10px; inset-inline-start: calc(var(--wx-list-w) + 10px); width: auto; z-index: 36;
     border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 24px 60px rgba(14, 18, 16, .24); overflow: hidden;
     animation: wx-page var(--motion-slow) var(--motion-ease);
   }
   .wx--wide.wx--detail .wx-explorer:not(.is-collapsed) { position: relative; box-shadow: none; }
 }
-@media (min-width: 861px) and (max-width: 1024px) { .wx--wide .wx-detail { left: 58px; } .wx--wide .wx-explorer:not(.is-collapsed) { display: none; } }
+@media (min-width: 861px) and (max-width: 1024px) { .wx--wide .wx-detail { inset-inline-start: 58px; } .wx--wide .wx-explorer:not(.is-collapsed) { display: none; } }
 @keyframes wx-page { from { opacity: 0; transform: translateY(10px) scale(.995); } }
 
 .fdx--page .fdx-head { padding: 18px 22px 4px; }

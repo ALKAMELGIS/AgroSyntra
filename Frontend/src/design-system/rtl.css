@@ -30,3 +30,5 @@
 [dir="rtl"] .als-sw:checked::after { transform: translateX(-16px); }
 /* charts keep their axes left-to-right */
 [dir="rtl"] .recharts-wrapper, [dir="rtl"] .recharts-responsive-container, [dir="rtl"] .ir-chart { direction: ltr; }
+/* colour ramps read low → high left to right in every language (the gradient does), so their labels do too */
+[dir="rtl"] .fd-preview-legend, [dir="rtl"] .ixd-legend, [dir="rtl"] .src-legend, [dir="rtl"] .fl-legend { direction: ltr; }

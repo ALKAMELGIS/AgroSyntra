@@ -67,3 +67,18 @@ test.describe("web app", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 });
+
+test("Arabic: the field page sits beside the field list, not over it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "side by side only on wide screens");
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "ar"); });
+  await page.goto(`${APP}/login`);
+  await page.locator("input[type=email]").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
+  await page.locator("input[type=password]").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
+  await page.locator("button[type=submit]").click();
+  await page.waitForURL(/\/fields/);
+  await page.getByText("Pivot 1", { exact: true }).first().click();
+  await expect(page.locator(".wx-detail")).toBeVisible();
+  const list = await page.locator(".wx-explorer").boundingBox();
+  const panel = await page.locator(".wx-detail").boundingBox();
+  expect(list && panel && panel.x + panel.width <= list.x + 1, "panel overlaps the list").toBeTruthy();
+});

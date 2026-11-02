@@ -278,7 +278,7 @@ function AssetDetail({ a, grab, peek, onBack, onTrack, onPlayhead, onFocus }: {
                 {play && <button type="button" className="wx-icon-btn" aria-label="Stop replay" onClick={stopReplay}><X size={14} /></button>}
               </div>
             )}
-            <div className="fl-legend"><span>Speed</span><i className="fl-ramp" /><span className="num">0 → 25 km/h</span><i className="fl-lift" /><span>implement up</span></div>
+            <div className="fl-legend"><span>Speed</span><i className="fl-ramp" /><span className="num">0 → 25 km/h</span><i className="fl-lift" /><span>Implement raised</span></div>
             <h4 className="fl-h">Work by field</h4>
             {!tr.data!.fields.length && <p className="subtle fl-note">No time inside your fields in this period.</p>}
             {tr.data!.fields.map((f) => (
