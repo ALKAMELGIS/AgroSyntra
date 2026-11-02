@@ -5,7 +5,7 @@
  * and leaves are cached on two layers so the breeze costs two image draws a frame. Pauses off-screen; one still,
  * fully grown tree for reduced motion.
  */
-export type TreeOptions = { theme?: "light" | "dark"; speed?: number; moon?: boolean };
+export type TreeOptions = { theme?: "light" | "dark"; speed?: number; moon?: boolean; moonAlpha?: number };
 
 type Branch = {
   x0: number; y0: number; cx: number; cy: number; x1: number; y1: number;
@@ -66,8 +66,10 @@ export function mountTree(host: HTMLElement, opts: TreeOptions = {}): () => void
     const R = Math.min(W * 0.3, H * 0.28), cx = canopy.cx || W / 2;
     const cy = canopy.top + (canopy.bottom - canopy.top) * 0.42 + R * 0.12;
     if (opts.moon !== false) {
+      bctx.globalAlpha = opts.moonAlpha ?? 1;
       moonGlow(bctx, cx, cy, R, opts.theme === "dark" ? "dark" : "light", 1);
       paintMoon(bctx, cx, cy, R, opts.theme === "dark" ? "dark" : "light");
+      bctx.globalAlpha = 1;
     }
     // soft contact shadow where the trunk meets the ground
     const sw = Math.max(60, (canopy.right - canopy.left) * 0.42);

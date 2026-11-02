@@ -21,4 +21,9 @@
 .auth-hero h1 span { color: var(--accent); }
 [data-theme="dark"] .auth-hero { background: #0A0B09; }
 @keyframes fade-in { to { opacity: 1; } }
-@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { display: none; } }
+@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-hero { display: none; } .auth-card { margin: auto; } }
+/* the hero speaks the public site's language: warm paper white, serif-italic accent */
+.auth-hero { background: #F2F1ED; }
+.auth-hero h1 span { font-family: 'Instrument Serif', var(--font-display); font-style: italic; font-weight: 400; letter-spacing: -0.01em; color: var(--text); font-size: 1.08em; }
+[dir="rtl"] .auth-hero h1 span { font-family: var(--font-display); font-style: normal; font-weight: 300; color: var(--accent); font-size: 1em; }
+[data-theme="dark"] .auth-hero { background: #0A0B09; }

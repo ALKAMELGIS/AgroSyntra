@@ -12,7 +12,7 @@ type Overview = { subscription: Subscription | null; plan: Plan; pending_plan: P
 const FEATURE_LABELS: Record<string, string> = {
   fields: "Field management", ndvi: "NDVI monitoring", ndmi: "NDMI moisture", ndwi: "NDWI water", timeseries: "Time series", mapswipe: "MapSwipe compare",
   zones: "Productivity zones", prescriptions: "Prescription maps", sampling: "Soil sampling", trials: "Field trials", weather: "Weather", notes: "Scouting notes",
-  operations: "Operations", reports: "PDF reports", insights: "Decision support", api: "API access", priority_support: "Priority support",
+  operations: "Operations", reports: "PDF reports", advanced_indices: "Advanced indices", insights: "Decision support", api: "API access", priority_support: "Priority support",
 };
 
 export default function BillingPage() {
@@ -67,8 +67,8 @@ export default function BillingPage() {
           {o.pending_plan && <Badge tone="warn">Awaiting payment for {o.pending_plan.name}</Badge>}
           {can("billing:manage") && sub && o.plan.code !== "free" && (
             sub.cancel_at_period_end
-              ? <Button size="sm" onClick={async () => { try { await api("/billing/resume", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Resume renewal</Button>
-              : <Button size="sm" variant="ghost" onClick={async () => { if (confirm("Cancel at the end of the current period?")) { try { await api("/billing/cancel", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } } }}>Cancel renewal</Button>
+              ? <Button size="sm" style={{ alignSelf: "flex-start" }} onClick={async () => { try { await api("/billing/resume", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Resume renewal</Button>
+              : <Button size="sm" variant="ghost" style={{ alignSelf: "flex-start" }} onClick={async () => { if (confirm("Cancel at the end of the current period?")) { try { await api("/billing/cancel", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } } }}>Cancel renewal</Button>
           )}
         </div>
         <div className="card col stat">

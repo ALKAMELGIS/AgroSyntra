@@ -12,7 +12,8 @@ function Scene() {
     let off: (() => void) | undefined;
     let alive = true;
     import("@/scene/treeScene").then(({ mountTree }) => {
-      if (alive && ref.current) off = mountTree(ref.current, { theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
+      const dark = document.documentElement.dataset.theme === "dark";
+      if (alive && ref.current) off = mountTree(ref.current, { theme: dark ? "dark" : "light", moonAlpha: dark ? 0.2 : 0.45 }); // a faint backdrop moon
     });
     return () => { alive = false; off?.(); };
   }, []);

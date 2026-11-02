@@ -253,3 +253,43 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 /* wordmark green: deeper on white, original on dark */
 :root { --wordmark-green: #17824B; }
 :root[data-theme="dark"] { --wordmark-green: #3BCB7F; }
+
+/* ---------- premium pass: one type scale, calmer rhythm, clearer focus, touch-sized controls on phones
+   (UI UX Pro Max checks: 4.5:1 text, visible focus, 44px touch targets, 16px inputs on mobile, tabular numbers) */
+:root {
+  --t-display: 30px;   /* page titles */
+  --t-title: 17px;     /* card and section titles */
+  --t-body: 14px;
+  --t-label: 12.5px;
+  --focus: 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
+.card-head h2, .card-head h3, .card > h2:first-child, .card > h3:first-child { font-size: var(--t-title); letter-spacing: -0.012em; }
+.page > .row:first-child h1, .page > header h1 { text-wrap: balance; }
+.page { gap: var(--s-6); }
+.table td, .table th { font-variant-numeric: tabular-nums; }
+.btn { transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast); }
+.btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-ghost:focus-visible { box-shadow: var(--focus); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
+.subtle { font-size: var(--t-label); }
+
+/* faint moon behind every page header: very light, never over content */
+.page { position: relative; isolation: isolate; overflow-x: clip; }
+.page::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: -150px; right: -40px; width: 520px; height: 520px;
+  background: url("/moon-light.webp") center / contain no-repeat; opacity: .42;
+}
+[data-theme="dark"] .page::before { background-image: url("/moon-dark.webp"); opacity: .45; }
+
+@media (max-width: 720px) {
+  :root { --t-display: 25px; --t-title: 16px; }
+  body { font-size: 15px; }
+  .input, .select, .textarea { font-size: 16px; min-height: 44px; } /* no iOS zoom; touch-sized */
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 34px; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* KPI tiles pair up instead of one per screen */
+  .page::before { width: 300px; height: 300px; top: -90px; right: -60px; }
+}
+@media (pointer: coarse) { .btn-icon { min-width: 40px; min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }

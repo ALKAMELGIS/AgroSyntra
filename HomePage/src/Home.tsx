@@ -82,7 +82,7 @@ const FEATURES: Record<string, [string, string]> = {
   timeseries: ["Season curves", "منحنيات الموسم"], mapswipe: ["Map compare", "مقارنة الخرائط"], zones: ["Productivity zones", "المناطق الإنتاجية"],
   prescriptions: ["Variable-rate maps", "خرائط المعدل المتغير"], sampling: ["Soil sampling", "عينات التربة"], trials: ["Field trials", "التجارب الحقلية"],
   weather: ["Weather", "الطقس"], notes: ["Scouting notes", "ملاحظات ميدانية"], operations: ["Operations", "العمليات"], reports: ["Reports", "التقارير"],
-  insights: ["Decision support", "دعم القرار"], api: ["API access", "واجهة API"], priority_support: ["Priority support", "دعم مُقدَّم"],
+  advanced_indices: ["Advanced indices", "مؤشرات متقدمة"], insights: ["Decision support", "دعم القرار"], api: ["API access", "واجهة API"], priority_support: ["Priority support", "دعم مُقدَّم"],
 };
 const money = (c: number, cur: string, lang: Lang) => new Intl.NumberFormat(lang === "ar" ? "ar-AE" : "en", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
 
@@ -330,7 +330,7 @@ export function Home() {
       </header>
 
       <section className="hero">
-        <Canvas key={`m-${theme}`} className="moon" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountMoon }) => (el: HTMLElement) => mountMoon(el, { theme, y: window.innerWidth <= 720 ? 0.34 : 0.47, r: 0.27, alpha: theme === "dark" ? 0.16 : 0.42 }))} />
+        <Canvas key={`m-${theme}`} className="moon" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountMoon }) => (el: HTMLElement) => mountMoon(el, { theme, y: window.innerWidth <= 720 ? 0.34 : window.innerWidth <= 1020 ? 0.36 : 0.47, r: 0.27, alpha: theme === "dark" ? 0.13 : 0.32 }))} />
         <div className="ghost-word" aria-hidden="true" dir="ltr">AgroSyntra</div>
         <Canvas key={theme} className="tree" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountTree }) => (el: HTMLElement) => mountTree(el, { theme, moon: false }))} />
         <div className="chip glass c1" dir="ltr"><span>{t.chips[0][0]}</span><b>{t.chips[0][1]}</b><i className="up">▲</i></div>

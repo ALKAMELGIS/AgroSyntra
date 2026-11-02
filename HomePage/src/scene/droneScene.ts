@@ -119,7 +119,7 @@ export function mountDrone(host: HTMLElement, theme: "light" | "dark" = "light")
       if (hold > 350) reset();
     }
   }
-  function finished() { reset(); shown = shown.map(() => -100); pos = path.length - 1; fade = 0; render(); }
+  function finished() { reset(); t = 100; shown = shown.map(() => 0); pos = path.length - 1; hold = 0; fade = 0; render(); }
 
   let raf = 0, last = 0, visible = true, ready = false;
   const loop = (now: number) => {
