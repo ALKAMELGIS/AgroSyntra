@@ -273,14 +273,7 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
 .subtle { font-size: var(--t-label); }
 
-/* faint moon behind every page header: very light, never over content */
 .page { position: relative; isolation: isolate; overflow-x: clip; }
-.page::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  top: -150px; right: -40px; width: 520px; height: 520px;
-  background: url("/moon-light.webp") center / contain no-repeat; opacity: .42;
-}
-[data-theme="dark"] .page::before { background-image: url("/moon-dark.webp"); opacity: .45; }
 
 @media (max-width: 720px) {
   :root { --t-display: 25px; --t-title: 16px; }

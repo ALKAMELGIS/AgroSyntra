@@ -13,7 +13,7 @@ function Scene() {
     let alive = true;
     import("@/scene/treeScene").then(({ mountTree }) => {
       const dark = document.documentElement.dataset.theme === "dark";
-      if (alive && ref.current) off = mountTree(ref.current, { theme: dark ? "dark" : "light", moonAlpha: dark ? 0.2 : 0.45 }); // a faint backdrop moon
+      if (alive && ref.current) off = mountTree(ref.current, { theme: dark ? "dark" : "light", moon: false });
     });
     return () => { alive = false; off?.(); };
   }, []);
