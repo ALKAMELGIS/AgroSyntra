@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { APP, collectErrors, expectImageAlts, expectNamedControls, expectNoHorizontalScroll, login } from "./helpers";
 
-const PAGES = ["/fields", "/fleet", "/operations", "/trials", "/analytics", "/team", "/billing", "/settings"];
+const PAGES = ["/fields", "/fleet", "/operations", "/trials", "/analytics", "/assistant", "/team", "/billing", "/settings"];
 
 test.describe("web app", () => {
   test("sign-in page is clean and usable", async ({ page }) => {
@@ -91,6 +91,7 @@ test("Ctrl+K opens search and jumps to a field", async ({ page }) => {
   const box = page.getByRole("dialog", { name: "Search" });
   await expect(box).toBeVisible();
   await box.getByRole("combobox").fill("pivot");
+  await expect(box.getByRole("option").first()).toContainText(/pivot/i);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/);
 });

@@ -1,6 +1,7 @@
 import { ArrowUp, RotateCcw, Sparkles, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { PageHeader } from "@/design-system/PageHeader";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
@@ -34,36 +35,30 @@ function rich(text: string): ReactNode {
 function load(): Msg[] {
   try { return JSON.parse(sessionStorage.getItem(KEY) || "[]").slice(-30); } catch { return []; }
 }
+let aiCache: boolean | null = null;
 
-/** The farm assistant: a floating button and a side sheet, available on every page of the app. */
-export function Assistant() {
+/** The conversation itself: used by the small pop-over and by the full Assistant page (they share the conversation). */
+function Chat({ variant, onClose, pending, onPendingDone }: { variant: "pop" | "page"; onClose?: () => void; pending?: string; onPendingDone?: () => void }) {
   const lang = currentLang() === "ar" ? "ar" : "en";
+  const ar = lang === "ar";
   const loc = useLocation();
+  const nav = useNavigate();
   const fieldId = loc.pathname.match(/^\/fields\/([0-9a-f-]{36})/)?.[1] ?? null;
-  const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>(load);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [sugg, setSugg] = useState<string[]>(START[lang]);
-  const [ai, setAi] = useState<boolean | null>(null);
+  const [ai, setAi] = useState<boolean | null>(aiCache);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-30))); } catch { /* storage blocked */ } }, [msgs]);
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy]);
   useEffect(() => {
-    if (!open) return;
-    requestAnimationFrame(() => input.current?.focus());
-    if (ai === null) api<{ ai: boolean }>("/assistant/status").then((s) => setAi(s.ai)).catch(() => setAi(false));
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const onOpen = (e: Event) => { setOpen(true); const text = (e as CustomEvent<string>).detail; if (text) void ask(text); };
-    window.addEventListener("ags:assistant", onOpen);
-    return () => window.removeEventListener("ags:assistant", onOpen);
-  }); // re-bound each render so `ask` sees the latest messages
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+    if (aiCache === null) api<{ ai: boolean }>("/assistant/status").then((s) => { aiCache = s.ai; setAi(s.ai); }).catch(() => setAi(false));
+  }, []);
+  useEffect(() => { if (pending) { void ask(pending); onPendingDone?.(); } }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function ask(text: string) {
     const message = text.trim();
@@ -83,57 +78,101 @@ export function Assistant() {
     }
   }
 
-  const ar = lang === "ar";
+  const status = ai ? (ar ? "ذكاء اصطناعي · من بيانات مزرعتك" : "AI · from your farm's data") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
   return (
-    <>
-      {!open && (
-        <button type="button" className="asst-fab" onClick={() => setOpen(true)} aria-label="Ask the farm assistant" title="Ask the farm assistant">
-          <Sparkles size={20} aria-hidden /><span>Ask AgroSyntra</span>
-        </button>
+    <div className={`asst asst--${variant}`} role={variant === "pop" ? "dialog" : "region"} aria-label="Farm assistant">
+      {variant === "pop" && (
+        <header className="asst-head">
+          <span className="asst-badge"><Sparkles size={14} aria-hidden /></span>
+          <div className="asst-title" data-no-i18n><b>{ar ? "مساعد AgroSyntra" : "AgroSyntra Assistant"}</b><span>{status}</span></div>
+          <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+          </button>
+          {msgs.length > 0 && <button type="button" className="asst-icon" onClick={() => { setMsgs([]); setSugg(START[lang]); }} title="New conversation" aria-label="New conversation"><RotateCcw size={15} /></button>}
+          <button type="button" className="asst-icon" onClick={onClose} title="Close" aria-label="Close"><X size={17} /></button>
+        </header>
       )}
-      {open && (
-        <aside className="asst" role="dialog" aria-label="Farm assistant" aria-modal="false">
-          <header className="asst-head">
-            <span className="asst-badge"><Sparkles size={16} aria-hidden /></span>
-            <div className="asst-title">
-              <b>AgroSyntra Assistant</b>
-              <span>{ai ? "AI · answers from your farm's data" : "Built-in advisor · answers from your farm's data"}</span>
-            </div>
-            {msgs.length > 0 && <button type="button" className="asst-icon" onClick={() => { setMsgs([]); setSugg(START[lang]); }} title="New conversation" aria-label="New conversation"><RotateCcw size={16} /></button>}
-            <button type="button" className="asst-icon" onClick={() => setOpen(false)} title="Close" aria-label="Close"><X size={18} /></button>
-          </header>
-          <div className="asst-body" ref={scroller} aria-live="polite">
-            {msgs.length === 0 && (
-              <div className="asst-hello">
-                <span className="asst-hello-mark"><Sparkles size={22} aria-hidden /></span>
-                <h3>{ar ? "كيف أساعدك في مزرعتك اليوم؟" : "How can I help on your farm today?"}</h3>
-                <p>{ar ? "أجيب من بيانات حقولك: صور الأقمار الصناعية، والموازنة المائية، والطقس، والعمليات المخططة."
-                  : "I answer from your own fields: satellite images, the water balance, the weather and planned work."}</p>
+      {variant === "page" && (
+        <div className="asst-pagebar" data-no-i18n>
+          <span className="asst-status"><i />{status}</span>
+          {msgs.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setMsgs([]); setSugg(START[lang]); }}><RotateCcw size={14} aria-hidden /> {ar ? "محادثة جديدة" : "New conversation"}</button>}
+        </div>
+      )}
+      <div className="asst-body" ref={scroller} aria-live="polite">
+        {msgs.length === 0 && (
+          <div className="asst-hello" data-no-i18n>
+            <span className="asst-hello-mark"><Sparkles size={variant === "page" ? 22 : 18} aria-hidden /></span>
+            <h3>{ar ? "كيف أساعدك في مزرعتك اليوم؟" : "How can I help on your farm today?"}</h3>
+            <p>{ar ? "أجيب من بيانات حقولك: صور الأقمار الصناعية، والموازنة المائية، والطقس، والعمليات المخططة."
+              : "I answer from your own fields: satellite images, the water balance, the weather and planned work."}</p>
+            {variant === "page" && (
+              <div className="asst-starters">
+                {START[lang].map((s) => <button key={s} type="button" onClick={() => ask(s)}><Sparkles size={14} aria-hidden />{s}</button>)}
               </div>
             )}
-            {msgs.map((m, i) => (
-              <div key={i} className={`asst-msg ${m.role}${m.error ? " error" : ""}`} data-no-i18n dir="auto">
-                {m.role === "assistant" ? rich(m.content) : m.content}
-              </div>
-            ))}
-            {busy && <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>}
           </div>
-          {!busy && (
-            <div className="asst-sugg" data-no-i18n>
-              {sugg.map((s) => <button key={s} type="button" onClick={() => ask(s)} dir="auto">{s}</button>)}
-            </div>
-          )}
-          <form className="asst-input" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
-            <textarea ref={input} rows={1} value={q} dir="auto" maxLength={2000}
-              placeholder={ar ? "اسأل عن حقولك، الري، الطقس…" : "Ask about your fields, irrigation, weather…"} aria-label="Message"
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
-            <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp size={18} /></button>
-          </form>
-          <p className="asst-note">{ar ? "تحقّق دائماً في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Always check in the field before big decisions, and follow any pesticide's label."}</p>
-        </aside>
+        )}
+        {msgs.map((m, i) => (
+          <div key={i} className={`asst-msg ${m.role}${m.error ? " error" : ""}`} data-no-i18n dir="auto">
+            {m.role === "assistant" ? rich(m.content) : m.content}
+          </div>
+        ))}
+        {busy && <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>}
+      </div>
+      {!busy && (variant === "pop" || msgs.length > 0) && (
+        <div className="asst-sugg" data-no-i18n>
+          {sugg.map((s) => <button key={s} type="button" onClick={() => ask(s)} dir="auto">{s}</button>)}
+        </div>
       )}
+      <form className="asst-input" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
+        <textarea ref={input} rows={1} value={q} dir="auto" maxLength={2000}
+          placeholder={ar ? "اسأل عن حقولك، الري، الطقس…" : "Ask about your fields, irrigation, weather…"} aria-label="Message"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
+        <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><ArrowUp size={16} /></button>
+      </form>
+      <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>
+    </div>
+  );
+}
+
+/** The small launcher and pop-over, on every page except the Assistant page itself. */
+export function Assistant() {
+  const loc = useLocation();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<string | undefined>();
+  const onPage = loc.pathname.startsWith("/assistant");
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  useEffect(() => {
+    const onOpen = (e: Event) => { setOpen(true); const text = (e as CustomEvent<string>).detail; if (text) setPending(text); };
+    window.addEventListener("ags:assistant", onOpen);
+    return () => window.removeEventListener("ags:assistant", onOpen);
+  }, []);
+  useEffect(() => { if (onPage) setOpen(false); }, [onPage]);
+  if (onPage) return null;
+  return (
+    <>
+      <button type="button" className={`asst-fab${open ? " on" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        aria-label="Ask the farm assistant" title="Ask the farm assistant">
+        {open ? <X size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}
+      </button>
+      {open && <Chat variant="pop" onClose={() => setOpen(false)} pending={pending} onPendingDone={() => setPending(undefined)} />}
     </>
+  );
+}
+
+/** The Assistant section: the same conversation on a full page. */
+export function AssistantPage() {
+  return (
+    <div className="page asst-page">
+      <PageHeader title="Assistant" icon={<Sparkles size={22} />} sub="Answers from your fields, water balance, weather and planned work" />
+      <Chat variant="page" />
+    </div>
   );
 }
 

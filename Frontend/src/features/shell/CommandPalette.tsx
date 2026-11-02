@@ -35,6 +35,7 @@ export function CommandPalette({ open, onClose, toggleTheme }: { open: boolean; 
       { id: "p-ops", group: "Pages", label: "Operations", icon: ClipboardList, run: go("/operations") },
       { id: "p-trials", group: "Pages", label: "Trials", icon: FlaskConical, run: go("/trials") },
       { id: "p-an", group: "Pages", label: "Analytics", icon: BarChart3, run: go("/analytics") },
+      { id: "p-ai", group: "Pages", label: "Assistant", icon: Sparkles, run: go("/assistant") },
       { id: "p-team", group: "Pages", label: "Team", icon: Users, run: go("/team") },
       { id: "p-bill", group: "Pages", label: "Billing", icon: CreditCard, run: go("/billing") },
       { id: "p-set", group: "Pages", label: "Settings", icon: Settings, run: go("/settings") },

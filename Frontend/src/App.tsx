@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Spinner } from "./design-system/components";
 import { LoginPage, RegisterPage } from "./features/auth/AuthPages";
 import { AppShell } from "./features/shell/AppShell";
+import { AssistantPage } from "./features/assistant/Assistant";
 import { useAuth } from "./lib/auth";
 
 const FieldsWorkspace = lazy(() => import("./features/fields/FieldsWorkspace"));
@@ -44,6 +45,7 @@ export function App() {
           <Route path="/operations" element={<OperationsPage />} />
           <Route path="/trials" element={<TrialsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/settings" element={<SettingsPage />} />
