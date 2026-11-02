@@ -307,8 +307,6 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .phone-view.glass-screen img { object-position: top center; }
 
 /* dark theme: the phone follows the page */
-:root[data-theme="dark"] .phone { background: linear-gradient(140deg, #5E5F61 0%, #2B2C2E 28%, #4C4D4F 52%, #1E1F21 78%, #3E3F41 100%); }
-:root[data-theme="dark"] .ib { background: linear-gradient(90deg, #2B2C2E, #5A5B5D); }
 :root[data-theme="dark"] .phone-screen, :root[data-theme="dark"] .phone-view.glass-screen { background: #0E1110; }
 :root[data-theme="dark"] .phone-status { color: #EDEDE8; }
 :root[data-theme="dark"] .sig em, :root[data-theme="dark"] .bat em { background: #EDEDE8; }
@@ -394,3 +392,19 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 @media (prefers-reduced-motion: reduce) { .live-sweep, .live-tap, .tour-bar, .tour-live i, .live-wait span::after { animation: none; } }
 /* clip (not hidden): the app inside may scroll things into view, which must never shift the device screen */
 .live, .glass-screen, .ch-screen, .phone-screen, .lid { overflow: clip; }
+
+/* white iPhone mockup (silver rim, white face, Dynamic Island with lens), gently floating */
+.phone { padding: 1.1%; border-radius: 16.5% / 7.6%;
+  background: linear-gradient(145deg, #FBFBFB 0%, #E2E2E4 45%, #F4F4F5 70%, #D6D6D9 100%);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), inset 0 0 0 1px rgba(255,255,255,.9), 0 40px 70px -30px rgba(20,24,22,.35), 0 12px 24px -12px rgba(20,24,22,.18); }
+.phone-glass { padding: 1.6%; border-radius: 15.4% / 7.1%; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); }
+.phone-screen { border-radius: 14% / 6.4%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+.island { box-shadow: 0 0 0 .5px rgba(255,255,255,.08); }
+.island::after { content: ""; position: absolute; right: 9%; top: 50%; width: 2.6cqw; height: 2.6cqw; transform: translateY(-50%); border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #4b5d8a 0 18%, #1a2238 40%, #0a0d16 70%); }
+.ib { width: 1.3%; background: linear-gradient(90deg, #C9C9CC, #EFEFF0); box-shadow: 0 0 0 .5px rgba(0,0,0,.08); }
+.ib-action, .ib-vol1, .ib-vol2 { left: -1%; }
+.ib-power, .ib-cam { right: -1%; }
+@keyframes phone-float { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -10px; rotate: -.6deg; } }
+.live-stage .phone, .ch-phone .phone { animation: phone-float 7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .live-stage .phone, .ch-phone .phone { animation: none; } }

@@ -8,9 +8,10 @@ import { INDEX_INFO, type FieldIndex } from "@/features/fields/indices";
  *  - otherwise this API's XYZ tiles, read on the fly from the AWS Cloud-Optimized GeoTIFFs.
  * Both are clipped to the field (AOI) and colour clouds grey.
  */
-export type LiveConfig = { provider: "sentinel-hub-wms" | "tiles"; wms_url: string | null };
+export type LiveConfig = { provider: "sentinel-hub-wms" | "tiles"; wms_url: string | null; wms_alt?: string | null };
 
 let cfg: Promise<LiveConfig> | null = null;
+let wmsPick: Promise<{ url: string; layer: string } | null> | null = null;
 let wmsLayer: Promise<string | null> | null = null;
 
 export function useLiveConfig(): LiveConfig | null {
@@ -20,9 +21,10 @@ export function useLiveConfig(): LiveConfig | null {
     let live = true;
     void cfg.then(async (x) => {
       if (x.provider === "sentinel-hub-wms" && x.wms_url) {
-        wmsLayer ??= firstWmsLayer(x.wms_url);
-        const layer = await wmsLayer;
-        if (!layer) x = { provider: "tiles", wms_url: null }; // instance unreachable or has no layer → our own tiles
+        wmsPick ??= pickWms([x.wms_url, x.wms_alt ?? ""].filter(Boolean));
+        const pick = await wmsPick;
+        // instance unreachable, or none of its layers renders Sentinel-2 L2A → our own tiles
+        x = pick ? { ...x, wms_url: pick.url } : { provider: "tiles", wms_url: null };
       }
       if (live) setC(x);
     });
@@ -31,15 +33,45 @@ export function useLiveConfig(): LiveConfig | null {
   return c;
 }
 
-/** WMS needs an existing layer id even when the rendering comes from EVALSCRIPT — take the first one of the instance. */
-async function firstWmsLayer(wms: string): Promise<string | null> {
+/**
+ * WMS needs an existing layer id even when the rendering comes from EVALSCRIPT, and that layer decides the data source:
+ * an instance made from "Public Data (featured collections)" lists Landsat, DEM or Sentinel-1 layers too, and an
+ * S2 evalscript on those fails (black tiles). So each candidate is tried with a tiny real GetMap and the first that
+ * returns an image is used, Sentinel-2 L2A-looking names first. Both hosts are tried (Sentinel Hub / Copernicus).
+ */
+async function pickWms(urls: string[]): Promise<{ url: string; layer: string } | null> {
+  for (const url of urls) {
+    const names = await wmsLayers(url);
+    if (!names.length) continue;
+    const s2 = /L2A|TRUE.?COLOU?R|NATURAL|NDVI|S2|SENTINEL.?2|AGRICULTURE|FALSE.?COLOU?R|MOISTURE/i;
+    const order = [...names.filter((n) => s2.test(n)), ...names.filter((n) => !s2.test(n))].slice(0, 8);
+    for (const layer of order) if (await rendersS2(url, layer)) { wmsLayer = Promise.resolve(layer); return { url, layer }; }
+  }
+  wmsLayer = Promise.resolve(null);
+  return null;
+}
+
+async function wmsLayers(wms: string): Promise<string[]> {
   try {
     const r = await fetch(`${wms}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0`);
-    if (!r.ok) return null;
+    if (!r.ok) return [];
     const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
-    const names = [...xml.querySelectorAll("Layer > Layer > Name")].map((n) => n.textContent?.trim()).filter(Boolean) as string[];
-    return names[0] ?? null;
-  } catch { return null; }
+    return [...xml.querySelectorAll("Layer > Layer > Name")].map((n) => n.textContent?.trim()).filter(Boolean) as string[];
+  } catch { return []; }
+}
+
+/** A 16-px GetMap over farmland with the same kind of evalscript the map uses: an image back means the layer works. */
+async function rendersS2(wms: string, layer: string): Promise<boolean> {
+  const end = new Date(), start = new Date(end.getTime() - 60 * 864e5);
+  const q = new URLSearchParams({
+    SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:4326",
+    WIDTH: "16", HEIGHT: "16", BBOX: "24.24,55.69,24.26,55.72", LAYERS: layer, MAXCC: "100", SHOWLOGO: "false",
+    TIME: `${start.toISOString().slice(0, 10)}/${end.toISOString().slice(0, 10)}`, EVALSCRIPT: b64(evalscript("ndvi", 0, 1)),
+  });
+  try {
+    const r = await fetch(`${wms}?${q}`);
+    return r.ok && (r.headers.get("content-type") ?? "").startsWith("image/");
+  } catch { return false; }
 }
 
 /** Index formulas in Sentinel Hub band names (same definitions as Backend/app/services/indices.py). */

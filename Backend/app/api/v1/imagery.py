@@ -162,8 +162,11 @@ def live_config(ctx: OrgContext = Depends(get_org_context)):
     s = get_settings()
     inst = (s.sentinel_hub_instance_id or "").strip()
     if inst:
-        host = "https://sh.dataspace.copernicus.eu" if "dataspace.copernicus.eu" in s.sentinel_hub_base_url else "https://services.sentinel-hub.com"
-        return {"provider": "sentinel-hub-wms", "wms_url": f"{host}/ogc/wms/{inst}", "fallback": "tiles"}
+        cdse = "dataspace.copernicus.eu" in s.sentinel_hub_base_url
+        host, other = ("https://sh.dataspace.copernicus.eu", "https://services.sentinel-hub.com") if cdse else \
+            ("https://services.sentinel-hub.com", "https://sh.dataspace.copernicus.eu")
+        # the other platform too: an Instance ID created on Copernicus Data Space works only there, and vice versa
+        return {"provider": "sentinel-hub-wms", "wms_url": f"{host}/ogc/wms/{inst}", "wms_alt": f"{other}/ogc/wms/{inst}", "fallback": "tiles"}
     return {"provider": "tiles", "wms_url": None, "fallback": None}
 
 
