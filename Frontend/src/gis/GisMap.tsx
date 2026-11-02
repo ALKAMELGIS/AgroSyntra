@@ -1,6 +1,6 @@
 import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, CloudSun, Crosshair, Eye, EyeOff, Layers, Minus, Plus, Undo2, X } from "lucide-react";
+import { Box, Check, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Minus, Plus, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
@@ -118,6 +118,11 @@ function labelPoint(g: GeoJSON.Geometry): [number, number] | null {
   return [cx / (3 * a2), cy / (3 * a2)];
 }
 
+/** Below this zoom a click while drawing zooms toward the spot instead of adding a corner. */
+const MIN_DRAW_ZOOM = 12;
+/** First view for an account without fields: the Gulf, where AgroSyntra's farms are (fields, once added, are fitted). */
+const START_VIEW = { center: [55.0, 24.3] as [number, number], zoom: 6.4 };
+
 type LabelSpec = { key: string; at: [number, number]; text: string; sub?: string; cls: string };
 
 export type FleetMarker = { id: string; lon: number; lat: number; heading: number | null; status: string; color: string; name: string; sub?: string };
@@ -187,17 +192,28 @@ function useHtmlLabels(map: MlMap | null, specs: LabelSpec[], visible: boolean) 
 /** Label decluttering: after each move, labels that would overlap a higher-priority one are hidden
  * (selected > machines > fields > zones), so the map never shows text written over text. */
 const LABEL_RANK = (el: Element) => (el.classList.contains("is-selected") ? 0 : el.classList.contains("map-label--fleet") ? 1 : el.classList.contains("map-label--field") ? 2 : 3);
-function useLabelDeclutter(map: MlMap | null) {
+type Box = { left: number; right: number; top: number; bottom: number };
+function useLabelDeclutter(map: MlMap | null, icons: [number, number][]) {
+  const iconsRef = useRef(icons);
+  iconsRef.current = icons;
   useEffect(() => {
     if (!map) return;
     let raf = 0;
     const run = () => {
       raf = 0;
       const els = [...map.getContainer().querySelectorAll<HTMLElement>(".map-label")].sort((a, b) => LABEL_RANK(a) - LABEL_RANK(b));
-      const placed: DOMRect[] = [];
+      const placed: Box[] = [];
+      // machine icons are drawn by the map itself: no label may sit on one (except a selected label)
+      const cr = map.getContainer().getBoundingClientRect();
+      const iconBoxes: Box[] = iconsRef.current.map((ll) => { const pt = map.project(ll); const x = cr.left + pt.x, y = cr.top + pt.y; return { left: x - 13, right: x + 13, top: y - 13, bottom: y + 13 }; });
+      // and none hides under the map's own buttons
+      for (const c of map.getContainer().parentElement?.querySelectorAll<HTMLElement>(".gis-controls, .gis-map-tools, .gis-tools-col") ?? []) {
+        for (const b of c.children) { const r = b.getBoundingClientRect(); if (r.width) iconBoxes.push(r); }
+      }
+      const overlaps = (r: Box, list: Box[]) => list.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1);
       for (const el of els) {
         const boxes = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
-        const hit = boxes.some((r) => placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1));
+        const hit = boxes.some((r) => overlaps(r, placed) || (!el.classList.contains("is-selected") && overlaps(r, iconBoxes)));
         el.classList.toggle("is-culled", hit);
         if (!hit) placed.push(...boxes);
       }
@@ -221,7 +237,7 @@ export function GisMap(p: Props) {
   const map = useRef<MlMap | null>(null);
   const [mapObj, setMapObj] = useState<MlMap | null>(null);
   const [ready, setReady] = useState(false);
-  const [zoom, setZoom] = useState(1.3);
+  const [zoom, setZoom] = useState(START_VIEW.zoom);
   const [draft, setDraft] = useState<[number, number][]>([]);
   const [layersOpen, setLayersOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
@@ -256,7 +272,7 @@ export function GisMap(p: Props) {
 
   // init
   useEffect(() => {
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: [12, 22], zoom: 1.3, attributionControl: { compact: true }, dragRotate: false,
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: { compact: true }, dragRotate: false,
       // live Sentinel-2 tiles from our API need the session headers
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") ? { url, headers: authHeaders() } : { url }) });
     map.current = m;
@@ -376,7 +392,11 @@ export function GisMap(p: Props) {
     m.on("click", (e: MapMouseEvent) => {
       const t = toolRef.current;
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-      if (cbs.current.drawing || t?.kind === "line") { setDraft((d) => [...d, lngLat]); return; }
+      if (cbs.current.drawing || t?.kind === "line") {
+        // a field drawn from far away would cover a country: ask to zoom in first (the hint says so)
+        if (cbs.current.drawing && m.getZoom() < MIN_DRAW_ZOOM) { m.flyTo({ center: e.lngLat, zoom: Math.max(m.getZoom() + 3, MIN_DRAW_ZOOM) }); return; }
+        setDraft((d) => [...d, lngLat]); return;
+      }
       if (t?.kind === "point") { t.onPick(lngLat); return; }
       if (t?.kind === "edit") {
         const mid = m.queryRenderedFeatures(e.point, { layers: ["edit-mid"] })[0];
@@ -709,7 +729,9 @@ export function GisMap(p: Props) {
   const fleetLabelSpecs = useMemo<LabelSpec[]>(() => (p.fleet?.assets ?? []).map((a) => ({
     key: `a:${a.id}`, at: [a.lon, a.lat] as [number, number], text: a.name, sub: a.sub, cls: `map-label--fleet${a.id === p.fleet?.selectedId ? " is-selected" : ""}` })), [p.fleet?.assets, p.fleet?.selectedId]);
   useHtmlLabels(mapObj, fleetLabelSpecs, (ls.fleet?.visible ?? true) && zoom >= 11 && fleetLabelSpecs.length <= 150);
-  useLabelDeclutter(mapObj);
+  const fleetIcons = useMemo<[number, number][]>(() => ((ls.fleet?.visible ?? true) ? (p.fleet?.assets ?? []).map((a) => [a.lon, a.lat] as [number, number]) : []),
+    [p.fleet?.assets, ls.fleet?.visible]);
+  useLabelDeclutter(mapObj, fleetIcons);
 
   const pickBasemap = (id: string) => {
     const preset = ALL_BASEMAPS.find((b) => b.id === id);
@@ -746,7 +768,8 @@ export function GisMap(p: Props) {
 
   const hoverField = hover ? fieldById.get(hover.id) : null;
   const toolHint = drawingPolygon
-    ? (draft.length < 3
+    ? (draft.length === 0 && zoom < MIN_DRAW_ZOOM ? "Zoom in to your farm first: click near it, or use your location"
+      : draft.length < 3
       ? `Click on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
       : draftOver ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
         : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · Enter to finish`)
@@ -842,6 +865,7 @@ export function GisMap(p: Props) {
       {(drawing || tool) && (
         <div className="gis-drawbar" role="toolbar" aria-label="Map tool">
           <span className={draftOver ? "gis-drawbar-warn" : undefined}>{toolHint}</span>
+          {drawingPolygon && draft.length === 0 && zoom < MIN_DRAW_ZOOM && "geolocation" in navigator && <button onClick={locate}><LocateFixed size={15} /> My location</button>}
           {tool?.kind !== "point" && <button onClick={undo} disabled={tool?.kind === "edit" ? !editHistory.current.length : !draft.length}><Undo2 size={15} /> Undo</button>}
           {tool?.kind !== "point" && (
             <button className="primary" onClick={finish} disabled={!canFinish}>
