@@ -342,3 +342,12 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
   .sbox { max-width: none; }
 }
 .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; font-size: 13px; }
+
+/* touch screens: small icon controls keep their look but get a finger-sized target (≥ 36px, 8px apart) */
+@media (pointer: coarse) {
+  .wx-mini-btn { width: 36px !important; height: 36px !important; }
+  .wx-filter-btn { min-width: 36px; min-height: 36px; }
+  .seg button { min-height: 36px; padding-inline: 14px; }
+  .wx-check, .als-sw { position: relative; }
+  .wx-check::after, .als-sw::before { content: ""; position: absolute; inset: -10px; }
+}

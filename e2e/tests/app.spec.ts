@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+import { APP, collectErrors, expectImageAlts, expectNamedControls, expectNoHorizontalScroll, login } from "./helpers";
+
+const PAGES = ["/fields", "/fleet", "/operations", "/trials", "/analytics", "/team", "/billing", "/settings"];
+
+test.describe("web app", () => {
+  test("sign-in page is clean and usable", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto(`${APP}/login`);
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await expectNamedControls(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("every page loads without errors or sideways scroll", async ({ page }) => {
+    const errors = collectErrors(page);
+    await login(page);
+    for (const path of PAGES) {
+      await page.goto(`${APP}${path}`);
+      await page.waitForLoadState("networkidle").catch(() => undefined);
+      await expectNoHorizontalScroll(page);
+      await expectNamedControls(page);
+      await expectImageAlts(page);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("field page: open a field and walk its tabs", async ({ page }) => {
+    const errors = collectErrors(page);
+    await login(page);
+    await page.getByText("Pivot 1", { exact: true }).first().click();
+    const tabs = page.locator(".fdx-tabs [role=tab]");
+    await expect(tabs.first()).toBeAttached();
+    const n = await tabs.count();
+    for (let i = 0; i < n; i++) {
+      await tabs.nth(i).evaluate((el: HTMLElement) => el.click());
+      await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("operations: search narrows the table", async ({ page }) => {
+    await login(page);
+    await page.goto(`${APP}/operations`);
+    const rows = page.locator(".table tbody tr.clickable");
+    await expect(rows.first()).toBeVisible();
+    const all = await rows.count();
+    await page.getByRole("searchbox").fill("zzzz-no-match");
+    await expect(page.getByText("Nothing matches your search.")).toBeVisible();
+    await page.getByRole("searchbox").press("Escape");
+    await expect(rows).toHaveCount(all);
+  });
+
+  test("settings: section nav jumps to the section", async ({ page }) => {
+    await login(page);
+    await page.goto(`${APP}/settings`);
+    await page.locator(".settings-nav").getByText("Password").click();
+    await expect(page.locator("#password")).toBeInViewport();
+  });
+
+  test("theme toggle switches to the black theme", async ({ page }, info) => {
+    test.skip(info.project.name === "phone", "the theme button lives in the More sheet on phones");
+    await login(page);
+    await page.getByRole("button", { name: /theme/i }).first().click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+});

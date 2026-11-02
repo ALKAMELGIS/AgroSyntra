@@ -39,6 +39,15 @@ const TX_EN = {
     ["IoT", "Machines that report in", "Traccar, OsmAnd, John Deere and Trimble telemetry, live on the same map.", "fleet"],
     ["3D & Digital Twin", "A living model of each field", "Seasons, yield, water balance and layers — in 2D or 3D.", "yield"],
   ] as [string, string, string, string][],
+  forEy: "Who it's for", forT: "Built for the people", forT2: "who run the season.",
+  forWho: [
+    ["Farm managers", ["Every field's condition on one map, every morning", "Variable-rate maps straight to the terminal", "Season and field reports in PDF, Word and Excel", "Alerts on WhatsApp for heat, frost and crop stress"]],
+    ["Agronomists & consultants", ["22 indices, cloud-filtered, on a season curve", "Productivity zones from several seasons", "Soil sampling plans and scouting notes in the field", "Trials with treatment and control strips"]],
+  ] as [string, string[]][],
+  howEy: "How it works", howT: "From orbit", howT2: "to the row, in four steps.",
+  how: [["Draw or import your fields", "Shapefile, GeoJSON or ISOXML boundaries, or trace them on the map."], ["Watch every pass", "New Sentinel-2 images arrive about every five days; cloudy pixels are filtered out."], ["Zone and prescribe", "Stable high and low zones become rate maps for seed, fertiliser and water."], ["Report and repeat", "Operations, yield and costs close the season and feed the next one."]] as [string, string][],
+  faqEy: "Questions", faqT: "Good to know.",
+  faq: [["Which satellites does it use?", "Sentinel-2 L2A from the Copernicus programme: 10 m pixels, a new pass about every five days. Sentinel Hub can be connected for faster rendering."], ["Does it work in Arabic?", "Yes. Every screen, report and WhatsApp alert is available in Arabic and English, right-to-left included."], ["Which machines and terminals?", "Prescriptions export as ISOXML, Shapefile, GeoJSON, CSV and GeoTIFF, and can be sent to John Deere Operations Center. Trackers connect through Traccar, OsmAnd, John Deere and Trimble."], ["Is there a mobile app?", "The web app works on any phone and tablet; the field app for Android and iOS shares the same account and data."], ["Who owns the data?", "You do. Each organisation's data is isolated, access is by role, and every admin change is audited."]] as [string, string][],
   drEy: "In the air", drT: "Drones and machines,", drT2: "on the same record.",
   drP: "Spray drones, sprayers and tractors are tracked live; every pass over a field becomes a logged operation with its coverage.",
   drF: [["Live", "positions"], ["Auto", "work sessions"], ["Coverage", "per pass"]],
@@ -72,6 +81,15 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
     ["إنترنت الأشياء", "آليات ترسل بياناتها", "أجهزة Traccar وOsmAnd وJohn Deere وTrimble مباشرة على الخريطة نفسها.", "fleet"],
     ["ثلاثي الأبعاد والتوأم الرقمي", "نموذج حي لكل حقل", "المواسم والإنتاجية وميزان الماء والطبقات — ثنائي أو ثلاثي الأبعاد.", "yield"],
   ] as [string, string, string, string][],
+  forEy: "لمن صُمم", forT: "صُمم لمن", forT2: "يدير الموسم.",
+  forWho: [
+    ["مديرو المزارع", ["حالة كل حقل على خريطة واحدة كل صباح", "خرائط المعدل المتغير مباشرة إلى شاشة الآلة", "تقارير الموسم والحقل بصيغ PDF وWord وExcel", "تنبيهات واتساب للحر والصقيع وإجهاد المحصول"]],
+    ["المهندسون الزراعيون والمستشارون", ["22 مؤشراً بعد تنقية السحب على منحنى الموسم", "مناطق إنتاجية من عدة مواسم", "خطط أخذ عينات التربة وملاحظات ميدانية", "تجارب بشرائح معاملة ومقارنة"]],
+  ] as [string, string[]][],
+  howEy: "كيف يعمل", howT: "من المدار", howT2: "إلى السطر، في أربع خطوات.",
+  how: [["ارسم حقولك أو استوردها", "حدود Shapefile أو GeoJSON أو ISOXML، أو ارسمها على الخريطة."], ["تابع كل مرور", "صور Sentinel-2 جديدة كل خمسة أيام تقريباً، مع حذف البكسلات الغائمة."], ["قسّم واكتب الوصفة", "المناطق الثابتة القوية والضعيفة تصبح خرائط معدل للبذور والسماد والماء."], ["قدّم التقرير وكرّر", "العمليات والإنتاجية والتكاليف تُغلق الموسم وتغذي الموسم التالي."]] as [string, string][],
+  faqEy: "أسئلة", faqT: "معلومات مفيدة.",
+  faq: [["أي أقمار صناعية يستخدم؟", "Sentinel-2 L2A من برنامج Copernicus: بكسل 10 م ومرور جديد كل خمسة أيام تقريباً. ويمكن ربط Sentinel Hub لعرض أسرع."], ["هل يعمل بالعربية؟", "نعم. كل شاشة وتقرير وتنبيه واتساب متاح بالعربية والإنجليزية، مع الاتجاه من اليمين لليسار."], ["ما الآليات والشاشات المدعومة؟", "تُصدَّر الوصفات بصيغ ISOXML وShapefile وGeoJSON وCSV وGeoTIFF، ويمكن إرسالها إلى John Deere Operations Center. وتتصل أجهزة التتبع عبر Traccar وOsmAnd وJohn Deere وTrimble."], ["هل يوجد تطبيق جوال؟", "تطبيق الويب يعمل على أي هاتف وتابلت، وتطبيق الحقل لأندرويد وiOS يستخدم الحساب والبيانات نفسها."], ["من يملك البيانات؟", "أنت. بيانات كل مؤسسة معزولة، والوصول حسب الدور، وكل تغيير إداري مسجّل."]] as [string, string][],
   drEy: "في الجو", drT: "الدرونز والآليات،", drT2: "في سجل واحد.",
   drP: "درونز الرش والرشاشات والجرارات تُتابع مباشرة، وكل مرور فوق الحقل يصبح عملية مسجلة مع تغطيتها.",
   drF: [["مباشر", "المواقع"], ["تلقائي", "جلسات العمل"], ["التغطية", "لكل مرور"]],
@@ -392,6 +410,29 @@ export function Home() {
 
       <Chapters t={t} theme={theme} lang={lang} />
 
+      <section className="sec who">
+        <div className="sec-head reveal"><p className="eyebrow"><i />{t.forEy}</p><h2>{t.forT} <em>{t.forT2}</em></h2></div>
+        <div className="who-grid">
+          {t.forWho.map(([h, items]) => (
+            <div key={h} className="who-card glass">
+              <h3>{h}</h3>
+              <ul>{items.map((x) => <li key={x}><Check size={16} />{x}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="sec how">
+        <div className="sec-head reveal"><p className="eyebrow"><i />{t.howEy}</p><h2>{t.howT} <em>{t.howT2}</em></h2></div>
+        <ol className="how-steps">
+          {t.how.map(([h, p], i) => (
+            <li key={h}><span className="how-n">{i + 1}</span><h3>{h}</h3><p>{p}</p></li>
+          ))}
+        </ol>
+      </section>
+
+
+
       <section className="sec drone">
         <div className="drone-in">
           <Canvas key={theme} className="survey glass" deps={[theme]} load={() => import("./scene/droneScene").then(({ mountDrone }) => (el: HTMLElement) => mountDrone(el, theme))} />
@@ -405,6 +446,20 @@ export function Home() {
       </section>
 
       <Pricing t={t} lang={lang} />
+
+      <section className="sec faq">
+        <div className="sec-head reveal"><p className="eyebrow"><i />{t.faqEy}</p><h2>{t.faqT}</h2></div>
+        <div className="faq-list">
+          {t.faq.map(([q, a]) => (
+            <details key={q} className="faq-item">
+              <summary>{q}<span className="faq-plus" aria-hidden="true" /></summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+
 
       <section className="final">
         <div className="ghost-word sm" aria-hidden="true" dir="ltr">AgroSyntra</div>

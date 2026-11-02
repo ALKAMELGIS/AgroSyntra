@@ -43,3 +43,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# e2e runs
+e2e/test-results/
+e2e/playwright-report/
