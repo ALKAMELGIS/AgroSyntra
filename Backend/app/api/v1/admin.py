@@ -444,6 +444,28 @@ def test_email(body: dict = Body(...), admin: User = Depends(require_superadmin)
     return {"ok": True, "to": to}
 
 
+# ------------------------------------------------------------------ AI assistant (language model key)
+@router.get("/assistant")
+def assistant_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import assistant
+
+    return assistant.public_config(db)
+
+
+@router.put("/assistant")
+def save_assistant_settings(request: Request, body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services import assistant
+
+    try:
+        assistant.save_config(db, body)
+    except assistant.AssistantError as e:
+        raise BadRequest(str(e)) from e
+    audit(db, "admin.assistant_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret"))},
+          ip=client_ip(request))
+    db.commit()
+    return assistant.public_config(db)
+
+
 # ------------------------------------------------------------------ WhatsApp Business (alerts, weather brief, verification codes)
 @router.get("/whatsapp")
 def whatsapp_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):

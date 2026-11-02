@@ -13,12 +13,16 @@ export function OperationModal({ op, fieldId, fields, seasons, onClose, onSaved 
   const toast = useToast();
   const [f, setF] = useState({
     field_id: op?.field_id ?? fieldId ?? fields?.[0]?.id ?? "", season_id: op?.season_id ?? seasons[0]?.id ?? "",
-    kind: op?.kind ?? "spraying", status: op?.status ?? "planned", planned_date: op?.planned_date ?? "", completed_date: op?.completed_date ?? "",
-    cost: op?.cost != null ? String(op.cost) : "", currency: op?.currency ?? "USD", notes: op?.notes ?? "",
+    kind: op?.kind ?? "spraying", status: op?.status ?? "planned", planned_date: op ? op.planned_date ?? "" : new Date().toLocaleDateString("en-CA"), completed_date: op?.completed_date ?? "",
+    cost: op?.cost != null ? String(op.cost) : "", currency: op?.currency ?? "AED", notes: op?.notes ?? "",
   });
   const [inputs, setInputs] = useState(op?.inputs ?? []);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    // marking it done fills today's date, so the record is complete without another step
+    setF({ ...f, [k]: v, ...(k === "status" && v === "done" && !f.completed_date ? { completed_date: new Date().toLocaleDateString("en-CA") } : {}) });
+  };
 
   const save = async () => {
     setBusy(true);

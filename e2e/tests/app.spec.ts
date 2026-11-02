@@ -94,3 +94,17 @@ test("Ctrl+K opens search and jumps to a field", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/);
 });
+
+test("the farm assistant answers from the farm's data", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Ask the farm assistant" }).click();
+  const panel = page.getByRole("dialog", { name: "Farm assistant" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "What needs my attention today?" }).click();
+  await expect(panel.locator(".asst-msg.assistant").last()).toContainText(/Today on your farm|Nothing urgent|no fields/i, { timeout: 20000 });
+  await panel.getByLabel("Message").fill("Is the weather good for spraying?");
+  await page.keyboard.press("Enter");
+  await expect(panel.locator(".asst-msg.assistant")).toHaveCount(2, { timeout: 20000 });
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});

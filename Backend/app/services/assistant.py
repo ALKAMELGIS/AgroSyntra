@@ -1,0 +1,384 @@
+"""AgroSyntra Assistant: answers a farmer's questions from the organization's own data.
+
+Every answer is grounded in a compact snapshot of the farm (fields, crops, latest vegetation and moisture readings and
+their trend, the water balance, the week's weather, open alerts and planned work). With a language model configured by
+the platform owner (Admin → AI assistant; Anthropic API key stored sealed, never returned), the snapshot goes to the model
+with the question. Without one, a built-in advisor answers the common questions (what needs attention, irrigation,
+vegetation, weather and spraying, a single field) directly from the same snapshot, so the assistant always works and
+never invents numbers.
+"""
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Alert, Field, IndexObservation, Operation
+from app.services import geo, irrigation, weather
+from app.services.fleet.secrets import seal, unseal
+from app.services.settings_store import get_setting, set_setting
+
+ANTHROPIC = "https://api.anthropic.com/v1/messages"
+DEFAULT_MODEL = "claude-sonnet-5-5"
+_TRANSPORT: dict = {}  # tests plug an httpx.MockTransport here
+MAX_FIELDS = 40
+
+
+class AssistantError(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ configuration (platform owner)
+
+def _cfg(db: Session) -> dict:
+    return get_setting(db, "assistant") or {}
+
+
+def configured(db: Session) -> bool:
+    c = _cfg(db)
+    return c.get("provider") == "anthropic" and bool(c.get("secret_enc"))
+
+
+def public_config(db: Session) -> dict:
+    c = _cfg(db)
+    return {"provider": c.get("provider") or "", "model": c.get("model") or DEFAULT_MODEL, "has_secret": bool(c.get("secret_enc")),
+            "configured": configured(db)}
+
+
+def save_config(db: Session, body: dict) -> None:
+    cur = _cfg(db)
+    prov = body.get("provider") or ""
+    if prov not in ("", "anthropic"):
+        raise AssistantError("Provider must be anthropic (or empty for the built-in advisor)")
+    model = str(body.get("model") or DEFAULT_MODEL).strip()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.\-]{2,80}", model):
+        raise AssistantError("Model name looks wrong")
+    new = {"provider": prov, "model": model, "secret_enc": cur.get("secret_enc") if prov else None}
+    if body.get("secret"):
+        new["secret_enc"] = seal({"s": str(body["secret"]).strip()})
+    set_setting(db, "assistant", new)
+
+
+# ------------------------------------------------------------------ the farm snapshot
+
+def _series(db: Session, field_ids: list[uuid.UUID], index: str, since: date) -> dict[uuid.UUID, list[tuple[date, float]]]:
+    rows = db.execute(select(IndexObservation.field_id, IndexObservation.acquired_on, IndexObservation.mean)
+                      .where(IndexObservation.field_id.in_(field_ids), IndexObservation.index == index,
+                             IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None),
+                             IndexObservation.acquired_on >= since)
+                      .order_by(IndexObservation.acquired_on)).all()
+    out: dict[uuid.UUID, list[tuple[date, float]]] = {}
+    for fid, d, m in rows:
+        out.setdefault(fid, []).append((d, round(float(m), 3)))
+    return out
+
+
+def _crop(f: Field) -> str:
+    seasons = sorted(f.crops, key=lambda c: (c.sowing_date or date.min), reverse=True)
+    return seasons[0].crop if seasons else ""
+
+
+def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, today: date | None = None) -> dict:
+    today = today or date.today()
+    fields = db.scalars(select(Field).where(Field.org_id == org_id, Field.status != "archived").order_by(Field.name)).all()[:MAX_FIELDS]
+    ids = [f.id for f in fields]
+    ndvi = _series(db, ids, "ndvi", today - timedelta(days=120)) if ids else {}
+    ndmi = _series(db, ids, "ndmi", today - timedelta(days=120)) if ids else {}
+    out_fields = []
+    for f in fields:
+        nv, nm = ndvi.get(f.id, []), ndmi.get(f.id, [])
+        last = nv[-1] if nv else None
+        prev = next((v for d, v in reversed(nv[:-1]) if last and (last[0] - d).days >= 10), None) if nv else None
+        out_fields.append({
+            "id": str(f.id), "name": f.name, "area_ha": round(f.area_ha, 1), "crop": _crop(f), "irrigation": f.irrigation, "soil": f.soil_type,
+            "ndvi": last[1] if last else None, "ndvi_date": last[0].isoformat() if last else None,
+            "ndvi_change": round(last[1] - prev, 3) if last and prev is not None else None,
+            "ndmi": nm[-1][1] if nm else None, "focus": f.id == focus_id,
+        })
+    alerts = db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.created_at >= datetime.now(UTC) - timedelta(days=14))
+                        .order_by(Alert.created_at.desc()).limit(12)).all()
+    names = {f.id: f.name for f in fields}
+    ops = db.scalars(select(Operation).where(Operation.org_id == org_id, Operation.status.in_(("planned", "in_progress")))
+                     .order_by(Operation.planned_date).limit(12)).all()
+    snap = {
+        "today": today.isoformat(),
+        "fields": out_fields,
+        "alerts": [{"field": names.get(a.field_id, ""), "severity": a.severity, "title": a.title} for a in alerts],
+        "planned_work": [{"field": names.get(o.field_id, ""), "kind": o.kind, "date": o.planned_date.isoformat() if o.planned_date else None,
+                          "status": o.status} for o in ops],
+        "water": [], "weather": None,
+    }
+    # water balance for the focused field, else the irrigated fields (the first few), and the week's weather
+    targets = [f for f in fields if f.id == focus_id] or [f for f in fields if f.irrigation and f.irrigation != "rainfed"][:6]
+    for f in targets:
+        try:
+            p = irrigation.plan(db, f, today)
+            snap["water"].append({"field": f.name, "status": p["status"], "soil_water_pct": p["soil"]["soil_water_pct"],
+                                  "next_irrigation": p["next_irrigation"], "week_gross_mm": p["week"]["gross_mm"],
+                                  "week_volume_m3": p["week"]["volume_m3"]})
+        except Exception:  # noqa: BLE001 - weather unreachable: the rest of the snapshot still helps
+            continue
+    ref = next((f for f in fields if f.id == focus_id), fields[0] if fields else None)
+    if ref is not None:
+        try:
+            c = geo.from_db(ref.geom).centroid
+            fc = weather.forecast(db, c.y, c.x)
+            d = fc.get("daily") or {}
+            days = []
+            for i, day in enumerate((d.get("time") or [])[:5]):
+                days.append({"date": day, "tmax": _at(d, "temperature_2m_max", i), "tmin": _at(d, "temperature_2m_min", i),
+                             "rain_mm": _at(d, "precipitation_sum", i), "rain_prob": _at(d, "precipitation_probability_max", i),
+                             "wind_max": _at(d, "wind_speed_10m_max", i)})
+            win = weather.spray_windows(fc, 72)
+            first = next((w["time"] for w in win if w["suitable"]), None)
+            snap["weather"] = {"place": ref.name, "days": days, "next_spray_window": first,
+                               "spray_hours_72h": sum(w["hours"] for w in win if w["suitable"])}
+        except Exception:  # noqa: BLE001
+            pass
+    return snap
+
+
+def _at(d: dict, k: str, i: int):
+    v = d.get(k) or []
+    return v[i] if i < len(v) else None
+
+
+# ------------------------------------------------------------------ answers
+
+SYSTEM = """You are AgroSyntra Assistant, a practical agronomist for farms in the UAE and the Gulf (hot arid climate, \
+irrigated crops: date palm, Rhodes grass, alfalfa, vegetables, wheat in winter). You help farmers and farm staff decide what \
+to do. Rules:
+- Use ONLY the farm data in <farm> for facts about this farm. Never invent readings, dates or numbers. If something is \
+missing, say what is missing and how to get it in AgroSyntra (run an index analysis, log irrigation, add the crop).
+- Name fields exactly as written. Prefer short, actionable answers: a one-line verdict, then up to 5 bullets with what to \
+do and why. Use units (ha, mm, m³, °C, km/h).
+- NDVI: <0.2 bare/stressed, 0.2–0.4 low, 0.4–0.6 moderate, >0.6 dense. A drop of ≥0.05 in 10–20 days deserves a field visit. \
+NDMI below 0 suggests water stress.
+- Safety: give general agronomic guidance; for pesticide products and doses tell them to follow the label and local \
+regulations (UAE MOCCAE). Do not give financial or medical advice.
+- Answer in the user's language ({lang})."""
+
+
+def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str) -> str:
+    c = _cfg(db)
+    key = (unseal(c["secret_enc"]) or {}).get("s")
+    if not key:
+        raise AssistantError("The AI key is missing")
+    msgs = [m for m in history[-8:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+    msgs = [{"role": m["role"], "content": m["content"][:4000]} for m in msgs]
+    while msgs and msgs[0]["role"] != "user":
+        msgs.pop(0)
+    farm = json.dumps(snap, ensure_ascii=False, separators=(",", ":"))
+    msgs.append({"role": "user", "content": f"<farm>{farm}</farm>\n\n{question[:2000]}"})
+    with httpx.Client(timeout=45, **_TRANSPORT) as cli:
+        r = cli.post(ANTHROPIC, headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                     json={"model": c.get("model") or DEFAULT_MODEL, "max_tokens": 900,
+                           "system": SYSTEM.format(lang="Arabic" if lang == "ar" else "English"), "messages": msgs})
+    if r.status_code >= 400:
+        raise AssistantError(f"AI service error {r.status_code}")
+    parts = r.json().get("content") or []
+    text = "".join(p.get("text", "") for p in parts if p.get("type") == "text").strip()
+    if not text:
+        raise AssistantError("Empty answer")
+    return text
+
+
+def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
+           lang: str = "en") -> dict:
+    lang = "ar" if lang == "ar" else "en"
+    snap = snapshot(db, org_id, focus_id)
+    source = "builtin"
+    text = None
+    if configured(db):
+        try:
+            text, source = _llm(db, snap, question, history or [], lang), "ai"
+        except (AssistantError, httpx.HTTPError):
+            text = None  # fall back to the built-in advisor, the farmer still gets an answer
+    if text is None:
+        text = Advisor(snap, lang).reply(question)
+    return {"answer": text, "source": source, "suggestions": suggestions(snap, lang)}
+
+
+def suggestions(snap: dict, lang: str) -> list[str]:
+    focus = next((f for f in snap["fields"] if f["focus"]), None)
+    if lang == "ar":
+        s = ["ما الذي يحتاج انتباهي اليوم؟", "أي الحقول تحتاج ري هذا الأسبوع؟", "هل الطقس مناسب للرش؟"]
+        if focus:
+            s.insert(0, f"كيف حال {focus['name']}؟")
+        return s[:4]
+    s = ["What needs my attention today?", "Which fields need irrigation this week?", "Is the weather good for spraying?"]
+    if focus:
+        s.insert(0, f"How is {focus['name']} doing?")
+    return s[:4]
+
+
+DAYS_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+DAYS_AR = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+
+class Advisor:
+    """Deterministic answers from the snapshot (no language model)."""
+
+    def __init__(self, snap: dict, lang: str):
+        self.s, self.ar = snap, lang == "ar"
+
+    def day(self, iso: str | None, weekday: bool = False) -> str:
+        """'2026-11-02' → 'Mon 2 Nov' / 'الاثنين 2 نوفمبر' ('2 Nov' without the weekday)."""
+        if not iso:
+            return ""
+        try:
+            d = date.fromisoformat(iso[:10])
+        except ValueError:
+            return iso
+        wd = (DAYS_AR if self.ar else DAYS_EN)[d.weekday()] + " " if weekday else ""
+        out = f"{wd}{d.day} {(MONTHS_AR if self.ar else MONTHS_EN)[d.month - 1]}"
+        return out + (f" {iso[11:16]}" if len(iso) > 11 else "")
+
+    def t(self, en: str, ar: str) -> str:
+        return ar if self.ar else en
+
+    def reply(self, q: str) -> str:
+        if not self.s["fields"]:
+            return self.t("You have no fields yet. Draw or import a field on the map, then I can follow its vegetation, water and weather.",
+                          "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
+        ql = q.lower()
+        named = [f for f in self.s["fields"] if f["name"].lower() in ql]
+        if any(k in ql for k in ("irrigat", "water", "ري", "سقي", "مياه", "ماء")):
+            return self.water()
+        if any(k in ql for k in ("weather", "spray", "rain", "wind", "heat", "طقس", "رش", "مطر", "رياح", "حرارة", "الجو")):
+            return self.weather()
+        if named:
+            return self.field(named[0])
+        if any(k in ql for k in ("ndvi", "health", "vegetation", "growth", "stress", "صحة", "نمو", "غطاء", "إجهاد", "اجهاد", "نباتي")):
+            return self.vegetation()
+        focus = next((f for f in self.s["fields"] if f["focus"]), None)
+        if focus and any(k in ql for k in ("this field", "how is", "حال", "هذا الحقل")):
+            return self.field(focus)
+        return self.today()
+
+    # -- pieces
+    def _ndvi_word(self, v: float | None) -> str:
+        if v is None:
+            return self.t("no clear image yet", "لا توجد صورة واضحة بعد")
+        if v < 0.2:
+            return self.t("bare or stressed", "تربة مكشوفة أو إجهاد")
+        if v < 0.4:
+            return self.t("low", "منخفض")
+        if v < 0.6:
+            return self.t("moderate", "متوسط")
+        return self.t("dense", "كثيف")
+
+    def _drops(self) -> list[dict]:
+        return sorted([f for f in self.s["fields"] if (f["ndvi_change"] or 0) <= -0.05], key=lambda f: f["ndvi_change"])
+
+    def today(self) -> str:
+        lines = [self.t("**Today on your farm**", "**مزرعتك اليوم**")]
+        water = {w["field"]: w for w in self.s["water"] if w["status"] in ("irrigate_now", "irrigate_soon")}
+        drops = {f["name"]: f for f in self._drops()}
+        for name in list(dict.fromkeys([*drops, *water]))[:5]:
+            parts = []
+            if name in drops:
+                f = drops[name]
+                parts.append(self.t(f"NDVI fell {abs(f['ndvi_change']):.2f} to {f['ndvi']:.2f}, check the weak areas, irrigation and pests",
+                                    f"انخفض NDVI بمقدار {abs(f['ndvi_change']):.2f} إلى {f['ndvi']:.2f}، افحص المناطق الضعيفة والري والآفات"))
+            if name in water:
+                w = water[name]
+                parts.append(self.t(f"{'irrigate now' if w['status'] == 'irrigate_now' else 'irrigate soon'}: root zone at {w['soil_water_pct']:.0f}%, about {w['week_gross_mm']:.0f} mm for the coming days",
+                                    f"{'اسقِ الآن' if w['status'] == 'irrigate_now' else 'الري قريباً'}: ماء الجذور {w['soil_water_pct']:.0f}%، يحتاج نحو {w['week_gross_mm']:.0f} مم للأيام القادمة"))
+            lines.append(f"- **{name}**: " + ("؛ " if self.ar else "; ").join(parts) + ".")
+        crit = [a for a in self.s["alerts"] if a["severity"] in ("warning", "critical")]
+        if crit:
+            native = [a for a in crit if bool(re.search(r"[\u0600-\u06FF]", a["title"])) == self.ar]
+            for a in native[:2]:
+                lines.append(f"- {a['title']}" + (f" ({a['field']})" if a["field"] else ""))
+            if len(crit) > len(native[:2]):
+                n = len(crit) - len(native[:2])
+                lines.append(self.t(f"- {n} more warning{'s' if n != 1 else ''} in the alerts bell.", f"- {n} تحذيرات أخرى في جرس التنبيهات."))
+        for o in self.s["planned_work"][:3]:
+            lines.append(self.t(f"- Planned: {o['kind']} on **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else ""),
+                                f"- مخطط: {o['kind']} في **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else "")))
+        if len(lines) == 1:
+            lines.append(self.t("- Nothing urgent: no vegetation drops, no irrigation due and no warnings.",
+                                "- لا شيء عاجل: لا انخفاض في الغطاء النباتي، ولا ري مستحق، ولا تحذيرات."))
+        missing = [f["name"] for f in self.s["fields"] if f["ndvi"] is None]
+        if missing:
+            lines.append(self.t(f"\nNo clear satellite image yet for {', '.join(missing[:4])}: run an index analysis to follow them.",
+                                f"\nلا توجد صورة قمر صناعي واضحة بعد لـ {', '.join(missing[:4])}: شغّل تحليل المؤشرات لمتابعتها."))
+        return "\n".join(lines)
+
+    def _water_line(self, w: dict) -> str:
+        st = {"irrigate_now": self.t("irrigate now", "اسقِ الآن"), "irrigate_soon": self.t("irrigate soon", "الري قريباً"),
+              "ok": self.t("enough water", "الماء كافٍ")}.get(w["status"], w["status"])
+        return self.t(f"- **{w['field']}**: {st}, root zone at {w['soil_water_pct']:.0f}%; about {w['week_gross_mm']:.0f} mm ({w['week_volume_m3']:,.0f} m³) for the next days.",
+                      f"- **{w['field']}**: {st}، ماء منطقة الجذور {w['soil_water_pct']:.0f}%؛ تحتاج نحو {w['week_gross_mm']:.0f} مم ({w['week_volume_m3']:,.0f} م³) للأيام القادمة.")
+
+    def water(self) -> str:
+        if not self.s["water"]:
+            return self.t("I can't compute the water balance right now (no irrigated fields set up, or weather is unreachable). Set the irrigation system on a field and log irrigations for accurate advice.",
+                          "لا أستطيع حساب الموازنة المائية الآن (لا توجد حقول مروية مضبوطة، أو الطقس غير متاح). حدّد نظام الري للحقل وسجّل عمليات الري لنصائح أدق.")
+        rows = sorted(self.s["water"], key=lambda w: w["soil_water_pct"] if w["soil_water_pct"] is not None else 999)
+        head = self.t("**Irrigation this week** (FAO-56 water balance from the forecast and the crop's NDVI)",
+                      "**الري هذا الأسبوع** (موازنة FAO-56 من توقعات الطقس وNDVI المحصول)")
+        tail = self.t("\nLog each irrigation in the field's Irrigation tab: the balance refills from what you log.",
+                      "\nسجّل كل عملية ري في تبويب الري للحقل: الموازنة تُحدَّث مما تسجّله.")
+        return "\n".join([head, *[self._water_line(w) for w in rows], tail])
+
+    def vegetation(self) -> str:
+        fs = sorted([f for f in self.s["fields"] if f["ndvi"] is not None], key=lambda f: f["ndvi"])
+        if not fs:
+            return self.t("No clear satellite images yet. Run an index analysis on your fields first.",
+                          "لا توجد صور أقمار صناعية واضحة بعد. شغّل تحليل المؤشرات على حقولك أولاً.")
+        lines = [self.t("**Vegetation (latest clear Sentinel-2 image)**", "**الغطاء النباتي (آخر صورة Sentinel-2 واضحة)**")]
+        for f in fs[:8]:
+            ch = f["ndvi_change"]
+            trend = "" if ch is None else (f" ▼{abs(ch):.2f}" if ch < -0.01 else f" ▲{ch:.2f}" if ch > 0.01 else " =")
+            lines.append(f"- **{f['name']}** · NDVI {f['ndvi']:.2f}{trend} · {self._ndvi_word(f['ndvi'])} ({self.day(f['ndvi_date'])})")
+        if self._drops():
+            lines.append(self.t("\nFields with ▼ of 0.05 or more deserve a visit this week.", "\nالحقول التي انخفضت 0.05 أو أكثر تستحق زيارة هذا الأسبوع."))
+        return "\n".join(lines)
+
+    def weather(self) -> str:
+        w = self.s["weather"]
+        if not w:
+            return self.t("The forecast isn't available right now. Try again in a moment.", "توقعات الطقس غير متاحة الآن. حاول بعد قليل.")
+        lines = [self.t(f"**Weather near {w['place']}**", f"**الطقس قرب {w['place']}**")]
+        for d in w["days"]:
+            lines.append(self.t(f"- {self.day(d['date'], True)}: {d['tmin']:.0f}–{d['tmax']:.0f} °C, rain {d['rain_mm'] or 0:.1f} mm, wind up to {d['wind_max'] or 0:.0f} km/h",
+                                f"- {self.day(d['date'], True)}: {d['tmin']:.0f}–{d['tmax']:.0f} °م، مطر {d['rain_mm'] or 0:.1f} مم، رياح حتى {d['wind_max'] or 0:.0f} كم/س"))
+        hot = [d for d in w["days"] if (d["tmax"] or 0) >= 42]
+        if hot:
+            lines.append(self.t("- Heat ≥42 °C: irrigate early morning or at night and avoid spraying.",
+                                "- حرارة ≥42 °م: اسقِ في الصباح الباكر أو ليلاً وتجنّب الرش."))
+        if w["next_spray_window"]:
+            lines.append(self.t(f"\n**Spraying**: next suitable window starts {self.day(w['next_spray_window'], True)} ({w['spray_hours_72h']} good hours in 72 h; wind <15 km/h, no rain, 8–28 °C).",
+                                f"\n**الرش**: أول فترة مناسبة تبدأ {self.day(w['next_spray_window'], True)} ({w['spray_hours_72h']} ساعة مناسبة خلال 72 ساعة؛ رياح أقل من 15 كم/س، بدون مطر، 8–28 °م)."))
+        else:
+            lines.append(self.t("\n**Spraying**: no suitable window in the next 72 h.", "\n**الرش**: لا توجد فترة مناسبة خلال 72 ساعة القادمة."))
+        return "\n".join(lines)
+
+    def field(self, f: dict) -> str:
+        lines = [f"**{f['name']}** · {f['area_ha']} ha" + (f" · {f['crop']}" if f["crop"] else "")]
+        if f["ndvi"] is not None:
+            ch = f["ndvi_change"]
+            trend = "" if ch is None else self.t(f", {'down' if ch < 0 else 'up'} {abs(ch):.2f} from the previous image", f"، {'انخفاض' if ch < 0 else 'ارتفاع'} {abs(ch):.2f} عن الصورة السابقة")
+            lines.append(self.t(f"- Vegetation: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) on {self.day(f['ndvi_date'])}{trend}.",
+                                f"- الغطاء النباتي: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) بتاريخ {self.day(f['ndvi_date'])}{trend}."))
+        else:
+            lines.append(self.t("- No clear satellite image yet: run an index analysis.", "- لا توجد صورة واضحة بعد: شغّل تحليل المؤشرات."))
+        if f["ndmi"] is not None:
+            lines.append(self.t(f"- Moisture: NDMI {f['ndmi']:.2f}" + (" (possible water stress)." if f["ndmi"] < 0 else "."),
+                                f"- الرطوبة: NDMI {f['ndmi']:.2f}" + (" (احتمال إجهاد مائي)." if f["ndmi"] < 0 else ".")))
+        w = next((w for w in self.s["water"] if w["field"] == f["name"]), None)
+        if w:
+            lines.append(self._water_line(w))
+        if (f["ndvi_change"] or 0) <= -0.05:
+            lines.append(self.t("\n**Do next**: visit the weakest zones (open the map in NDVI), check emitters/pivot nozzles and look for pests.",
+                                "\n**الخطوة التالية**: زر أضعف المناطق (افتح الخريطة على NDVI)، وافحص النقاطات أو فوهات الرشاش المحوري، وابحث عن الآفات."))
+        return "\n".join(lines)

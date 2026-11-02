@@ -418,6 +418,7 @@ export function PlatformSettingsPage() {
       <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
       <EmailServerCard />
       <WhatsAppCard />
+      <AssistantCard />
       <div className="grid grid-2">
         {Object.entries(s.data!.settings).map(([k, v]) => (
           <div key={k} className="card col gap-3">
@@ -540,6 +541,43 @@ function WhatsAppCard() {
         <Field label="Send a test to"><Input dir="ltr" placeholder="+971 50 123 4567" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Button loading={busy === "test"} disabled={!cfg.data.configured || !to} onClick={test}>Send test message</Button>
       </div>
+    </div>
+  );
+}
+
+type AsstCfg = { provider: "" | "anthropic"; model: string; has_secret: boolean; configured: boolean };
+
+/** The farm assistant's language model. Without a key the built-in advisor answers from the same farm data. The key is write-only. */
+function AssistantCard() {
+  const toast = useToast();
+  const cfg = useApi<AsstCfg>("/admin/assistant");
+  const [d, setD] = useState<Partial<AsstCfg> & { secret?: string }>({});
+  const [busy, setBusy] = useState(false);
+  if (!cfg.data) return null;
+  const v = { ...cfg.data, ...d };
+  const save = async () => {
+    setBusy(true);
+    try { await api("/admin/assistant", { method: "PUT", body: v }); toast("Assistant saved"); setD({}); cfg.reload(); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card col gap-3">
+      <div className="row between">
+        <div><h3>AI assistant</h3><p className="subtle">Answers farmers' questions from their own fields, water balance and weather. Without a key, the built-in advisor answers the common questions.</p></div>
+        <Badge tone={cfg.data.configured ? "green" : "navy"}>{cfg.data.configured ? "AI connected" : "Built-in advisor"}</Badge>
+      </div>
+      <div className="grid grid-3">
+        <Field label="Provider">
+          <select className="select" value={v.provider} onChange={(e) => setD({ ...d, provider: e.target.value as AsstCfg["provider"] })}>
+            <option value="">— Built-in advisor only —</option><option value="anthropic">Anthropic (Claude)</option>
+          </select></Field>
+        {v.provider && <Field label="Model"><Input dir="ltr" value={v.model} onChange={(e) => setD({ ...d, model: e.target.value })} /></Field>}
+        {v.provider && (
+          <Field label="API key" hint={cfg.data.has_secret ? "Saved — leave empty to keep it" : undefined}>
+            <Input type="password" autoComplete="new-password" placeholder={cfg.data.has_secret ? "••••••••" : "sk-ant-…"} value={d.secret ?? ""} onChange={(e) => setD({ ...d, secret: e.target.value })} /></Field>
+        )}
+      </div>
+      <div className="row"><Button variant="primary" loading={busy} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button></div>
     </div>
   );
 }

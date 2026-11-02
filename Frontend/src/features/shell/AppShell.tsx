@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
+import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
@@ -119,6 +120,7 @@ export function AppShell() {
         <Outlet key={org?.org_id} />
       </div>
       <CommandPalette open={cmdk} onClose={closeCmdk} toggleTheme={toggleTheme} />
+      <Assistant />
     </div>
   );
 }

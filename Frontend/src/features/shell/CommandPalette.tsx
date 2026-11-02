@@ -1,8 +1,9 @@
-import { type LucideIcon, BarChart3, ClipboardList, CornerDownLeft, CreditCard, FlaskConical, Languages, LogOut, Map, MapPin, Moon, Search, Settings, Shield, Tractor, Users } from "lucide-react";
+import { type LucideIcon, Sparkles, BarChart3, ClipboardList, CornerDownLeft, CreditCard, FlaskConical, Languages, LogOut, Map, MapPin, Moon, Search, Settings, Shield, Tractor, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { openAssistant } from "@/features/assistant/Assistant";
 import { currentLang, setLang, t } from "@/lib/i18n";
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: LucideIcon; run: () => void };
@@ -44,12 +45,13 @@ export function CommandPalette({ open, onClose, toggleTheme }: { open: boolean; 
       hint: [`${f.area_ha.toFixed(1)} ha`, f.crops?.[0]?.crop].filter(Boolean).join(" · "), run: go(`/fields/${f.id}`),
     }));
     const actions: Item[] = [
+      { id: "a-ai", group: "Actions", label: "Ask the farm assistant", icon: Sparkles, run: () => { onClose(); openAssistant(q.trim() || undefined); } },
       { id: "a-theme", group: "Actions", label: "Switch theme", icon: Moon, run: () => { toggleTheme(); onClose(); } },
       { id: "a-lang", group: "Actions", label: currentLang() === "ar" ? "English" : "العربية", icon: Languages, run: () => setLang(currentLang() === "ar" ? "en" : "ar") },
       { id: "a-out", group: "Actions", label: "Sign out", icon: LogOut, run: () => { onClose(); logout(); } },
     ];
     return [...pages, ...fl, ...actions];
-  }, [fields, me, nav, onClose, toggleTheme, logout]);
+  }, [fields, me, nav, onClose, toggleTheme, logout, q]);
 
   const shown = useMemo(() => {
     const n = norm(q);
