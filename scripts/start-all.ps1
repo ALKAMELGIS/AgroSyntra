@@ -24,6 +24,36 @@ if (-not (Test-Port 5432)) {
 }
 Write-Host 'Database: OK' -ForegroundColor Green
 
+# 1b) service keys typed into .env.example (a template no program reads, and one that is pushed to GitHub):
+#     move them into the real settings files (.env for the web app, Backend\.env for the API) and blank them in the template.
+$keys = 'SENTINEL_HUB_CLIENT_ID', 'SENTINEL_HUB_CLIENT_SECRET', 'SENTINEL_HUB_INSTANCE_ID', 'VITE_MAPBOX_ACCESS_TOKEN', 'OPENWEATHER_API_KEY',
+        'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SMTP_PASSWORD', 'TWENTYFIRST_API_KEY'
+function Set-EnvValue([string]$file, [string]$key, [string]$value) {
+  $lines = @(); if (Test-Path $file) { $lines = @(Get-Content $file -Encoding UTF8) }
+  $hit = $false
+  $lines = $lines | ForEach-Object { if ($_ -match "^\s*$key\s*=") { $hit = $true; "$key=$value" } else { $_ } }
+  if (-not $hit) { $lines = @($lines) + "$key=$value" }
+  [IO.File]::WriteAllLines($file, [string[]]$lines, (New-Object Text.UTF8Encoding $false))  # no BOM: dotenv readers choke on it
+}
+$example = Join-Path $root '.env.example'
+if (Test-Path $example) {
+  $text = Get-Content $example -Raw -Encoding UTF8
+  $found = @{}
+  foreach ($k in $keys) { if ($text -match "(?m)^[ \t]*$k[ \t]*=[ \t]*([^\s#]+)[ \t]*\r?$") { $found[$k] = $Matches[1] } }
+  # a Mapbox token pasted into the commented "MAPBOX_ACCESS_TOKEN=" hint still counts
+  if (-not $found['VITE_MAPBOX_ACCESS_TOKEN'] -and $text -match 'MAPBOX_ACCESS_TOKEN[ \t]*=[ \t]*(pk\.[A-Za-z0-9_-][A-Za-z0-9._-]+)') { $found['VITE_MAPBOX_ACCESS_TOKEN'] = $Matches[1] }
+  if ($found.Count -gt 0) {
+    foreach ($k in $found.Keys) {
+      Set-EnvValue (Join-Path $root '.env') $k $found[$k]
+      Set-EnvValue (Join-Path $root 'Backend\.env') $k $found[$k]
+      $text = $text -replace "(?m)^([ \t]*$k[ \t]*=)[^\r\n]*", '$1'
+    }
+    $text = $text -replace 'MAPBOX_ACCESS_TOKEN[ \t]*=[ \t]*pk\.[A-Za-z0-9_-][A-Za-z0-9._-]+', 'MAPBOX_ACCESS_TOKEN=<your-mapbox-token>'
+    [IO.File]::WriteAllText($example, $text, (New-Object Text.UTF8Encoding $false))
+    Write-Host "Moved $($found.Count) key(s) from .env.example into .env and Backend\.env: $($found.Keys -join ', ')" -ForegroundColor Yellow
+  }
+}
+
 # 2) migrations
 $py = Join-Path $root 'Backend\.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { Write-Host 'Backend\.venv is missing. Run: cd Backend; python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt' -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 1 }
