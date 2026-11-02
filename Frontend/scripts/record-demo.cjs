@@ -10,6 +10,8 @@ async function grab(resp) {
   const m = req.method(); const q = normQuery(url.search); const pd = req.postData(); const b = pd ? hashBody(pd) : undefined;
   const key = [m, url.pathname, q, b].join('|'); if (seen.has(key)) return;
   if (url.pathname.includes('/auth/')) { if (!url.pathname.endsWith('/auth/me')) return; }
+  // never record the live-imagery config: it carries the Sentinel Hub Instance ID; the demo uses the app's own tiles
+  if (url.pathname.endsWith('/imagery/live-config')) return;
   let body; try { body = await resp.body(); } catch { return; }
   if (!body.length) return;
   const t = (resp.headers()['content-type'] || 'application/json').split(';')[0];
