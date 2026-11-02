@@ -2,10 +2,11 @@ import { Check, Coins, CreditCard, Download, Landmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Badge, Button, Empty, Modal, Segmented, Spinner, useToast } from "@/design-system/components";
+import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan, type Subscription } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money, titleCase } from "@/lib/format";
-import { errorMessage, useApi } from "@/lib/hooks";
+import { errorMessage, useApi, useRun } from "@/lib/hooks";
 
 type Overview = { subscription: Subscription | null; plan: Plan; pending_plan: Plan | null; wallet: { balance: number }; card_payments_enabled: boolean; bank_transfer: { name: string; address: string; tax_id: string; email: string } };
 
@@ -18,6 +19,7 @@ const FEATURE_LABELS: Record<string, string> = {
 export default function BillingPage() {
   const { can } = useAuth();
   const toast = useToast();
+  const run = useRun();
   const [params] = useSearchParams();
   const ov = useApi<Overview>("/billing");
   const plans = useApi<Plan[]>("/plans");
@@ -57,7 +59,7 @@ export default function BillingPage() {
   const sub = o.subscription;
   return (
     <div className="page">
-      <div><h1>Billing & credits</h1></div>
+      <PageHeader title="Billing & credits" icon={<CreditCard size={22} />} sub="Your plan, credit balance and invoices" />
       {sub?.status === "past_due" && <Alert tone="warning">Your renewal invoice is unpaid. Pay it to keep {o.plan.name} features; the account moves to Free after the grace period.</Alert>}
       <div className="grid grid-3">
         <div className="card col stat">
@@ -67,8 +69,8 @@ export default function BillingPage() {
           {o.pending_plan && <Badge tone="warn">Awaiting payment for {o.pending_plan.name}</Badge>}
           {can("billing:manage") && sub && o.plan.code !== "free" && (
             sub.cancel_at_period_end
-              ? <Button size="sm" style={{ alignSelf: "flex-start" }} onClick={async () => { try { await api("/billing/resume", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } }}>Resume renewal</Button>
-              : <Button size="sm" variant="ghost" style={{ alignSelf: "flex-start" }} onClick={async () => { if (confirm("Cancel at the end of the current period?")) { try { await api("/billing/cancel", { method: "POST" }); ov.reload(); } catch (e) { toast(errorMessage(e), true); } } }}>Cancel renewal</Button>
+              ? <Button size="sm" style={{ alignSelf: "flex-start" }} onClick={async () => { await run(async () => { await api("/billing/resume", { method: "POST" }); ov.reload(); }); }}>Resume renewal</Button>
+              : <Button size="sm" variant="ghost" style={{ alignSelf: "flex-start" }} onClick={async () => { if (confirm("Cancel at the end of the current period?")) { await run(async () => { await api("/billing/cancel", { method: "POST" }); ov.reload(); }); } }}>Cancel renewal</Button>
           )}
         </div>
         <div className="card col stat">
@@ -123,7 +125,7 @@ export default function BillingPage() {
                 <td><Badge tone={i.status === "paid" ? "green" : i.status === "open" ? "warn" : undefined}>{i.status}</Badge></td>
                 <td className="row">
                   <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(`/billing/invoices/${i.id}/pdf`, `${i.number}.pdf`)} aria-label="Download PDF" />
-                  {i.status === "open" && o.card_payments_enabled && can("billing:manage") && <Button size="sm" onClick={async () => { try { const r = await api<{ checkout_url: string | null }>(`/billing/invoices/${i.id}/pay`, { method: "POST" }); if (r.checkout_url) window.location.href = r.checkout_url; } catch (e) { toast(errorMessage(e), true); } }}>Pay</Button>}
+                  {i.status === "open" && o.card_payments_enabled && can("billing:manage") && <Button size="sm" onClick={async () => { await run(async () => { const r = await api<{ checkout_url: string | null }>(`/billing/invoices/${i.id}/pay`, { method: "POST" }); if (r.checkout_url) window.location.href = r.checkout_url; }); }}>Pay</Button>}
                 </td>
               </tr>))}</tbody>
           </table></div>

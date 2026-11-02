@@ -1,6 +1,7 @@
 import { ClipboardList, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge, Button, Empty, Segmented, Spinner } from "@/design-system/components";
+import { PageHeader, SearchBox } from "@/design-system/PageHeader";
 import type { FieldT, Operation, Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, titleCase } from "@/lib/format";
@@ -16,23 +17,34 @@ export default function OperationsPage() {
   const seasons = useApi<Season[]>("/seasons");
   const [edit, setEdit] = useState<Operation | "new" | null>(null);
   const names = useMemo(() => new Map((fields.data ?? []).map((f) => [f.id, f.name])), [fields.data]);
+  const [q, setQ] = useState("");
+  // newest first; search matches field, type, status and inputs
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const day = (o: Operation) => o.completed_date ?? o.planned_date ?? "";
+    return [...(ops.data ?? [])].sort((a, b) => day(b).localeCompare(day(a))).filter((o) => !t || [names.get(o.field_id), o.kind, o.status, ...o.inputs.map((i) => i.product)]
+      .some((x) => x?.toLowerCase().includes(t)));
+  }, [ops.data, q, names]);
+  const open = (o: Operation) => { if (can("operations:write")) setEdit(o); };
   return (
     <div className="page">
-      <div className="row between wrap">
-        <div><h1>Operations</h1></div>
-        {can("operations:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setEdit("new")}>New operation</Button>}
-      </div>
-      <Segmented options={[{ id: "all", label: "All" }, { id: "planned", label: "Planned" }, { id: "in_progress", label: "In progress" }, { id: "done", label: "Done" }]} value={status} onChange={setStatus} />
+      <PageHeader title="Operations" icon={<ClipboardList size={22} />}
+        sub={<span className="row wrap" style={{ gap: 6 }}><span className="chip-count">Operations <b>{ops.data?.length ?? "—"}</b></span><span className="chip-count">Fields <b>{fields.data?.length ?? "—"}</b></span></span>}
+        actions={can("operations:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setEdit("new")}>New operation</Button>}
+        toolbar={<>
+          <Segmented options={[{ id: "all", label: "All" }, { id: "planned", label: "Planned" }, { id: "in_progress", label: "In progress" }, { id: "done", label: "Done" }]} value={status} onChange={setStatus} />
+          <span className="grow" />
+          <SearchBox value={q} onChange={setQ} placeholder="Search field, type or product" />
+        </>} />
       {ops.loading ? <Spinner /> : !ops.data?.length ? <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." /> : (
-        <div className="card">
-          <div className="card-head"><h3>All operations</h3><span className="subtle">{ops.data.length} total</span></div>
-          <div className="table-wrap" style={{ marginTop: 16 }}>
+        <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Field</th><th>Type</th><th>Status</th><th className="hide-sm">Planned</th><th>Completed</th><th className="hide-sm">Inputs</th><th className="hide-sm">Cost</th></tr></thead>
             <tbody>
-              {ops.data.map((o) => (
-                <tr key={o.id} style={{ cursor: "pointer" }} onClick={() => can("operations:write") && setEdit(o)}>
-                  <td><b>{names.get(o.field_id) ?? "—"}</b></td>
+              {!rows.length && <tr className="empty-row"><td colSpan={7}>Nothing matches your search.</td></tr>}
+              {rows.map((o) => (
+                <tr key={o.id} className="clickable" tabIndex={0} onClick={() => open(o)} onKeyDown={(e) => { if (e.key === "Enter") open(o); }}>
+                  <td className="cell-main">{names.get(o.field_id) ?? "—"}</td>
                   <td>{titleCase(o.kind)}</td>
                   <td><Badge tone={statusTone(o.status)}>{titleCase(o.status)}</Badge></td>
                   <td className="hide-sm">{date(o.planned_date)}</td>
@@ -43,7 +55,6 @@ export default function OperationsPage() {
               ))}
             </tbody>
           </table>
-          </div>
         </div>
       )}
       {edit && <OperationModal op={edit === "new" ? null : edit} fields={fields.data ?? []} seasons={seasons.data ?? []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); ops.reload(); }} />}

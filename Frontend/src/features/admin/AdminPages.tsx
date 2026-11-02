@@ -2,6 +2,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Stat, useToast } from "@/design-system/components";
+import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan } from "@/lib/api";
 import { date, dateShort, ha, money, titleCase } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -23,7 +24,7 @@ function usePaged<T>(base: string, extra = "") {
 }
 
 function Header({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
-  return <div className="row between wrap"><div><h1>{title}</h1>{sub && <p className="muted">{sub}</p>}</div><div className="admin-toolbar">{children}</div></div>;
+  return <PageHeader title={title} sub={sub} actions={children ? <div className="admin-toolbar">{children}</div> : undefined} />;
 }
 
 // ------------------------------------------------------------------ overview

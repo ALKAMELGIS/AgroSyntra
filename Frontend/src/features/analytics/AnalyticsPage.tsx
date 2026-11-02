@@ -1,8 +1,9 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Link } from "react-router-dom";
-import { FileText } from "lucide-react";
+import { FileText , BarChart3} from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Empty, Spinner, Stat } from "@/design-system/components";
+import { PageHeader } from "@/design-system/PageHeader";
 import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { SeasonReportModal } from "./SeasonReportModal";
@@ -24,10 +25,8 @@ export default function AnalyticsPage() {
   const d = o.data!;
   return (
     <div className="page">
-      <div className="row between wrap" style={{ gap: 12 }}>
-        <div><h1>Analytics</h1></div>
-        <Button variant="primary" icon={<FileText size={16} />} onClick={() => setReport(true)}>Season report</Button>
-      </div>
+      <PageHeader title="Analytics" icon={<BarChart3 size={22} />} sub="Fields, crops, operations and credits across the organization"
+        actions={<Button variant="primary" icon={<FileText size={16} />} onClick={() => setReport(true)}>Season report</Button>} />
       {report && <SeasonReportModal onClose={() => setReport(false)} />}
       <div className="grid grid-4">
         <Stat label="Fields" value={d.fields} />

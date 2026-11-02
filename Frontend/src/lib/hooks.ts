@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Job } from "./api";
+import { useToast } from "@/design-system/components";
 
 /** Minimal data-fetching hook: re-runs when `path` changes; `null` path disables. */
 export function useApi<T>(path: string | null, deps: unknown[] = []) {
@@ -84,4 +85,15 @@ export function useLocalState<T>(key: string, initial: T): [T, (v: T | ((p: T) =
     });
   }, [key]);
   return [v, set];
+}
+
+/**
+ * The one way to run a user action: await it, toast the success message (if any), toast the error otherwise.
+ * Replaces the repeated `try { … } catch (e) { toast(errorMessage(e), true); }` blocks.
+ */
+export function useRun() {
+  const toast = useToast();
+  return useCallback(async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> => {
+    try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast(errorMessage(e), true); return undefined; }
+  }, [toast]);
 }

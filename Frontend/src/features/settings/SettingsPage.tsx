@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { Settings2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button, Field, Input, useToast } from "@/design-system/components";
+import { PageHeader } from "@/design-system/PageHeader";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -23,26 +25,41 @@ export default function SettingsPage() {
 
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); } catch (e) { toast(errorMessage(e), true); } };
 
+  const sections = [["profile", "Profile"], ["password", "Password"], ["notifications", "Notifications"], ...(org.data ? [["organization", "Organization"]] : []), ["reports", "Report delivery"]];
+  const [here, setHere] = useState("profile");
+  // highlight the section in view (the nav stays beside the forms on desktop, on top on phones)
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setHere(e.target.id); }), { rootMargin: "-20% 0px -70% 0px" });
+    document.querySelectorAll(".settings-body > section").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [org.data]);
+
   return (
-    <div className="page" style={{ maxWidth: 760 }}>
-      <h1>Settings</h1>
-      <div className="card col gap-4">
+    <div className="page">
+      <PageHeader title="Settings" icon={<Settings2 size={22} />} sub="Your profile, notifications and organization" />
+      <div className="settings">
+      <nav className="settings-nav" aria-label="Settings sections">
+        {sections.map(([id, label]) => <a key={id} href={`#${id}`} className={here === id ? "on" : ""}
+          onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); setHere(id); }}>{label}</a>)}
+      </nav>
+      <div className="settings-body">
+      <section id="profile" className="card col gap-4">
         <div className="card-head"><h3>Profile</h3></div>
         <Field label="Email"><Input value={me?.user.email ?? ""} disabled /></Field>
         <Field label="Full name"><Input value={profile.full_name} onChange={(e) => setProfile({ full_name: e.target.value })} /></Field>
         <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/auth/me", { method: "PATCH", body: profile }); await reload(); }, "Profile saved")}>Save profile</Button>
-      </div>
-      <div className="card col gap-4">
+      </section>
+      <section id="password" className="card col gap-4">
         <div className="card-head"><h3>Password</h3></div>
         <div className="grid grid-2">
           <Field label="Current password"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
           <Field label="New password" hint="10+ characters"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
         </div>
         <Button style={{ alignSelf: "flex-start" }} disabled={pw.new_password.length < 10} onClick={() => run(async () => { await api("/auth/change-password", { body: pw }); setPw({ current_password: "", new_password: "" }); }, "Password changed")}>Change password</Button>
-      </div>
-      <Notifications />
+      </section>
+      <section id="notifications"><Notifications /></section>
       {org.data && (
-        <div className="card col gap-4">
+        <section id="organization" className="card col gap-4">
           <div className="card-head"><h3>Organization</h3></div>
           <div className="grid grid-2">
             <Field label="Name"><Input disabled={!can("org:manage")} value={cur.name ?? ""} onChange={(e) => setO({ ...o, name: e.target.value })} /></Field>
@@ -66,9 +83,11 @@ export default function SettingsPage() {
             </Field>
           </div>
           {can("org:manage") && <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/orgs/current", { method: "PATCH", body: { ...o, country: o.country || undefined, ...(o.timezone === null ? { timezone: "" } : {}) } }); org.reload(); reload(); setO({}); }, "Organization saved")}>Save organization</Button>}
-        </div>
+        </section>
       )}
-      <ReportDelivery />
+      <section id="reports"><ReportDelivery /></section>
+      </div>
+      </div>
     </div>
   );
 }

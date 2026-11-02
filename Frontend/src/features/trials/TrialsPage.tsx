@@ -1,6 +1,7 @@
 import { FlaskConical, Plus } from "lucide-react";
 import { useState } from "react";
 import { Alert, Badge, Button, Empty, Field, Input, Modal, Select, Spinner, useToast } from "@/design-system/components";
+import { PageHeader } from "@/design-system/PageHeader";
 import { GisMap } from "@/gis/GisMap";
 import "./trials.css";
 import { api, type FieldT } from "@/lib/api";
@@ -36,10 +37,9 @@ export default function TrialsPage() {
 
   return (
     <div className="page">
-      <div className="row between wrap">
-        <div><h1>Field trials</h1></div>
-        {can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>}
-      </div>
+      <PageHeader title="Field trials" icon={<FlaskConical size={22} />}
+        sub={<span className="chip-count">Trials <b>{list.data?.length ?? "—"}</b></span>}
+        actions={can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>} />
       <div className="grid trial-layout">
         <div className="col">
           {list.loading && <Spinner />}

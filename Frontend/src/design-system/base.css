@@ -293,3 +293,52 @@ h1 { font-size: var(--t-display); letter-spacing: -0.025em; line-height: 1.15; }
 }
 @media (pointer: coarse) { .btn-icon { min-width: 40px; min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }
+
+/* ---------- page header + toolbar (all list and settings pages) */
+.ph { display: flex; flex-direction: column; gap: var(--s-4); }
+.ph-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+.ph-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ph-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); flex: none; }
+.ph-text { min-width: 0; }
+.ph-sub { margin-top: 4px; color: var(--text-2); font-size: 13.5px; }
+.ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ph-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: saturate(140%) blur(12px); backdrop-filter: saturate(140%) blur(12px); }
+.ph-toolbar .seg { background: var(--surface-sunken); }
+.ph-toolbar .grow { flex: 1; }
+.sbox { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text-3); min-width: min(280px, 100%); flex: 1 1 220px; max-width: 360px; }
+.sbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.sbox input { border: 0; outline: 0; background: transparent; width: 100%; height: 100%; color: var(--text); font-size: 13.5px; }
+.chip-count { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--surface-sunken); color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.chip-count b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---------- tables for daily use: sticky header, quiet rows, keyboard-focusable clickable rows */
+.table-wrap { box-shadow: 0 1px 2px rgba(14, 18, 16, .03); }
+.table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--accent); }
+.table tr.clickable:focus-visible td { background: var(--action-selected); }
+.table td.cell-main { font-weight: 600; color: var(--text); }
+.table .empty-row td { text-align: center; color: var(--text-3); padding: 28px 12px; }
+
+/* ---------- settings: section nav beside the forms on wide screens */
+.settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-8); align-items: start; }
+.settings-nav { position: sticky; top: var(--s-6); display: flex; flex-direction: column; gap: 2px; }
+.settings-nav a { padding: 8px 12px; border-radius: var(--r-md); color: var(--text-2); font-weight: 500; font-size: 13.5px; text-decoration: none; }
+.settings-nav a:hover { background: var(--action-hover); color: var(--text); text-decoration: none; }
+.settings-nav a.on { background: var(--action-selected); color: var(--accent-strong); font-weight: 600; }
+.settings-body { display: flex; flex-direction: column; gap: var(--s-6); min-width: 0; max-width: 820px; }
+.settings-body > section { scroll-margin-top: var(--s-6); }
+@media (max-width: 900px) {
+  .settings { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .settings-nav { position: sticky; top: 0; z-index: 3; flex-direction: row; overflow-x: auto; padding: 6px; margin: 0 calc(var(--s-4) * -1); background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); scrollbar-width: none; }
+  .settings-nav a { white-space: nowrap; }
+}
+@media (max-width: 720px) {
+  .ph-row { align-items: flex-start; }
+  .ph-actions { width: 100%; }
+  .ph-actions .btn { flex: 1; }
+  .sbox { max-width: none; }
+}
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; font-size: 13px; }
