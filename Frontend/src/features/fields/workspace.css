@@ -445,12 +445,12 @@
 .ixd-strip::-webkit-scrollbar { display: none; }
 .ixd-card {
   position: relative; flex: none; width: 96px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 7px 7px;
-  border-radius: 14px; border: 2px solid transparent; background: rgba(18, 20, 19, .88); color: #fff; cursor: pointer; text-align: left;
+  border-radius: 14px; border: 2px solid transparent; background: rgba(18, 20, 19, .88); color: #fff; cursor: pointer; text-align: start;
   scroll-snap-align: center; backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,.28);
   transition: border-color var(--motion-fast), transform var(--motion-fast), background var(--motion-fast);
 }
-.ixd-card:first-child { margin-left: 14px; }
-.ixd-card:last-child { margin-right: 14px; }
+.ixd-card:first-child { margin-inline-start: 14px; }
+.ixd-card:last-child { margin-inline-end: 14px; }
 .ixd-card:hover { background: rgba(28, 31, 30, .94); transform: translateY(-2px); }
 .ixd-card.is-on { border-color: #fff; }
 .ixd-card:focus-visible { outline: none; border-color: var(--c-green-400, #4ADE80); }

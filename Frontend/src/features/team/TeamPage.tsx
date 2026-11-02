@@ -46,14 +46,14 @@ export default function TeamPage() {
         actions={can("members:manage") && <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setInviting(true)}>Invite</Button>} />
       {members.loading ? <Skeleton rows={3} /> : (
         <div className="table-wrap"><table className="table">
-          <thead><tr><th>Member</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+          <thead><tr><th>Member</th><th>Role</th><th className="hide-sm">Joined</th><th></th></tr></thead>
           <tbody>{members.data?.map((m) => (
             <tr key={m.user_id}>
               <td><div className="row" style={{ gap: 10 }}><span className="avatar" aria-hidden>{(m.full_name || m.email).slice(0, 1).toUpperCase()}</span><div><b>{m.full_name || m.email}</b><div className="subtle">{m.email}</div></div></div></td>
               <td>{can("members:manage") && m.user_id !== me?.user.id
                 ? <Select style={{ width: 160 }} value={m.role} onChange={(e) => setRole(m, e.target.value)} options={ROLES.map((r) => ({ value: r, label: titleCase(r) }))} />
                 : <Badge tone="navy">{titleCase(m.role)}</Badge>}</td>
-              <td>{date(m.joined_at)}</td>
+              <td className="hide-sm">{date(m.joined_at)}</td>
               <td>{(can("members:manage") || m.user_id === me?.user.id) && <Button size="sm" variant="ghost" onClick={() => remove(m)}>{m.user_id === me?.user.id ? "Leave" : "Remove"}</Button>}</td>
             </tr>))}</tbody>
         </table></div>
