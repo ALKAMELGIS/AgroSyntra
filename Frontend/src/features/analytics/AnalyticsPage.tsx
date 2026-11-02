@@ -53,7 +53,7 @@ export default function AnalyticsPage() {
                 <YAxis type="category" dataKey="name" width={96} {...axis} tick={{ fontSize: 12, fill: "var(--text-2)" }} />
                 <Tooltip cursor={cursorBand} content={<ChartTip fmt={(v) => num(v, 2)} />} />
                 <Bar dataKey="ndvi" name="NDVI" {...barH} isAnimationActive={false}>
-                  {d.field_vigor.map((f) => <Cell key={f.field_id} fill={ndviColor(f.ndvi)} />)}
+                  {d.field_vigor.map((f) => <Cell key={f.field_id} fill={ndviColor(f.ndvi)} stroke="var(--text)" strokeOpacity={0.14} strokeWidth={1} />)}
                   <LabelList dataKey="ndvi" position="right" formatter={(v: number) => num(v, 2)} style={{ fontSize: 11, fill: "var(--text-2)", fontWeight: 600 }} />
                 </Bar>
               </BarChart>

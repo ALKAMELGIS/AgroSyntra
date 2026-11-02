@@ -33,6 +33,11 @@ export default function SettingsPage() {
     document.querySelectorAll(".settings-body > section").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [org.data]);
+  // on phones the nav is a horizontal strip: keep the current section's tab in view (without moving the page)
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".settings-nav"), a = nav?.querySelector<HTMLElement>("a.on");
+    if (nav && a && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - 12, behavior: "smooth" });
+  }, [here]);
 
   return (
     <div className="page">

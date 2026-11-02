@@ -40,10 +40,14 @@ export default function TrialsPage() {
       <PageHeader title="Field trials" icon={<FlaskConical size={22} />}
         sub={<span className="chip-count">Trials <b>{list.data?.length ?? "—"}</b></span>}
         actions={can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>} />
+      {list.data && !list.data.length ? (
+        <Empty icon={<FlaskConical size={28} />} title="No trials yet"
+          text="A trial compares treatments on strips inside one field (rates, varieties, products), so you can measure what really pays off."
+          action={can("trials:write") && !!fields.data?.length && <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>Create the first trial</Button>} />
+      ) : (
       <div className="grid trial-layout">
         <div className="col">
           {list.loading && <Spinner />}
-          {list.data && !list.data.length && <Empty icon={<FlaskConical size={28} />} title="No trials" />}
           {list.data?.map((t) => (
             <button key={t.id} className={`card card-hover${sel === t.id ? " trial-item-active" : ""}`} style={{ textAlign: "left" }} onClick={() => setSel(t.id)}>
               <div className="row between"><b>{t.name}</b><Badge>{t.status}</Badge></div>
@@ -103,8 +107,9 @@ export default function TrialsPage() {
               ) : <Alert tone="info">Record observations (yield, plant count, NDVI…) per plot to compare treatments.</Alert>}
             </div>
           </div>
-        ) : sel ? <Spinner /> : <Empty title="Select a trial" />}
+        ) : sel ? <Spinner /> : <Empty title="Select a trial" text="Pick a trial on the left to see its strips and results." />}
       </div>
+      )}
       {creating && <NewTrial fields={fields.data ?? []} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); list.reload(); setSel(id); }} />}
     </div>
   );

@@ -184,6 +184,33 @@ function useHtmlLabels(map: MlMap | null, specs: LabelSpec[], visible: boolean) 
   useEffect(() => () => { markers.current.forEach((v) => v.m.remove()); markers.current.clear(); }, []);
 }
 
+/** Label decluttering: after each move, labels that would overlap a higher-priority one are hidden
+ * (selected > machines > fields > zones), so the map never shows text written over text. */
+const LABEL_RANK = (el: Element) => (el.classList.contains("is-selected") ? 0 : el.classList.contains("map-label--fleet") ? 1 : el.classList.contains("map-label--field") ? 2 : 3);
+function useLabelDeclutter(map: MlMap | null) {
+  useEffect(() => {
+    if (!map) return;
+    let raf = 0;
+    const run = () => {
+      raf = 0;
+      const els = [...map.getContainer().querySelectorAll<HTMLElement>(".map-label")].sort((a, b) => LABEL_RANK(a) - LABEL_RANK(b));
+      const placed: DOMRect[] = [];
+      for (const el of els) {
+        const boxes = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+        const hit = boxes.some((r) => placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1));
+        el.classList.toggle("is-culled", hit);
+        if (!hit) placed.push(...boxes);
+      }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(run); };
+    map.on("render", queue);
+    const mo = new MutationObserver(queue);
+    mo.observe(map.getContainer(), { childList: true, subtree: true });
+    queue();
+    return () => { cancelAnimationFrame(raf); mo.disconnect(); map.off("render", queue); };
+  }, [map]);
+}
+
 const LAYER_LABELS: Record<LayerKey, string> = {
   fields: "Field boundaries", labels: "Field labels", imagery: "Satellite / index imagery", zones: "Zones & prescriptions",
   trial: "Trial strips", samples: "Soil samples", notes: "Scouting notes", fleet: "Machines (fleet)",
@@ -682,6 +709,7 @@ export function GisMap(p: Props) {
   const fleetLabelSpecs = useMemo<LabelSpec[]>(() => (p.fleet?.assets ?? []).map((a) => ({
     key: `a:${a.id}`, at: [a.lon, a.lat] as [number, number], text: a.name, sub: a.sub, cls: `map-label--fleet${a.id === p.fleet?.selectedId ? " is-selected" : ""}` })), [p.fleet?.assets, p.fleet?.selectedId]);
   useHtmlLabels(mapObj, fleetLabelSpecs, (ls.fleet?.visible ?? true) && zoom >= 11 && fleetLabelSpecs.length <= 150);
+  useLabelDeclutter(mapObj);
 
   const pickBasemap = (id: string) => {
     const preset = ALL_BASEMAPS.find((b) => b.id === id);
