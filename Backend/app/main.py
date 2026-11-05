@@ -163,6 +163,40 @@ async def validation_handler(_: Request, exc: RequestValidationError):
                                                              "errors": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}})
 
 
+_errlog = logging.getLogger("agrosyntra.errors")
+
+
+def _error_log_handler() -> None:
+    """Every unexpected error goes to storage/logs/api-errors.log with its full traceback and a short reference, so a
+    "something went wrong" on screen can always be traced (the same reference is shown to the user)."""
+    import os
+    from logging.handlers import RotatingFileHandler
+
+    try:
+        d = os.path.join(settings.storage_dir, "logs")
+        os.makedirs(d, exist_ok=True)
+        h = RotatingFileHandler(os.path.join(d, "api-errors.log"), maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        _errlog.addHandler(h)
+        _errlog.setLevel(logging.ERROR)
+    except OSError:  # read-only storage: console logging still works
+        pass
+
+
+_error_log_handler()
+
+
+@app.exception_handler(Exception)
+async def unexpected_handler(request: Request, exc: Exception):
+    import traceback
+    import uuid as _uuid
+
+    ref = _uuid.uuid4().hex[:8]
+    _errlog.error("ref=%s %s %s\n%s", ref, request.method, request.url.path, "".join(traceback.format_exception(exc)))
+    return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "ref": ref,
+                                                             "message": f"Something went wrong on our side (reference {ref}). Please try again; if it keeps happening, send us this reference."}})
+
+
 @app.get("/health", tags=["system"])
 def health():
     with engine.connect() as c:
