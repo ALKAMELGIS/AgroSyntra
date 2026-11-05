@@ -9,12 +9,23 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $logs = Join-Path $root '.local\logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-if ($Quiet) { Start-Transcript -Path (Join-Path $logs 'launcher.log') -Force | Out-Null }
+if ($Quiet) {
+  # an earlier launcher that got stuck (still running, invisible) must not block this one
+  Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*start-all.ps1*-Quiet*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  # one log per run, so a file still held open by another process can never stop the launcher
+  Get-ChildItem $logs -Filter 'launcher-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -Skip 9 | Remove-Item -ErrorAction SilentlyContinue
+  try { Start-Transcript -Path (Join-Path $logs ("launcher-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))) -Force | Out-Null } catch { }
+}
 
 function Fail([string]$msg) {
-  if ($Quiet) { (New-Object -ComObject WScript.Shell).Popup($msg, 0, 'AgroSyntra', 48) | Out-Null; Stop-Transcript | Out-Null; exit 1 }
+  if ($Quiet) { (New-Object -ComObject WScript.Shell).Popup($msg, 0, 'AgroSyntra', 48) | Out-Null; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
   Write-Host $msg -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 1
 }
+# any unexpected error: say so (a message box in quiet mode) instead of stopping silently
+trap { Fail ("AgroSyntra could not start: " + $_.Exception.Message + "`nDetails: $logs") }
+
 function Open-App {
   if ($NoBrowser) { return }
   Start-Process ('http://127.0.0.1:5174/?v=' + [DateTimeOffset]::Now.ToUnixTimeSeconds())
@@ -39,7 +50,7 @@ function Need-Install([string]$dir) {
 }
 $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
 
-if ($Quiet -and -not $installs -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; Stop-Transcript | Out-Null; exit 0 }
+if ($Quiet -and -not $installs -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
 # 1) database on :5432 - portable PostgreSQL in .local, a Windows service, or Docker
 if (-not (Test-Port 5432)) {
@@ -134,5 +145,5 @@ if ($ok) {
   if ($Quiet) { Fail "AgroSyntra could not start: $down. The details are in $logs." }
   Write-Host 'A server did not start; check its window for the error.' -ForegroundColor Yellow
 }
-if ($Quiet) { Stop-Transcript | Out-Null; exit 0 }
+if ($Quiet) { try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 Read-Host 'Press Enter to close this window (the servers keep running in theirs)'
