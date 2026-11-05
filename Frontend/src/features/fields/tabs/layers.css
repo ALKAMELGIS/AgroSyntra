@@ -1,0 +1,51 @@
+/* ---------- field data import (EC, soil analysis, as-applied) */
+.ly { display: flex; flex-direction: column; gap: 14px; }
+.ly-head h3 { font-size: 18px; letter-spacing: -.01em; margin: 0 0 4px; }
+.ly-head p { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.55; max-width: 68ch; }
+.ly-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 28px 20px;
+  border: 1.5px dashed var(--border-strong, var(--border)); border-radius: 16px; background: var(--surface-2, var(--surface-sunken)); color: var(--text-2);
+  transition: border-color 120ms ease, background 120ms ease; }
+.ly-drop svg { color: var(--text-3); }
+.ly-drop b { color: var(--text); font-size: 14.5px; }
+.ly-drop small { font-size: 12.5px; color: var(--text-3); max-width: 460px; }
+.ly-drop .btn { margin-top: 6px; }
+.ly-drop.on { border-color: var(--brand, #17824B); background: color-mix(in srgb, var(--brand, #17824B) 7%, var(--surface)); }
+.ly-setup { display: flex; flex-direction: column; gap: 12px; }
+.ly-setup-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.ly-setup-head div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ly-setup-head b { overflow-wrap: anywhere; }
+.ly-setup-head span { font-size: 12.5px; color: var(--text-3); }
+.ly-method { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--action-selected); color: var(--accent-strong, var(--brand)); white-space: nowrap; }
+.ly-cols { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ly-cols legend { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; padding: 0; }
+.ly-col { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 10px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: var(--surface); }
+.ly-col.on { border-color: var(--brand, #17824B); background: color-mix(in srgb, var(--brand, #17824B) 6%, var(--surface)); }
+.ly-col b { font-size: 13px; font-weight: 600; }
+.ly-col small { font-size: 11.5px; color: var(--text-3); }
+.ly-col input { accent-color: var(--brand, #17824B); }
+.ly-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ly-list { display: flex; flex-direction: column; gap: 12px; }
+.ly-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; padding: 12px; }
+.ly-map { position: relative; min-height: 260px; border-radius: 12px; overflow: hidden; }
+.ly-map > :first-child { height: 100%; min-height: 260px; }
+.ly-legend { position: absolute; z-index: 3; inset-inline-start: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border-radius: 999px; background: rgba(14, 18, 16, .72); color: #F1F2EE; font-size: 11.5px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.ly-legend i { width: 96px; height: 8px; border-radius: 4px; }
+.ly-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 4px 4px 0; }
+.ly-title { display: flex; flex-direction: column; gap: 2px; }
+.ly-title b { font-size: 15px; overflow-wrap: anywhere; }
+.ly-title span { font-size: 12.5px; color: var(--text-3); }
+.ly-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.ly-stats div { padding: 8px 10px; border-radius: 10px; background: var(--surface-2, var(--surface-sunken)); }
+.ly-stats dt { font-size: 11.5px; color: var(--text-3); }
+.ly-stats dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
+.ly-classes { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ly-classes th { text-align: start; font-weight: 600; color: var(--text-3); font-size: 11.5px; padding: 0 0 6px; }
+.ly-classes td { padding: 7px 0; border-top: 1px solid var(--border); }
+.ly-classes td:not(:first-child), .ly-classes th:not(:first-child) { text-align: end; }
+.ly-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 8px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.ly-empty { margin: 0; }
+@media (max-width: 900px) {
+  .ly-card { grid-template-columns: minmax(0, 1fr); }
+  .ly-form { grid-template-columns: minmax(0, 1fr); }
+}

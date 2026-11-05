@@ -161,3 +161,26 @@ class YieldMap(IdMixin, TimestampMixin, TenantMixin, Base):
     grid_key: Mapped[str | None] = mapped_column(String(300))
     image_key: Mapped[str | None] = mapped_column(String(300))
     corners: Mapped[list | None] = mapped_column(JSONB)
+
+
+class FieldLayer(IdMixin, TimestampMixin, TenantMixin, Base):
+    """A measured map of the field from a file: soil electrical conductivity (Veris, EM38…), one soil-lab property
+    (pH, P, K…) or an as-applied rate. Points are cleaned and gridded at 10 m in the field's UTM zone."""
+
+    __tablename__ = "field_layers"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # ec, soil, as_applied
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    attribute: Mapped[str] = mapped_column(String(80), nullable=False)  # the file's column
+    unit: Mapped[str] = mapped_column(String(30), default="", server_default="", nullable=False)
+    measured_on: Mapped[date | None] = mapped_column(Date)
+    source_file: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
+    method: Mapped[str] = mapped_column(String(20), default="grid", server_default="grid", nullable=False)  # grid (dense), idw (samples)
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    value_range: Mapped[list | None] = mapped_column(JSONB)
+    ramp: Mapped[list | None] = mapped_column(JSONB)
+    points: Mapped[list | None] = mapped_column(JSONB)  # sparse samples: [[lon, lat, value], …] for markers
+    grid_key: Mapped[str | None] = mapped_column(String(300))
+    image_key: Mapped[str | None] = mapped_column(String(300))
+    corners: Mapped[list | None] = mapped_column(JSONB)

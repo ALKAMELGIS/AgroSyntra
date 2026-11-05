@@ -36,6 +36,7 @@ from app.models.identity import (
 from app.models.imagery import IndexObservation, Job
 from app.models.platform import AuditLog, PlatformSetting
 from app.models.precision import (
+    FieldLayer,
     Prescription,
     SamplePoint,
     SamplingPlan,
@@ -56,5 +57,5 @@ __all__ = [
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
     "Subscription", "Trial", "TrialObservation", "TrialPlot", "TrialTreatment", "UsageEvent", "User",
-    "WeatherCache", "YieldMap", "Zone", "ZoneMap",
+    "FieldLayer", "WeatherCache", "YieldMap", "Zone", "ZoneMap",
 ]

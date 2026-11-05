@@ -1433,3 +1433,4 @@
   .wx-topbar .dd-btn.is-set::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .wx-topbar .dd { flex: none; }
 }
+.fp-group { margin: 4px 0 -2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }

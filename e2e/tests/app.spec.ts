@@ -122,3 +122,17 @@ test("spectral lab computes a composite and an index for a field", async ({ page
   await page.getByRole("listitem").filter({ hasText: "NDMI" }).click();
   await expect(page.locator(".sl-stats")).toContainText("Mean", { timeout: 20000 });
 });
+
+test("field data: an EC survey becomes a map of the field", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the wide field page is a desktop layout");
+  await login(page);
+  await page.getByText("Palm block A").first().click();
+  await page.getByRole("tab", { name: "Data" }).click();
+  await page.getByRole("button", { name: /Electrical conductivity/ }).click();
+  await page.locator(".ly-drop input[type=file]").setInputFiles(require("path").join(__dirname, "..", "fixtures", "veris_palm_block_a.txt"));
+  await expect(page.getByText("EC_SH", { exact: true })).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: /Create .*map/ }).click();
+  await expect(page.locator(".ly-card").first()).toContainText("mS/m", { timeout: 30000 });
+  await page.getByRole("button", { name: /Delete Soil EC/ }).first().click();
+  await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+});

@@ -381,14 +381,14 @@ def unpack_grid(data: bytes) -> tuple[np.ndarray, Affine, CRS]:
     return z["grid"], Affine(*z["transform"]), CRS.from_epsg(int(z["epsg"][0]))
 
 
-def geotiff(grid: np.ndarray, transform: Affine, crs) -> bytes:
+def geotiff(grid: np.ndarray, transform: Affine, crs, units: str = "t/ha", source: str = "AgroSyntra cleaned yield map") -> bytes:
     import rasterio
 
     with rasterio.MemoryFile() as mf:
         with mf.open(driver="GTiff", width=grid.shape[1], height=grid.shape[0], count=1, dtype="float32", crs=crs, transform=transform,
                      nodata=-9999, compress="deflate") as ds:
             ds.write(np.where(np.isfinite(grid), grid, -9999).astype(np.float32), 1)
-            ds.update_tags(units="t/ha", source="AgroSyntra cleaned yield map")
+            ds.update_tags(units=units, source=source)
         return mf.read()
 
 

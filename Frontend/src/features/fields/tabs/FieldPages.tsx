@@ -1,4 +1,4 @@
-import { Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, Shapes, X } from "lucide-react";
+import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, Shapes, Sprout, TestTubes, Tractor, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { date, ha, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { indexColor } from "../indices";
+import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
 import { ReportsTab } from "./ReportsTab";
 import { KINDS, rateColorFor } from "./RxEditor";
@@ -218,9 +219,15 @@ export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; z
 
 /* ------------------------------------------------------------------ Data */
 
-type DataView = "operations" | "reports";
-export function DataPage({ field, seasons, onTool }: { field: FieldT; seasons: Season[]; onTool: (t: "sampling" | "notes") => void }) {
+type DataView = "operations" | "reports" | "ec" | "soil" | "as_applied";
+export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; seasons: Season[]; onTool: (t: "sampling" | "notes") => void; onYield?: () => void }) {
   const [view, setView] = useState<DataView>("operations");
+  const imports = [
+    { id: "ec", label: "Electrical conductivity", hint: "Veris, EM38 or Shapefile surveys → soil EC map", icon: Activity, act: () => setView("ec") },
+    { id: "soil", label: "Soil analysis results", hint: "Lab results per point → a map for each property", icon: TestTubes, act: () => setView("soil") },
+    { id: "as_applied", label: "As-applied maps", hint: "Seed, fertiliser and spray rates the machine applied", icon: Tractor, act: () => setView("as_applied") },
+    { id: "yield", label: "Yield maps", hint: "Yield-monitor files → cleaned yield map and analysis", icon: Sprout, act: () => onYield?.() },
+  ] as const;
   const tiles = [
     { id: "operations", label: "Operations", hint: "Planting, spraying, fertilising, harvest records", icon: ClipboardList, act: () => setView("operations") },
     { id: "sampling", label: "Soil sampling", hint: "Sampling plans, points and lab results — on the map", icon: FlaskConical, act: () => onTool("sampling") },
@@ -229,6 +236,15 @@ export function DataPage({ field, seasons, onTool }: { field: FieldT; seasons: S
   ] as const;
   return (
     <div className="fp">
+      <h4 className="fp-group">Import field data</h4>
+      <div className="fp-tiles">
+        {imports.map((t) => (
+          <button key={t.id} type="button" className="fp-tile" aria-pressed={view === t.id} onClick={t.act}>
+            <t.icon size={18} /><b>{t.label}</b><small>{t.hint}</small>
+          </button>
+        ))}
+      </div>
+      <h4 className="fp-group">Records</h4>
       <div className="fp-tiles">
         {tiles.map((t) => (
           <button key={t.id} type="button" className="fp-tile" aria-pressed={view === t.id} onClick={t.act}>
@@ -237,7 +253,8 @@ export function DataPage({ field, seasons, onTool }: { field: FieldT; seasons: S
         ))}
       </div>
       <div className="fp-box">
-        {view === "operations" ? <OperationsTab field={field} seasons={seasons} /> : <ReportsTab field={field} />}
+        {view === "operations" ? <OperationsTab field={field} seasons={seasons} />
+          : view === "reports" ? <ReportsTab field={field} /> : <FieldLayers field={field} kind={view} />}
       </div>
     </div>
   );
