@@ -25,10 +25,12 @@ DEFAULTS: dict[str, Any] = {
     "smtp": {"host": "", "port": 587, "user": "", "password_enc": None, "sender": "", "tls": True},
     # WhatsApp Business (Meta Cloud API or Twilio); the token is stored sealed and never returned
     "whatsapp": {"provider": "", "mode": "template", "secret_enc": None},
+    # satellite imagery: provider order (auto | sentinel_hub | earth_search) and the STAC catalogue (empty = environment)
+    "imagery": {"provider": "auto", "stac_url": "", "stac_collection": ""},
     # AI assistant (language model); the API key is stored sealed and never returned
     "assistant": {"provider": "", "model": "claude-sonnet-5-5", "secret_enc": None},
 }
-PRIVATE = {"smtp", "whatsapp", "assistant"}  # edited through their own endpoints, never listed with the generic settings
+PRIVATE = {"smtp", "whatsapp", "assistant", "imagery"}  # edited through their own endpoints, never listed with the generic settings
 
 
 def get_setting(db: Session, key: str) -> Any:

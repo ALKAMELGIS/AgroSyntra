@@ -19,6 +19,7 @@ import { MachineryPage } from "./tabs/MachineryPage";
 import { YieldTab } from "./tabs/YieldTab";
 import { ZonesTab } from "./tabs/ZonesTab";
 import { useWorkspace } from "./workspace";
+import { SpectralLab } from "./tabs/SpectralLab";
 
 export type SheetSize = "peek" | "half" | "full";
 
@@ -26,7 +27,7 @@ export type SheetSize = "peek" | "half" | "full";
 export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports";
 
 /** OneSoil-style field page tabs (wide panel). */
-type Page = "status" | "report" | "rx" | "water" | "machinery" | "data" | "yield";
+type Page = "status" | "report" | "rx" | "water" | "machinery" | "spectral" | "data" | "yield";
 /** Work that needs the map next to it: the panel narrows to a side column while it is open. */
 type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" } | { kind: "machinery"; sel?: string };
 
@@ -36,6 +37,7 @@ const PAGES: { id: Page; label: string }[] = [
   { id: "rx", label: "Prescription maps" },
   { id: "water", label: "Irrigation" },
   { id: "machinery", label: "Machinery" },
+  { id: "spectral", label: "Spectral lab" },
   { id: "data", label: "Data" },
   { id: "yield", label: "Yield analysis" },
 ];
@@ -226,6 +228,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {!tool && page === "water" && <IrrigationPage field={field} />}
           {!tool && page === "machinery" && <MachineryPage field={field} onShowMap={(sel) => openTool({ kind: "machinery", sel })} />}
           {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
+          {!tool && page === "spectral" && <SpectralLab field={field} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} />}
           {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")}
             onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}

@@ -444,6 +444,76 @@ def test_email(body: dict = Body(...), admin: User = Depends(require_superadmin)
     return {"ok": True, "to": to}
 
 
+# ------------------------------------------------------------------ satellite imagery providers
+def _imagery_status(db: Session) -> dict:
+    from app.core.config import get_settings
+    from app.services import imagery_config
+    from app.services.settings_store import get_setting
+
+    s = get_settings()
+    saved = get_setting(db, "imagery") or {}
+    return {"provider": saved.get("provider") or "auto", "stac_url": saved.get("stac_url") or "", "stac_collection": saved.get("stac_collection") or "",
+            "defaults": {"stac_url": s.stac_url, "stac_collection": s.stac_collection},
+            "sentinel_hub": {"configured": s.sentinel_hub_enabled, "instance_id": bool((s.sentinel_hub_instance_id or "").strip()),
+                             "base_url": s.sentinel_hub_base_url},
+            "events": imagery_config.recent_events()}
+
+
+@router.get("/imagery")
+def imagery_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    return _imagery_status(db)
+
+
+@router.put("/imagery")
+def save_imagery_settings(request: Request, body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    import re
+
+    from app.services import imagery_config
+    from app.services.settings_store import set_setting
+
+    prov = body.get("provider") or "auto"
+    if prov not in ("auto", "sentinel_hub", "earth_search"):
+        raise BadRequest("Provider must be auto, sentinel_hub or earth_search")
+    url = str(body.get("stac_url") or "").strip().rstrip("/")
+    if url and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?(/[\w./-]*)?", url):
+        raise BadRequest("The STAC address must be an https:// URL")
+    coll = str(body.get("stac_collection") or "").strip()
+    if coll and not re.fullmatch(r"[\w.-]{2,80}", coll):
+        raise BadRequest("Collection id looks wrong")
+    set_setting(db, "imagery", {"provider": prov, "stac_url": url, "stac_collection": coll})
+    audit(db, "admin.imagery_changed", actor_id=admin.id, data={"provider": prov, "stac_url": url, "stac_collection": coll}, ip=client_ip(request))
+    db.commit()
+    imagery_config.invalidate()
+    return _imagery_status(db)
+
+
+@router.post("/imagery/test")
+def test_imagery(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    """Ask each provider for the last month of scenes over a small test area (Al Ain): reachable, how fast, how many."""
+    import time
+    from datetime import date, timedelta
+
+    from shapely.geometry import box
+
+    from app.core.config import get_settings
+    from app.services import sentinel, sentinel_hub
+
+    aoi, end = box(55.70, 24.20, 55.72, 24.22), date.today()
+    out = {}
+    for name, fn, enabled in (("earth_search", lambda: sentinel.earth_search_scenes(aoi, end - timedelta(days=30), end, 100, 20), True),
+                              ("sentinel_hub", lambda: sentinel_hub.search_scenes(aoi, end - timedelta(days=30), end, 100, 20), get_settings().sentinel_hub_enabled)):
+        if not enabled:
+            out[name] = {"ok": False, "skipped": True, "error": "Not configured (SENTINEL_HUB_CLIENT_ID / SECRET)"}
+            continue
+        t = time.perf_counter()
+        try:
+            scenes = fn()
+            out[name] = {"ok": True, "scenes": len(scenes), "latest": scenes[0]["date"] if scenes else None, "ms": round((time.perf_counter() - t) * 1000)}
+        except Exception as e:  # noqa: BLE001 - shown to the admin as-is
+            out[name] = {"ok": False, "error": str(e)[:300] or e.__class__.__name__, "ms": round((time.perf_counter() - t) * 1000)}
+    return out
+
+
 # ------------------------------------------------------------------ AI assistant (language model key)
 @router.get("/assistant")
 def assistant_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):

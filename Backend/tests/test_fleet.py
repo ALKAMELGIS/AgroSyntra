@@ -201,8 +201,13 @@ def test_fleet_alerts_geofence_idle_fuel_offline(client, make_account, db):
 
     from app.services.fleet import alerts as fleet_alerts
 
+    from app.models import Organization
+
     a = make_account()
     org = _uuid.UUID(a.org_id)
+    o = db.get(Organization, org)  # whole-day working hours: this test is about geofence/idle/fuel/offline, not the clock
+    o.work_start_h, o.work_end_h = 0.0, 24.0
+    db.commit()
     client.post(f"{BASE}/fields", headers=a.h, json={"name": "North", "geometry": FIELD})
     tok = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "push", "name": "T"}).json()["ingest_url"].rsplit("/", 1)[1]
     now = datetime.now(UTC)

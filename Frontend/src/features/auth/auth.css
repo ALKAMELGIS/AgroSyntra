@@ -27,3 +27,32 @@
 .auth-hero h1 span { font-family: 'Instrument Serif', var(--font-display); font-style: italic; font-weight: 400; letter-spacing: -0.01em; color: var(--text); font-size: 1.08em; }
 [dir="rtl"] .auth-hero h1 span { font-family: var(--font-display); font-style: normal; font-weight: 300; color: var(--accent); font-size: 1em; }
 [data-theme="dark"] .auth-hero { background: #0A0B09; }
+
+/* ---------- one continuous page: a single warm canvas, the farm scene drawn into it (no second panel, no seam) */
+.auth { position: relative; isolation: isolate; display: block; background: #F2F1ED; overflow: hidden; }
+[data-theme="dark"] .auth { background: #0A0B09; }
+.auth-hero { position: absolute; inset: 0; margin: 0 !important; border: 0; border-radius: 0; background: transparent !important; z-index: 0; }
+.auth-scene { inset: 0 0 0 38%; }
+[dir="rtl"] .auth-scene { inset: 0 38% 0 0; }
+.auth-hero-copy { inset-inline-start: calc(38% + 48px); top: 104px; }
+.auth-panel { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; width: min(560px, 46%); }
+.auth-lang { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.auth-card .input { background: var(--surface); }
+
+/* tablet and phone: the same canvas, the scene softly behind a centred card */
+@media (max-width: 1020px) {
+  .auth-hero { display: block; }
+  .auth-scene { inset: 0; opacity: .32; }
+  [dir="rtl"] .auth-scene { inset: 0; }
+  .auth-hero-copy { display: none; }
+  .auth-panel { width: 100%; padding: 20px clamp(16px, 5vw, 40px); }
+  .auth-card { margin: auto; width: min(440px, 100%); padding: 32px clamp(20px, 5vw, 36px);
+    background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 20px 50px rgba(18, 20, 18, .08); }
+  .auth-foot { text-align: center; }
+}
+@media (max-width: 480px) {
+  .auth-card { padding: 26px 18px; border-radius: 18px; }
+  .auth-card h2 { font-size: 26px; }
+  .auth-scene { opacity: .22; }
+}

@@ -180,7 +180,23 @@ def _sampling_zones(db, job: Job) -> dict:
     return {"zone_map_id": str(zm.id), "scenes": len(out["scenes"]), **out["stats"]}
 
 
-RUNNERS = {"timeseries": _timeseries, "zones": _zones, "vegetation_zones": _vegetation_zones, "sampling_zones": _sampling_zones}
+def _spectral_series(db, job: Job) -> dict:
+    """Any formula over every clear scene of a date range (Spectral lab → Time series)."""
+    from app.services import spectral
+
+    p = job.params
+    field = db.get(Field, uuid.UUID(p["field_id"]))
+    g = geo.from_db(field.geom)
+    _progress(db, job)(0.02)
+    scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
+    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"]:]
+    if not scenes:
+        return {"formula": p["expression"], "points": [], "skipped": [], "scenes": 0, "trend": None, "elapsed_ms": 0}
+    on_progress = _progress(db, job)
+    return spectral.series(scenes, g, p["expression"], p.get("resolution", "10"), p.get("min_clear", 0.3), on_progress=on_progress)
+
+
+RUNNERS = {"timeseries": _timeseries, "spectral_series": _spectral_series, "zones": _zones, "vegetation_zones": _vegetation_zones, "sampling_zones": _sampling_zones}
 
 
 def run(job_id: uuid.UUID) -> None:

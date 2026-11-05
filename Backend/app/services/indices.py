@@ -125,36 +125,46 @@ def _scale_offset(asset: dict, scene: dict) -> tuple[float, float]:
     return float(scale), float(offset)
 
 
-def read_bands(scene: dict, geom4326, names: list[str]) -> BandStack:
+def read_bands(scene: dict, geom4326, names: list[str], ref: str = "red") -> BandStack:
+    """Field window of each band from the scene's COGs (HTTP range reads of only the needed blocks), on the grid of
+    `ref` — the 10 m red band by default, or a coarser band to keep 20/60 m bands at their native resolution (finer
+    bands are then averaged into it, the physically correct aggregation). CRS is the scene's own UTM zone."""
     if scene.get("provider") == "sentinel-hub":
-        from app.services import sentinel_hub
+        from app.services import imagery_config, sentinel, sentinel_hub
 
-        return sentinel_hub.read_bands(scene, geom4326, names)
+        try:
+            return sentinel_hub.read_bands(scene, geom4326, names)
+        except (UpstreamError, OSError) as e:  # the same acquisition from the free AWS archive
+            imagery_config.note("fallback", f"Pixels of {scene['id']} via Earth Search: {e}")
+            twin = sentinel.earth_search_twin(scene["id"])
+            return read_bands(twin, geom4326, names)
     assets = scene["assets"]
-    missing = [n for n in [*names, "red", "scl"] if n not in assets]
+    missing = [n for n in [*names, ref, "scl"] if n not in assets]
     if missing:
         raise UpstreamError(f"Scene {scene['id']} missing assets: {missing}")
     try:
         with rasterio.Env(**GDAL_ENV):
-            with rasterio.open(assets["red"]["href"]) as ref:
-                crs = ref.crs
+            with rasterio.open(assets[ref]["href"]) as grid:
+                crs = grid.crs
+                grid_res = abs(grid.transform.a)
                 geom_proj = project(geom4326, "EPSG:4326", crs)
-                b = geom_proj.buffer(20).bounds
-                win = from_bounds(*b, transform=ref.transform).round_offsets().round_lengths()
-                full = Window(0, 0, ref.width, ref.height)
+                b = geom_proj.buffer(max(20, 2 * grid_res)).bounds
+                win = from_bounds(*b, transform=grid.transform).round_offsets().round_lengths()
+                full = Window(0, 0, grid.width, grid.height)
                 try:
                     win.intersection(full)
                 except rasterio.errors.WindowError as e:
                     raise BadRequest("Field is outside this scene") from e
-                transform = ref.window_transform(win)
+                transform = grid.window_transform(win)
                 shape = (int(win.height), int(win.width))
-                wb = window_bounds(win, ref.transform)
+                wb = window_bounds(win, grid.transform)
             if shape[0] * shape[1] > 4_000_000:
                 raise BadRequest("Field too large for interactive analysis")
             def read_one(name: str) -> tuple[str, np.ndarray]:
                 with rasterio.Env(**GDAL_ENV), rasterio.open(assets[name]["href"]) as src:
                     w = from_bounds(*wb, transform=src.transform)
-                    rs = Resampling.nearest if name == "scl" else Resampling.bilinear
+                    # classes: nearest; a finer band into a coarser grid: average; a coarser band onto a finer grid: bilinear
+                    rs = Resampling.nearest if name == "scl" else Resampling.average if abs(src.transform.a) < grid_res - 0.5 else Resampling.bilinear
                     return name, src.read(1, window=w, out_shape=shape, resampling=rs, boundless=True, fill_value=0)
 
             # every band is an independent ranged HTTP read: fetch them concurrently (GDAL releases the GIL)

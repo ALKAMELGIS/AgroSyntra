@@ -417,6 +417,7 @@ export function PlatformSettingsPage() {
     <div className="page">
       <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
       <EmailServerCard />
+      <ImageryCard />
       <WhatsAppCard />
       <AssistantCard />
       <div className="grid grid-2">
@@ -541,6 +542,65 @@ function WhatsAppCard() {
         <Field label="Send a test to"><Input dir="ltr" placeholder="+971 50 123 4567" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Button loading={busy === "test"} disabled={!cfg.data.configured || !to} onClick={test}>Send test message</Button>
       </div>
+    </div>
+  );
+}
+
+type ImgCfg = { provider: "auto" | "sentinel_hub" | "earth_search"; stac_url: string; stac_collection: string; defaults: { stac_url: string; stac_collection: string };
+  sentinel_hub: { configured: boolean; instance_id: boolean; base_url: string }; events: { at: number; kind: string; detail: string }[] };
+type ImgTest = Record<"earth_search" | "sentinel_hub", { ok: boolean; skipped?: boolean; scenes?: number; latest?: string | null; ms?: number; error?: string }>;
+
+/** Where satellite scenes come from: Sentinel Hub first when configured, the free Earth Search STAC (AWS) always as the backup. */
+function ImageryCard() {
+  const toast = useToast();
+  const cfg = useApi<ImgCfg>("/admin/imagery");
+  const [d, setD] = useState<Partial<ImgCfg>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [test, setTest] = useState<ImgTest | null>(null);
+  if (!cfg.data) return null;
+  const v = { ...cfg.data, ...d };
+  const save = async () => {
+    setBusy("save");
+    try { await api("/admin/imagery", { method: "PUT", body: { provider: v.provider, stac_url: v.stac_url, stac_collection: v.stac_collection } }); toast("Imagery settings saved"); setD({}); cfg.reload(); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const runTest = async () => {
+    setBusy("test");
+    try { setTest(await api<ImgTest>("/admin/imagery/test", { method: "POST" })); } catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const line = (name: string, r?: ImgTest["earth_search"]) => r && (
+    <div className="row between" style={{ gap: 8 }}>
+      <span><b>{name}</b> <span className="subtle">{r.ok ? `${r.scenes} scenes in the last 30 days · latest ${r.latest ?? "—"} · ${r.ms} ms` : r.error}</span></span>
+      <Badge tone={r.ok ? "green" : r.skipped ? undefined : "danger"}>{r.ok ? "Working" : r.skipped ? "Not set up" : "Failing"}</Badge>
+    </div>
+  );
+  return (
+    <div className="card col gap-3">
+      <div className="row between">
+        <div><h3>Satellite imagery</h3><p className="subtle">Sentinel-2 L2A scenes and pixels. When Sentinel Hub is set up it is used first; if it fails for any reason (credentials, quota, outage), the free Earth Search archive on AWS answers the same request.</p></div>
+        <Badge tone={cfg.data.sentinel_hub.configured ? "green" : "navy"}>{cfg.data.sentinel_hub.configured ? "Sentinel Hub + Earth Search" : "Earth Search"}</Badge>
+      </div>
+      <div className="grid grid-3">
+        <Field label="Provider order">
+          <select className="select" value={v.provider} onChange={(e) => setD({ ...d, provider: e.target.value as ImgCfg["provider"] })}>
+            <option value="auto">Automatic (Sentinel Hub, then Earth Search)</option>
+            <option value="sentinel_hub">Sentinel Hub first, Earth Search as backup</option>
+            <option value="earth_search">Earth Search only (free, no key)</option>
+          </select></Field>
+        <Field label="STAC catalogue" hint={`Empty = ${cfg.data.defaults.stac_url}`}><Input dir="ltr" placeholder={cfg.data.defaults.stac_url} value={v.stac_url} onChange={(e) => setD({ ...d, stac_url: e.target.value })} /></Field>
+        <Field label="Collection" hint={`Empty = ${cfg.data.defaults.stac_collection}`}><Input dir="ltr" placeholder={cfg.data.defaults.stac_collection} value={v.stac_collection} onChange={(e) => setD({ ...d, stac_collection: e.target.value })} /></Field>
+      </div>
+      <p className="subtle">Sentinel Hub: {cfg.data.sentinel_hub.configured ? `connected (${cfg.data.sentinel_hub.base_url})` : "not set up (SENTINEL_HUB_CLIENT_ID / SECRET in Backend\\.env)"} · map layers (Instance ID): {cfg.data.sentinel_hub.instance_id ? "set" : "not set"}</p>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
+        <Button loading={busy === "test"} onClick={runTest}>Test both providers</Button>
+      </div>
+      {test && <div className="col gap-2">{line("Earth Search (AWS)", test.earth_search)}{line("Sentinel Hub", test.sentinel_hub)}</div>}
+      {cfg.data.events.length > 0 && (
+        <details><summary className="subtle">Recent fallbacks ({cfg.data.events.length})</summary>
+          <ul className="subtle" style={{ margin: "6px 0 0", paddingInlineStart: 18 }}>{cfg.data.events.slice(0, 8).map((e, i) => <li key={i}>{new Date(e.at * 1000).toLocaleString()} · {e.detail}</li>)}</ul>
+        </details>
+      )}
     </div>
   );
 }
