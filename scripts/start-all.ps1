@@ -47,7 +47,11 @@ if (-not (Test-Port 5432)) {
   $pgctl = Join-Path $root '.local\pgsql\pgsql\bin\pg_ctl.exe'
   $data = @("$root\.local\pgdata", "$env:LOCALAPPDATA\AgroSyntra\pgdata", "$env:USERPROFILE\pgdata") | Where-Object { Test-Path (Join-Path $_ 'PG_VERSION') } | Select-Object -First 1
   if ($svc) { Write-Host "Starting service $($svc.Name)..."; Start-Service $svc.Name }
-  elseif ((Test-Path $pgctl) -and $data) { Write-Host "Starting PostgreSQL from $data..."; & $pgctl -D $data -l "$data\server.log" start | Out-Null }
+  elseif ((Test-Path $pgctl) -and $data) {
+    # started detached: piping or waiting on pg_ctl hangs, because the server it spawns keeps the output handle open
+    Write-Host "Starting PostgreSQL from $data..."
+    Start-Process -FilePath $pgctl -ArgumentList '-D', """$data""", '-l', """$data\server.log""", '-W', 'start' -WindowStyle Hidden
+  }
   elseif (Get-Command docker -ErrorAction SilentlyContinue) { Write-Host 'Starting the database container...'; docker compose up -d db | Out-Null }
   if (-not (Wait-Port 5432 40)) { Fail 'The database is not running on port 5432. Start PostgreSQL, then open AgroSyntra again.' }
 }
