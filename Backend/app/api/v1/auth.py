@@ -1,3 +1,5 @@
+import logging
+import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
@@ -11,13 +13,73 @@ from app.core.permissions import ROLE_PERMISSIONS, Role
 from app.core.ratelimit import limiter
 from app.core.security import create_access_token, hash_password, hash_token, new_refresh_token, verify_password
 from app.db.session import get_db
-from app.models import Membership, Organization, RefreshToken, User
-from app.schemas.common import LoginIn, MembershipOut, MeOut, MeUpdate, PasswordChange, RefreshIn, RegisterIn, TokenOut, UserOut
-from app.services import billing
+from app.models import EmailVerificationToken, Membership, Organization, PasswordResetToken, RefreshToken, User
+from app.schemas.common import (
+    ForgotPasswordIn,
+    LoginIn,
+    MembershipOut,
+    MeOut,
+    MeUpdate,
+    PasswordChange,
+    RefreshIn,
+    RegisterIn,
+    ResetPasswordIn,
+    TokenOut,
+    UserOut,
+    VerifyEmailIn,
+)
+from app.services import billing, mailer
 from app.services.audit import audit
 from app.services.settings_store import get_setting
 
+log = logging.getLogger("agrosyntra.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+VERIFY_TOKEN_HOURS = 48
+RESET_TOKEN_MINUTES = 60
+
+_VERIFY_TEXT = {
+    "en": ("Verify your AgroSyntra e-mail",
+           "Welcome to AgroSyntra. Confirm this is your e-mail address:\n\n{link}\n\nThe link expires in 48 hours."),
+    "ar": ("تأكيد البريد الإلكتروني - AgroSyntra",
+           "مرحباً بك في AgroSyntra. لتأكيد بريدك الإلكتروني افتح الرابط التالي:\n\n{link}\n\nينتهي الرابط بعد 48 ساعة."),
+}
+_RESET_TEXT = {
+    "en": ("Reset your AgroSyntra password",
+           "Open this link to choose a new password:\n\n{link}\n\nThe link expires in 60 minutes. "
+           "If you didn't ask to reset your password, ignore this e-mail."),
+    "ar": ("إعادة تعيين كلمة المرور - AgroSyntra",
+           "افتح الرابط التالي لاختيار كلمة مرور جديدة:\n\n{link}\n\nينتهي الرابط بعد 60 دقيقة. "
+           "إذا لم تطلب إعادة تعيين كلمة المرور، يمكنك تجاهل هذه الرسالة."),
+}
+
+
+def _send_verification_email(db: Session, user: User) -> None:
+    raw = secrets.token_urlsafe(32)
+    db.add(EmailVerificationToken(user_id=user.id, token_hash=hash_token(raw),
+                                   expires_at=datetime.now(UTC) + timedelta(hours=VERIFY_TOKEN_HOURS)))
+    link = f"{get_settings().public_web_url.rstrip('/')}/verify-email?token={raw}"
+    subject, body = _VERIFY_TEXT.get(user.locale, _VERIFY_TEXT["en"])
+    try:
+        mailer.send(db, [user.email], subject, body.format(link=link))
+    except mailer.MailNotConfigured:
+        log.info("Verification e-mail not sent (no SMTP server configured) for %s", user.email)
+    except Exception:  # noqa: BLE001 - a broken SMTP server must never fail registration/login
+        log.warning("Verification e-mail failed to send to %s", user.email, exc_info=True)
+
+
+def _send_reset_email(db: Session, user: User) -> None:
+    raw = secrets.token_urlsafe(32)
+    db.add(PasswordResetToken(user_id=user.id, token_hash=hash_token(raw),
+                               expires_at=datetime.now(UTC) + timedelta(minutes=RESET_TOKEN_MINUTES)))
+    link = f"{get_settings().public_web_url.rstrip('/')}/reset-password?token={raw}"
+    subject, body = _RESET_TEXT.get(user.locale, _RESET_TEXT["en"])
+    try:
+        mailer.send(db, [user.email], subject, body.format(link=link))
+    except mailer.MailNotConfigured:
+        log.info("Password-reset e-mail not sent (no SMTP server configured) for %s", user.email)
+    except Exception:  # noqa: BLE001 - never leak SMTP errors through this anti-enumeration endpoint
+        log.warning("Password-reset e-mail failed to send to %s", user.email, exc_info=True)
 
 
 def _issue(db: Session, user: User, platform: str) -> TokenOut:
@@ -53,6 +115,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db), 
     billing.provision_org(db, org)
     audit(db, "user.registered", actor_id=user.id, org_id=org.id, ip=client_ip(request))
     tokens = _issue(db, user, platform)
+    _send_verification_email(db, user)
     db.commit()
     return tokens
 
@@ -128,4 +191,59 @@ def change_password(body: PasswordChange, user: User = Depends(get_current_user)
     for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))):
         t.revoked_at = now
     audit(db, "user.password_changed", actor_id=user.id)
+    db.commit()
+
+
+@router.post("/verify/request", status_code=204)
+def request_email_verification(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.email_verified_at is not None:
+        return
+    if not limiter.allow(f"verify-request:{user.id}", 3):
+        raise TooManyRequests("Too many verification e-mails requested, try again in a minute")
+    _send_verification_email(db, user)
+    db.commit()
+
+
+@router.post("/verify/confirm", status_code=204)
+def confirm_email_verification(body: VerifyEmailIn, db: Session = Depends(get_db)):
+    row = db.scalars(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == hash_token(body.token))).first()
+    if row is None or row.used_at is not None or row.expires_at < datetime.now(UTC):
+        raise BadRequest("This verification link is invalid or has expired")
+    user = db.get(User, row.user_id)
+    if user is None:
+        raise BadRequest("This verification link is invalid or has expired")
+    row.used_at = datetime.now(UTC)
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(UTC)
+        audit(db, "user.email_verified", actor_id=user.id)
+    db.commit()
+
+
+@router.post("/password/forgot", status_code=204)
+def forgot_password(body: ForgotPasswordIn, request: Request, db: Session = Depends(get_db)):
+    email = body.email.lower()
+    # Same response whether or not the account exists, and whether or not e-mail is configured — never reveal which.
+    if limiter.allow(f"forgot-password:{client_ip(request)}:{email}", 5):
+        user = db.scalars(select(User).where(User.email == email)).first()
+        if user is not None and user.is_active:
+            _send_reset_email(db, user)
+            db.commit()
+
+
+@router.post("/password/reset", status_code=204)
+def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
+    row = db.scalars(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_token(body.token))).first()
+    if row is None or row.used_at is not None or row.expires_at < datetime.now(UTC):
+        raise BadRequest("This password-reset link is invalid or has expired")
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise BadRequest("This password-reset link is invalid or has expired")
+    row.used_at = datetime.now(UTC)
+    user.password_hash = hash_password(body.new_password)
+    now = datetime.now(UTC)
+    for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))):
+        t.revoked_at = now
+    for t in db.scalars(select(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))):
+        t.used_at = now
+    audit(db, "user.password_reset", actor_id=user.id)
     db.commit()

@@ -24,7 +24,15 @@ from app.models.billing import (
     UsageEvent,
 )
 from app.models.fleet import ExternalImport, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession
-from app.models.identity import Invitation, Membership, Organization, RefreshToken, User
+from app.models.identity import (
+    EmailVerificationToken,
+    Invitation,
+    Membership,
+    Organization,
+    PasswordResetToken,
+    RefreshToken,
+    User,
+)
 from app.models.imagery import IndexObservation, Job
 from app.models.platform import AuditLog, PlatformSetting
 from app.models.precision import (
@@ -42,7 +50,8 @@ from app.models.precision import (
 from app.models.reports import ReportSchedule, ReportShare
 
 __all__ = [
-    "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession", "ReportSchedule", "ReportShare",
+    "EmailVerificationToken", "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession",
+    "PasswordResetToken", "ReportSchedule", "ReportShare",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",

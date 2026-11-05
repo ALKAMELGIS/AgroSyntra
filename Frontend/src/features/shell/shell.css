@@ -125,3 +125,4 @@
 @keyframes cmdk-fade { from { opacity: 0; } }
 @keyframes cmdk-in { from { opacity: 0; transform: translateY(-8px) scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .cmdk, .cmdk-backdrop { animation: none; } }
+.verify-banner { padding: 12px clamp(16px, 3vw, 32px) 0; }

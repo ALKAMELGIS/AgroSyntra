@@ -48,6 +48,7 @@ class UserOut(ORM):
     locale: str
     is_superadmin: bool
     created_at: datetime
+    email_verified_at: datetime | None = None
 
 
 class MeOut(BaseModel):
@@ -63,6 +64,19 @@ class MeUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(min_length=10, max_length=128)
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class VerifyEmailIn(BaseModel):
+    token: str
 
 
 class OrgIn(BaseModel):

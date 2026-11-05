@@ -1,6 +1,7 @@
 import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "@/lib/api";
 import { Alert, Button, Field, Input, Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/hooks";
@@ -66,7 +67,10 @@ export function LoginPage() {
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
         <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Password">
+          <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <p className="muted" style={{ textAlign: "end", marginTop: -8 }}><Link to="/forgot-password">Forgot password?</Link></p>
         <Button variant="primary" size="lg" loading={busy} type="submit">Sign in</Button>
         <p className="muted" style={{ textAlign: "center" }}>New to AgroSyntra? <Link to="/register">Create a free account</Link></p>
       </form>
@@ -101,6 +105,87 @@ export function RegisterPage() {
         <Button variant="primary" size="lg" loading={busy} type="submit">Create account</Button>
         <p className="muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/login">Sign in</Link></p>
       </form>
+    </Frame>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    try { await api("/auth/password/forgot", { body: { email } }); setSent(true); }
+    catch (e) { setErr(errorMessage(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Frame title="Reset your password" subtitle="We'll e-mail you a link to choose a new one">
+      {sent ? (
+        <Alert tone="success">If an account exists for {email}, a reset link is on its way. Check your inbox.</Alert>
+      ) : (
+        <form className="col gap-4" onSubmit={submit}>
+          {err && <Alert tone="error">{err}</Alert>}
+          <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Button variant="primary" size="lg" loading={busy} type="submit">Send reset link</Button>
+          <p className="muted" style={{ textAlign: "center" }}><Link to="/login">Back to sign in</Link></p>
+        </form>
+      )}
+    </Frame>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password.length < 10) { setErr("Password must be at least 10 characters"); return; }
+    setBusy(true); setErr("");
+    try { await api("/auth/password/reset", { body: { token, new_password: password } }); setDone(true); }
+    catch (e) { setErr(errorMessage(e)); }
+    finally { setBusy(false); }
+  };
+  if (!token) return <Navigate to="/forgot-password" replace />;
+  return (
+    <Frame title="Choose a new password" subtitle="At least 10 characters">
+      {done ? (
+        <Alert tone="success">Your password was changed. <Link to="/login">Sign in</Link> with your new password.</Alert>
+      ) : (
+        <form className="col gap-4" onSubmit={submit}>
+          {err && <Alert tone="error">{err}</Alert>}
+          <Field label="New password"><Input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Button variant="primary" size="lg" loading={busy} type="submit">Set new password</Button>
+        </form>
+      )}
+    </Frame>
+  );
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const { reload } = useAuth();
+  const [state, setState] = useState<"pending" | "ok" | "error">("pending");
+  useEffect(() => {
+    if (!token) { setState("error"); return; }
+    let cancelled = false;
+    api("/auth/verify/confirm", { body: { token } })
+      .then(() => { if (!cancelled) { setState("ok"); void reload(); } })
+      .catch(() => { if (!cancelled) setState("error"); });
+    return () => { cancelled = true; };
+  }, [token, reload]);
+  return (
+    <Frame title="E-mail verification" subtitle="">
+      {state === "pending" && <Alert tone="info">Confirming your e-mail…</Alert>}
+      {state === "ok" && <Alert tone="success">Your e-mail is verified. <Link to="/">Continue to AgroSyntra</Link></Alert>}
+      {state === "error" && <Alert tone="error">This link is invalid or has expired. You can request a new one from Settings.</Alert>}
     </Frame>
   );
 }

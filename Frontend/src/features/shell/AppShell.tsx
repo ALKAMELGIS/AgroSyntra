@@ -1,7 +1,8 @@
 import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Logo } from "@/design-system/components";
+import { Alert, Button, Logo } from "@/design-system/components";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
@@ -32,6 +33,9 @@ export function AppShell() {
     try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
     setTheme(t);
   }, []);
+  const [verifySent, setVerifySent] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyHidden, setVerifyHidden] = useState(() => { try { return sessionStorage.getItem("ags.verify.hide") === "1"; } catch { return false; } });
   const [cmdk, setCmdk] = useState(false);
   const closeCmdk = useCallback(() => setCmdk(false), []);
   useEffect(() => {
@@ -116,6 +120,22 @@ export function AppShell() {
             <select className="select" value={org?.org_id} onChange={(e) => switchOrg(e.target.value)} aria-label="Organization">
               {me.memberships.map((m) => <option key={m.org_id} value={m.org_id}>{m.org_name} · {m.role}</option>)}
             </select>
+          </div>
+        )}
+        {me && !me.user.email_verified_at && !verifyHidden && !inWorkspace && (
+          <div className="verify-banner">
+            <Alert tone="warning">
+              <span className="row gap-3" style={{ alignItems: "center", flexWrap: "wrap" }}>
+                <span>Please verify your e-mail address{verifySent ? " — a new link is on its way." : "."}</span>
+                {!verifySent && (
+                  <Button variant="ghost" loading={verifyBusy} onClick={async () => {
+                    setVerifyBusy(true);
+                    try { await api("/auth/verify/request", { method: "POST" }); setVerifySent(true); } catch { /* shown on retry */ } finally { setVerifyBusy(false); }
+                  }}>Resend link</Button>
+                )}
+                <Button variant="ghost" onClick={() => { setVerifyHidden(true); try { sessionStorage.setItem("ags.verify.hide", "1"); } catch { /* ignore */ } }}>Later</Button>
+              </span>
+            </Alert>
           </div>
         )}
         <Outlet key={org?.org_id} />
