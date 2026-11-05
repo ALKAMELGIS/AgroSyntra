@@ -66,11 +66,12 @@ def t(key: str, lang: str, **kw) -> str:
     return s.format(**kw) if kw else s
 
 
-def _when(day: str | None, created: datetime, lang: str) -> str:
+def _when(day: str | None, created: datetime, lang: str, tz=None) -> str:
+    """'today' / 'tomorrow' as the farm reads it: relative to the farm's local date when the message goes out."""
     if not day:
         return ""
     d = date.fromisoformat(day)
-    ref = created.date()
+    ref = datetime.now(tz).date() if tz is not None else created.date()
     if d == ref:
         return t("today", lang)
     if d == ref + timedelta(days=1):
@@ -78,7 +79,7 @@ def _when(day: str | None, created: datetime, lang: str) -> str:
     return DAYS["ar" if lang == "ar" else "en"][d.weekday()]
 
 
-def alert_message(a: Alert, lang: str, field_name: str = "") -> tuple[str, str]:
+def alert_message(a: Alert, lang: str, field_name: str = "", tz=None) -> tuple[str, str]:
     """(heading, details) of one alert in the person's language, with a link to the app."""
     web = get_settings().public_web_url.rstrip("/")
     url = f"{web}/fields/{a.field_id}" if a.field_id else f"{web}/fields"
@@ -87,7 +88,7 @@ def alert_message(a: Alert, lang: str, field_name: str = "") -> tuple[str, str]:
     d = a.data or {}
     soil, week = d.get("soil") or {}, d.get("week") or {}
     fname = field_name or d.get("field_name") or ""
-    kw = {"when": _when(d.get("date"), a.created_at, lang), "v": stx.n(d.get("value"), 0), "fields": d.get("fields") or fname, "field": fname,
+    kw = {"when": _when(d.get("date"), a.created_at, lang, tz), "v": stx.n(d.get("value"), 0), "fields": d.get("fields") or fname, "field": fname,
           "d": stx.n(abs(d.get("mean_delta") or 0), 2), "area": stx.n(d.get("area_ha"), 1), "share": stx.n(d.get("share_pct"), 0),
           "date": stx.date(d.get("date"), "ar"), "pct": stx.n(soil.get("soil_water_pct"), 0), "dep": stx.n(soil.get("depletion_mm"), 0),
           "taw": stx.n(soil.get("taw_mm"), 0), "gross": stx.n(week.get("gross_mm"), 0), "vol": stx.n(week.get("volume_m3"), 0),
@@ -129,7 +130,10 @@ def dispatch_alerts(db: Session) -> dict:
         for a in pending:
             by_org[a.org_id].append(a)
         now = datetime.now(UTC)
+        from app.services.fleet.alerts import org_timezone
+
         for org_id, alerts in by_org.items():
+            tz = org_timezone(db, org_id)
             names = dict(db.execute(select(Field.id, Field.name).where(Field.org_id == org_id)).all())
             for user, p, ap in _members(db, org_id):
                 to = p.get("whatsapp_phone")
@@ -140,7 +144,7 @@ def dispatch_alerts(db: Session) -> dict:
                         and SEV.get(a.severity, 0) >= SEV.get(p.get("whatsapp_min") or "warning", 1)]
                 try:
                     for a in mine[:MAX_PER_RUN]:
-                        h, body = alert_message(a, lang, names.get(a.field_id, ""))
+                        h, body = alert_message(a, lang, names.get(a.field_id, ""), tz)
                         whatsapp.send(db, to, h, body, lang)
                         sent += 1
                     if len(mine) > MAX_PER_RUN:

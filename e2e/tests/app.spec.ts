@@ -133,6 +133,20 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
   await expect(page.getByText("EC_SH", { exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: /Create .*map/ }).click();
   await expect(page.locator(".ly-card").first()).toContainText("mS/m", { timeout: 30000 });
+  // classify it into 5 vector zones
+  const card = page.locator(".ly-card").first();
+  await card.getByRole("radio", { name: "5" }).click();
+  await card.getByRole("button", { name: "Draw 5 zones" }).click();
+  await expect(card.locator(".ly-classes tbody tr")).toHaveCount(5, { timeout: 30000 });
+  await expect(card.getByRole("button", { name: "Shapefile" })).toBeVisible();
+  if (process.env.SHOT) await card.screenshot({ path: `${process.env.SHOT}/zones-5.png` });
+  await card.getByRole("radio", { name: "3" }).click();
+  await card.getByRole("button", { name: "Draw 3 zones" }).click();
+  await expect(card.locator(".ly-classes tbody tr")).toHaveCount(3, { timeout: 30000 });
+  if (process.env.SHOT) await card.screenshot({ path: `${process.env.SHOT}/zones-3.png` });
+  await card.getByRole("button", { name: "Delete 3 zones" }).click();
+  await card.getByRole("radio", { name: "5" }).click();
+  await card.getByRole("button", { name: "Delete 5 zones" }).click();
   await page.getByRole("button", { name: /Delete Soil EC/ }).first().click();
   await page.getByRole("button", { name: "Delete", exact: true }).last().click();
 });

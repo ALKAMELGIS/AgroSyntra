@@ -285,6 +285,11 @@ const W: Record<string, string> = {
   // ---------------------------------------------------------------- misc
   "Satellite timeline ": "الخط الزمني للأقمار الصناعية ", "Weather history unavailable": "سجل الطقس غير متاح", "Observations ": "الملاحظات ",
   "Copy link": "نسخ الرابط", "Today ": "اليوم ", "Dec": "ديسمبر",
+  // management zones from field data layers
+  "Map": "الخريطة", "Map view": "عرض الخريطة", "Management zones": "مناطق الإدارة", "Smallest zone": "أصغر منطقة",
+  "Equal area (quantile)": "مساحات متساوية (Quantile)", "K-means clusters": "عناقيد K-means",
+  "Range": "النطاق", "Options": "خيارات", "Redraw zones": "إعادة رسم المناطق", "Zones deleted": "حُذفت المناطق", "Shapefile": "Shapefile", "GeoJSON": "GeoJSON",
+  "Very low": "منخفضة جداً", "Very high": "عالية جداً", "Below average": "أقل من المتوسط", "Above average": "أعلى من المتوسط", "Average": "متوسطة",
 };
 
 export const CROPS_AR: Record<string, string> = {"Alfalfa": "برسيم حجازي", "Barley, spring": "شعير ربيعي", "Barley, winter": "شعير شتوي", "Bean, kidney": "فاصوليا حمراء", "Buckwheat": "حنطة سوداء", "Canola": "كانولا", "Carrot": "جزر", "Chickpea": "حمص", "Corn, grain": "ذرة حبوب", "Corn, silage": "ذرة علفية", "Cotton": "قطن", "Cucumber": "خيار", "Date palm": "نخيل التمر", "Fallow": "أرض متروكة", "Flax": "كتان", "Grapes": "عنب", "Lemon": "ليمون", "Lentil": "عدس", "Lettuce": "خس", "Maize silage": "ذرة علفية", "Millet": "دخن", "Oats": "شوفان", "Olive": "زيتون", "Onion": "بصل", "Orange": "برتقال", "Peanuts": "فول سوداني", "Peas": "بازلاء", "Pepper": "فلفل", "Potato": "بطاطس", "Rapeseed, winter": "لفت زيتي شتوي", "Rhodes grass": "حشيشة رودس", "Rice": "أرز", "Rye": "جاودار", "Sorghum": "ذرة رفيعة", "Soybean": "فول الصويا", "Sudan grass": "حشيشة السودان", "Sugar beet": "بنجر سكري", "Sugarcane": "قصب السكر", "Sunflower": "دوار الشمس", "Tomato": "طماطم", "Watermelon": "بطيخ", "Wheat, durum": "قمح قاسي", "Wheat, spring": "قمح ربيعي", "Wheat, winter": "قمح شتوي"};
@@ -610,6 +615,11 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Season (\d{4}(?:\/\d{2})?)$/, (m) => `موسم ${m[1]}`],
   [/^Zone (\d+)$/, (m) => `المنطقة ${m[1]}`],
   [/^(\d+) zones$/, (m) => `${m[1]} مناطق`],
+  [/^(\d+) zones drawn$/, (m) => `رُسمت ${m[1]} مناطق`],
+  [/^Draw (\d+) zones$/, (m) => `ارسم ${m[1]} مناطق`],
+  [/^Delete (\d+) zones$/, (m) => `حذف ${m[1]} مناطق`],
+  [/^Split this map into (\d+) zones — from low to high — and draw them as polygons you can export or use for a prescription\.$/, (m) => `قسّم هذه الخريطة إلى ${m[1]} مناطق من الأدنى إلى الأعلى، وارسمها كمضلّعات يمكنك تنزيلها أو استخدامها في خريطة وصفة.`],
+  [/^(.+) · smallest zone (.+) ha · ready for prescription maps\.$/, (m) => `${AR[m[1]] ?? m[1]} · أصغر منطقة ${m[2]} هكتار · جاهزة لخرائط الوصفات.`],
   [/^zones$/, () => "مناطق"],
   [/^(\d+(?:\.\d+)?) ha$/, (m) => `${m[1]} هكتار`],
   [/^ha$/, () => "هكتار"],

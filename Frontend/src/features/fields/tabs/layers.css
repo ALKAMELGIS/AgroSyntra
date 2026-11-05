@@ -27,7 +27,7 @@
 .ly-list { display: flex; flex-direction: column; gap: 12px; }
 .ly-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; padding: 12px; }
 .ly-map { position: relative; min-height: 260px; border-radius: 12px; overflow: hidden; }
-.ly-map > :first-child { height: 100%; min-height: 260px; }
+.ly-map > :first-child { width: 100%; height: 100%; min-height: 260px; aspect-ratio: auto; }
 .ly-legend { position: absolute; z-index: 3; inset-inline-start: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
   border-radius: 999px; background: rgba(14, 18, 16, .72); color: #F1F2EE; font-size: 11.5px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .ly-legend i { width: 96px; height: 8px; border-radius: 4px; }
@@ -45,6 +45,28 @@
 .ly-classes td:not(:first-child), .ly-classes th:not(:first-child) { text-align: end; }
 .ly-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 8px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 .ly-empty { margin: 0; }
+/* management zones */
+.ly-view { position: absolute; z-index: 3; inset-inline-end: 12px; top: 12px; display: flex; padding: 3px; gap: 2px; border-radius: 10px;
+  background: rgba(14, 18, 16, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.ly-view button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent;
+  color: rgba(241, 242, 238, .75); font: 600 12px/1 var(--font-body); cursor: pointer; }
+.ly-view button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: #fff; }
+.ly-legend--zones { gap: 3px; }
+.ly-legend--zones i { width: 16px; height: 10px; border-radius: 3px; }
+.ly-legend--zones span { margin-inline-start: 6px; }
+.ly-zones { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ly-zones-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ly-zones-head b { font-size: 13.5px; }
+.ly-count { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-2, var(--surface-sunken)); }
+.ly-count button { position: relative; min-width: 40px; min-height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2);
+  font: 600 13px/1 var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ly-count button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(10, 12, 11, .12); }
+.ly-count button i { position: absolute; top: 5px; inset-inline-end: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--brand, #17824B); }
+.ly-count button:focus-visible, .ly-view button:focus-visible { outline: 2px solid var(--focus, #2E90FA); outline-offset: 1px; }
+.ly-zone-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ly-zones-note { margin: 0; font-size: 12px; }
+.ly-zone-actions { flex-wrap: wrap; }
+.ly-up, .ly-down { font-size: 11px; font-weight: 600; color: var(--text-3); }
 @media (max-width: 900px) {
   .ly-card { grid-template-columns: minmax(0, 1fr); }
   .ly-form { grid-template-columns: minmax(0, 1fr); }

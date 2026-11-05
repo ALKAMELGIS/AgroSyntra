@@ -34,6 +34,8 @@ type Props = {
   neighbours?: GeoJSON.FeatureCollection;
   /** Shown over the field when there is no image to show (instead of an empty dark square). */
   emptyText?: string;
+  /** Vector zones drawn over the field: each feature carries its own `color` property. */
+  zones?: GeoJSON.FeatureCollection | null;
 };
 
 export function FieldScenePreview({
@@ -58,6 +60,7 @@ export function FieldScenePreview({
   topLeft,
   neighbours,
   emptyText,
+  zones,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -145,10 +148,33 @@ export function FieldScenePreview({
   }, [ready, overlayUrl, corners, overlayOpacity]);
 
   useEffect(() => {
-    if (!ready || !mapRef.current) return;
-    mapRef.current.resize();
-    const [w, s, e, n] = field.bbox;
-    mapRef.current.fitBounds([[w, s], [e, n]], FIT);
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const src = m.getSource("zones") as maplibregl.GeoJSONSource | undefined;
+    if (!zones) {
+      for (const id of ["zones-line", "zones-fill"]) if (m.getLayer(id)) m.removeLayer(id);
+      if (src) m.removeSource("zones");
+      return;
+    }
+    if (src) { src.setData(zones); return; }
+    m.addSource("zones", { type: "geojson", data: zones });
+    m.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.92 } }, "field-line");
+    m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#ffffff", "line-width": 1.2, "line-opacity": 0.9 } }, "field-line");
+  }, [ready, zones]);
+
+  useEffect(() => {
+    if (!ready || !mapRef.current || !el.current) return;
+    const m = mapRef.current;
+    const fit = () => { m.resize(); const [w, s, e, n] = field.bbox; m.fitBounds([[w, s], [e, n]], FIT); };
+    fit();
+    // the card's layout settles after the map is made (grid columns, fonts): re-fit whenever the box changes size
+    let last = `${el.current.clientWidth}x${el.current.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${el.current?.clientWidth}x${el.current?.clientHeight}`;
+      if (now !== last) { last = now; fit(); }
+    });
+    ro.observe(el.current);
+    return () => ro.disconnect();
   }, [ready, field.bbox, expanded]);
 
   const shell = (

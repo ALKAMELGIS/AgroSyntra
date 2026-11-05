@@ -43,6 +43,28 @@ def test_ec_soil_and_as_applied(client, make_account):
     tif = client.get(f"/api/v1/field-layers/{shl['id']}/export.tif", headers=a.h)
     assert tif.status_code == 200 and tif.content[:2] in (b"II", b"MM")
 
+    # the EC map classified into 3, 5 and 7 vector zones: low → high follows the west → east gradient
+    from shapely.geometry import shape as _shape
+    from shapely.ops import unary_union as _union
+
+    for n in (3, 5, 7):
+        zr = client.post(f"/api/v1/field-layers/{shl['id']}/zones", headers=a.h, json={"n_zones": n, "method": "jenks"})
+        assert zr.status_code == 201, zr.text
+        zm = zr.json()
+        assert zm["source"] == "layer" and zm["n_zones"] == n and zm["params"]["layer_id"] == shl["id"]
+        feats = zm["geojson"]["features"]
+        assert {ft["properties"]["zone"] for ft in feats} == set(range(1, n + 1))
+        means = [z["mean_value"] for z in sorted(zm["zones"], key=lambda z: z["zone_class"])]
+        assert means == sorted(means)
+        polys = [_shape(ft["geometry"]) for ft in feats]
+        total = sum(p.area for p in polys)
+        assert abs(_union(polys).area - total) / total < 0.01  # no overlaps
+        assert abs(zm["total_area_ha"] - shl["stats"]["area_ha"]) / shl["stats"]["area_ha"] < 0.08  # covers the field
+        assert len(zm["stats"]["ranges"]) == n
+    shp_zip = client.get(f"/api/v1/zone-maps/{zm['id']}/export?format=shp", headers=a.h)
+    assert shp_zip.status_code == 200 and shp_zip.content[:2] == b"PK"
+    assert client.post(f"/api/v1/field-layers/{shl['id']}/zones", headers=a.h, json={"n_zones": 4}).status_code == 400
+
     # soil lab results: 12 samples → interpolated, sample markers kept
     lon, lat, *_ = _field_points(12, seed=3)
     csv = "Sample,Latitude,Longitude,pH,P_Olsen,K\n" + "\n".join(f"S{i},{y:.7f},{x:.7f},{7 + i * 0.05:.2f},{12 + i},{180 + 3 * i}" for i, (x, y) in enumerate(zip(lon, lat)))

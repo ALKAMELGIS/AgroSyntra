@@ -200,3 +200,77 @@ def build(p: ym.Points, field_geom, kind: str, column: str) -> dict:
         samples = [[round(float(a), 7), round(float(b), 7), round(float(c), 4)] for a, b, c in zip(p.lon[ok], p.lat[ok], v[ok], strict=False)][:2000]
     return {"grid": grid, "transform": transform, "crs": crs, "stats": stats, "png": png, "range": [round(vmin, 4), round(vmax, 4)],
             "corners": indices.corners(transform, grid.shape, crs), "method": method, "ramp": RAMPS[kind], "samples": samples}
+
+
+ZONE_COUNTS = (3, 5, 7)
+ZONE_METHODS = ("quantile", "jenks", "kmeans", "equal_interval")
+
+
+def zones(grid: np.ndarray, transform, crs, field_geom, n: int, method: str, min_zone_ha: float | None = None) -> dict:
+    """A layer's grid → n management zones as vector polygons: classes from the chosen breaks, specks smaller than
+    `min_zone_ha` merged into their neighbours, then a gap- and overlap-free coverage of the field (shared edges)."""
+    from app.services import zoning
+
+    if n not in ZONE_COUNTS:
+        raise BadRequest("Choose 3, 5 or 7 zones")
+    if method not in ZONE_METHODS:
+        raise BadRequest(f"method must be one of {', '.join(ZONE_METHODS)}")
+    valid = np.isfinite(grid)
+    if valid.sum() < n * 10:
+        raise BadRequest("This map has too few cells to split into zones")
+    cell_ha = abs(transform.a * transform.e) / 10_000
+    field_ha = float(valid.sum()) * cell_ha
+    if min_zone_ha is None:
+        min_zone_ha = min(1.0, max(0.1, field_ha / 150))
+    values = np.where(valid, grid, 0).astype(np.float64)
+    # classify a lightly smoothed surface (two 3×3 passes ≈ 30–50 m): zones follow the soil pattern, not cell noise,
+    # and their edges come out as smooth curves instead of 10 m stair-steps
+    sm = grid.astype(np.float64)
+    h, w = sm.shape
+    for _ in range(2):
+        pd = np.pad(sm, 1, constant_values=np.nan)
+        nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            sm = np.where(valid, np.nanmean(nb, axis=0), np.nan)
+    # then classify on a 3× finer bilinear grid so the zone edges are curves, not 10 m cell steps
+    up = 3
+    filled = np.where(valid, sm, np.nan)
+    for _ in range(3):  # extend values a few cells past the edge so interpolation near the boundary isn't pulled to 0
+        if np.isfinite(filled).all():
+            break
+        pd = np.pad(filled, 1, constant_values=np.nan)
+        nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            filled = np.where(np.isfinite(filled), filled, np.nanmean(nb, axis=0))
+    filled = np.where(np.isfinite(filled), filled, float(np.nanmean(sm)))
+    fy = (np.arange(h * up) + 0.5) / up - 0.5
+    fx_ = (np.arange(w * up) + 0.5) / up - 0.5
+    y0 = np.clip(np.floor(fy).astype(int), 0, h - 1); y1 = np.clip(y0 + 1, 0, h - 1); wy = np.clip(fy - y0, 0, 1)[:, None]
+    x0 = np.clip(np.floor(fx_).astype(int), 0, w - 1); x1 = np.clip(x0 + 1, 0, w - 1); wx = np.clip(fx_ - x0, 0, 1)[None, :]
+    fine = ((filled[y0][:, x0] * (1 - wx) + filled[y0][:, x1] * wx) * (1 - wy)
+            + (filled[y1][:, x0] * (1 - wx) + filled[y1][:, x1] * wx) * wy)
+    ftr = transform * Affine.scale(1 / up)
+    field_proj = geo.project(field_geom, "EPSG:4326", crs)
+    fvalid = np.repeat(np.repeat(valid, up, 0), up, 1) | geometry_mask([mapping(field_proj)], fine.shape, ftr, invert=True)
+    fvalid &= geometry_mask([mapping(field_proj.buffer(abs(transform.a)))], fine.shape, ftr, invert=True)
+    fine = np.where(fvalid, fine, 0)
+    fclasses, brk = zoning.classify(fine, fvalid, n, method, breaks=zoning.breaks_for(sm[valid], n, method))
+    fcell_ha = cell_ha / (up * up)
+    min_px = max(4, int(round(min_zone_ha / fcell_ha)))
+    raw_fine = np.where(fvalid, np.repeat(np.repeat(np.where(valid, grid, filled), up, 0), up, 1), 0)
+    out = zoning.vectorize(fclasses, fvalid, ftr, crs, field_proj, n, raw_fine, min_pixels=min_px, tolerance=0.5 * abs(transform.a))
+    smooth = np.where(valid, sm, 0)
+    classes = (np.digitize(smooth, brk) + 1).astype(np.int32)
+    classes[~valid] = 0
+    if not out:
+        raise BadRequest("No zones could be drawn from this map")
+    ranges = []
+    for c in range(1, n + 1):
+        m = (classes == c) & valid
+        ranges.append({"zone_class": c, "min": round(float(smooth[m].min()), 4) if m.any() else None,
+                       "max": round(float(smooth[m].max()), 4) if m.any() else None})
+    stats = {"breaks": [round(float(b), 4) for b in brk], "ranges": ranges, "min_zone_ha": round(min_zone_ha, 2),
+             "field_mean": round(float(values[valid].mean()), 4)}
+    return {"zones": out, "stats": stats}

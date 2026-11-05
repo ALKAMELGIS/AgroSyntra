@@ -79,7 +79,11 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     # alerts: critical heat in Arabic, info never, then nothing twice
     db = SessionLocal()
     org = uuid.UUID(a.org_id)
-    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    from datetime import datetime
+
+    from app.services.fleet.alerts import org_timezone
+
+    tomorrow = (datetime.now(org_timezone(db, org)).date() + timedelta(days=1)).isoformat()  # the farm's tomorrow
     db.add_all([
         Alert(org_id=org, kind="heat", severity="critical", title="Extreme heat tomorrow: 47 °C", body="Pivot A. Irrigate early.", dedupe_key=f"h{uuid.uuid4()}",
               data={"date": tomorrow, "value": 47.2, "fields": "Pivot A"}),
