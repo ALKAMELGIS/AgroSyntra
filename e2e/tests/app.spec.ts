@@ -109,3 +109,16 @@ test("the farm assistant answers from the farm's data", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 });
+
+test("spectral lab computes a composite and an index for a field", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the wide field page (tabs beside the map) is a desktop layout");
+  await login(page);
+  await page.locator(".wx-row, [data-field-id]").first().click();
+  await page.getByRole("tab", { name: "Spectral lab" }).click();
+  await expect(page.getByText("All 12 Sentinel-2 L2A bands", { exact: false })).toBeVisible();
+  await page.getByRole("listitem").filter({ hasText: "True colour" }).click();
+  await expect(page.locator(".sl-meta")).toContainText("EPSG:", { timeout: 20000 });
+  await page.getByRole("button", { name: "Index", exact: true }).click();
+  await page.getByRole("listitem").filter({ hasText: "NDMI" }).click();
+  await expect(page.locator(".sl-stats")).toContainText("Mean", { timeout: 20000 });
+});
