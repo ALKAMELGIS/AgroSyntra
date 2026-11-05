@@ -12,3 +12,4 @@
 *.ico binary
 *.woff2 binary
 *.zip binary
+*.vbs text eol=crlf
