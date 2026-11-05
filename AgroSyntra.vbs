@@ -32,5 +32,5 @@ If Not fso.FileExists(startup & "\AgroSyntra.lnk") Then
   lnk.Save
 End If
 
-cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & root & "\scripts\start-all.ps1"" -Quiet"
+cmd = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & root & "\scripts\start-all.ps1"" -Quiet"
 sh.Run cmd, 0, False

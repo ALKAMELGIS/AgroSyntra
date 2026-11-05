@@ -29,7 +29,17 @@ function Wait-Port([int]$port, [int]$seconds) {
   return $false
 }
 
-if ($Quiet -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; Stop-Transcript | Out-Null; exit 0 }
+function Need-Install([string]$dir) {
+  # true when any dependency in package.json is missing from node_modules (a package added by an update)
+  $pkg = Get-Content (Join-Path $root "$dir\package.json") -Raw | ConvertFrom-Json
+  $names = @()
+  foreach ($sec in 'dependencies', 'devDependencies') { if ($pkg.$sec) { $names += @($pkg.$sec.PSObject.Properties.Name) } }
+  foreach ($n in $names) { if (-not (Test-Path (Join-Path $root "$dir\node_modules\$n\package.json"))) { return $true } }
+  return $false
+}
+$installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
+
+if ($Quiet -and -not $installs -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; Stop-Transcript | Out-Null; exit 0 }
 
 # 1) database on :5432 - portable PostgreSQL in .local, a Windows service, or Docker
 if (-not (Test-Port 5432)) {
@@ -78,9 +88,14 @@ $py = Join-Path $root 'Backend\.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { Fail 'Backend\.venv is missing. Run: cd Backend; python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt' }
 Push-Location Backend; & $py -m alembic upgrade head; Pop-Location
 
-# 3) dependencies for the two web apps (only when something is missing)
-if (-not (Test-Path 'Frontend\node_modules')) { Push-Location Frontend; npm install; Pop-Location }
-if (-not (Test-Path 'HomePage\node_modules\cobe') -or -not (Test-Path 'HomePage\node_modules\@fontsource\instrument-serif')) { Push-Location HomePage; npm install; Pop-Location }
+# 3) dependencies for the two web apps: install when any package is missing (also after an update adds one), and
+#    restart that app's dev server so it picks the new packages up
+$ports = @{ 'Frontend' = 5173; 'HomePage' = 5174 }
+foreach ($d in $installs) {
+  Write-Host "Installing packages for $d..."
+  Push-Location $d; npm install --no-audit --no-fund; Pop-Location
+  Get-NetTCPConnection -LocalPort $ports[$d] -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+}
 
 # 4) servers. Visible mode: each in its own window, and anything already listening on these ports (an older copy) is
 #    stopped first so what opens is always the current code. Quiet mode: hidden, logging to .local\logs, and a server
@@ -96,7 +111,8 @@ if (-not $Quiet) {
 }
 function Start-Server([string]$title, [string]$dir, [string]$cmd, [string]$log) {
   if ($Quiet) {
-    Start-Process cmd.exe -WorkingDirectory $dir -WindowStyle Hidden -ArgumentList '/c', "$cmd > ""$logs\$log"" 2>&1"
+    # conhost --headless: no window at all, even where Windows Terminal is the default console (it ignores -WindowStyle Hidden)
+    Start-Process conhost.exe -WorkingDirectory $dir -WindowStyle Hidden -ArgumentList '--headless', 'cmd.exe', '/c', "$cmd > ""$logs\$log"" 2>&1"
   } else {
     Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$dir'; `$host.UI.RawUI.WindowTitle='$title'; $cmd"
   }
