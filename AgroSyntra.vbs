@@ -1,6 +1,7 @@
 ' AgroSyntra: double-click to start the system silently and open it in the browser.
-' The first run also puts an "AgroSyntra" icon on the desktop. Problems appear in a small message box;
-' details are in .local\logs.
+' The first run also puts an "AgroSyntra" icon on the desktop and makes the servers start quietly with Windows
+' (delete "AgroSyntra" from the Startup folder - Win+R, shell:startup - to turn that off).
+' Problems appear in a small message box; details are in .local\logs.
 Option Explicit
 Dim sh, fso, root, cmd
 Set sh = CreateObject("WScript.Shell")
@@ -16,6 +17,18 @@ If Not fso.FileExists(desk & "\AgroSyntra.lnk") Then
   lnk.WorkingDirectory = root
   lnk.IconLocation = root & "\scripts\agrosyntra.ico"
   lnk.Description = "Start AgroSyntra"
+  lnk.Save
+End If
+
+Dim startup
+startup = sh.SpecialFolders("Startup")
+If Not fso.FileExists(startup & "\AgroSyntra.lnk") Then
+  Set lnk = sh.CreateShortcut(startup & "\AgroSyntra.lnk")
+  lnk.TargetPath = "wscript.exe"
+  lnk.Arguments = """" & root & "\scripts\autostart.vbs"""
+  lnk.WorkingDirectory = root
+  lnk.IconLocation = root & "\scripts\agrosyntra.ico"
+  lnk.Description = "Start the AgroSyntra servers with Windows"
   lnk.Save
 End If
 
