@@ -1,7 +1,7 @@
 import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
-import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Maximize2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
@@ -213,9 +213,14 @@ export function FieldScenePreview({
             </button>
           </div>
         )}
-        {onExpand && (
-          <button type="button" className="fd-preview-expand" aria-label={expanded ? "Close expanded preview" : "Expand preview"} onClick={expanded ? onCloseExpand : onExpand}>
+        {onExpand && !expanded && (
+          <button type="button" className="fd-preview-expand" aria-label="Expand preview" onClick={onExpand}>
             <Maximize2 size={15} strokeWidth={2} />
+          </button>
+        )}
+        {expanded && onCloseExpand && (
+          <button type="button" className="fd-preview-expand" aria-label="Close" title="Close (Esc)" onClick={onCloseExpand}>
+            <X size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>

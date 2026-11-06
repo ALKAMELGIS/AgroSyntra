@@ -2,11 +2,12 @@ import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil,
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
-import { imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
+import { StaticBasemap } from "@/gis/StaticBasemap";
+import { API_BASE, authHeaders, imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { date, ha, num, thumbPath } from "@/lib/format";
+import { date, ha, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
+import { INDEX_INFO, indexColor, indexRampCss, type FieldIndex } from "../indices";
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
 import { ReportsTab } from "./ReportsTab";
@@ -24,12 +25,43 @@ function usePath(path: string | null | undefined) {
   return src;
 }
 
-/** One date of the report: the field's own index on that acquisition (clipped, contrast-stretched), loaded when it
- *  scrolls into view; the field outline in the date's mean colour stands in until then. */
+/** A report date's picture: the field's index on that acquisition (clipped, contrast-stretched) and where it lies,
+ *  shared by the gallery card and the map viewer. */
+type Thumb = { url: string; corners: number[][] | null };
+const thumbs = new Map<string, Promise<Thumb>>();
+function loadThumb(fieldId: string, sceneId: string, index: string): Promise<Thumb> {
+  const path = `/fields/${fieldId}/scene-thumb/${encodeURIComponent(sceneId)}/${index}.png`;
+  let p = thumbs.get(path);
+  if (!p) {
+    p = fetch(`${API_BASE}/api/v1${path}`, { headers: authHeaders() }).then(async (r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      let corners: number[][] | null = null;
+      try { corners = JSON.parse(r.headers.get("X-Corners") ?? "null"); } catch { corners = null; }
+      return { url: URL.createObjectURL(await r.blob()), corners };
+    });
+    p.catch(() => thumbs.delete(path)); // asked again next time
+    thumbs.set(path, p);
+  }
+  return p;
+}
+function useThumb(fieldId: string, sceneId: string, index: string, on: boolean) {
+  const [t, setT] = useState<Thumb | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    setFailed(false);
+    loadThumb(fieldId, sceneId, index).then((v) => { if (live) setT(v); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [fieldId, sceneId, index, on]);
+  return { thumb: t, failed };
+}
+
+/** One date of the report on a satellite basemap, loaded when it scrolls into view; the field outline (in the date's
+ *  mean colour) stands in until the picture arrives. */
 function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; index: FieldIndex; mean: number | null }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
-  const [broken, setBroken] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || seen) return;
@@ -37,24 +69,50 @@ function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: s
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
-  const [src, setSrc] = useState<string | null>(null);
-  const path = seen ? `/fields/${field.id}/scene-thumb/${encodeURIComponent(sceneId)}/${index}.png` : null;
-  useEffect(() => {
-    if (!path) return;
-    let live = true;
-    setBroken(false);
-    imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => { if (live) setBroken(true); });
-    return () => { live = false; setSrc(null); releaseImageUrl(path); };
-  }, [path]);
+  const { thumb, failed } = useThumb(field.id, sceneId, index, seen);
   return (
     <span ref={ref} className="fp-scene-img">
-      <svg viewBox="0 0 64 64" aria-hidden>
-        <path d={thumbPath(field.geometry, 64, 6)} fill={mean != null ? indexColor(index, mean) : "rgba(255,255,255,.12)"} opacity={src && !broken ? 0 : 0.9}
-          stroke={mean != null ? "none" : "rgba(255,255,255,.4)"} strokeDasharray={mean != null ? undefined : "3 3"} />
-      </svg>
-      {src && !broken && <img src={src} alt="" draggable={false} decoding="async" onError={() => setBroken(true)} />}
-      {seen && !src && !broken && <span className="fp-scene-load" aria-hidden />}
+      {seen ? (
+        <StaticBasemap bbox={field.bbox} pad={0.1} overlay={thumb?.url} overlayCorners={thumb?.corners} outline={field.geometry}
+          outlineFill={mean != null ? `${indexColor(index, mean)}cc` : undefined}>
+          {!thumb && !failed && <span className="fp-scene-load" aria-hidden />}
+        </StaticBasemap>
+      ) : null}
     </span>
+  );
+}
+
+const REASONS: Record<string, string> = {
+  cloudy_over_field: "Not used: clouds over the field", not_vegetated: "Not used: too little crop cover", season_full: "Not used: enough dates from this season",
+  unreadable: "Not used: image could not be read", grid_mismatch: "Not used: different satellite grid",
+};
+
+/** Full-screen map of one report date (zoom, pan, step through the dates with the arrows or ← →). */
+function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
+  field: FieldT; neighbours: GeoJSON.FeatureCollection; scenes: SceneCandidate[]; at: number; setAt: (i: number) => void; index: FieldIndex; onClose: () => void;
+}) {
+  const sc = scenes[at];
+  const { thumb } = useThumb(field.id, sc.id, index, true);
+  useEffect(() => { // read the neighbours ahead so stepping is instant
+    for (const k of [at - 1, at + 1]) if (scenes[k]) void loadThumb(field.id, scenes[k].id, index).catch(() => undefined);
+  }, [at, scenes, field.id, index]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" && at > 0) setAt(at - 1);
+      else if (e.key === "ArrowRight" && at < scenes.length - 1) setAt(at + 1);
+      else if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); }
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [at, scenes.length, setAt, onClose]);
+  const m = sc.mean_index ?? sc.mean_ndvi;
+  const used = sc.status !== "skipped";
+  const label = `${date(sc.date)}${m != null ? ` · ${INDEX_INFO[index].label} ${num(m)}` : ""} · ${used ? "Used in the map" : REASONS[sc.reason ?? ""] ?? "Not used"}`;
+  return (
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={thumb?.url ?? null} corners={thumb?.corners as never ?? null}
+      ramp={indexRampCss(index)} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1} expanded onCloseExpand={onClose}
+      showNav canPrev={at > 0} canNext={at < scenes.length - 1} onPrev={() => setAt(at - 1)} onNext={() => setAt(at + 1)}
+      placeholder={!thumb ? <span className="spinner" /> : undefined} />
   );
 }
 
@@ -66,6 +124,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   const { can } = useAuth();
   const zm = zoneMaps?.find((z) => z.source === "productivity") ?? zoneMaps?.find((z) => z.source !== "sampling");
   const src = usePath(zm?.image_url);
+  const [viewing, setViewing] = useState<number | null>(null);
   const neighbours = useMemo<GeoJSON.FeatureCollection>(() => ({ type: "FeatureCollection",
     features: fields.filter((f) => f.id !== field.id).map((f) => ({ type: "Feature", geometry: f.geometry, properties: {} })) }), [fields, field.id]);
   const classes = useMemo(() => {
@@ -140,20 +199,24 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
       </div>
       {scenes.length ? (
         <div className="fp-scenes">
-          {scenes.map((sc) => {
+          {scenes.map((sc, i) => {
             const used = sc.status !== "skipped";
             const m = sc.mean_index ?? sc.mean_ndvi;
             return (
-              <div key={sc.id} className={`fp-scene ${used ? "" : "is-off"}`} title={sc.reason ?? undefined}>
+              <button type="button" key={sc.id} className={`fp-scene ${used ? "" : "is-off"}`} title={used ? "Open on the map" : REASONS[sc.reason ?? ""] ?? "Not used"}
+                onClick={() => setViewing(i)} aria-label={`${date(sc.date)}${m != null ? `, ${INDEX_INFO[ix].label} ${num(m)}` : ""}, ${used ? "used" : "not used"} — open on the map`}>
                 <span className={`fp-scene-mark ${used ? "is-on" : ""}`}>{used ? <Check size={11} /> : <X size={11} />}</span>
                 <SceneThumb field={field} sceneId={sc.id} index={ix} mean={m ?? null} />
                 <span className="fp-scene-date">{new Date(`${sc.date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
                 {m != null && <small className="num subtle">{`${INDEX_INFO[ix].label} ${num(m)}`}</small>}
-              </div>
+              </button>
             );
           })}
         </div>
       ) : <p className="subtle">This map was imported or drawn — no satellite images were used.</p>}
+      {viewing != null && scenes[viewing] && (
+        <SceneViewer field={field} neighbours={neighbours} scenes={scenes} at={viewing} setAt={setViewing} index={ix} onClose={() => setViewing(null)} />
+      )}
     </div>
   );
 }

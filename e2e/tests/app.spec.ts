@@ -348,7 +348,19 @@ test("field report: every date of the productivity map shows its own analysis of
   await expect(scenes.first()).toBeVisible({ timeout: 30000 });
   await page.locator(".fp-scenes").scrollIntoViewIfNeeded();
   // the picture is the field's index on that date from our API — not the raw Sentinel tile from the catalogue
-  await expect(scenes.first().locator(".fp-scene-img img")).toBeVisible({ timeout: 60000 });
-  expect(await scenes.first().locator("img").getAttribute("src")).toMatch(/^blob:/);
+  const pic = scenes.first().locator(".sbm-overlay");
+  await expect(pic).toBeVisible({ timeout: 60000 });
+  expect(await pic.getAttribute("src")).toMatch(/^blob:/);
+  // on a satellite basemap, and interactive: a date opens on a map, arrows step through the dates, Esc closes
+  await expect(scenes.first().locator(".sbm-tile").first()).toBeAttached();
+  await scenes.first().click();
+  const viewer = page.locator(".fd-preview-fs");
+  await expect(viewer).toBeVisible();
+  const first = await viewer.locator(".fd-preview-cap").innerText();
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer.locator(".fd-preview-cap")).not.toHaveText(first);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(scenes.first()).toBeVisible(); // the field page stays open
   if (process.env.SHOT) await page.locator(".fp-scenes").screenshot({ path: `${process.env.SHOT}/report-dates.png` });
 });

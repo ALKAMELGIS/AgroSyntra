@@ -853,7 +853,10 @@ def test_report_gallery_thumbnail_is_the_fields_index_on_that_date(client, pro, 
     img = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
     assert img[0, 0, 3] == 0 and img[..., 3].max() == 255  # clipped to the field
     assert max(img.shape[:2]) <= 4 * 192
+    import json as _json
+    corners = _json.loads(r.headers["x-corners"])
+    assert len(corners) == 4 and all(len(c) == 2 for c in corners)  # where to lay it on the basemap
     assert len(list((storage._root() / f"orgs/{a.org_id}/imagery/{fid}/thumbs").glob("*.png"))) == 1  # kept, with the field
     again = client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/ndvi.png", headers=a.h)
-    assert again.content == r.content
+    assert again.content == r.content and again.headers["x-corners"] == r.headers["x-corners"]
     assert client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/nope.png", headers=a.h).status_code == 400

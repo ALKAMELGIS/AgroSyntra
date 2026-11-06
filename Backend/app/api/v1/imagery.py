@@ -261,14 +261,15 @@ async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: i
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
-def _scene_thumb_png(scene: dict, geom4326, index: str) -> bytes:
+def _scene_thumb_png(scene: dict, geom4326, index: str) -> tuple[bytes, list]:
     """Small picture of `index` over the field on one date, contrast-stretched (2–98 %) like the timeline cards."""
     stack = indices.read_bands_cached(scene, geom4326, list(indices.INDEX_BANDS[index]))
     values = indices.compute(index, stack.bands)
     lo, hi = indices.render_range(index, values, stack.valid, "relative") if stack.valid.any() else indices.ABS_RANGE[index]
     h, w = values.shape
     up = max(1, min(4, THUMB_PX // max(h, w, 1)))
-    return indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up, clouds=True)
+    png = indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up, clouds=True)
+    return png, indices.corners(stack.transform, values.shape, stack.crs)
 
 
 THUMB_PX = 192
@@ -278,37 +279,51 @@ THUMB_PX = 192
 async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read))):
     """The field's `index` on one acquisition as a small image (report galleries: every date shows its own analysis,
     clipped to the field). Uses a stored analysis when there is one; otherwise renders once and keeps it with the
-    field's imagery (removed with the field, re-made when the boundary changes)."""
+    field's imagery (removed with the field, re-made when the boundary changes). The image's geographic corners come
+    in the `X-Corners` header ([[lon, lat] × 4], NW NE SE SW) so the page can lay it over a basemap."""
+    import json
+
     if index not in indices.INDEX_DEFS:
         raise BadRequest("Unknown index")
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(index), user=ctx.user)
-    headers = {"Cache-Control": "private, max-age=86400"}
+
+    def out(png: bytes, corners) -> Response:
+        h = {"Cache-Control": "private, max-age=86400"}
+        if corners:
+            h["X-Corners"] = json.dumps(corners, separators=(",", ":"))
+        return Response(png, media_type="image/png", headers=h)
+
     o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id,
                                                       IndexObservation.index == index)).first()
-    if o and o.image_key:
-        key = storage.sibling(o.image_key, "c")
-        for k in (key, o.image_key):
+    if o and o.image_key and o.corners and _image_current(o):
+        for k in (storage.sibling(o.image_key, "c"), o.image_key):
             if storage.complete_png(k):
-                return Response(storage.get(k), media_type="image/png", headers=headers)
+                return out(storage.get(k), o.corners)
     stamp = int(f.geom_updated_at.timestamp()) if f.geom_updated_at else 0
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in scene_id)
-    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}.png"
-    if storage.complete_png(key):
-        return Response(storage.get(key), media_type="image/png", headers=headers)
+    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}.png"
+    side = key[:-4] + ".json"
+    if storage.complete_png(key) and storage.exists(side):
+        try:
+            return out(storage.get(key), json.loads(storage.get(side)))
+        except ValueError:
+            pass
     shape = geo.from_db(f.geom)
     try:
-        png = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index))
+        res = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index))
     except Exception:  # noqa: BLE001 - an unreadable date shows the outline placeholder, never an error
         log.warning("scene thumb %s %s failed", scene_id, index, exc_info=True)
-        png = None
-    if png is None:  # unreadable / busy: no picture (the page keeps the outline), asked again next time
+        res = None
+    if res is None:  # unreadable / busy: no picture (the page keeps the outline), asked again next time
         return Response(status_code=404, headers=_NO_STORE)
+    png, corners = res
     try:
         storage.put_at(key, png)
+        storage.put_at(side, json.dumps(corners).encode())
     except OSError:
         pass  # a full disk: still show it
-    return Response(png, media_type="image/png", headers=headers)
+    return out(png, corners)
 
 
 @router.get("/fields/{field_id}/scene-tiles/{scene_id}/truecolor/{z}/{x}/{y}.png")
