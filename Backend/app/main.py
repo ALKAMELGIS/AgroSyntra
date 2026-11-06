@@ -34,6 +34,14 @@ async def lifespan(_: FastAPI):
                     logging.getLogger("agrosyntra").info("installation owner: %s (admin, top plan)", who)
             except Exception:  # noqa: BLE001 - never block startup
                 logging.getLogger("agrosyntra").exception("owner setup skipped")
+        try:  # leftovers of fields deleted by older versions
+            from app.db.session import SessionLocal as _S2
+            from app.services.field_purge import purge_orphans
+
+            with _S2() as _db:
+                purge_orphans(_db)
+        except Exception:  # noqa: BLE001 - never block startup
+            logging.getLogger("agrosyntra").exception("orphan cleanup skipped")
         if settings.env != "test":
             from app.services import self_restart
 

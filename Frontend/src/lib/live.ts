@@ -157,9 +157,18 @@ export async function resolveLive(t: { tiles: string[] }): Promise<string[]> {
   return t.tiles.map((u) => u.replace("{layer}", encodeURIComponent(layer)));
 }
 
+/** A short fingerprint of the field set (ids, boundary edits, newest image): part of every farm-tile address, so a
+ *  deleted, added or redrawn field can never be served from a tile the browser cached before. */
+export function fieldsVersion(fields: { id?: string; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[]): string {
+  let h = 5381;
+  const s = fields.map((f) => `${f.id ?? ""}:${f.geom_updated_at ?? ""}:${f.latest_ndvi_date ?? ""}`).sort().join("|");
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
 /** Every field filled at once (OneSoil "Filling"): our farm tiles (latest clear image per field, contrast per field),
  *  or one Sentinel Hub WMS layer clipped to all fields with the most recent low-cloud pixels. */
-export function farmTiles(c: LiveConfig, fields: { geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number] }[],
+export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[],
   layer: FieldIndex, contrast: boolean, farmId?: string): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
   if (!fields.length) return null;
   const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
@@ -181,6 +190,6 @@ export function farmTiles(c: LiveConfig, fields: { geometry: GeoJSON.MultiPolygo
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
-  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}) });
+  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), v: fieldsVersion(fields) });
   return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
 }

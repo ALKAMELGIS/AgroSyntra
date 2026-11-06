@@ -11,7 +11,7 @@ import { api, type Farm, type FieldGroup, type FieldT, type Observation, type Se
 import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage, useApi, useLocalState } from "@/lib/hooks";
-import { farmTiles, resolveLive, useLiveConfig } from "@/lib/live";
+import { farmTiles, fieldsVersion, resolveLive, useLiveConfig } from "@/lib/live";
 import { BottomAnalytics } from "./BottomAnalytics";
 import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
 import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
@@ -283,7 +283,11 @@ export default function FieldsWorkspace() {
   const zonesOnMap = layers.zones ?? layers.productivityZones;
   const vra = panelOpen && layout === "vra";
   const [farmOverlay, setFarmOverlay] = useState<import("@/gis/GisMap").Overlay>(null);
-  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${mapFields.length}:${liveCfg?.provider}`;
+  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}`;
+  // a field that is gone (deleted, merged) takes its selected date with it
+  useEffect(() => {
+    if (activeObservation && fields.data && !fields.data.some((f) => f.id === selected?.id)) setActiveObservation(null);
+  }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!liveCfg || !farmFill.index || !mapFields.length) { setFarmOverlay(null); return; }
     const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined);

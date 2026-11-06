@@ -185,3 +185,9 @@ def render_farm(parts: list[tuple[dict, object, float | None, float | None]], la
                 out[m] = a[m]
         return encode(out)
     return _cached(("farm", layer, z, x, y, *key), make)
+
+
+def forget_all() -> None:
+    """Drop rendered tiles (a deleted field must not be drawn from memory)."""
+    with _lock:
+        _CACHE.clear()

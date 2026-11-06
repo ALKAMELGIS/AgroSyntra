@@ -300,11 +300,13 @@ def merge_fields(body: FieldMergeIn, ctx: OrgContext = Depends(require(Perm.fiel
     if body.name:
         keep.name = body.name
     _invalidate_analyses(ctx, keep)
-    for f in rest:
-        ctx.db.delete(f)
     audit(ctx.db, "field.merged", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=keep.id,
           data={"merged": [str(f.id) for f in rest], "ha": ha})
     ctx.db.commit()
+    from app.services.field_purge import purge_field
+
+    for f in rest:
+        purge_field(ctx.db, f)  # merged-away fields leave nothing behind
     ctx.db.refresh(keep)
     return _out(ctx, keep)
 
@@ -407,9 +409,10 @@ def unfavorite_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm
 @router.delete("/fields/{field_id}", status_code=204)
 def delete_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    from app.services.field_purge import purge_field
+
     audit(ctx.db, "field.deleted", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"name": f.name})
-    ctx.db.delete(f)
-    ctx.db.commit()
+    purge_field(ctx.db, f)  # the field and every layer, analysis, image, job and record that belongs to it
 
 
 @router.put("/fields/{field_id}/crops", response_model=CropOut)
