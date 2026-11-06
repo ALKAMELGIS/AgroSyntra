@@ -27,6 +27,23 @@ export function rateColorFor(v: number, lo: number, hi: number): string {
   const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
   return RATE_RAMP[Math.round(t * (RATE_RAMP.length - 1))];
 }
+
+/** Graduated zone colour: light for the lowest class, dark for the highest, evenly spaced on one hue so 3, 5 or 7
+ *  zones stay easy to tell apart. */
+export function classColor(cls: number, n: number): string {
+  const t = n > 1 ? (Math.max(1, Math.min(n, cls)) - 1) / (n - 1) : 1;
+  const x = (0.12 + 0.88 * t) * (RATE_RAMP.length - 1); // start past the near-white step: it vanishes on imagery
+  const i = Math.min(RATE_RAMP.length - 2, Math.floor(x)), f = x - i;
+  const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const [a, b] = [rgb(RATE_RAMP[i]), rgb(RATE_RAMP[i + 1])];
+  return `#${a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Colour of a zone on the prescription map: by its rate when the rates differ (more product = darker), otherwise
+ *  (rates not entered yet, or flat) by its class, so the zones never all look the same. */
+export function rxColor(cls: number, n: number, v: number, lo: number, hi: number): string {
+  return hi > lo ? rateColorFor(v, lo, hi) : classColor(cls, n);
+}
 const fmtRate = (v: number) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : num(v, v % 1 ? 2 : 0));
 
 type ClassRow = { zone_class: number; name: string; area_ha: number; pct: number; rel_pct: number | null };
@@ -48,7 +65,8 @@ export function rateFC(zm: ZoneMapT, p: Product, geojson?: GeoJSON.FeatureCollec
   const vals = src.features.map((f) => rateOf(Number(f.properties?.zone), f.properties?.role));
   const lo = Math.min(...vals), hi = Math.max(...vals);
   return { type: "FeatureCollection", features: src.features.map((f, i) => ({ ...f, properties: {
-    ...f.properties, zone_id: f.properties?.zone_id ?? `rx${i}`, color: rateColorFor(vals[i], lo, hi),
+    ...f.properties, zone_id: f.properties?.zone_id ?? `rx${i}`,
+    color: f.properties?.role === "control" ? rateColorFor(vals[i], lo, hi) : rxColor(Number(f.properties?.zone), zm.n_zones, vals[i], lo, hi),
     label: `${fmtRate(vals[i])} ${p.unit}`, sublabel: f.properties?.role === "control" ? "Control strip" : (f.properties?.name as string | undefined),
   } })) };
 }
@@ -151,7 +169,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
     setLayers({ zones: { fc, n: zm.n_zones, colorBy: "rate" }, trialStrips: trial.enabled ? preview?.trial_geojson ?? null : null,
       legend: { title: `${p.name} · ${p.unit}`, subtitle: "Prescription preview", items: classes.map((c) => {
         const v = p.rates[String(c.zone_class)] ?? p.standard_rate;
-        return { color: rateColorFor(v, lo, hi), label: `${c.name} · ${fmtRate(v)}` };
+        return { color: rxColor(c.zone_class, zm.n_zones, v, lo, hi), label: `${c.name} · ${fmtRate(v)}` };
       }).concat(trial.enabled ? [{ color: "#0E1210", label: `Control strips · ${fmtRate(p.standard_rate)}` }] : []) } });
   }, [zm, p, classes, trial.enabled, preview?.trial_geojson, setLayers]);
   useEffect(() => { if (zm) setLayers({ source: sourceSpecFor(zm, kindOf(kind).label) }); }, [zm, kind, setLayers]);
@@ -326,7 +344,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
                 const vals = classes.map((x) => p.rates[String(x.zone_class)] ?? p.standard_rate);
                 return (
                   <div key={c.zone_class} className="vra-tr">
-                    <i className="vra-sw" style={{ background: rateColorFor(v, Math.min(...vals), Math.max(...vals)) }} />
+                    <i className="vra-sw" style={{ background: rxColor(c.zone_class, zm.n_zones, v, Math.min(...vals), Math.max(...vals)) }} />
                     <span className="vra-zn"><b>Zone {c.zone_class}</b><small className="num">{num(c.area_ha, 2)} ha ({num(c.pct, 1)}%)</small></span>
                     <span className={`vra-rel num ${c.rel_pct != null && c.rel_pct < -0.5 ? "is-down" : c.rel_pct != null && Math.abs(c.rel_pct) <= 0.5 ? "is-mid" : ""}`} title={c.name}>
                       {c.rel_pct == null ? c.name : Math.abs(c.rel_pct) <= 0.5 ? "Medium potential" : `${c.rel_pct > 0 ? "+" : ""}${num(c.rel_pct, 0)}%`}

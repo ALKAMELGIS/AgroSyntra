@@ -774,12 +774,43 @@ export function GisMap(p: Props) {
     if (!ready || !p.fitTo || !fitKey) return;
     if (lastFit.current === fitKey) return;
     lastFit.current = fitKey;
-    const [a, b, c, d] = p.fitTo;
-    const el2 = map.current!.getContainer();
-    const pad = Math.max(24, Math.min(80, Math.round(Math.min(el2.clientWidth, el2.clientHeight) * 0.08)));
-    const extra = Math.min(p.fitPaddingBottom ?? 0, Math.max(0, el2.clientHeight - 2 * pad - 160));
-    map.current!.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: pad, left: pad, right: pad, bottom: pad + extra }, duration: 700, maxZoom: 16.5 });
-  }, [ready, p.fitTo, fitKey]);
+    fitNow(700);
+  }, [ready, p.fitTo, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Fit the target to the map as it is sized now: padding scales with the screen (phone → desktop) and the bottom
+   *  UI (date strip, sheet) is kept clear. */
+  const fitTarget = useRef<typeof p.fitTo>(undefined);
+  const userMoved = useRef(false);
+  fitTarget.current = p.fitTo;
+  const fitPadBottom = useRef(0);
+  fitPadBottom.current = p.fitPaddingBottom ?? 0;
+  const fitNow = (duration: number) => {
+    const m = map.current, t = fitTarget.current;
+    if (!m || !t) return;
+    const [a, b, c, d] = t;
+    const el2 = m.getContainer();
+    const w = el2.clientWidth, h = el2.clientHeight;
+    if (w < 40 || h < 40) return;
+    const pad = Math.max(16, Math.min(80, Math.round(Math.min(w, h) * 0.08)));
+    const extra = Math.min(fitPadBottom.current, Math.max(0, h - 2 * pad - 160));
+    userMoved.current = false;
+    m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: pad, left: pad, right: pad, bottom: pad + extra }, duration, maxZoom: 16.5 });
+  };
+  // the map changes size (window resized, split view opened, side panel or sheet moved): keep the field fully in
+  // view and balanced — unless the user has panned / zoomed since the last fit
+  useEffect(() => {
+    if (!ready) return;
+    const m = map.current!;
+    const moved = (e: { originalEvent?: unknown }) => { if (e.originalEvent) userMoved.current = true; };
+    m.on("movestart", moved);
+    let t = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => { if (!userMoved.current && lastFit.current) fitNow(0); }, 120);
+    });
+    ro.observe(m.getContainer());
+    return () => { ro.disconnect(); window.clearTimeout(t); m.off("movestart", moved); };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- polygon / line drafting
   useEffect(() => {

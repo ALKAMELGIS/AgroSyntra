@@ -10,7 +10,7 @@ import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
 import { ReportsTab } from "./ReportsTab";
-import { KINDS, rateColorFor } from "./RxEditor";
+import { KINDS, rateColorFor, rxColor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
 
 function usePath(path: string | null | undefined) {
@@ -184,11 +184,12 @@ function RxThumb({ id }: { id: string }) {
   const vals = p.geojson.features.map(rate);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const path = project(p.geojson, 300, 190);
+  const nz = Math.max(1, ...p.geojson.features.map((f) => Number(f.properties?.zone) || 0));
   const strips = p.trial_geojson && p.trial?.enabled ? p.trial_geojson : null;
   return (
     <svg className="fp-rx-thumb" viewBox="0 0 300 190" aria-hidden>
       <defs><pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0E1210" strokeWidth="1.2" strokeOpacity=".55" /></pattern></defs>
-      {p.geojson.features.map((f, i) => f.geometry && <path key={i} d={path(f.geometry)} fill={rateColorFor(rate(f), lo, hi)} stroke="#0E1210" strokeOpacity=".7" strokeWidth={0.8} />)}
+      {p.geojson.features.map((f, i) => f.geometry && <path key={i} d={path(f.geometry)} fill={f.properties?.role === "control" ? rateColorFor(rate(f), lo, hi) : rxColor(Number(f.properties?.zone), nz, rate(f), lo, hi)} stroke="#0E1210" strokeOpacity=".7" strokeWidth={0.8} />)}
       {strips?.features.map((f, i) => f.geometry && f.properties?.role === "control" && <path key={`s${i}`} d={path(f.geometry)} fill={`url(#hatch-${id})`} stroke="#0E1210" strokeWidth={0.8} />)}
     </svg>
   );
