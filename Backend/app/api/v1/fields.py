@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import Response
 from shapely.geometry import mapping
 from shapely.ops import unary_union
-from sqlalchemy import func, select
+from sqlalchemy import update, func, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import OrgContext, get_org_context, get_owned, require
@@ -128,7 +128,10 @@ def update_group(group_id: uuid.UUID, body: FieldGroupIn, ctx: OrgContext = Depe
 
 @router.delete("/field-groups/{group_id}", status_code=204)
 def delete_group(group_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
-    ctx.db.delete(get_owned(ctx.db, FieldGroup, group_id, ctx.org.id, "Group"))  # fields keep existing (group_id → NULL)
+    g = get_owned(ctx.db, FieldGroup, group_id, ctx.org.id, "Group")
+    # fields keep existing and leave the group: done here, not left to the database's ON DELETE
+    ctx.db.execute(update(Field).where(Field.group_id == g.id, Field.org_id == ctx.org.id).values(group_id=None))
+    ctx.db.delete(g)
     ctx.db.commit()
 
 

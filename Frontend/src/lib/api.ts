@@ -56,7 +56,11 @@ const inflight = new Map<string, Promise<unknown>>();
 
 export function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
   const plainGet = !opts.method && opts.body === undefined && !opts.form && !opts.raw && !opts.signal;
-  if (!plainGet) return request<T>(path, opts, retry);
+  if (!plainGet) {
+    // a change (create / save / delete): reads already in flight describe the old state — never hand them out again
+    inflight.clear();
+    return request<T>(path, opts, retry).finally(() => inflight.clear());
+  }
   const key = `${session?.org_id ?? ""}|${path}`;
   const hit = inflight.get(key);
   if (hit) return hit.then((v) => (v && typeof v === "object" && !(v instanceof Blob) ? structuredClone(v) : v)) as Promise<T>; // own copy: callers may sort / edit
