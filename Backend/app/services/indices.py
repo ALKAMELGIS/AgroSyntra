@@ -140,7 +140,8 @@ GDAL_ENV = {
 # ---- each band of each scene is downloaded once per field: raw window cached on disk (survives restarts), so a new
 # index on a date only fetches the bands it does not share with the ones already read (NDRE after NDVI: one band, not three)
 _GRID: dict[tuple[str, str], tuple] = {}
-_BAND_DIR_MAX_BYTES = 4 * 1024 ** 3
+_BAND_DIR_MAX_BYTES = 1024 ** 3
+_MIN_FREE_BYTES = 2 * 1024 ** 3  # never fill the disk: below this much free space nothing more is cached
 _writes = 0
 
 
@@ -170,6 +171,13 @@ def _band_get(path) -> np.ndarray | None:
 
 def _band_put(path, arr: np.ndarray) -> None:
     global _writes
+    import shutil
+
+    try:
+        if shutil.disk_usage(_band_dir()).free < _MIN_FREE_BYTES:
+            return
+    except OSError:
+        return
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp.npy")
@@ -372,6 +380,7 @@ def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, 
     if valid is not None:
         rgba[inside & ~valid] = CLOUD_RGBA
     img = Image.fromarray(rgba, "RGBA")
+    upscale = max(1, min(upscale, MAX_RENDER_PX // max(img.width, img.height, 1)))
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
     buf = io.BytesIO()
@@ -407,6 +416,7 @@ def colorize(values: np.ndarray, valid: np.ndarray, ramp: list[str], vmin: float
         rgba[..., ch] = np.interp(t, xs, stops[:, ch]).astype(np.uint8)
     rgba[..., 3] = np.where(valid, 255, 0)
     img = Image.fromarray(rgba, "RGBA")
+    upscale = max(1, min(upscale, MAX_RENDER_PX // max(img.width, img.height, 1)))
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
     buf = io.BytesIO()
@@ -414,7 +424,7 @@ def colorize(values: np.ndarray, valid: np.ndarray, ramp: list[str], vmin: float
     return buf.getvalue()
 
 
-MAX_RENDER_PX = 2048
+MAX_RENDER_PX = 1024  # long side of a field image: sharp on screen, small on disk and fast to render
 
 
 def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.ndarray:

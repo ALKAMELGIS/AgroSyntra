@@ -219,6 +219,12 @@ async def unexpected_handler(request: Request, exc: Exception):
     import traceback
     import uuid as _uuid
 
+    import errno
+
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:  # the disk the data lives on is full: say so plainly
+        _errlog.error("disk full: %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=507, content={"detail": {"code": "disk_full",
+            "message": "The computer's disk is full, so new images can't be saved. Free some space on the drive that holds AgroSyntra, then try again."}})
     ref = _uuid.uuid4().hex[:8]
     _errlog.error("ref=%s %s %s\n%s", ref, request.method, request.url.path, "".join(traceback.format_exception(exc)))
     return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "ref": ref,
