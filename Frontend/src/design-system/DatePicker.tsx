@@ -1,4 +1,5 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Radio, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Radio, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentLang } from "@/lib/i18n";
 import "./datepicker.css";
@@ -170,30 +171,136 @@ export const RANGE_PRESETS: RangePreset[] = [
   { label: "Last year", range: () => { const y = new Date().getFullYear() - 1; return [`${y}-01-01`, `${y}-12-31`]; } },
 ];
 
-/** A date range: quick presets on the side, any custom range on the calendar. */
-export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, align = "end", className }: {
+/** A date range: the pill shows it; clicking opens the "Custom period" dialog — start and end each on their own month
+ *  (month / year selects + arrows), quick presets, Cancel / Apply. A bottom sheet on phones. */
+export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, className }: {
   value: [string, string]; onChange: (r: [string, string], label?: string) => void; presets?: RangePreset[]; align?: "start" | "end"; className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const active = presets.find((p) => { const [a, b] = p.range(); return a === value[0] && b === value[1]; });
   return (
-    <Popover open={open} setOpen={setOpen} align={align} className={className}
-      trigger={
-        <button type="button" className="dp-trigger dp-trigger--pill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <CalendarDays size={15} aria-hidden />
-          {active && <b>{active.label}</b>}
-          <span className="num" data-no-i18n>{fmtDay(value[0])} – {fmtDay(value[1])}</span>
-        </button>
-      }>
-      <div className="dp-range">
-        {presets.length > 0 && <ul className="dp-presets">
-          {presets.map((p) => (
-            <li key={p.label}><button type="button" aria-pressed={active?.label === p.label} onClick={() => { onChange(p.range(), p.label); setOpen(false); }}>{p.label}</button></li>
-          ))}
-        </ul>}
-        <Calendar mode="range" range={value} onRange={(r) => { onChange(r); setOpen(false); }} />
+    <div className={`dp${className ? ` ${className}` : ""}`}>
+      <button type="button" className="dp-trigger dp-trigger--pill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <CalendarDays size={15} aria-hidden />
+        {active && <b>{active.label}</b>}
+        <span className="num" data-no-i18n>{fmtDay(value[0])} – {fmtDay(value[1])}</span>
+      </button>
+      {open && createPortal(<RangeDialog value={value} presets={presets} onClose={() => setOpen(false)}
+        onApply={(r, label) => { onChange(r, label); setOpen(false); }} />, document.body)}
+    </div>
+  );
+}
+
+const sundayFirst = () => (currentLang() === "ar" ? 6 : 0); // Saturday first in Arabic, Sunday elsewhere
+
+function RangeDialog({ value, presets, onClose, onApply }: {
+  value: [string, string]; presets: RangePreset[]; onClose: () => void; onApply: (r: [string, string], label?: string) => void;
+}) {
+  const today = todayYmd();
+  const [start, setStart] = useState(value[0]);
+  const [end, setEnd] = useState(value[1]);
+  const [label, setLabel] = useState<string | undefined>(presets.find((p) => { const [a, b] = p.range(); return a === value[0] && b === value[1]; })?.label);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Escape closes only the dialog (not the field page behind it, which also listens for Escape)
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", esc, true);
+    box.current?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", esc, true); document.body.style.overflow = prev; };
+  }, [onClose]);
+  const pickStart = (d: string) => { setStart(d); if (d > end) setEnd(d); setLabel(undefined); };
+  const pickEnd = (d: string) => { setEnd(d); if (d < start) setStart(d); setLabel(undefined); };
+  const days = Math.round((parse(end).getTime() - parse(start).getTime()) / 864e5) + 1;
+  return (
+    <div className="rp-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="rp" role="dialog" aria-modal="true" aria-labelledby="rp-title" tabIndex={-1} ref={box}>
+        <header className="rp-head">
+          <h3 id="rp-title">Custom period</h3>
+          <button type="button" className="rp-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
+        </header>
+        {presets.length > 0 && (
+          <div className="rp-presets" role="group" aria-label="Quick periods">
+            {presets.map((p) => (
+              <button key={p.label} type="button" aria-pressed={label === p.label}
+                onClick={() => { const [a, b] = p.range(); setStart(a); setEnd(b); setLabel(p.label); }}>{p.label}</button>
+            ))}
+          </div>
+        )}
+        <div className="rp-panes">
+          <RangeMonth title="Start date" anchor={start} start={start} end={end} active="start" max={end < today ? end : today} onPick={pickStart} />
+          <RangeMonth title="End date" anchor={end} start={start} end={end} active="end" min={start} max={today} onPick={pickEnd} />
+        </div>
+        <footer className="rp-foot">
+          <span className="rp-sum num" data-no-i18n>{fmtDay(start)} – {fmtDay(end)} · {days} {days === 1 ? "day" : "days"}</span>
+          <button type="button" className="rp-btn" onClick={onClose}><X size={14} aria-hidden /> Cancel</button>
+          <button type="button" className="rp-btn rp-btn--primary" onClick={() => onApply([start, end], label)}><Check size={14} aria-hidden /> Apply</button>
+        </footer>
       </div>
-    </Popover>
+    </div>
+  );
+}
+
+/** One month of the range dialog: month + year selects, arrows, the days; the chosen range is a soft band with the
+ *  start / end as solid circles. Follows its anchor (start or end) when a preset moves it to another month. */
+function RangeMonth({ title, anchor, start, end, active, min, max, onPick }: {
+  title: string; anchor: string; start: string; end: string; active: "start" | "end"; min?: string; max?: string; onPick: (d: string) => void;
+}) {
+  const a = parse(anchor);
+  const [ym, setYm] = useState<[number, number]>([a.getFullYear(), a.getMonth()]);
+  useEffect(() => { const d = parse(anchor); setYm([d.getFullYear(), d.getMonth()]); }, [anchor]);
+  const [y, m] = ym;
+  const go = (k: number) => { const d = new Date(y, m + k, 1); setYm([d.getFullYear(), d.getMonth()]); };
+  const first = sundayFirst();
+  const lead = (new Date(y, m, 1).getDay() - first + 7) % 7;
+  const n = new Date(y, m + 1, 0).getDate();
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => ymd(new Date(y, m, i + 1)))];
+  while (cells.length % 7) cells.push(null);
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + ((first + i) % 7)).toLocaleDateString(locale(), { weekday: "short" }));
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: 12 }, (_, i) => thisYear - 10 + i).filter((v) => v <= thisYear + 1);
+  if (!years.includes(y)) years.unshift(y);
+  const nextMonth = ymd(new Date(y, m + 1, 1));
+  const lastOfPrev = ymd(new Date(y, m, 0));
+  return (
+    <section className={`rp-pane rp-pane--${active}`} aria-label={title}>
+      <h4>{title}</h4>
+      <div className="rp-nav">
+        <label className="rp-sel"><span className="sr-only">Month</span>
+          <select value={m} onChange={(e) => setYm([y, Number(e.target.value)])}>
+            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i}>{monthName(y, i)}</option>)}
+          </select><ChevronsUpDown size={12} aria-hidden />
+        </label>
+        <label className="rp-sel"><span className="sr-only">Year</span>
+          <select value={y} onChange={(e) => setYm([Number(e.target.value), m])}>
+            {years.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select><ChevronsUpDown size={12} aria-hidden />
+        </label>
+        <span className="rp-arrows">
+          <button type="button" aria-label="Previous month" disabled={min != null && lastOfPrev < min} onClick={() => go(-1)}><ChevronLeft size={16} /></button>
+          <button type="button" aria-label="Next month" disabled={max != null && nextMonth > max} onClick={() => go(1)}><ChevronRight size={16} /></button>
+        </span>
+      </div>
+      <div className="rp-grid" role="grid">
+        {wd.map((w, i) => <span key={i} className="rp-wd" aria-hidden>{w}</span>)}
+        {cells.map((d, i) => {
+          if (!d) return <span key={i} className="rp-cell is-empty" />;
+          const col = i % 7;
+          const inRange = d >= start && d <= end;
+          const edgeL = inRange && (d === start || col === 0 || d.endsWith("-01"));
+          const edgeR = inRange && (d === end || col === 6 || d === ymd(new Date(y, m + 1, 0)));
+          const off = (min != null && d < min) || (max != null && d > max);
+          const sel = d === start || d === end;
+          return (
+            <span key={i} className={`rp-cell${inRange ? " in" : ""}${edgeL ? " l" : ""}${edgeR ? " r" : ""}`}>
+              <button type="button" className={`rp-day${sel ? " sel" : ""}${d === todayYmd() ? " today" : ""}`} disabled={off}
+                aria-pressed={sel} aria-label={fmtDay(d)} onClick={() => onPick(d)}>{parse(d).getDate()}</button>
+            </span>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

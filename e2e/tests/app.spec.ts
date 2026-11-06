@@ -280,13 +280,21 @@ test("date pickers: satellite date (latest / any day), period range kept between
   // the period: a preset, then a custom range on the calendar
   const range = page.locator(".fp-period .dp-trigger--pill");
   await range.click();
-  await page.getByRole("button", { name: "Last 90 days" }).click();
+  const dlg = page.getByRole("dialog", { name: "Custom period" });
+  await dlg.getByRole("button", { name: "Last 90 days" }).click();
+  await dlg.getByRole("button", { name: "Apply" }).click();
+  await expect(dlg).toHaveCount(0);
   await expect(range).toContainText("Last 90 days");
+  // a custom range: a start day on the left month, an end day on the right one; Cancel keeps the period as it was
   await range.click();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dp-range.png` });
-  const days = page.locator(".dp-range .cal-day:not(.out)");
-  await days.nth(2).click();
-  await days.nth(9).click();
+  await dlg.locator(".rp-pane--start .rp-day:not(:disabled)").nth(3).click();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(range).toContainText("Last 90 days");
+  await range.click();
+  await dlg.locator(".rp-pane--start .rp-day:not(:disabled)").nth(3).click();
+  await dlg.locator(".rp-pane--end .rp-day:not(:disabled)").last().click();
+  await dlg.getByRole("button", { name: "Apply" }).click();
   await expect(range).not.toContainText("Last 90 days");
   const custom = await range.innerText();
   // another field keeps the chosen period
