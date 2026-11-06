@@ -665,26 +665,53 @@ export function GisMap(p: Props) {
     }
   }, [ready, p.nav?.me?.[0], p.nav?.me?.[1], p.nav?.me?.[2], p.nav?.target?.[0], p.nav?.target?.[1], p.nav?.follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Live index / productivity raster — above field fill, under outlines
+  // Live index / productivity raster — above field fill, under outlines. Double-buffered: a new date is drawn above
+  // the previous one, which stays on screen until the new tiles have loaded (no blank flash); an image swapped for
+  // another image is updated in place.
+  const overlayIds = useRef<string[]>([]);
+  const overlaySeq = useRef(0);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
     // `overlay.url` is a shared, cache-owned object URL (lib/api.ts imageUrl/releaseImageUrl): never revoke it here.
-    const dropOverlay = () => {
-      if (m.getLayer("overlay")) m.removeLayer("overlay");
-      if (m.getSource("overlay")) m.removeSource("overlay");
-    };
-    dropOverlay();
-    if (p.overlay?.tiles?.length) {
-      m.addSource("overlay", { type: "raster", tiles: p.overlay.tiles, tileSize: p.overlay.tileSize ?? 256, bounds: p.overlay.bounds, minzoom: 10, maxzoom: 17 });
-    } else if (p.overlay?.url && p.overlay.corners) {
-      m.addSource("overlay", { type: "image", url: p.overlay.url, coordinates: overlayCoords(p.overlay.corners) });
-    } else return;
-    m.addLayer({ id: "overlay", type: "raster", source: "overlay",
-      paint: { "raster-opacity": (p.overlay.opacity ?? 1) * ls.imagery.opacity, "raster-fade-duration": 0, "raster-resampling": "linear" } },
+    const drop = (ids: string[]) => ids.forEach((id) => {
+      if (m.getLayer(id)) m.removeLayer(id);
+      if (m.getSource(id)) m.removeSource(id);
+    });
+    const prev = overlayIds.current.filter((id) => m.getSource(id));
+    const o = p.overlay;
+    const hasTiles = Boolean(o?.tiles?.length), hasImage = Boolean(o?.url && o.corners);
+    if (!o || (!hasTiles && !hasImage)) { drop(prev); overlayIds.current = []; return; }
+    const last = prev[prev.length - 1];
+    const lastSrc = last ? (m.getSource(last) as maplibregl.ImageSource | undefined) : undefined;
+    if (hasImage && lastSrc?.type === "image") {
+      lastSrc.updateImage({ url: o.url!, coordinates: overlayCoords(o.corners!) });
+      m.setPaintProperty(last, "raster-opacity", (o.opacity ?? 1) * ls.imagery.opacity);
+      drop(prev.slice(0, -1));
+      overlayIds.current = [last];
+      return;
+    }
+    const id = `overlay-${++overlaySeq.current}`;
+    if (hasTiles) m.addSource(id, { type: "raster", tiles: o.tiles!, tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 10, maxzoom: 17 });
+    else m.addSource(id, { type: "image", url: o.url!, coordinates: overlayCoords(o.corners!) });
+    m.addLayer({ id, type: "raster", source: id,
+      paint: { "raster-opacity": (o.opacity ?? 1) * ls.imagery.opacity, "raster-fade-duration": 0, "raster-resampling": "linear" } },
     m.getLayer("zones-fill") ? "zones-fill" : undefined);
-    if (!ls.imagery.visible) m.setLayoutProperty("overlay", "visibility", "none");
-    return dropOverlay;
+    if (!ls.imagery.visible) m.setLayoutProperty(id, "visibility", "none");
+    overlayIds.current = [...prev, id];
+    if (!prev.length) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      m.off("sourcedata", onData);
+      window.clearTimeout(timer);
+      drop(prev);
+      overlayIds.current = overlayIds.current.filter((x) => !prev.includes(x));
+    };
+    const onData = (e: maplibregl.MapSourceDataEvent) => { if (e.sourceId === id && m.getSource(id) && m.isSourceLoaded(id)) finish(); };
+    m.on("sourcedata", onData);
+    const timer = window.setTimeout(finish, 6000); // never keep a stale date for long
   }, [ready, p.overlay?.url, p.overlay?.tiles?.[0], p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // farm filling (live tiles for every field)
@@ -700,7 +727,7 @@ export function GisMap(p: Props) {
     if (!fo?.tiles?.length) return;
     m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles, tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: 17 });
     m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
-      m.getLayer("overlay") ? "overlay" : m.getLayer("zones-fill") ? "zones-fill" : undefined);
+      overlayIds.current.find((id) => m.getLayer(id)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
     if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");
     return drop;
   }, [ready, p.farmOverlay?.tiles?.[0]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -724,9 +751,9 @@ export function GisMap(p: Props) {
       ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", hasOverlay ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.85)"]);
     m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], hasOverlay ? 2.4 : 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3]);
     m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);
-    vis("overlay", ls.imagery.visible);
+    overlayIds.current.forEach((id) => vis(id, ls.imagery.visible));
     vis("farm-overlay", ls.imagery.visible);
-    if (m.getLayer("overlay")) m.setPaintProperty("overlay", "raster-opacity", (p.overlay?.opacity ?? 1) * ls.imagery.opacity);
+    overlayIds.current.forEach((id) => { if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", (p.overlay?.opacity ?? 1) * ls.imagery.opacity); });
     ["zones-fill", "zones-line", "zones-selected"].forEach((id) => vis(id, ls.zones.visible));
     m.setPaintProperty("zones-fill", "fill-opacity", ls.zones.opacity);
     ["trial-strips-fill", "trial-strips-line"].forEach((id) => vis(id, ls.trial.visible));

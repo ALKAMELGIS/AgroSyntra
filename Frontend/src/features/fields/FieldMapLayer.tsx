@@ -246,7 +246,10 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
           const best = [...(scenes.data ?? [])].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100) || b.date.localeCompare(a.date))[0];
           return best ? { id: best.id, date: best.date } : null;
         })() : null;
-      if (liveCfg && liveScene) {
+      // a date already analysed: its stored image (cached in memory, read ahead by the timeline) shows at once —
+      // re-rendering it as live tiles would make every click wait for the server
+      const storedReady = indexMatches && o != null && observationMapReady(o);
+      if (liveCfg && liveScene && !storedReady) {
         const range: [number, number] | null = ix !== "truecolor" && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
           ? [o.p10 - (o.p90 - o.p10) * 0.2, o.p90 + (o.p90 - o.p10) * 0.2] : null;
         const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | "truecolor", range);

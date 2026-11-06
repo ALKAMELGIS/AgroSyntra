@@ -320,6 +320,13 @@ test("index timeline: switching dates is instant and never analyses a date twice
   }
   await page.waitForTimeout(3000);
   expect(posts.length, "the same date was analysed twice").toBe(new Set(posts).size);
+  // an analysed date is drawn from its stored image: the map does not wait for the server to render tiles again
+  const tiles: string[] = [];
+  page.on("request", (r) => { if (/\/fields\/[^/]+\/tiles\//.test(r.url())) tiles.push(r.url()); });
+  await page.locator(".ixd-card:not(.ixd-card--ghost)").nth(n - 3).click();
+  await expect(page.locator(".ixd-card:not(.ixd-card--ghost)").nth(n - 3)).toHaveAttribute("aria-selected", "true");
+  await page.waitForTimeout(1500);
+  expect(tiles, "an analysed date was re-rendered as live tiles").toEqual([]);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dock.png` });
 });
 
