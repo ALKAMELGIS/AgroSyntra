@@ -187,7 +187,13 @@ def _fresh_band_cache():
 @pytest.fixture(autouse=True)
 def _fresh_catalogue_cache():
     """Scene searches / scenes are cached in-process: every test starts from an empty cache."""
-    from app.services import sentinel
+    import shutil
+
+    from app.services import indices, sentinel
 
     sentinel.clear_cache()
+    indices._GRID.clear()
+    with indices._cache_lock:
+        indices._BAND_STACK_CACHE.clear()
+    shutil.rmtree(indices._band_dir(), ignore_errors=True)
     yield

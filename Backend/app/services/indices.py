@@ -1,6 +1,7 @@
 """Vegetation / moisture / water indices from Sentinel-2 L2A COGs, clipped to a field."""
 import hashlib
 import io
+import os
 import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -127,7 +128,67 @@ GDAL_ENV = {
     # a stalled connection must fail, not hang a worker forever
     "GDAL_HTTP_CONNECTTIMEOUT": "10",
     "GDAL_HTTP_TIMEOUT": "30",
+    # fewer round trips to the archive: HTTP/2 multiplexing, the COG header in the first request, a bigger block cache
+    "GDAL_HTTP_VERSION": "2",
+    "GDAL_HTTP_MULTIPLEX": "YES",
+    "GDAL_INGESTED_BYTES_AT_OPEN": "65536",
+    "GDAL_CACHEMAX": 512,
+    "CPL_VSIL_CURL_CACHE_SIZE": "134217728",
 }
+
+
+# ---- each band of each scene is downloaded once per field: raw window cached on disk (survives restarts), so a new
+# index on a date only fetches the bands it does not share with the ones already read (NDRE after NDVI: one band, not three)
+_GRID: dict[tuple[str, str], tuple] = {}
+_BAND_DIR_MAX_BYTES = 4 * 1024 ** 3
+_writes = 0
+
+
+def _band_dir():
+    from pathlib import Path
+
+    from app.core.config import get_settings
+
+    d = Path(get_settings().storage_dir) / "cache" / "bands"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _band_path(scene_id: str, name: str, wb, shape) -> "Path":  # noqa: F821
+    import hashlib
+
+    h = hashlib.sha1(f"{scene_id}|{name}|{[round(v, 3) for v in wb]}|{shape}".encode()).hexdigest()
+    return _band_dir() / h[:2] / f"{h}.npy"
+
+
+def _band_get(path) -> np.ndarray | None:
+    try:
+        return np.load(path, allow_pickle=False)
+    except (OSError, ValueError):
+        return None
+
+
+def _band_put(path, arr: np.ndarray) -> None:
+    global _writes
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp.npy")
+        np.save(tmp, arr, allow_pickle=False)
+        os.replace(tmp, path)
+    except OSError:
+        return
+    _writes += 1
+    if _writes % 200 == 0:  # keep the cache under its size: oldest files go first
+        try:
+            files = sorted(_band_dir().rglob("*.npy"), key=lambda f: f.stat().st_mtime)
+            total = sum(f.stat().st_size for f in files)
+            for f in files:
+                if total <= _BAND_DIR_MAX_BYTES:
+                    break
+                total -= f.stat().st_size
+                f.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 @dataclass
@@ -170,28 +231,37 @@ def read_bands(scene: dict, geom4326, names: list[str], ref: str = "red") -> Ban
         raise UpstreamError(f"Scene {scene['id']} missing assets: {missing}")
     try:
         with rasterio.Env(**GDAL_ENV):
-            with rasterio.open(assets[ref]["href"]) as grid:
-                crs = grid.crs
-                grid_res = abs(grid.transform.a)
-                geom_proj = project(geom4326, "EPSG:4326", crs)
-                b = geom_proj.buffer(max(20, 2 * grid_res)).bounds
-                win = from_bounds(*b, transform=grid.transform).round_offsets().round_lengths()
-                full = Window(0, 0, grid.width, grid.height)
-                try:
-                    win.intersection(full)
-                except rasterio.errors.WindowError as e:
-                    raise BadRequest("Field is outside this scene") from e
-                transform = grid.window_transform(win)
-                shape = (int(win.height), int(win.width))
-                wb = window_bounds(win, grid.transform)
+            gk = (scene["id"], ref)
+            if gk not in _GRID:  # the reference grid of a scene never changes: open it once
+                with rasterio.open(assets[ref]["href"]) as grid:
+                    _GRID[gk] = (grid.crs, grid.transform, grid.width, grid.height)
+            crs, gt, gw, gh = _GRID[gk]
+            grid_res = abs(gt.a)
+            geom_proj = project(geom4326, "EPSG:4326", crs)
+            b = geom_proj.buffer(max(20, 2 * grid_res)).bounds
+            win = from_bounds(*b, transform=gt).round_offsets().round_lengths()
+            full = Window(0, 0, gw, gh)
+            try:
+                win.intersection(full)
+            except rasterio.errors.WindowError as e:
+                raise BadRequest("Field is outside this scene") from e
+            transform = rasterio.windows.transform(win, gt)
+            shape = (int(win.height), int(win.width))
+            wb = window_bounds(win, gt)
             if shape[0] * shape[1] > 4_000_000:
                 raise BadRequest("Field too large for interactive analysis")
             def read_one(name: str) -> tuple[str, np.ndarray]:
+                path = _band_path(scene["id"], name, wb, shape)
+                hit = _band_get(path)
+                if hit is not None and hit.shape == shape:
+                    return name, hit
                 with rasterio.Env(**GDAL_ENV), rasterio.open(assets[name]["href"]) as src:
                     w = from_bounds(*wb, transform=src.transform)
                     # classes: nearest; a finer band into a coarser grid: average; a coarser band onto a finer grid: bilinear
                     rs = Resampling.nearest if name == "scl" else Resampling.average if abs(src.transform.a) < grid_res - 0.5 else Resampling.bilinear
-                    return name, src.read(1, window=w, out_shape=shape, resampling=rs, boundless=True, fill_value=0)
+                    arr = src.read(1, window=w, out_shape=shape, resampling=rs, boundless=True, fill_value=0)
+                _band_put(path, arr)
+                return name, arr
 
             # every band is an independent ranged HTTP read: fetch them concurrently (GDAL releases the GIL)
             names_all = list(dict.fromkeys([*names, "scl"]))

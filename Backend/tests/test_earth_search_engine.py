@@ -127,3 +127,21 @@ def test_series_job_geotiff_api_and_disk_cache(client, make_account, local_scene
     monkeypatch.setattr(indices, "read_bands", lambda *a_, **k: (_ for _ in ()).throw(AssertionError("read again")))
     again = client.post(f"/api/v1/fields/{fid}/spectral", headers=a.h, json=body).json()
     assert again["meta"]["cached"] is True and again["stats"] == first["stats"]
+
+
+def test_each_band_is_downloaded_once_per_field(local_scene, tmp_path):
+    """A new index on a date only fetches the bands it does not share with ones already read — even after a restart."""
+    import os
+
+    from app.services import indices
+
+    g = _field_4326()
+    assert indices.read_bands(local_scene, g, ["red", "nir"]).bands["nir"].mean() > 0.4  # NDVI's bands (+ SCL)
+    # a restart: memory caches gone; and the archive's NIR / red / SCL files are now unreachable
+    indices._GRID.clear()
+    for b in ("nir", "red", "scl"):
+        os.rename(local_scene["assets"][b]["href"], local_scene["assets"][b]["href"] + ".gone")
+    os.rename(local_scene["assets"]["red"]["href"] + ".gone", local_scene["assets"]["red"]["href"])  # the grid reference
+    st = indices.read_bands(local_scene, g, ["rededge1", "nir"])  # NDRE: only rededge1 is new
+    assert np.allclose(st.bands["nir"][st.inside], 0.45) and np.allclose(st.bands["rededge1"][st.inside], 0.15)
+    assert not st.valid[st.inside].all()  # SCL (from the cache) still masks the cloud strip
