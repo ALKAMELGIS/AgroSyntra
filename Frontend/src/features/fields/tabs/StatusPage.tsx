@@ -1,8 +1,8 @@
 import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
 import { analyse } from "../analyse";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, ChartLegend, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Spinner, useToast } from "@/design-system/components";
 import { DataDatePicker, DateRangePicker, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -14,7 +14,7 @@ import { date, iso, num } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { formatTemp, formatWindMs, windArrow, type FieldWeather } from "@/lib/weather";
 import { IndexPicker } from "../IndexDock";
-import { INDEX_INFO, indexRampCss, observationImage, observationMapReady } from "../indices";
+import { INDEX_INFO, indexColor, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
 import { VraCard } from "./Vra";
@@ -51,6 +51,56 @@ function monthTicks(start: string, end: string): number[] {
   return out;
 }
 const monthFmt = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short" });
+
+/** Time axis ticks that stay readable at any period: half-months for short periods, months, then every 2–3 months. */
+function timeTicks(start: string, end: string): { ticks: number[]; fmt: (t: number) => string } {
+  const days = (Date.parse(end) - Date.parse(start)) / DAY;
+  if (days <= 120) {
+    const out: number[] = [];
+    const d = new Date(`${start}T00:00:00`);
+    d.setDate(d.getDate() <= 1 ? 1 : d.getDate() <= 15 ? 15 : 32);
+    if (d.getDate() !== 1 && d.getDate() !== 15) d.setDate(1);
+    while (d.getTime() <= Date.parse(`${end}T00:00:00`)) {
+      out.push(d.getTime());
+      if (d.getDate() === 1) d.setDate(15); else { d.setMonth(d.getMonth() + 1); d.setDate(1); }
+    }
+    return { ticks: out, fmt: (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) };
+  }
+  const months = monthTicks(start, end);
+  const every = days > 600 ? 3 : days > 300 ? 2 : 1;
+  return { ticks: months.filter((_, i) => i % every === 0), fmt: (t) => {
+    const d = new Date(t);
+    return d.getMonth() === 0 || t === months[0] ? d.toLocaleDateString(undefined, { month: "short", year: "numeric" }) : monthFmt(t);
+  } };
+}
+
+/** Round axis bounds and evenly spaced ticks (0.1 / 0.2 / 0.25 / 0.5 … steps). */
+function niceTicks(lo: number, hi: number, count = 5): number[] {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const raw = (hi - lo) / Math.max(1, count - 1);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((x) => x >= raw) ?? 10 * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step;
+  const out: number[] = [];
+  for (let v = a; v <= b + step / 2; v += step) out.push(Number(v.toFixed(6)));
+  return out;
+}
+
+type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
+
+function IndexTip({ active, payload, label, ix }: { active?: boolean; payload?: { payload?: IxRow }[]; label?: unknown; ix: FieldIndex }) {
+  const r = payload?.[0]?.payload;
+  if (!active || !r || r.mean == null) return null;
+  return (
+    <div className="viz-tip">
+      <div className="viz-tip-title">{date(iso(new Date(Number(label ?? r.t))))}</div>
+      <div className="viz-tip-row"><i style={{ background: indexColor(ix, r.mean) }} /><span className="viz-tip-name">{INDEX_INFO[ix].label} (field mean)</span><b className="num">{num(r.mean)}</b></div>
+      <div className="viz-tip-row"><i style={{ background: "var(--text-3)", opacity: 0.3 }} /><span className="viz-tip-name">Most of the field (10–90 %)</span><b className="num">{num(r.band[0])}–{num(r.band[1])}</b></div>
+      <div className="viz-tip-row"><i style={{ background: "transparent" }} /><span className="viz-tip-name">Clear of clouds</span><b className="num">{Math.round(r.o.valid_fraction * 100)}%</b></div>
+      <div className="viz-tip-hint">Click to show this date on the map</div>
+    </div>
+  );
+}
 
 function usePath(path: string | null) {
   const [src, setSrc] = useState<string | null>(null);
@@ -168,17 +218,45 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   }, [obs.all.data, ix, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const t0 = Date.parse(`${period.start}T00:00:00`), t1 = Date.parse(`${period.end}T00:00:00`);
-  const ticks = useMemo(() => monthTicks(period.start, period.end), [period]);
-  const rows = useMemo(() => inPeriod.map((o) => ({
-    t: Date.parse(`${o.date}T00:00:00`), date: o.date, mean: o.mean, band: [o.p10 ?? o.min ?? o.mean, o.p90 ?? o.max ?? o.mean] as [number, number], o,
-  })), [inPeriod]);
+  const { ticks, fmt: tickFmt } = useMemo(() => timeTicks(period.start, period.end), [period]);
+  // one point per day (two tiles / satellites on one date would draw a vertical jump): the clearer one
+  const rows = useMemo<IxRow[]>(() => {
+    const byDay = new Map<string, Observation>();
+    for (const o of inPeriod) { const c = byDay.get(o.date); if (!c || o.valid_fraction > c.valid_fraction) byDay.set(o.date, o); }
+    return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).map((o) => ({
+      t: Date.parse(`${o.date}T00:00:00`), date: o.date, mean: o.mean,
+      band: [o.p10 ?? o.min ?? o.mean ?? 0, o.p90 ?? o.max ?? o.mean ?? 0] as [number, number], o,
+    }));
+  }, [inPeriod]);
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
-  const yDomain: [number, number] = [Math.min(lo, ...rows.map((r) => r.band[0] ?? lo)), Math.max(hi, ...rows.map((r) => r.band[1] ?? hi))];
+  // the axis follows the data (with a margin), so changes are visible instead of squeezed into the full index range
+  const yTicks = useMemo(() => {
+    const v = rows.flatMap((r) => [r.band[0], r.band[1], r.mean]).filter((x): x is number => x != null && Number.isFinite(x));
+    if (!v.length) return niceTicks(lo, hi);
+    const a = Math.min(...v), b = Math.max(...v), pad = Math.max((b - a) * 0.08, 0.02);
+    return niceTicks(Math.max(lo - 1, a - pad), b + pad, 5);
+  }, [rows, lo, hi]);
+  const yDomain: [number, number] = [yTicks[0], yTicks[yTicks.length - 1]];
+  const yDigits = yTicks.length > 1 && Math.abs(yTicks[1] - yTicks[0]) < 0.1 ? 2 : 1;
   const gradId = `ix-grad-${ix}`;
+  const curRow = cur ? rows.find((r) => r.o.scene_id === cur.scene_id || r.date === cur.date) ?? null : null;
+  const prevRow = curRow ? [...rows].reverse().find((r) => r.t < curRow.t && r.mean != null) ?? null : null;
+  const change = curRow?.mean != null && prevRow?.mean != null ? curRow.mean - prevRow.mean : null;
 
-  const wxRows = useMemo(() => (season.data?.days ?? []).map((d) => ({ t: Date.parse(`${d.date}T00:00:00`), rain: d.rain_cum, gdd: d.gdd_cum })), [season.data]);
+  const fin = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? v : null);
+  const wxRows = useMemo(() => (season.data?.days ?? []).map((d) => ({ t: Date.parse(`${d.date}T00:00:00`), date: d.date, rain: fin(d.rain_cum), daily: fin(d.precipitation), gdd: fin(d.gdd_cum) })), [season.data]);
+  const hasRain = wxRows.filter((r) => r.rain != null).length > 1;
+  const hasGdd = wxRows.filter((r) => r.gdd != null).length > 1;
+  const maxOf = (k: "rain" | "gdd") => Math.max(0, ...wxRows.map((r) => r[k] ?? 0));
   const days = season.data?.days.length ?? 0;
-  const mildDays = season.data?.days.filter((d) => { const m = (d.tmax + d.tmin) / 2; return m >= 10 && m <= 30; }).length ?? 0;
+  const lastRain = useMemo(() => [...(season.data?.days ?? [])].reverse().find((d) => (d.precipitation ?? 0) >= 0.5) ?? null, [season.data]);
+  const rainTicks = useMemo(() => niceTicks(0, Math.max(10, maxOf("rain")), 5), [wxRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gddTicks = useMemo(() => niceTicks(0, Math.max(50, maxOf("gdd")), 5), [wxRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gddLast = [...wxRows].reverse().find((r) => r.gdd != null) ?? null;
+  const gddWeekAgo = gddLast ? [...wxRows].reverse().find((r) => r.gdd != null && r.t <= gddLast.t - 7 * DAY) ?? null : null;
+  const gddWeek = gddLast?.gdd != null && gddWeekAgo?.gdd != null ? gddLast.gdd - gddWeekAgo.gdd : null;
+  const plotMargin = { left: 0, right: 12, top: 10, bottom: 0 };
+  const yW = 46;
 
   const exportCsv = () => {
     const csv = ["date,scene_id,index,mean,p10,p90,min,max,clear_fraction", ...inPeriod.map((o) => [o.date, o.scene_id, ix, o.mean, o.p10, o.p90, o.min, o.max, o.valid_fraction].join(","))].join("\n");
@@ -236,36 +314,51 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
 
       <section className="fp-chart">
-        <div className="fp-chart-plot">
-          {rows.length >= 2 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={rows} margin={{ left: -6, right: 8, top: 8, bottom: 0 }}
-                onClick={(e) => { const r = (e?.activePayload?.[0]?.payload as { o?: Observation } | undefined)?.o; if (r) { setActiveObservation(r); setIndexLayerVisible(true); } }}>
-                <defs>
-                  <linearGradient id={gradId} x1="0" y1="1" x2="0" y2="0">
-                    {info.colors.map((col, i) => {
-                      const v = lo + ((hi - lo) * i) / (info.colors.length - 1);
-                      return <stop key={i} offset={`${Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) * 100}%`} stopColor={col} />;
-                    })}
-                  </linearGradient>
-                </defs>
-                <CartesianGrid {...grid} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} {...axis} />
-                <YAxis domain={yDomain} {...axis} width={40} tickFormatter={(v: number) => v.toFixed(2)} />
-                <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => num(v)} />} />
-                <Area dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.1} isAnimationActive={false} name="P10–P90" />
-                {cur && <ReferenceLine x={Date.parse(`${cur.date}T00:00:00`)} stroke="var(--text-3)" strokeDasharray="3 3" />}
-                <Line dataKey="mean" name={info.label} stroke={`url(#${gradId})`} {...line} connectNulls />
-              </ComposedChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="fp-chart-empty subtle">{jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}</div>
+        <div className="fp-chart-main">
+          <div className="fp-chart-plot">
+            {rows.length >= 2 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={rows} margin={plotMargin} style={{ cursor: "pointer" }}
+                  onClick={(e) => { const r = (e?.activePayload?.[0]?.payload as { o?: Observation } | undefined)?.o; if (r) { setActiveObservation(r); setIndexLayerVisible(true); } }}>
+                  <defs>
+                    <linearGradient id={gradId} x1="0" y1="1" x2="0" y2="0">
+                      {info.colors.map((col, k) => {
+                        const v = lo + ((hi - lo) * k) / (info.colors.length - 1);
+                        return <stop key={k} offset={`${Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) * 100}%`} stopColor={col} />;
+                      })}
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...grid} strokeDasharray="3 4" />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={tickFmt} {...axis} tickMargin={8} minTickGap={18} />
+                  <YAxis domain={yDomain} ticks={yTicks} {...axis} width={yW} tickFormatter={(v: number) => v.toFixed(yDigits)} />
+                  <Tooltip cursor={cursorLine} content={<IndexTip ix={ix} />} />
+                  <Area type="monotone" dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.12} isAnimationActive={false} name="10–90 %" activeDot={false} />
+                  {curRow && <ReferenceLine x={curRow.t} stroke="var(--text-2)" strokeDasharray="3 3" strokeOpacity={0.6} />}
+                  <Line type="monotone" dataKey="mean" name={info.label} stroke={`url(#${gradId})`} strokeWidth={2.5} connectNulls isAnimationActive={false}
+                    dot={(d: { cx?: number; cy?: number; payload?: IxRow; index?: number }) => d.cx == null || d.cy == null || d.payload?.mean == null ? <g key={d.index} />
+                      : <circle key={d.index} cx={d.cx} cy={d.cy} r={rows.length > 60 ? 1.8 : 2.6} fill={indexColor(ix, d.payload.mean)} stroke="var(--surface)" strokeWidth={1} />}
+                    activeDot={{ r: 5.5, stroke: "var(--surface)", strokeWidth: 2 }} />
+                  {curRow?.mean != null && <ReferenceDot x={curRow.t} y={curRow.mean} r={6} fill={indexColor(ix, curRow.mean)} stroke="var(--text)" strokeWidth={2} />}
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="fp-chart-empty subtle">{jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}</div>
+            )}
+          </div>
+          {rows.length >= 2 && (
+            <ChartLegend items={[
+              { label: `${info.label}, field mean`, color: indexColor(ix, (lo + hi) / 2) },
+              { label: "Most of the field (10–90 %)", color: "color-mix(in srgb, var(--text-3) 30%, transparent)" },
+              { label: "Selected date", color: "var(--text-2)", dashed: true },
+            ]} />
           )}
         </div>
         <aside className="fp-chart-side">
           <b>{info.label}</b>
-          <span className="fp-chart-big num">{cur?.mean != null ? num(cur.mean) : "—"}</span>
-          <small className="subtle">{inPeriod.length} clear dates</small>
+          <span className="fp-chart-big num">{cur?.mean != null ? num(cur.mean) : "—"}
+            {change != null && <span className={`fp-chart-delta ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "+" : "−"}{num(Math.abs(change))}</span>}</span>
+          <small className="subtle">{cur ? date(cur.date) : ""}{prevRow && change != null ? ` · vs ${date(prevRow.date)}` : ""}</small>
+          <small className="subtle">{rows.length} clear {rows.length === 1 ? "date" : "dates"} in this period</small>
           <span className="fp-chart-actions">
             {can("analysis:run") && (
               <button type="button" className="wx-icon-btn" title="Update history from Sentinel-2" aria-label="Update history" onClick={() => void startHistory(false)} disabled={!!jobId}>
@@ -278,45 +371,53 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </section>
 
       <section className="fp-chart">
-        <div className="fp-chart-plot fp-chart-plot--sm">
-          {wxRows.length > 1 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={wxRows} margin={{ left: -6, right: 8, top: 8, bottom: 0 }}>
-                                <CartesianGrid {...grid} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} {...axis} />
-                <YAxis {...axis} width={40} unit=" mm" />
-                <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => `${num(v, 1)} mm`} />} />
-                <Area type="stepAfter" dataKey="rain" name="Accumulated rain" stroke="var(--viz-2)" strokeWidth={2} fill="var(--viz-2)" fillOpacity={0.1} isAnimationActive={false} activeDot={line.activeDot} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          ) : <div className="fp-chart-empty subtle">{season.loading ? <Spinner /> : season.error ? `Weather history unavailable · ${season.error.message}` : "No weather history"}</div>}
+        <div className="fp-chart-main">
+          <div className="fp-chart-plot fp-chart-plot--sm">
+            {hasRain ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={wxRows} margin={plotMargin}>
+                  <CartesianGrid {...grid} strokeDasharray="3 4" />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={tickFmt} {...axis} tickMargin={8} minTickGap={18} />
+                  <YAxis {...axis} width={yW} domain={[0, rainTicks[rainTicks.length - 1]]} ticks={rainTicks} tickFormatter={(v: number) => `${v}`} />
+                  <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => `${num(v, 1)} mm`} />} />
+                  <Bar dataKey="daily" name="Rain that day" fill="var(--viz-2)" fillOpacity={0.55} maxBarSize={5} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                  <Area type="stepAfter" dataKey="rain" name="Total since start" stroke="var(--viz-2)" strokeWidth={2} fill="var(--viz-2)" fillOpacity={0.08} isAnimationActive={false} activeDot={line.activeDot} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : <div className="fp-chart-empty subtle">{season.loading ? <Spinner /> : season.error ? `Weather history unavailable · ${season.error.message}` : "No rainfall history for this field yet"}</div>}
+          </div>
+          {hasRain && <ChartLegend items={[{ label: "Total since start, mm", color: "var(--viz-2)" }, { label: "Rain per day, mm", color: "color-mix(in srgb, var(--viz-2) 55%, transparent)" }]} />}
         </div>
         <aside className="fp-chart-side">
-          <b>Accumulated precipitation</b>
-          <span className="fp-chart-big num"><CloudRain size={22} className="fp-rain-ico" /> {season.data ? num(season.data.precipitation_mm, 0) : "—"} mm</span>
-          <small className="subtle">{days} day period</small>
+          <b>Precipitation</b>
+          <span className="fp-chart-big num"><CloudRain size={22} className="fp-rain-ico" /> {season.data && hasRain ? num(season.data.precipitation_mm, 0) : "—"} mm</span>
+          <small className="subtle">{days && hasRain ? `Total over ${days} days` : ""}</small>
+          {lastRain && <small className="subtle">{`Last rain ${date(lastRain.date)} · ${num(lastRain.precipitation ?? 0, 1)} mm`}</small>}
         </aside>
       </section>
 
       <section className="fp-chart">
-        <div className="fp-chart-plot fp-chart-plot--sm">
-          {wxRows.length > 1 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={wxRows} margin={{ left: -6, right: 8, top: 8, bottom: 0 }}>
-                <defs><linearGradient id="fp-gdd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F79009" stopOpacity={0.5} /><stop offset="100%" stopColor="#F79009" stopOpacity={0.04} /></linearGradient></defs>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={monthFmt} tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" />
-                <YAxis tick={{ fontSize: 11, fill: "var(--text-3)" }} stroke="var(--border)" width={40} />
-                <Tooltip labelFormatter={(t) => date(iso(new Date(Number(t))))} formatter={(v: number) => [`${num(v, 0)}°`, "Degree-days"]} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Area dataKey="gdd" stroke="#F79009" strokeWidth={2} fill="url(#fp-gdd)" isAnimationActive={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          ) : <div className="fp-chart-empty subtle">{season.loading ? <Spinner /> : "No temperature history"}</div>}
+        <div className="fp-chart-main">
+          <div className="fp-chart-plot fp-chart-plot--sm">
+            {hasGdd ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={wxRows} margin={plotMargin}>
+                  <defs><linearGradient id="fp-gdd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F79009" stopOpacity={0.35} /><stop offset="100%" stopColor="#F79009" stopOpacity={0.03} /></linearGradient></defs>
+                  <CartesianGrid {...grid} strokeDasharray="3 4" />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={tickFmt} {...axis} tickMargin={8} minTickGap={18} />
+                  <YAxis {...axis} width={yW} domain={[0, gddTicks[gddTicks.length - 1]]} ticks={gddTicks} tickFormatter={(v: number) => num(v, 0)} />
+                  <Tooltip cursor={cursorLine} content={<ChartTip labelFmt={(t) => date(iso(new Date(Number(t))))} fmt={(v) => `${num(v, 0)}°`} />} />
+                  <Area type="monotone" dataKey="gdd" name="Degree-days since start" stroke="#F79009" strokeWidth={2} fill="url(#fp-gdd)" isAnimationActive={false} activeDot={line.activeDot} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : <div className="fp-chart-empty subtle">{season.loading ? <Spinner /> : "No temperature history"}</div>}
+          </div>
         </div>
         <aside className="fp-chart-side">
           <b>Growing degree-days</b>
-          <span className="fp-chart-big num"><Sun size={22} className="fp-gdd-ico" /> {season.data ? `+${num(season.data.gdd, 0)}°` : "—"}</span>
-          <small className="subtle">{season.data ? `In ${mildDays} of ${days} days the temperature was between +10° and +30° (base ${season.data.base_temp}°)` : ""}</small>
+          <span className="fp-chart-big num"><Sun size={22} className="fp-gdd-ico" /> {season.data && hasGdd ? `+${num(season.data.gdd, 0)}°` : "—"}</span>
+          <small className="subtle">{season.data && hasGdd ? `Heat accumulated above ${season.data.base_temp} °C over ${days} days` : ""}</small>
+          {gddWeek != null && <small className="subtle">{`+${num(gddWeek, 0)}° in the last 7 days · ≈ ${num(gddWeek / 7, 0)}° a day`}</small>}
         </aside>
       </section>
 
