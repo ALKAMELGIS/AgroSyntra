@@ -186,7 +186,8 @@
 .fd-weather-overlay {
   position: fixed; inset: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center;
-  padding: 16px;
+  /* the app's top bar stays above this layer: keep windows below it so their heading is never hidden */
+  padding: 68px 16px 16px;
   background: rgba(14, 18, 16, .42);
   backdrop-filter: blur(3px);
   pointer-events: auto;
@@ -341,3 +342,6 @@
 
 }
 .gis-legend-sub { display: block; font-size: 10.5px; color: #a9b8d0; margin-bottom: 4px; }
+@media (max-width: 720px) {
+  .fd-weather-overlay { padding: 60px 8px calc(62px + env(safe-area-inset-bottom) + 8px); }
+}
