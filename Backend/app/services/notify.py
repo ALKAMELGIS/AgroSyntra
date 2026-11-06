@@ -256,7 +256,7 @@ def send_briefs(db: Session, now: datetime | None = None, *, only_user: uuid.UUI
         return {"skipped": "locked"}
     sent = failed = 0
     try:
-        q = select(AlertPreference).where(AlertPreference.prefs["weather_brief"].astext == "true")
+        q = select(AlertPreference).where(AlertPreference.prefs["weather_brief"].as_boolean().is_(True))
         if only_user:
             q = select(AlertPreference).where(AlertPreference.user_id == only_user)
         cache: dict = {}

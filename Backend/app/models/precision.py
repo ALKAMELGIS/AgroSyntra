@@ -1,11 +1,10 @@
 import uuid
 from datetime import date, datetime
 
-from geoalchemy2 import Geometry
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import Date, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.db.types import DateTime, Geometry, JSONB, UUID
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 
 

@@ -16,6 +16,7 @@ from shapely.geometry import mapping
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.db.compat import positions_sql
 from app.models import FleetAsset, FleetWorkSession
 from app.services import geo, locks
 from app.services.fleet.service import MOVING_KMH, _swath, field_index, segments
@@ -50,7 +51,7 @@ def _runs(pts: list[dict]) -> list[dict]:
 def detect_asset(db: Session, a: FleetAsset, now: datetime | None = None) -> list[FleetWorkSession]:
     """Update this machine's sessions from its recent track. Returns sessions that just ended (became suggestions)."""
     now = now or datetime.now(UTC)
-    rows = db.execute(text("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
+    rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
                            "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"), {"a": a.id, "s": now - LOOKBACK, "e": now}).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "working": r[4], "field_id": r[5]} for r in rows]
     geoms = {fid: g for fid, _, g in field_index(db, a.org_id)}

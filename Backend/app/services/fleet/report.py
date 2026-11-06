@@ -15,6 +15,7 @@ from shapely.ops import unary_union
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.db.compat import positions_sql
 from app.models import FleetAsset
 from app.services import geo
 from app.services.fleet.service import MOVING_KMH, field_index, segments, track
@@ -36,7 +37,7 @@ def build(db: Session, org_id, start_day: date, end_day: date, tz: ZoneInfo) -> 
     field_tot: dict = {}
     assets_out = []
     for a in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org_id).order_by(FleetAsset.name)):
-        rows = db.execute(text("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, field_id, fuel_pct FROM fleet_positions "
+        rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, field_id, fuel_pct FROM fleet_positions "
                                "WHERE asset_id = :a AND ts >= :s AND ts < :e ORDER BY ts"), {"a": a.id, "s": start, "e": end}).all()
         if not rows:
             continue

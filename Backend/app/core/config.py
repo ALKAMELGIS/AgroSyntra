@@ -1,7 +1,7 @@
 import re
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     app_name: str = "AgroSyntra API"
     api_prefix: str = "/api/v1"
 
-    database_url: str = "postgresql+psycopg://agrosyntra:agrosyntra@localhost:5432/agrosyntra"
+    # empty → SQLite file in the storage folder (nothing to install). Servers: postgresql+psycopg://user:pass@host:5432/agrosyntra
+    database_url: str = ""
 
     jwt_secret: str = Field(default="change-me-in-production-please-32+chars")
     jwt_algorithm: str = "HS256"
@@ -59,6 +60,15 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str = "AgroSyntra <alerts@agrosyntra.app>"
     smtp_tls: bool = True
+
+    @model_validator(mode="after")
+    def _default_database(self):
+        if not (self.database_url or "").strip():
+            import os
+
+            path = os.path.abspath(os.path.join(self.storage_dir, "agrosyntra.db")).replace("\\", "/")
+            self.database_url = f"sqlite:///{path}"
+        return self
 
     @field_validator("sentinel_hub_client_secret", mode="before")
     @classmethod

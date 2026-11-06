@@ -24,6 +24,7 @@ from shapely.ops import transform, unary_union
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.db.compat import positions_sql
 from app.models import FleetAsset, Organization
 from app.services import geo, locks
 from app.services.fleet.service import MOVING_KMH, field_index, geofence_on, status
@@ -86,10 +87,10 @@ def outside_hours(local: datetime, start_h: float, end_h: float) -> bool:
 
 def _idle_since(db: Session, a: FleetAsset) -> datetime | None:
     """Start of the current stop with the engine running: just after the last moving / engine-off position."""
-    last_active = db.execute(text("SELECT max(ts) FROM fleet_positions WHERE asset_id = :a AND (speed_kmh >= :v OR engine_on IS FALSE)"),
+    last_active = db.execute(positions_sql("SELECT max(ts) AS t FROM fleet_positions WHERE asset_id = :a AND (speed_kmh >= :v OR engine_on IS FALSE)"),
                              {"a": a.id, "v": MOVING_KMH}).scalar()
-    q = "SELECT min(ts) FROM fleet_positions WHERE asset_id = :a" + (" AND ts > :t" if last_active else "")
-    return db.execute(text(q), {"a": a.id, "t": last_active}).scalar()
+    q = "SELECT min(ts) AS t FROM fleet_positions WHERE asset_id = :a" + (" AND ts > :ts" if last_active else "")
+    return db.execute(positions_sql(q), {"a": a.id, "ts": last_active}).scalar()
 
 
 def _hhmm(h: float) -> str:

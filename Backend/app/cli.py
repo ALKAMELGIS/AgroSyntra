@@ -5,6 +5,7 @@
     python -m app.cli renew                     # subscription renewals (run hourly from cron)
     python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
     python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
+    python -m app.cli copy-from-postgres URL    # move an existing PostgreSQL database into the SQLite file (once)
 """
 import getpass
 import os
@@ -28,6 +29,16 @@ def main(argv: list[str]) -> int:
     cmd = argv[0]
     if cmd == "wait-db":
         return wait_db(float(argv[1]) if len(argv) > 1 else 90)
+    if cmd == "copy-from-postgres":  # one-time move of an existing PostgreSQL database into the SQLite file
+        from app.db.session import engine
+        from app.db.sqlite_support import copy_from_postgres
+
+        if engine.dialect.name != "sqlite" or len(argv) < 2:
+            print("usage (with DATABASE_URL unset or sqlite): python -m app.cli copy-from-postgres postgresql+psycopg://user:pass@host:5432/db")
+            return 2
+        counts = copy_from_postgres(argv[1], engine)
+        print(f"copied {sum(counts.values())} rows from {sum(1 for v in counts.values() if v)} tables")
+        return 0
     db = SessionLocal()
     try:
         if cmd == "seed":
@@ -70,6 +81,10 @@ def main(argv: list[str]) -> int:
 
 
 def wait_db(timeout_s: float) -> int:
+    from app.core.config import get_settings
+
+    if get_settings().database_url.startswith("sqlite"):
+        return 0  # a local file: nothing to wait for
     from app.db.session import engine
 
     deadline = time.monotonic() + timeout_s

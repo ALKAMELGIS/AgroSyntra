@@ -18,6 +18,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.database_url.startswith("sqlite"):  # one file, created / brought up to date on start
+        from app.db.session import engine as _eng
+        from app.db.sqlite_support import ensure_schema
+
+        ensure_schema(_eng)
     try:
         from app.services.jobs import recover_interrupted
 

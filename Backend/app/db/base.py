@@ -1,9 +1,10 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, MetaData
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import ForeignKey, MetaData
 from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
+
+from app.db.types import DateTime, UUID
 
 NAMING = {
     "ix": "ix_%(column_0_label)s",

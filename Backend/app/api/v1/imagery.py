@@ -237,14 +237,25 @@ def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(requ
     empty = Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
     if z < 11:
         return empty
-    from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope, ST_Transform
-
     x0, y0, x1, y1 = live_tiles.tile_bounds(z, x, y)
-    env = ST_Transform(ST_MakeEnvelope(x0, y0, x1, y1, 3857), 4326)
-    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived", ST_Intersects(Field.geom, env))
+    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
     if farm_id:
         q = q.where(Field.farm_id == farm_id)
-    fields = list(ctx.db.scalars(q))
+    if ctx.db.get_bind().dialect.name == "sqlite":  # no spatial index: test the tile against each field's shape
+        import math
+
+        from shapely.geometry import box
+
+        R = 6378137.0
+        lon = lambda m: math.degrees(m / R)  # noqa: E731
+        lat = lambda m: math.degrees(2 * math.atan(math.exp(m / R)) - math.pi / 2)  # noqa: E731
+        tile = box(lon(x0), lat(y0), lon(x1), lat(y1))
+        fields = [f for f in ctx.db.scalars(q) if geo.from_db(f.geom).intersects(tile)]
+    else:
+        from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope, ST_Transform
+
+        env = ST_Transform(ST_MakeEnvelope(x0, y0, x1, y1, 3857), 4326)
+        fields = list(ctx.db.scalars(q.where(ST_Intersects(Field.geom, env))))
     latest = _latest_clear(ctx, [f.id for f in fields], layer if layer in indices.INDEX_DEFS else "ndvi")
     parts, key = [], []
     for f in fields:

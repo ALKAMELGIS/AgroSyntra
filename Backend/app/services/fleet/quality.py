@@ -16,6 +16,7 @@ from shapely.ops import unary_union
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.db.compat import positions_sql
 from app.models import Field, FleetAsset, FleetWorkSession, Prescription, Zone
 from app.services import geo
 from app.services.fleet.service import MOVING_KMH, segments
@@ -54,7 +55,7 @@ def quality(db: Session, s: FleetWorkSession, prescription: Prescription | None 
     if a is None or f is None:
         raise ValueError("Machine or field no longer exists")
     width = a.implement_width_m
-    rows = db.execute(text("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
+    rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
                            "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"),
                       {"a": a.id, "s": s.started_at - timedelta(seconds=5), "e": s.ended_at + timedelta(seconds=5)}).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "working": r[4], "field_id": r[5]} for r in rows]

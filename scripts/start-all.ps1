@@ -52,8 +52,17 @@ $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
 
 if ($Quiet -and -not $installs -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
-# 1) database on :5432 - portable PostgreSQL in .local, a Windows service, or Docker
-if (-not (Test-Port 5432)) {
+# 1) database: SQLite by default (one file, Backend\storage\agrosyntra.db - nothing to start).
+#    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local, a Windows service, or Docker
+$dbUrl = ''
+foreach ($envFile in @("$root\Backend\.env", "$root\.env")) {
+  if (Test-Path $envFile) {
+    $line = Get-Content $envFile | Where-Object { $_ -match '^\s*DATABASE_URL\s*=\s*\S' } | Select-Object -First 1
+    if ($line) { $dbUrl = ($line -split '=', 2)[1].Trim().Trim('"'); break }
+  }
+}
+$usePg = $dbUrl -like 'postgres*'
+if ($usePg -and -not (Test-Port 5432)) {
   $svc = Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'postgresql*' } | Select-Object -First 1
   $pgctl = Join-Path $root '.local\pgsql\pgsql\bin\pg_ctl.exe'
   $data = @("$root\.local\pgdata", "$env:LOCALAPPDATA\AgroSyntra\pgdata", "$env:USERPROFILE\pgdata") | Where-Object { Test-Path (Join-Path $_ 'PG_VERSION') } | Select-Object -First 1
@@ -66,7 +75,7 @@ if (-not (Test-Port 5432)) {
   elseif (Get-Command docker -ErrorAction SilentlyContinue) { Write-Host 'Starting the database container...'; docker compose up -d db | Out-Null }
   if (-not (Wait-Port 5432 40)) { Fail 'The database is not running on port 5432. Start PostgreSQL, then open AgroSyntra again.' }
 }
-Write-Host 'Database: OK' -ForegroundColor Green
+if ($usePg) { Write-Host 'Database: PostgreSQL OK' -ForegroundColor Green } else { Write-Host 'Database: SQLite (Backend\storage\agrosyntra.db)' -ForegroundColor Green }
 
 # 1b) service keys typed into .env.example (a template no program reads, and one that is pushed to GitHub):
 #     move them into the real settings files (.env for the web app, Backend\.env for the API) and blank them in the template.

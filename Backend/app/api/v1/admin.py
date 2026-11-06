@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, Depends, Query, Request
 from sqlalchemy import Date, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.db.compat import day_of
 from app.api.deps import client_ip, require_superadmin
 from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.permissions import ROLE_PERMISSIONS, Role
@@ -85,7 +86,7 @@ def overview(admin: User = Depends(require_superadmin), db: Session = Depends(ge
 @router.get("/analytics/usage")
 def usage(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), days: int = Query(default=30, ge=1, le=365)):
     since = datetime.now(UTC) - timedelta(days=days)
-    day = cast(UsageEvent.created_at, Date)
+    day = day_of(UsageEvent.created_at)
     by_day = [{"date": d.isoformat(), "events": n, "credits": int(c or 0)} for d, n, c in db.execute(
         select(day, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.created_at >= since).group_by(day).order_by(day))]
     by_action = [{"action": a, "events": n, "credits": int(c or 0)} for a, n, c in db.execute(

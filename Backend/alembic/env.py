@@ -32,7 +32,17 @@ def run_online() -> None:
             context.run_migrations()
 
 
-if context.is_offline_mode():
+def run_sqlite() -> None:
+    """The migrations are PostgreSQL DDL; a SQLite database gets its schema from the models instead."""
+    from app.db.session import engine
+    from app.db.sqlite_support import ensure_schema
+
+    ensure_schema(engine)
+
+
+if get_settings().database_url.startswith("sqlite"):
+    run_sqlite()
+elif context.is_offline_mode():
     run_offline()
 else:
     run_online()

@@ -19,7 +19,7 @@ cp .env.example .env
 |---|---|---|
 | `ENV` | ✔ | `production` enables HSTS and refuses the default JWT secret |
 | `JWT_SECRET` | ✔ | ≥ 32 random chars (`python -c "import secrets;print(secrets.token_urlsafe(48))"`) |
-| `DATABASE_URL` | ✔ | `postgresql+psycopg://user:pass@host:5432/agrosyntra` — PostGIS ≥ 3.3 |
+| `DATABASE_URL` |  | Empty → SQLite file `storage/agrosyntra.db` (single machine, nothing to install; schema created on start). For servers with many users: `postgresql+psycopg://user:pass@host:5432/agrosyntra` — PostGIS ≥ 3.3, schema via `alembic upgrade head` |
 | `CORS_ORIGINS` | ✔ | JSON list of web origins, e.g. `["https://app.example.com","https://www.example.com"]` |
 | `PUBLIC_WEB_URL` | ✔ | Used for Stripe success/cancel redirects |
 | `STORAGE_DIR` |  | Index PNGs, zone rasters, note photos. Mount a persistent volume. |

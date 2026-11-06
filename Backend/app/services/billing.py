@@ -134,7 +134,11 @@ def check_member_limit(db: Session, org_id: uuid.UUID, user: User | None = None)
 # ---------------------------------------------------------------- invoices
 
 def _invoice_number(db: Session) -> str:
-    seq = db.execute(text("SELECT nextval('invoice_number_seq')")).scalar_one()
+    if db.get_bind().dialect.name == "sqlite":  # no sequences: next number after the highest issued (writes are serialised)
+        db.execute(text("CREATE TABLE IF NOT EXISTS invoice_number_seq (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT)"))
+        seq = db.execute(text("INSERT INTO invoice_number_seq (at) VALUES (CURRENT_TIMESTAMP) RETURNING id")).scalar_one()
+    else:
+        seq = db.execute(text("SELECT nextval('invoice_number_seq')")).scalar_one()
     return f"{get_setting(db, 'invoice_prefix')}-{now().year}-{seq:06d}"
 
 
@@ -287,7 +291,7 @@ def run_renewals(db: Session, at: datetime | None = None) -> dict:
             continue
         period_key = sub.current_period_end.isoformat()
         inv = db.scalars(select(Invoice).where(Invoice.org_id == sub.org_id, Invoice.kind == "subscription",
-                                               Invoice.meta["renewal_of"].astext == period_key)).first()
+                                               Invoice.meta["renewal_of"].as_string() == period_key)).first()
         if inv is None:
             inv = create_invoice(db, sub.org_id, "subscription", plan.currency,
                                  [{"description": f"AgroSyntra {plan.name} renewal — 1 {sub.interval}", "quantity": 1, "unit_cents": price, "amount_cents": price}],

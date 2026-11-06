@@ -171,7 +171,7 @@ def oauth_start(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org_manag
 @router.get("/fleet/oauth/callback", include_in_schema=False)
 def oauth_callback(state: str, code: str | None = None, error: str | None = None, db=Depends(get_db)):
     web = get_settings().public_web_url.rstrip("/")
-    c = db.scalar(select(FleetConnection).where(FleetConnection.config["oauth_state"].astext == state))
+    c = db.scalar(select(FleetConnection).where(FleetConnection.config["oauth_state"].as_string() == state))
     if c is None:
         return RedirectResponse(f"{web}/fields?fleet=oauth_invalid")
     cfg = dict(c.config)

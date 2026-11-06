@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from pydantic import Field as PField
 from sqlalchemy import func, select
 
+from app.db.compat import json_list_has
 from app.api.deps import OrgContext, get_org_context, require
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
@@ -59,7 +60,7 @@ def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: 
     fids = {a.field_id for a in rows if a.field_id}
     names = {i: n for i, n in ctx.db.execute(select(Field.id, Field.name).where(Field.id.in_(fids))).all()} if fids else {}
     unread_n = ctx.db.scalar(select(func.count()).select_from(Alert).where(
-        Alert.org_id == ctx.org.id, ~Alert.read_by.contains([uid]), *( [Alert.kind.not_in(muted)] if muted else [] )))
+        Alert.org_id == ctx.org.id, ~json_list_has(Alert.read_by, uid), *( [Alert.kind.not_in(muted)] if muted else [] )))
     st = ctx.db.scalar(select(MonitoringState).where(MonitoringState.org_id == ctx.org.id))
     return {"items": [_out(a, ctx.user.id, names) for a in rows], "unread": unread_n or 0,
             "last_scan": st.last_run_at.isoformat() if st and st.last_run_at else None, "last_result": st.last_result if st else None}
@@ -80,7 +81,7 @@ def mark_read(alert_id: uuid.UUID, ctx: OrgContext = Depends(get_org_context)):
 @router.post("/alerts/read-all")
 def mark_all_read(ctx: OrgContext = Depends(get_org_context)):
     uid = str(ctx.user.id)
-    rows = ctx.db.scalars(select(Alert).where(Alert.org_id == ctx.org.id, ~Alert.read_by.contains([uid])))
+    rows = ctx.db.scalars(select(Alert).where(Alert.org_id == ctx.org.id, ~json_list_has(Alert.read_by, uid)))
     n = 0
     for a in rows:
         a.read_by = [*(a.read_by or []), uid]

@@ -22,7 +22,8 @@ def _db_available() -> bool:
 
 
 DB = _db_available()
-needs_db = pytest.mark.skipif(not DB, reason="PostGIS test database not reachable (set TEST_DATABASE_URL)")
+needs_db = pytest.mark.skipif(not DB, reason="test database not reachable (set TEST_DATABASE_URL)")
+SQLITE = os.environ["DATABASE_URL"].startswith("sqlite")
 
 
 @pytest.fixture(scope="session")
@@ -34,6 +35,18 @@ def migrated():
 
     from alembic import command
 
+    if SQLITE:  # a fresh file, schema from the models
+        from app.db.session import engine
+        from app.db.sqlite_support import ensure_schema
+
+        engine.dispose()
+        path = os.environ["DATABASE_URL"].split("///", 1)[1]
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(path + suffix):
+                os.remove(path + suffix)
+        ensure_schema(engine)
+        yield
+        return
     eng = create_engine(os.environ["DATABASE_URL"])
     with eng.begin() as c:
         c.execute(text("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"))

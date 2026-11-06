@@ -13,7 +13,13 @@ from shapely import contains_xy, prepare
 from shapely.geometry import LineString, mapping
 from shapely.ops import unary_union
 from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert
+from app.db.compat import positions_sql
+from app.db.types import IS_SQLITE
+
+if IS_SQLITE:
+    from sqlalchemy.dialects.sqlite import insert
+else:
+    from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import Field, FleetAsset, FleetConnection, FleetPosition
@@ -92,8 +98,9 @@ def ingest(db: Session, org_id: uuid.UUID, conn: FleetConnection | None, positio
             rows.append({"id": uuid.uuid4(), "org_id": org_id, "asset_id": a.id, "ts": p.ts, "geom": f"SRID=4326;POINT({p.lon} {p.lat})",
                          "speed_kmh": p.speed_kmh, "heading": p.heading, "altitude_m": p.altitude_m, "fuel_pct": p.fuel_pct,
                          "engine_hours": p.engine_hours, "engine_on": p.engine_on, "working": p.working, "field_id": fid, "extra": p.extra or {}})
-        for i in range(0, len(rows), 2000):
-            res = db.execute(insert(FleetPosition).values(rows[i:i + 2000]).on_conflict_do_nothing(index_elements=["asset_id", "ts"])
+        chunk = 1000 if IS_SQLITE else 2000  # SQLite caps the number of bound values per statement
+        for i in range(0, len(rows), chunk):
+            res = db.execute(insert(FleetPosition).values(rows[i:i + chunk]).on_conflict_do_nothing(index_elements=["asset_id", "ts"])
                              .returning(FleetPosition.id))
             stored += len(res.all())
         newest = max(pts, key=lambda x: x.ts)
@@ -177,7 +184,7 @@ def segments(pts: list[dict]):
 
 
 def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points: int = 6000) -> dict:
-    rows = db.execute(text(
+    rows = db.execute(positions_sql(
         "SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, heading, engine_on, working, field_id, fuel_pct FROM fleet_positions "
         "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"), {"a": a.id, "s": start, "e": end}).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "heading": r[4], "engine_on": r[5], "working": r[6], "field_id": r[7], "fuel": r[8]} for r in rows]
