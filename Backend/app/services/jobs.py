@@ -2,7 +2,7 @@
 import logging
 import traceback
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
@@ -110,7 +110,8 @@ def _timeseries(db, job: Job) -> dict:
             continue  # stats only so far: redo it with its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
-    todo = [(sc, ixs) for sc, ixs in work if ixs]
+    # newest first: the dates in view (the strip opens on the latest) fill before the old ones
+    todo = sorted([(sc, ixs) for sc, ixs in work if ixs], key=lambda w: w[0]["date"], reverse=True)
     _progress(db, job)(0.02)
 
     def compute(item):
@@ -136,8 +137,9 @@ def _timeseries(db, job: Job) -> dict:
 
     done, skipped = len(work) - len(todo), 0
     on_progress = _progress(db, job)
-    with ThreadPoolExecutor(max_workers=min(6, max(1, len(todo)))) as pool:
-        for i, (sc, stats) in enumerate(pool.map(compute, todo)):
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(todo)))) as pool:
+        # each date is saved the moment it is ready (not in order), so the app shows it straight away
+        for i, (sc, stats) in enumerate(f.result() for f in as_completed([pool.submit(compute, w) for w in todo])):
             if stats is None:
                 skipped += 1
             else:
