@@ -199,20 +199,24 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
   const { ticks, fmt } = useMemo(() => timeTicks(period.start, period.end), [period]);
   const rows = useMemo(() => days.map((d) => ({ t: Date.parse(`${d.date}T00:00:00`), date: d.date, mm: d.precipitation != null && Number.isFinite(d.precipitation) ? d.precipitation : null })), [days]);
   // long periods: one bar per week (daily bars would be hair-thin), short ones: per day
-  const weekly = rows.length > 70;
+  // bars stay readable on any screen: per day (≤ 70 days), per week (≤ 200), per month beyond
+  const bucket: "day" | "week" | "month" = rows.length > 200 ? "month" : rows.length > 70 ? "week" : "day";
+  const weekly = bucket !== "day";
   const bars = useMemo(() => {
-    if (!weekly) return rows.map((r) => ({ ...r, end: r.date, n: 1 }));
+    if (bucket === "day") return rows.map((r) => ({ ...r, end: r.date, n: 1 }));
     const out: { t: number; date: string; end: string; mm: number | null; n: number }[] = [];
     for (const r of rows) {
-      const d = new Date(r.t); const monday = isoDay(r.t - ((d.getDay() + 6) % 7) * DAY);
+      const d = new Date(r.t);
+      const monday = bucket === "month" ? `${r.date.slice(0, 8)}01` : isoDay(r.t - ((d.getDay() + 6) % 7) * DAY);
       const last = out[out.length - 1];
       if (last && last.date === monday) { last.end = r.date; last.n++; if (r.mm != null) last.mm = (last.mm ?? 0) + r.mm; }
       else out.push({ t: Date.parse(`${monday}T00:00:00`), date: monday, end: r.date, mm: r.mm, n: 1 });
     }
     return out;
-  }, [rows, weekly]);
+  }, [rows, bucket]);
   const dayTicks = useMemo(() => {
     const keys = bars.map((b) => b.date);
+    if (bucket === "month") return keys.length <= 7 ? keys : keys.filter((_, i) => (keys.length - 1 - i) % 2 === 0);
     return ticks.map((t) => keys.reduce((best, k) => (Math.abs(Date.parse(k) - t) < Math.abs(Date.parse(best) - t) ? k : best), keys[0])).filter((k, i, a) => k && a.indexOf(k) === i);
   }, [bars, ticks]);
   const known = rows.filter((r) => r.mm != null);
@@ -230,21 +234,21 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
         { label: "Wettest day", value: wettest?.mm ? num(wettest.mm, 1) : "—", unit: wettest?.mm ? "mm" : undefined, hint: wettest?.mm ? shortDate(wettest.date) : undefined },
         { label: "Last rain", value: last ? shortDate(last.date) : "—", hint: dry != null ? (dry === 0 ? "today" : `${dry} dry ${dry === 1 ? "day" : "days"} since`) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? <Key color="var(--fc-rain)" label={weekly ? "Rain per week, mm" : "Rain per day, mm"} kind="bar" /> : undefined}>
+      legend={known.length > 1 ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} kind="bar" /> : undefined}>
       {known.length > 1 ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={bars} margin={MARGIN} barCategoryGap={weekly ? "28%" : "18%"}>
+            <ComposedChart data={bars} margin={MARGIN} barCategoryGap={bucket === "month" ? "32%" : weekly ? "28%" : "18%"}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="date" type="category" ticks={dayTicks} tickFormatter={(d: string) => fmt(Date.parse(`${d}T00:00:00`))} {...axis} tickMargin={10} interval="preserveStartEnd" />
+              <XAxis dataKey="date" type="category" ticks={dayTicks} tickFormatter={(d: string) => bucket === "month" ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) : fmt(Date.parse(`${d}T00:00:00`))} {...axis} tickMargin={10} interval="preserveStartEnd" />
               <YAxis {...axis} width={Y_W} domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} />
               <Tooltip cursor={cursorBand} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as (typeof bars)[number] | undefined;
                 if (!active || !r) return null;
-                return <Tip title={weekly ? `${shortDate(r.date)} – ${shortDate(r.end)}` : date(r.date)}
-                  rows={[{ color: "var(--fc-rain)", label: weekly ? "Rain that week" : "Rain", value: r.mm == null ? "no data" : `${num(r.mm, 1)} mm` }]} />;
+                return <Tip title={bucket === "month" ? new Date(`${r.date}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : weekly ? `${shortDate(r.date)} – ${shortDate(r.end)}` : date(r.date)}
+                  rows={[{ color: "var(--fc-rain)", label: bucket === "month" ? "Rain that month" : weekly ? "Rain that week" : "Rain", value: r.mm == null ? "no data" : `${num(r.mm, 1)} mm` }]} />;
               }} />
-              <Bar dataKey="mm" fill="var(--fc-rain)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+              <Bar dataKey="mm" fill="var(--fc-rain)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -291,7 +295,12 @@ export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp:
       const c = col.find((x) => x);
       if (!c) return;
       const m = new Date(`${c.date}T00:00:00`).getMonth();
-      if (m !== lastM) { months.push({ col: ci, label: new Date(`${c.date}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) }); lastM = m; }
+      if (m !== lastM) {
+        const prevM = months[months.length - 1];
+        if (prevM && ci - prevM.col < 3) months.pop(); // a month cut to one or two weeks at the start: its label would collide
+        months.push({ col: ci, label: new Date(`${c.date}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) });
+        lastM = m;
+      }
     });
     return { cols, months };
   }, [cells]);
@@ -316,7 +325,7 @@ export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp:
           <div className="fc-cal-scroll" ref={scroller}>
             <div className="fc-cal-grid" style={{ gridTemplateColumns: `auto repeat(${grid.cols.length}, minmax(var(--fc-cell), 1fr))`, maxWidth: `calc(32px + ${grid.cols.length} * 26px)` }} role="grid" aria-label="Daily degree-days">
               {["Mon", "Wed", "Fri"].map((d, k) => <span key={d} className="fc-cal-wd" style={{ gridRow: 2 + 2 * k, gridColumn: 1 }}>{d}</span>)}
-              {grid.months.map((m) => <span key={m.col} className="fc-cal-month" style={{ gridColumn: m.col + 2 }}>{m.label}</span>)}
+              {grid.months.map((m) => <span key={m.col} className="fc-cal-month" style={{ gridColumn: `${m.col + 2} / span ${Math.max(1, Math.min(3, grid.cols.length - m.col))}` }}>{m.label}</span>)}
               {grid.cols.map((col, ci) => col.map((c, ri) => (
                 <span key={`${ci}-${ri}`} role="gridcell" className={`fc-cal-cell ${c ? "" : "is-pad"}`} style={{ gridColumn: ci + 2, gridRow: ri + 2, background: c ? (step(c.gdd) < 0 ? undefined : HEAT[step(c.gdd)]) : "transparent" }}
                   aria-label={c ? `${date(c.date)}: ${c.gdd == null ? "no data" : `+${num(c.gdd, 1)} degree-days`}` : undefined}
