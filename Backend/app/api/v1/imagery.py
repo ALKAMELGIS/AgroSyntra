@@ -214,6 +214,22 @@ async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: i
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
+@router.get("/fields/{field_id}/scene-tiles/{scene_id}/truecolor/{z}/{x}/{y}.png")
+async def scene_truecolor_tile(field_id: uuid.UUID, scene_id: str, z: int, x: int, y: int,
+                               ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Sentinel-2 L2A natural colour (B04 · B03 · B02, 10 m) of one acquisition around a field — not clipped, so the
+    field is seen in its surroundings on that date. Clouds and cloud shadows (SCL) are shown light grey."""
+    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise BadRequest("Invalid tile")
+    get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if z < 10:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    png = await _tile_lane(lambda: live_tiles.render(_scene(scene_id), None, "truecolor", z, x, y))
+    if png is None:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
 # ------------------------------------------------------------------ farm overview (OneSoil "Filling" / "Value")
 def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
     """Per field: the two latest clear observations of `index` (falls back to NDVI scenes for the map)."""

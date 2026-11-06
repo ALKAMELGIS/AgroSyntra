@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Corners, FieldT } from "@/lib/api";
+import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
 
 const FIT = { padding: { top: 52, bottom: 68, left: 58, right: 48 }, maxZoom: 16.5, duration: 0 };
@@ -34,6 +34,8 @@ type Props = {
   neighbours?: GeoJSON.FeatureCollection;
   /** Shown over the field when there is no image to show (instead of an empty dark square). */
   emptyText?: string;
+  /** XYZ raster tiles drawn under the field outline (e.g. Sentinel-2 true colour of one date around the field). */
+  tiles?: string[] | null;
   /** Vector zones drawn over the field: each feature carries its own `color` property. */
   zones?: GeoJSON.FeatureCollection | null;
 };
@@ -61,6 +63,7 @@ export function FieldScenePreview({
   neighbours,
   emptyText,
   zones,
+  tiles,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -81,6 +84,8 @@ export function FieldScenePreview({
       pitchWithRotate: false,
       touchPitch: false,
       scrollZoom: expanded,
+      // our own tile endpoints need the session headers
+      transformRequest: (url) => (url.includes("/api/v1/") ? { url, headers: authHeaders() } : { url }),
     });
     mapRef.current = m;
     const unfollow = followBasemap(m);
@@ -123,6 +128,18 @@ export function FieldScenePreview({
       setReady(false);
     };
   }, [field.id, expanded]);
+
+  const tilesKey = tiles?.join("|") ?? "";
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    if (m.getLayer("scene-tiles")) m.removeLayer("scene-tiles");
+    if (m.getSource("scene-tiles")) m.removeSource("scene-tiles");
+    if (!tiles?.length) return;
+    m.addSource("scene-tiles", { type: "raster", tiles, tileSize: 256, minzoom: 10, maxzoom: 18 });
+    m.addLayer({ id: "scene-tiles", type: "raster", source: "scene-tiles", paint: { "raster-fade-duration": 150 } },
+      m.getLayer("neighbours-line") ? "neighbours-line" : "field-fill");
+  }, [ready, tilesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const m = mapRef.current;
@@ -181,7 +198,7 @@ export function FieldScenePreview({
     <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
       <div ref={el} className="fd-preview-map" aria-hidden />
       {!ready && placeholder && <div className="fd-preview-placeholder fd-preview-placeholder--overlay">{placeholder}</div>}
-      {ready && !overlayUrl && !placeholder && (emptyText || baseOff) && (
+      {ready && !overlayUrl && !tiles?.length && !placeholder && (emptyText || baseOff) && (
         <div className="fd-preview-empty"><ImageOff size={16} aria-hidden /><span>{emptyText ?? "Map imagery is offline"}</span></div>
       )}
       {topLeft ? <div className="fd-preview-tl">{topLeft}</div> : <span className="fd-preview-cap">{label}</span>}

@@ -34,6 +34,10 @@ async def lifespan(_: FastAPI):
                     logging.getLogger("agrosyntra").info("installation owner: %s (admin, top plan)", who)
             except Exception:  # noqa: BLE001 - never block startup
                 logging.getLogger("agrosyntra").exception("owner setup skipped")
+        if settings.env != "test":
+            from app.services import self_restart
+
+            self_restart.watch()  # an update to the code restarts this server by itself
     try:
         from app.services.jobs import recover_interrupted
 

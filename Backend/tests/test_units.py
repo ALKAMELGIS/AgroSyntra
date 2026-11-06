@@ -467,3 +467,8 @@ def test_live_tile_from_real_geotiffs(tmp_path):
     assert live_tiles.render(scene, field, "ndvi", z, x + 50, y) == live_tiles.EMPTY_PNG  # far from the field
     tc = np.asarray(Image.open(_io.BytesIO(live_tiles.render(scene, field, "truecolor", z, x, y))).convert("RGBA"))
     assert (tc[..., 3] == 255).any()
+    # true colour around the field (not clipped): the whole tile is ground, clouds grey
+    full = np.asarray(Image.open(_io.BytesIO(live_tiles.render(scene, None, "truecolor", z, x, y))).convert("RGBA"))
+    covered = full[..., 3] == 255
+    assert covered.mean() > 0.9  # the tile is inside the scene: no transparent field-only cut-out
+    assert ((full[..., 0] == 208) & (full[..., 1] == 213)).any()

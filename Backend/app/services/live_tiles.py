@@ -98,14 +98,16 @@ def _tile_bands(scene: dict, names: list[str], z: int, x: int, y: int) -> dict[s
 
 
 def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> np.ndarray | None:
-    """RGBA array (256×256) of `layer` clipped to `geom4326`, or None when the geometry misses the tile."""
+    """RGBA array (256×256) of `layer` clipped to `geom4326` (None: the whole tile, e.g. true colour around a field),
+    or None when the geometry misses the tile."""
     if layer not in indices.INDEX_DEFS and layer not in indices.COMPOSITES:
         raise BadRequest(f"Unknown layer '{layer}'")
     bounds = tile_bounds(z, x, y)
-    g3857 = project(geom4326, "EPSG:4326", "EPSG:3857")
-    gx0, gy0, gx1, gy1 = g3857.bounds
-    if gx1 < bounds[0] or gx0 > bounds[2] or gy1 < bounds[1] or gy0 > bounds[3]:
-        return None
+    g3857 = project(geom4326, "EPSG:4326", "EPSG:3857") if geom4326 is not None else None
+    if g3857 is not None:
+        gx0, gy0, gx1, gy1 = g3857.bounds
+        if gx1 < bounds[0] or gx0 > bounds[2] or gy1 < bounds[1] or gy0 > bounds[3]:
+            return None
     assets = scene.get("assets") or {}
     bands = list(indices.COMPOSITES[layer]) if layer in indices.COMPOSITES else list(indices.INDEX_BANDS[layer])
     raw = _tile_bands(scene, list(dict.fromkeys([*bands, "scl"])), z, x, y)
@@ -116,7 +118,8 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
         s_, o = indices._scale_offset(assets[n], scene)
         data[n] = raw[n].astype(np.float32) * s_ + o
     transform = transform_from_bounds(*bounds, TILE, TILE)
-    inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False)
+    inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False) if g3857 is not None \
+        else np.ones((TILE, TILE), bool)
     if not inside.any():
         return None
     scl = raw["scl"].astype(np.uint8)
@@ -164,7 +167,7 @@ def _cached(key: tuple, make) -> bytes:
 
 
 def render(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> bytes:
-    key = (scene["id"], layer, z, x, y, vmin, vmax, geom4326.wkb_hex[:64], len(geom4326.wkb))
+    key = (scene["id"], layer, z, x, y, vmin, vmax, geom4326.wkb_hex[:64] if geom4326 is not None else "-", len(geom4326.wkb) if geom4326 is not None else 0)
     return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax)))
 
 

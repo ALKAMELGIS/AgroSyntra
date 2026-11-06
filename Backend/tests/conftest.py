@@ -9,6 +9,7 @@ os.environ.setdefault("STORAGE_DIR", os.path.join(os.path.dirname(__file__), ".s
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret-123")
 os.environ.setdefault("MONITORING_ENABLED", "false")
 os.environ.setdefault("LOCAL_OWNER", "false")
+os.environ.setdefault("AGS_AUTO_RESTART", "0")
 
 
 def _db_available() -> bool:

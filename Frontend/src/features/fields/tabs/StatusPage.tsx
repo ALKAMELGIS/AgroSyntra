@@ -6,7 +6,7 @@ import { Spinner, useToast } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { FieldVerdict } from "../summary/FieldVerdict";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
-import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
+import { API_BASE, api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, iso, num } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
@@ -61,37 +61,18 @@ function usePath(path: string | null) {
   return src;
 }
 
-/** Right preview: true-colour Sentinel-2 of the same date (computed once per scene, then cached server-side). */
+/** Right preview: Sentinel-2 L2A natural colour (B04 · B03 · B02, 10 m) of the same date, live tiles around the field. */
 function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Observation | null; neighbours: GeoJSON.FeatureCollection }) {
-  const { can } = useAuth();
-  const [tc, setTc] = useState<Observation | null>(null);
-  const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const sid = obs?.scene_id;
-  useEffect(() => {
-    setTc(null);
-    if (!sid) return;
-    let live = true;
-    setLoading(true);
-    (async () => {
-      try {
-        const list = await api<Observation[]>(`/fields/${field.id}/observations?index=truecolor`);
-        let o = list.find((x) => x.scene_id === sid) ?? null;
-        if (!o?.image_url && can("analysis:run")) o = await api<Observation>(`/fields/${field.id}/analysis`, { body: { scene_id: sid, index: "truecolor", stretch: "absolute" } });
-        if (live) setTc(o);
-      } catch { /* optional preview */ } finally { if (live) setLoading(false); }
-    })();
-    return () => { live = false; };
-  }, [field.id, sid, can]);
-  const src = usePath(tc?.image_url ?? null);
-  // the acquisition date and cloud cover of the scene actually shown (Sentinel-2 L2A, B04 · B03 · B02 at 10 m)
-  const cc = tc?.cloud_cover ?? obs?.cloud_cover;
+  const sid = obs?.scene_id ?? null;
+  const tiles = useMemo(() => (sid ? [`${API_BASE}/api/v1/fields/${field.id}/scene-tiles/${encodeURIComponent(sid)}/truecolor/{z}/{x}/{y}.png`] : null), [field.id, sid]);
+  // the acquisition date and cloud cover of the scene actually shown
+  const cc = obs?.cloud_cover;
   const label = obs ? `Satellite image, ${date(obs.date)}${cc != null ? ` · clouds ${Math.round(cc)}%` : ""}` : "Satellite image";
   return (
-    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={src} corners={tc?.corners ?? obs?.corners ?? null}
-      overlayOpacity={0.95} expanded={expanded} onExpand={() => setExpanded(true)} onCloseExpand={() => setExpanded(false)}
-      placeholder={loading ? <span className="spinner" /> : undefined}
-      emptyText={!sid ? "No clear image yet" : !loading && !src ? "True-colour image unavailable for this date" : undefined} />
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={null} corners={null} tiles={tiles}
+      expanded={expanded} onExpand={() => setExpanded(true)} onCloseExpand={() => setExpanded(false)}
+      emptyText={!sid ? "No clear image yet" : undefined} />
   );
 }
 

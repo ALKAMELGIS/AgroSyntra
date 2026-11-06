@@ -32,26 +32,28 @@ export function FieldVerdict({ field, ndvi }: { field: FieldT; ndvi: Observation
 
   return (
     <section className={`fv fv--${tone}`} aria-label="Field summary">
-      <span className="fv-ico"><Icon size={18} aria-hidden /></span>
+      <Icon className="fv-ico" size={18} aria-hidden />
       <div className="fv-text">
         <b>{headline}</b>
         <span>{detail}</span>
-        <div className="fv-chips">
-          {last && (
-            <span className="fv-chip"><Leaf size={13} aria-hidden /> NDVI <b className="num">{(last.mean as number).toFixed(2)}</b>
-              {change != null && Math.abs(change) >= 0.01 && <i className={change < 0 ? "dn" : "up"}>{change < 0 ? "▼" : "▲"}{Math.abs(change).toFixed(2)}</i>}
-              <InfoTip label="What is NDVI?">NDVI measures how green and dense the crop is, from the satellite: about 0.2 is bare soil, 0.4 low, 0.6 and above dense healthy growth. A fall of 0.05 or more in two weeks deserves a look.</InfoTip>
-            </span>
-          )}
-          {p?.soil.soil_water_pct != null && (
-            <span className="fv-chip"><Droplets size={13} aria-hidden /> Soil water <b className="num">{p.soil.soil_water_pct}%</b>
-              <InfoTip label="What is soil water?">How full the root zone is, from the FAO-56 water balance: the crop's water use (weather × NDVI) minus rain and the irrigations you log. Below the dashed line on the Irrigation tab the crop starts to stress.</InfoTip>
-            </span>
-          )}
-        </div>
+        {(last || p?.soil.soil_water_pct != null) && (
+          <div className="fv-facts">
+            {last && (
+              <span><Leaf size={13} aria-hidden /> NDVI <b className="num">{(last.mean as number).toFixed(2)}</b>
+                {change != null && Math.abs(change) >= 0.01 && <i className={change < 0 ? "dn" : "up"}>{change < 0 ? "▼" : "▲"}{Math.abs(change).toFixed(2)}</i>}
+                <InfoTip label="What is NDVI?">NDVI measures how green and dense the crop is, from the satellite: about 0.2 is bare soil, 0.4 low, 0.6 and above dense healthy growth. A fall of 0.05 or more in two weeks deserves a look.</InfoTip>
+              </span>
+            )}
+            {p?.soil.soil_water_pct != null && (
+              <span><Droplets size={13} aria-hidden /> Soil water <b className="num">{p.soil.soil_water_pct}%</b>
+                <InfoTip label="What is soil water?">How full the root zone is, from the FAO-56 water balance: the crop's water use (weather × NDVI) minus rain and the irrigations you log. Below the dashed line on the Irrigation tab the crop starts to stress.</InfoTip>
+              </span>
+            )}
+          </div>
+        )}
       </div>
-      <button type="button" className="fv-ask" onClick={() => openAssistant(`How is ${field.name} doing?`)}>
-        <Sparkles size={14} aria-hidden /><span>Ask about this field</span>
+      <button type="button" className="fv-ask" onClick={() => openAssistant(`How is ${field.name} doing?`)} aria-label="Ask about this field" title="Ask about this field">
+        <Sparkles size={16} aria-hidden />
       </button>
     </section>
   );
