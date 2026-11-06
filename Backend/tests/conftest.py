@@ -8,6 +8,7 @@ os.environ.setdefault("DATABASE_URL", os.environ.get("TEST_DATABASE_URL", "postg
 os.environ.setdefault("STORAGE_DIR", os.path.join(os.path.dirname(__file__), ".storage"))
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret-123")
 os.environ.setdefault("MONITORING_ENABLED", "false")
+os.environ.setdefault("LOCAL_OWNER", "false")
 
 
 def _db_available() -> bool:

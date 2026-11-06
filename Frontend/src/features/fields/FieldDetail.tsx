@@ -130,7 +130,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
     setToolMode(null);
     onClose();
     setTool({
-      kind: "edit", label: `Editing ${field.name}`, geometry: field.geometry,
+      kind: "edit", label: `Editing ${field.name}`, geometry: field.geometry, fieldId: field.id,
       onSave: async (g) => {
         try {
           await api(`/fields/${field.id}`, { method: "PATCH", body: { geometry: g } });

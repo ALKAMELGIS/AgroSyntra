@@ -150,3 +150,109 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
   await page.getByRole("button", { name: /Delete Soil EC/ }).first().click();
   await page.getByRole("button", { name: "Delete", exact: true }).last().click();
 });
+
+test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse drawing on desktop");
+  await login(page);
+  await page.goto(`${APP}/fields`);
+  const canvas = page.locator(".gis-canvas canvas").first();
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const box = (await canvas.boundingBox())!;
+  const at = (fx: number, fy: number) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy });
+  const start = async (key: string) => {
+    await page.getByRole("button", { name: "Add fields" }).click();
+    await page.getByRole("menuitem", { name: /Draw a field on the map/ }).click();
+    await expect(page.locator(".gis-drawbar")).toBeVisible();
+    // far out? one click flies in to drawing zoom
+    if (await page.locator(".gis-drawbar").getByText(/Zoom in to your farm/).count()) { const c = at(0.5, 0.5); await page.mouse.click(c.x, c.y); await page.waitForTimeout(1500); }
+    await page.keyboard.press(key);
+  };
+  const created = async () => {
+    await expect(page.getByRole("dialog", { name: "New field" })).toBeVisible({ timeout: 10000 });
+    await page.getByRole("dialog", { name: "New field" }).getByRole("button", { name: "Cancel" }).click();
+  };
+
+  // rectangle: two corners
+  await start("r");
+  await expect(page.getByRole("radio", { name: "Rectangle (R)" })).toHaveAttribute("aria-checked", "true");
+  let a = at(0.62, 0.3), b = at(0.72, 0.42);
+  await page.mouse.click(a.x, a.y);
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await expect(page.locator(".gis-readout")).toContainText("×");
+  await page.mouse.click(b.x, b.y);
+  await created();
+
+  // circle: centre and radius
+  await start("o");
+  a = at(0.66, 0.36); b = at(0.7, 0.36);
+  await page.mouse.click(a.x, a.y);
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await expect(page.locator(".gis-readout")).toContainText("r ");
+  await page.mouse.click(b.x, b.y);
+  await created();
+
+  // polygon: undo / redo a corner, then double-click to finish
+  await start("p");
+  await page.keyboard.press("F9"); // snapping off: exact clicks
+  await expect(page.getByRole("button", { name: "Snapping (F9)" })).toHaveAttribute("aria-pressed", "false");
+  for (const [x, y] of [[0.6, 0.3], [0.7, 0.3]] as const) { const p = at(x, y); await page.mouse.click(p.x, p.y); }
+  await expect(page.locator(".gis-drawbar")).toContainText("2 points");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".gis-drawbar")).toContainText("1 points");
+  await page.keyboard.press("Control+y");
+  await expect(page.locator(".gis-drawbar")).toContainText("2 points");
+  const c = at(0.7, 0.42);
+  await page.mouse.click(c.x, c.y);
+  const e = at(0.6, 0.42);
+  await page.mouse.move(e.x, e.y, { steps: 4 });
+  await expect(page.locator(".gis-readout")).toContainText("ha");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/draw-polygon.png` });
+  const d = at(0.6, 0.42);
+  await page.mouse.dblclick(d.x, d.y);
+  await created();
+
+  // freehand: press, trace, release
+  await start("f");
+  const pts = [[0.6, 0.3], [0.7, 0.3], [0.72, 0.38], [0.66, 0.44], [0.6, 0.4]] as const;
+  let p0 = at(...pts[0]);
+  await page.mouse.move(p0.x, p0.y);
+  await page.mouse.down();
+  for (const [x, y] of pts.slice(1)) { p0 = at(x, y); await page.mouse.move(p0.x, p0.y, { steps: 8 }); }
+  await page.mouse.up();
+  await created();
+  await page.keyboard.press("F9"); // leave snapping as it was
+});
+
+test("editing tools: move, rotate, scale with undo / redo, then cancel", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse editing on desktop");
+  await login(page);
+  await page.getByText("Pivot 1", { exact: true }).first().click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /Edit boundary on map/ }).click();
+  const bar = page.locator(".gis-drawbar");
+  await expect(bar).toContainText("Editing Pivot 1");
+  const area = async () => Number((await bar.innerText()).match(/([\d.]+) ha/)![1]);
+  const a0 = await area();
+  // scale ×2 → area ×4 (one undo step)
+  await page.getByRole("button", { name: "Scale" }).click();
+  await page.getByRole("textbox", { name: "Scale factor" }).fill("2");
+  await page.keyboard.press("Enter");
+  await expect.poll(area).toBeGreaterThan(a0 * 3.9);
+  await page.keyboard.press("Control+z");
+  await expect.poll(area).toBeCloseTo(a0, 1);
+  await page.keyboard.press("Control+y");
+  await expect.poll(area).toBeGreaterThan(a0 * 3.9);
+  await page.keyboard.press("Control+z");
+  // rotate keeps the area
+  await page.getByRole("button", { name: "Rotate" }).click();
+  await page.getByRole("textbox", { name: "Angle in degrees" }).fill("30");
+  await page.keyboard.press("Enter");
+  await expect.poll(area).toBeCloseTo(a0, 0);
+  // move mode
+  await page.keyboard.press("m");
+  await expect(page.getByRole("radio", { name: "Move (M)" })).toHaveAttribute("aria-checked", "true");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/edit-tools.png` });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(bar).toHaveCount(0);
+});

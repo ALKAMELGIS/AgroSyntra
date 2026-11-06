@@ -44,3 +44,21 @@ def test_geometry_uuid_and_time_round_trip(client, make_account, db):
     g = geo.from_db(row.geom)
     assert g.geom_type == "MultiPolygon" and abs(g.area - shape(FIELD).area) < 1e-12
     assert row.created_at.tzinfo is not None and abs((datetime.now(UTC) - row.created_at).total_seconds()) < 120
+
+
+def test_first_account_owns_a_single_machine_install(client, make_account, db):
+    """LOCAL_OWNER: the installation's first account is promoted at start-up: admin, top plan, no limits."""
+    from sqlalchemy import select
+
+    from app.models import Membership, User
+    from app.services import billing
+
+    make_account()
+    first = db.scalar(select(User).order_by(User.created_at))
+    billing.ensure_local_owner(db)
+    db.refresh(first)
+    assert first.is_superadmin
+    org_id = db.scalar(select(Membership.org_id).where(Membership.user_id == first.id))
+    plan = billing.current_plan(db, org_id)
+    assert plan.code == "enterprise" and plan.limits["max_area_ha"] is None
+    assert billing.ensure_local_owner(db) is None  # already the owner: nothing changes

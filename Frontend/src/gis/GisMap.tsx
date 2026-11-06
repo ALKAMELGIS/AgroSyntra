@@ -1,6 +1,6 @@
 import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Minus, Plus, Undo2, X } from "lucide-react";
+import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
@@ -9,12 +9,17 @@ import {
 } from "./basemaps";
 import { applyBasemap, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
+import { currentLang } from "@/lib/i18n";
 import type { FieldWeather } from "@/lib/weather";
 import { formatTemp, formatWindMs, windArrow } from "@/lib/weather";
 import { IndexMapLegend } from "./IndexMapLegend";
 import { WeatherMapPanel } from "./WeatherMapPanel";
 import type { LayerKey, LayerState, MapTool, ZoneLayer } from "@/features/fields/workspace";
 import { defaultLayerState } from "@/features/fields/workspace";
+import {
+  centroidOf, circle, constrain45, dedupe, distanceM, type DrawShape, fmtLen, type LngLat, pathLengthM, type Projector, type Px, rectangle,
+  rotate, scale, simplify, type SnapKind, snapPoint, translate,
+} from "./drawTools";
 import "./gis.css";
 
 /** Raster drawn over the selected field: a pre-rendered image (url + corners) or live XYZ/WMS tiles (Sentinel-2 streamed). */
@@ -260,12 +265,32 @@ export function GisMap(p: Props) {
   const editRef = useRef(edit);
   editRef.current = edit;
 
+  // ---- drawing tools: shape, snapping, live cursor (rubber band, readout, snap marker)
+  const [shape, setShapeState] = useState<DrawShape>(() => { try { return (localStorage.getItem("ags.draw.shape") as DrawShape) || "polygon"; } catch { return "polygon"; } });
+  const setShape = (s: DrawShape) => { setShapeState(s); setDraft([]); try { localStorage.setItem("ags.draw.shape", s); } catch { /* storage blocked */ } };
+  const [snapOn, setSnapState] = useState(() => { try { return localStorage.getItem("ags.draw.snap") !== "0"; } catch { return true; } });
+  const setSnapOn = (v: boolean) => { setSnapState(v); try { localStorage.setItem("ags.draw.snap", v ? "1" : "0"); } catch { /* storage blocked */ } };
+  const [cursor, setCursor] = useState<{ ll: LngLat; px: Px; snap: SnapKind | null; shift: boolean } | null>(null);
+  const [editMode, setEditMode] = useState<"vertices" | "move">("vertices");
+  const [xform, setXform] = useState<null | "rotate" | "scale">(null);
+  const [xval, setXval] = useState("");
+  const [limitHit, setLimitHit] = useState<string | null>(null);
+  const editRedo = useRef<number[][][][][]>([]);
+  const draftRedo = useRef<LngLat[]>([]);
+  const freehand = useRef<LngLat[] | null>(null);
+  const moveFrom = useRef<LngLat | null>(null);
+  const hoverVertex = useRef<{ p: number; r: number; i: number } | null>(null);
+  const finishRef = useRef<(ring?: LngLat[] | null) => void>(() => {});
+  const pushHist = (prev: number[][][][]) => { editHistory.current.push(prev); editRedo.current = []; };
+
   const tool = p.tool ?? null;
   const drawingPolygon = !!p.drawing;
   const drawingLine = tool?.kind === "line";
   const drawing = drawingPolygon || drawingLine;
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  const live = useRef({ shape, snapOn, draft: [] as LngLat[], editMode, fields: p.fields, editFieldId: null as string | null });
+  live.current = { shape, snapOn, draft: draft as LngLat[], editMode, fields: p.fields, editFieldId: tool?.kind === "edit" ? tool.fieldId ?? null : null };
 
   const overlayCoords = (c: Corners): [[number, number], [number, number], [number, number], [number, number]] =>
     c.map(([lng, lat]) => [Number(lng), Number(lat)] as [number, number]) as [[number, number], [number, number], [number, number], [number, number]];
@@ -389,22 +414,52 @@ export function GisMap(p: Props) {
     m.on("mouseenter", "zones-fill", () => { if (cbs.current.zones?.onZoneClick && !toolRef.current) m.getCanvas().style.cursor = "pointer"; });
     m.on("mouseleave", "zones-fill", () => { m.getCanvas().style.cursor = ""; });
 
+    const proj = m as unknown as Projector;
+    /** The point a click / move means: snapped to a field's vertex or edge (or the first corner, to close), or kept at 45° with Shift. */
+    const pointFor = (e: MapMouseEvent): { ll: LngLat; snap: SnapKind | null } => {
+      const L = live.current;
+      const raw: LngLat = [e.lngLat.lng, e.lngLat.lat];
+      const shift = e.originalEvent.shiftKey;
+      if (L.snapOn && !shift) {
+        const b = m.getBounds();
+        const geoms = L.fields.filter((f) => f.id !== L.editFieldId && f.bbox[0] <= b.getEast() && f.bbox[2] >= b.getWest() && f.bbox[1] <= b.getNorth() && f.bbox[3] >= b.getSouth())
+          .map((f) => f.geometry);
+        const closeable = cbs.current.drawing && L.shape === "polygon" && L.draft.length >= 3;
+        const sp = snapPoint(e.point, proj, geoms, { first: closeable ? L.draft[0] : null, extra: L.draft });
+        if (sp) return { ll: sp.ll, snap: sp.kind };
+      }
+      const polyLike = (cbs.current.drawing && L.shape === "polygon") || toolRef.current?.kind === "line";
+      if (shift && polyLike && L.draft.length) return { ll: constrain45(L.draft[L.draft.length - 1], e.point, proj), snap: null };
+      return { ll: raw, snap: null };
+    };
+
     m.on("click", (e: MapMouseEvent) => {
       const t = toolRef.current;
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       if (cbs.current.drawing || t?.kind === "line") {
         // a field drawn from far away would cover a country: ask to zoom in first (the hint says so)
         if (cbs.current.drawing && m.getZoom() < MIN_DRAW_ZOOM) { m.flyTo({ center: e.lngLat, zoom: Math.max(m.getZoom() + 3, MIN_DRAW_ZOOM) }); return; }
-        setDraft((d) => [...d, lngLat]); return;
+        const L = live.current;
+        const { ll: pt, snap } = pointFor(e);
+        if (cbs.current.drawing && L.shape === "freehand") return; // traced with press-and-drag
+        if (cbs.current.drawing && (L.shape === "rectangle" || L.shape === "circle")) {
+          if (!L.draft.length) { setDraft([pt]); return; }
+          const a = L.draft[0];
+          finishRef.current(L.shape === "rectangle" ? rectangle(a, pt, proj, e.originalEvent.shiftKey) : circle(a, distanceM(a, pt)));
+          return;
+        }
+        if (snap === "close") { finishRef.current(null); return; }
+        draftRedo.current = [];
+        setDraft((d) => [...d, pt]); return;
       }
       if (t?.kind === "point") { t.onPick(lngLat); return; }
       if (t?.kind === "edit") {
-        const mid = m.queryRenderedFeatures(e.point, { layers: ["edit-mid"] })[0];
+        const mid = live.current.editMode === "vertices" ? m.queryRenderedFeatures(e.point, { layers: ["edit-mid"] })[0] : undefined;
         if (mid && editRef.current) {
           const { p: pi, r, i } = mid.properties as { p: number; r: number; i: number };
           const next = structuredClone(editRef.current);
           next[pi][r].splice(i + 1, 0, lngLat);
-          editHistory.current.push(editRef.current);
+          pushHist(editRef.current);
           setEdit(next);
         }
         return;
@@ -430,28 +485,77 @@ export function GisMap(p: Props) {
       if (id) { cbs.current.onSelect?.(id); return; }
       cbs.current.onMapClick?.(lngLat);
     });
-    m.on("dblclick", (e) => { if (cbs.current.drawing || toolRef.current) e.preventDefault(); });
+    m.on("dblclick", (e) => {
+      if (cbs.current.drawing || toolRef.current) e.preventDefault();
+      if ((cbs.current.drawing && live.current.shape === "polygon") || toolRef.current?.kind === "line") finishRef.current(null);
+    });
+    // freehand: press and drag around the field
+    m.on("mousedown", (e) => {
+      if (!cbs.current.drawing || live.current.shape !== "freehand" || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
+      e.preventDefault();
+      m.dragPan.disable();
+      freehand.current = [[e.lngLat.lng, e.lngLat.lat]];
+      setDraft([...freehand.current]);
+    });
+    // move the whole boundary
+    m.on("mousedown", "edit-fill", (e) => {
+      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "move" || !editRef.current) return;
+      e.preventDefault();
+      pushHist(editRef.current);
+      moveFrom.current = [e.lngLat.lng, e.lngLat.lat];
+      m.dragPan.disable();
+      m.getCanvas().style.cursor = "move";
+    });
+    m.on("mouseout", () => setCursor(null));
 
     // vertex dragging / deleting
     m.on("mousedown", "edit-vertex", (e) => {
-      if (toolRef.current?.kind !== "edit") return;
+      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "vertices") return;
       e.preventDefault();
       const { p: pi, r, i } = e.features![0].properties as { p: number; r: number; i: number };
       dragging.current = { p: pi, r, i };
-      if (editRef.current) editHistory.current.push(editRef.current);
+      if (editRef.current) pushHist(editRef.current);
       m.dragPan.disable();
       m.getCanvas().style.cursor = "grabbing";
     });
     m.on("mousemove", (e) => {
       const d = dragging.current;
-      if (!d || !editRef.current) return;
-      const next = structuredClone(editRef.current);
-      next[d.p][d.r][d.i] = [e.lngLat.lng, e.lngLat.lat];
-      setEdit(next);
+      if (d && editRef.current) {
+        const { ll: pt, snap } = pointFor(e);
+        const next = structuredClone(editRef.current);
+        next[d.p][d.r][d.i] = pt;
+        setEdit(next);
+        setCursor({ ll: pt, px: m.project(pt), snap, shift: false });
+        return;
+      }
+      if (moveFrom.current && editRef.current) {
+        const to: LngLat = [e.lngLat.lng, e.lngLat.lat];
+        setEdit(translate(editRef.current, to[0] - moveFrom.current[0], to[1] - moveFrom.current[1]));
+        moveFrom.current = to;
+        return;
+      }
+      if (freehand.current) {
+        const last = m.project(freehand.current[freehand.current.length - 1] as LngLat);
+        if (Math.hypot(e.point.x - last.x, e.point.y - last.y) >= 3) { freehand.current.push([e.lngLat.lng, e.lngLat.lat]); setDraft([...freehand.current]); }
+        return;
+      }
+      if (cbs.current.drawing || toolRef.current?.kind === "line") {
+        const r = pointFor(e);
+        setCursor({ ll: r.ll, px: m.project(r.ll), snap: r.snap, shift: e.originalEvent.shiftKey });
+      }
     });
     m.on("mouseup", () => {
+      if (freehand.current) {
+        const pts = simplify(dedupe(freehand.current), proj);
+        freehand.current = null;
+        m.dragPan.enable();
+        if (pts.length >= 3) finishRef.current(pts); else setDraft([]);
+        return;
+      }
+      if (moveFrom.current) { moveFrom.current = null; m.dragPan.enable(); m.getCanvas().style.cursor = ""; return; }
       if (!dragging.current) return;
       dragging.current = null;
+      setCursor(null);
       m.dragPan.enable();
       m.getCanvas().style.cursor = "";
     });
@@ -461,11 +565,16 @@ export function GisMap(p: Props) {
       if (editRef.current[pi][r].length <= 3) return;
       const next = structuredClone(editRef.current);
       next[pi][r].splice(i, 1);
-      editHistory.current.push(editRef.current);
+      pushHist(editRef.current);
       setEdit(next);
     });
-    m.on("mouseenter", "edit-vertex", () => { m.getCanvas().style.cursor = "grab"; });
-    m.on("mouseleave", "edit-vertex", () => { if (!dragging.current) m.getCanvas().style.cursor = ""; });
+    m.on("mouseenter", "edit-vertex", (e) => {
+      hoverVertex.current = e.features?.[0]?.properties as { p: number; r: number; i: number } ?? null;
+      if (live.current.editMode === "vertices") m.getCanvas().style.cursor = "grab";
+    });
+    m.on("mouseleave", "edit-vertex", () => { hoverVertex.current = null; if (!dragging.current) m.getCanvas().style.cursor = ""; });
+    m.on("mouseenter", "edit-fill", () => { if (toolRef.current?.kind === "edit" && live.current.editMode === "move") m.getCanvas().style.cursor = "move"; });
+    m.on("mouseleave", "edit-fill", () => { if (!moveFrom.current && !dragging.current) m.getCanvas().style.cursor = ""; });
     m.on("error", (e) => {
       const msg = String(e.error?.message ?? e.error ?? "");
       if (/401|403|Not Authorized|Invalid Token/i.test(msg) && currentBasemapId().startsWith("mapbox")) {
@@ -647,24 +756,45 @@ export function GisMap(p: Props) {
 
   // ---- polygon / line drafting
   useEffect(() => {
-    if (!drawing) setDraft([]);
+    if (!drawing) { setDraft([]); setCursor(null); }
+    draftRedo.current = [];
+    setLimitHit(null);
     if (map.current) map.current.doubleClickZoom[drawing || tool ? "disable" : "enable"]();
   }, [drawing, tool]);
-  const draftAreaHa = drawingPolygon && draft.length >= 3 ? geodesicAreaHa(draft) : 0;
+  /** What the drawing would be if clicked now: the corners so far plus the cursor (rubber band), or the rectangle / circle being dragged out. */
+  const preview: { ring: LngLat[]; closed: boolean } = (() => {
+    const d = draft as LngLat[];
+    const c = cursor?.ll;
+    if (drawingPolygon && (shape === "rectangle" || shape === "circle")) {
+      if (d.length && c && map.current) {
+        return { ring: shape === "rectangle" ? rectangle(d[0], c, map.current as unknown as Projector, cursor!.shift) : circle(d[0], distanceM(d[0], c)), closed: true };
+      }
+      return { ring: d, closed: false };
+    }
+    if (drawingPolygon && shape === "freehand") return { ring: d, closed: !freehand.current && d.length >= 3 };
+    const ring = c && d.length ? [...d, c] : d;
+    return { ring, closed: drawingPolygon };
+  })();
+  const draftAreaHa = drawingPolygon && preview.closed && preview.ring.length >= 3 ? geodesicAreaHa(preview.ring) : 0;
   const draftOver = drawingPolygon && p.remainingHa != null && draftAreaHa > p.remainingHa;
   useEffect(() => {
     if (!ready) return;
-    const feats: GeoJSON.Feature[] = draft.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { over: draftOver } }));
-    if (drawingPolygon && draft.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...draft, draft[0]]] }, properties: { over: draftOver } });
-    else if (draft.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: draft }, properties: { over: draftOver } });
+    const ring = preview.ring;
+    const feats: GeoJSON.Feature[] = (draft as LngLat[]).filter(() => shape === "polygon" || !drawingPolygon)
+      .map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { over: draftOver } }));
+    if (preview.closed && ring.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] }, properties: { over: draftOver } });
+    else if (ring.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: ring }, properties: { over: draftOver } });
     (map.current!.getSource("draft") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
-  }, [ready, draft, draftOver, drawingPolygon]);
+  }, [ready, draft, draftOver, drawingPolygon, cursor, shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- boundary editing
   useEffect(() => {
     if (tool?.kind === "edit") {
       setEdit(tool.geometry.coordinates.map((poly) => poly.map((ring) => ring.slice(0, -1))));
       editHistory.current = [];
+      editRedo.current = [];
+      setEditMode("vertices");
+      setXform(null);
     } else setEdit(null);
   }, [tool]);
   useEffect(() => {
@@ -701,10 +831,31 @@ export function GisMap(p: Props) {
   useEffect(() => {
     if (!drawing && !tool) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
-      if (e.key === "Escape") { setDraft([]); if (p.drawing) p.onDrawCancel?.(); else p.onToolCancel?.(); }
-      if (e.key === "Enter") finish();
-      if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey)) undo();
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === "Escape") { if (xform) { setXform(null); return; } setDraft([]); if (p.drawing) p.onDrawCancel?.(); else p.onToolCancel?.(); return; }
+      if (e.key === "Enter") { e.preventDefault(); finish(); return; }
+      if (e.key === "F9") { e.preventDefault(); setSnapOn(!snapOn); return; }
+      if (mod && (e.key === "y" || e.key === "Y" || ((e.key === "z" || e.key === "Z") && e.shiftKey))) { e.preventDefault(); redo(); return; }
+      if (mod && (e.key === "z" || e.key === "Z")) { e.preventDefault(); undo(); return; }
+      if (tool?.kind === "edit" && (e.key === "Delete" || e.key === "Backspace") && hoverVertex.current && edit) {
+        e.preventDefault();
+        const { p: pi, r, i } = hoverVertex.current;
+        if (edit[pi]?.[r] && edit[pi][r].length > 3) { const next = structuredClone(edit); next[pi][r].splice(i, 1); pushHist(edit); setEdit(next); hoverVertex.current = null; }
+        return;
+      }
+      if (e.key === "Backspace" && drawing) { e.preventDefault(); undo(); return; }
+      if (drawingPolygon && !mod && !e.altKey) {
+        const k = e.key.toLowerCase();
+        const pick: Record<string, DrawShape> = { p: "polygon", r: "rectangle", o: "circle", f: "freehand" };
+        if (pick[k]) setShape(pick[k]);
+      }
+      if (tool?.kind === "edit" && !mod && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "v") setEditMode("vertices");
+        if (k === "m") setEditMode("move");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -745,17 +896,52 @@ export function GisMap(p: Props) {
   function undo() {
     if (tool?.kind === "edit") {
       const prev = editHistory.current.pop();
-      if (prev) setEdit(prev);
-    } else setDraft((d) => d.slice(0, -1));
+      if (prev) { if (edit) editRedo.current.push(edit); setEdit(prev); }
+    } else if (draft.length) {
+      draftRedo.current.push(draft[draft.length - 1] as LngLat);
+      setDraft((d) => d.slice(0, -1));
+    }
   }
-  function finish() {
+  function redo() {
+    if (tool?.kind === "edit") {
+      const next = editRedo.current.pop();
+      if (next) { if (edit) editHistory.current.push(edit); setEdit(next); }
+    } else {
+      const v = draftRedo.current.pop();
+      if (v) setDraft((d) => [...d, v]);
+    }
+  }
+  function finish(ring?: LngLat[] | null) {
     if (drawingPolygon) {
-      if (draft.length >= 3 && !draftOver) { p.onDrawComplete?.({ type: "Polygon", coordinates: [[...draft, draft[0]]] }); setDraft([]); }
+      const pts = dedupe(ring ?? (draft as LngLat[]));
+      if (pts.length < 3) return;
+      const a = geodesicAreaHa(pts);
+      if (p.remainingHa != null && a > p.remainingHa) {
+        setLimitHit(`${a.toFixed(1)} ha is over your plan's limit (${p.remainingHa.toFixed(1)} ha left)`);
+        setDraft([]);
+        return;
+      }
+      setLimitHit(null);
+      p.onDrawComplete?.({ type: "Polygon", coordinates: [[...pts, pts[0]]] });
+      setDraft([]);
+      setCursor(null);
     } else if (tool?.kind === "line") {
-      if (draft.length >= 2) { tool.onLine({ type: "LineString", coordinates: draft }); setDraft([]); }
+      const pts = dedupe(draft as LngLat[]);
+      if (pts.length >= 2) { tool.onLine({ type: "LineString", coordinates: pts }); setDraft([]); setCursor(null); }
     } else if (tool?.kind === "edit" && edit) {
       tool.onSave({ type: "MultiPolygon", coordinates: edit.map((poly) => poly.map((r) => [...r, r[0]])) });
     }
+  }
+  finishRef.current = finish;
+  /** Rotate (degrees, clockwise) or scale (factor) the boundary around its centre: one undo step. */
+  function applyXform() {
+    const v = Number(xval.replace(",", "."));
+    if (!edit || !xform || !Number.isFinite(v) || (xform === "scale" && v <= 0)) return;
+    pushHist(edit);
+    const c = centroidOf(edit);
+    setEdit(xform === "rotate" ? rotate(edit, v, c) : scale(edit, v, c));
+    setXform(null);
+    setXval("");
   }
   const cancel = () => { setDraft([]); if (p.drawing) p.onDrawCancel?.(); else p.onToolCancel?.(); };
 
@@ -771,15 +957,20 @@ export function GisMap(p: Props) {
   const hoverField = hover ? fieldById.get(hover.id) : null;
   const toolHint = drawingPolygon
     ? (draft.length === 0 && zoom < MIN_DRAW_ZOOM ? "Zoom in to your farm first: click near it, or use your location"
+      : limitHit && !draft.length ? limitHit
+      : draftOver ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
+      : shape === "rectangle" ? (draft.length ? "Click the opposite corner · Shift for a square" : "Click the first corner")
+      : shape === "circle" ? (draft.length ? "Click to set the radius" : "Click the centre")
+      : shape === "freehand" ? "Press and drag around the field; release to finish"
       : draft.length < 3
       ? `Click on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
-      : draftOver ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
-        : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · Enter to finish`)
+        : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · Enter or double-click to finish`)
     : tool?.kind === "line" ? `${tool.label} · ${draft.length < 2 ? "click to add points (start and end outside the shape)" : `${draft.length} points · Enter to finish`}`
       : tool?.kind === "point" ? tool.label
-        : tool?.kind === "edit" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag vertices, click a midpoint to add, right-click a vertex to delete`
+        : tool?.kind === "edit" ? (editMode === "move" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag the shape to move it`
+          : `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag vertices, click a midpoint to add, right-click or Delete to remove`)
           : "";
-  const canFinish = drawingPolygon ? draft.length >= 3 && !draftOver : tool?.kind === "line" ? draft.length >= 2 : tool?.kind === "edit";
+  const canFinish = drawingPolygon ? shape === "polygon" && draft.length >= 3 && !draftOver : tool?.kind === "line" ? draft.length >= 2 : tool?.kind === "edit";
 
   return (
     <div className="gis-map">
@@ -864,13 +1055,65 @@ export function GisMap(p: Props) {
           </button>
         </div>
       )}
+      {cursor && (drawing || dragging.current) && (() => {
+        const d = draft as LngLat[];
+        const ring = preview.ring;
+        const read = drawingPolygon && shape === "circle" && d.length ? `r ${fmtLen(distanceM(d[0], cursor.ll))} · ${draftAreaHa.toFixed(2)} ha`
+          : drawingPolygon && shape === "rectangle" && d.length && ring.length === 4 ? `${fmtLen(distanceM(ring[0], ring[1]))} × ${fmtLen(distanceM(ring[1], ring[2]))} · ${draftAreaHa.toFixed(2)} ha`
+          : drawingPolygon && shape === "polygon" && d.length ? `${d.length} pts · ${fmtLen(distanceM(d[d.length - 1], cursor.ll))}${ring.length >= 3 ? ` · ${draftAreaHa.toFixed(2)} ha · ${fmtLen(pathLengthM(ring, true))}` : ""}`
+          : tool?.kind === "line" && d.length ? fmtLen(pathLengthM([...d, cursor.ll])) : "";
+        return (
+          <>
+            {cursor.snap && <span className={`gis-snap gis-snap--${cursor.snap}`} style={{ left: cursor.px.x, top: cursor.px.y }} aria-hidden />}
+            {(read || cursor.snap) && (
+              <div className="gis-readout" style={{ left: cursor.px.x + 16, top: cursor.px.y + 16 }} dir="ltr" data-no-i18n>
+                {cursor.snap && <b>{(currentLang() === "ar" ? { close: "إغلاق", vertex: "رأس", edge: "حافة" } : { close: "Close", vertex: "Vertex", edge: "Edge" })[cursor.snap]}</b>}
+                {read && <span className="num">{read}</span>}
+              </div>
+            )}
+          </>
+        );
+      })()}
       {(drawing || tool) && (
         <div className="gis-drawbar" role="toolbar" aria-label="Map tool">
-          <span className={draftOver ? "gis-drawbar-warn" : undefined}>{toolHint}</span>
+          {drawingPolygon && (
+            <div className="gis-seg" role="radiogroup" aria-label="Shape">
+              {([["polygon", Pentagon, "Polygon (P)"], ["rectangle", Square, "Rectangle (R)"], ["circle", Circle, "Circle (O)"], ["freehand", PenLine, "Freehand (F)"]] as const).map(([k, Icon, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={shape === k} aria-label={label} title={label} onClick={() => setShape(k)}><Icon size={15} /></button>
+              ))}
+            </div>
+          )}
+          {tool?.kind === "edit" && (
+            <div className="gis-seg" role="radiogroup" aria-label="Edit mode">
+              <button type="button" role="radio" aria-checked={editMode === "vertices"} aria-label="Edit vertices (V)" title="Edit vertices (V)" onClick={() => setEditMode("vertices")}><MousePointer2 size={15} /></button>
+              <button type="button" role="radio" aria-checked={editMode === "move"} aria-label="Move (M)" title="Move (M)" onClick={() => setEditMode("move")}><Move size={15} /></button>
+              <button type="button" aria-pressed={xform === "rotate"} aria-label="Rotate" title="Rotate" onClick={() => { setXform(xform === "rotate" ? null : "rotate"); setXval(""); }}><RotateCw size={15} /></button>
+              <button type="button" aria-pressed={xform === "scale"} aria-label="Scale" title="Scale" onClick={() => { setXform(xform === "scale" ? null : "scale"); setXval(""); }}><Scaling size={15} /></button>
+            </div>
+          )}
+          {(drawing || tool?.kind === "edit") && (
+            <button type="button" className="gis-icon-btn" aria-pressed={snapOn} aria-label="Snapping (F9)" title="Snapping to field corners and edges (F9)" onClick={() => setSnapOn(!snapOn)}><Magnet size={15} /></button>
+          )}
+          {xform && tool?.kind === "edit" ? (
+            <form className="gis-xform" onSubmit={(e) => { e.preventDefault(); applyXform(); }}>
+              <input autoFocus inputMode="decimal" value={xval} onChange={(e) => setXval(e.target.value)} dir="ltr"
+                aria-label={xform === "rotate" ? "Angle in degrees" : "Scale factor"} placeholder={xform === "rotate" ? "° e.g. 15" : "× e.g. 1.1"} />
+              <button type="submit" disabled={!xval.trim()}>{xform === "rotate" ? "Rotate" : "Scale"}</button>
+            </form>
+          ) : (
+            <span className={draftOver || (limitHit && !draft.length) ? "gis-drawbar-warn" : undefined}>{toolHint}</span>
+          )}
           {drawingPolygon && draft.length === 0 && zoom < MIN_DRAW_ZOOM && "geolocation" in navigator && <button onClick={locate}><LocateFixed size={15} /> My location</button>}
-          {tool?.kind !== "point" && <button onClick={undo} disabled={tool?.kind === "edit" ? !editHistory.current.length : !draft.length}><Undo2 size={15} /> Undo</button>}
           {tool?.kind !== "point" && (
-            <button className="primary" onClick={finish} disabled={!canFinish}>
+            <>
+              <button type="button" className="gis-icon-btn" onClick={undo} aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"
+                disabled={tool?.kind === "edit" ? !editHistory.current.length : !draft.length}><Undo2 size={15} /></button>
+              <button type="button" className="gis-icon-btn" onClick={redo} aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)"
+                disabled={tool?.kind === "edit" ? !editRedo.current.length : !draftRedo.current.length}><Redo2 size={15} /></button>
+            </>
+          )}
+          {tool?.kind !== "point" && !(drawingPolygon && shape !== "polygon") && (
+            <button className="primary" onClick={() => finish()} disabled={!canFinish}>
               <Check size={15} /> {tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"}
             </button>
           )}

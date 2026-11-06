@@ -331,3 +331,27 @@
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none;
 }
 .fd-preview-empty svg { flex-shrink: 0; opacity: .8; }
+
+/* ---- drawing & editing tools */
+.gis-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .08); flex-shrink: 0; }
+.gis-drawbar .gis-seg button { width: 32px; height: 28px; padding: 0; justify-content: center; border: 0; color: rgba(232, 238, 248, .72); }
+.gis-drawbar .gis-seg button[aria-checked="true"], .gis-drawbar .gis-seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .18); color: #fff; }
+.gis-drawbar .gis-icon-btn { width: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
+.gis-drawbar .gis-icon-btn[aria-pressed="true"] { background: rgba(111, 217, 160, .22); border-color: rgba(111, 217, 160, .55); color: #B7F0D0; }
+.gis-drawbar button:focus-visible { outline: 2px solid var(--focus, #2E90FA); outline-offset: 2px; }
+.gis-drawbar > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gis-xform { display: inline-flex; gap: 6px; align-items: center; }
+.gis-xform input { width: 96px; height: 30px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06);
+  color: #fff; padding: 0 12px; font: 600 13px/1 var(--font-body); font-variant-numeric: tabular-nums; outline: 0; }
+.gis-xform input:focus { border-color: #6FD9A0; }
+.gis-readout { position: absolute; z-index: 25; pointer-events: none; display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 7px;
+  background: rgba(14, 18, 16, .86); color: #e8eef8; font-size: 11.5px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.gis-readout b { color: #B7F0D0; font-weight: 600; }
+.gis-snap { position: absolute; z-index: 25; pointer-events: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #0E1210; background: transparent; }
+.gis-snap--vertex { border-radius: 2px; }
+.gis-snap--edge { border-radius: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+.gis-snap--close { border-radius: 50%; background: #6FD9A0; }
+@media (max-width: 720px) {
+  .gis-drawbar { bottom: calc(62px + env(safe-area-inset-bottom) + 10px); padding-inline-start: 10px; }
+}

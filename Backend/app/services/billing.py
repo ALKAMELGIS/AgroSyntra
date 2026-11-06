@@ -92,6 +92,37 @@ def provision_org(db: Session, org: Organization) -> Subscription:
     return sub
 
 
+def make_platform_owner(db: Session, user: User) -> None:
+    """The person who owns this installation: platform admin, and every organization they own on the top plan
+    (no field, area or member limits; every feature)."""
+    from app.core.permissions import Role
+    from app.models import Membership
+
+    seed_catalog(db)
+    user.is_superadmin = True
+    user.is_active = True
+    top = db.scalars(select(Plan).where(Plan.is_active.is_(True)).order_by(Plan.sort_order.desc())).first()
+    if top is None:
+        return
+    for org_id in db.scalars(select(Membership.org_id).where(Membership.user_id == user.id, Membership.role == Role.owner)):
+        sub = current_subscription(db, org_id)
+        if sub is None or sub.plan_id != top.id:
+            _activate(db, org_id, sub, top, "year")
+
+
+def ensure_local_owner(db: Session) -> str | None:
+    """Single-machine install (SQLite): the first account is the owner of the installation. Run at every start, so an
+    account made before this existed is promoted too. Returns the owner's email when something changed."""
+    owner = (db.scalars(select(User).where(User.is_superadmin.is_(True)).order_by(User.created_at)).first()
+             or db.scalars(select(User).order_by(User.created_at)).first())
+    if owner is None:
+        return None
+    was_owner = owner.is_superadmin
+    make_platform_owner(db, owner)
+    db.commit()
+    return None if was_owner else owner.email
+
+
 # ---------------------------------------------------------------- limits
 
 def has_feature(db: Session, org_id: uuid.UUID, feature: str, user: User | None = None) -> bool:

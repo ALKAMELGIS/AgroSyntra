@@ -3,7 +3,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, client_platform, get_current_user
@@ -113,6 +113,9 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db), 
     db.flush()
     db.add(Membership(user_id=user.id, org_id=org.id, role=Role.owner))
     billing.provision_org(db, org)
+    if get_settings().local_owner and db.get_bind().dialect.name == "sqlite" \
+            and not db.scalar(select(func.count(User.id)).where(User.id != user.id)):
+        billing.make_platform_owner(db, user)  # the first account on a single-machine install owns it
     audit(db, "user.registered", actor_id=user.id, org_id=org.id, ip=client_ip(request))
     tokens = _issue(db, user, platform)
     _send_verification_email(db, user)

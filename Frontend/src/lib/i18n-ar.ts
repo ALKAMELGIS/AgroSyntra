@@ -290,6 +290,14 @@ const W: Record<string, string> = {
   "Equal area (quantile)": "مساحات متساوية (Quantile)", "K-means clusters": "عناقيد K-means",
   "Range": "النطاق", "Options": "خيارات", "Redraw zones": "إعادة رسم المناطق", "Zones deleted": "حُذفت المناطق", "Shapefile": "Shapefile", "GeoJSON": "GeoJSON",
   "Very low": "منخفضة جداً", "Very high": "عالية جداً", "Below average": "أقل من المتوسط", "Above average": "أعلى من المتوسط", "Average": "متوسطة",
+  // map drawing & editing tools
+  "Shape": "الشكل", "Polygon (P)": "مضلع (P)", "Rectangle (R)": "مستطيل (R)", "Circle (O)": "دائرة (O)", "Freehand (F)": "رسم حر (F)",
+  "Edit mode": "وضع التعديل", "Edit vertices (V)": "تعديل الرؤوس (V)", "Move (M)": "تحريك (M)", "Rotate": "تدوير", "Scale": "تحجيم",
+  "Snapping (F9)": "الالتقاط (F9)", "Snapping to field corners and edges (F9)": "الالتقاط بزوايا وحواف الحقول (F9)",
+  "Undo (Ctrl+Z)": "تراجع (Ctrl+Z)", "Redo (Ctrl+Y)": "إعادة (Ctrl+Y)", "Angle in degrees": "الزاوية بالدرجات", "Scale factor": "معامل التحجيم",
+  "Click the first corner": "انقر الزاوية الأولى", "Click the opposite corner · Shift for a square": "انقر الزاوية المقابلة · Shift لمربع",
+  "Click the centre": "انقر المركز", "Click to set the radius": "انقر لتحديد نصف القطر",
+  "Press and drag around the field; release to finish": "اضغط واسحب حول الحقل، ثم أفلت للإنهاء",
 };
 
 export const CROPS_AR: Record<string, string> = {"Alfalfa": "برسيم حجازي", "Barley, spring": "شعير ربيعي", "Barley, winter": "شعير شتوي", "Bean, kidney": "فاصوليا حمراء", "Buckwheat": "حنطة سوداء", "Canola": "كانولا", "Carrot": "جزر", "Chickpea": "حمص", "Corn, grain": "ذرة حبوب", "Corn, silage": "ذرة علفية", "Cotton": "قطن", "Cucumber": "خيار", "Date palm": "نخيل التمر", "Fallow": "أرض متروكة", "Flax": "كتان", "Grapes": "عنب", "Lemon": "ليمون", "Lentil": "عدس", "Lettuce": "خس", "Maize silage": "ذرة علفية", "Millet": "دخن", "Oats": "شوفان", "Olive": "زيتون", "Onion": "بصل", "Orange": "برتقال", "Peanuts": "فول سوداني", "Peas": "بازلاء", "Pepper": "فلفل", "Potato": "بطاطس", "Rapeseed, winter": "لفت زيتي شتوي", "Rhodes grass": "حشيشة رودس", "Rice": "أرز", "Rye": "جاودار", "Sorghum": "ذرة رفيعة", "Soybean": "فول الصويا", "Sudan grass": "حشيشة السودان", "Sugar beet": "بنجر سكري", "Sugarcane": "قصب السكر", "Sunflower": "دوار الشمس", "Tomato": "طماطم", "Watermelon": "بطيخ", "Wheat, durum": "قمح قاسي", "Wheat, spring": "قمح ربيعي", "Wheat, winter": "قمح شتوي"};
@@ -526,6 +534,11 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^([\d.,]+) ha — over your plan's limit \(([\d.,]+) ha left\)$/, (m) => `${m[1]} هكتار — أكبر من حد باقتك (المتبقي ${m[2]} هكتار)`],
   [/^([\d.,]+) ha of ([\d.,]+) ha left · Enter to finish$/, (m) => `${m[1]} هكتار من ${m[2]} هكتار متبقية · اضغط Enter للإنهاء`],
   [/^([\d.,]+) ha · Enter to finish$/, (m) => `${m[1]} هكتار · اضغط Enter للإنهاء`],
+  [/^([\d.,]+) ha of ([\d.,]+) ha left · Enter or double-click to finish$/, (m) => `${m[1]} هكتار من ${m[2]} هكتار متبقية · Enter أو نقر مزدوج للإنهاء`],
+  [/^([\d.,]+) ha · Enter or double-click to finish$/, (m) => `${m[1]} هكتار · Enter أو نقر مزدوج للإنهاء`],
+  [/^([\d.,]+) ha is over your plan's limit \(([\d.,]+) ha left\)$/, (m) => `${m[1]} هكتار أكبر من حد باقتك (المتبقي ${m[2]} هكتار)`],
+  [/^(.+) · ([\d.,]+) ha · drag the shape to move it$/, (m) => `${m[1]} · ${m[2]} هكتار · اسحب الشكل لتحريكه`],
+  [/^(.+) · ([\d.,]+) ha · drag vertices, click a midpoint to add, right-click or Delete to remove$/, (m) => `${m[1]} · ${m[2]} هكتار · اسحب الرؤوس، انقر نقطة المنتصف للإضافة، وزر الفأرة الأيمن أو Delete للحذف`],
   [/^([\d,]+) planned$/, (m) => `${m[1]} مخططة`],
   [/^([\d,]+) used in 30 days$/, (m) => `${m[1]} مستخدمة خلال 30 يوماً`],
   [/^([\d,]+) credits included each month$/, (m) => `${m[1]} رصيد مشمول كل شهر`],

@@ -121,7 +121,7 @@ export type MapTool =
   | { kind: "none" }
   | { kind: "point"; label: string; onPick: (lngLat: [number, number]) => void }
   | { kind: "line"; label: string; onLine: (line: GeoJSON.LineString) => void }
-  | { kind: "edit"; label: string; geometry: GeoJSON.MultiPolygon; onSave: (g: GeoJSON.MultiPolygon) => void };
+  | { kind: "edit"; label: string; geometry: GeoJSON.MultiPolygon; onSave: (g: GeoJSON.MultiPolygon) => void; /** the field being edited: not a snap target */ fieldId?: string };
 
 export type WorkspaceCtx = {
   layers: MapLayers;

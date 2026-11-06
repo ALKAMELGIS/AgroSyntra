@@ -23,6 +23,17 @@ async def lifespan(_: FastAPI):
         from app.db.sqlite_support import ensure_schema
 
         ensure_schema(_eng)
+        if settings.local_owner:
+            try:
+                from app.db.session import SessionLocal as _S
+                from app.services.billing import ensure_local_owner
+
+                with _S() as _db:
+                    who = ensure_local_owner(_db)
+                if who:
+                    logging.getLogger("agrosyntra").info("installation owner: %s (admin, top plan)", who)
+            except Exception:  # noqa: BLE001 - never block startup
+                logging.getLogger("agrosyntra").exception("owner setup skipped")
     try:
         from app.services.jobs import recover_interrupted
 

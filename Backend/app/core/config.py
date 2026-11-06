@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     app_name: str = "AgroSyntra API"
     api_prefix: str = "/api/v1"
 
+    # single-machine install (SQLite): the first account owns the installation (admin, top plan, every feature)
+    local_owner: bool = True
     # empty → SQLite file in the storage folder (nothing to install). Servers: postgresql+psycopg://user:pass@host:5432/agrosyntra
     database_url: str = ""
 
