@@ -1,4 +1,4 @@
-import { Check, PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
+import { PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT } from "@/lib/api";
@@ -20,37 +20,36 @@ export function GettingStarted({ fields, canWrite, onDraw, onImport, onOpenField
   if (hidden || left === 0) return null;
   const next = steps.findIndex((s) => !s.done);
   const dismiss = () => { try { localStorage.setItem(KEY, "1"); } catch { /* storage blocked */ } setHidden(true); };
+  const done = steps.length - left;
+  const step = steps[next];
+  const Icon = step.icon;
+  const R = 13, C = 2 * Math.PI * R;
   return (
     <section className="gs" aria-label="Getting started">
-      <div className="gs-head">
-        <div><b>Getting started</b><span>{steps.length - left} of {steps.length} done</span></div>
-        {fields.length > 0 && <button type="button" className="gs-x" onClick={dismiss} aria-label="Hide getting started" title="Hide"><X size={15} /></button>}
+      <span className="gs-ring" title={`${done} of ${steps.length} done`}>
+        <svg viewBox="0 0 32 32" aria-hidden>
+          <circle cx="16" cy="16" r={R} className="gs-ring-bg" />
+          {done > 0 && <circle cx="16" cy="16" r={R} className="gs-ring-fg" strokeDasharray={`${(done / steps.length) * C} ${C}`} />}
+        </svg>
+        <Icon size={13} aria-hidden />
+      </span>
+      <div className="gs-txt">
+        <small>Step {next + 1} of {steps.length}</small>
+        <b title={step.text}>{step.title}</b>
       </div>
-      <div className="gs-bar" aria-hidden><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
-      <ol className="gs-steps">
-        {steps.map((s, i) => {
-          const Icon = s.done ? Check : s.icon;
-          return (
-            <li key={s.title} className={s.done ? "done" : i === next ? "next" : ""}>
-              <span className="gs-ico"><Icon size={14} aria-hidden /></span>
-              <div>
-                <b>{s.title}</b>
-                {i === next && <span>{s.text}</span>}
-                {i === next && canWrite && i === 0 && (
-                  <div className="gs-actions">
-                    <button type="button" className="btn btn-primary btn-sm" onClick={onDraw}><PenLine size={14} aria-hidden /> Draw a field</button>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={onImport}><Upload size={14} aria-hidden /> Import</button>
-                  </div>
-                )}
-                {i === next && i > 0 && first && (
-                  <div className="gs-actions"><button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenField(first.id)}>Open <span data-no-i18n>{first.name}</span></button></div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <button type="button" className="gs-ai" onClick={() => openAssistant()}><Sparkles size={14} aria-hidden /> Questions? Ask the assistant</button>
+      <div className="gs-act">
+        {next === 0 && canWrite && (
+          <>
+            <button type="button" className="gs-go" onClick={onDraw}><PenLine size={13} aria-hidden /> Draw</button>
+            <button type="button" className="gs-icon" onClick={onImport} aria-label="Import GeoJSON / Shapefile" title="Import GeoJSON / Shapefile"><Upload size={14} /></button>
+          </>
+        )}
+        {next > 0 && first && (
+          <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} title={step.text}>Open <span data-no-i18n>{first.name}</span></button>
+        )}
+        <button type="button" className="gs-icon" onClick={() => openAssistant()} aria-label="Ask the assistant" title="Questions? Ask the assistant"><Sparkles size={14} /></button>
+        {fields.length > 0 && <button type="button" className="gs-icon" onClick={dismiss} aria-label="Hide getting started" title="Hide"><X size={14} /></button>}
+      </div>
     </section>
   );
 }

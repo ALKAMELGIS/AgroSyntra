@@ -298,6 +298,7 @@ const W: Record<string, string> = {
   "Click the first corner": "انقر الزاوية الأولى", "Click the opposite corner · Shift for a square": "انقر الزاوية المقابلة · Shift لمربع",
   "Click the centre": "انقر المركز", "Click to set the radius": "انقر لتحديد نصف القطر",
   "Press and drag around the field; release to finish": "اضغط واسحب حول الحقل، ثم أفلت للإنهاء",
+  "Draw": "ارسم", "Ask the assistant": "اسأل المساعد", "Import GeoJSON / Shapefile": "استيراد GeoJSON / Shapefile",
 };
 
 export const CROPS_AR: Record<string, string> = {"Alfalfa": "برسيم حجازي", "Barley, spring": "شعير ربيعي", "Barley, winter": "شعير شتوي", "Bean, kidney": "فاصوليا حمراء", "Buckwheat": "حنطة سوداء", "Canola": "كانولا", "Carrot": "جزر", "Chickpea": "حمص", "Corn, grain": "ذرة حبوب", "Corn, silage": "ذرة علفية", "Cotton": "قطن", "Cucumber": "خيار", "Date palm": "نخيل التمر", "Fallow": "أرض متروكة", "Flax": "كتان", "Grapes": "عنب", "Lemon": "ليمون", "Lentil": "عدس", "Lettuce": "خس", "Maize silage": "ذرة علفية", "Millet": "دخن", "Oats": "شوفان", "Olive": "زيتون", "Onion": "بصل", "Orange": "برتقال", "Peanuts": "فول سوداني", "Peas": "بازلاء", "Pepper": "فلفل", "Potato": "بطاطس", "Rapeseed, winter": "لفت زيتي شتوي", "Rhodes grass": "حشيشة رودس", "Rice": "أرز", "Rye": "جاودار", "Sorghum": "ذرة رفيعة", "Soybean": "فول الصويا", "Sudan grass": "حشيشة السودان", "Sugar beet": "بنجر سكري", "Sugarcane": "قصب السكر", "Sunflower": "دوار الشمس", "Tomato": "طماطم", "Watermelon": "بطيخ", "Wheat, durum": "قمح قاسي", "Wheat, spring": "قمح ربيعي", "Wheat, winter": "قمح شتوي"};
@@ -547,6 +548,7 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Switch to (Free|Basic|Professional|Enterprise)$/, (m) => `التحويل إلى ${m[1]}`],
   [/^Choose (Free|Basic|Professional|Enterprise)$/, (m) => `اختر ${m[1]}`],
   [/^(\d+) of (\d+) done$/, (m) => `${m[1]} من ${m[2]} مكتملة`],
+  [/^Step (\d+) of (\d+)$/, (m) => `الخطوة ${m[1]} من ${m[2]}`],
   [/^NDVI fell ([\d.]+) since (.+)\. Check the weakest areas on the map, the irrigation and for pests\.$/, (m) => `انخفض NDVI بمقدار ${m[1]} منذ ${m[2]}. افحص أضعف المناطق على الخريطة، والري، والآفات.`],
   [/^The root zone is at (.+)% of its water\. Plan the next irrigation in the Irrigation tab\.$/, (m) => `منطقة الجذور عند ${m[1]}% من مائها. خطّط للري القادم في تبويب الري.`],
   [/^Vegetation is (bare or stressed|low|moderate|dense) and the soil has enough water for now\.$/, (m) => `الغطاء النباتي ${({ "bare or stressed": "مكشوف أو مُجهد", low: "منخفض", moderate: "متوسط", dense: "كثيف" } as Record<string, string>)[m[1]]} والتربة فيها ماء كافٍ حالياً.`],
