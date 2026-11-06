@@ -124,9 +124,10 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
     valid = inside & ~nodata & ~cloud
     if layer in indices.COMPOSITES:
         rgb = np.stack([data[b] for b in indices.COMPOSITES[layer]], axis=-1)
-        hi = 0.3 if layer == "truecolor" else 0.5
-        img8 = (np.clip(rgb / hi, 0, 1) ** (1 / 1.6) * 255).astype(np.uint8)
-        return np.dstack([img8, np.where(inside & ~nodata, 255, 0).astype(np.uint8)])
+        img8 = indices.rgb8(rgb, layer)  # fixed range: neighbouring tiles must match
+        rgba = np.dstack([img8, np.where(inside & ~nodata, 255, 0).astype(np.uint8)])
+        rgba[cloud] = indices.CLOUD_RGBA
+        return rgba
     values = indices.compute(layer, data)
     lo, hi = (vmin, vmax) if vmin is not None and vmax is not None and vmax > vmin else indices.ABS_RANGE[layer]
     ramp = indices.RAMPS[indices.INDEX_DEFS[layer]["ramp"]]
@@ -136,7 +137,7 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
     for ch in range(3):
         rgba[..., ch] = np.interp(t, np.arange(len(ramp)), stops[:, ch]).astype(np.uint8)
     rgba[..., 3] = np.where(valid, 255, 0)
-    rgba[cloud] = (208, 213, 221, 235)  # clouds / shadows inside the field: light grey, like OneSoil
+    rgba[cloud] = indices.CLOUD_RGBA  # clouds / shadows inside the field: light grey, like OneSoil
     return rgba
 
 

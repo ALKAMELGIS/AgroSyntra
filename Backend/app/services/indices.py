@@ -247,12 +247,37 @@ def compute(index: str, bands: dict[str, np.ndarray]) -> np.ndarray:
     return np.clip(np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0), lo, hi).astype(np.float32)
 
 
-def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, upscale: int = 4) -> bytes:
-    """RGB composite of the field (clouds stay visible — that's the point of true colour)."""
+CLOUD_RGBA = (208, 213, 221, 235)  # clouds / cloud shadows (SCL) inside the field: light grey, like OneSoil
+
+
+def rgb8(rgb: np.ndarray, layer: str, valid: np.ndarray | None = None) -> np.ndarray:
+    """Surface reflectance → 8-bit display colour.
+
+    True colour (B04, B03, B02): one linear stretch shared by the three bands between the 1st and 99th percentile of
+    the clear pixels (colour balance kept), a gentle gamma and a little saturation, so fields read clearly without the
+    false look of per-band stretching. Without enough clear pixels (or for map tiles, which must match their
+    neighbours) a fixed natural-colour range is used."""
+    if layer == "truecolor":
+        lo, hi = 0.0, 0.28
+        if valid is not None and int(valid.sum()) >= 50:
+            v = rgb[valid]
+            plo, phi = np.percentile(v, [1, 99])
+            if np.isfinite(plo) and np.isfinite(phi) and phi - plo > 0.02:
+                lo, hi = max(0.0, float(plo)), float(phi)
+        x = np.clip((rgb - lo) / max(hi - lo, 1e-6), 0, 1) ** (1 / 1.25)
+        grey = x.mean(axis=-1, keepdims=True)
+        x = np.clip(grey + (x - grey) * 1.15, 0, 1)
+        return (x * 255).astype(np.uint8)
+    return (np.clip(rgb / 0.5, 0, 1) ** (1 / 1.6) * 255).astype(np.uint8)
+
+
+def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, upscale: int = 4, valid: np.ndarray | None = None) -> bytes:
+    """RGB composite of the field; clouds and their shadows (SCL) shown as light grey, never as ground."""
     rgb = np.stack([bands[b] for b in COMPOSITES[layer]], axis=-1)
-    hi = 0.3 if layer == "truecolor" else 0.5
-    img8 = (np.clip(rgb / hi, 0, 1) ** (1 / 1.6) * 255).astype(np.uint8)
+    img8 = rgb8(rgb, layer, valid)
     rgba = np.dstack([img8, np.where(inside, 255, 0).astype(np.uint8)])
+    if valid is not None:
+        rgba[inside & ~valid] = CLOUD_RGBA
     img = Image.fromarray(rgba, "RGBA")
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
@@ -361,7 +386,7 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
         n_inside = int(stack.inside.sum())
         stats = {k: None for k in ("mean", "median", "std", "p10", "p90", "min", "max")}
         stats |= {"valid_fraction": round(int(stack.valid.sum()) / max(n_inside, 1), 4), "pixels": n_inside}
-        return {"stats": stats, "png": composite_png(stack.bands, stack.inside, index),
+        return {"stats": stats, "png": composite_png(stack.bands, stack.inside, index, valid=stack.valid),
                 "corners": corners(stack.transform, stack.inside.shape, stack.crs), "range": None, "values": None, "stack": stack}
     if index not in INDEX_DEFS:
         raise BadRequest(f"Unknown layer '{index}'. Use one of {LAYERS}")

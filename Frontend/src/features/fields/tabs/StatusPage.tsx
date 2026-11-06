@@ -84,8 +84,11 @@ function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Obse
     return () => { live = false; };
   }, [field.id, sid, can]);
   const src = usePath(tc?.image_url ?? null);
+  // the acquisition date and cloud cover of the scene actually shown (Sentinel-2 L2A, B04 · B03 · B02 at 10 m)
+  const cc = tc?.cloud_cover ?? obs?.cloud_cover;
+  const label = obs ? `Satellite image, ${date(obs.date)}${cc != null ? ` · clouds ${Math.round(cc)}%` : ""}` : "Satellite image";
   return (
-    <FieldScenePreview field={field} neighbours={neighbours} label={`Satellite image${obs ? `, ${date(obs.date)}` : ""}`} overlayUrl={src} corners={tc?.corners ?? obs?.corners ?? null}
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={src} corners={tc?.corners ?? obs?.corners ?? null}
       overlayOpacity={0.95} expanded={expanded} onExpand={() => setExpanded(true)} onCloseExpand={() => setExpanded(false)}
       placeholder={loading ? <span className="spinner" /> : undefined}
       emptyText={!sid ? "No clear image yet" : !loading && !src ? "True-colour image unavailable for this date" : undefined} />
