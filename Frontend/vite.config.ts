@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, openSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
@@ -35,6 +35,9 @@ function agrosyntraApi(): Plugin {
       const logs = join(repoRoot, ".local", "logs");
       mkdirSync(logs, { recursive: true });
       const out = openSync(join(logs, "api.log"), "a");
+      // packages an update added: installed before the API imports them
+      const deps = spawnSync(py, ["ensure_deps.py"], { cwd: backend, stdio: ["ignore", out, out], windowsHide: true });
+      if (deps.status !== 0) server.config.logger.warn("  AgroSyntra API: some Python packages could not be installed; see .local/logs/api.log");
       child = spawn(py, ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"], {
         cwd: backend, stdio: ["ignore", out, out], windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: "1" },
       });

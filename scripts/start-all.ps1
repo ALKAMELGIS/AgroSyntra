@@ -35,6 +35,23 @@ function Open-App {
 function Test-Port([int]$port) {
   try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', $port); $c.Close(); return $true } catch { return $false }
 }
+function Test-Api {
+  # the port alone is not enough: a crashed app behind uvicorn's reloader still holds :8000 and answers 500
+  try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 4; return $r.StatusCode -eq 200 } catch { return $false }
+}
+function Wait-Api([int]$seconds) {
+  for ($i = 0; $i -lt $seconds; $i++) { if (Test-Api) { return $true }; Start-Sleep -Seconds 1 }
+  return $false
+}
+function Stop-Port([int]$port) {
+  # whatever listens on the port, and the reloader that started it
+  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" -ErrorAction SilentlyContinue
+    if ($p -and $p.ParentProcessId) { Stop-Process -Id $p.ParentProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Seconds 1
+}
 function Wait-Port([int]$port, [int]$seconds) {
   for ($i = 0; $i -lt $seconds; $i++) { if (Test-Port $port) { return $true }; Start-Sleep -Seconds 1 }
   return $false
@@ -50,7 +67,7 @@ function Need-Install([string]$dir) {
 }
 $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
 
-if ($Quiet -and -not $installs -and (Test-Port 8000) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+if ($Quiet -and -not $installs -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
 # 1) database: SQLite by default (one file, Backend\storage\agrosyntra.db - nothing to start).
 #    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local, a Windows service, or Docker
@@ -110,7 +127,12 @@ if (Test-Path $example) {
 # 2) migrations
 $py = Join-Path $root 'Backend\.venv\Scripts\python.exe'
 if (-not (Test-Path $py)) { Fail 'Backend\.venv is missing. Run: cd Backend; python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt' }
-Push-Location Backend; & $py -m alembic upgrade head; Pop-Location
+Push-Location Backend
+# Python packages an update added (e.g. cryptography): install what is missing before the API imports them
+& $py ensure_deps.py
+if ($LASTEXITCODE -ne 0) { Pop-Location; Fail 'Some Python packages could not be installed. Check the internet connection, then open AgroSyntra again.' }
+& $py -m alembic upgrade head
+Pop-Location
 
 # 3) dependencies for the two web apps: install when any package is missing (also after an update adds one), and
 #    restart that app's dev server so it picks the new packages up
@@ -141,16 +163,17 @@ function Start-Server([string]$title, [string]$dir, [string]$cmd, [string]$log) 
     Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$dir'; `$host.UI.RawUI.WindowTitle='$title'; $cmd"
   }
 }
+if ((Test-Port 8000) -and -not (Test-Api)) { Write-Host 'The API is not answering: restarting it...'; Stop-Port 8000 }
 if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000' 'api.log' }
 if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'set AGS_NO_API_AUTOSTART=1&& npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
 if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 127.0.0.1' 'site.log' }
 
-$ok = (Wait-Port 8000 90) -and (Wait-Port 5173 90) -and (Wait-Port 5174 90)
+$ok = (Wait-Api 90) -and (Wait-Port 5173 90) -and (Wait-Port 5174 90)
 if ($ok) {
   Write-Host 'API http://127.0.0.1:8000  |  App http://127.0.0.1:5173  |  Site http://127.0.0.1:5174' -ForegroundColor Green
   Open-App
 } else {
-  $down = @(@{p=8000; n='API (api.log)'}, @{p=5173; n='web app (web.log)'}, @{p=5174; n='site (site.log)'} | Where-Object { -not (Test-Port $_.p) } | ForEach-Object { $_.n }) -join ', '
+  $down = @(@{p=8000; n='API (api.log)'}, @{p=5173; n='web app (web.log)'}, @{p=5174; n='site (site.log)'} | Where-Object { if ($_.p -eq 8000) { -not (Test-Api) } else { -not (Test-Port $_.p) } } | ForEach-Object { $_.n }) -join ', '
   if ($Quiet) { Fail "AgroSyntra could not start: $down. The details are in $logs." }
   Write-Host 'A server did not start; check its window for the error.' -ForegroundColor Yellow
 }
