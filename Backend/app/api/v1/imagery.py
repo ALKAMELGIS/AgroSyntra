@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import threading
 from contextlib import contextmanager
 import uuid
@@ -17,6 +18,7 @@ from app.models import Field, IndexObservation, Job
 from app.schemas.common import AnalysisIn, JobOut, TimeseriesIn
 from app.services import billing, credits, geo, indices, jobs, live_tiles, sentinel, storage
 
+log = logging.getLogger("agrosyntra.imagery")
 router = APIRouter(tags=["remote sensing"])
 
 
@@ -241,6 +243,56 @@ async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: i
     if png is None:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+def _scene_thumb_png(scene: dict, geom4326, index: str) -> bytes:
+    """Small picture of `index` over the field on one date, contrast-stretched (2–98 %) like the timeline cards."""
+    stack = indices.read_bands_cached(scene, geom4326, list(indices.INDEX_BANDS[index]))
+    values = indices.compute(index, stack.bands)
+    lo, hi = indices.render_range(index, values, stack.valid, "relative") if stack.valid.any() else indices.ABS_RANGE[index]
+    h, w = values.shape
+    up = max(1, min(4, THUMB_PX // max(h, w, 1)))
+    return indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up)
+
+
+THUMB_PX = 192
+
+
+@router.get("/fields/{field_id}/scene-thumb/{scene_id}/{index}.png")
+async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The field's `index` on one acquisition as a small image (report galleries: every date shows its own analysis,
+    clipped to the field). Uses a stored analysis when there is one; otherwise renders once and keeps it with the
+    field's imagery (removed with the field, re-made when the boundary changes)."""
+    if index not in indices.INDEX_DEFS:
+        raise BadRequest("Unknown index")
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(index), user=ctx.user)
+    headers = {"Cache-Control": "private, max-age=86400"}
+    o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id,
+                                                      IndexObservation.index == index)).first()
+    if o and o.image_key:
+        key = storage.sibling(o.image_key, "c")
+        for k in (key, o.image_key):
+            if storage.complete_png(k):
+                return Response(storage.get(k), media_type="image/png", headers=headers)
+    stamp = int(f.geom_updated_at.timestamp()) if f.geom_updated_at else 0
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in scene_id)
+    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}.png"
+    if storage.complete_png(key):
+        return Response(storage.get(key), media_type="image/png", headers=headers)
+    shape = geo.from_db(f.geom)
+    try:
+        png = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index))
+    except Exception:  # noqa: BLE001 - an unreadable date shows the outline placeholder, never an error
+        log.warning("scene thumb %s %s failed", scene_id, index, exc_info=True)
+        png = None
+    if png is None:  # unreadable / busy: no picture (the page keeps the outline), asked again next time
+        return Response(status_code=404, headers=_NO_STORE)
+    try:
+        storage.put_at(key, png)
+    except OSError:
+        pass  # a full disk: still show it
+    return Response(png, media_type="image/png", headers=headers)
 
 
 @router.get("/fields/{field_id}/scene-tiles/{scene_id}/truecolor/{z}/{x}/{y}.png")

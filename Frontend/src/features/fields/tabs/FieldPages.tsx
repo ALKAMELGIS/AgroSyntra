@@ -1,12 +1,12 @@
 import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, Shapes, Sprout, TestTubes, Tractor, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { date, ha, num } from "@/lib/format";
+import { date, ha, num, thumbPath } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import { indexColor } from "../indices";
+import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
 import { ReportsTab } from "./ReportsTab";
@@ -22,6 +22,40 @@ function usePath(path: string | null | undefined) {
     return () => { live = false; releaseImageUrl(path); };
   }, [path]);
   return src;
+}
+
+/** One date of the report: the field's own index on that acquisition (clipped, contrast-stretched), loaded when it
+ *  scrolls into view; the field outline in the date's mean colour stands in until then. */
+function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; index: FieldIndex; mean: number | null }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "300px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  const [src, setSrc] = useState<string | null>(null);
+  const path = seen ? `/fields/${field.id}/scene-thumb/${encodeURIComponent(sceneId)}/${index}.png` : null;
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    setBroken(false);
+    imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => { if (live) setBroken(true); });
+    return () => { live = false; setSrc(null); releaseImageUrl(path); };
+  }, [path]);
+  return (
+    <span ref={ref} className="fp-scene-img">
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <path d={thumbPath(field.geometry, 64, 6)} fill={mean != null ? indexColor(index, mean) : "rgba(255,255,255,.12)"} opacity={src && !broken ? 0 : 0.9}
+          stroke={mean != null ? "none" : "rgba(255,255,255,.4)"} strokeDasharray={mean != null ? undefined : "3 3"} />
+      </svg>
+      {src && !broken && <img src={src} alt="" draggable={false} decoding="async" onError={() => setBroken(true)} />}
+      {seen && !src && !broken && <span className="fp-scene-load" aria-hidden />}
+    </span>
+  );
 }
 
 const PRODUCTIVITY_RAMP = "linear-gradient(90deg,#B42318,#F04438,#FDB022,#FEE08B,#A6D96A,#32D583,#039855,#05603A)";
@@ -61,6 +95,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   }
   const s = zm.stats;
   const scenes: SceneCandidate[] = (s.candidates?.length ? s.candidates : zm.scenes) ?? [];
+  const ix: FieldIndex = zm.params?.index && zm.params.index in INDEX_INFO ? zm.params.index : "ndvi";
   return (
     <div className="fp">
       <div className="fp-report">
@@ -100,7 +135,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
         </div>
       </div>
       <div className="fp-sat-head">
-        <h3>NDVI images used in the calculation</h3>
+        <h3>{`${INDEX_INFO[ix].label} images used in the calculation`}</h3>
         {can("analysis:run") && <Button size="sm" icon={<Pencil size={14} />} onClick={onOpenZones}>Edit</Button>}
       </div>
       {scenes.length ? (
@@ -111,12 +146,9 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
             return (
               <div key={sc.id} className={`fp-scene ${used ? "" : "is-off"}`} title={sc.reason ?? undefined}>
                 <span className={`fp-scene-mark ${used ? "is-on" : ""}`}>{used ? <Check size={11} /> : <X size={11} />}</span>
-                <span className="fp-scene-img">
-                  {sc.thumbnail ? <img src={sc.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
-                  <svg viewBox="0 0 10 10" aria-hidden><rect width="10" height="10" rx="2" fill={m != null ? indexColor("ndvi", m) : "#D0D5DD"} /></svg>
-                </span>
+                <SceneThumb field={field} sceneId={sc.id} index={ix} mean={m ?? null} />
                 <span className="fp-scene-date">{new Date(`${sc.date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
-                {m != null && <small className="num subtle">NDVI {num(m)}</small>}
+                {m != null && <small className="num subtle">{`${INDEX_INFO[ix].label} ${num(m)}`}</small>}
               </div>
             );
           })}

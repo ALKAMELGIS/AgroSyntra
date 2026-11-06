@@ -832,3 +832,28 @@ def test_a_cut_off_image_is_recomputed_not_served(client, pro, fake_sentinel, db
     db.expire_all()
     assert storage.complete_png(db.get(IndexObservation, uuid.UUID(o["id"])).image_key)
     assert not list(p.parent.glob(".*.part"))  # no half-written leftovers
+
+
+def test_report_gallery_thumbnail_is_the_fields_index_on_that_date(client, pro, fake_sentinel, db):
+    """Every date of the productivity report shows its own NDVI over the field (clipped), not the raw satellite tile."""
+    import io
+    from datetime import date
+
+    import numpy as np
+    from PIL import Image
+
+    from app.services import storage
+    from tests.conftest import _scenes_between
+
+    a = pro
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Gallery", "geometry": FIELD}).json()["id"]
+    sc = _scenes_between(date(2026, 5, 1), date(2026, 6, 30))[0]
+    r = client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/ndvi.png", headers=a.h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    img = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
+    assert img[0, 0, 3] == 0 and img[..., 3].max() == 255  # clipped to the field
+    assert max(img.shape[:2]) <= 4 * 192
+    assert len(list((storage._root() / f"orgs/{a.org_id}/imagery/{fid}/thumbs").glob("*.png"))) == 1  # kept, with the field
+    again = client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/ndvi.png", headers=a.h)
+    assert again.content == r.content
+    assert client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/nope.png", headers=a.h).status_code == 400

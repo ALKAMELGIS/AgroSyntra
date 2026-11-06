@@ -524,6 +524,7 @@ const FLEET: Record<string, string> = {
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^([A-Za-z0-9-]+) images used in the calculation$/, (m) => `صور ${m[1]} المستخدمة في الحساب`],
   [/^Create (\d+) maps$/, (m) => `إنشاء ${m[1]} خرائط`],
   [/^(\d+) maps created$/, (m) => `تم إنشاء ${m[1]} خرائط`],
   [/^([\d,]+) points · ([\d.]+)% inside the field · ([\d.]+) per ha$/, (m) => `${m[1]} نقطة · ${m[2]}% داخل الحقل · ${m[3]} لكل هكتار`],

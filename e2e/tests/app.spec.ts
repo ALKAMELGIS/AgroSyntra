@@ -322,3 +322,18 @@ test("index timeline: switching dates is instant and never analyses a date twice
   expect(posts.length, "the same date was analysed twice").toBe(new Set(posts).size);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dock.png` });
 });
+
+test("field report: every date of the productivity map shows its own analysis of the field", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the wide field page is a desktop layout");
+  test.setTimeout(150_000);
+  await login(page);
+  await page.getByText("Pivot 1", { exact: true }).first().click();
+  await page.getByRole("tab", { name: "Field report" }).or(page.getByRole("button", { name: "Field report" })).first().click();
+  const scenes = page.locator(".fp-scene");
+  await expect(scenes.first()).toBeVisible({ timeout: 30000 });
+  await page.locator(".fp-scenes").scrollIntoViewIfNeeded();
+  // the picture is the field's index on that date from our API — not the raw Sentinel tile from the catalogue
+  await expect(scenes.first().locator(".fp-scene-img img")).toBeVisible({ timeout: 60000 });
+  expect(await scenes.first().locator("img").getAttribute("src")).toMatch(/^blob:/);
+  if (process.env.SHOT) await page.locator(".fp-scenes").screenshot({ path: `${process.env.SHOT}/report-dates.png` });
+});
