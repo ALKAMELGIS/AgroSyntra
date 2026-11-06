@@ -1,7 +1,7 @@
 import { CloudRain, Sprout, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axis, cursorBand, cursorLine } from "@/design-system/charts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
@@ -200,7 +200,7 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
   const rows = useMemo(() => days.map((d) => ({ t: Date.parse(`${d.date}T00:00:00`), date: d.date, mm: d.precipitation != null && Number.isFinite(d.precipitation) ? d.precipitation : null })), [days]);
   // long periods: one bar per week (daily bars would be hair-thin), short ones: per day
   // bars stay readable on any screen: per day (≤ 70 days), per week (≤ 200), per month beyond
-  const bucket: "day" | "week" | "month" = rows.length > 200 ? "month" : rows.length > 70 ? "week" : "day";
+  const bucket: "day" | "week" | "month" = rows.length > 200 ? "month" : rows.length > 45 ? "week" : "day";
   const weekly = bucket !== "day";
   const bars = useMemo(() => {
     if (bucket === "day") return rows.map((r) => ({ ...r, end: r.date, n: 1 }));
@@ -234,21 +234,30 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
         { label: "Wettest day", value: wettest?.mm ? num(wettest.mm, 1) : "—", unit: wettest?.mm ? "mm" : undefined, hint: wettest?.mm ? shortDate(wettest.date) : undefined },
         { label: "Last rain", value: last ? shortDate(last.date) : "—", hint: dry != null ? (dry === 0 ? "today" : `${dry} dry ${dry === 1 ? "day" : "days"} since`) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} kind="bar" /> : undefined}>
+      legend={known.length > 1 ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} /> : undefined}>
       {known.length > 1 ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={bars} margin={MARGIN} barCategoryGap={bucket === "month" ? "32%" : weekly ? "28%" : "18%"}>
+            <ComposedChart data={bars} margin={MARGIN}>
+              <defs>
+                <linearGradient id="fc-rain-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--fc-rain)" stopOpacity={0.32} />
+                  <stop offset="100%" stopColor="var(--fc-rain)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="date" type="category" ticks={dayTicks} tickFormatter={(d: string) => bucket === "month" ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) : fmt(Date.parse(`${d}T00:00:00`))} {...axis} tickMargin={10} interval="preserveStartEnd" />
+              <XAxis dataKey="date" type="category" padding={{ left: 6, right: 6 }} ticks={dayTicks} tickFormatter={(d: string) => bucket === "month" ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) : fmt(Date.parse(`${d}T00:00:00`))} {...axis} tickMargin={10} interval="preserveStartEnd" />
               <YAxis {...axis} width={Y_W} domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} />
-              <Tooltip cursor={cursorBand} content={({ active, payload }) => {
+              <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as (typeof bars)[number] | undefined;
                 if (!active || !r) return null;
                 return <Tip title={bucket === "month" ? new Date(`${r.date}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : weekly ? `${shortDate(r.date)} – ${shortDate(r.end)}` : date(r.date)}
                   rows={[{ color: "var(--fc-rain)", label: bucket === "month" ? "Rain that month" : weekly ? "Rain that week" : "Rain", value: r.mm == null ? "no data" : `${num(r.mm, 1)} mm` }]} />;
               }} />
-              <Bar dataKey="mm" fill="var(--fc-rain)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+              <Area type="monotone" dataKey="mm" stroke="var(--fc-rain)" strokeWidth={2.5} strokeLinecap="round" fill="url(#fc-rain-fill)" connectNulls
+                isAnimationActive={false} baseValue={0}
+                dot={bars.length <= 16 ? { r: 3, fill: "var(--surface)", stroke: "var(--fc-rain)", strokeWidth: 1.8 } : false}
+                activeDot={{ r: 5.5, fill: "var(--fc-rain)", stroke: "var(--surface)", strokeWidth: 2.5 }} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
