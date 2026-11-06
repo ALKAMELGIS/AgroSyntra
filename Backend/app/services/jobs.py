@@ -108,8 +108,8 @@ def _timeseries(db, job: Job) -> dict:
     rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction)
                       .where(IndexObservation.field_id == field.id))
     for sid, ix, key, vf in rows:
-        if ix in with_images and not key and vf and vf >= 0.05:
-            continue  # stats only so far: redo it with its image
+        if ix in with_images and vf and vf >= 0.05 and (not key or not storage.complete_png(key)):
+            continue  # stats only so far (or its image was cut off): redo it with its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
     # newest first: the dates in view (the strip opens on the latest) fill before the old ones

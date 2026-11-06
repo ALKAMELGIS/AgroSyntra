@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
+import { analyse } from "./analyse";
 import { zoneColor } from "@/gis/mapStyle";
-import { api, imageUrl, releaseImageUrl, type FieldT, type Observation, type Scene, type ZoneMapT } from "@/lib/api";
+import { imageUrl, releaseImageUrl, type FieldT, type Observation, type Scene, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { daysAgo, iso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -95,9 +96,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     if (!pick) return;
     autoStarted.current = autoKey;
     let cancelled = false;
-    api<Observation & { cached: boolean }>(`/fields/${field.id}/analysis`, {
-      body: { scene_id: pick.id, index: indexKey, stretch: "absolute" },
-    }).then((fresh) => {
+    analyse(field.id, pick.id, indexKey).then((fresh) => {
       if (!cancelled) {
         setActiveObservation(fresh);
         if (isIndexLayer(mapLayer)) indexObs.upsert(fresh);
@@ -150,9 +149,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     let cancelled = false;
     (async () => {
       try {
-        const fresh = await api<Observation & { cached: boolean }>(`/fields/${field.id}/analysis`, {
-          body: { scene_id: sid, index: indexKey, stretch: "absolute" },
-        });
+        const fresh = await analyse(field.id, sid, indexKey);
         if (!cancelled) {
           setActiveObservation(fresh);
           if (isIndexLayer(mapLayer)) indexObs.upsert(fresh);

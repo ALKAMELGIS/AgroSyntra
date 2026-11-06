@@ -7,19 +7,25 @@ import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
+import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
 import { mapLayerForIndex, useWorkspace } from "./workspace";
 
 /** A date in the strip: an analysed observation and/or a catalogue scene not analysed yet for this index. */
 type Card = { key: string; date: string; sceneId: string; obs: Observation | null; cloud: number | null };
 
 const CLEAR = 0.3;
-/** field:index pairs already back-filled in this browser session (one automatic fill each). */
-const filled = new Set<string>();
+/** field:index → when its strip was last back-filled in this browser session (re-tried after a while if images are
+ *  still missing, e.g. dates analysed for statistics only by the Status tab). */
+const filled = new Map<string, number>();
+const REFILL_MS = 3 * 60_000;
+/** Dates on each side of the selected one analysed ahead, so stepping through the strip is instant. */
+const AHEAD = 2;
 
 function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; o: Observation | null; contrast: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [seen, setSeen] = useState(false);
+  const [broken, setBroken] = useState(false); // an unreadable stored image falls back to the coloured outline
   const path = o && observationMapReady(o) ? observationImage(o, contrast) : null;
   useEffect(() => {
     const el = ref.current;
@@ -29,6 +35,7 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
     return () => io.disconnect();
   }, [seen]);
   useEffect(() => {
+    setBroken(false);
     if (!path || !seen) { setSrc(null); return; }
     let live = true;
     imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => undefined);
@@ -37,7 +44,7 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
   const cloudy = o != null && o.valid_fraction < CLEAR;
   return (
     <span ref={ref} className="ixd-thumb">
-      {src && !cloudy ? <img src={src} alt="" draggable={false} /> : (
+      {src && !cloudy && !broken ? <img src={src} alt="" draggable={false} decoding="async" onError={() => setBroken(true)} /> : (
         <svg viewBox="0 0 64 64" aria-hidden>
           <path d={thumbPath(field.geometry, 64, 4)} fill={cloudy ? "#D0D5DD" : o?.mean != null ? indexColor(ix, o.mean) : "rgba(255,255,255,.08)"}
             stroke={o ? "none" : "rgba(255,255,255,.45)"} strokeDasharray={o ? undefined : "3 3"} strokeWidth={1.2} />
@@ -95,10 +102,10 @@ export function IndexDock({ field }: { field: FieldT }) {
   // OneSoil shows every date with its picture: fill the strip in one background job (stats + images, all dates)
   useEffect(() => {
     const key = `${field.id}:${ix}`;
-    if (jobId || filled.has(key) || !can("analysis:run") || scenes.loading || obs.all.loading || !cards.length) return;
+    if (jobId || Date.now() - (filled.get(key) ?? 0) < REFILL_MS || !can("analysis:run") || scenes.loading || obs.all.loading || !cards.length) return;
     const missing = cards.filter((c) => !c.obs || (!observationMapReady(c.obs) && c.obs.valid_fraction >= CLEAR)).length;
     if (missing < 2) return;
-    filled.add(key);
+    filled.set(key, Date.now());
     api<Job>(`/fields/${field.id}/timeseries`, { body: { start: daysAgo(180), end: iso(new Date()), indices: [ix], max_cloud: 60, max_scenes: 40, images: true } })
       .then((j) => setJobId(j.id))
       .catch(() => undefined); // plan without time series / no credits: cards still analyse one by one on click
@@ -118,6 +125,23 @@ export function IndexDock({ field }: { field: FieldT }) {
     else el.scrollLeft = el.scrollWidth;
   }, [activeKey, cards.length]);
 
+  // read ahead around the selected date: neighbours' images into the cache, unanalysed neighbours computed in the
+  // background (two at a time, dropped when the selection moves on) — the next click shows at once
+  useEffect(() => {
+    if (!cards.length) return;
+    let at = activeKey ? cards.findIndex((c) => c.sceneId === activeKey) : cards.length - 1;
+    if (at < 0) at = cards.length - 1;
+    const near: Card[] = [];
+    for (let d = 1; d <= AHEAD; d++) for (const i of [at - d, at + d]) if (cards[i]) near.push(cards[i]);
+    const todo: string[] = [];
+    for (const c of [cards[at], ...near]) {
+      if (c.obs && observationMapReady(c.obs)) warmImage(c.obs, contrast);
+      else if (can("analysis:run") && !jobId && (!c.obs || c.obs.valid_fraction >= CLEAR) && (c.cloud == null || c.cloud < 60)) todo.push(c.sceneId);
+    }
+    const t = window.setTimeout(() => prefetchAnalyses(field.id, ix, todo), 250); // let the click's own work go first
+    return () => window.clearTimeout(t);
+  }, [activeKey, cards, ix, contrast, jobId, field.id, can]);
+
   const open = async (c: Card) => {
     setIndexLayerVisible(true);
     if (c.obs && observationMapReady(c.obs)) { setActiveObservation(c.obs); return; }
@@ -128,10 +152,10 @@ export function IndexDock({ field }: { field: FieldT }) {
     if (!can("analysis:run")) return;
     setBusy(c.key);
     try {
-      const fresh = await api<Observation>(`/fields/${field.id}/analysis`, { body: { scene_id: c.sceneId, index: ix, stretch: "absolute" } });
-      obs.upsert(fresh);
-      setActiveObservation(fresh);
-    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+      const fresh = await analyse(field.id, c.sceneId, ix);
+      // only take over the map if the user is still on this date
+      setActiveObservation((cur) => (!cur || cur.scene_id === c.sceneId ? fresh : cur));
+    } catch (e) { toast(errorMessage(e), true); } finally { setBusy((b) => (b === c.key ? null : b)); }
   };
 
   const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
@@ -151,7 +175,7 @@ export function IndexDock({ field }: { field: FieldT }) {
           const on = activeKey === c.sceneId;
           return (
             <button key={c.key} type="button" role="option" aria-selected={on} className={`ixd-card ${on ? "is-on" : ""} ${!o ? "is-new" : ""}`}
-              onClick={() => void open(c)} disabled={busy === c.key}
+              onClick={() => void open(c)} aria-busy={busy === c.key || analysing(field.id, c.sceneId, ix)}
               title={o ? `${info.label} ${num(o.mean)} · ${Math.round(o.valid_fraction * 100)}% clear` : `Not analysed yet · ${c.cloud != null ? `${Math.round(c.cloud)}% cloud in the tile` : ""}`}>
               <CardThumb field={field} ix={ix} o={o} contrast={contrast} />
               {busy === c.key && <Loader2 className="ixd-spin" size={18} />}

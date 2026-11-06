@@ -772,3 +772,63 @@ def _shift_zip(zbytes: bytes, dlat: float = 0.45) -> bytes:
         for ext, b in (("shp", shp), ("shx", shx), ("dbf", dbf)):
             z.writestr(f"harvest.{ext}", b.getvalue())
     return buf.getvalue()
+
+
+def test_identical_analyses_at_once_compute_once(client, pro, fake_sentinel, monkeypatch):
+    """The map layer and the timeline asking for the same date together (or a double click) cost one computation."""
+    import threading
+    import time
+    from datetime import date
+
+    from app.services import indices
+    from tests.conftest import _scenes_between
+
+    a = pro
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Once", "geometry": FIELD}).json()["id"]
+    sc = _scenes_between(date(2026, 5, 1), date(2026, 6, 30))[0]
+    real, calls = indices.analyze, []
+
+    def slow(*args, **kw):
+        calls.append(1)
+        time.sleep(0.4)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(indices, "analyze", slow)
+    out: list = []
+    ts = [threading.Thread(target=lambda: out.append(client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h,
+                                                                  json={"scene_id": sc["id"], "index": "ndvi"}))) for _ in range(3)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert [r.status_code for r in out] == [200, 200, 200], [r.text for r in out]
+    assert len(calls) == 1
+    assert sorted(r.json()["cached"] for r in out) == [False, True, True]
+    assert len({r.json()["id"] for r in out}) == 1
+
+
+def test_a_cut_off_image_is_recomputed_not_served(client, pro, fake_sentinel, db):
+    """A disk that filled up mid-write (older versions) left a truncated PNG: the date is analysed again."""
+    from datetime import date
+
+    from app.services import storage
+    from tests.conftest import _scenes_between
+
+    a = pro
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Cut", "geometry": FIELD}).json()["id"]
+    sc = _scenes_between(date(2026, 5, 1), date(2026, 6, 30))[0]
+    o = client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h, json={"scene_id": sc["id"], "index": "ndvi"}).json()
+    import uuid
+
+    from app.models import IndexObservation
+
+    key = db.get(IndexObservation, uuid.UUID(o["id"])).image_key
+    assert storage.complete_png(key)
+    p = storage._path(key)
+    p.write_bytes(p.read_bytes()[:200])
+    assert not storage.complete_png(key)
+    again = client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h, json={"scene_id": sc["id"], "index": "ndvi"}).json()
+    assert again["cached"] is False and again["id"] == o["id"]
+    db.expire_all()
+    assert storage.complete_png(db.get(IndexObservation, uuid.UUID(o["id"])).image_key)
+    assert not list(p.parent.glob(".*.part"))  # no half-written leftovers

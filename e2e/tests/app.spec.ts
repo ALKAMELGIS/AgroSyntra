@@ -293,3 +293,32 @@ test("date pickers: satellite date (latest / any day), period range kept between
   await page.getByText("Pivot 2", { exact: true }).first().click();
   await expect(page.locator(".fp-period .dp-trigger--pill")).toHaveText(custom, { timeout: 20000 });
 });
+
+test("index timeline: switching dates is instant and never analyses a date twice", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the map dock beside the list is a desktop layout");
+  test.setTimeout(150_000);
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/analysis")) posts.push(r.postData() ?? ""); });
+  await login(page);
+  await page.getByText("Pivot 1", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Show on map" }).click();
+  const cards = page.locator(".ixd-card:not(.ixd-card--ghost)");
+  await expect(cards.first()).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".ixd-card.is-on")).toBeVisible({ timeout: 30000 });
+  const n = await cards.count();
+  for (const i of [n - 2, n - 3, n - 4, n - 3, n - 1]) {
+    // from the click to the card being selected, measured inside the page (no test-runner overhead)
+    const ms = await page.evaluate(async (i) => {
+      const el = document.querySelectorAll<HTMLElement>(".ixd-card:not(.ixd-card--ghost)")[i];
+      const t0 = performance.now();
+      el.click();
+      while (el.getAttribute("aria-selected") !== "true") await new Promise((r) => requestAnimationFrame(r));
+      return performance.now() - t0;
+    }, i);
+    expect(ms, `date ${i} took ${Math.round(ms)} ms to select`).toBeLessThan(400);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(3000);
+  expect(posts.length, "the same date was analysed twice").toBe(new Set(posts).size);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dock.png` });
+});

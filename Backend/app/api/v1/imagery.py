@@ -1,5 +1,6 @@
 import asyncio
 import threading
+from contextlib import contextmanager
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -51,9 +52,37 @@ def scenes(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
 def analyze(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
+    # one computation per field · date · index: a second identical request (map + timeline asking at once, a
+    # double click) waits for the first and gets its stored result instead of computing (and charging) again
+    with _analysis_lock(f"{f.id}:{body.scene_id}:{body.index}"):
+        return _analyze(f, body, ctx)
+
+
+_analysis_locks: dict[str, list] = {}
+_analysis_guard = threading.Lock()
+
+
+@contextmanager
+def _analysis_lock(key: str):
+    with _analysis_guard:
+        ent = _analysis_locks.setdefault(key, [threading.Lock(), 0])
+        ent[1] += 1
+    try:
+        with ent[0]:
+            yield
+    finally:
+        with _analysis_guard:
+            ent[1] -= 1
+            if ent[1] <= 0:
+                _analysis_locks.pop(key, None)
+
+
+def _analyze(f, body: AnalysisIn, ctx: OrgContext):
+    ctx.db.expire_all()
     cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
                                                            IndexObservation.index == body.index)).first()
-    if cached and cached.image_key and (body.stretch == "absolute" or storage.exists(storage.sibling(cached.image_key, "c"))):
+    if cached and cached.image_key and storage.complete_png(cached.image_key) and (
+            body.stretch == "absolute" or storage.exists(storage.sibling(cached.image_key, "c"))):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)

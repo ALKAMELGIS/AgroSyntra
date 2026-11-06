@@ -136,7 +136,7 @@ export type WorkspaceCtx = {
   activeIndex: FieldIndex;
   setActiveIndex: (ix: FieldIndex) => void;
   activeObservation: Observation | null;
-  setActiveObservation: (o: Observation | null) => void;
+  setActiveObservation: (o: Observation | null | ((cur: Observation | null) => Observation | null)) => void;
   indexLayerVisible: boolean;
   setIndexLayerVisible: (v: boolean) => void;
   mapLayer: MapLayerSelection;

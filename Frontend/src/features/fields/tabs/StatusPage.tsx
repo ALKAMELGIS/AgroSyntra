@@ -1,4 +1,5 @@
 import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
+import { analyse } from "../analyse";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
@@ -142,7 +143,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       const best = [...scenes].sort((a, b) => dist(a.date) - dist(b.date) || (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100))[0];
       if (!best) { if (near) setActiveObservation(near); toast(`No Sentinel-2 image within 15 days of ${date(d)}`); return; }
       if (!can("analysis:run")) { toast("Your role can't analyse new dates"); return; }
-      const fresh = await api<Observation>(`/fields/${field.id}/analysis`, { body: { scene_id: best.id, index: ix, stretch: "absolute" } });
+      const fresh = await analyse(field.id, best.id, ix);
       obs.upsert(fresh);
       setActiveObservation(fresh);
       if (fresh.date < period.start || fresh.date > period.end) setPeriod({ range: [ymd(new Date(Date.parse(`${fresh.date}T00:00:00`) - 60 * 864e5)), ymd(new Date(Math.min(Date.now(), Date.parse(`${fresh.date}T00:00:00`) + 60 * 864e5)))] });
