@@ -1,5 +1,7 @@
+import asyncio
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
@@ -170,8 +172,31 @@ def live_config(ctx: OrgContext = Depends(get_org_context)):
     return {"provider": "tiles", "wms_url": None, "fallback": None}
 
 
+# Satellite tiles read remote Cloud-Optimized GeoTIFFs. A map pan asks for dozens at once, and each can wait seconds on
+# the network: run on the API's shared workers they starve every other request (the whole app looks frozen). So they get
+# their own small lane; when it is too busy or a read is too slow the tile comes back empty and uncached (the map asks
+# again on the next pan) while everything else stays responsive.
+_TILE_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="tiles")
+_TILE_MAX_QUEUED = 30
+_tile_queued = 0
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
+async def _tile_lane(fn):
+    global _tile_queued
+    if _tile_queued >= _TILE_MAX_QUEUED:
+        return None
+    _tile_queued += 1
+    try:
+        return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_TILE_POOL, fn), timeout=40)
+    except TimeoutError:
+        return None
+    finally:
+        _tile_queued -= 1
+
+
 @router.get("/fields/{field_id}/tiles/{scene_id}/{layer}/{z}/{x}/{y}.png")
-def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int,
+async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int,
               ctx: OrgContext = Depends(require(Perm.fields_read)),
               vmin: float | None = None, vmax: float | None = None):
     """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field."""
@@ -182,7 +207,10 @@ def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y:
         billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(layer), user=ctx.user)
     if z < 10:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
-    png = live_tiles.render(_scene(scene_id), geo.from_db(f.geom), layer, z, x, y, vmin, vmax)
+    shape = geo.from_db(f.geom)
+    png = await _tile_lane(lambda: live_tiles.render(_scene(scene_id), shape, layer, z, x, y, vmin, vmax))
+    if png is None:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
@@ -225,7 +253,7 @@ def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index:
 
 
 @router.get("/farm-tiles/{layer}/{z}/{x}/{y}.png")
-def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)),
+async def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)),
               mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"), farm_id: uuid.UUID | None = None):
     """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition."""
     if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
@@ -267,12 +295,21 @@ def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(requ
         if mode == "contrast" and e["own"] and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
             pad = (cur["p90"] - cur["p10"]) * 0.2
             lo, hi = cur["p10"] - pad, cur["p90"] + pad
-        try:
-            parts.append((_scene(cur["scene_id"]), geo.from_db(f.geom), lo, hi))
-        except Exception:  # noqa: BLE001 - a scene the catalogue no longer serves just leaves that field unfilled
-            continue
+        parts.append((cur["scene_id"], geo.from_db(f.geom), lo, hi))
         key.append(f"{f.id}:{cur['scene_id']}:{lo}:{hi}:{f.geom_updated_at}")
     if not parts:
         return empty
-    png = live_tiles.render_farm(parts, layer, z, x, y, tuple(sorted(key)))
+
+    def draw() -> bytes | None:
+        ready = []
+        for sid, shape, lo, hi in parts:
+            try:
+                ready.append((_scene(sid), shape, lo, hi))
+            except Exception:  # noqa: BLE001 - a scene the catalogue no longer serves just leaves that field unfilled
+                continue
+        return live_tiles.render_farm(ready, layer, z, x, y, tuple(sorted(key))) if ready else live_tiles.EMPTY_PNG
+
+    png = await _tile_lane(draw)
+    if png is None:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})

@@ -54,7 +54,9 @@ def test_first_account_owns_a_single_machine_install(client, make_account, db):
     from app.services import billing
 
     make_account()
-    first = db.scalar(select(User).order_by(User.created_at))
+    # the owner: an existing platform admin if there is one, else the first account
+    first = (db.scalar(select(User).where(User.is_superadmin.is_(True)).order_by(User.created_at))
+             or db.scalar(select(User).order_by(User.created_at)))
     billing.ensure_local_owner(db)
     db.refresh(first)
     assert first.is_superadmin

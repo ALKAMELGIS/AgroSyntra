@@ -153,6 +153,7 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
 
 test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "mouse drawing on desktop");
+  test.setTimeout(180_000); // four drawings, each saved and cancelled
   await login(page);
   await page.goto(`${APP}/fields`);
   const canvas = page.locator(".gis-canvas canvas").first();

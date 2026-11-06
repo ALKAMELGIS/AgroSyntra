@@ -101,6 +101,9 @@ GDAL_ENV = {
     "VSI_CACHE": "TRUE",
     "GDAL_HTTP_MAX_RETRY": "3",
     "GDAL_HTTP_RETRY_DELAY": "1",
+    # a stalled connection must fail, not hang a worker forever
+    "GDAL_HTTP_CONNECTTIMEOUT": "10",
+    "GDAL_HTTP_TIMEOUT": "30",
 }
 
 

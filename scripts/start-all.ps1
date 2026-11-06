@@ -67,7 +67,11 @@ function Need-Install([string]$dir) {
 }
 $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
 
-if ($Quiet -and -not $installs -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+# the API runs without auto-reload (on Windows a reload can hang it): restart it when its code changed since it started
+$apiStamp = Join-Path $root '.local\api-code.txt'
+$apiCode = "$((Get-ChildItem "$root\Backend\app" -Recurse -Filter *.py -ErrorAction SilentlyContinue | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)"
+$apiStale = -not (Test-Path $apiStamp) -or ((Get-Content $apiStamp -ErrorAction SilentlyContinue) -ne $apiCode)
+if ($Quiet -and -not $installs -and -not $apiStale -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
 # 1) database: SQLite by default (one file, Backend\storage\agrosyntra.db - nothing to start).
 #    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local, a Windows service, or Docker
@@ -164,7 +168,9 @@ function Start-Server([string]$title, [string]$dir, [string]$cmd, [string]$log) 
   }
 }
 if ((Test-Port 8000) -and -not (Test-Api)) { Write-Host 'The API is not answering: restarting it...'; Stop-Port 8000 }
-if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000' 'api.log' }
+elseif ((Test-Port 8000) -and $apiStale) { Write-Host 'The API was updated: restarting it...'; Stop-Port 8000 }
+if (-not (Test-Port 8000)) { Set-Content -Path $apiStamp -Value $apiCode }
+if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000' 'api.log' }
 if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'set AGS_NO_API_AUTOSTART=1&& npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
 if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 127.0.0.1' 'site.log' }
 
