@@ -65,10 +65,11 @@ function usePath(path: string | null) {
 function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Observation | null; neighbours: GeoJSON.FeatureCollection }) {
   const [expanded, setExpanded] = useState(false);
   const sid = obs?.scene_id ?? null;
-  const tiles = useMemo(() => (sid ? [`${API_BASE}/api/v1/fields/${field.id}/scene-tiles/${encodeURIComponent(sid)}/truecolor/{z}/{x}/{y}.png`] : null), [field.id, sid]);
-  // the acquisition date and cloud cover of the scene actually shown
-  const cc = obs?.cloud_cover;
-  const label = obs ? `Satellite image, ${date(obs.date)}${cc != null ? ` · clouds ${Math.round(cc)}%` : ""}` : "Satellite image";
+  // clipped to the field (AOI mask): only the field's own pixels of that date, clouds / shadows grey
+  const tiles = useMemo(() => (sid ? [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sid)}/truecolor/{z}/{x}/{y}.png`] : null), [field.id, sid]);
+  // metadata measured on the AOI too: the share of the field hidden by clouds or shadows (SCL), not the whole scene's
+  const fieldClouds = obs && obs.valid_fraction != null && !obs.id.startsWith("live:") ? Math.round((1 - obs.valid_fraction) * 100) : null;
+  const label = obs ? `Satellite image, ${date(obs.date)}${fieldClouds != null ? ` · clouds over field ${fieldClouds}%` : ""}` : "Satellite image";
   return (
     <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={null} corners={null} tiles={tiles}
       expanded={expanded} onExpand={() => setExpanded(true)} onCloseExpand={() => setExpanded(false)}

@@ -614,6 +614,7 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^, (.+)$/, (m) => `، ${cropAr(m[1])}`],
   [/^Sown (.+?)(?: · day (\d+))?(?: · harvest (.+))?$/, (m) => `البذر ${tr2(m[1])}${m[2] ? ` · اليوم ${m[2]}` : ""}${m[3] ? ` · الحصاد ${tr2(m[3])}` : ""}`],
   [/^(\d+) clear dates$/, (m) => `${m[1]} تاريخ صافٍ`],
+  [/^Satellite image, (.+) · clouds over field (\d+)%$/, (m) => `صورة القمر الصناعي، ${tr2(m[1])} · غيوم فوق الحقل ${m[2]}%`],
   [/^Satellite image, (.+) · clouds (\d+)%$/, (m) => `صورة القمر الصناعي، ${tr2(m[1])} · غيوم ${m[2]}%`],
   [/^Satellite image, (.+)$/, (m) => `صورة القمر الصناعي، ${tr2(m[1])}`],
   [/^(.+)\. Postpone spraying; check pivots and shade nets\.$/, (m) => `${m[1]}. أجّل الرش وتفقد المحاور وشبك التظليل.`],
