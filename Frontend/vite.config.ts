@@ -1,20 +1,78 @@
 import react from "@vitejs/plugin-react";
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, openSync } from "node:fs";
+import { createConnection } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+
+const portOpen = (port: number) =>
+  new Promise<boolean>((done) => {
+    const s = createConnection({ host: "127.0.0.1", port });
+    s.once("connect", () => { s.destroy(); done(true); });
+    s.once("error", () => done(false));
+    s.setTimeout(800, () => { s.destroy(); done(false); });
+  });
+
+/** Starting the web app starts the API too (SQLite needs no database server), so `npm run dev` is the whole system.
+ *  Skipped when the API already runs, when VITE_PROXY_TARGET points elsewhere, or with AGS_NO_API_AUTOSTART=1. */
+function agrosyntraApi(): Plugin {
+  let child: ChildProcess | null = null;
+  return {
+    name: "agrosyntra-api",
+    apply: "serve",
+    async configureServer(server) {
+      if (process.env.AGS_NO_API_AUTOSTART || process.env.VITE_PROXY_TARGET) return;
+      if (await portOpen(8000)) return;
+      const backend = join(repoRoot, "Backend");
+      const py = [join(backend, ".venv", "Scripts", "python.exe"), join(backend, ".venv", "bin", "python")].find((p) => existsSync(p));
+      if (!py) {
+        server.config.logger.warn("\n  AgroSyntra API: Backend/.venv is missing, so the API can't start.\n  Run: cd Backend; python -m venv .venv; .venv\\Scripts\\pip install -r requirements.txt\n");
+        return;
+      }
+      const logs = join(repoRoot, ".local", "logs");
+      mkdirSync(logs, { recursive: true });
+      const out = openSync(join(logs, "api.log"), "a");
+      child = spawn(py, ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"], {
+        cwd: backend, stdio: ["ignore", out, out], windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      });
+      child.on("exit", (code) => { if (code) server.config.logger.error(`  AgroSyntra API stopped (exit ${code}); see .local/logs/api.log`); child = null; });
+      const stop = () => { try { child?.kill(); } catch { /* already gone */ } };
+      server.httpServer?.once("close", stop);
+      process.once("exit", stop);
+      for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => { stop(); process.exit(0); });
+      server.config.logger.info("  AgroSyntra API: starting on http://127.0.0.1:8000 (log: .local/logs/api.log)");
+    },
+  };
+}
 
 export default defineConfig({
   envDir: repoRoot,
   /** MAPBOX_ACCESS_TOKEN in root .env works alongside VITE_MAPBOX_ACCESS_TOKEN */
   envPrefix: ["VITE_", "MAPBOX_"],
-  plugins: [react()],
+  plugins: [react(), agrosyntraApi()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000", changeOrigin: true } },
+    proxy: {
+      "/api": {
+        target: process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000",
+        changeOrigin: true,
+        // API not reachable (still starting, or stopped): a clear answer instead of a bare "Internal Server Error"
+        configure: (proxy) => {
+          proxy.on("error", (_err, _req, res) => {
+            const r = res as import("node:http").ServerResponse;
+            if (!r || r.headersSent || typeof r.writeHead !== "function") return;
+            r.writeHead(503, { "content-type": "application/json" });
+            r.end(JSON.stringify({ detail: { code: "api_offline", message: "The AgroSyntra server is starting or not running. Wait a few seconds and try again (details: .local/logs/api.log)." } }));
+          });
+        },
+      },
+    },
   },
   build: {
     chunkSizeWarningLimit: 1500,

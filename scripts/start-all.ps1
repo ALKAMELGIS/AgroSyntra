@@ -142,7 +142,7 @@ function Start-Server([string]$title, [string]$dir, [string]$cmd, [string]$log) 
   }
 }
 if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000' 'api.log' }
-if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
+if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'set AGS_NO_API_AUTOSTART=1&& npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
 if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 127.0.0.1' 'site.log' }
 
 $ok = (Wait-Port 8000 90) -and (Wait-Port 5173 90) -and (Wait-Port 5174 90)

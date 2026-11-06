@@ -58,13 +58,20 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retry = tr
   else if (opts.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.body); }
   const signal = opts.signal ?? AbortSignal.timeout(25_000);
   let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal });
-  } catch (e) {
-    const msg = e instanceof DOMException && e.name === "TimeoutError"
-      ? "The server is not responding. Start the API (uvicorn) and database (docker compose up -d db), then try again."
-      : "Cannot reach the API. Check that the backend is running on port 8000.";
-    throw new ApiError(0, "network_error", msg);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal });
+    } catch (e) {
+      const msg = e instanceof DOMException && e.name === "TimeoutError"
+        ? "The server is not responding. Open AgroSyntra again, then try again."
+        : "Cannot reach the AgroSyntra server. Open AgroSyntra again, then try again.";
+      throw new ApiError(0, "network_error", msg);
+    }
+    // the API is still starting (the web app starts it): the request never reached it, so waiting and resending is safe
+    if (res.status !== 503 || attempt >= 12 || signal.aborted) break;
+    const offline = await res.clone().json().then((p) => p?.detail?.code === "api_offline", () => false);
+    if (!offline) break;
+    await new Promise((r) => setTimeout(r, 1500));
   }
   if (res.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/")) {
     if (await refresh()) return api<T>(path, opts, false);
