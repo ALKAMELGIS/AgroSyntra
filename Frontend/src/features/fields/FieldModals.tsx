@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
 import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT, type Season } from "@/lib/api";
 import { ha } from "@/lib/format";
@@ -190,15 +191,15 @@ export function CropModal({ field, seasons, onClose, onSaved }: { field: FieldT;
       ) : (
         <div className="grid grid-3">
           <Field label="New season"><Input value={season.name} onChange={(e) => setSeason({ ...season, name: e.target.value })} /></Field>
-          <Field label="Starts"><Input type="date" value={season.start_date} onChange={(e) => setSeason({ ...season, start_date: e.target.value })} /></Field>
-          <Field label="Ends"><Input type="date" value={season.end_date} onChange={(e) => setSeason({ ...season, end_date: e.target.value })} /></Field>
+          <Field label="Starts"><DateInput value={season.start_date} onChange={(v) => setSeason({ ...season, start_date: v })} aria-label="Starts" /></Field>
+          <Field label="Ends"><DateInput value={season.end_date} onChange={(v) => setSeason({ ...season, end_date: v })} aria-label="Ends" /></Field>
         </div>
       )}
       <div className="grid grid-2">
         <Field label="Crop"><CropSelect value={f.crop} onChange={(v) => setF({ ...f, crop: v })} extra={CROPS} /></Field>
         <Field label="Variety / hybrid"><Input value={f.variety} onChange={(e) => setF({ ...f, variety: e.target.value })} /></Field>
-        <Field label="Sowing / planting date"><Input type="date" value={f.sowing_date} onChange={(e) => setF({ ...f, sowing_date: e.target.value })} /></Field>
-        <Field label="Harvest date (expected or actual)"><Input type="date" value={f.harvest_date} onChange={(e) => setF({ ...f, harvest_date: e.target.value })} /></Field>
+        <Field label="Sowing / planting date"><DateInput value={f.sowing_date} onChange={(v) => setF({ ...f, sowing_date: v })} aria-label="Sowing / planting date" /></Field>
+        <Field label="Harvest date (expected or actual)"><DateInput value={f.harvest_date} onChange={(v) => setF({ ...f, harvest_date: v })} aria-label="Harvest date" /></Field>
         <Field label="Expected yield (t/ha)"><Input type="number" min={0} step="0.1" value={f.expected_yield_t_ha} onChange={(e) => setF({ ...f, expected_yield_t_ha: e.target.value })} /></Field>
         <Field label="Measured yield (t/ha)" hint="From a scale or yield monitor"><Input type="number" min={0} step="0.1" value={f.actual_yield_t_ha} onChange={(e) => setF({ ...f, actual_yield_t_ha: e.target.value })} /></Field>
       </div>

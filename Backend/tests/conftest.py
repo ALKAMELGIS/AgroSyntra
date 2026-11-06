@@ -182,3 +182,12 @@ def _fresh_band_cache():
 
     indices._BAND_STACK_CACHE.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_catalogue_cache():
+    """Scene searches / scenes are cached in-process: every test starts from an empty cache."""
+    from app.services import sentinel
+
+    sentinel.clear_cache()
+    yield

@@ -1,5 +1,6 @@
 import { Copy, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Button, Field, Input, Modal, useToast } from "@/design-system/components";
 import { api, type Crop, type FieldT, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -251,8 +252,8 @@ function NewSeasonModal({ seasons, onClose, onCreated }: { seasons: Season[]; on
     <Modal title="New season" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!s.name.trim() || s.end_date <= s.start_date} onClick={save}>Create</Button></>}>
       <div className="grid grid-3">
         <Field label="Name"><Input value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></Field>
-        <Field label="Starts"><Input type="date" value={s.start_date} onChange={(e) => setS({ ...s, start_date: e.target.value })} /></Field>
-        <Field label="Ends"><Input type="date" value={s.end_date} onChange={(e) => setS({ ...s, end_date: e.target.value })} /></Field>
+        <Field label="Starts"><DateInput value={s.start_date} onChange={(v) => setS({ ...s, start_date: v })} aria-label="Starts" /></Field>
+        <Field label="Ends"><DateInput value={s.end_date} onChange={(v) => setS({ ...s, end_date: v })} aria-label="Ends" /></Field>
       </div>
     </Modal>
   );

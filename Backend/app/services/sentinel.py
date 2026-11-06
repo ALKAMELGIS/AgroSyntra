@@ -2,6 +2,8 @@
 backup — any Sentinel Hub failure (credentials, quota, outage, timeout) falls back to Earth Search for that request."""
 import logging
 import re
+import threading
+import time
 from datetime import date
 from typing import Any
 
@@ -41,7 +43,54 @@ def _scene(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Catalogue answers are cached: opening a field asks for the same date range from several panels at once, and a
+# search costs 1-4 s. Identical concurrent searches share one request; results live 10 min (6 h for past ranges,
+# which no new acquisition can change) and seed the scene cache, so tiles of those dates need no extra lookup.
+_SEARCH: dict[tuple, tuple[float, list]] = {}
+_SEARCH_LOCKS: dict[tuple, threading.Lock] = {}
+_SCENES: dict[str, dict] = {}
+_mx = threading.Lock()
+
+
+def _remember(scenes: list[dict]) -> None:
+    with _mx:
+        if len(_SCENES) > 5000:
+            _SCENES.clear()
+        for sc in scenes:
+            if sc.get("id") and sc.get("assets"):
+                _SCENES[sc["id"]] = sc
+
+
 def search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50) -> list[dict[str, Any]]:
+    key = (geom.wkb if geom is not None else b"", start, end, float(max_cloud), int(limit), imagery_config.sentinel_hub_first())
+    with _mx:
+        hit = _SEARCH.get(key)
+        if hit and hit[0] > time.monotonic():
+            return [dict(x) for x in hit[1]]
+        lock = _SEARCH_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        with _mx:
+            hit = _SEARCH.get(key)
+            if hit and hit[0] > time.monotonic():
+                return [dict(x) for x in hit[1]]
+        out = _search_scenes(geom, start, end, max_cloud, limit)
+        ttl = 6 * 3600 if (date.today() - end).days > 2 else 600
+        with _mx:
+            if len(_SEARCH) > 500:
+                _SEARCH.clear()
+                _SEARCH_LOCKS.clear()
+            _SEARCH[key] = (time.monotonic() + ttl, out)
+        _remember(out)
+        return [dict(x) for x in out]
+
+
+def clear_cache() -> None:
+    with _mx:
+        _SEARCH.clear()
+        _SCENES.clear()
+
+
+def _search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50) -> list[dict[str, Any]]:
     if imagery_config.sentinel_hub_first():
         from app.services import sentinel_hub
 
@@ -111,6 +160,16 @@ def _dedupe_scenes(scenes: list[dict[str, Any]], limit: int) -> list[dict[str, A
 
 
 def get_scene(scene_id: str) -> dict[str, Any]:
+    with _mx:
+        hit = _SCENES.get(scene_id)
+    if hit is not None:
+        return hit
+    sc = _get_scene(scene_id)
+    _remember([sc])
+    return sc
+
+
+def _get_scene(scene_id: str) -> dict[str, Any]:
     # Sentinel Hub catalog ids are ESA product names ("S2B_MSIL2A_..."); Earth Search ids look like "S2A_40RCN_20260802_0_L2A".
     if scene_id.startswith("S2") and "_MSIL2A_" in scene_id:
         if imagery_config.sentinel_hub_first():

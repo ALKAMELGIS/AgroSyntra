@@ -28,7 +28,7 @@ import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import type { SheetSize } from "./FieldDetail";
 import {
   defaultLayerState, emptyLayers, mapLayerForIndex, Workspace,
-  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool,
+  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx,
 } from "./workspace";
 import "./fields.css";
 import "./workspace.css";
@@ -88,6 +88,9 @@ export default function FieldsWorkspace() {
   const [fieldPanel, setFieldPanel] = useState<FieldPanelMode>("closed");
   const [activeIndex, setActiveIndex] = useState<FieldIndex>("ndvi");
   const [activeObservation, setActiveObservation] = useState<Observation | null>(null);
+  // the chosen date range survives navigation (and a reload of the tab)
+  const [period, setPeriodState] = useState<WorkspaceCtx["period"]>(() => { try { return JSON.parse(sessionStorage.getItem("ags.period") || "null"); } catch { return null; } });
+  const setPeriod = useCallback((p: WorkspaceCtx["period"]) => { setPeriodState(p); try { sessionStorage.setItem("ags.period", JSON.stringify(p)); } catch { /* storage blocked */ } }, []);
   const [indexLayerVisible, setIndexLayerVisible] = useState(true);
   const [mapLayer, setMapLayer] = useState<MapLayerSelection>({ kind: "crop" });
   const [fieldMapLabel, setFieldMapLabel] = useLocalState<FieldMapLabel>("ags.ws.labels", "name_area");
@@ -226,9 +229,9 @@ export default function FieldsWorkspace() {
     pickPoint: (cb: (l: [number, number]) => void) => setTool({ kind: "point", label: "Click on the map to place the point", onPick: (l) => { setToolState(null); cb(l); } }),
     setTool,
     fieldPanel: selected ? fieldPanel : "closed" as FieldPanelMode,
-    setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, indexLayerVisible, setIndexLayerVisible,
+    setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, period, setPeriod, indexLayerVisible, setIndexLayerVisible,
     mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast,
-  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast]);
+  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast]);
 
   const analysisOnMap = Boolean(layers.zones);
   const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {

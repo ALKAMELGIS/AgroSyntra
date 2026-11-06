@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowLeft, Check, Download, Droplets, FlaskConical, Layers, Pencil, Plus, RotateCcw, Sprout, SprayCan, Trash2, Wheat } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Alert, Spinner, Switch, useToast } from "@/design-system/components";
 import { zoneColor } from "@/gis/mapStyle";
 import { api, download, RATE_UNITS, type FieldT, type Prescription, type Product, type RxSummary, type TrialConfig, type ZoneMapT } from "@/lib/api";
@@ -353,7 +354,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
               <label className="vra-lbl">Name</label>
               <input className="input vra-in" value={name} onChange={(e) => setName(e.target.value)} placeholder={`${k.label} · ${field.name}`} />
               <label className="vra-lbl">Application date</label>
-              <input className="input vra-in" type="date" value={appDate ?? ""} onChange={(e) => setAppDate(e.target.value)} />
+              <DateInput className="vra-in" value={appDate ?? ""} onChange={(v) => setAppDate(v)} aria-label="Application date" />
               <label className="vra-lbl">Notes</label>
               <input className="input vra-in" value={notes} onChange={(e) => setNotes(e.target.value)} />
               {classes.map((c) => (

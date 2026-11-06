@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
+import { DateRangePicker } from "@/design-system/DatePicker";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, ChartTip, cursorBand, grid } from "@/design-system/charts";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
@@ -64,11 +65,7 @@ export function FleetReport({ onClose, onSelect }: { onClose: () => void; onSele
               <button key={k} type="button" role="tab" aria-selected={preset === k} onClick={() => { setPreset(k); setRange(fn()); }}>{label}</button>
             ))}
           </div>
-          <label className="fr-dates">
-            <input className="input" type="date" value={range[0]} max={range[1]} onChange={(e) => { setPreset(""); setRange([e.target.value, range[1]]); }} aria-label="From" />
-            <span>→</span>
-            <input className="input" type="date" value={range[1]} min={range[0]} max={iso(new Date())} onChange={(e) => { setPreset(""); setRange([range[0], e.target.value]); }} aria-label="To" />
-          </label>
+          <DateRangePicker value={range as [string, string]} presets={[]} onChange={(r) => { setPreset(""); setRange(r); }} />
         </div>
         {(days > 31 || days < 1) && <p className="fc-err">Choose a period of up to 31 days</p>}
         {rep.loading && !r && <Spinner />}

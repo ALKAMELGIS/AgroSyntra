@@ -124,6 +124,7 @@ test("spectral lab computes a composite and an index for a field", async ({ page
 });
 
 test("field data: an EC survey becomes a map of the field", async ({ page, viewport }) => {
+  test.setTimeout(150_000); // upload, parse, grid, five vector zone sets
   test.skip((viewport?.width ?? 0) < 1100, "the wide field page is a desktop layout");
   await login(page);
   await page.getByText("Palm block A").first().click();
@@ -256,4 +257,39 @@ test("editing tools: move, rotate, scale with undo / redo, then cancel", async (
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/edit-tools.png` });
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(bar).toHaveCount(0);
+});
+
+test("date pickers: satellite date (latest / any day), period range kept between fields", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the wide field page is a desktop layout");
+  test.setTimeout(120_000);
+  await login(page);
+  await page.getByText("Pivot 1", { exact: true }).first().click();
+  const pill = page.locator(".dd-date");
+  await expect(pill).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".dd-live")).toBeVisible(); // latest by default
+  const latest = await pill.innerText();
+  // an earlier day from the calendar: historical, not "latest" any more
+  await page.getByRole("button", { name: "Previous date" }).click();
+  await expect(page.locator(".dd-live")).toHaveCount(0);
+  await pill.click();
+  await expect(page.locator(".cal-day.mark").first()).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dp-data.png` });
+  await page.locator(".dp-foot button", { hasText: "Latest" }).click();
+  await expect(pill).toHaveText(latest);
+  await expect(page.locator(".dd-live")).toBeVisible();
+  // the period: a preset, then a custom range on the calendar
+  const range = page.locator(".fp-period .dp-trigger--pill");
+  await range.click();
+  await page.getByRole("button", { name: "Last 90 days" }).click();
+  await expect(range).toContainText("Last 90 days");
+  await range.click();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dp-range.png` });
+  const days = page.locator(".dp-range .cal-day:not(.out)");
+  await days.nth(2).click();
+  await days.nth(9).click();
+  await expect(range).not.toContainText("Last 90 days");
+  const custom = await range.innerText();
+  // another field keeps the chosen period
+  await page.getByText("Pivot 2", { exact: true }).first().click();
+  await expect(page.locator(".fp-period .dp-trigger--pill")).toHaveText(custom, { timeout: 20000 });
 });

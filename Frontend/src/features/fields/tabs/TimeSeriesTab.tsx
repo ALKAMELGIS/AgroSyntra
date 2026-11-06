@@ -1,8 +1,9 @@
 import { Activity, AlertTriangle, Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import {Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis} from "recharts";
 import { axis, ChartLegend, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
-import { Alert, Button, Empty, Field, Input, Progress, Spinner, useToast } from "@/design-system/components";
+import { Alert, Button, Empty, Field, Progress, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT, type Job, type Observation, type Rec } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { dateShort, daysAgo, iso, num } from "@/lib/format";
@@ -58,8 +59,8 @@ export function TimeSeriesTab({ field }: { field: FieldT }) {
       {can("analysis:run") && (
         <div className="card-flat col gap-3">
           <div className="grid grid-2">
-            <Field label="From"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-            <Field label="To"><Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+            <Field label="From"><DateInput value={start} onChange={setStart} clearable={false} aria-label="From" /></Field>
+            <Field label="To"><DateInput value={end} onChange={setEnd} clearable={false} aria-label="To" /></Field>
           </div>
           <div className="row between">
             <span className="subtle">NDVI, NDMI & NDWI stats · up to 16 scenes (one COG read per scene) · 3 credits</span>

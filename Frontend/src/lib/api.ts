@@ -51,7 +51,21 @@ export function authHeaders(): Record<string, string> {
 
 type Opts = { method?: string; body?: unknown; form?: FormData; raw?: boolean; signal?: AbortSignal };
 
-export async function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
+/** Identical GETs in flight at the same moment (several panels opening one field) share one request. */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function api<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
+  const plainGet = !opts.method && opts.body === undefined && !opts.form && !opts.raw && !opts.signal;
+  if (!plainGet) return request<T>(path, opts, retry);
+  const key = `${session?.org_id ?? ""}|${path}`;
+  const hit = inflight.get(key);
+  if (hit) return hit.then((v) => (v && typeof v === "object" && !(v instanceof Blob) ? structuredClone(v) : v)) as Promise<T>; // own copy: callers may sort / edit
+  const p = request<T>(path, opts, retry).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function request<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
   const headers: Record<string, string> = authHeaders();
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
@@ -74,7 +88,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}, retry = tr
     await new Promise((r) => setTimeout(r, 1500));
   }
   if (res.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/")) {
-    if (await refresh()) return api<T>(path, opts, false);
+    if (await refresh()) return request<T>(path, opts, false);
   }
   if (!res.ok) {
     let payload: any = null;

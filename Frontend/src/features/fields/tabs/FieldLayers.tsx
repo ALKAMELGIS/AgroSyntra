@@ -1,5 +1,6 @@
 import { Download, FileUp, Layers, Shapes, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Alert, Button, Field, Input, Select, useToast } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { api, download, imageUrl, releaseImageUrl, type Corners, type FieldT, type ZoneMapT } from "@/lib/api";
@@ -133,7 +134,7 @@ export function FieldLayers({ field, kind }: { field: FieldT; kind: LayerKind })
           </fieldset>
           <div className="ly-form">
             <Field label="Unit"><Input dir="ltr" value={unit} placeholder={kind === "ec" ? "mS/m" : kind === "as_applied" ? "kg/ha" : "e.g. mg/kg"} onChange={(e) => setUnit(e.target.value)} /></Field>
-            <Field label={kind === "as_applied" ? "Applied on" : "Measured on"}><Input type="date" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+            <Field label={kind === "as_applied" ? "Applied on" : "Measured on"}><DateInput value={when} onChange={setWhen} aria-label={kind === "as_applied" ? "Applied on" : "Measured on"} /></Field>
             {cols.length === 1 && <Field label="Name (optional)"><Input value={name} placeholder={cols[0]} onChange={(e) => setName(e.target.value)} /></Field>}
           </div>
           <div className="row gap-2">

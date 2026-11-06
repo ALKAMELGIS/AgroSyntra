@@ -299,6 +299,10 @@ const W: Record<string, string> = {
   "Click the centre": "انقر المركز", "Click to set the radius": "انقر لتحديد نصف القطر",
   "Press and drag around the field; release to finish": "اضغط واسحب حول الحقل، ثم أفلت للإنهاء",
   "Draw": "ارسم", "Ask the assistant": "اسأل المساعد", "Import GeoJSON / Shapefile": "استيراد GeoJSON / Shapefile",
+  // date pickers
+  "Latest": "الأحدث", "Historical": "تاريخي", "Clear": "مسح", "Pick a date": "اختر تاريخاً", "Pick the end date": "اختر تاريخ النهاية",
+  "Last 30 days": "آخر 30 يوماً", "Last 90 days": "آخر 90 يوماً", "This year": "هذا العام", "Last year": "العام الماضي", "Choose a date": "اختر تاريخاً",
+  "Your role can't analyse new dates": "دورك لا يسمح بتحليل تواريخ جديدة",
 };
 
 export const CROPS_AR: Record<string, string> = {"Alfalfa": "برسيم حجازي", "Barley, spring": "شعير ربيعي", "Barley, winter": "شعير شتوي", "Bean, kidney": "فاصوليا حمراء", "Buckwheat": "حنطة سوداء", "Canola": "كانولا", "Carrot": "جزر", "Chickpea": "حمص", "Corn, grain": "ذرة حبوب", "Corn, silage": "ذرة علفية", "Cotton": "قطن", "Cucumber": "خيار", "Date palm": "نخيل التمر", "Fallow": "أرض متروكة", "Flax": "كتان", "Grapes": "عنب", "Lemon": "ليمون", "Lentil": "عدس", "Lettuce": "خس", "Maize silage": "ذرة علفية", "Millet": "دخن", "Oats": "شوفان", "Olive": "زيتون", "Onion": "بصل", "Orange": "برتقال", "Peanuts": "فول سوداني", "Peas": "بازلاء", "Pepper": "فلفل", "Potato": "بطاطس", "Rapeseed, winter": "لفت زيتي شتوي", "Rhodes grass": "حشيشة رودس", "Rice": "أرز", "Rye": "جاودار", "Sorghum": "ذرة رفيعة", "Soybean": "فول الصويا", "Sudan grass": "حشيشة السودان", "Sugar beet": "بنجر سكري", "Sugarcane": "قصب السكر", "Sunflower": "دوار الشمس", "Tomato": "طماطم", "Watermelon": "بطيخ", "Wheat, durum": "قمح قاسي", "Wheat, spring": "قمح ربيعي", "Wheat, winter": "قمح شتوي"};
@@ -548,6 +552,7 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Switch to (Free|Basic|Professional|Enterprise)$/, (m) => `التحويل إلى ${m[1]}`],
   [/^Choose (Free|Basic|Professional|Enterprise)$/, (m) => `اختر ${m[1]}`],
   [/^(\d+) of (\d+) done$/, (m) => `${m[1]} من ${m[2]} مكتملة`],
+  [/^No Sentinel-2 image within 15 days of (.+)$/, (m) => `لا توجد صورة Sentinel-2 خلال 15 يوماً من ${tr2(m[1])}`],
   [/^Step (\d+) of (\d+)$/, (m) => `الخطوة ${m[1]} من ${m[2]}`],
   [/^NDVI fell ([\d.]+) since (.+)\. Check the weakest areas on the map, the irrigation and for pests\.$/, (m) => `انخفض NDVI بمقدار ${m[1]} منذ ${m[2]}. افحص أضعف المناطق على الخريطة، والري، والآفات.`],
   [/^The root zone is at (.+)% of its water\. Plan the next irrigation in the Irrigation tab\.$/, (m) => `منطقة الجذور عند ${m[1]}% من مائها. خطّط للري القادم في تبويب الري.`],

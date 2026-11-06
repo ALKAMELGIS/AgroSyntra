@@ -1,5 +1,6 @@
 import { Droplets, Gauge, Info, Plus, Settings2, Timer, Waves } from "lucide-react";
 import { useState } from "react";
+import { DateInput, todayYmd } from "@/design-system/DatePicker";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, grid, line } from "@/design-system/charts";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
@@ -210,7 +211,7 @@ function LogModal({ field, hasFlow, suggestMm, onClose, onSaved }: { field: Fiel
   return (
     <Modal title="Log irrigation" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!(Number(amount) > 0)} onClick={save}>Save</Button></>}>
       <div className="ir-form">
-        <label className="ir-f"><span>Date</span><input className="input" type="date" value={d} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setD(e.target.value)} /></label>
+        <div className="ir-f"><span>Date</span><DateInput value={d} max={todayYmd()} onChange={setD} clearable={false} aria-label="Date" /></div>
         <label className="ir-f"><span>Amount applied</span>
           <span className="als-in"><input className="input num" type="number" min={0} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <select className="select" value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} style={{ width: 96 }}>

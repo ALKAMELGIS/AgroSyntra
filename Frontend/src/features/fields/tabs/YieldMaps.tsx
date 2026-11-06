@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Download, FileUp, FlaskConical, Trash2, Upload, Wheat, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api, API_BASE, authHeaders, imageUrl, releaseImageUrl, type Corners, type FieldT, type Prescription, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -394,7 +395,7 @@ function UploadModal({ field, seasons, onClose, onDone }: { field: FieldT; seaso
                 </select>
               </label>
               <label><span>Crop</span><input className="input" value={crop} onChange={(e) => setCrop(e.target.value)} placeholder="e.g. Wheat" /></label>
-              <label><span>Harvest date</span><input className="input" type="date" value={harvest ?? ""} onChange={(e) => setHarvest(e.target.value)} /></label>
+              <label><span>Harvest date</span><DateInput value={harvest ?? ""} onChange={(v) => setHarvest(v)} aria-label="Harvest date" /></label>
             </div>
             <label className="yu-name"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={`${crop || "Yield"} ${harvest ? new Date(harvest).getFullYear() : ""}`} /></label>
             {season && <p className="yl-hint">The cleaned field average will be saved as this season's measured yield.</p>}

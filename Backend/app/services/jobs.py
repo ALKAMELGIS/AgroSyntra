@@ -101,7 +101,9 @@ def _timeseries(db, job: Job) -> dict:
     g = geo.from_db(field.geom)
     scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
     scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"]:]
-    with_images = set(p["indices"]) if p.get("images") else THUMB_INDICES
+    # images: true → map / thumbnail images for every date; false → statistics only (charts: several times faster);
+    # unset → NDVI thumbnails only
+    with_images = set(p["indices"]) if p.get("images") else set() if p.get("images") is False else THUMB_INDICES
     existing: dict[str, set[str]] = {}
     rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction)
                       .where(IndexObservation.field_id == field.id))
@@ -137,7 +139,7 @@ def _timeseries(db, job: Job) -> dict:
 
     done, skipped = len(work) - len(todo), 0
     on_progress = _progress(db, job)
-    with ThreadPoolExecutor(max_workers=min(8, max(1, len(todo)))) as pool:
+    with ThreadPoolExecutor(max_workers=min(12 if not with_images else 8, max(1, len(todo)))) as pool:
         # each date is saved the moment it is ready (not in order), so the app shows it straight away
         for i, (sc, stats) in enumerate(f.result() for f in as_completed([pool.submit(compute, w) for w in todo])):
             if stats is None:

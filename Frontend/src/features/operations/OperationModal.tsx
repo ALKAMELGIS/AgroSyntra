@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
 import { api, type FieldT, type Operation, type Season } from "@/lib/api";
 import { titleCase } from "@/lib/format";
@@ -47,8 +48,8 @@ export function OperationModal({ op, fieldId, fields, seasons, onClose, onSaved 
       <div className="grid grid-2">
         <Field label="Type"><Select value={f.kind} onChange={set("kind")} options={KINDS.map((k) => ({ value: k, label: titleCase(k) }))} /></Field>
         <Field label="Status"><Select value={f.status} onChange={set("status")} options={STATUSES.map((k) => ({ value: k, label: titleCase(k) }))} /></Field>
-        <Field label="Planned"><Input type="date" value={f.planned_date} onChange={set("planned_date")} /></Field>
-        <Field label="Completed"><Input type="date" value={f.completed_date} onChange={set("completed_date")} /></Field>
+        <Field label="Planned"><DateInput value={f.planned_date} onChange={(v) => setF({ ...f, planned_date: v })} aria-label="Planned" /></Field>
+        <Field label="Completed"><DateInput value={f.completed_date} onChange={(v) => setF({ ...f, completed_date: v })} aria-label="Completed" /></Field>
         {seasons.length > 0 && <Field label="Season"><Select value={f.season_id} onChange={set("season_id")} options={[{ value: "", label: "—" }, ...seasons.map((s) => ({ value: s.id, label: s.name }))]} /></Field>}
         <Field label="Cost"><Input type="number" min={0} value={f.cost} onChange={set("cost")} /></Field>
       </div>

@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Spinner, useToast } from "@/design-system/components";
+import { DataDatePicker, DateRangePicker, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { FieldVerdict } from "../summary/FieldVerdict";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
@@ -83,14 +84,25 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 }) {
   const { can } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast } = useWorkspace();
+  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod } = useWorkspace();
   const info = INDEX_INFO[ix];
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
   const [wxOpen, setWxOpen] = useState(false);
   const running = (() => { const c = field.crops[0]; return !!c?.sowing_date && Date.parse(c.sowing_date) <= Date.now() && (!c.harvest_date || Date.parse(c.harvest_date) >= Date.now()); })();
-  const [periodId, setPeriodId] = useState<PeriodId>(running ? "season" : "year");
-  const period = usePeriod(field, periodId);
+  const defPeriod = usePeriod(field, running ? "season" : "year");
+  const sowing = field.crops[0]?.sowing_date;
+  const presets = useMemo<RangePreset[]>(() => [
+    ...(sowing ? [{ label: "This season", range: (): [string, string] => [sowing, todayYmd()] }] : []),
+    ...RANGE_PRESETS,
+  ], [sowing]);
+  // the chosen range is shared by every view; a preset ("This year", "Last 30 days") always runs up to today
+  const period = useMemo(() => {
+    if (!wsPeriod) return defPeriod;
+    const pre = presets.find((x) => x.label === wsPeriod.label);
+    const [start, end] = pre ? pre.range() : wsPeriod.range;
+    return { start, end, label: wsPeriod.label ?? "" };
+  }, [wsPeriod, defPeriod, presets]);
   const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}`, [field.id, period.start]);
   const [jobId, setJobId] = useState<string | null>(null);
   const job = useJob(jobId, (j) => { setJobId(null); void obs.all.reloadSilent(); if (j.status !== "succeeded") toast(j.error ?? "History update failed", true); }, 1500);
@@ -108,6 +120,34 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const cur = activeObservation && activeObservation.index === ix ? activeObservation : list[list.length - 1] ?? null;
   const at = cur ? list.findIndex((o) => o.scene_id === cur.scene_id) : -1;
   const go = (d: -1 | 1) => { const n = list[at + d]; if (n) { setActiveObservation(n); setIndexLayerVisible(true); } };
+  const newest = list[list.length - 1] ?? null;
+  // "Latest": showing the newest clear date; it moves on by itself when a newer acquisition arrives
+  const live = !cur || !newest || cur.scene_id === newest.scene_id;
+  const prevNewest = useRef<string | null>(null);
+  useEffect(() => {
+    const was = prevNewest.current;
+    prevNewest.current = newest?.scene_id ?? null;
+    if (was && newest && was !== newest.scene_id && activeObservation?.scene_id === was) setActiveObservation(newest);
+  }, [newest?.scene_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Any day of the calendar: the nearest clear acquisition already analysed, else the catalogue is asked for that
+   *  day (± 15 days) and the closest scene is analysed on the spot. */
+  const pickDay = async (d: string) => {
+    setIndexLayerVisible(true);
+    const dist = (x: string) => Math.abs(Date.parse(x) - Date.parse(d));
+    const near = [...list].sort((a, b) => dist(a.date) - dist(b.date))[0];
+    if (near && dist(near.date) <= 6 * 864e5) { setActiveObservation(near); return; }
+    try {
+      const from = ymd(new Date(Date.parse(`${d}T00:00:00`) - 15 * 864e5)), to = ymd(new Date(Date.parse(`${d}T00:00:00`) + 15 * 864e5));
+      const scenes = await api<{ id: string; date: string; cloud_cover: number | null }[]>(`/fields/${field.id}/scenes?start=${from}&end=${to}&max_cloud=60`);
+      const best = [...scenes].sort((a, b) => dist(a.date) - dist(b.date) || (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100))[0];
+      if (!best) { if (near) setActiveObservation(near); toast(`No Sentinel-2 image within 15 days of ${date(d)}`); return; }
+      if (!can("analysis:run")) { toast("Your role can't analyse new dates"); return; }
+      const fresh = await api<Observation>(`/fields/${field.id}/analysis`, { body: { scene_id: best.id, index: ix, stretch: "absolute" } });
+      obs.upsert(fresh);
+      setActiveObservation(fresh);
+      if (fresh.date < period.start || fresh.date > period.end) setPeriod({ range: [ymd(new Date(Date.parse(`${fresh.date}T00:00:00`) - 60 * 864e5)), ymd(new Date(Math.min(Date.now(), Date.parse(`${fresh.date}T00:00:00`) + 60 * 864e5)))] });
+    } catch (e) { toast(errorMessage(e), true); }
+  };
   const idxSrc = usePath(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
@@ -116,7 +156,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     if (auto && historyRequested.has(key)) return;
     historyRequested.add(key);
     try {
-      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start: period.start, end: period.end, indices: [ix], max_cloud: 60, max_scenes: 80, images: true } });
+      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start: period.start, end: period.end, indices: [ix], max_cloud: 60, max_scenes: 80, images: false } }); // the chart needs numbers only: several times faster
       setJobId(j.id);
     } catch (e) { if (!auto) toast(errorMessage(e), true); }
   };
@@ -178,11 +218,9 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>
-        <div className="fp-pager" role="group" aria-label="Satellite date">
-          <button type="button" aria-label="Previous date" disabled={at <= 0} onClick={() => go(-1)}><ChevronLeft size={16} /></button>
-          <b className="num">{cur ? date(cur.date) : "No clear date yet"}</b>
-          <button type="button" aria-label="Next date" disabled={at < 0 || at >= list.length - 1} onClick={() => go(1)}><ChevronRight size={16} /></button>
-        </div>
+        <DataDatePicker dates={list.map((o) => o.date)} value={cur?.date ?? null} latest={list[list.length - 1]?.date ?? null} live={live}
+          onPick={(d) => void pickDay(d)} onLatest={() => { setIndexLayerVisible(true); setActiveObservation(newest); }}
+          onPrev={() => go(-1)} onNext={() => go(1)} canPrev={at > 0} canNext={at >= 0 && at < list.length - 1} />
       </div>
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${cur ? `, ${date(cur.date)}` : ""}`}
@@ -193,14 +231,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
 
       <div className="fp-period">
-        <label className="wx-select">
-          <select value={periodId} onChange={(e) => setPeriodId(e.target.value as PeriodId)} aria-label="Period">
-            {field.crops[0]?.sowing_date && <option value="season">This season</option>}
-            <option value="year">{new Date().getFullYear()}</option>
-            <option value="12m">Last 12 months</option>
-          </select>
-        </label>
-        <span className="fp-period-range num">{date(period.start)} – {date(period.end)}</span>
+        <DateRangePicker value={[period.start, period.end]} presets={presets} onChange={(range, label) => setPeriod({ range, label })} />
       </div>
 
       <section className="fp-chart">

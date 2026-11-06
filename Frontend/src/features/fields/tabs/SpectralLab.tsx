@@ -1,5 +1,6 @@
 import { ArrowRightLeft, Beaker, Download, LineChart as LineIcon, Layers3, Play, Satellite, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "@/design-system/DatePicker";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, ChartLegend, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
 import { Alert, Segmented } from "@/design-system/components";
@@ -217,8 +218,8 @@ export function SpectralLab({ field }: { field: FieldT }) {
               )}
               {mode === "series" && (
                 <>
-                  <label className="sl-field sl-field--sm"><span>From</span><input type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
-                  <label className="sl-field sl-field--sm"><span>To</span><input type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+                  <label className="sl-field sl-field--sm"><span>From</span><DateInput value={from} max={to} onChange={setFrom} clearable={false} aria-label="From" /></label>
+                  <label className="sl-field sl-field--sm"><span>To</span><DateInput value={to} min={from} onChange={setTo} clearable={false} aria-label="To" /></label>
                   <label className="sl-field sl-field--sm"><span>Max cloud (scene)</span>
                     <select className="select" value={maxCloud} onChange={(e) => setMaxCloud(+e.target.value)}>
                       {[10, 20, 40, 60, 80].map((c) => <option key={c} value={c}>{c}%</option>)}

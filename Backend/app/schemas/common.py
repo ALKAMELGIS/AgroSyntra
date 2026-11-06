@@ -347,7 +347,7 @@ class TimeseriesIn(BaseModel):
     max_cloud: float = Field(default=50, ge=0, le=100)
     max_scenes: int = Field(default=24, ge=1, le=80)
     # store map / timeline-card images for every requested index (NDVI always gets them)
-    images: bool = False
+    images: bool | None = None  # None: NDVI thumbnails only; False: statistics only (charts)
 
 
 class ZoneMapIn(BaseModel):
