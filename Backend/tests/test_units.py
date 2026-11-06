@@ -462,13 +462,50 @@ def test_live_tile_from_real_geotiffs(tmp_path):
     assert img.shape == (256, 256, 4)
     alpha = img[..., 3]
     assert (alpha == 255).any() and (alpha == 0).any()  # field coloured, outside the AOI transparent
-    assert ((img[..., 0] == 208) & (img[..., 1] == 213)).any()  # cloud quadrant drawn grey
+    rgb = img[..., :3].astype(int)
+    cloudy = (alpha == 255) & (rgb.min(axis=-1) >= 200) & (np.ptp(rgb, axis=-1) <= 8)
+    assert cloudy.sum() > 500  # the cloud quadrant is drawn as a (near-white, neutral) cloud, not as index colours
     assert live_tiles.render(scene, field, "ndvi", z, x, y) is png  # cached
     assert live_tiles.render(scene, field, "ndvi", z, x + 50, y) == live_tiles.EMPTY_PNG  # far from the field
     tc = np.asarray(Image.open(_io.BytesIO(live_tiles.render(scene, field, "truecolor", z, x, y))).convert("RGBA"))
     assert (tc[..., 3] == 255).any()
-    # true colour around the field (not clipped): the whole tile is ground, clouds grey
+    # true colour around the field (not clipped): the whole tile is the photograph, clouds included as they look
     full = np.asarray(Image.open(_io.BytesIO(live_tiles.render(scene, None, "truecolor", z, x, y))).convert("RGBA"))
     covered = full[..., 3] == 255
     assert covered.mean() > 0.9  # the tile is inside the scene: no transparent field-only cut-out
-    assert ((full[..., 0] == 208) & (full[..., 1] == 213)).any()
+
+
+def test_index_image_draws_clouds_as_clouds():
+    """A partly cloudy date: the clear part in index colours, the cloud as a soft white cloud shaded by the scene's
+    own brightness, its shadow as a dark veil — and the image is tagged with the renderer version."""
+    import io as _io
+
+    from affine import Affine
+    from PIL import Image
+    from shapely.geometry import box
+
+    from app.services import indices
+
+    n = 60
+    inside = np.ones((n, n), bool)
+    scl = np.full((n, n), 4, np.uint8)
+    scl[10:30, 10:30] = 9  # thick cloud
+    scl[40:50, 40:50] = 3  # its shadow
+    red = np.full((n, n), 0.05, np.float32)
+    red[10:30, 10:30] = np.linspace(0.3, 0.6, 20)[None, :]  # a cloud is bright, with texture
+    nir = np.full((n, n), 0.4, np.float32)
+    valid = inside & ~np.isin(scl, indices.SCL_INVALID)
+    st = indices.BandStack({"red": red, "nir": nir, "scl": scl}, inside, valid, Affine(10, 0, 0, 0, -10, n * 10), "EPSG:32640",
+                           box(0, 0, n * 10, n * 10))
+    png = indices.render_smooth(indices.compute("ndvi", st.bands), st, indices.RAMPS["ndvi"], 0, 1, clouds=True)
+    img = np.asarray(Image.open(_io.BytesIO(png)).convert("RGBA")).astype(int)
+    up = img.shape[0] // n
+    c = img[20 * up, 25 * up]
+    assert c[3] == 255 and min(c[:3]) >= 220 and np.ptp(c[:3]) <= 8  # cloud: opaque, near-white, neutral
+    assert img[20 * up, 12 * up][:3].mean() < c[:3].mean()  # shaded by the scene's own brightness (real texture)
+    s = img[45 * up, 45 * up]
+    assert s[:3].mean() < 140  # the shadow is a dark veil over the field
+    g = img[55 * up, 5 * up]
+    assert g[1] > g[0]  # clear ground keeps its (green, healthy) index colour
+    tag_ok = b"ags-render\x00" + indices.RENDER_VERSION.encode() in png
+    assert tag_ok

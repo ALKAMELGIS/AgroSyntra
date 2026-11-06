@@ -129,7 +129,7 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
         rgb = np.stack([data[b] for b in indices.COMPOSITES[layer]], axis=-1)
         img8 = indices.rgb8(rgb, layer)  # fixed range: neighbouring tiles must match
         rgba = np.dstack([img8, np.where(inside & ~nodata, 255, 0).astype(np.uint8)])
-        rgba[cloud] = indices.CLOUD_RGBA
+        # true colour: the clouds as photographed
         return rgba
     values = indices.compute(layer, data)
     lo, hi = (vmin, vmax) if vmin is not None and vmax is not None and vmax > vmin else indices.ABS_RANGE[layer]
@@ -140,7 +140,20 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
     for ch in range(3):
         rgba[..., ch] = np.interp(t, np.arange(len(ramp)), stops[:, ch]).astype(np.uint8)
     rgba[..., 3] = np.where(valid, 255, 0)
-    rgba[cloud] = indices.CLOUD_RGBA  # clouds / shadows inside the field: light grey, like OneSoil
+    if cloud.any():  # clouds over the field drawn as clouds (same look as the stored images), the index under thin ones
+        st = indices.BandStack({**data, "scl": scl}, inside & ~nodata, valid, transform, None, None)
+        cl = indices.cloud_layer(st)
+        if cl is not None:
+            from PIL import ImageFilter
+
+            crgb, ca = cl
+            ca = np.asarray(Image.fromarray((ca * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255
+            ca *= inside & ~nodata
+            base = rgba[..., :3].astype(np.float32)
+            crgb = np.where(cloud[..., None], crgb, 235)
+            base[cloud] = crgb[cloud]  # no index under the cloud on a tile (no neighbours to fill from): the cloud itself
+            rgba[..., :3] = np.clip(base * (1 - ca[..., None]) + crgb * ca[..., None], 0, 255).astype(np.uint8)
+            rgba[..., 3] = np.where(valid | cloud | (ca > 0.02), 255, 0)
     return rgba
 
 

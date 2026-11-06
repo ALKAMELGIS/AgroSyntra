@@ -12,7 +12,7 @@ import numpy as np
 import rasterio
 import shapely
 from affine import Affine
-from PIL import Image
+from PIL import Image, ImageFilter
 from rasterio.enums import Resampling
 from rasterio.features import geometry_mask
 from rasterio.windows import Window, from_bounds
@@ -377,9 +377,7 @@ def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, 
     rgb = np.stack([bands[b] for b in COMPOSITES[layer]], axis=-1)
     img8 = rgb8(rgb, layer, valid)
     rgba = np.dstack([img8, np.where(inside, 255, 0).astype(np.uint8)])
-    if valid is not None:
-        rgba[inside & ~valid] = CLOUD_RGBA
-    img = Image.fromarray(rgba, "RGBA")
+    img = Image.fromarray(rgba, "RGBA")  # true colour shows the clouds themselves
     upscale = max(1, min(upscale, MAX_RENDER_PX // max(img.width, img.height, 1)))
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
@@ -444,21 +442,90 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin: float, vmax: float, upscale: int = 4) -> bytes:
+RENDER_VERSION = "2"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes)
+
+
+def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:
+    """Clouds over the field as they look: thick cloud near-white and opaque, thin cirrus translucent, cloud shadow a
+    dark veil — shaded by the scene's own reflectance so each cloud keeps its real shape and texture. Returns
+    (RGB 0-255 float, alpha 0-1) at sensor resolution, or None when the field is clear."""
+    scl = stack.bands.get("scl")
+    hole = stack.inside & ~stack.valid
+    if not hole.any():
+        return None
+    refl = [stack.bands[b] for b in ("blue", "green", "red") if b in stack.bands] or \
+           [v for k, v in stack.bands.items() if k != "scl"][:1]
+    bright = np.clip((np.mean(refl, axis=0) - 0.06) / 0.45, 0, 1) if refl else np.full(hole.shape, 0.7, np.float32)
+    if scl is None:  # no class layer: every hole is cloud
+        thick, thin, shadow = hole, np.zeros_like(hole), np.zeros_like(hole)
+    else:
+        thick = hole & np.isin(scl, (1, 8, 9, 11))  # saturated / cloud / snow: white
+        thin = hole & (scl == 10)
+        shadow = hole & (scl == 3)
+    alpha = np.zeros(hole.shape, np.float32)
+    alpha[thick] = 0.80 + 0.18 * bright[thick]
+    alpha[thin] = 0.40 + 0.35 * bright[thin]
+    alpha[shadow] = 0.42
+    grey = (212 + 43 * bright).astype(np.float32)
+    rgb = np.stack([grey, grey, np.minimum(grey + 4, 255)], axis=-1)
+    rgb[shadow] = (34, 40, 52)
+    return rgb, alpha
+
+
+def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin: float, vmax: float, upscale: int = 4,
+                  clouds: bool = False) -> bytes:
     """Map-quality raster: values interpolated bilinearly (no 10 m blocks) and clipped by the field polygon rasterised
-    at the output resolution, so the edge follows the boundary instead of a pixel staircase. Cloud / no-data holes
-    stay transparent at sensor resolution."""
+    at the output resolution, so the edge follows the boundary instead of a pixel staircase. With `clouds`, cloudy
+    parts of a satellite date are drawn as the clouds themselves (soft-edged, see `cloud_layer`); otherwise cloud /
+    no-data holes stay transparent."""
     h, w = values.shape
     up = max(1, min(upscale, MAX_RENDER_PX // max(h, w, 1)))
-    if up == 1 or not stack.valid.any() or stack.geom_proj is None:
+    cl = cloud_layer(stack) if clouds else None
+    if cl is None and (up == 1 or not stack.valid.any() or stack.geom_proj is None):
         return colorize(values, stack.valid, ramp, vmin, vmax, up)
-    filled = _fill_invalid(values, stack.valid)
-    big = np.asarray(Image.fromarray(filled, "F").resize((w * up, h * up), Image.BILINEAR), dtype=np.float32)
-    t = stack.transform * Affine.scale(1 / up)
-    inside_hi = ~geometry_mask([shapely.geometry.mapping(stack.geom_proj)], (h * up, w * up), t, all_touched=False)
+    if not stack.valid.any() and cl is None:
+        return colorize(values, stack.valid, ramp, vmin, vmax, up)
+    filled = _fill_invalid(values, stack.valid) if stack.valid.any() else np.full(values.shape, vmin, np.float32)
+    big = np.asarray(Image.fromarray(filled, "F").resize((w * up, h * up), Image.BILINEAR), dtype=np.float32) if up > 1 else filled
+    if stack.geom_proj is not None:
+        t = stack.transform * Affine.scale(1 / up)
+        inside_hi = ~geometry_mask([shapely.geometry.mapping(stack.geom_proj)], (h * up, w * up), t, all_touched=False)
+    else:
+        inside_hi = np.repeat(np.repeat(stack.inside, up, axis=0), up, axis=1)
     keep = stack.valid | ~stack.inside  # holes = inside the field but cloudy / no data
     keep_hi = np.repeat(np.repeat(keep, up, axis=0), up, axis=1)
-    return colorize(big, inside_hi & keep_hi, ramp, vmin, vmax, upscale=1)
+    if cl is None:
+        return colorize(big, inside_hi & keep_hi, ramp, vmin, vmax, upscale=1)
+    # index colours everywhere inside (under a thin cloud the ground still shows), then the clouds on top
+    stops = np.array([_hex(c) for c in ramp], dtype=np.float32)
+    tt = np.clip((big - vmin) / max(vmax - vmin, 1e-6), 0, 1) * (len(ramp) - 1)
+    xs = np.arange(len(ramp))
+    base = np.stack([np.interp(tt, xs, stops[:, ch]) for ch in range(3)], axis=-1)
+    crgb, ca = cl
+    def hi(a: np.ndarray, blur: float) -> np.ndarray:  # 0-255 values, upsampled bilinearly, soft-edged
+        img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "L")
+        if up > 1:
+            img = img.resize((w * up, h * up), Image.BILINEAR)
+        if blur > 0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        return np.asarray(img, dtype=np.float32)
+    a_hi = hi(ca * 255, 0.9 * up) / 255
+    c_hi = np.stack([hi(crgb[..., k] * (ca > 0) + 230 * (ca == 0), 0.4 * up) for k in range(3)], axis=-1)
+    out = base * (1 - a_hi[..., None]) + c_hi * a_hi[..., None]
+    nodata_hole = stack.inside & ~stack.valid & (ca == 0)  # no data at all (not a cloud): stays transparent
+    nd_hi = np.repeat(np.repeat(nodata_hole, up, axis=0), up, axis=1)
+    rgba = np.dstack([np.clip(out, 0, 255).astype(np.uint8), np.where(inside_hi & ~nd_hi, 255, 0).astype(np.uint8)])
+    return _png(rgba)
+
+
+def _png(rgba: np.ndarray) -> bytes:
+    from PIL import PngImagePlugin
+
+    info = PngImagePlugin.PngInfo()
+    info.add_text("ags-render", RENDER_VERSION)
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True, pnginfo=info)
+    return buf.getvalue()
 
 
 def colorize_classes(classes: np.ndarray, valid: np.ndarray, n: int, upscale: int = 4) -> bytes:
@@ -502,8 +569,8 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
     return {
         "stats": stats,
         # both renderings are made from the one read: switching "Contrasted" <-> absolute on the map is free
-        "png": render_smooth(values, stack, ramp, *ABS_RANGE[index]),
-        "png_contrast": render_smooth(values, stack, ramp, cmin, cmax),
+        "png": render_smooth(values, stack, ramp, *ABS_RANGE[index], clouds=True),
+        "png_contrast": render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
         "corners": corners(stack.transform, values.shape, stack.crs),
         "range": [round(vmin, 4), round(vmax, 4)],
         "range_contrast": [round(cmin, 4), round(cmax, 4)],

@@ -118,7 +118,7 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
             if ix == "ndvi" and stack.valid.any():
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, v, stack.valid, "relative")
-                r |= {"png": indices.render_smooth(v, stack, ramp, *indices.ABS_RANGE[ix]), "png_contrast": indices.render_smooth(v, stack, ramp, cmin, cmax),
+                r |= {"png": indices.render_smooth(v, stack, ramp, *indices.ABS_RANGE[ix], clouds=True), "png_contrast": indices.render_smooth(v, stack, ramp, cmin, cmax, clouds=True),
                       "corners": indices.corners(stack.transform, v.shape, stack.crs)}
             res[ix] = r
             jobs.save_observation(db, f.org_id, f.id, sc, ix, r, store_image="png" in r)

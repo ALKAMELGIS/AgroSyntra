@@ -22,7 +22,23 @@ log = logging.getLogger("agrosyntra.imagery")
 router = APIRouter(tags=["remote sensing"])
 
 
+def _image_current(o: IndexObservation) -> bool:
+    """A stored index image of a partly cloudy date made before clouds were drawn as clouds is re-rendered: the page
+    treats it as not drawn yet (shows it live and analyses it again in the background)."""
+    if not o.image_key:
+        return False
+    if o.valid_fraction is None or o.valid_fraction >= 0.995 or o.index not in indices.INDEX_DEFS:
+        return True
+    return storage.png_tag(o.image_key, "ags-render") == indices.RENDER_VERSION
+
+
 def obs_out(o: IndexObservation) -> dict:
+    if not _image_current(o):
+        return {**_obs_out(o), "image_url": None, "contrast_url": None}
+    return _obs_out(o)
+
+
+def _obs_out(o: IndexObservation) -> dict:
     return {"id": str(o.id), "scene_id": o.scene_id, "date": o.acquired_on.isoformat(), "index": o.index, "mean": o.mean,
             "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90, "min": o.min, "max": o.max,
             "valid_fraction": o.valid_fraction, "cloud_cover": o.scene_cloud_cover, "corners": o.corners,
@@ -83,7 +99,7 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
     ctx.db.expire_all()
     cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
                                                            IndexObservation.index == body.index)).first()
-    if cached and cached.image_key and storage.complete_png(cached.image_key) and (
+    if cached and cached.image_key and storage.complete_png(cached.image_key) and _image_current(cached) and (
             body.stretch == "absolute" or storage.exists(storage.sibling(cached.image_key, "c"))):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
@@ -252,7 +268,7 @@ def _scene_thumb_png(scene: dict, geom4326, index: str) -> bytes:
     lo, hi = indices.render_range(index, values, stack.valid, "relative") if stack.valid.any() else indices.ABS_RANGE[index]
     h, w = values.shape
     up = max(1, min(4, THUMB_PX // max(h, w, 1)))
-    return indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up)
+    return indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up, clouds=True)
 
 
 THUMB_PX = 192

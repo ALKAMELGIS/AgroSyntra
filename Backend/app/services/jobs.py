@@ -108,8 +108,9 @@ def _timeseries(db, job: Job) -> dict:
     rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction)
                       .where(IndexObservation.field_id == field.id))
     for sid, ix, key, vf in rows:
-        if ix in with_images and vf and vf >= 0.05 and (not key or not storage.complete_png(key)):
-            continue  # stats only so far (or its image was cut off): redo it with its image
+        if ix in with_images and vf and vf >= 0.05 and (not key or not storage.complete_png(key) or (
+                vf < 0.995 and ix in indices.INDEX_DEFS and storage.png_tag(key, "ags-render") != indices.RENDER_VERSION)):
+            continue  # stats only so far, image cut off, or clouds drawn the old way: redo it with its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
     # newest first: the dates in view (the strip opens on the latest) fill before the old ones
@@ -131,8 +132,8 @@ def _timeseries(db, job: Job) -> dict:
                 # the default layer gets map/thumbnail images straight away (the timeline cards show the real raster)
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, values, stack.valid, "relative")
-                r |= {"png": indices.render_smooth(values, stack, ramp, *indices.ABS_RANGE[ix]),
-                      "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax),
+                r |= {"png": indices.render_smooth(values, stack, ramp, *indices.ABS_RANGE[ix], clouds=True),
+                      "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
                       "corners": indices.corners(stack.transform, values.shape, stack.crs)}
             out[ix] = r
         return sc, out

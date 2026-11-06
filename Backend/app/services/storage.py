@@ -56,6 +56,28 @@ def complete_png(key: str) -> bool:
         return False
 
 
+def png_tag(key: str, name: str) -> str | None:
+    """A text tag written into a stored PNG's header (e.g. the renderer version), or None."""
+    import struct
+
+    try:
+        with open(_path(key), "rb") as fh:
+            head = fh.read(1024)
+    except OSError:
+        return None
+    pos = 8
+    while pos + 8 <= len(head):
+        (n,), kind = struct.unpack(">I", head[pos:pos + 4]), head[pos + 4:pos + 8]
+        if kind == b"IDAT":
+            break
+        if kind == b"tEXt":
+            k, _, v = head[pos + 8:pos + 8 + n].partition(b"\x00")
+            if k == name.encode():
+                return v.decode("latin-1")
+        pos += 12 + n
+    return None
+
+
 def get(key: str) -> bytes:
     p = _path(key)
     if not p.is_file():
