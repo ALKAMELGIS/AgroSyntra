@@ -98,3 +98,11 @@
 .rz-grain-line { fill: none; stroke: #5E574B; stroke-width: 1; opacity: .45; stroke-linecap: round; }
 .rz-moss { fill: #6E7F35; opacity: .45; filter: blur(2px); }
 .rz-grass--back { opacity: .7; }
+.rz-water { transition: fill .7s, opacity .7s; }
+.rz-water-glow { animation: rz-pulse 2.6s ease-in-out infinite; }
+.rz-legend .rz-legend-ramp { display: grid; grid-template-columns: auto 120px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; }
+.rz-legend .rz-legend-ramp i { width: 120px; height: 6px; border-radius: 3px; }
+.rz-legend-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: 10px; opacity: .85; }
+.rz-tip-uptake { display: inline-flex; align-items: center; gap: 6px; }
+.rz-tip-uptake i { width: 10px; height: 10px; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .rz-water-glow { animation: none; } }

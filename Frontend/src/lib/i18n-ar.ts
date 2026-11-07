@@ -661,6 +661,8 @@ const FLEET: Record<string, string> = {
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 const DEERE: Record<string, string> = {
+  "Low": "منخفض",
+  "High": "مرتفع",
   "Root zone water": "مياه منطقة الجذور",
   "Root-zone water · Today": "مياه منطقة الجذور · اليوم",
   "No stress": "لا إجهاد",
@@ -956,6 +958,7 @@ const DEERE: Record<string, string> = {
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Water in the roots (\d+)%$/, (m) => `الماء في الجذور ${m[1]}%`],
   [/^Crop transpires (\d+)% of its demand$/, (m) => `يستهلك المحصول ${m[1]}% من احتياجه`],
   [/^Supplies (\d+)% of the crop's water$/, (m) => `يوفر ${m[1]}% من ماء المحصول`],
   [/^Roots ([\d.]+) m$/, (m) => `الجذور ${m[1]} م`],

@@ -43,9 +43,10 @@ const mix = (a: string, b: string, t: number) => {
 const soilColor = (w: number, deep = false) => mix(deep ? "#7A6A55" : "#9A866A", deep ? "#3C2E22" : "#33261B", 0.15 + w * 0.85);
 const state = (w: number) => (w >= 0.5 ? "ok" : w >= 0.25 ? "mild" : w >= 0.1 ? "moderate" : "severe");
 const STATE_LABEL: Record<string, string> = { ok: "No stress", mild: "Mild stress", moderate: "Moderate stress", severe: "Severe stress" };
-/** How the roots of a layer are tinted: natural (taking water), amber (short of water), violet (water-stressed). */
-const rootTint = (w: number): { color: string; op: number; glow: boolean } | null =>
-  w >= 0.5 ? null : w >= 0.25 ? { color: "#E3A008", op: 0.35, glow: false } : w >= 0.1 ? { color: "#A855F7", op: 0.5, glow: true } : { color: "#9333EA", op: 0.62, glow: true };
+/** Water in the roots of a layer, 0–1: the crop's uptake (Ks) times what that layer can still give. Drawn as water blue —
+ *  deep blue roots are drinking freely, pale (bark-coloured) roots are getting almost nothing. */
+const uptakeOf = (k: number, w: number) => Math.max(0, Math.min(1, k * Math.min(1, w * 1.6)));
+const waterBlue = (u: number) => mix("#BAE6FD", "#0284C7", u);
 
 // trunk: narrower above, rough edges, opening into buttress roots that run over the surface and dive into the soil
 const TRUNK = (() => {
@@ -296,12 +297,12 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <g className="rz-thick">{thick.map((x, i) => <path key={i} d={x.d} fill="url(#rz-root-fill)" />)}</g>
             <g className="rz-sheen">{thick.filter((x) => x.w >= 3).map((x, i) => <path key={i} d={x.mid} strokeWidth={Math.max(0.8, x.w * 0.22)} />)}</g>
             {layers.slice(0, N).map((l) => {
-              const t = rootTint(l.water);
+              const u = uptakeOf(k, l.water);
               return (
                 <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
-                  {t?.glow && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={t.color} mask="url(#rz-rootmask-wide)" filter="url(#rz-glow)" className="rz-stress-glow" />}
-                  {t && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={t.color} mask="url(#rz-rootmask)" style={{ mixBlendMode: "color", opacity: t.op }} />}
-                  {l.water >= 0.25 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask="url(#rz-rootmask)" style={{ opacity: 0.12 + l.water * 0.35 }} className="rz-flow" />}
+                  {u > 0.55 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#38BDF8" mask="url(#rz-rootmask-wide)" filter="url(#rz-glow)" className="rz-water-glow" style={{ opacity: (u - 0.55) * 0.9 }} />}
+                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask="url(#rz-rootmask)" style={{ opacity: 0.25 + u * 0.6 }} className="rz-water" />}
+                  {u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask="url(#rz-rootmask)" style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
                   {focus === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask="url(#rz-rootmask)" opacity=".28" />}
                 </g>
               );
@@ -315,9 +316,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         </svg>
 
         <ul className="rz-legend" aria-label="Roots">
-          <li><i style={{ background: "#D3C9B6" }} />Roots taking water</li>
-          <li><i style={{ background: "#E3A008" }} />Short of water</li>
-          <li><i style={{ background: "#B44AD8" }} />Water-stressed</li>
+          <li className="rz-legend-ramp"><span>Root water uptake (Ks)</span><i style={{ background: "linear-gradient(90deg, #D3C9B6, #BAE6FD, #0284C7)" }} /><span className="rz-legend-ends"><small>Low</small><small>High</small></span></li>
         </ul>
         {/* the layer under the pointer / tapped */}
         {f && (
@@ -328,6 +327,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               <div className="rz-tip-bar"><i style={{ width: `${Math.round(f.water * 100)}%` }} /></div>
               <small className="num">{Math.round(f.water * 100)}% · {num(f.mm, 0)} of {num(f.capMm, 0)} mm available</small>
               <small>Supplies {Math.round(UPTAKE[f.i] * 100)}% of the crop's water</small>
+              <small className="rz-tip-uptake"><i style={{ background: waterBlue(uptakeOf(k, f.water)) }} />Water in the roots {Math.round(uptakeOf(k, f.water) * 100)}%</small>
             </>)}
           </div>
         )}
