@@ -6,7 +6,8 @@ import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { FieldThumb } from "./FieldExplorer";
-import { ConfirmDialog, CropModal, FieldAttributesModal, STATUS_LABEL } from "./FieldModals";
+import { FieldRotationModal } from "./FieldRotation";
+import { ConfirmDialog, FieldAttributesModal, STATUS_LABEL } from "./FieldModals";
 import { CreateVraModal } from "./tabs/CreateVra";
 import { DataPage, ReportPage, RxGallery } from "./tabs/FieldPages";
 import type { RxKind } from "./tabs/RxEditor";
@@ -194,7 +195,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
               {menu && (
                 <div className="wx-pop fdx-menu" role="menu">
-                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("crop"); }}><Sprout size={14} /> Crop & season</button>}
+                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("crop"); }}><Sprout size={14} /> Crop rotation</button>}
                   {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("attrs"); }}><Pencil size={14} /> Edit details</button>}
                   {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
                   {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
@@ -240,7 +241,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
         <CreateVraModal field={field} zoneMaps={zms.data ?? []} onClose={() => setModal(null)}
           onReady={(k, zm) => { setModal(null); setPage("rx"); void zms.reload(); openTool({ kind: "rx", isNew: true, zm, rxKind: k }); }} />
       )}
-      {modal === "crop" && <CropModal field={field} seasons={seasons} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
+      {modal === "crop" && <FieldRotationModal field={field} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
       {modal === "delete" && (
         <ConfirmDialog title={`Delete “${field.name}”?`} onClose={() => setModal(null)}
           onConfirm={async () => { await api(`/fields/${field.id}`, { method: "DELETE" }); toast("Field deleted"); onDeleted(); }}>

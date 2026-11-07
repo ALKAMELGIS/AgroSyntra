@@ -14,8 +14,8 @@ import "./rotation.css";
 // ------------------------------------------------------------------ data from /rotation
 export type RotCrop = { crop: string; variety?: string; sowing_date?: string | null; harvest_date?: string | null; expected_yield_t_ha?: number | null; actual_yield_t_ha?: number | null };
 export type RotNote = { level: "risk" | "caution" | "good"; code: string; message: string };
-type RotSeason = Season & { excluded_fields: string[] };
-type RotData = {
+export type RotSeason = Season & { excluded_fields: string[] };
+export type RotData = {
   seasons: RotSeason[];
   cells: { field_id: string; season_id: string; crops: RotCrop[] }[];
   notes: Record<string, Record<string, RotNote[]>>;
@@ -525,7 +525,7 @@ function nextName(n: string): string {
   return year !== n ? year : `${n} (next)`;
 }
 
-function SeasonDialog({ season, seasons, onClose, onSaved }: { season: RotSeason | null; seasons: RotSeason[]; onClose: () => void; onSaved: () => void }) {
+export function SeasonDialog({ season, seasons, onClose, onSaved }: { season: RotSeason | null; seasons: RotSeason[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const last = seasons[seasons.length - 1];
   const shift = (d: string) => `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`;

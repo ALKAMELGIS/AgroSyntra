@@ -6,7 +6,8 @@ import { Button, Modal, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldDisplay, type FieldGroup, type FieldT, type Season } from "@/lib/api";
 import { ha, ndviColor } from "@/lib/format";
 import { errorMessage } from "@/lib/hooks";
-import { ConfirmDialog, CropModal, FieldAttributesModal } from "./FieldModals";
+import { FieldRotationModal } from "./FieldRotation";
+import { ConfirmDialog, FieldAttributesModal } from "./FieldModals";
 import type { MapTool } from "./workspace";
 import "./field-options.css";
 
@@ -76,7 +77,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
                 onClick={() => run(async () => { await api(`/fields/${f.id}`, { method: "PATCH", body: { display: {} } }); c.onChanged(); }, "Default style restored")} />}
               <hr />
               <Item icon={<Pencil size={15} />} label="Edit details" onClick={() => { onClose(); setDlg({ kind: "details", field: f }); }} />
-              <Item icon={<Sprout size={15} />} label="Crop & season" onClick={() => { onClose(); setDlg({ kind: "crop", field: f }); }} />
+              <Item icon={<Sprout size={15} />} label="Crop rotation" onClick={() => { onClose(); setDlg({ kind: "crop", field: f }); }} />
               <Item icon={<Shapes size={15} />} label="Edit boundary on map" onClick={() => editBoundary(f)} />
               <Item icon={<Copy size={15} />} label="Duplicate" onClick={() => run(async () => { const d = await api<FieldT>(`/fields/${f.id}/duplicate`, { method: "POST" }); c.onChanged(); return d; }, "Field duplicated")} />
               <Sub icon={<FolderInput size={15} />} label="Move to farm" onClick={() => setSub("move")} />
@@ -118,7 +119,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
         onSaved={() => { setDlg(null); c.onChanged(); setTimeout(() => c.onPreview(null), 600); }} />}
       {dlg?.kind === "details" && <FieldAttributesModal field={dlg.field} farms={c.farms} groups={c.groups} onGroupsChanged={c.onGroupsChanged}
         onClose={() => setDlg(null)} onSaved={() => { setDlg(null); c.onChanged(); }} />}
-      {dlg?.kind === "crop" && <CropModal field={dlg.field} seasons={c.seasons} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); c.onChanged(); }} />}
+      {dlg?.kind === "crop" && <FieldRotationModal field={dlg.field} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); c.onChanged(); }} />}
       {dlg?.kind === "delete" && (
         <ConfirmDialog title={`Delete “${dlg.field.name}”?`} onClose={() => setDlg(null)}
           onConfirm={async () => { await api(`/fields/${dlg.field.id}`, { method: "DELETE" }); c.onDeleted(dlg.field.id); toast(`${dlg.field.name} deleted`); }}>

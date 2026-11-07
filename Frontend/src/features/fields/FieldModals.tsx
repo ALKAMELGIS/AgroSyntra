@@ -1,11 +1,9 @@
 import { AlertTriangle } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { DateInput } from "@/design-system/DatePicker";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
-import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT, type Season } from "@/lib/api";
+import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT } from "@/lib/api";
 import { ha } from "@/lib/format";
 import { errorMessage } from "@/lib/hooks";
-import { CropSelect } from "./crops";
 
 export const CROPS = ["Wheat, winter", "Wheat, spring", "Barley", "Corn, grain", "Corn, silage", "Sorghum", "Rice", "Soybean", "Sunflower",
   "Rapeseed, winter", "Cotton", "Potato", "Sugar beet", "Alfalfa", "Rhodes grass", "Date palm", "Tomato", "Onion", "Fallow"];
@@ -148,61 +146,6 @@ export function FieldAttributesModal({ field, farms, groups, onClose, onSaved, o
       </div>
       <Field label="Notes"><textarea className="textarea" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       <p className="subtle">Area {ha(field.area_ha)} — change it by editing the boundary on the map.</p>
-    </Modal>
-  );
-}
-
-export function CropModal({ field, seasons, onClose, onSaved }: { field: FieldT; seasons: Season[]; onClose: () => void; onSaved: () => void }) {
-  const toast = useToast();
-  const current = field.crops[0];
-  const [seasonId, setSeasonId] = useState(current?.season_id ?? seasons[0]?.id ?? "");
-  const y = new Date().getFullYear();
-  const [season, setSeason] = useState({ name: `Season ${y - 1}/${String(y).slice(2)}`, start_date: `${y - 1}-09-01`, end_date: `${y}-08-31` });
-  const existing = field.crops.find((c) => c.season_id === seasonId);
-  const [f, setF] = useState({
-    crop: existing?.crop ?? current?.crop ?? "", variety: existing?.variety ?? "", sowing_date: existing?.sowing_date ?? "",
-    harvest_date: existing?.harvest_date ?? "", expected_yield_t_ha: existing?.expected_yield_t_ha?.toString() ?? "",
-    actual_yield_t_ha: existing?.actual_yield_t_ha?.toString() ?? "",
-  });
-  const [busy, setBusy] = useState(false);
-  const pickSeason = (id: string) => {
-    setSeasonId(id);
-    const c = field.crops.find((x) => x.season_id === id);
-    setF({ crop: c?.crop ?? "", variety: c?.variety ?? "", sowing_date: c?.sowing_date ?? "", harvest_date: c?.harvest_date ?? "",
-      expected_yield_t_ha: c?.expected_yield_t_ha?.toString() ?? "", actual_yield_t_ha: c?.actual_yield_t_ha?.toString() ?? "" });
-  };
-  const save = async () => {
-    setBusy(true);
-    try {
-      let sid = seasonId;
-      if (!sid) sid = (await api<Season>("/seasons", { body: season })).id;
-      const n = (v: string) => (v.trim() === "" ? null : Number(v));
-      await api(`/fields/${field.id}/crops`, { method: "PUT", body: {
-        season_id: sid, crop: f.crop.trim(), variety: f.variety, sowing_date: f.sowing_date || null, harvest_date: f.harvest_date || null,
-        expected_yield_t_ha: n(f.expected_yield_t_ha), actual_yield_t_ha: n(f.actual_yield_t_ha),
-      } });
-      onSaved();
-    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
-  };
-  return (
-    <Modal title="Crop & season" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!f.crop.trim()} onClick={save}>Save</Button></>}>
-      {seasons.length ? (
-        <Field label="Season"><Select value={seasonId} onChange={(e) => pickSeason(e.target.value)} options={seasons.map((s) => ({ value: s.id, label: s.name }))} /></Field>
-      ) : (
-        <div className="grid grid-3">
-          <Field label="New season"><Input value={season.name} onChange={(e) => setSeason({ ...season, name: e.target.value })} /></Field>
-          <Field label="Starts"><DateInput value={season.start_date} onChange={(v) => setSeason({ ...season, start_date: v })} aria-label="Starts" /></Field>
-          <Field label="Ends"><DateInput value={season.end_date} onChange={(v) => setSeason({ ...season, end_date: v })} aria-label="Ends" /></Field>
-        </div>
-      )}
-      <div className="grid grid-2">
-        <Field label="Crop"><CropSelect value={f.crop} onChange={(v) => setF({ ...f, crop: v })} extra={CROPS} /></Field>
-        <Field label="Variety / hybrid"><Input value={f.variety} onChange={(e) => setF({ ...f, variety: e.target.value })} /></Field>
-        <Field label="Sowing / planting date"><DateInput value={f.sowing_date} onChange={(v) => setF({ ...f, sowing_date: v })} aria-label="Sowing / planting date" /></Field>
-        <Field label="Harvest date (expected or actual)"><DateInput value={f.harvest_date} onChange={(v) => setF({ ...f, harvest_date: v })} aria-label="Harvest date" /></Field>
-        <Field label="Expected yield (t/ha)"><Input type="number" min={0} step="0.1" value={f.expected_yield_t_ha} onChange={(e) => setF({ ...f, expected_yield_t_ha: e.target.value })} /></Field>
-        <Field label="Measured yield (t/ha)" hint="From a scale or yield monitor"><Input type="number" min={0} step="0.1" value={f.actual_yield_t_ha} onChange={(e) => setF({ ...f, actual_yield_t_ha: e.target.value })} /></Field>
-      </div>
     </Modal>
   );
 }

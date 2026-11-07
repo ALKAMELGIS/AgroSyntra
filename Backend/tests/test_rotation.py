@@ -84,6 +84,10 @@ def test_rotation_api(client, make_account):
     crops = {(c["field_id"], c["season_id"]): c["crops"][0]["crop"] for c in client.get(f"{B}/rotation", headers=a.h).json()["cells"]}
     assert crops[(f1["id"], s26["id"])] == "Peas" and crops[(f2["id"], s26["id"])] == "Wheat, winter"
 
+    chk = client.post(f"{B}/rotation/check", headers=a.h, json={"field_id": f2["id"], "seasons": {s26["id"]: ["Sunflower"]}}).json()
+    assert chk["notes"][s26["id"]][0]["level"] == "risk"  # what-if: sunflower after rapeseed, not saved
+    assert client.post(f"{B}/rotation/check", headers=a.h, json={"field_id": f2["id"], "seasons": {s26["id"]: ["Wheat, winter"]}}).json()["notes"][s26["id"]][0]["level"] == "good"  # rapeseed is a good break before wheat
+
     csv = client.get(f"{B}/rotation/export.csv", headers=a.h)
     assert csv.status_code == 200 and "Sids 14" in csv.text and "Sorghum" in csv.text
 

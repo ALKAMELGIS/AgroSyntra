@@ -156,6 +156,28 @@ def set_included(season_id: uuid.UUID, field_id: uuid.UUID, body: IncludeIn, ctx
     return {"ok": True}
 
 
+class CheckIn(BaseModel):
+    field_id: uuid.UUID
+    seasons: dict[str, list[str]] = PField(default_factory=dict)  # season_id → crop names being edited (replace what is saved)
+
+
+@router.post("/rotation/check")
+def check(body: CheckIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Rotation notes for one field while its seasons are being edited (nothing is saved)."""
+    f = get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
+    seasons, _, cells = _load(ctx)
+    fid = str(f.id)
+    plantings: list[R.Planting] = []
+    for s in seasons:
+        sid = str(s.id)
+        if sid in body.seasons:
+            names = [c.strip() for c in body.seasons[sid] if c and c.strip()][:4]
+            plantings += [R.Planting(sid, s.start_date + timedelta(days=i), c) for i, c in enumerate(names)]
+        else:
+            plantings += [p for p in _plantings(fid, [s], cells)]
+    return {"notes": R.field_notes(plantings)}
+
+
 @router.post("/rotation/allocate")
 def allocate(body: AllocateIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
     if body.apply:

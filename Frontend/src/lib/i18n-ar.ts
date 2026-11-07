@@ -970,6 +970,11 @@ const DEERE: Record<string, string> = {
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // crop rotation
+  [/^Crop rotation · (.+)$/, (m) => `الدورة الزراعية · ${m[1]}`],
+  [/^Crop rotation of (.+) saved$/, (m) => `حُفظت الدورة الزراعية لـ ${m[1]}`],
+  [/^([\d.,]+) ha · each season keeps its own crops, dates and yield\.$/, (m) => `${m[1]} هكتار · لكل موسم محاصيله وتواريخه وإنتاجيته`],
+  [/^Add another crop in (.+)$/, (m) => `إضافة محصول آخر في ${m[1]}`],
+  [/^Remove (.+)$/, (m) => `إزالة ${m[1]}`],
   [/^After (.+?): (.+)$/, (m) => `بعد ${cropAr(m[1])}: ${ROT[m[2]] ?? m[2]}`],
   [/^(.+) follows (.+): grow a different crop in between$/, (m) => `${cropAr(m[1])} بعد ${cropAr(m[2])}: ازرع محصولاً مختلفاً بينهما`],
   [/^(\d+) seasons of (.+) in a row: at most (\d+)$/, (m) => `${m[1]} مواسم من ${cropAr(m[2])} متتالية: الحد الأقصى ${m[3]}`],
@@ -1250,7 +1255,9 @@ const ROT: Record<string, string> = {
   "Previous crop": "المحصول السابق", "No crop": "بدون محصول", "No field breaks a rotation rule.": "لا يخالف أي حقل قواعد الدورة الزراعية.",
   "Field": "الحقل", "kept": "مُبقى", "A season with this name exists": "يوجد موسم بهذا الاسم", "Must be after the start": "يجب أن يكون بعد البداية",
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
-  "Nothing planted": "لا شيء مزروع", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
+  "Nothing planted": "لا شيء مزروع", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
+  "Average yield": "متوسط الإنتاجية", "Nothing changed": "لم يتغير شيء",
+  "Create a season (e.g. 2026 or 2025/26) to record what grows on this field.": "أنشئ موسماً (مثل 2026 أو 2025/26) لتسجيل ما يُزرع في هذا الحقل.", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
   "Create a season and assign a crop to every field.": "أنشئ موسماً وحدد محصولاً لكل حقل.",
   "Create a season (e.g. 2026 or 2025/26) and assign a crop to every field.": "أنشئ موسماً (مثل 2026 أو 2025/26) وحدد محصولاً لكل حقل.",
   // rotation rules (reasons)
