@@ -50,6 +50,8 @@ class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     irrigation_config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     # Set whenever the boundary changes: analyses computed before this moment describe an old boundary.
     geom_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # How this field is drawn on the map, set from its options menu: {color, opacity (fill 0–1), outline, width}; empty = default
+    display: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
 
     crops: Mapped[list["FieldSeason"]] = relationship(back_populates="field", cascade="all, delete-orphan")
 

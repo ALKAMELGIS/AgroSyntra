@@ -1,6 +1,7 @@
 import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { preloadAllPages, preloadPage } from "@/lib/pages";
 import { Alert, Button, Logo } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -27,6 +28,7 @@ export function AppShell() {
   const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
   const [more, setMore] = useState(false);
+  useEffect(() => { preloadAllPages(); }, []);
   useEffect(() => setMore(false), [loc.pathname]);
   const toggleTheme = useCallback(() => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -51,7 +53,7 @@ export function AppShell() {
         <div className="rail-logo"><Logo size={40} withText={false} light /></div>
         <div className="rail-items">
           {NAV.map(({ to, label, icon: Icon, primary }) => (
-            <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={label}>
+            <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={label} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
               <Icon size={22} strokeWidth={1.75} aria-hidden />
               <span className="rail-label">{label}</span>
             </NavLink>
@@ -139,7 +141,10 @@ export function AppShell() {
             </Alert>
           </div>
         )}
-        <Outlet key={org?.org_id} />
+        {/* only the page area waits (rarely: chunks are preloaded); the rail and the top stay put */}
+        <Suspense fallback={<div className="shell-wait" aria-busy="true" />}>
+          <Outlet key={org?.org_id} />
+        </Suspense>
       </div>
       <CommandPalette open={cmdk} onClose={closeCmdk} toggleTheme={toggleTheme} />
       <Assistant />

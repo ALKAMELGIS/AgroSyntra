@@ -1,0 +1,42 @@
+/* ⋮ options of a field / farm group in the fields list (light popover, same look as the field page menu). */
+.fo-menu { position: fixed; z-index: 1300; width: 240px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: fo-pop .14s var(--motion-ease, ease); }
+@keyframes fo-pop { from { opacity: 0; transform: translateY(-3px) scale(.985); } }
+.fo-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 8px; background: none;
+  font: 500 13.5px/1.3 var(--font-body); color: var(--text); text-align: start; cursor: pointer; }
+.fo-menu button > svg { flex: none; color: var(--text-2); }
+.fo-menu button:hover:not(:disabled), .fo-menu button:focus-visible { background: var(--surface-sunken); outline: none; }
+.fo-menu button:disabled { opacity: .4; cursor: default; }
+.fo-menu button.is-danger, .fo-menu button.is-danger > svg { color: var(--c-danger); }
+.fo-menu button.is-on { color: var(--accent-strong); font-weight: 600; }
+.fo-menu button.is-on > svg { color: var(--accent-strong); }
+.fo-menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 6px; }
+.fo-menu .fo-chev { margin-inline-start: auto; color: var(--text-3); }
+.fo-menu .fo-back { font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: 4px; }
+.fo-flip { transform: scaleX(-1); }
+[dir="rtl"] .fo-chev { transform: scaleX(-1); }
+[dir="rtl"] .fo-flip { transform: none; }
+@media (pointer: coarse) { .fo-menu button { min-height: 42px; font-size: 14.5px; } .fo-menu { width: 260px; } }
+
+/* the ⋮ button on rows and group headers: always visible (touch screens have no hover) */
+.wx-kebab { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }
+.wx-kebab:hover, .wx-kebab[aria-expanded="true"] { background: var(--action-hover); color: var(--text); }
+.wx-kebab:focus-visible { outline: 2px solid var(--focus, #2E90FA); outline-offset: 1px; }
+
+/* style dialog */
+.fo-style { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: start; }
+.fo-preview { width: 120px; height: 120px; border-radius: 14px; background: linear-gradient(135deg, #2f3d2a, #44563a 55%, #3a4a31); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
+.fo-style-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fo-row { display: flex; flex-direction: column; gap: 8px; }
+.fo-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.fo-label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; color: var(--text); }
+.fo-row > .fo-label { flex-direction: row; justify-content: space-between; }
+.fo-label b { font-weight: 600; color: var(--text-2); }
+.fo-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.fo-sw { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .14); cursor: pointer; padding: 0; }
+.fo-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.fo-sw--auto::after { content: "A"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 11px/1 var(--font-body); color: #0b2a17; }
+.fo-sw--pick { overflow: hidden; background: conic-gradient(#e11d48, #f97316, #eab308, #16b364, #06b6d4, #3b82f6, #a855f7, #e11d48); }
+.fo-sw--pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.fo-note { margin: 0; font-size: 12px; }
+@media (max-width: 520px) { .fo-style { grid-template-columns: minmax(0, 1fr); } .fo-preview { justify-self: center; } }

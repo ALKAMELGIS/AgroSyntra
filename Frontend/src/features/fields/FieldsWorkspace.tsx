@@ -20,6 +20,7 @@ import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControl
 import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
 import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
+import { FieldOptions, type FieldMenuReq } from "./FieldOptions";
 import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
@@ -123,8 +124,11 @@ export default function FieldsWorkspace() {
   const scoped = useMemo(() => all.filter((f) => !farmId || f.farm_id === farmId), [all, farmId]);
   const visibleList = useMemo(() => filterFields(scoped, filters, overview.data), [scoped, filters, overview.data]);
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const [fieldMenu, setFieldMenu] = useState<FieldMenuReq | null>(null);
+  const [stylePreview, setStylePreview] = useState<{ id: string; display: import("@/lib/api").FieldDisplay } | null>(null);
   const mapFields = useMemo(() => visibleList.filter((f) => !hiddenSet.has(f.id) || f.id === fieldId)
-    .concat(selected && !visibleList.includes(selected) ? [selected] : []), [visibleList, hiddenSet, fieldId, selected]);
+    .concat(selected && !visibleList.includes(selected) ? [selected] : [])
+    .map((f) => (stylePreview && f.id === stylePreview.id ? { ...f, display: stylePreview.display } : f)), [visibleList, hiddenSet, fieldId, selected, stylePreview]);
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
@@ -337,6 +341,8 @@ export default function FieldsWorkspace() {
             onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
             onDrawField={startDraw} onImport={() => setImporting(true)} onAddData={() => openGisDialog({ kind: "add" })} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
             onDetect={startDetect}
+            onFieldMenu={(f, at) => setFieldMenu({ kind: "field", field: f, at })}
+            onGroupMenu={(g, at) => setFieldMenu({ kind: "group", group: g, at })}
             onRotation={() => { setRotation(true); if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }}
           />
           )}
@@ -446,6 +452,12 @@ export default function FieldsWorkspace() {
           onCreated={(f) => { setNewGeom(null); setLayers({ zones: null }); void fields.reload(); toast(`Field “${f.name}” created · ${ha(f.area_ha)}`); openField(f.id, "overview"); }} />
       )}
       <GisDialogsHost onZoom={zoomTo} />
+      <FieldOptions req={fieldMenu} onClose={() => setFieldMenu(null)} fields={all} farms={farms.data ?? []} groups={groups.data ?? []} seasons={seasons.data ?? []}
+        hidden={hiddenSet} canWrite={can("fields:write")} onOpen={(id) => openField(id)} onZoom={zoomTo} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
+        onChanged={() => { void fields.reload(); }} onGroupsChanged={() => { void groups.reload(); }}
+        onDeleted={(id) => { void fields.reload(); if (id === fieldId) closeField(); }} setTool={setTool} onDrawField={startDraw}
+        onEditFarm={(f) => setFarmModal(f)} onDeleteFarm={(f) => setDeleteFarm(f)} onSelect={(ids) => setBulkSelected((b) => [...new Set([...b, ...ids])])}
+        onPreview={setStylePreview} />
       {importing && (
         <ImportModal farms={farms.data ?? []} defaultFarmId={farmId || undefined} onClose={() => setImporting(false)}
           onDone={(n) => { setImporting(false); void fields.reload(); toast(`${n} field(s) imported`); }} />

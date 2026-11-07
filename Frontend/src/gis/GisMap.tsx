@@ -100,7 +100,8 @@ function fieldsFC(fields: FieldT[], selected?: string | null, bulk?: string[]): 
       type: "Feature",
       id: f.id,
       geometry: f.geometry,
-      properties: { id: f.id, name: f.name, color: ndviColor(f.latest_ndvi), selected: f.id === selected, bulk: bulkSet.has(f.id) },
+      properties: { id: f.id, name: f.name, color: f.display?.color ?? ndviColor(f.latest_ndvi), selected: f.id === selected, bulk: bulkSet.has(f.id),
+        op: f.display?.opacity ?? 0.28, outline: f.display?.outline ?? "", lw: f.display?.width ?? 1.3 },
     })),
   };
 }
@@ -320,7 +321,7 @@ export function GisMap(p: Props) {
       if (!m.hasImage("fleet-arrow")) m.addImage("fleet-arrow", fleetArrow(), { pixelRatio: 2 });
       m.addSource("draft", { type: "geojson", data: EMPTY });
       m.addSource("edit", { type: "geojson", data: EMPTY });
-      m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.28 } });
+      m.addLayer({ id: "fields-fill", type: "fill", source: "fields", paint: { "fill-color": ["get", "color"], "fill-opacity": ["coalesce", ["get", "op"], 0.28] } });
       m.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": "#888", "fill-opacity": 0.85 } });
       m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#0E1210", "line-width": 1, "line-opacity": 0.55 } });
       m.addLayer({ id: "zones-selected", type: "line", source: "zones", filter: ["in", ["get", "zone_id"], ["literal", []]],
@@ -332,8 +333,10 @@ export function GisMap(p: Props) {
           "line-dasharray": ["case", ["==", ["get", "role"], "control"], ["literal", [2, 1.5]], ["literal", [1, 0]]], "line-opacity": 0.95 } });
       m.addLayer({ id: "fields-line", type: "line", source: "fields",
         paint: {
-          "line-color": ["case", ["get", "selected"], "#6FD9A0", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.85)"],
-          "line-width": ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3],
+          "line-color": ["case", ["get", "selected"], "#6FD9A0", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD",
+            ["!=", ["coalesce", ["get", "outline"], ""], ""], ["get", "outline"], "rgba(255,255,255,0.85)"],
+          "line-width": ["case", ["get", "selected"], ["max", 3, ["coalesce", ["get", "lw"], 1.3]], ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2,
+            ["coalesce", ["get", "lw"], 1.3]],
         } });
       // zoomed out, small fields are sub-pixel: show a dot per field so they stay visible and clickable
       m.addLayer({ id: "field-dots", type: "circle", source: "field-points", maxzoom: 11.5,
@@ -586,7 +589,8 @@ export function GisMap(p: Props) {
         pickBasemapId(FALLBACK_BASEMAP_ID);
       }
     });
-    return () => { m.remove(); map.current = null; };
+    // remove the map after every other clean-up of this unmount ran: they still take their layers off this map
+    return () => { map.current = null; queueMicrotask(() => { try { m.remove(); } catch { /* already gone */ } }); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // data sync

@@ -188,6 +188,14 @@ class FieldIn(BaseModel):
     soil_type: str = Field(default="", max_length=60)
 
 
+class FieldDisplay(BaseModel):
+    """Map style of one field. Empty values fall back to the default look (fill by vegetation, white outline)."""
+    color: str | None = Field(default=None, pattern="^#[0-9A-Fa-f]{6}$")
+    opacity: float | None = Field(default=None, ge=0, le=1)
+    outline: str | None = Field(default=None, pattern="^#[0-9A-Fa-f]{6}$")
+    width: float | None = Field(default=None, ge=0.5, le=8)
+
+
 class FieldUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     farm_id: uuid.UUID | None = None
@@ -197,6 +205,7 @@ class FieldUpdate(BaseModel):
     status: str | None = Field(default=None, pattern=FIELD_STATUS)
     irrigation: str | None = Field(default=None, max_length=40)
     soil_type: str | None = Field(default=None, max_length=60)
+    display: FieldDisplay | None = None
 
 
 class FieldSplitIn(BaseModel):
@@ -261,6 +270,7 @@ class FieldOut(BaseModel):
     soil_type: str = ""
     is_favorite: bool = False
     geom_updated_at: datetime | None = None
+    display: dict[str, Any] = {}
 
 
 # ---------- operations / notes

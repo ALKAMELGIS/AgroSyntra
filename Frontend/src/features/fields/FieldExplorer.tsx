@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Eye, EyeOff, Filter, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Empty, Spinner } from "@/design-system/components";
 import type { Farm, FieldGroup, FieldT } from "@/lib/api";
@@ -63,6 +63,9 @@ type Props = {
   /** Click on the map → boundary detected from Sentinel-2. */
   onDetect?: () => void;
   onEditFarm: (farm: Farm) => void;
+  /** ⋮ options of a field / of a farm group (rename, style, export, …). */
+  onFieldMenu?: (f: FieldT, at: DOMRect) => void;
+  onGroupMenu?: (g: { key: string; name: string; farm: Farm | null; ids: string[] }, at: DOMRect) => void;
 };
 
 export function FieldExplorer(p: Props) {
@@ -193,6 +196,12 @@ export function FieldExplorer(p: Props) {
                     </button>
                   )}
                 </span>
+                {p.onGroupMenu && (
+                  <button type="button" className="wx-kebab" aria-label={`Options for ${g.name}`} aria-haspopup="menu" title="Options"
+                    onClick={(e) => p.onGroupMenu!({ key: g.key, name: g.name, farm: g.farm ?? null, ids: g.items.map((x) => x.id) }, e.currentTarget.getBoundingClientRect())}>
+                    <MoreVertical size={15} />
+                  </button>
+                )}
               </div>
               {!isCollapsed && g.items.length === 0 && <p className="wx-group-empty">No fields in this farm yet.</p>}
               {!isCollapsed && g.items.map((x) => {
@@ -235,6 +244,13 @@ export function FieldExplorer(p: Props) {
                         {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                     </span>
+                    {p.onFieldMenu && (
+                      <button type="button" className="wx-kebab" aria-label={`Options for ${x.name}`} aria-haspopup="menu" title="Options"
+                        onClick={(e) => { e.stopPropagation(); p.onFieldMenu!(x, e.currentTarget.getBoundingClientRect()); }}
+                        onKeyDown={(e) => e.stopPropagation()}>
+                        <MoreVertical size={16} />
+                      </button>
+                    )}
                   </div>
                 );
               })}

@@ -5,16 +5,17 @@ import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyE
 import { AppShell } from "./features/shell/AppShell";
 import { AssistantPage } from "./features/assistant/Assistant";
 import { useAuth } from "./lib/auth";
+import { pages } from "./lib/pages";
 
-const FieldsWorkspace = lazy(() => import("./features/fields/FieldsWorkspace"));
-const OperationsPage = lazy(() => import("./features/operations/OperationsPage"));
-const TrialsPage = lazy(() => import("./features/trials/TrialsPage"));
-const AnalyticsPage = lazy(() => import("./features/analytics/AnalyticsPage"));
-const BillingPage = lazy(() => import("./features/billing/BillingPage"));
-const TeamPage = lazy(() => import("./features/team/TeamPage"));
-const SettingsPage = lazy(() => import("./features/settings/SettingsPage"));
-const IntegrationsPage = lazy(() => import("./features/integrations/IntegrationsPage"));
-const AdminApp = lazy(() => import("./features/admin/AdminApp"));
+const FieldsWorkspace = lazy(pages.fields);
+const OperationsPage = lazy(pages.operations);
+const TrialsPage = lazy(pages.trials);
+const AnalyticsPage = lazy(pages.analytics);
+const BillingPage = lazy(pages.billing);
+const TeamPage = lazy(pages.team);
+const SettingsPage = lazy(pages.settings);
+const IntegrationsPage = lazy(pages.integrations);
+const AdminApp = lazy(pages.admin);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();

@@ -126,3 +126,10 @@
 @keyframes cmdk-in { from { opacity: 0; transform: translateY(-8px) scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .cmdk, .cmdk-backdrop { animation: none; } }
 .verify-banner { padding: 12px clamp(16px, 3vw, 32px) 0; }
+
+/* page changes: the rail and top bar stay; the new page settles in with a short fade (no blank frame — routes switch as
+   transitions and their code is preloaded) */
+.shell-wait { min-height: 60vh; }
+.page { animation: page-in 180ms var(--motion-ease, ease) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } }

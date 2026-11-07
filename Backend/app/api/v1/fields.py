@@ -144,7 +144,7 @@ def field_out(f: Field, latest: tuple[float, date] | None = None, favorite: bool
                     crops=[CropOut.model_validate(c) for c in sorted(f.crops, key=lambda x: x.sowing_date or date.min, reverse=True)],
                     latest_ndvi=latest[0] if latest else None, latest_ndvi_date=latest[1] if latest else None,
                     created_at=f.created_at, group_id=f.group_id, status=f.status, irrigation=f.irrigation,
-                    soil_type=f.soil_type, is_favorite=favorite, geom_updated_at=f.geom_updated_at)
+                    soil_type=f.soil_type, is_favorite=favorite, geom_updated_at=f.geom_updated_at, display=f.display or {})
 
 
 def _latest_ndvi(ctx: OrgContext, field_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[float, date]]:
@@ -344,15 +344,79 @@ def merge_fields(body: FieldMergeIn, ctx: OrgContext = Depends(require(Perm.fiel
     return _out(ctx, keep)
 
 
+def _fields_kml(fields: list[Field], title: str) -> bytes:
+    from xml.sax.saxutils import escape
+
+    def ring(r) -> str:
+        return " ".join(f"{x:.8f},{y:.8f},0" for x, y in r.coords)
+
+    marks = []
+    for f in fields:
+        polys = "".join(
+            "<Polygon><outerBoundaryIs><LinearRing><coordinates>" + ring(p.exterior) + "</coordinates></LinearRing></outerBoundaryIs>"
+            + "".join("<innerBoundaryIs><LinearRing><coordinates>" + ring(h) + "</coordinates></LinearRing></innerBoundaryIs>" for h in p.interiors)
+            + "</Polygon>" for p in geo.from_db(f.geom).geoms)
+        crop = f.crops[0].crop if f.crops else ""
+        marks.append(f"<Placemark><name>{escape(f.name)}</name><ExtendedData><Data name=\"id\"><value>{f.id}</value></Data>"
+                     f"<Data name=\"area_ha\"><value>{f.area_ha}</value></Data><Data name=\"crop\"><value>{escape(crop)}</value></Data></ExtendedData>"
+                     f"<MultiGeometry>{polys}</MultiGeometry></Placemark>")
+    return ('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'
+            + escape(title) + "</name>" + "".join(marks) + "</Document></kml>").encode()
+
+
+def _send(fields: list[Field], fmt: str, name: str) -> Response:
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")[:40] or "fields"
+    if fmt == "shp":
+        return Response(_fields_shp(fields), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{safe}.zip"'})
+    if fmt == "kml":
+        return Response(_fields_kml(fields, name), media_type="application/vnd.google-earth.kml+xml", headers={"Content-Disposition": f'attachment; filename="{safe}.kml"'})
+    return Response(json.dumps(_fields_fc(fields)), media_type="application/geo+json", headers={"Content-Disposition": f'attachment; filename="{safe}.geojson"'})
+
+
+@router.get("/fields/export")
+def export_fields_as(ids: str, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"), name: str = "fields",
+                     ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Several fields (a farm, a group, a selection) in one file."""
+    try:
+        wanted = [uuid.UUID(x) for x in ids.split(",") if x][:2000]
+    except ValueError as e:
+        raise BadRequest("ids must be comma-separated UUIDs") from e
+    rows = ctx.db.scalars(select(Field).where(Field.org_id == ctx.org.id, Field.id.in_(wanted)).options(selectinload(Field.crops)).order_by(Field.name)).all()
+    if not rows:
+        raise BadRequest("No fields to export")
+    return _send(list(rows), format, name)
+
+
+@router.post("/fields/{field_id}/duplicate", response_model=FieldOut, status_code=201)
+def duplicate_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """A copy of the field (boundary, farm, group, attributes, map style) — e.g. to try another layout of the same land."""
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    billing.check_field_limits(ctx.db, ctx.org.id, f.area_ha, 1, user=ctx.user)
+    names = set(ctx.db.scalars(select(Field.name).where(Field.org_id == ctx.org.id)))
+    base, n = f"{f.name} (copy)"[:200], 2
+    name = base
+    while name in names:
+        name, n = f"{f.name} (copy {n})"[:200], n + 1
+    c = Field(org_id=ctx.org.id, farm_id=f.farm_id, group_id=f.group_id, name=name, geom=f.geom, area_ha=f.area_ha, notes=f.notes, status=f.status,
+              irrigation=f.irrigation, soil_type=f.soil_type, irrigation_config=dict(f.irrigation_config or {}), display=dict(f.display or {}))
+    ctx.db.add(c)
+    audit(ctx.db, "field.duplicated", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"copy": name})
+    ctx.db.commit()
+    ctx.db.refresh(c)
+    return _out(ctx, c)
+
+
 @router.get("/fields/{field_id}", response_model=FieldOut)
 def get_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
     return _out(ctx, get_owned(ctx.db, Field, field_id, ctx.org.id, "Field"))
 
 
 @router.get("/fields/{field_id}/export")
-def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|shp)$"),
+def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"),
                  ctx: OrgContext = Depends(require(Perm.fields_read))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if format == "kml":
+        return _send([f], "kml", f.name)
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", f.name).strip("_")[:40] or "field"
     if format == "shp":
         return Response(_fields_shp([f]), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{safe}.zip"'})
@@ -375,6 +439,8 @@ def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depen
     for k in ("notes", "irrigation", "soil_type", "status"):
         if data.get(k) is not None:
             setattr(f, k, data[k])
+    if "display" in data:
+        f.display = {k: v for k, v in (data["display"] or {}).items() if v is not None}
     if data.get("geometry"):
         try:
             mp, ha = geo.validate_field_geometry(data["geometry"])

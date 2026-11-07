@@ -162,7 +162,10 @@ export type FieldT = {
   geometry: GeoJSON.MultiPolygon; centroid: [number, number]; bbox: [number, number, number, number]; crops: Crop[];
   latest_ndvi: number | null; latest_ndvi_date: string | null; created_at: string; status: FieldStatus;
   irrigation: string; soil_type: string; is_favorite: boolean; geom_updated_at: string | null;
+  /** Map style set from the field's options menu; empty = default look. */
+  display?: FieldDisplay;
 };
+export type FieldDisplay = { color?: string; opacity?: number; outline?: string; width?: number };
 export type FieldGroup = { id: string; name: string; color: string };
 export type Season = { id: string; name: string; start_date: string; end_date: string };
 export type Farm = { id: string; name: string; description: string };

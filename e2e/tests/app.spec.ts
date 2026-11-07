@@ -468,3 +468,29 @@ test("Integrations: John Deere connection, field mapping, operations, settings �
   await expectNamedControls(page);
   expect(errors).toEqual([]);
 });
+
+test("fields list: every field and farm has its own ⋮ options (style, export, …) and pages switch without a blank frame", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  const kebab = page.getByRole("button", { name: /^Options for / }).first();
+  if (viewport!.width < 700) { test.skip(!(await kebab.isVisible().catch(() => false)), "list collapsed on this phone layout"); }
+  await expect(kebab).toBeVisible({ timeout: 15_000 });
+  await kebab.click();
+  const menu = page.getByRole("menu").last();
+  await expect(menu.getByRole("menuitem", { name: "Zoom to field" }).or(menu.getByRole("menuitem", { name: "Zoom to group" }))).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  // no blank frames while moving between pages: the rail is always on screen
+  await page.evaluate(() => { (window as unknown as { __blank: number }).__blank = 0; const t = () => { if (!document.querySelector(".rail")) (window as unknown as { __blank: number }).__blank++; requestAnimationFrame(t); }; requestAnimationFrame(t); });
+  for (const to of ["/settings", "/fields", "/integrations", "/fields"]) {
+    await page.evaluate((u) => { const a = document.querySelector<HTMLAnchorElement>(`.rail a[href="${u}"]`); if (a) a.click(); else { history.pushState({}, "", u); dispatchEvent(new PopStateEvent("popstate")); } }, to);
+    await page.waitForURL(new RegExp(`${to}$`));
+    await page.waitForTimeout(500);
+  }
+  expect(await page.evaluate(() => (window as unknown as { __blank: number }).__blank)).toBe(0);
+  expect(errors).toEqual([]);
+});
