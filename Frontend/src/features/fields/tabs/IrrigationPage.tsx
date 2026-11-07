@@ -8,6 +8,7 @@ import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
+import { RootZone } from "./RootZone";
 
 type Day = { date: string; et0: number; etc: number; rain: number; eff_rain: number; irrigation: number; depletion: number; soil_water_pct: number; forecast: boolean; estimated?: boolean };
 type Cfg = { system: string; efficiency: number; flow_m3h: number | null; pivot_mm_at_100: number | null; root_depth_m: number; depletion_p: number; awc_mm_m: number;
@@ -51,24 +52,17 @@ export function IrrigationPage({ field }: { field: FieldT }) {
   }
   const p = plan.data;
   const st = STATUS[p.status];
-  const swp = Math.max(0, Math.min(100, p.soil.soil_water_pct ?? 0));
+  const advice = p.status === "ok" || p.status === "irrigate_soon"
+    ? (p.next_irrigation ? `Next irrigation ${p.next_irrigation === p.today ? "today" : fmtDay(p.next_irrigation)}` : "No irrigation needed this week")
+    : "Refill the root zone now";
   const rawLine = Math.round(100 * (1 - p.soil.raw_mm / p.soil.taw_mm));
   const chart = [...p.history.slice(-7), ...p.forecast].map((d) => ({ ...d, label: fmtDay(d.date), rainBar: d.eff_rain || null, irrBar: d.irrigation || null }));
   const s = p.schedule;
   return (
     <div className="ir">
-      <div className="ir-top">
-        <div className={`ir-gauge ir-gauge--${st.tone}`} role="img" aria-label={`Soil water ${swp}%`}>
-          <div className="ir-tank"><span className="ir-fill" style={{ height: `${swp}%` }} /><span className="ir-raw" style={{ bottom: `${rawLine}%` }} title="Irrigate before the water drops below this line" /></div>
-          <div className="ir-gauge-txt">
-            <small>Root-zone water</small>
-            <strong className="num">{swp}%</strong>
-            <span className={`ir-chip ir-chip--${st.tone}`}>{st.label}</span>
-            <em className="num">{p.status === "ok" || p.status === "irrigate_soon"
-              ? (p.next_irrigation ? `Next irrigation ${p.next_irrigation === p.today ? "today" : fmtDay(p.next_irrigation)}` : "No irrigation needed this week")
-              : "Refill the root zone now"}</em>
-          </div>
-        </div>
+      <RootZone days={[...p.history.slice(-7), ...p.forecast]} today={p.today} tawMm={p.soil.taw_mm} rawMm={p.soil.raw_mm} rootDepthM={p.config.root_depth_m}
+        soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} />
+      <div className="ir-top ir-top--kpis">
         <div className="ir-kpis">
           <div className="ir-kpi ir-kpi--main"><small>Water to apply, next {p.week.days} days</small><strong className="num">{num(p.week.gross_mm, 0)} <span>mm</span></strong>
             <em className="num">{num(p.week.volume_m3, 0)} m³{p.week.pump_hours != null ? ` · ${num(p.week.pump_hours, 1)} pump hours` : ""}</em></div>

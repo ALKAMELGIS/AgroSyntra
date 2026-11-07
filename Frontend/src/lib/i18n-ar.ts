@@ -661,6 +661,26 @@ const FLEET: Record<string, string> = {
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 const DEERE: Record<string, string> = {
+  "Root zone water": "مياه منطقة الجذور",
+  "Root-zone water · Today": "مياه منطقة الجذور · اليوم",
+  "No stress": "لا إجهاد",
+  "Mild stress": "إجهاد خفيف",
+  "Moderate stress": "إجهاد متوسط",
+  "Severe stress": "إجهاد شديد",
+  "Soil moisture": "رطوبة التربة",
+  "Root water uptake (Ks)": "امتصاص الجذور للماء (Ks)",
+  "High stress": "إجهاد عالٍ",
+  "Roots take all the water the crop needs": "تمتص الجذور كل الماء الذي يحتاجه المحصول",
+  "Water by depth": "الماء حسب العمق",
+  "Play the week": "تشغيل الأسبوع",
+  "Pause": "إيقاف مؤقت",
+  "Day": "اليوم",
+  "Below the roots": "أسفل الجذور",
+  "Stress": "الإجهاد",
+  "Roots taking water": "جذور تمتص الماء",
+  "Short of water": "نقص في الماء",
+  "Water-stressed": "جذور مُجهدة مائياً",
+  "Roots": "الجذور",
   "Open field": "فتح الحقل",
   "Zoom to field": "تكبير إلى الحقل",
   "Hide on map": "إخفاء من الخريطة",
@@ -936,6 +956,12 @@ const DEERE: Record<string, string> = {
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Crop transpires (\d+)% of its demand$/, (m) => `يستهلك المحصول ${m[1]}% من احتياجه`],
+  [/^Supplies (\d+)% of the crop's water$/, (m) => `يوفر ${m[1]}% من ماء المحصول`],
+  [/^Roots ([\d.]+) m$/, (m) => `الجذور ${m[1]} م`],
+  [/^(\d+)% · (\d+) of (\d+) mm available$/, (m) => `${m[1]}% · ${m[2]} من ${m[3]} مم متاح`],
+  [/^Root-zone water · (.+?)( · forecast)?$/, (m) => `مياه منطقة الجذور · ${m[1]}${m[2] ? " · توقع" : ""}`],
+  [/^(.*)([\d,]+) mm available in the root zone\. Depth split estimated from the water balance \(40-30-20-10 root uptake\)\.$/, (m) => `${m[1]}${m[2]} مم متاحة في منطقة الجذور. توزيع الماء على العمق تقدير من الموازنة المائية (نمط امتصاص 40-30-20-10).`],
   [/^Style · (.+)$/, (m) => `النمط · ${m[1]}`],
   [/^Export (\d+) fields$/, (m) => `تصدير ${m[1]} حقول`],
   [/^(.+) exported$/, (m) => `تم تصدير ${m[1]}`],

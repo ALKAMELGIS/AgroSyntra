@@ -1389,6 +1389,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ir-empty b { color: var(--text); }
 .ir-empty p { margin: 0; font-size: 12.5px; max-width: 420px; }
 .ir-top { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 12px; }
+.ir-top--kpis { grid-template-columns: minmax(0, 1fr); }
 .ir-gauge { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: .5px solid var(--border); }
 .ir-tank { position: relative; flex: none; width: 58px; height: 120px; border-radius: 14px; background: var(--surface-sunken); overflow: hidden; border: 1.5px solid var(--border-strong); }
 .ir-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #53B1FD, #1570EF); transition: height .6s var(--motion-ease); }
