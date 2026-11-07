@@ -1,4 +1,5 @@
-import { Pause, Play } from "lucide-react";
+import { Droplets, Layers, Pause, Play, Ruler, Sprout, TriangleAlert } from "lucide-react";
+import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { num } from "@/lib/format";
 import "./rootzone.css";
@@ -176,6 +177,13 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
   const [idx, setIdx] = useState(start < 0 ? days.length - 1 : start);
   const [playing, setPlaying] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  type View = "roots" | "soil" | "stress";
+  const [view, setViewState] = useState<View>(() => { try { return (localStorage.getItem("ags.rz.view") as View) || "roots"; } catch { return "roots"; } });
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem("ags.rz.view", v); } catch { /* storage blocked */ } };
+  const [flow, setFlow] = useState(true);
+  const [labels, setLabels] = useState(true);
+  const [emph, setEmph] = useState<"low" | "high" | null>(null);
   useEffect(() => { setIdx(start < 0 ? days.length - 1 : start); }, [days.length, start]);
   useEffect(() => {
     if (!playing) return;
@@ -203,12 +211,32 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
   const thick = roots.filter((x) => x.gen < 2), fine = roots.filter((x) => x.gen === 2);
   const overall = k >= 0.999 ? "ok" : k >= 0.6 ? "mild" : k >= 0.3 ? "moderate" : "severe";
   const grass = mix("#A99555", "#4E8F2F", k), grassDark = mix("#7D6C36", "#2F6B1E", k);
-  const f = focus != null ? layers[focus] : null;
+  const active = pinned ?? focus;
+  const f = active != null ? layers[active] : null;
+  const pick = (i: number) => setPinned((p) => (p === i ? null : i));
+  const lowHigh = (i: number) => { const u = uptakeOf(k, layers[i].water); return u < 0.35 ? "low" : u >= 0.6 ? "high" : "mid"; };
+  const onStageKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { if (pinned != null || emph) { e.stopPropagation(); setPinned(null); setEmph(null); } return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    setPinned((p) => { const cur = p ?? focus ?? -1; return Math.max(0, Math.min(N - 1, cur + (e.key === "ArrowDown" ? 1 : -1))); });
+  };
+  const soilHue = (w: number) => mix("#C2410C", "#0E7490", w);
+  const stressHue = (w: number) => ({ ok: "#12B76A", mild: "#EAAA08", moderate: "#F97316", severe: "#D92D20" })[state(w)];
   const dayLabel = (d: RzDay) => new Date(d.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
   return (
     <section className={`rz rz--${overall}`} aria-label="Root zone water">
-      <div className="rz-stage">
+      <div className="rz-stage" onKeyDown={onStageKey}>
+        <div className="rz-tools" role="toolbar" aria-label="Root zone view">
+          <div className="rz-seg" role="radiogroup" aria-label="Show">
+            {([["roots", <Sprout key="i" size={13} />, "Water in roots"], ["soil", <Layers key="i" size={13} />, "Soil moisture"], ["stress", <TriangleAlert key="i" size={13} />, "Stress"]] as const).map(([v, icon, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={view === v} title={label} onClick={() => setView(v)}>{icon}<span>{label}</span></button>
+            ))}
+          </div>
+          <button type="button" className="rz-tool" aria-pressed={flow} title="Water flow" aria-label="Water flow" onClick={() => setFlow((x) => !x)}><Droplets size={14} /></button>
+          <button type="button" className="rz-tool" aria-pressed={labels} title="Depth labels" aria-label="Depth labels" onClick={() => setLabels((x) => !x)}><Ruler size={14} /></button>
+        </div>
         <svg viewBox={`0 0 ${W} ${H}`} className="rz-svg" role="img"
           aria-label={`Root zone ${dayLabel(day)}: ${swp}% soil water, ${STATE_LABEL[overall].toLowerCase()}. Layers from top: ${layers.slice(0, N).map((l) => `${Math.round(l.water * 100)}%`).join(", ")}.`}>
           <defs>
@@ -293,16 +321,13 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           </>}
           {/* soil layers */}
           {layers.map((l) => (
-            <g key={l.i} className={`rz-layer ${focus === l.i ? "is-focus" : ""}`} tabIndex={0} role="button"
-              aria-label={l.deep ? `Below the roots, ${num(l.topM, 2)}–${num(l.bottomM, 2)} m` : `Layer ${num(l.topM, 2)}–${num(l.bottomM, 2)} m: ${Math.round(l.water * 100)}% water, ${STATE_LABEL[state(l.water)]}`}
-              onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(l.i)} onBlur={() => setFocus(null)} onClick={() => setFocus((x) => (x === l.i ? null : l.i))}>
+            <g key={l.i} className={`rz-layer ${active === l.i ? "is-focus" : ""}`}>
               {PHOTO ? <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="transparent" /> : <>
               <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={soilColor(l.water, l.deep)} className="rz-band" />
               <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-grain)" />
               {!l.deep && l.water < 0.35 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-cracks)" opacity={Math.min(1, (0.35 - l.water) * 3.4)} />}
               <line x1="0" x2={W} y1={l.bottom} y2={l.bottom} className="rz-boundary" />
               {/* stress scale on the right edge */}
-              <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)}`} />
               </>}
             </g>
           ))}
@@ -322,6 +347,11 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
 
           </>}
 
+          {/* view: soil moisture or stress of each layer over the soil */}
+          {view !== "roots" && layers.slice(0, N).map((l) => (
+            <rect key={`v${l.i}`} x="0" y={l.top} width={W - 30} height={l.bottom - l.top} className="rz-view"
+              fill={view === "soil" ? soilHue(l.water) : stressHue(l.water)} style={{ opacity: view === "soil" ? 0.42 : 0.34 }} />
+          ))}
           {/* roots: coloured by the water of the layer they are in; water flowing up the main roots while they can take it */}
           <g className="rz-roots">
             {!PHOTO && <>
@@ -343,7 +373,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
                 <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-glow)" mask="url(#rz-photomask-wide)" filter="url(#rz-glow)" className="rz-water-glow" />
                 <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-water)" mask="url(#rz-photomask)" style={{ mixBlendMode: "color" }} className="rz-water" />
                 <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-water)" mask="url(#rz-photomask)" style={{ mixBlendMode: "multiply", opacity: 0.55 }} />
-                {focus != null && focus < N && <rect x="0" y={layers[focus].top} width={W} height={layers[focus].bottom - layers[focus].top} fill="#fff" mask="url(#rz-photomask)" opacity=".25" />}
+                {active != null && active < N && <rect x="0" y={layers[active].top} width={W} height={layers[active].bottom - layers[active].top} fill="#fff" mask="url(#rz-photomask)" opacity=".25" />}
               </>;
             })()}
             {!PHOTO && layers.slice(0, N).map((l) => {
@@ -351,30 +381,66 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               const MASK = PHOTO ? "url(#rz-photomask)" : "url(#rz-rootmask)";
               return (
                 <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
-                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#0EA5E9" mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className="rz-water-glow" style={{ opacity: (u - 0.4) * 1.1 }} />}
+                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#0EA5E9" mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className={flow ? "rz-water-glow" : undefined} style={{ opacity: (u - 0.4) * 1.1 }} />}
                   {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask={MASK} style={{ opacity: Math.min(1, 0.6 + u * 0.4), mixBlendMode: "color" }} className="rz-water" />}
                   {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask={MASK} style={{ opacity: 0.2 + u * 0.45, mixBlendMode: "multiply" }} />}
-                  {u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask={MASK} style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
-                  {focus === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask={MASK} opacity=".28" />}
+                  {flow && u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask={MASK} style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
+                  {active === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask={MASK} opacity=".28" />}
                 </g>
               );
             })}
           </g>
-          {!PHOTO && <>
-          {/* root depth marker */}
-          <line x1="12" x2={W - 38} y1={rootBottom} y2={rootBottom} className="rz-rootline" />
-          <text x="14" y={rootBottom + 14} className="rz-depth-label">Roots {num(rootDepthM, 2)} m</text>
-          {layers.slice(0, N).map((l) => <text key={l.i} x="14" y={l.top + 16} className="rz-depth">{num(l.topM, 2)} m</text>)}
-          <text x={W - 15} y={GROUND - 8} className="rz-edge-label" textAnchor="middle">Stress</text>
+          {/* emphasis from the legend: dim the layers that don't match */}
+          {emph && layers.slice(0, N).map((l) => lowHigh(l.i) !== emph && <rect key={`e${l.i}`} x="0" y={l.top} width={W - 30} height={l.bottom - l.top} className="rz-dim" />)}
+          {labels && !PHOTO && <>
+            <line x1="12" x2={W - 38} y1={rootBottom} y2={rootBottom} className="rz-rootline" />
+            <text x="14" y={rootBottom + 14} className="rz-depth-label">Roots {num(rootDepthM, 2)} m</text>
           </>}
+          {/* interaction: every layer, its stress segment on the edge and its depth label select it (hover = preview, click = pin) */}
+          <g className="rz-hit">
+            {layers.map((l) => (
+              <g key={`h${l.i}`} tabIndex={-1}>
+                <rect x="0" y={l.top} width={W - 30} height={l.bottom - l.top} fill="transparent" className="rz-hit-band"
+                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)} />
+                <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} role="button" tabIndex={0}
+                  aria-pressed={pinned === l.i} aria-label={l.deep ? "Below the roots" : `${num(l.topM, 2)}–${num(l.bottomM, 2)} m · ${STATE_LABEL[state(l.water)]}`}
+                  className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i ? "is-on" : ""}`}
+                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(l.i); } }} />
+                {labels && !l.deep && (
+                  <g className={`rz-depth-chip ${active === l.i ? "is-on" : ""}`} role="button" tabIndex={0} aria-label={`Layer ${num(l.topM, 2)}–${num(l.bottomM, 2)} m`}
+                    onClick={() => pick(l.i)} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(l.i); } }}>
+                    <rect x="8" y={l.top + 5} width="46" height="16" rx="8" />
+                    <text x="31" y={l.top + 16.5} textAnchor="middle" className="rz-depth">{num(l.topM, 2)} m</text>
+                  </g>
+                )}
+              </g>
+            ))}
+          </g>
+          <text x={W - 15} y={(PHOTO ? 14 : GROUND) - 6} className="rz-edge-label" textAnchor="middle">Stress</text>
         </svg>
 
-        {!PHOTO && <ul className="rz-legend" aria-label="Roots">
-          <li className="rz-legend-ramp"><span>Root water uptake (Ks)</span><i style={{ background: "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} /><span className="rz-legend-ends"><small>Low</small><small>High</small></span></li>
-        </ul>}
+        <div className="rz-legend" aria-label="Legend">
+          {view === "roots" ? (<>
+            <span>Root water uptake (Ks)</span>
+            <div className="rz-legend-row">
+              <button type="button" aria-pressed={emph === "low"} onClick={() => setEmph((e) => (e === "low" ? null : "low"))} title="Show the layers where roots get little water">Low</button>
+              <i style={{ background: "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} />
+              <button type="button" aria-pressed={emph === "high"} onClick={() => setEmph((e) => (e === "high" ? null : "high"))} title="Show the layers where roots drink freely">High</button>
+            </div>
+          </>) : view === "soil" ? (<>
+            <span>Soil moisture</span>
+            <div className="rz-legend-row"><small>Dry</small><i style={{ background: "linear-gradient(90deg, #C2410C, #0E7490)" }} /><small>Wet</small></div>
+          </>) : (<>
+            <span>Water stress</span>
+            <div className="rz-legend-row rz-legend-chips">{(["ok", "mild", "moderate", "severe"] as const).map((x) => <small key={x}><b className={`rz-dot rz-dot--${x}`} />{STATE_LABEL[x]}</small>)}</div>
+          </>)}
+        </div>
         {/* the layer under the pointer / tapped */}
         {f && (
-          <div className="rz-tip" style={{ top: `${((f.top + f.bottom) / 2 / H) * 100}%` }} role="status">
+          <div className={`rz-tip ${pinned != null ? "is-pinned" : ""}`} style={{ top: `${((f.top + f.bottom) / 2 / H) * 100}%` }} role="status">
+            {pinned != null && <button type="button" className="rz-tip-x" aria-label="Close" onClick={() => setPinned(null)}>×</button>}
             {f.deep ? (<><b>Below the roots</b><small>{num(f.topM, 2)}–{num(f.bottomM, 2)} m · not used by the crop now</small></>) : (<>
               <b>{num(f.topM, 2)}–{num(f.bottomM, 2)} m</b>
               <span className={`rz-pill rz-pill--${state(f.water)}`}>{STATE_LABEL[state(f.water)]}</span>
@@ -398,7 +464,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
         <ul className="rz-layers" aria-label="Water by depth">
           {layers.slice(0, N).map((l) => (
-            <li key={l.i} className={focus === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)}>
+            <li key={l.i} className={active === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)}>
               <span className="num">{num(l.topM, 2)}–{num(l.bottomM, 2)} m</span>
               <span className="rz-mini"><i className={`rz-mini--${state(l.water)}`} style={{ width: `${Math.round(l.water * 100)}%` }} /></span>
               <b className="num">{Math.round(l.water * 100)}%</b>

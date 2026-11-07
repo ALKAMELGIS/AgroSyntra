@@ -661,6 +661,17 @@ const FLEET: Record<string, string> = {
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
 const DEERE: Record<string, string> = {
+  "Water in roots": "الماء في الجذور",
+  "Water flow": "حركة الماء",
+  "Depth labels": "تسميات العمق",
+  "Root zone view": "عرض منطقة الجذور",
+  "Show": "عرض",
+  "Legend": "مفتاح الألوان",
+  "Dry": "جاف",
+  "Wet": "رطب",
+  "Water stress": "الإجهاد المائي",
+  "Show the layers where roots get little water": "أبرز الطبقات التي تحصل فيها الجذور على ماء قليل",
+  "Show the layers where roots drink freely": "أبرز الطبقات التي تمتص فيها الجذور الماء بحرية",
   "Low": "منخفض",
   "High": "مرتفع",
   "Root zone water": "مياه منطقة الجذور",
