@@ -79,7 +79,7 @@ def test_email_settings_schedule_and_share(client, make_account, owner, monkeypa
     n = len(FakeSMTP.sent)
     assert run_due(db)["sent"] == 1 and len(FakeSMTP.sent) == n + 1
     db.refresh(row)
-    assert datetime.now(UTC) + timedelta(days=1) < row.next_run_at <= datetime.now(UTC) + timedelta(days=7)  # the next weekly slot
+    assert datetime.now(UTC) < row.next_run_at <= datetime.now(UTC) + timedelta(days=7)  # the next weekly slot (can be tomorrow)
     db.close()
 
     # validation and editing
