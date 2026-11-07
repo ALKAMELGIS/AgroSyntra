@@ -44,6 +44,7 @@ export function App() {
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route index element={<Navigate to="/fields" replace />} />
           <Route path="/fields" element={<FieldsWorkspace />} />
+          <Route path="/rotation" element={<FieldsWorkspace />} />
           <Route path="/fields/:fieldId" element={<FieldsWorkspace />} />
           <Route path="/fleet" element={<FieldsWorkspace />} />
           <Route path="/fleet/:assetId" element={<FieldsWorkspace />} />

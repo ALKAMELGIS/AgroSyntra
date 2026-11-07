@@ -172,6 +172,7 @@ class SeasonOut(ORM):
     name: str
     start_date: date
     end_date: date
+    excluded_fields: list[str] = []
 
 
 FIELD_STATUS = "^(active|fallow|archived)$"
@@ -249,6 +250,7 @@ class CropOut(ORM):
     harvest_date: date | None
     expected_yield_t_ha: float | None
     actual_yield_t_ha: float | None
+    extra: list[dict] = []
 
 
 class FieldOut(BaseModel):

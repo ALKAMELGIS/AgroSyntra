@@ -127,6 +127,15 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
   test.setTimeout(150_000); // upload, parse, grid, five vector zone sets
   test.skip((viewport?.width ?? 0) < 1100, "the wide field page is a desktop layout");
   await login(page);
+  // start clean: remove EC maps an interrupted earlier run may have left on this field
+  await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h: Record<string, string> = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    const fields = await (await fetch("/api/v1/fields", { headers: h })).json();
+    const f = (Array.isArray(fields) ? fields : fields.items).find((x: { name: string }) => x.name === "Palm block A");
+    const ls = await (await fetch(`/api/v1/fields/${f.id}/layers`, { headers: h })).json();
+    for (const l of Array.isArray(ls) ? ls : ls.items ?? []) await fetch(`/api/v1/field-layers/${l.id}`, { method: "DELETE", headers: h });
+  });
   await page.getByText("Palm block A").first().click();
   await page.getByRole("tab", { name: "Data" }).click();
   await page.getByRole("button", { name: /Electrical conductivity/ }).click();
@@ -492,5 +501,63 @@ test("fields list: every field and farm has its own ⋮ options (style, export, 
     await page.waitForTimeout(500);
   }
   expect(await page.evaluate(() => (window as unknown as { __blank: number }).__blank)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("crop rotation: seasons × fields, warnings, two crops a season, field out of a season, automatic allocation — no overlap", async ({ page, viewport }, info) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await login(page);
+  // a clean test season at the end of the table
+  const name = `QA ${info.project.name}`;  // one season per device project: parallel runs don't touch each other
+  await page.evaluate(async (n) => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id, "content-type": "application/json" };
+    for (const x of await (await fetch("/api/v1/seasons", { headers: h })).json()) if (x.name === n) await fetch(`/api/v1/seasons/${x.id}?force=true`, { method: "DELETE", headers: h });
+    await fetch("/api/v1/seasons", { method: "POST", headers: h, body: JSON.stringify({ name: n, start_date: "2031-01-01", end_date: "2031-12-31" }) });
+  }, name);
+  await page.goto(`${APP}/rotation`);
+  const phone = (viewport?.width ?? 0) < 720;
+  await expect(page.locator(phone ? ".crm-list" : ".cr-table")).toBeVisible({ timeout: 20000 });
+  await expectNoHorizontalScroll(page);
+  if (phone) await page.getByRole("tab", { name }).click();
+  const col = phone ? page.locator(".crm-sum") : page.locator(".cr-season").filter({ hasText: name });
+  await expect(col).toContainText("0.0 ha out of");
+  // set two crops on the first field
+  const firstEmpty = phone ? page.locator(".crm-list .cr-empty").first() : page.locator("tbody tr").first().locator(".cr-cell").last().locator(".cr-empty");
+  await firstEmpty.click();
+  const dlg = page.getByRole("dialog");
+  await dlg.locator(".crop-select-btn").first().click();
+  await dlg.getByRole("option", { name: "Barley, winter" }).click();
+  await dlg.getByRole("button", { name: "Add another crop this season" }).click();
+  await dlg.locator(".crop-select-btn").nth(1).click();
+  await dlg.getByRole("option", { name: "Sorghum" }).click();
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(dlg).toBeHidden();
+  await expect(page.locator(".cr-crop--two").filter({ hasText: "Sorghum" }).first()).toBeVisible();
+  // automatic allocation for the rest
+  await col.getByRole("button", { name: "Allocate crops automatically" }).click();
+  const al = page.getByRole("dialog");
+  await al.locator(".crop-select-btn").first().click();
+  await al.getByRole("option", { name: "Alfalfa" }).click();
+  await al.getByRole("textbox").or(al.locator("input[type=number]")).first().fill("60");
+  await al.getByRole("button", { name: "Preview" }).click();
+  await expect(al.locator(".cr-al-table")).toBeVisible({ timeout: 15000 });
+  await expect(al.locator(".cr-al-ach")).toContainText("Alfalfa");
+  await al.getByRole("button", { name: "Allocate to fields" }).click();
+  await expect(al).toBeHidden();
+  await expect(col).not.toContainText("0.0 ha out of");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/rotation-${phone ? "phone" : "wide"}.png` });
+  // take the first field out of the season and back
+  await page.locator(".cr-crop--two").first().click();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("dialog").getByRole("button", { name: "Field not in this season" }).click();
+  await expect(page.getByText("The field is not in this season").first()).toBeVisible();
+  // clean up
+  await page.evaluate(async (n) => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    for (const x of await (await fetch("/api/v1/seasons", { headers: h })).json()) if (x.name === n) await fetch(`/api/v1/seasons/${x.id}?force=true`, { method: "DELETE", headers: h });
+  }, name);
   expect(errors).toEqual([]);
 });

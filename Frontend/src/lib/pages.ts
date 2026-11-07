@@ -14,7 +14,7 @@ export const pages = {
 };
 const once = new Map<string, Promise<unknown>>();
 export function preloadPage(key: keyof typeof pages | string): void {
-  const k = key.replace(/^\//, "").split("/")[0] as keyof typeof pages;
+  const k = (key === "/rotation" ? "fields" : key.replace(/^\//, "").split("/")[0]) as keyof typeof pages;
   if (!pages[k] || once.has(k)) return;
   once.set(k, pages[k]().catch(() => { once.delete(k); }));
 }

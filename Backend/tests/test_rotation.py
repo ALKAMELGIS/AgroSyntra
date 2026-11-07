@@ -1,0 +1,94 @@
+"""Crop rotation: table, double cropping, fields out of a season, rotation warnings, automatic allocation, CSV export,
+org isolation and permissions."""
+from datetime import date
+
+from app.services import rotation as R
+from tests.conftest import FIELD, needs_db
+
+B = "/api/v1"
+
+
+def _shift(dx):
+    return {"type": "Polygon", "coordinates": [[[x + dx, y] for x, y in FIELD["coordinates"][0]]]}
+
+
+def test_rules():
+    P = R.Planting
+    h = [P("a", date(2022, 1, 1), "Rapeseed, winter"), P("b", date(2023, 1, 1), "Sunflower"), P("c", date(2024, 1, 1), "Wheat, winter"),
+         P("d", date(2025, 1, 1), "Wheat, spring"), P("e", date(2026, 1, 1), "Sunflower"), P("f", date(2027, 1, 1), "Soybean"),
+         P("g", date(2028, 1, 1), "Barley, spring"), P("h", date(2029, 1, 1), "Date palm"), P("i", date(2030, 1, 1), "Date palm")]
+    n = R.field_notes(h)
+    assert n["b"][0]["level"] == "risk" and "Sclerotinia" in n["b"][0]["message"]  # sunflower after rapeseed
+    assert n["d"][0]["code"] == "monoculture"  # wheat after wheat (winter / spring are the same crop)
+    assert n["e"][0]["code"] == "return"  # sunflower back after 3 years, needs 5
+    assert n["g"][0]["level"] == "good"  # cereal after a legume
+    assert "i" not in n  # a perennial staying in place is fine
+    assert "c" not in n  # wheat after sunflower: no rule
+
+
+def test_allocate_meets_areas_and_avoids_bad_rotations():
+    P = R.Planting
+    prev = ["Wheat, winter", "Wheat, winter", "Rapeseed, winter", "Sunflower", "Peas", "Barley, spring"]
+    fs = [R.FieldIn(str(i), 50.0, [P("p", date(2025, 1, 1), c)]) for i, c in enumerate(prev)]
+    plan = R.allocate(fs, {"Wheat, winter": 100, "Sunflower": 50, "Sugar beet": 50, "Rapeseed, winter": 100}, date(2026, 1, 1), "s")
+    got = {c: sum(50 for v in plan.values() if v == c) for c in set(plan.values())}
+    assert got == {"Wheat, winter": 100, "Sunflower": 50, "Sugar beet": 50, "Rapeseed, winter": 100}
+    for f in fs:
+        notes = R.check([*f.history, P("s", date(2026, 1, 1), plan[f.id])], 1)
+        assert not [x for x in notes if x.level == "risk"], (f.history, plan[f.id])
+
+
+@needs_db
+def test_rotation_api(client, make_account):
+    a = make_account()
+    f1 = client.post(f"{B}/fields", headers=a.h, json={"name": "North", "geometry": FIELD}).json()
+    f2 = client.post(f"{B}/fields", headers=a.h, json={"name": "South", "geometry": _shift(0.01)}).json()
+    s25 = client.post(f"{B}/seasons", headers=a.h, json={"name": "2025", "start_date": "2025-01-01", "end_date": "2025-12-31"}).json()
+    s26 = client.post(f"{B}/seasons", headers=a.h, json={"name": "2026", "start_date": "2026-01-01", "end_date": "2026-12-31"}).json()
+
+    # two crops in one season (double cropping), with variety, dates and yield
+    r = client.put(f"{B}/rotation/cells/{f1['id']}/{s25['id']}", headers=a.h, json={"crops": [
+        {"crop": "Wheat, winter", "variety": "Sids 14", "sowing_date": "2025-01-05", "harvest_date": "2025-05-20", "actual_yield_t_ha": 6.1},
+        {"crop": "Sorghum", "sowing_date": "2025-06-10"}]})
+    assert r.status_code == 200, r.text
+    bad = client.put(f"{B}/rotation/cells/{f2['id']}/{s25['id']}", headers=a.h, json={"crops": [{"crop": "Peas", "sowing_date": "2025-05-01", "harvest_date": "2025-03-01"}]})
+    assert bad.status_code == 400
+    client.put(f"{B}/rotation/cells/{f2['id']}/{s25['id']}", headers=a.h, json={"crops": [{"crop": "Rapeseed, winter"}]})
+    client.put(f"{B}/rotation/cells/{f2['id']}/{s26['id']}", headers=a.h, json={"crops": [{"crop": "Sunflower"}]})
+
+    t = client.get(f"{B}/rotation", headers=a.h).json()
+    cell = next(c for c in t["cells"] if c["field_id"] == f1["id"] and c["season_id"] == s25["id"])
+    assert [c["crop"] for c in cell["crops"]] == ["Wheat, winter", "Sorghum"] and cell["crops"][0]["variety"] == "Sids 14"
+    assert t["notes"][f2["id"]][s26["id"]][0]["level"] == "risk"  # sunflower after rapeseed
+    sm = t["summary"][s25["id"]]
+    assert sm["planted_ha"] == round(f1["area_ha"] + f2["area_ha"], 2) and {c["crop"] for c in sm["crops"]} == {"Wheat, winter", "Sorghum", "Rapeseed, winter"}
+    # the field record carries the second crop too
+    fl = next(x for x in client.get(f"{B}/fields", headers=a.h).json() if x["id"] == f1["id"])
+    assert fl["crops"][0]["extra"][0]["crop"] == "Sorghum"
+
+    # field out of a season
+    assert client.put(f"{B}/rotation/seasons/{s26['id']}/fields/{f2['id']}", headers=a.h, json={"included": False}).status_code == 200
+    t = client.get(f"{B}/rotation", headers=a.h).json()
+    s = next(x for x in t["seasons"] if x["id"] == s26["id"])
+    assert s["excluded_fields"] == [f2["id"]] and not [c for c in t["cells"] if c["field_id"] == f2["id"] and c["season_id"] == s26["id"]]
+    assert t["summary"][s26["id"]]["total_ha"] == round(f1["area_ha"], 2)
+    client.put(f"{B}/rotation/seasons/{s26['id']}/fields/{f2['id']}", headers=a.h, json={"included": True})
+
+    # automatic allocation: preview, then apply
+    body = {"season_id": s26["id"], "targets": [{"crop": "Wheat, winter", "area_ha": f2["area_ha"]}, {"crop": "Peas", "area_ha": f1["area_ha"]}], "overwrite": True}
+    p = client.post(f"{B}/rotation/allocate", headers=a.h, json=body).json()
+    plan = {x["field_id"]: x["crop"] for x in p["assignments"]}
+    assert plan == {f1["id"]: "Peas", f2["id"]: "Wheat, winter"}  # no wheat after wheat on North
+    assert client.get(f"{B}/rotation", headers=a.h).json()["summary"][s26["id"]]["crops"] == []  # the preview saved nothing (South's sunflower left with the field)
+    client.post(f"{B}/rotation/allocate", headers=a.h, json={**body, "apply": True})
+    crops = {(c["field_id"], c["season_id"]): c["crops"][0]["crop"] for c in client.get(f"{B}/rotation", headers=a.h).json()["cells"]}
+    assert crops[(f1["id"], s26["id"])] == "Peas" and crops[(f2["id"], s26["id"])] == "Wheat, winter"
+
+    csv = client.get(f"{B}/rotation/export.csv", headers=a.h)
+    assert csv.status_code == 200 and "Sids 14" in csv.text and "Sorghum" in csv.text
+
+    # isolation and permissions
+    other = make_account(org_name="Other")
+    assert client.get(f"{B}/rotation", headers=other.h).json()["cells"] == []
+    assert client.put(f"{B}/rotation/cells/{f1['id']}/{s25['id']}", headers=other.h, json={"crops": []}).status_code == 404
+    assert client.get(f"{B}/rotation", headers={"Authorization": a.h["Authorization"]}).status_code in (400, 403)

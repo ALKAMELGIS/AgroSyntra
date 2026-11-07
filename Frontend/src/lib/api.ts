@@ -155,7 +155,7 @@ export function releaseImageUrl(path: string) {
 // ---------------------------------------------------------------- types
 export type Membership = { org_id: string; org_name: string; role: string; permissions: string[] };
 export type Me = { user: { id: string; email: string; full_name: string; locale: string; is_superadmin: boolean; created_at: string; email_verified_at: string | null }; memberships: Membership[] };
-export type Crop = { id: string; season_id: string; crop: string; variety: string; sowing_date: string | null; harvest_date: string | null; expected_yield_t_ha: number | null; actual_yield_t_ha: number | null };
+export type Crop = { id: string; season_id: string; crop: string; variety: string; sowing_date: string | null; harvest_date: string | null; expected_yield_t_ha: number | null; actual_yield_t_ha: number | null; /** later crops of the same season (double cropping) */ extra?: { crop: string; variety?: string; sowing_date?: string | null; harvest_date?: string | null }[] };
 export type FieldStatus = "active" | "fallow" | "archived";
 export type FieldT = {
   id: string; name: string; farm_id: string | null; group_id: string | null; area_ha: number; notes: string;

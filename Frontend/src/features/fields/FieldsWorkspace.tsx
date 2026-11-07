@@ -61,7 +61,8 @@ function Legend({ spec }: { spec: LegendSpec }) {
 export default function FieldsWorkspace() {
   const { fieldId, assetId } = useParams();
   const nav = useNavigate();
-  const fleetMode = useLocation().pathname.startsWith("/fleet");
+  const path = useLocation().pathname;
+  const fleetMode = path.startsWith("/fleet");
   const toast = useToast();
   const { can, org } = useAuth();
   const orgKey = org?.org_id ?? "none";
@@ -107,7 +108,11 @@ export default function FieldsWorkspace() {
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
   const [layout, setLayout] = useState<"wide" | "side" | "vra">("wide");
   const wide = layout === "wide";
-  const [rotation, setRotation] = useState(false);
+  // crop rotation has its own address (/rotation, also in the side rail); closing it goes back to the field map
+  const rotation = path === "/rotation";
+  const setRotation = (on: boolean) => { if (on !== rotation) nav(on ? "/rotation" : "/fields"); };
+  useEffect(() => { if (rotation && window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }, [rotation]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // farm map (OneSoil "Filling" / "Value")
   const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill", { index: "ndvi", contrast: true });
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
@@ -343,7 +348,7 @@ export default function FieldsWorkspace() {
             onDetect={startDetect}
             onFieldMenu={(f, at) => setFieldMenu({ kind: "field", field: f, at })}
             onGroupMenu={(g, at) => setFieldMenu({ kind: "group", group: g, at })}
-            onRotation={() => { setRotation(true); if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }}
+            onRotation={() => setRotation(true)}
           />
           )}
           <section className="wx-map">
@@ -413,7 +418,7 @@ export default function FieldsWorkspace() {
               <CropRotation
                 fields={(allFields.data ?? all).filter((f) => !farmId || f.farm_id === farmId)} seasons={seasons.data ?? []}
                 onChanged={() => { void allFields.reload(); void fields.reload(); }} onSeasonsChanged={() => { void seasons.reload(); }}
-                onClose={() => setRotation(false)} onOpenField={(id) => { setRotation(false); openField(id); }} />
+                onClose={() => setRotation(false)} onOpenField={(id) => openField(id)} />
             </aside>
           )}
           {panelOpen && (

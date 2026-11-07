@@ -794,60 +794,6 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .crop-select-clear { color: var(--c-danger); }
 .crop-select--compact .crop-select-btn { height: 40px; }
 
-.rot { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
-.rot-head { position: absolute; top: 14px; right: 16px; z-index: 6; display: flex; align-items: center; gap: 8px; }
-.rot-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 0 24px; }
-.rot-table { border-collapse: separate; border-spacing: 0; width: max-content; font-size: 13px; }
-.rot-table th, .rot-table td { background: var(--surface); }
-.rot-table thead th { position: sticky; z-index: 3; text-align: left; font-weight: 400; }
-.rot-h1 th { top: 0; height: 196px; vertical-align: bottom; padding: 64px 10px 12px; }
-.rot-h2 th { top: 196px; height: 34px; padding: 0 10px; vertical-align: middle; font-size: 11.5px; font-weight: 600; color: var(--text-3); border-bottom: 1px solid var(--border); }
-.rot-sticky { position: sticky; z-index: 2; }
-.rot-table thead .rot-sticky { z-index: 5; }
-.rot-corner { left: 0; padding-left: 22px !important; vertical-align: top !important; padding-top: 22px !important; }
-.rot-corner h2 { font-size: 30px; letter-spacing: -.035em; line-height: 1.1; }
-.rot-corner small { display: block; margin-top: 6px; }
-.rot-name-h, .rot-name { left: 0; width: 210px; min-width: 210px; padding-left: 22px !important; }
-.rot-area-h, .rot-area { left: 210px; width: 76px; min-width: 76px; text-align: right; }
-.rot-area { color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
-.rot-area, .rot-area-h { box-shadow: 1px 0 0 var(--border); }
-.rot-table tbody td { height: 54px; padding: 4px 5px; border-bottom: 1px solid var(--border); }
-.rot-table tbody td.rot-name, .rot-table tbody td.rot-area { padding-right: 12px; }
-.rot-name button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: none; background: none; cursor: pointer; font-weight: 600; color: var(--text); text-align: left; min-width: 0; }
-.rot-name button:hover span { text-decoration: underline; }
-.rot-name .field-thumb { border-radius: 7px; }
-.rot-season { width: 172px; min-width: 172px; max-width: 172px; }
-.rot-h1 .rot-season > * { display: block; }
-.rot-season b { font-family: var(--font-display); font-size: 22px; font-weight: 750; letter-spacing: -.03em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rot-season small { font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rot-bar { display: flex !important; height: 6px; margin: 12px 0 6px; border-radius: 2px; overflow: hidden; background: var(--surface-sunken); }
-.rot-bar i { height: 100%; }
-.rot-copy { display: inline-flex !important; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 12px; height: 34px; padding: 0 8px; white-space: nowrap; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; box-shadow: 0 1px 2px rgba(14, 18, 16,.05); }
-.rot-copy:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-2); }
-.rot-copy:disabled { color: var(--text-3); cursor: default; box-shadow: none; }
-.rot-crop-h { width: 172px; }
-.rot-cell { width: 172px; min-width: 172px; max-width: 172px; }
-.rot-crop, .rot-empty { display: flex; align-items: center; gap: 6px; width: 100%; height: 44px; border-radius: 2px; cursor: pointer; font-size: 12.5px; }
-.rot-crop { justify-content: space-between; padding: 0 10px; border: none; border-left: 3px solid; color: var(--text); text-align: left; }
-.rot-crop small { color: var(--text-2); flex: none; font-size: 11px; }
-.rot-crop:hover:not(:disabled) { filter: brightness(.97); }
-.rot-empty { justify-content: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-3); }
-.rot-empty:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
-.rot-crop:disabled, .rot-empty:disabled { cursor: default; }
-.rot-cell .crop-select-btn { height: 44px; }
-@media (max-width: 860px) {
-  .rot-head { top: 8px; right: 10px; }
-  .rot-corner { padding-left: 12px !important; padding-top: 14px !important; }
-  .rot-corner h2 { font-size: 22px; }
-  .rot-h1 th { height: 176px; padding-top: 56px; }
-  .rot-h2 th { top: 176px; }
-  .rot-name-h, .rot-name { width: 128px; min-width: 128px; padding-left: 12px !important; }
-  .rot-area-h, .rot-area { left: 128px; width: 70px; min-width: 70px; }
-  .rot-name .field-thumb { width: 28px; height: 28px; }
-  .rot-season b { font-size: 18px; }
-  .rot-season, .rot-cell, .rot-crop-h { width: 150px; min-width: 150px; }
-  .rot-season b { font-size: 19px; }
-}
 
 
 /* Create VRA map (OneSoil-style) */
@@ -883,38 +829,6 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 [data-theme="dark"] .cvra-create { background: var(--c-green-600); }
 @media (max-width: 620px) { .cvra-body { grid-template-columns: 1fr; } .cvra-create { margin-top: 8px; } }
 
-/* crop rotation — phone layout: season chips · summary · field list */
-.rotm { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; background: var(--surface); }
-.rotm-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px; background: var(--surface); }
-.rotm-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rotm-title h2 { font-size: 20px; letter-spacing: -.03em; }
-.rotm-icon { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; }
-.rotm-icon--primary { border: none; background: var(--c-green-600, #16A34A); color: #fff; }
-.rotm-seasons { position: sticky; top: 56px; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 10px; background: var(--surface); scrollbar-width: none; border-bottom: 1px solid var(--border); }
-.rotm-seasons::-webkit-scrollbar { display: none; }
-.rotm-seasons button { flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; cursor: pointer; }
-.rotm-seasons button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
-.rotm-sum { display: flex; flex-direction: column; gap: 4px; margin: 12px 12px 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
-.rotm-sum-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
-.rotm-sum-top b { font-family: var(--font-display); font-size: 18px; }
-.rotm-sum-top b small { font-size: 12px; font-weight: 500; color: var(--text-3); }
-.rotm-sum .rot-bar { margin: 6px 0 4px; height: 8px; }
-.rotm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-2); }
-.rotm-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.rotm-legend i { width: 9px; height: 9px; border-radius: 2px; }
-.rotm-legend small { color: var(--text-3); }
-.rotm-sum .rot-copy { margin-top: 8px; }
-.rotm-list { list-style: none; margin: 0; padding: 4px 12px 24px; }
-.rotm-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.rotm-field { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: none; background: none; text-align: left; color: var(--text); cursor: pointer; }
-.rotm-field .field-thumb { border-radius: 8px; flex: none; }
-.rotm-field-text { display: flex; flex-direction: column; min-width: 0; }
-.rotm-field-text b { font-size: 14px; font-weight: 650; }
-.rotm-field-text small { font-size: 12px; color: var(--text-3); }
-.rotm-crop { min-width: 0; }
-.rotm-crop .rot-crop, .rotm-crop .rot-empty { height: 42px; }
-.rotm-crop .rot-empty { gap: 4px; font-size: 12.5px; }
-.rotm-crop .crop-select-pop { left: auto; right: 0; width: min(280px, calc(100vw - 24px)); }
 @media (max-width: 860px) {
   .fdx--page .fdx-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
   .fdx--page .fdx-meta > span:not(:first-child) { display: none; }

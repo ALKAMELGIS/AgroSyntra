@@ -969,6 +969,31 @@ const DEERE: Record<string, string> = {
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // crop rotation
+  [/^After (.+?): (.+)$/, (m) => `بعد ${cropAr(m[1])}: ${ROT[m[2]] ?? m[2]}`],
+  [/^(.+) follows (.+): grow a different crop in between$/, (m) => `${cropAr(m[1])} بعد ${cropAr(m[2])}: ازرع محصولاً مختلفاً بينهما`],
+  [/^(\d+) seasons of (.+) in a row: at most (\d+)$/, (m) => `${m[1]} مواسم من ${cropAr(m[2])} متتالية: الحد الأقصى ${m[3]}`],
+  [/^(\d+) seasons of (.+) on this field: an old stand loses yield, plan to renew it$/, (m) => `${m[1]} مواسم من ${cropAr(m[2])} في هذا الحقل: الزراعة القديمة تفقد إنتاجيتها، خطط لتجديدها`],
+  [/^(.+) again after (\d+) years?: leave at least (\d+)$/, (m) => `${cropAr(m[1])} مجدداً بعد ${m[2]} سنة: اترك ${m[3]} سنوات على الأقل`],
+  [/^(.+) and (.+) are both (.+)s \((\d+) years? apart\): they share diseases$/, (m) => `${cropAr(m[1])} و${cropAr(m[2])} من الفصيلة نفسها (بفارق ${m[4]} سنة): يشتركان في الأمراض`],
+  [/^([\d.,]+) ha out of ([\d.,]+) ha$/, (m) => `${m[1]} هكتار من ${m[2]} هكتار`],
+  [/^(\d+) fields? · ([\d.,]+) ha$/, (m) => `${m[1]} حقول · ${m[2]} هكتار`],
+  [/^(\d+) rotation risks?$/, (m) => `${m[1]} خطر في الدورة`],
+  [/^([\d.,]+) of ([\d.,]+) ha$/, (m) => `${m[1]} من ${m[2]} هكتار`],
+  [/^Fit to ([\d.,]+) ha$/, (m) => `ملاءمة مع ${m[1]} هكتار`],
+  [/^Allocate crops · (.+)$/, (m) => `توزيع المحاصيل · ${m[1]}`],
+  [/^Copy crops from (.+)$/, (m) => `نسخ المحاصيل من ${m[1]}`],
+  [/^Options for (.+)$/, (m) => `خيارات ${m[1]}`],
+  [/^Previous crops( \((.+)\))?$/, (m) => `المحاصيل السابقة${m[2] ? ` (${m[2]})` : ""}`],
+  [/^· (\d+) not recorded$/, (m) => `· ${m[1]} غير مسجلة`],
+  [/^Replace the crops already planned on (\d+) fields? in (.+)$/, (m) => `استبدال المحاصيل المخططة مسبقاً في ${m[1]} حقل في ${m[2]}`],
+  [/^Choose the crops for (.+?) and how much area each should get\..*$/, (m) => `اختر محاصيل ${m[1]} والمساحة المخصصة لكل منها. تُوزَّع الحقول بحيث يقترب كل محصول من مساحته مع تجنب الدورات السيئة (تكرار المحصول نفسه مبكراً أو الأمراض المشتركة) والاستفادة من المحاصيل السابقة المناسبة.`],
+  [/^(\d+) fields? still breaks? a rotation rule.*$/, (m) => `${m[1]} حقل لا يزال يخالف قاعدة في الدورة: المساحات المطلوبة لا تترك خياراً أفضل. غيّر المساحات أو المحاصيل لتجنب ذلك.`],
+  [/^Crops allocated to (\d+) fields? in (.+)$/, (m) => `وُزعت المحاصيل على ${m[1]} حقل في ${m[2]}`],
+  [/^(\d+) fields? filled from (.+)$/, (m) => `مُلئ ${m[1]} حقل من ${m[2]}`],
+  [/^Every field already has a crop in (.+)$/, (m) => `كل الحقول لها محصول في ${m[1]}`],
+  [/^(.+) is not farmed in (.+)\.$/, (m) => `${m[1]} غير مزروع في ${m[2]}.`],
+  [/^Season (\d{4}(\/\d{2})?)$/, (m) => `موسم ${m[1]}`],
   [/^Water in the roots (\d+)%$/, (m) => `الماء في الجذور ${m[1]}%`],
   [/^Crop transpires (\d+)% of its demand$/, (m) => `يستهلك المحصول ${m[1]}% من احتياجه`],
   [/^Supplies (\d+)% of the crop's water$/, (m) => `يوفر ${m[1]}% من ماء المحصول`],
@@ -1211,4 +1236,41 @@ function tr2(s: string): string {
   return day(s);
 }
 
-export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...CROPS_AR };
+
+/** crop rotation */
+const ROT: Record<string, string> = {
+  "Rotation": "الدورة", "Show crops": "عرض المحاصيل", "Rotation risk": "خطر في الدورة", "Caution": "تنبيه", "Good predecessor": "محصول سابق مناسب",
+  "Not planted": "غير مزروع", "Allocate crops": "توزيع المحاصيل", "Allocate crops automatically": "توزيع المحاصيل تلقائياً", "Name": "الاسم", "Area": "المساحة", "Crop": "المحصول",
+  "The field is not in this season": "الحقل ليس ضمن هذا الموسم", "Edit season": "تعديل الموسم", "Delete season": "حذف الموسم", "New season": "موسم جديد",
+  "Export crop rotation (CSV)": "تصدير الدورة الزراعية (CSV)", "Field not in this season": "الحقل ليس ضمن هذا الموسم", "Add the field to this season": "إضافة الحقل إلى هذا الموسم",
+  "First crop": "المحصول الأول", "Second crop": "المحصول الثاني", "Variety / hybrid": "الصنف / الهجين", "Planting date": "تاريخ الزراعة", "Harvest date": "تاريخ الحصاد",
+  "Expected yield (t/ha)": "الإنتاجية المتوقعة (طن/هكتار)", "Average yield (t/ha)": "متوسط الإنتاجية (طن/هكتار)", "Not selected": "غير محدد", "Select a crop": "اختر محصولاً",
+  "Select date": "اختر تاريخاً", "Add another crop this season": "إضافة محصول آخر في هذا الموسم", "Before the planting date": "قبل تاريخ الزراعة",
+  "Crops to plant": "المحاصيل المراد زراعتها", "Add crop": "إضافة محصول", "Preview": "معاينة", "Back": "رجوع", "Allocate to fields": "توزيع على الحقول",
+  "Previous crop": "المحصول السابق", "No crop": "بدون محصول", "No field breaks a rotation rule.": "لا يخالف أي حقل قواعد الدورة الزراعية.",
+  "Field": "الحقل", "kept": "مُبقى", "A season with this name exists": "يوجد موسم بهذا الاسم", "Must be after the start": "يجب أن يكون بعد البداية",
+  "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
+  "Nothing planted": "لا شيء مزروع", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
+  "Create a season and assign a crop to every field.": "أنشئ موسماً وحدد محصولاً لكل حقل.",
+  "Create a season (e.g. 2026 or 2025/26) and assign a crop to every field.": "أنشئ موسماً (مثل 2026 أو 2025/26) وحدد محصولاً لكل حقل.",
+  // rotation rules (reasons)
+  "Fusarium head blight and mycotoxins carry over from maize residue into small grains": "تنتقل لفحة السنابل الفيوزارية والسموم الفطرية من بقايا الذرة إلى الحبوب الصغيرة",
+  "Fusarium carries over from sorghum residue into small grains": "ينتقل الفيوزاريوم من بقايا الذرة الرفيعة إلى الحبوب الصغيرة",
+  "Take-all and other cereal root diseases build up when small grains follow each other": "تتراكم أمراض جذور الحبوب (مثل التعفن الأسود) عند زراعة الحبوب الصغيرة تباعاً",
+  "Rapeseed and other brassicas host the beet cyst nematode": "اللفت الزيتي والصليبيات عائل لنيماتودا حويصلات البنجر",
+  "Sclerotinia (white mould) builds up: rapeseed and sunflower share it": "يتراكم العفن الأبيض (سكليروتينيا): يشترك فيه اللفت الزيتي ودوار الشمس",
+  "Sclerotinia (white mould) builds up: sunflower and rapeseed share it": "يتراكم العفن الأبيض (سكليروتينيا): يشترك فيه دوار الشمس واللفت الزيتي",
+  "Soybean, peas and beans also host Sclerotinia": "فول الصويا والبازلاء والفاصوليا عوائل للسكليروتينيا أيضاً",
+  "Sunflower and legumes share Sclerotinia": "يشترك دوار الشمس والبقوليات في السكليروتينيا",
+  "Sunflower after sunflower: Sclerotinia, Phomopsis and broomrape build up": "دوار الشمس بعد دوار الشمس: تتراكم السكليروتينيا والفوموبسيس والهالوك",
+  "Brassicas multiply the beet cyst nematode left by beet": "تضاعف الصليبيات نيماتودا الحويصلات التي يتركها البنجر",
+  "Root-knot nematodes thrive on both cucurbits and nightshades": "تنتشر نيماتودا تعقد الجذور على القرعيات والباذنجانيات معاً",
+  "Root-knot nematodes thrive on both nightshades and cucurbits": "تنتشر نيماتودا تعقد الجذور على الباذنجانيات والقرعيات معاً",
+  "Legumes leave nitrogen and break cereal diseases": "تترك البقوليات النيتروجين وتقطع دورة أمراض الحبوب",
+  "Legumes leave nitrogen for maize": "تترك البقوليات النيتروجين للذرة", "Legumes leave nitrogen for cotton": "تترك البقوليات النيتروجين للقطن",
+  "Alfalfa leaves nitrogen and good soil structure": "يترك البرسيم الحجازي النيتروجين وبنية تربة جيدة",
+  "Rapeseed is a good break crop before cereals": "اللفت الزيتي محصول فاصل جيد قبل الحبوب",
+  "Potatoes leave loose, clean soil for cereals": "تترك البطاطس تربة مفككة ونظيفة للحبوب",
+  "Fallow restores soil water and breaks disease cycles": "يعيد التبوير ماء التربة ويقطع دورات الأمراض",
+};
+export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...ROT, ...CROPS_AR };

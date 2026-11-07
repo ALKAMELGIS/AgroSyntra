@@ -32,6 +32,8 @@ class Season(IdMixin, TimestampMixin, TenantMixin, Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    # Fields that are not farmed in this season (crop rotation shows them greyed out): list of field id strings
+    excluded_fields: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
 
 
 class Field(IdMixin, TimestampMixin, TenantMixin, Base):
@@ -70,6 +72,8 @@ class FieldSeason(IdMixin, TimestampMixin, TenantMixin, Base):
     harvest_date: Mapped[date | None] = mapped_column(Date)
     expected_yield_t_ha: Mapped[float | None] = mapped_column(Float)
     actual_yield_t_ha: Mapped[float | None] = mapped_column(Float)
+    # Later crops of the same season (double cropping), in growing order: [{crop, variety, sowing_date, harvest_date, expected_yield_t_ha, actual_yield_t_ha}]
+    extra: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
 
     field: Mapped[Field] = relationship(back_populates="crops")
 
