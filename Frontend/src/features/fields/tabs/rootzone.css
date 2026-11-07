@@ -6,7 +6,7 @@
 @container (max-width: 640px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 
-.rz-stage { position: relative; min-width: 0; align-self: start; border-radius: 14px; overflow: hidden; }
+.rz-stage { position: relative; min-width: 0; align-self: start; border-radius: 14px; overflow: hidden; background: #fff; }
 .rz-svg { display: block; width: 100%; height: auto; }
 .rz-band { transition: fill .7s var(--motion-ease, ease); }
 .rz-layer { cursor: pointer; outline: none; }
@@ -20,11 +20,9 @@
 .rz-edge--deep { fill: rgba(255,255,255,.14); }
 .rz-edge-label { font: 700 8.5px/1 var(--font-body); fill: var(--text-2); letter-spacing: .04em; text-transform: uppercase; }
 
-.rz-thick path { stroke: none; }
-.rz-rootshadow path { fill: #000; opacity: .45; }
-.rz-fine path { fill: none; stroke: #CFC6B4; stroke-width: .7; stroke-linecap: round; opacity: .75; }
+.rz-thick path { fill: #3D2417; stroke: #3D2417; stroke-width: .6; stroke-linejoin: round; }
+.rz-fine path { fill: none; stroke: #3D2417; stroke-width: .9; stroke-linecap: round; }
 .rz-sheen path { fill: none; stroke: #F1ECE2; stroke-linecap: round; opacity: .5; }
-.rz-bark path { fill: none; stroke: #2F2A22; stroke-width: 1.3; opacity: .5; }
 .rz-grass path { fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: .95; }
 .rz-pebbles ellipse { fill: #9D968A; opacity: .75; }
 .rz-pebbles .rz-pebble-hi { fill: #D7D2C8; opacity: .55; }
@@ -94,10 +92,12 @@
 @container (max-width: 640px) {
   .rz-legend { position: static; max-width: none; margin: 8px 2px 0; padding: 0; background: none; backdrop-filter: none; color: var(--text-2); font-size: 11.5px; }
 }
-.rz-trunk { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.rz-trunk { fill: #3D2417; }
+.rz-trunk-cut { fill: #5C3A24; }
+.rz-blades path { stroke: none; transition: fill .7s; }
+.rz-grassroots path { fill: none; stroke: #B48A5A; stroke-width: .8; stroke-linecap: round; opacity: .9; }
 .rz-buttress > g > path:first-child { stroke: #4F493E; stroke-width: .8; stroke-opacity: .6; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .rz-grain-line { fill: none; stroke: #5E574B; stroke-width: 1; opacity: .45; stroke-linecap: round; }
-.rz-moss { fill: #6E7F35; opacity: .45; filter: blur(2px); }
 .rz-grass--back { opacity: .7; }
 .rz-water { transition: fill .7s, opacity .7s; }
 .rz-water-glow { animation: rz-pulse 2.6s ease-in-out infinite; }
@@ -107,11 +107,7 @@
 .rz-tip-uptake { display: inline-flex; align-items: center; gap: 6px; }
 .rz-tip-uptake i { width: 10px; height: 10px; border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .rz-water-glow { animation: none; } }
-.rz-soiltex { mix-blend-mode: multiply; opacity: .6; pointer-events: none; }
-.rz-clods { opacity: .22; pointer-events: none; }
-.rz-pebble-sh { fill: #000; opacity: .35; filter: blur(1px); }
 .rz-barktex { mix-blend-mode: multiply; opacity: .85; }
-.rz-bark { isolation: isolate; }
 
 /* ---- interactive options ---- */
 .rz-tools { position: absolute; z-index: 2; inset-inline-start: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 60px); }
