@@ -12,15 +12,15 @@ import "./rootzone.css";
  * quarter of the root zone supplies 40 % of the water, so it dries first and refills first. The picture says so.
  */
 export type RzDay = { date: string; depletion: number; soil_water_pct: number; forecast: boolean; etc: number; eff_rain: number; irrigation: number };
-type Props = { days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed: string;
+type Props = { days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
   /** the plan's advice for today (shown while today is on screen) */
   todayNote?: { label: string; tone: string; text: string } };
 
 const W = 640, H = 430, GROUND = 96, SOIL_BOTTOM = H - 8, N = 4;
+const CX = (W - 30) / 2; // trunk axis (the stress scale takes the right edge)
 const UPTAKE = [0.4, 0.3, 0.2, 0.1];
 
 type Layer = { i: number; top: number; bottom: number; topM: number; bottomM: number; water: number; mm: number; capMm: number; deep?: boolean };
-type Seg = { d: string; w: number; y: number; gen: number; flow: boolean };
 
 /** Depletion (mm) spread over the N root-zone layers by the uptake pattern; overflow goes to the next layer with room. */
 export function layerWater(depl: number, taw: number): number[] {
@@ -35,56 +35,112 @@ export function ks(depl: number, taw: number, raw: number): number {
   return depl <= raw ? 1 : Math.max(0, Math.min(1, (taw - depl) / Math.max(1e-6, taw - raw)));
 }
 
+const mix = (a: string, b: string, t: number) => {
+  const p = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * Math.max(0, Math.min(1, t)))).join(",")})`;
+};
+const soilColor = (w: number, deep = false) => mix(deep ? "#7A6A55" : "#9A866A", deep ? "#3C2E22" : "#33261B", 0.15 + w * 0.85);
+const state = (w: number) => (w >= 0.5 ? "ok" : w >= 0.25 ? "mild" : w >= 0.1 ? "moderate" : "severe");
+const STATE_LABEL: Record<string, string> = { ok: "No stress", mild: "Mild stress", moderate: "Moderate stress", severe: "Severe stress" };
+/** How the roots of a layer are tinted: natural (taking water), amber (short of water), violet (water-stressed). */
+const rootTint = (w: number): { color: string; op: number; glow: boolean } | null =>
+  w >= 0.5 ? null : w >= 0.25 ? { color: "#E3A008", op: 0.35, glow: false } : w >= 0.1 ? { color: "#A855F7", op: 0.5, glow: true } : { color: "#9333EA", op: 0.62, glow: true };
+
+const TRUNK = `M${CX - 44} -4 C${CX - 44} 30 ${CX - 48} 58 ${CX - 58} ${GROUND - 14} C${CX - 66} ${GROUND - 4} ${CX - 86} ${GROUND + 4} ${CX - 104} ${GROUND + 12}
+  L${CX + 104} ${GROUND + 12} C${CX + 86} ${GROUND + 4} ${CX + 66} ${GROUND - 4} ${CX + 58} ${GROUND - 14} C${CX + 48} 58 ${CX + 44} 30 ${CX + 44} -4 Z`;
+const BARK = [-38, -30, -21, -13, -5, 3, 11, 19, 27, 35].map((o, i) => `M${CX + o} -4 C${CX + o + (i % 2 ? 2.5 : -2.5)} 28 ${CX + o * 1.08 + (i % 3) - 1} 58 ${CX + o * 1.7} ${GROUND + 10}`);
+const TUFTS = Array.from({ length: 90 }, (_, i) => { const x = 2 + i * 7.1 + (i % 4) * 1.3, h = 7 + ((i * 37) % 9); return `M${x} ${GROUND + 2} q${(i % 3) - 1} ${-h * 0.6} ${(i % 5) - 2} ${-h}`; });
+/** pebbles in the soil (fixed layout) */
+const PEBBLES = (() => {
+  const r = rng("pebbles");
+  return Array.from({ length: 52 }, () => { const rr = 1.6 + r() * r() * 5; return [12 + r() * (W - 56), GROUND + 12 + r() * (H - GROUND - 22), rr * (1.1 + r() * 0.4), rr] as const; });
+})();
+
+// ------------------------------------------------------------------ the root system, drawn (deterministic per field)
+type Root = { d: string; mid: string; gen: number; w: number };
+
 function rng(seed: string) {
   let h = 1779033703 ^ seed.length;
   for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
   return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 }
 
-/** A branching root system (deterministic per field): tapered curved segments down to the rooting depth. */
-function growRoots(seed: string, rootBottom: number): Seg[] {
-  const r = rng(seed);
-  const out: Seg[] = [];
-  const cx = W / 2;
-  const grow = (x: number, y: number, ang: number, len: number, w: number, gen: number) => {
-    if (gen > 5 || w < 0.45 || len < 7) return;
-    const bend = (r() - 0.5) * 0.5;
-    let a = Math.max(0.08, Math.min(Math.PI - 0.08, ang + bend));
-    let x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-    if (y2 > rootBottom) { const k = (rootBottom - y) / Math.max(1e-6, y2 - y); x2 = x + (x2 - x) * k; y2 = rootBottom; a = Math.PI / 2; }
-    x2 = Math.max(16, Math.min(W - 40, x2));
-    if (y2 < GROUND + 8) { y2 = GROUND + 8 + r() * 6; a = Math.max(a, 0.12); } // roots stay in the soil
-    const mx = (x + x2) / 2 + (r() - 0.5) * len * 0.35, my = Math.max(GROUND + 5, (y + y2) / 2 + (r() - 0.5) * len * 0.2);
-    out.push({ d: `M${x.toFixed(1)},${y.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`, w, y: (y + y2) / 2, gen, flow: gen <= 2 });
-    if (y2 >= rootBottom - 1) return;
-    const kids = gen < 2 ? 2 + Math.round(r()) : 1 + Math.round(r() * 1.4);
-    for (let k = 0; k < kids; k++) {
-      const spread = (k - (kids - 1) / 2) * (0.55 + r() * 0.35);
-      const down = Math.PI / 2 + (a - Math.PI / 2) * 0.75;
-      grow(x2, y2, down + spread, len * (0.72 + r() * 0.18), w * (0.62 + r() * 0.12), gen + 1);
-    }
-  };
-  const mains = 7;
-  for (let i = 0; i < mains; i++) {
-    const t = i / (mains - 1);
-    const ang = Math.PI * (0.06 + 0.88 * t) + (r() - 0.5) * 0.12; // fan from right-down to left-down
-    const len = 70 + r() * 26 + (1 - Math.abs(t - 0.5) * 2) * 22;
-    grow(cx + (t - 0.5) * 34, GROUND + 6, ang, len, 8 - Math.abs(t - 0.5) * 4, 0);
+/** Tapered outline around a centre line (width per point) — roots thick at the stem, fine at the tip. */
+function taper(pts: [number, number][], ws: number[]): string {
+  const L: string[] = [], R: string[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1, h = ws[i] / 2;
+    L.push(`${(pts[i][0] - (dy / n) * h).toFixed(1)},${(pts[i][1] + (dx / n) * h).toFixed(1)}`);
+    R.push(`${(pts[i][0] + (dy / n) * h).toFixed(1)},${(pts[i][1] - (dx / n) * h).toFixed(1)}`);
   }
-  // tap root
-  grow(cx, GROUND + 4, Math.PI / 2, 62, 8, 0);
-  return out;
+  return `M${L.join("L")}L${R.reverse().join("L")}Z`;
 }
 
-const mix = (a: string, b: string, t: number) => {
-  const p = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * Math.max(0, Math.min(1, t)))).join(",")})`;
-};
-const soilColor = (w: number, deep = false) => mix(deep ? "#CDB892" : "#E2CDA2", deep ? "#5E4630" : "#4A3020", 0.15 + w * 0.85);
-const state = (w: number) => (w >= 0.5 ? "ok" : w >= 0.25 ? "mild" : w >= 0.1 ? "moderate" : "severe");
-const STATE_LABEL: Record<string, string> = { ok: "No stress", mild: "Mild stress", moderate: "Moderate stress", severe: "Severe stress" };
-const rootColor = (w: number) => (w >= 0.5 ? "#F1DFBA" : w >= 0.25 ? "#D9B36A" : w >= 0.1 ? "#C26BD6" : "#8E3FB0");
+/**
+ * A tree-like root plate: a few thick laterals spreading wide just under the surface, two or three sinkers going down
+ * to the rooting depth, secondary roots along them bending down (gravity) and a fringe of fine roots.
+ */
+function growRoots(seed: string, bottom: number): Root[] {
+  const r = rng(seed || "field");
+  const out: Root[] = [];
+  const trace = (x: number, y: number, a: number, len: number, w0: number, w1: number, gravity: number, gen: number) => {
+    const pts: [number, number][] = [[x, y]], ws = [w0];
+    const step = gen ? 4 : 6, n = Math.max(2, Math.round(len / step));
+    for (let i = 1; i <= n; i++) {
+      a += (Math.PI / 2 - a) * gravity + (r() - 0.5) * (gen ? 0.32 : 0.16);
+      x += Math.cos(a) * step; y += Math.sin(a) * step;
+      if (y < GROUND + 5) { y = GROUND + 5; a = Math.max(a, 0.15); }
+      const stop = y >= bottom || x < 8 || x > W - 38;
+      y = Math.min(y, bottom); x = Math.max(8, Math.min(W - 38, x));
+      pts.push([x, y]); ws.push(w0 + (w1 - w0) * (i / n) ** 0.8);
+      if (stop) break;
+    }
+    if (pts.length < 2) return { pts, ws };
+    const mid = "M" + pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
+    out.push({ d: gen >= 2 ? mid : taper(pts, ws), mid, gen, w: w0 });
+    return { pts, ws };
+  };
+  const branch = (pts: [number, number][], ws: number[], gen: number, every: number) => {
+    let side = r() < 0.5 ? -1 : 1;
+    for (let i = Math.round(every * (0.5 + r())); i < pts.length - 2; i += Math.round(every * (0.7 + r() * 0.6))) {
+      const [x, y] = pts[i], [px, py] = pts[i - 1];
+      const dir = Math.atan2(y - py, x - px);
+      const a = dir + side * (0.55 + r() * 0.5);
+      const down = a + (Math.PI / 2 - a) * 0.35;
+      const t = i / pts.length;
+      if (gen === 1) {
+        const c = trace(x, y, down, (56 + r() * 90) * (1 - t * 0.3), Math.max(1, ws[i] * 0.45), 0.35, 0.05, 1);
+        branch(c.pts, c.ws, 2, 5);
+      } else {
+        trace(x, y, down, 10 + r() * 22, 0.9, 0.3, 0.05, 2);
+      }
+      side = -side;
+    }
+  };
+  // laterals: shallow, wide
+  const lat = [0.06, 0.2, 0.36, 0.55];
+  for (const s of [-1, 1]) {
+    lat.forEach((a0, j) => {
+      const ang = s < 0 ? Math.PI - a0 - r() * 0.07 : a0 + r() * 0.07;
+      const len = [300, 260, 210, 170][j] * (0.85 + r() * 0.2);
+      const m = trace(CX + s * (70 - j * 14), GROUND + 6 + j * 2, ang, len, [13, 11, 9, 8][j], 1, [0.006, 0.01, 0.016, 0.024][j], 0);
+      branch(m.pts, m.ws, 1, 5);
+    });
+  }
+  // sinkers: down to the rooting depth
+  for (const a0 of [-0.42, -0.05, 0.36]) {
+    const m = trace(CX + a0 * 60, GROUND + 10, Math.PI / 2 + a0, (bottom - GROUND) * 1.3, 13, 0.9, 0.03, 0);
+    branch(m.pts, m.ws, 1, 6);
+  }
+  // obliques: half-way between laterals and sinkers, reaching the deeper layers further out
+  for (const s of [-1, 1]) {
+    const m = trace(CX + s * 40, GROUND + 10, Math.PI / 2 + s * (0.85 + r() * 0.1), (bottom - GROUND) * 1.7, 10, 0.8, 0.02, 0);
+    branch(m.pts, m.ws, 1, 6);
+  }
+  return out.sort((a, b) => b.gen - a.gen); // fine roots behind, thick ones on top
+}
 
 export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote }: Props) {
   const start = Math.max(0, days.findIndex((d) => d.date === today) >= 0 ? days.findIndex((d) => d.date === today) : days.findIndex((d) => d.forecast) - 1);
@@ -113,10 +169,10 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
       water: water[i], mm: (tawMm / N) * water[i], capMm: tawMm / N })),
     { i: N, topM: rootDepthM, bottomM: totalM, top: rootBottom, bottom: SOIL_BOTTOM, water: Math.min(1, Math.max(water[N - 1], 0.55)), mm: 0, capMm: 0, deep: true },
   ];
-  const segs = useMemo(() => growRoots(seed, rootBottom - 2), [seed, rootBottom]);
-  const layerAt = (y: number) => Math.max(0, Math.min(N - 1, Math.floor(((y - GROUND) / Math.max(1, rootBottom - GROUND)) * N)));
+  const roots = useMemo(() => growRoots(seed ?? "", rootBottom - 1), [seed, rootBottom]);
+  const thick = roots.filter((x) => x.gen < 2), fine = roots.filter((x) => x.gen === 2);
   const overall = k >= 0.999 ? "ok" : k >= 0.6 ? "mild" : k >= 0.3 ? "moderate" : "severe";
-  const canopy = mix("#C9A227", "#2F9E44", k);
+  const grass = mix("#A99555", "#4E8F2F", k), grassDark = mix("#7D6C36", "#2F6B1E", k);
   const f = focus != null ? layers[focus] : null;
   const dayLabel = (d: RzDay) => new Date(d.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
@@ -127,7 +183,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           aria-label={`Root zone ${dayLabel(day)}: ${swp}% soil water, ${STATE_LABEL[overall].toLowerCase()}. Layers from top: ${layers.slice(0, N).map((l) => `${Math.round(l.water * 100)}%`).join(", ")}.`}>
           <defs>
             <linearGradient id="rz-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--rz-sky-1)" /><stop offset="1" stopColor="var(--rz-sky-2)" /></linearGradient>
-            <linearGradient id="rz-bark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#6B4A2E" /><stop offset=".45" stopColor="#9C7148" /><stop offset="1" stopColor="#5A3C24" /></linearGradient>
+            <linearGradient id="rz-bark-img" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8A5A1E" /><stop offset=".4" stopColor="#D49A3E" /><stop offset=".7" stopColor="#B57A2C" /><stop offset="1" stopColor="#7A4E1A" /></linearGradient>
             <pattern id="rz-grain" width="22" height="22" patternUnits="userSpaceOnUse">
               <circle cx="4" cy="5" r="1.1" fill="#000" opacity=".09" /><circle cx="15" cy="12" r="1.6" fill="#fff" opacity=".07" />
               <circle cx="9" cy="18" r=".9" fill="#000" opacity=".1" /><circle cx="19" cy="3" r=".8" fill="#000" opacity=".08" />
@@ -135,7 +191,26 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <pattern id="rz-cracks" width="70" height="40" patternUnits="userSpaceOnUse">
               <path d="M2 8 l14 6 l9 -4 l12 9 M40 4 l8 12 l15 3 M10 30 l12 -5 l10 8 l18 -3" stroke="#6B4E2E" strokeWidth="1.1" fill="none" opacity=".55" strokeLinecap="round" />
             </pattern>
-            <filter id="rz-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4" /></filter>
+            <filter id="rz-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" /></filter>
+            <mask id="rz-rootmask" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+              <g fill="#fff">{thick.map((x, i) => <path key={i} d={x.d} />)}</g><g stroke="#fff" fill="none" strokeWidth=".8">{fine.map((x, i) => <path key={i} d={x.d} />)}</g>
+            </mask>
+            <mask id="rz-rootmask-wide" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+              <g fill="#fff" stroke="#fff" strokeWidth="3" strokeLinejoin="round">{thick.map((x, i) => <path key={i} d={x.d} />)}</g>
+            </mask>
+            <linearGradient id="rz-root-fill" x1="0" y1={GROUND} x2="0" y2={rootBottom} gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#C9BFAE" /><stop offset="1" stopColor="#D8D0C1" />
+            </linearGradient>
+            <linearGradient id="rz-trunk" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#5B5246" /><stop offset=".2" stopColor="#8B8170" /><stop offset=".5" stopColor="#A89E8B" /><stop offset=".78" stopColor="#7E7463" /><stop offset="1" stopColor="#4E463B" />
+            </linearGradient>
+                        <clipPath id="rz-trunk-clip"><path d={TRUNK} /></clipPath>
+            {layers.slice(0, N).map((l) => <clipPath key={l.i} id={`rz-band-${l.i}`}><rect x="0" y={l.top} width={W} height={l.bottom - l.top} /></clipPath>)}
+            {/* water moving up through the roots */}
+            <linearGradient id="rz-flow" x1="0" y1="0" x2="0" y2="70" gradientUnits="userSpaceOnUse" spreadMethod="repeat">
+              <stop offset="0" stopColor="#7CD4FD" stopOpacity="0" /><stop offset=".5" stopColor="#E0F2FE" stopOpacity="1" /><stop offset="1" stopColor="#7CD4FD" stopOpacity="0" />
+              <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="0 -70" dur="2.4s" repeatCount="indefinite" />
+            </linearGradient>
           </defs>
 
           {/* sky + canopy base + ground */}
@@ -147,9 +222,12 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           {(day?.eff_rain ?? 0) + (day?.irrigation ?? 0) > 0.5 && (
             <g className="rz-rain">{Array.from({ length: 14 }, (_, i) => <line key={i} x1={150 + i * 26} y1={8 + (i % 3) * 9} x2={146 + i * 26} y2={20 + (i % 3) * 9} />)}</g>
           )}
-          <path d={`M${W / 2 - 150} ${GROUND - 6} Q${W / 2 - 90} -30 ${W / 2} -6 Q${W / 2 + 90} -30 ${W / 2 + 150} ${GROUND - 6} Z`} fill={canopy} opacity=".92" className="rz-canopy" />
-          <path d={`M${W / 2 - 17} 0 C${W / 2 - 15} 40 ${W / 2 - 22} 70 ${W / 2 - 30} ${GROUND + 8} L${W / 2 + 30} ${GROUND + 8} C${W / 2 + 22} 70 ${W / 2 + 15} 40 ${W / 2 + 17} 0 Z`} fill="url(#rz-bark)" />
-
+          {/* grass band at the surface, then the trunk (cut at the top) flaring into its roots */}
+          <rect x="0" y={GROUND - 12} width={W} height="14" fill={grassDark} opacity=".55" />
+          <path d={TRUNK} fill="url(#rz-trunk)" />
+          <g clipPath="url(#rz-trunk-clip)" className="rz-bark">
+            {BARK.map((d, i) => <path key={i} d={d} />)}
+          </g>
           {/* soil layers */}
           {layers.map((l) => (
             <g key={l.i} className={`rz-layer ${focus === l.i ? "is-focus" : ""}`} tabIndex={0} role="button"
@@ -163,18 +241,23 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)}`} />
             </g>
           ))}
-          <path d={`M0 ${GROUND} ${Array.from({ length: 33 }, (_, i) => `L${i * 20} ${GROUND + (i % 2 ? 1.5 : -1.2)}`).join(" ")} L${W} ${GROUND}`} className="rz-surface" stroke={mix("#B08D3C", "#3F8F3A", k)} />
+          <g className="rz-pebbles">{PEBBLES.map(([x, y, rx, ry], i) => <g key={i}><ellipse cx={x} cy={y} rx={rx} ry={ry} /><ellipse cx={x - rx * 0.3} cy={y - ry * 0.35} rx={rx * 0.4} ry={ry * 0.3} className="rz-pebble-hi" /></g>)}</g>
+          <path d={`M0 ${GROUND} ${Array.from({ length: 33 }, (_, i) => `L${i * 20} ${GROUND + (i % 2 ? 1.5 : -1.2)}`).join(" ")} L${W} ${GROUND}`} className="rz-surface" stroke={grass} />
+          <g className="rz-grass" stroke={grass}>{TUFTS.map((d, i) => <path key={i} d={d} />)}</g>
 
           {/* roots: coloured by the water of the layer they are in; water flowing up the main roots while they can take it */}
           <g className="rz-roots">
-            {segs.map((s, i) => {
-              const w = water[layerAt(s.y)];
-              const hot = focus != null && focus < N && layerAt(s.y) === focus;
+            <g className="rz-fine">{fine.map((x, i) => <path key={i} d={x.d} />)}</g>
+            <g className="rz-thick">{thick.map((x, i) => <path key={i} d={x.d} fill="url(#rz-root-fill)" />)}</g>
+            <g className="rz-sheen">{thick.filter((x) => x.w >= 3).map((x, i) => <path key={i} d={x.mid} strokeWidth={Math.max(0.8, x.w * 0.22)} />)}</g>
+            {layers.slice(0, N).map((l) => {
+              const t = rootTint(l.water);
               return (
-                <g key={i} className={hot ? "is-hot" : undefined}>
-                  {w < 0.25 && <path d={s.d} stroke={rootColor(w)} strokeWidth={s.w + 3.5} filter="url(#rz-glow)" className="rz-stress-glow" />}
-                  <path d={s.d} stroke={rootColor(w)} strokeWidth={s.w} className="rz-root" />
-                  {s.flow && w >= 0.25 && <path d={s.d} strokeWidth={Math.max(1, s.w * 0.35)} className="rz-flow" style={{ opacity: Math.min(1, 0.25 + w) }} />}
+                <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
+                  {t?.glow && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={t.color} mask="url(#rz-rootmask-wide)" filter="url(#rz-glow)" className="rz-stress-glow" />}
+                  {t && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={t.color} mask="url(#rz-rootmask)" style={{ mixBlendMode: "color", opacity: t.op }} />}
+                  {l.water >= 0.25 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask="url(#rz-rootmask)" style={{ opacity: 0.12 + l.water * 0.35 }} className="rz-flow" />}
+                  {focus === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask="url(#rz-rootmask)" opacity=".28" />}
                 </g>
               );
             })}
@@ -187,9 +270,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         </svg>
 
         <ul className="rz-legend" aria-label="Roots">
-          <li><i style={{ background: "#F1DFBA" }} />Roots taking water</li>
-          <li><i style={{ background: "#D9B36A" }} />Short of water</li>
-          <li><i style={{ background: "#C26BD6" }} />Water-stressed</li>
+          <li><i style={{ background: "#D3C9B6" }} />Roots taking water</li>
+          <li><i style={{ background: "#E3A008" }} />Short of water</li>
+          <li><i style={{ background: "#B44AD8" }} />Water-stressed</li>
         </ul>
         {/* the layer under the pointer / tapped */}
         {f && (

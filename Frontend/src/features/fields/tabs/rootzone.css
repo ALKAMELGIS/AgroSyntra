@@ -1,8 +1,8 @@
 /* Root zone water: plant + roots in a layered soil profile. Two columns on wide panels, stacked on narrow ones. */
-.rz { --rz-sky-1: #DCEFFB; --rz-sky-2: #F6F2E6; --rz-ok: #12B76A; --rz-mild: #EAAA08; --rz-moderate: #F97316; --rz-severe: #D92D20;
+.rz { --rz-sky-1: #AEB6BD; --rz-sky-2: #D9DCDB; --rz-ok: #12B76A; --rz-mild: #EAAA08; --rz-moderate: #F97316; --rz-severe: #D92D20;
   container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr); gap: 14px; padding: 12px;
   border-radius: 18px; background: var(--surface); border: .5px solid var(--border); box-shadow: var(--shadow-sm); }
-[data-theme="dark"] .rz { --rz-sky-1: #18263A; --rz-sky-2: #232B2A; }
+[data-theme="dark"] .rz { --rz-sky-1: #3A4249; --rz-sky-2: #59605F; }
 @container (max-width: 640px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 
@@ -20,13 +20,18 @@
 .rz-edge--deep { fill: rgba(255,255,255,.14); }
 .rz-edge-label { font: 700 8.5px/1 var(--font-body); fill: var(--text-2); letter-spacing: .04em; text-transform: uppercase; }
 
-.rz-roots path { fill: none; stroke-linecap: round; }
-.rz-root { transition: stroke .7s; }
-.rz-roots .is-hot .rz-root { filter: drop-shadow(0 0 3px rgba(255,255,255,.7)); }
-.rz-stress-glow { opacity: .55; animation: rz-pulse 2.2s ease-in-out infinite; }
-.rz-flow { stroke: #7CD4FD; stroke-dasharray: 2 9; animation: rz-flow 1.4s linear infinite; }
+.rz-thick path { stroke: #5F5546; stroke-width: .7; stroke-opacity: .55; filter: drop-shadow(0 1px 1px rgba(0,0,0,.28)); }
+.rz-fine path { fill: none; stroke: #C4BAA8; stroke-width: .9; stroke-linecap: round; opacity: .75; }
+.rz-sheen path { fill: none; stroke: #F1ECE2; stroke-linecap: round; opacity: .5; }
+.rz-bark path { fill: none; stroke: #3A332A; stroke-width: 1.6; opacity: .45; }
+.rz-grass path { fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: .95; }
+.rz-pebbles ellipse { fill: #9D968A; opacity: .75; }
+.rz-pebbles .rz-pebble-hi { fill: #D7D2C8; opacity: .55; }
+.rz-crown ellipse { transition: fill .7s; }
+.rz-roots rect { transition: opacity .6s; }
+.rz-stress-glow { opacity: .3; animation: rz-pulse 2.4s ease-in-out infinite; }
 @keyframes rz-flow { to { stroke-dashoffset: 22; } } /* dashes travel from the tip towards the stem */
-@keyframes rz-pulse { 50% { opacity: .2; } }
+@keyframes rz-pulse { 50% { opacity: .08; } }
 .rz-rain line { stroke: #53B1FD; stroke-width: 1.6; stroke-linecap: round; animation: rz-rain 1s linear infinite; }
 @keyframes rz-rain { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(14px); opacity: 0; } }
 
@@ -76,7 +81,7 @@
   background: linear-gradient(90deg, transparent calc(var(--rz-today) - 1px), var(--text-3) calc(var(--rz-today) - 1px), var(--text-3) calc(var(--rz-today) + 1px), transparent calc(var(--rz-today) + 1px)) no-repeat; }
 .rz-note { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--text-3); }
 
-@media (prefers-reduced-motion: reduce) { .rz-flow, .rz-stress-glow, .rz-rain line { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rz-stress-glow, .rz-rain line { animation: none; } .rz-flow { display: none; } }
 .rz-advice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
 .rz-legend { position: absolute; inset-inline-start: 10px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 5px 9px; list-style: none;
   border-radius: 10px; background: rgba(20,14,8,.55); backdrop-filter: blur(4px); font-size: 11px; font-weight: 600; color: #fff; max-width: calc(100% - 60px); }
@@ -84,3 +89,7 @@
 .rz-legend i { width: 14px; height: 4px; border-radius: 2px; }
 /* the drawing, the gauges and the timeline are diagrams: same left-to-right geometry in Arabic (text inside still reads RTL) */
 .rz-svg, .rz-meter-bar, .rz-meter-scale, .rz-time { direction: ltr; }
+/* narrow: the legend sits under the drawing instead of over the roots */
+@container (max-width: 640px) {
+  .rz-legend { position: static; max-width: none; margin: 8px 2px 0; padding: 0; background: none; backdrop-filter: none; color: var(--text-2); font-size: 11.5px; }
+}
