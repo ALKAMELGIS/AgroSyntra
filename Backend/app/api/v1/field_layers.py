@@ -99,7 +99,7 @@ def export(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
 
 
 class ZonesIn(BaseModel):
-    n_zones: int = 5
+    n_zones: int = 3
     method: str = "jenks"
     min_zone_ha: float | None = None
     name: str | None = None

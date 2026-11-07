@@ -1,4 +1,4 @@
-import { PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
+import { ArrowUpRight, PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT } from "@/lib/api";
@@ -40,12 +40,12 @@ export function GettingStarted({ fields, canWrite, onDraw, onImport, onOpenField
       <div className="gs-act">
         {next === 0 && canWrite && (
           <>
-            <button type="button" className="gs-go" onClick={onDraw}><PenLine size={13} aria-hidden /> Draw</button>
+            <button type="button" className="gs-go" onClick={onDraw} aria-label="Draw a field" title="Draw a field"><PenLine size={14} aria-hidden /></button>
             <button type="button" className="gs-icon" onClick={onImport} aria-label="Import GeoJSON / Shapefile" title="Import GeoJSON / Shapefile"><Upload size={14} /></button>
           </>
         )}
         {next > 0 && first && (
-          <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} title={step.text}>Open <span data-no-i18n>{first.name}</span></button>
+          <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} aria-label={`Open ${first.name}`} title={`Open ${first.name}`}><ArrowUpRight size={15} aria-hidden /></button>
         )}
         <button type="button" className="gs-icon" onClick={() => openAssistant()} aria-label="Ask the assistant" title="Questions? Ask the assistant"><Sparkles size={14} /></button>
         {fields.length > 0 && <button type="button" className="gs-icon" onClick={dismiss} aria-label="Hide getting started" title="Hide"><X size={14} /></button>}

@@ -201,7 +201,7 @@ function LayerCard({ field, l, canDelete, onDelete, zoneMaps, onZonesChanged }: 
   const s = l.stats;
   const u = l.unit ? ` ${l.unit}` : "";
   const latest = (n: string) => zoneMaps.find((z) => String(z.n_zones) === n) ?? null;
-  const [n, setN] = useState<(typeof COUNTS)[number]>(() => (zoneMaps[0] ? String(zoneMaps[0].n_zones) as (typeof COUNTS)[number] : "5"));
+  const [n, setN] = useState<(typeof COUNTS)[number]>(() => (zoneMaps[0] ? String(zoneMaps[0].n_zones) as (typeof COUNTS)[number] : "3"));
   const [method, setMethod] = useState("jenks");
   const [minHa, setMinHa] = useState("");
   const [view, setView] = useState<"map" | "zones">(zoneMaps.length ? "zones" : "map");
