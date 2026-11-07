@@ -23,6 +23,7 @@ from app.models.billing import (
     Subscription,
     UsageEvent,
 )
+from app.models.deere import DeereField, DeereOperation, DeereOrganization
 from app.models.fleet import ExternalImport, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession
 from app.models.identity import (
     EmailVerificationToken,
@@ -52,6 +53,7 @@ from app.models.precision import (
 from app.models.reports import ReportSchedule, ReportShare
 
 __all__ = [
+    "DeereField", "DeereOperation", "DeereOrganization",
     "EmailVerificationToken", "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession",
     "PasswordResetToken", "ReportSchedule", "ReportShare",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",

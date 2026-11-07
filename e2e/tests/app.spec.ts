@@ -424,3 +424,47 @@ test("GIS data layers: add a KML, per-layer options, attribute table, filter, de
     await expect(page.getByRole("button", { name: `Options for ${name}` })).toHaveCount(0);
   }
 });
+
+test("Integrations: John Deere connection, field mapping, operations, settings — no overlap", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/integrations`);
+  await expect(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
+  const connected = page.getByRole("region", { name: "John Deere connection" });
+  const hero = page.getByRole("button", { name: "Connect John Deere" });
+  await expect(connected.or(hero).or(page.getByText(/John Deere connections aren't available|Add the platform's John Deere application/)).first()).toBeVisible({ timeout: 20_000 });
+  await expectNoHorizontalScroll(page);
+  if (await hero.isVisible()) {
+    // the official sign-in: PKCE + state, on John Deere's own page
+    await page.route("https://signin.johndeere.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<h1>John Deere sign-in</h1>" }));
+    await hero.click();
+    await page.waitForURL(/signin\.johndeere\.com/);
+    const u = new URL(page.url());
+    expect(u.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(u.searchParams.get("scope")).toContain("offline_access");
+    return;
+  }
+  if (!(await connected.isVisible())) return; // platform not set up: message only
+  const tabs = page.getByRole("tablist", { name: "John Deere data" });
+  for (const t of ["Fields", "Operations", "Organizations", "Settings", "Activity"]) {
+    await tabs.getByRole("tab", { name: new RegExp(`^${t}`) }).click();
+    await expect(tabs.getByRole("tab", { name: new RegExp(`^${t}`) })).toHaveAttribute("aria-selected", "true");
+    await page.waitForTimeout(300);
+    await expectNoHorizontalScroll(page);
+  }
+  await tabs.getByRole("tab", { name: /^Fields/ }).click();
+  const list = page.getByRole("table", { name: "John Deere fields" });
+  if (await list.isVisible().catch(() => false)) {
+    const more = list.getByRole("button", { name: /^Options for / }).first();
+    await more.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    // the menu stays inside the screen
+    const box = await page.getByRole("menu").boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  await expectNamedControls(page);
+  expect(errors).toEqual([]);
+});

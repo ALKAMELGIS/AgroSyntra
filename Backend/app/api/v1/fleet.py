@@ -34,7 +34,7 @@ def conn_out(c: FleetConnection, n_assets: int = 0) -> dict:
     base = get_settings().public_api_url.rstrip("/")
     sec = unseal(c.secret_enc)
     return {"id": str(c.id), "provider": c.provider, "provider_label": cls.label if cls else c.provider, "kind": cls.kind if cls else "",
-            "name": c.name, "status": c.status, "config": {k: v for k, v in (c.config or {}).items() if k != "oauth_state"},
+            "name": c.name, "status": c.status, "config": {k: v for k, v in (c.config or {}).items() if not k.startswith("oauth")}, "managed": bool((c.config or {}).get("managed")),
             "secrets_set": sorted(k for k in sec if k in SECRET_KEYS and k not in ("access_token", "refresh_token")),
             "authorized": bool(sec.get("access_token")), "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
             "last_error": c.last_error, "assets": n_assets, "can_import_field_data": bool(cls and cls.can_import_field_ops),
@@ -129,6 +129,8 @@ def rotate_token(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org_mana
 @router.delete("/fleet/connections/{cid}", status_code=204)
 def delete_connection(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org_manage))):
     c = get_owned(ctx.db, FleetConnection, cid, ctx.org.id, "Connection")
+    if (c.config or {}).get("managed"):
+        raise BadRequest("Disconnect this John Deere account in Integrations")
     ctx.db.delete(c)  # machines stay (connection_id → NULL) with their history
     ctx.db.commit()
 
@@ -156,6 +158,8 @@ def sync_now(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write
 @router.get("/fleet/connections/{cid}/oauth/start")
 def oauth_start(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org_manage))):
     c = get_owned(ctx.db, FleetConnection, cid, ctx.org.id, "Connection")
+    if (c.config or {}).get("managed"):
+        raise BadRequest("This John Deere account is managed in Integrations — reconnect it there")
     conn = fleet.connector_for(c)
     if not isinstance(conn, RestConnector) or not conn.oauth:
         raise BadRequest("This connection doesn't use sign-in")

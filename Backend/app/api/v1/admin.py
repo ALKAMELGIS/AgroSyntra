@@ -537,6 +537,36 @@ def save_assistant_settings(request: Request, body: dict = Body(...), admin: Use
     return assistant.public_config(db)
 
 
+# ------------------------------------------------------------------ John Deere Operations Center application (used by every organisation)
+@router.get("/john-deere")
+def deere_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services.deere import app as deere_app
+
+    return deere_app.public_config(db)
+
+
+@router.put("/john-deere")
+def save_deere_settings(request: Request, body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services.deere import app as deere_app
+
+    try:
+        deere_app.save_config(db, body)
+    except ValueError as e:
+        raise BadRequest(str(e)) from e
+    audit(db, "admin.john_deere_changed", actor_id=admin.id, data={"client_id": body.get("client_id"), "environment": body.get("environment"),
+          "secret_changed": bool(body.get("client_secret")), "enabled": body.get("enabled")}, ip=client_ip(request))
+    db.commit()
+    return deere_app.public_config(db)
+
+
+@router.post("/john-deere/test")
+def test_deere(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    from app.services.deere import app as deere_app
+    from app.services.deere.client import transport
+
+    return deere_app.test(db, transport())
+
+
 # ------------------------------------------------------------------ WhatsApp Business (alerts, weather brief, verification codes)
 @router.get("/whatsapp")
 def whatsapp_settings(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):

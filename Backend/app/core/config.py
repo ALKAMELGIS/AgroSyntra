@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # Public address of this API (OAuth redirect for John Deere / Trimble and the device ingest URLs shown to users)
     public_api_url: str = "http://localhost:8000"
     fleet_poll_seconds: int = 60
+    # John Deere Operations Center application (developer.deere.com → My Applications). Usually set by the platform owner in
+    # Admin → Platform settings; these environment values are the fallback. Customers only sign in with their own account.
+    deere_client_id: str | None = None
+    deere_client_secret: str | None = None
+    deere_environment: str = "production"  # production | sandbox
 
     login_rate_limit_per_minute: int = 10
 

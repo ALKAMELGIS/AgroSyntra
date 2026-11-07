@@ -59,6 +59,7 @@ async def lifespan(_: FastAPI):
         tasks.append(asyncio.create_task(_monitoring_loop()))
         tasks.append(asyncio.create_task(_fleet_loop()))
         tasks.append(asyncio.create_task(_reports_loop()))
+        tasks.append(asyncio.create_task(_deere_loop()))
     yield
     for t in tasks:
         t.cancel()
@@ -93,6 +94,38 @@ async def _fleet_loop() -> None:
         except Exception:  # noqa: BLE001 - keep the loop alive
             log.exception("fleet sync failed")
         await asyncio.sleep(max(15, settings.fleet_poll_seconds))
+
+
+async def _deere_loop() -> None:
+    """John Deere Operations Center: every 5 minutes, sync the connected accounts whose automatic sync is due."""
+    log = logging.getLogger("agrosyntra.deere")
+    await asyncio.sleep(90)
+    while True:
+        try:
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services import locks
+                from app.services.deere.sync import sync_due
+
+                db = SessionLocal()
+                lock = locks.acquire(db, 727311)
+                if lock is None:
+                    db.close()
+                    return {"skipped": True}
+                try:
+                    return sync_due(db)
+                finally:
+                    locks.release(lock)
+                    db.close()
+
+            r = await asyncio.to_thread(run)
+            if r.get("synced"):
+                log.info("john deere: %s", r)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("john deere sync failed")
+        await asyncio.sleep(300)
 
 
 async def _reports_loop() -> None:

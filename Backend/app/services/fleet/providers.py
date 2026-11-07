@@ -313,10 +313,19 @@ class JohnDeereConnector(RestConnector):
     def _base(self) -> str:
         return (self.config.get("api_base") or "https://partnerapi.deere.com/platform").rstrip("/")
 
+    def _orgs(self) -> list[str]:
+        ids = [str(x) for x in self.config.get("organization_ids") or [] if x] or ([str(self.config["organization_id"])] if self.config.get("organization_id") else [])
+        if not ids:
+            raise ConnectorError("Choose the John Deere organisation in Integrations" if self.config.get("managed") else "Set the Operations Center organisation id")
+        return ids
+
     def list_devices(self) -> list[DeviceInfo]:
-        org = self.config.get("organization_id")
-        if not org:
-            raise ConnectorError("Set the Operations Center organisation id")
+        out = []
+        for org in self._orgs():
+            out += self._org_devices(org)
+        return out
+
+    def _org_devices(self, org: str) -> list[DeviceInfo]:
         out = []
         for m in self._list(self._request(f"{self._base()}/organizations/{org}/machines"), "values"):
             kind = str(_get(m, "equipmentType.name") or _get(m, "machineCategories.machineCategory.0.name") or "").lower()
@@ -340,9 +349,7 @@ class JohnDeereConnector(RestConnector):
     def send_file(self, name: str, data: bytes) -> str:
         """Upload a file (ISOXML prescription zip) to the organisation's Files in Operations Center — from there it goes to the
         machines' displays by Wireless Data Transfer (or the operator downloads it in Data Manager). Returns the file id."""
-        org = self.config.get("organization_id")
-        if not org:
-            raise ConnectorError("Set the Operations Center organisation id")
+        org = self._orgs()[0]
         self.ensure_token()
         jd_json = "application/vnd.deere.axiom.v3+json"
 
@@ -404,9 +411,7 @@ class JohnDeereConnector(RestConnector):
 
     def list_field_operations(self, since: datetime, until: datetime) -> list[dict]:
         """Field operations of the organisation (per field, as the API exposes them), started in [since, until]."""
-        org = self.config.get("organization_id")
-        if not org:
-            raise ConnectorError("Set the Operations Center organisation id")
+        org = self._orgs()[0]
         q = f"startDate={_iso(since)}&endDate={_iso(until)}"
         out = []
         for fld in self._pages(f"{self._base()}/organizations/{org}/fields"):

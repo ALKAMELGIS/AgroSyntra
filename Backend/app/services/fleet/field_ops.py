@@ -156,6 +156,8 @@ def import_connection(db: Session, conn: FleetConnection, now: datetime | None =
 def import_all(db: Session) -> dict:
     n = 0
     for conn in db.scalars(select(FleetConnection).where(FleetConnection.provider == "john_deere", FleetConnection.status.in_(["active", "error"]))):
+        if (conn.config or {}).get("managed"):
+            continue  # accounts connected in Integrations import operations through the field mapping (services/deere/sync.py)
         try:
             n += import_connection(db, conn)["imported"]
         except Exception:  # noqa: BLE001 - one connection never stops the others

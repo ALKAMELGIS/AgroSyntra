@@ -29,8 +29,10 @@ DEFAULTS: dict[str, Any] = {
     "imagery": {"provider": "auto", "stac_url": "", "stac_collection": ""},
     # AI assistant (language model); the API key is stored sealed and never returned
     "assistant": {"provider": "", "model": "claude-sonnet-5-5", "secret_enc": None},
+    # John Deere Operations Center application used by every organisation's "Connect John Deere"; the secret is sealed
+    "john_deere": {"client_id": "", "secret_enc": None, "environment": "production", "scopes": "", "enabled": True},
 }
-PRIVATE = {"smtp", "whatsapp", "assistant", "imagery"}  # edited through their own endpoints, never listed with the generic settings
+PRIVATE = {"smtp", "whatsapp", "assistant", "imagery", "john_deere"}  # edited through their own endpoints, never listed with the generic settings
 
 
 def get_setting(db: Session, key: str) -> Any:

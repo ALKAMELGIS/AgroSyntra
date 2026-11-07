@@ -61,6 +61,10 @@ def field_at(index, lon: float, lat: float) -> tuple[uuid.UUID | None, str | Non
 
 
 def connector_for(conn: FleetConnection):
+    if conn.provider == "john_deere" and (conn.config or {}).get("managed"):
+        from app.services.deere.bridge import managed_connector
+
+        return managed_connector(conn)  # the account connected in Integrations: platform application, rotated tokens saved at once
     cls = REGISTRY.get(conn.provider)
     if cls is None:
         raise ConnectorError(f"Unknown provider {conn.provider}")

@@ -23,6 +23,7 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
   const [adding, setAdding] = useState<ProviderT | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const admin = can("org:manage");
+  const nav = useNavigate();
 
   const act = async (c: ConnectionT, what: "test" | "sync" | "connect" | "delete" | "pause" | "resume" | "rotate") => {
     setBusy(`${c.id}:${what}`);
@@ -75,8 +76,14 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
                     </details>
                   </div>
                 )}
-                {c.can_import_field_data && c.authorized && <FieldData c={c} admin={admin} />}
-                {admin && (
+                {c.can_import_field_data && c.authorized && !c.managed && <FieldData c={c} admin={admin} />}
+                {c.managed && (
+                  <div className="fc-actions">
+                    <Button size="sm" variant="primary" icon={<ExternalLink size={14} />} onClick={() => { onClose(); nav("/integrations"); }}>Fields, operations & sign-in in Integrations</Button>
+                    <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} loading={busy === `${c.id}:sync`} onClick={() => act(c, "sync")}>Sync machines</Button>
+                  </div>
+                )}
+                {admin && !c.managed && (
                   <div className="fc-actions">
                     {c.kind === "oauth" && <Button size="sm" variant={c.authorized ? "ghost" : "primary"} icon={<KeyRound size={14} />} loading={busy === `${c.id}:connect`} onClick={() => act(c, "connect")}>{c.authorized ? "Reconnect" : "Connect"}</Button>}
                     {c.kind !== "push" && <Button size="sm" variant="ghost" icon={<CheckCircle2 size={14} />} loading={busy === `${c.id}:test`} onClick={() => act(c, "test")}>Test</Button>}
@@ -95,7 +102,7 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
               <h4 className="fl-h"><Plus size={14} /> Add a source</h4>
               <div className="fc-providers">
                 {prov.data?.providers.map((p) => (
-                  <button key={p.provider} type="button" className="fc-prov" onClick={() => setAdding(p)}>
+                  <button key={p.provider} type="button" className="fc-prov" onClick={() => { if (p.provider === "john_deere") { onClose(); nav("/integrations"); } else setAdding(p); }}>
                     <span className="fc-ic">{PROVIDER_ICON[p.provider] ?? <Webhook size={18} />}</span>
                     <span><b>{p.label}</b><small>{p.description}</small></span>
                   </button>

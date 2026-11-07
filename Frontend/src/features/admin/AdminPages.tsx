@@ -2,7 +2,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, Donut, grid, line } from "@/design-system/charts";
-import { Alert, Badge, Button, Field, Input, Modal, Select, Skeleton, Spinner, Stat, useToast } from "@/design-system/components";
+import { Alert, Badge, Button, Field, Input, Modal, Select, Skeleton, Spinner, Stat, Switch, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan } from "@/lib/api";
 import { date, dateShort, ha, money, titleCase } from "@/lib/format";
@@ -419,6 +419,7 @@ export function PlatformSettingsPage() {
       <EmailServerCard />
       <ImageryCard />
       <WhatsAppCard />
+      <JohnDeereCard />
       <AssistantCard />
       <div className="grid grid-2">
         {Object.entries(s.data!.settings).map(([k, v]) => (
@@ -541,6 +542,59 @@ function WhatsAppCard() {
         <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
         <Field label="Send a test to"><Input dir="ltr" placeholder="+971 50 123 4567" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Button loading={busy === "test"} disabled={!cfg.data.configured || !to} onClick={test}>Send test message</Button>
+      </div>
+    </div>
+  );
+}
+
+type JdCfg = { client_id: string; environment: "production" | "sandbox"; scopes: string; default_scopes: string; enabled: boolean; has_secret: boolean;
+  active_source: "admin" | "environment" | null; redirect_uri: string; configured: boolean };
+
+/** The platform's John Deere application (developer.deere.com). Every organization then connects its own John Deere account in
+ *  Integrations with the official sign-in. The client secret is write-only. */
+function JohnDeereCard() {
+  const toast = useToast();
+  const cfg = useApi<JdCfg>("/admin/john-deere");
+  const [d, setD] = useState<Partial<JdCfg> & { client_secret?: string }>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!cfg.data) return null;
+  const v = { ...cfg.data, ...d };
+  const set = (p: Partial<typeof d>) => setD({ ...d, ...p });
+  const save = async () => {
+    setBusy("save");
+    try { await api("/admin/john-deere", { method: "PUT", body: d }); toast("John Deere application saved"); setD({}); cfg.reload(); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const test = async () => {
+    setBusy("test");
+    try { const r = await api<{ ok: boolean; error?: string; api_base?: string }>("/admin/john-deere/test", { method: "POST" });
+      r.ok ? toast(`John Deere sign-in reachable · ${r.api_base}`) : toast(r.error ?? "Failed", true); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(null); }
+  };
+  const src = cfg.data.active_source;
+  return (
+    <div className="card col gap-3">
+      <div className="row between">
+        <div><h3>John Deere Operations Center</h3><p className="subtle">The application registered on developer.deere.com. Organizations connect their own John Deere accounts in Integrations — they never see these credentials.</p></div>
+        <Badge tone={cfg.data.configured ? "green" : "warn"}>{src === "admin" ? "Active — set here" : src === "environment" ? "Active — from server environment" : "Not set up"}</Badge>
+      </div>
+      <div className="grid grid-3">
+        <Field label="Application (client) ID"><Input dir="ltr" autoComplete="off" value={v.client_id} onChange={(e) => set({ client_id: e.target.value })} /></Field>
+        <Field label="Client secret" hint={cfg.data.has_secret ? "Saved — leave empty to keep it" : undefined}>
+          <Input type="password" autoComplete="new-password" placeholder={cfg.data.has_secret ? "••••••••" : ""} value={d.client_secret ?? ""} onChange={(e) => set({ client_secret: e.target.value })} /></Field>
+        <Field label="Environment">
+          <select className="select" value={v.environment} onChange={(e) => set({ environment: e.target.value as JdCfg["environment"] })}>
+            <option value="production">Production (partnerapi.deere.com)</option><option value="sandbox">Sandbox (sandboxapi.deere.com)</option>
+          </select></Field>
+        <Field label="Scopes" hint={`Default: ${cfg.data.default_scopes}`}><Input dir="ltr" placeholder={cfg.data.default_scopes} value={v.scopes} onChange={(e) => set({ scopes: e.target.value })} /></Field>
+        <Field label="Redirect URI" hint="Add this exact address to the application on developer.deere.com">
+          <div className="row" style={{ gap: 6 }}><Input dir="ltr" readOnly value={cfg.data.redirect_uri} onFocus={(e) => e.target.select()} />
+            <Button size="sm" onClick={() => { void navigator.clipboard?.writeText(cfg.data!.redirect_uri); toast("Copied"); }}>Copy</Button></div></Field>
+        <Field label="Connections"><Switch checked={v.enabled} onChange={(x) => set({ enabled: x })} label={v.enabled ? "Organizations may connect" : "Switched off"} /></Field>
+      </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <Button variant="primary" loading={busy === "save"} disabled={Object.keys(d).length === 0} onClick={save}>Save</Button>
+        <Button loading={busy === "test"} disabled={!src} onClick={test}>Test sign-in server</Button>
       </div>
     </div>
   );

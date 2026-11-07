@@ -13,6 +13,7 @@ const AnalyticsPage = lazy(() => import("./features/analytics/AnalyticsPage"));
 const BillingPage = lazy(() => import("./features/billing/BillingPage"));
 const TeamPage = lazy(() => import("./features/team/TeamPage"));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage"));
+const IntegrationsPage = lazy(() => import("./features/integrations/IntegrationsPage"));
 const AdminApp = lazy(() => import("./features/admin/AdminApp"));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -52,6 +53,7 @@ export function App() {
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/integrations" element={<IntegrationsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

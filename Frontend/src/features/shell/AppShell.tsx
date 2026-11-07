@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
+import { BarChart3, ClipboardList, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Alert, Button, Logo } from "@/design-system/components";
@@ -16,6 +16,7 @@ const NAV = [
   { to: "/trials", label: "Trials", icon: FlaskConical, primary: false },
   { to: "/analytics", label: "Analytics", icon: BarChart3, primary: true },
   { to: "/assistant", label: "Assistant", icon: Sparkles, primary: false },
+  { to: "/integrations", label: "Integrations", icon: Plug, primary: false },
   { to: "/team", label: "Team", icon: Users, primary: false },
   { to: "/billing", label: "Billing", icon: CreditCard, primary: false },
 ] as const;
