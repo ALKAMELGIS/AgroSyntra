@@ -8,9 +8,9 @@
 
 .rz-stage { position: relative; min-width: 0; align-self: start; border-radius: 14px; overflow: hidden; background: #fff; }
 .rz-svg { display: block; width: 100%; height: auto; }
-.rz-band { transition: fill .7s var(--motion-ease, ease); }
+.rz-band { opacity: 0; transition: opacity .2s; pointer-events: none; }
 .rz-layer { cursor: pointer; outline: none; }
-.rz-layer:focus-visible .rz-band, .rz-layer.is-focus .rz-band { filter: brightness(1.08) saturate(1.1); }
+.rz-layer:focus-visible .rz-band, .rz-layer.is-focus .rz-band { opacity: .1; }
 .rz-layer.is-focus .rz-boundary, .rz-layer:focus-visible .rz-boundary { stroke: rgba(255,255,255,.75); stroke-width: 1.5; }
 .rz-boundary { stroke: rgba(0,0,0,.18); stroke-width: 1; stroke-dasharray: 2 4; }
 .rz-surface { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; transition: stroke .7s; }
@@ -95,7 +95,9 @@
 .rz-trunk { fill: #3D2417; }
 .rz-trunk-cut { fill: #5C3A24; }
 .rz-blades path { stroke: none; transition: fill .7s; }
-.rz-grassroots path { fill: none; stroke: #B48A5A; stroke-width: .8; stroke-linecap: round; opacity: .9; }
+.rz-grassroots path { fill: none; stroke-width: .55; stroke-linecap: round; }
+.rz-grit ellipse { fill: #2B1D12; opacity: .22; }
+.rz-crack path { fill: none; stroke: #5A3E24; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 .rz-buttress > g > path:first-child { stroke: #4F493E; stroke-width: .8; stroke-opacity: .6; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .rz-grain-line { fill: none; stroke: #5E574B; stroke-width: 1; opacity: .45; stroke-linecap: round; }
 .rz-grass--back { opacity: .7; }
