@@ -1,4 +1,4 @@
-import { ArrowUpRight, PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
+import { PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT } from "@/lib/api";
@@ -26,26 +26,28 @@ export function GettingStarted({ fields, canWrite, onDraw, onImport, onOpenField
   const R = 13, C = 2 * Math.PI * R;
   return (
     <section className="gs" aria-label="Getting started">
-      <span className="gs-ring" title={`${done} of ${steps.length} done`}>
-        <svg viewBox="0 0 32 32" aria-hidden>
+      <button type="button" className="gs-ring" aria-label={`Step ${next + 1} of ${steps.length}: ${step.title}`} aria-describedby="gs-tip">
+        <svg className="gs-ring-svg" viewBox="0 0 32 32" aria-hidden>
           <circle cx="16" cy="16" r={R} className="gs-ring-bg" />
           {done > 0 && <circle cx="16" cy="16" r={R} className="gs-ring-fg" strokeDasharray={`${(done / steps.length) * C} ${C}`} />}
         </svg>
-        <Icon size={13} aria-hidden />
-      </span>
-      <div className="gs-txt">
-        <small>Step {next + 1} of {steps.length}</small>
-        <b title={step.text}>{step.title}</b>
-      </div>
+        <Icon size={14} aria-hidden />
+        <span id="gs-tip" role="tooltip" className="gs-tip">
+          <small>Step {next + 1} of {steps.length}</small>
+          <b>{step.title}</b>
+          <span>{step.text}</span>
+        </span>
+      </button>
+      <span className="gs-fill" aria-hidden />
       <div className="gs-act">
         {next === 0 && canWrite && (
           <>
-            <button type="button" className="gs-go" onClick={onDraw} aria-label="Draw a field" title="Draw a field"><PenLine size={14} aria-hidden /></button>
+            <button type="button" className="gs-go" onClick={onDraw}><PenLine size={13} aria-hidden /> Draw</button>
             <button type="button" className="gs-icon" onClick={onImport} aria-label="Import GeoJSON / Shapefile" title="Import GeoJSON / Shapefile"><Upload size={14} /></button>
           </>
         )}
         {next > 0 && first && (
-          <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} aria-label={`Open ${first.name}`} title={`Open ${first.name}`}><ArrowUpRight size={15} aria-hidden /></button>
+          <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} title={step.text}>Open <span data-no-i18n>{first.name}</span></button>
         )}
         <button type="button" className="gs-icon" onClick={() => openAssistant()} aria-label="Ask the assistant" title="Questions? Ask the assistant"><Sparkles size={14} /></button>
         {fields.length > 0 && <button type="button" className="gs-icon" onClick={dismiss} aria-label="Hide getting started" title="Hide"><X size={14} /></button>}
