@@ -164,7 +164,7 @@ test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async (
   const at = (fx: number, fy: number) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy });
   const start = async (key: string) => {
     await page.getByRole("button", { name: "Add fields" }).click();
-    await page.getByRole("menuitem", { name: /Draw a field on the map/ }).click();
+    await page.getByRole("menuitem", { name: "Draw fields" }).click();
     await expect(page.locator(".gis-drawbar")).toBeVisible();
     // far out? one click flies in to drawing zoom
     if (await page.locator(".gis-drawbar").getByText(/Zoom in to your farm/).count()) { const c = at(0.5, 0.5); await page.mouse.click(c.x, c.y); await page.waitForTimeout(1500); }

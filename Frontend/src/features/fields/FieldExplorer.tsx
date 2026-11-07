@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Eye, EyeOff, Filter, FolderPlus, PanelLeftClose, PanelLeftOpen, MousePointerClick, Pencil, PenLine, Plus, Repeat2, Search, Star, Upload, X } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, Filter, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Empty, Spinner } from "@/design-system/components";
 import type { Farm, FieldGroup, FieldT } from "@/lib/api";
@@ -260,11 +260,12 @@ function AddMenu({ onDraw, onImport, onFarm, onDetect }: { onDraw: () => void; o
   return (
     <div className="wx-fab-wrap" ref={ref}>
       {open && (
-        <div className="wx-pop wx-fab-menu" role="menu">
-          {onDetect && <button type="button" role="menuitem" onClick={() => go(onDetect)}><MousePointerClick size={15} /> Select a field on the map (auto boundary)</button>}
-          <button type="button" role="menuitem" onClick={() => go(onDraw)}><PenLine size={15} /> Draw a field on the map</button>
-          <button type="button" role="menuitem" onClick={() => go(onImport)}><Upload size={15} /> Import boundaries (GeoJSON, Shapefile)</button>
-          <button type="button" role="menuitem" onClick={() => go(onFarm)}><FolderPlus size={15} /> New farm</button>
+        <div className="wx-fab-menu" role="menu" aria-label="Add fields">
+          {onDetect && <button type="button" role="menuitem" title="Click a field on the satellite image: its boundary is traced for you" onClick={() => go(onDetect)}>Select on map</button>}
+          <button type="button" role="menuitem" title="Draw boundaries with polygon, rectangle, circle or freehand tools" onClick={() => go(onDraw)}>Draw fields</button>
+          <button type="button" role="menuitem" title="GeoJSON or zipped Shapefile" onClick={() => go(onImport)}>Upload file</button>
+          <hr />
+          <button type="button" role="menuitem" title="A farm that groups fields" onClick={() => go(onFarm)}>Create group</button>
         </div>
       )}
       <button type="button" className={`wx-fab ${open ? "is-open" : ""}`} aria-label="Add fields" aria-haspopup="menu" aria-expanded={open} title="Add fields" onClick={() => setOpen((o) => !o)}>

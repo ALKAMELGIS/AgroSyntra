@@ -756,8 +756,17 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .wx-fab svg { transition: transform var(--motion-base) var(--motion-ease); }
 .wx-fab.is-open svg { transform: rotate(45deg); }
 /* stays inside the field list panel (never under the side bar), wraps long items instead of widening */
-.wx-fab-menu { inset-inline-end: 0; bottom: calc(100% + 10px); width: min(256px, calc(100vw - 32px)); z-index: 70; }
-.wx-fab-menu button { white-space: normal; text-align: start; line-height: 1.3; }
+/* "add fields" menu: a short plain list, the group action set apart */
+.wx-fab-menu { position: absolute; inset-inline-end: 0; bottom: calc(100% + 10px); z-index: 70; min-width: 196px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 16px 40px rgba(10, 12, 11, .18), 0 2px 6px rgba(10, 12, 11, .06); transform-origin: bottom right; animation: fab-in .14s ease-out; }
+[dir="rtl"] .wx-fab-menu { transform-origin: bottom left; }
+@keyframes fab-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.wx-fab-menu button { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text);
+  font: 500 14px/1.25 var(--font-body); text-align: start; white-space: nowrap; cursor: pointer; }
+.wx-fab-menu button:hover, .wx-fab-menu button:focus-visible { background: var(--action-hover); outline: none; }
+.wx-fab-menu hr { height: 1px; margin: 6px 4px; border: 0; background: var(--border); }
+@media (prefers-reduced-motion: reduce) { .wx-fab-menu { animation: none; } }
 .wx-explorer-body { padding-bottom: 76px; }
 
 .crop-select { position: relative; min-width: 0; }

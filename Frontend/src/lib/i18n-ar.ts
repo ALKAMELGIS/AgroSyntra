@@ -561,6 +561,14 @@ const FLEET: Record<string, string> = {
   "Click to show this date on the map": "اضغط لعرض هذا التاريخ على الخريطة",
   "No rainfall history for this field yet": "لا يوجد سجل أمطار لهذا الحقل بعد",
   "No temperature history for this field yet": "لا يوجد سجل حرارة لهذا الحقل بعد",
+  "Select on map": "تحديد على الخريطة",
+  "Draw fields": "رسم حقول",
+  "Upload file": "رفع ملف",
+  "Create group": "إنشاء مجموعة",
+  "Click a field on the satellite image: its boundary is traced for you": "اضغط على حقل في صورة القمر الصناعي وتُرسم حدوده تلقائياً",
+  "Draw boundaries with polygon, rectangle, circle or freehand tools": "ارسم الحدود بأدوات المضلع أو المستطيل أو الدائرة أو الرسم الحر",
+  "GeoJSON or zipped Shapefile": "GeoJSON أو Shapefile مضغوط",
+  "A farm that groups fields": "مزرعة تجمع الحقول",
 };
 function tf(s: string): string { return FLEET[s] ?? tr2(s); }
 
