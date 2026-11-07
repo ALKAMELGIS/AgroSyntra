@@ -4,6 +4,13 @@ import { num } from "@/lib/format";
 import "./rootzone.css";
 
 /**
+ * Photo mode: put a licensed photograph of a root system at src/assets/roots-photo.(webp|jpg|png) and the view shows that
+ * photograph as it is — nothing drawn over it — with only the roots tinted water blue by uptake. The roots are found in the
+ * photo itself (pale roots on dark soil). Without the file the drawn root system is used.
+ */
+const PHOTO = Object.values(import.meta.glob("/src/assets/roots-photo.{webp,jpg,jpeg,png}", { eager: true, query: "?url", import: "default" }))[0] as string | undefined;
+
+/**
  * The root zone, drawn: a plant with its roots in the soil profile, every soil layer and every root coloured by how much
  * water it holds, for any day of the water balance (last week + forecast).
  *
@@ -183,8 +190,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
   const swp = Math.max(0, Math.min(100, day?.soil_water_pct ?? 0));
 
   // depth scale: the root zone plus 40 % below it (the drawing shows where roots stop)
-  const totalM = Math.max(0.6, rootDepthM * 1.4);
-  const yOf = (m: number) => GROUND + (m / totalM) * (SOIL_BOTTOM - GROUND);
+  const totalM = PHOTO ? rootDepthM * 1.0001 : Math.max(0.6, rootDepthM * 1.4); // the photo is all root zone
+  const g0 = PHOTO ? 14 : GROUND; // the photo shows soil from its top edge
+  const yOf = (m: number) => g0 + (m / totalM) * (SOIL_BOTTOM - g0);
   const rootBottom = yOf(rootDepthM);
   const layers: Layer[] = [
     ...Array.from({ length: N }, (_, i) => ({ i, topM: (rootDepthM * i) / N, bottomM: (rootDepthM * (i + 1)) / N, top: yOf((rootDepthM * i) / N), bottom: yOf((rootDepthM * (i + 1)) / N),
@@ -214,6 +222,13 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               <path d="M2 8 l14 6 l9 -4 l12 9 M40 4 l8 12 l15 3 M10 30 l12 -5 l10 8 l18 -3" stroke="#6B4E2E" strokeWidth="1.1" fill="none" opacity=".55" strokeLinecap="round" />
             </pattern>
             <filter id="rz-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" /></filter>
+            {PHOTO && <>
+              {/* the roots in the photo: bright pixels (pale roots) against the dark soil */}
+              <filter id="rz-lum" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.5 5 .5 0 -3.1" /></filter>
+              <filter id="rz-lum-wide" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.5 5 .5 0 -3.1" /><feMorphology operator="dilate" radius="1.5" /></filter>
+              <mask id="rz-photomask" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><image href={PHOTO} x="0" y="0" width={W} height={H} preserveAspectRatio="xMidYMid slice" filter="url(#rz-lum)" /></mask>
+              <mask id="rz-photomask-wide" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><image href={PHOTO} x="0" y="0" width={W} height={H} preserveAspectRatio="xMidYMid slice" filter="url(#rz-lum-wide)" /></mask>
+            </>}
             <mask id="rz-rootmask" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
               <g fill="#fff">{thick.map((x, i) => <path key={i} d={x.d} />)}</g><g stroke="#fff" fill="none" strokeWidth=".8">{fine.map((x, i) => <path key={i} d={x.d} />)}</g>
             </mask>
@@ -263,6 +278,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             </linearGradient>
           </defs>
 
+          {PHOTO ? <image href={PHOTO} x="0" y="0" width={W} height={H} preserveAspectRatio="xMidYMid slice" /> : <>
           {/* sky + canopy base + ground */}
           <rect x="0" y="0" width={W} height={GROUND} fill="url(#rz-sky)" />
           <g className="rz-sun" opacity={day?.forecast ? 0.75 : 1}>
@@ -274,19 +290,23 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           )}
           {/* grass band at the surface, then the trunk (cut at the top) flaring into its roots */}
           <rect x="0" y={GROUND - 10} width={W} height="12" fill={grassDark} opacity=".7" />
+          </>}
           {/* soil layers */}
           {layers.map((l) => (
             <g key={l.i} className={`rz-layer ${focus === l.i ? "is-focus" : ""}`} tabIndex={0} role="button"
               aria-label={l.deep ? `Below the roots, ${num(l.topM, 2)}–${num(l.bottomM, 2)} m` : `Layer ${num(l.topM, 2)}–${num(l.bottomM, 2)} m: ${Math.round(l.water * 100)}% water, ${STATE_LABEL[state(l.water)]}`}
               onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(l.i)} onBlur={() => setFocus(null)} onClick={() => setFocus((x) => (x === l.i ? null : l.i))}>
+              {PHOTO ? <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="transparent" /> : <>
               <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={soilColor(l.water, l.deep)} className="rz-band" />
               <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-grain)" />
               {!l.deep && l.water < 0.35 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-cracks)" opacity={Math.min(1, (0.35 - l.water) * 3.4)} />}
               <line x1="0" x2={W} y1={l.bottom} y2={l.bottom} className="rz-boundary" />
               {/* stress scale on the right edge */}
               <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)}`} />
+              </>}
             </g>
           ))}
+          {!PHOTO && <>
           <rect x="0" y={GROUND} width={W - 30} height={SOIL_BOTTOM - GROUND} filter="url(#rz-soil)" className="rz-soiltex" />
           <rect x="0" y={GROUND} width={W - 30} height={SOIL_BOTTOM - GROUND} filter="url(#rz-clods)" className="rz-clods" />
           <g className="rz-pebbles">{PEBBLES.map(([x, y, rx, ry], i) => <g key={i}><ellipse cx={x + 1} cy={y + 1.4} rx={rx} ry={ry} className="rz-pebble-sh" /><ellipse cx={x} cy={y} rx={rx} ry={ry} fill="url(#rz-pebble)" /></g>)}</g>
@@ -300,34 +320,58 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           <g className="rz-grass" stroke={grass}>{TUFTS.map((d, i) => <path key={i} d={d} />)}</g>
           <g className="rz-grass rz-grass--back" stroke={grassDark}>{TUFTS.filter((_, i) => i % 2).map((d, i) => <path key={i} d={d} transform="translate(2 1)" />)}</g>
 
+          </>}
+
           {/* roots: coloured by the water of the layer they are in; water flowing up the main roots while they can take it */}
           <g className="rz-roots">
+            {!PHOTO && <>
             <g className="rz-rootshadow" filter="url(#rz-rootshadow)">{thick.map((x, i) => <path key={i} d={x.d} />)}</g>
             <g className="rz-fine">{fine.map((x, i) => <path key={i} d={x.d} />)}</g>
             <g className="rz-thick" filter="url(#rz-root3d)">{thick.map((x, i) => <path key={i} d={x.d} fill="url(#rz-root-fill)" />)}</g>
-            {layers.slice(0, N).map((l) => {
+            </>}
+            {PHOTO && (() => {
+              const us = layers.slice(0, N).map((l) => ({ y: (l.top + l.bottom) / 2, u: uptakeOf(k, l.water) }));
+              return <>
+                <defs>
+                  <linearGradient id="rz-photo-water" x1="0" y1={g0} x2="0" y2={H} gradientUnits="userSpaceOnUse">
+                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={waterBlue(x.u)} stopOpacity={x.u > 0.02 ? Math.min(1, 0.6 + x.u * 0.4) : 0} />)}
+                  </linearGradient>
+                  <linearGradient id="rz-photo-glow" x1="0" y1={g0} x2="0" y2={H} gradientUnits="userSpaceOnUse">
+                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor="#0EA5E9" stopOpacity={Math.max(0, (x.u - 0.4) * 1.1)} />)}
+                  </linearGradient>
+                </defs>
+                <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-glow)" mask="url(#rz-photomask-wide)" filter="url(#rz-glow)" className="rz-water-glow" />
+                <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-water)" mask="url(#rz-photomask)" style={{ mixBlendMode: "color" }} className="rz-water" />
+                <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-water)" mask="url(#rz-photomask)" style={{ mixBlendMode: "multiply", opacity: 0.55 }} />
+                {focus != null && focus < N && <rect x="0" y={layers[focus].top} width={W} height={layers[focus].bottom - layers[focus].top} fill="#fff" mask="url(#rz-photomask)" opacity=".25" />}
+              </>;
+            })()}
+            {!PHOTO && layers.slice(0, N).map((l) => {
               const u = uptakeOf(k, l.water);
+              const MASK = PHOTO ? "url(#rz-photomask)" : "url(#rz-rootmask)";
               return (
                 <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
-                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#0EA5E9" mask="url(#rz-rootmask-wide)" filter="url(#rz-glow)" className="rz-water-glow" style={{ opacity: (u - 0.4) * 1.1 }} />}
-                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask="url(#rz-rootmask)" style={{ opacity: Math.min(1, 0.6 + u * 0.4), mixBlendMode: "color" }} className="rz-water" />}
-                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask="url(#rz-rootmask)" style={{ opacity: 0.2 + u * 0.45, mixBlendMode: "multiply" }} />}
-                  {u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask="url(#rz-rootmask)" style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
-                  {focus === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask="url(#rz-rootmask)" opacity=".28" />}
+                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#0EA5E9" mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className="rz-water-glow" style={{ opacity: (u - 0.4) * 1.1 }} />}
+                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask={MASK} style={{ opacity: Math.min(1, 0.6 + u * 0.4), mixBlendMode: "color" }} className="rz-water" />}
+                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask={MASK} style={{ opacity: 0.2 + u * 0.45, mixBlendMode: "multiply" }} />}
+                  {u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask={MASK} style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
+                  {focus === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask={MASK} opacity=".28" />}
                 </g>
               );
             })}
           </g>
+          {!PHOTO && <>
           {/* root depth marker */}
           <line x1="12" x2={W - 38} y1={rootBottom} y2={rootBottom} className="rz-rootline" />
           <text x="14" y={rootBottom + 14} className="rz-depth-label">Roots {num(rootDepthM, 2)} m</text>
           {layers.slice(0, N).map((l) => <text key={l.i} x="14" y={l.top + 16} className="rz-depth">{num(l.topM, 2)} m</text>)}
           <text x={W - 15} y={GROUND - 8} className="rz-edge-label" textAnchor="middle">Stress</text>
+          </>}
         </svg>
 
-        <ul className="rz-legend" aria-label="Roots">
+        {!PHOTO && <ul className="rz-legend" aria-label="Roots">
           <li className="rz-legend-ramp"><span>Root water uptake (Ks)</span><i style={{ background: "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} /><span className="rz-legend-ends"><small>Low</small><small>High</small></span></li>
-        </ul>
+        </ul>}
         {/* the layer under the pointer / tapped */}
         {f && (
           <div className="rz-tip" style={{ top: `${((f.top + f.bottom) / 2 / H) * 100}%` }} role="status">
