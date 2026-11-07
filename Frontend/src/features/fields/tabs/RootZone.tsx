@@ -47,10 +47,47 @@ const STATE_LABEL: Record<string, string> = { ok: "No stress", mild: "Mild stres
 const rootTint = (w: number): { color: string; op: number; glow: boolean } | null =>
   w >= 0.5 ? null : w >= 0.25 ? { color: "#E3A008", op: 0.35, glow: false } : w >= 0.1 ? { color: "#A855F7", op: 0.5, glow: true } : { color: "#9333EA", op: 0.62, glow: true };
 
-const TRUNK = `M${CX - 44} -4 C${CX - 44} 30 ${CX - 48} 58 ${CX - 58} ${GROUND - 14} C${CX - 66} ${GROUND - 4} ${CX - 86} ${GROUND + 4} ${CX - 104} ${GROUND + 12}
-  L${CX + 104} ${GROUND + 12} C${CX + 86} ${GROUND + 4} ${CX + 66} ${GROUND - 4} ${CX + 58} ${GROUND - 14} C${CX + 48} 58 ${CX + 44} 30 ${CX + 44} -4 Z`;
-const BARK = [-38, -30, -21, -13, -5, 3, 11, 19, 27, 35].map((o, i) => `M${CX + o} -4 C${CX + o + (i % 2 ? 2.5 : -2.5)} 28 ${CX + o * 1.08 + (i % 3) - 1} 58 ${CX + o * 1.7} ${GROUND + 10}`);
-const TUFTS = Array.from({ length: 90 }, (_, i) => { const x = 2 + i * 7.1 + (i % 4) * 1.3, h = 7 + ((i * 37) % 9); return `M${x} ${GROUND + 2} q${(i % 3) - 1} ${-h * 0.6} ${(i % 5) - 2} ${-h}`; });
+// trunk: narrower above, rough edges, opening into buttress roots that run over the surface and dive into the soil
+const TRUNK = (() => {
+  const L: string[] = [], R: string[] = [];
+  for (let y = -4; y <= GROUND - 18; y += 6) {
+    const t = (y + 4) / (GROUND - 14), half = 30 + t * t * 18;
+    const jl = Math.sin(y * 0.37) * 1.6 + Math.sin(y * 0.11) * 2, jr = Math.sin(y * 0.29 + 1) * 1.6 + Math.sin(y * 0.13 + 2) * 2;
+    L.push(`${(CX - half + jl).toFixed(1)},${y}`); R.push(`${(CX + half + jr).toFixed(1)},${y}`);
+  }
+  return `M${L.join("L")}L${CX - 26},${GROUND + 8}L${CX + 26},${GROUND + 8}L${R.reverse().join("L")}Z`;
+})();
+/** buttress roots: from the trunk base out over the ground, then down into the root plate (they meet the laterals) */
+const LAT_X = [104, 86, 68, 50]; // where each buttress meets its lateral root
+const BUTTRESS = (() => {
+  const out: { d: string; grain: string[] }[] = [];
+  for (const s of [-1, 1]) {
+    [0, 1, 2, 3].forEach((j) => {
+      const x0 = CX + s * (8 + j * 5), y0 = GROUND - 44 + j * 9;
+      const x2 = CX + s * LAT_X[j], y2 = GROUND + 6 + j * 2;
+      const cx = CX + s * (x2 - CX) * s * 0.55, cy = GROUND - 30 + j * 10;
+      const pts: [number, number][] = [], ws: number[] = [];
+      const w0 = [34, 30, 26, 24][j], w1 = [13, 11, 9, 8][j];
+      for (let i = 0; i <= 22; i++) {
+        const t = i / 22, u = 1 - t;
+        pts.push([u * u * x0 + 2 * u * t * cx + t * t * x2, u * u * y0 + 2 * u * t * cy + t * t * y2]);
+        ws.push(w0 + (w1 - w0) * t ** 0.7);
+      }
+      const grain = [-0.28, 0, 0.26].map((o) => "M" + pts.map((p, i) => {
+        const q = pts[Math.min(pts.length - 1, i + 1)], r = pts[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], n = Math.hypot(dx, dy) || 1;
+        return `${(p[0] - (dy / n) * ws[i] * o).toFixed(1)},${(p[1] + (dx / n) * ws[i] * o).toFixed(1)}`;
+      }).join("L"));
+      out.push({ d: taper(pts, ws), grain });
+    });
+  }
+  return out;
+})();
+const BARK = Array.from({ length: 16 }, (_, i) => {
+  const o = -28 + i * 3.8, w = (i % 3) - 1;
+  return `M${CX + o} -4 C${CX + o + w * 3} 26 ${CX + o * 1.08 - w * 2} 50 ${CX + o * 1.3 + w} ${GROUND - 14}`;
+});
+const MOSS: [number, number, number, number][] = [[-22, 62, 9, 18], [14, 40, 7, 14], [-8, 82, 12, 6], [26, 74, 6, 12]];
+const TUFTS = Array.from({ length: 150 }, (_, i) => { const x = 1 + i * 4.3 + (i % 4) * 1.1, h = 8 + ((i * 37) % 13); return `M${x} ${GROUND + 3} q${(i % 3) - 1} ${-h * 0.55} ${(i % 7) - 3} ${-h}`; });
 /** pebbles in the soil (fixed layout) */
 const PEBBLES = (() => {
   const r = rng("pebbles");
@@ -125,7 +162,7 @@ function growRoots(seed: string, bottom: number): Root[] {
     lat.forEach((a0, j) => {
       const ang = s < 0 ? Math.PI - a0 - r() * 0.07 : a0 + r() * 0.07;
       const len = [300, 260, 210, 170][j] * (0.85 + r() * 0.2);
-      const m = trace(CX + s * (70 - j * 14), GROUND + 6 + j * 2, ang, len, [13, 11, 9, 8][j], 1, [0.006, 0.01, 0.016, 0.024][j], 0);
+      const m = trace(CX + s * LAT_X[j], GROUND + 6 + j * 2, ang, len, [13, 11, 9, 8][j], 1, [0.006, 0.01, 0.016, 0.024][j], 0);
       branch(m.pts, m.ws, 1, 5);
     });
   }
@@ -204,7 +241,10 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <linearGradient id="rz-trunk" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#5B5246" /><stop offset=".2" stopColor="#8B8170" /><stop offset=".5" stopColor="#A89E8B" /><stop offset=".78" stopColor="#7E7463" /><stop offset="1" stopColor="#4E463B" />
             </linearGradient>
-                        <clipPath id="rz-trunk-clip"><path d={TRUNK} /></clipPath>
+                        <linearGradient id="rz-trunk-v" x1="0" y1={GROUND - 40} x2="0" y2={GROUND + 14} gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#A69E8C" /><stop offset=".55" stopColor="#8E8675" /><stop offset="1" stopColor="#C2B9A6" />
+            </linearGradient>
+            <clipPath id="rz-trunk-clip"><path d={TRUNK} /></clipPath>
             {layers.slice(0, N).map((l) => <clipPath key={l.i} id={`rz-band-${l.i}`}><rect x="0" y={l.top} width={W} height={l.bottom - l.top} /></clipPath>)}
             {/* water moving up through the roots */}
             <linearGradient id="rz-flow" x1="0" y1="0" x2="0" y2="70" gradientUnits="userSpaceOnUse" spreadMethod="repeat">
@@ -223,11 +263,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <g className="rz-rain">{Array.from({ length: 14 }, (_, i) => <line key={i} x1={150 + i * 26} y1={8 + (i % 3) * 9} x2={146 + i * 26} y2={20 + (i % 3) * 9} />)}</g>
           )}
           {/* grass band at the surface, then the trunk (cut at the top) flaring into its roots */}
-          <rect x="0" y={GROUND - 12} width={W} height="14" fill={grassDark} opacity=".55" />
-          <path d={TRUNK} fill="url(#rz-trunk)" />
-          <g clipPath="url(#rz-trunk-clip)" className="rz-bark">
-            {BARK.map((d, i) => <path key={i} d={d} />)}
-          </g>
+          <rect x="0" y={GROUND - 10} width={W} height="12" fill={grassDark} opacity=".7" />
           {/* soil layers */}
           {layers.map((l) => (
             <g key={l.i} className={`rz-layer ${focus === l.i ? "is-focus" : ""}`} tabIndex={0} role="button"
@@ -243,7 +279,16 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           ))}
           <g className="rz-pebbles">{PEBBLES.map(([x, y, rx, ry], i) => <g key={i}><ellipse cx={x} cy={y} rx={rx} ry={ry} /><ellipse cx={x - rx * 0.3} cy={y - ry * 0.35} rx={rx * 0.4} ry={ry * 0.3} className="rz-pebble-hi" /></g>)}</g>
           <path d={`M0 ${GROUND} ${Array.from({ length: 33 }, (_, i) => `L${i * 20} ${GROUND + (i % 2 ? 1.5 : -1.2)}`).join(" ")} L${W} ${GROUND}`} className="rz-surface" stroke={grass} />
+          <g className="rz-buttress">
+            {BUTTRESS.map((b, i) => <g key={i}><path d={b.d} fill="url(#rz-trunk-v)" />{b.grain.map((g, j) => <path key={j} d={g} className="rz-grain-line" />)}</g>)}
+          </g>
+          <path d={TRUNK} fill="url(#rz-trunk)" className="rz-trunk" />
+          <g clipPath="url(#rz-trunk-clip)" className="rz-bark">
+            {BARK.map((d, i) => <path key={i} d={d} />)}
+            {MOSS.map(([x, y, rx, ry], i) => <ellipse key={i} cx={CX + x} cy={y} rx={rx} ry={ry} className="rz-moss" />)}
+          </g>
           <g className="rz-grass" stroke={grass}>{TUFTS.map((d, i) => <path key={i} d={d} />)}</g>
+          <g className="rz-grass rz-grass--back" stroke={grassDark}>{TUFTS.filter((_, i) => i % 2).map((d, i) => <path key={i} d={d} transform="translate(2 1)" />)}</g>
 
           {/* roots: coloured by the water of the layer they are in; water flowing up the main roots while they can take it */}
           <g className="rz-roots">

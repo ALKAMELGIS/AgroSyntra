@@ -1,8 +1,8 @@
 /* Root zone water: plant + roots in a layered soil profile. Two columns on wide panels, stacked on narrow ones. */
-.rz { --rz-sky-1: #AEB6BD; --rz-sky-2: #D9DCDB; --rz-ok: #12B76A; --rz-mild: #EAAA08; --rz-moderate: #F97316; --rz-severe: #D92D20;
+.rz { --rz-sky-1: #3E4547; --rz-sky-2: #7C8483; --rz-ok: #12B76A; --rz-mild: #EAAA08; --rz-moderate: #F97316; --rz-severe: #D92D20;
   container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr); gap: 14px; padding: 12px;
   border-radius: 18px; background: var(--surface); border: .5px solid var(--border); box-shadow: var(--shadow-sm); }
-[data-theme="dark"] .rz { --rz-sky-1: #3A4249; --rz-sky-2: #59605F; }
+[data-theme="dark"] .rz { --rz-sky-1: #2A3032; --rz-sky-2: #5A6160; }
 @container (max-width: 640px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .rz { grid-template-columns: minmax(0, 1fr); } }
 
@@ -93,3 +93,8 @@
 @container (max-width: 640px) {
   .rz-legend { position: static; max-width: none; margin: 8px 2px 0; padding: 0; background: none; backdrop-filter: none; color: var(--text-2); font-size: 11.5px; }
 }
+.rz-trunk { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.rz-buttress > g > path:first-child { stroke: #4F493E; stroke-width: .8; stroke-opacity: .6; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.rz-grain-line { fill: none; stroke: #5E574B; stroke-width: 1; opacity: .45; stroke-linecap: round; }
+.rz-moss { fill: #6E7F35; opacity: .45; filter: blur(2px); }
+.rz-grass--back { opacity: .7; }
