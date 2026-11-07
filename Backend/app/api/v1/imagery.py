@@ -269,10 +269,27 @@ def _scene_thumb_png(scene: dict, geom4326, index: str) -> tuple[bytes, list]:
     h, w = values.shape
     up = max(1, min(4, THUMB_PX // max(h, w, 1)))
     png = indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up, clouds=True)
-    return png, indices.corners(stack.transform, values.shape, stack.crs)
+    return _small(png), indices.corners(stack.transform, values.shape, stack.crs)
 
 
 THUMB_PX = 192
+THUMB_MAX = 320  # a gallery card is ~150 px wide (×2 on sharp screens): larger only costs bytes
+
+
+def _small(png: bytes, size: int = THUMB_MAX) -> bytes:
+    """Shrink a stored map image to thumbnail size (a 2,000 ha field's analysis is ~0.5 MB; its thumbnail ~30 KB)."""
+    import io
+
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(png))
+    if max(im.size) <= size:
+        return png
+    im = im.convert("RGBA")
+    im.thumbnail((size, size), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 @router.get("/fields/{field_id}/scene-thumb/{scene_id}/{index}.png")
@@ -296,19 +313,25 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
 
     o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id,
                                                       IndexObservation.index == index)).first()
-    if o and o.image_key and o.corners and _image_current(o):
-        for k in (storage.sibling(o.image_key, "c"), o.image_key):
-            if storage.complete_png(k):
-                return out(storage.get(k), o.corners)
     stamp = int(f.geom_updated_at.timestamp()) if f.geom_updated_at else 0
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in scene_id)
-    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}.png"
+    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}s.png"
     side = key[:-4] + ".json"
     if storage.complete_png(key) and storage.exists(side):
         try:
             return out(storage.get(key), json.loads(storage.get(side)))
         except ValueError:
             pass
+    if o and o.image_key and o.corners and _image_current(o):
+        for k in (storage.sibling(o.image_key, "c"), o.image_key):
+            if storage.complete_png(k):  # a stored analysis: its picture, shrunk once and kept
+                png = await asyncio.get_running_loop().run_in_executor(None, _small, storage.get(k))
+                try:
+                    storage.put_at(key, png)
+                    storage.put_at(side, json.dumps(o.corners).encode())
+                except OSError:
+                    pass
+                return out(png, o.corners)
     shape = geo.from_db(f.geom)
     try:
         res = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index))

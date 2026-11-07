@@ -31,7 +31,7 @@ function usePath(path: string | null | undefined) {
 type Thumb = { url: string; corners: number[][] | null };
 const thumbs = new Map<string, Promise<Thumb>>();
 function loadThumb(fieldId: string, sceneId: string, index: string): Promise<Thumb> {
-  const path = `/fields/${fieldId}/scene-thumb/${encodeURIComponent(sceneId)}/${index}.png`;
+  const path = `/fields/${fieldId}/scene-thumb/${encodeURIComponent(sceneId)}/${index}.png?v=3`; // v: earlier responses lacked corners
   let p = thumbs.get(path);
   if (!p) {
     p = fetch(`${API_BASE}/api/v1${path}`, { headers: authHeaders() }).then(async (r) => {
@@ -72,29 +72,26 @@ function useLiveLayer(field: FieldT, sceneId: string, sceneDate: string, index: 
   return layer;
 }
 
-/** One date of the report on a satellite basemap with that date's live index layer clipped to the field, loaded when
- *  it scrolls into view; the outline in the date's mean colour stands in until the layer arrives (and the rendered
- *  picture replaces it if live tiles cannot be read). */
-function SceneThumb({ field, sceneId, sceneDate, index, mean }: { field: FieldT; sceneId: string; sceneDate: string; index: FieldIndex; mean: number | null }) {
+/** One date of the report on a satellite basemap: that date's index clipped to the field (one small picture per date,
+ *  rendered once on the server and kept — a gallery of live tile layers would ask the server for ~100 tiles at
+ *  seconds each). Loaded when it scrolls into view; the outline in the date's mean colour stands in until then. */
+function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; sceneDate?: string; index: FieldIndex; mean: number | null }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || seen) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "300px" });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "400px" });
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
-  const layer = useLiveLayer(field, sceneId, sceneDate, index, seen);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const { thumb } = useThumb(field.id, sceneId, index, seen && state === "error");
+  const { thumb, failed } = useThumb(field.id, sceneId, index, seen);
   return (
     <span ref={ref} className="fp-scene-img">
       {seen ? (
         <StaticBasemap bbox={field.bbox} pad={0.1} outline={field.geometry} outlineFill={mean != null ? `${indexColor(index, mean)}cc` : undefined}
-          overlayTiles={state !== "error" ? layer : null} onOverlayState={setState}
-          overlay={state === "error" ? thumb?.url : null} overlayCorners={state === "error" ? thumb?.corners : null}>
-          {state === "loading" && <span className="fp-scene-load" aria-hidden />}
+          overlay={thumb?.url} overlayCorners={thumb?.corners}>
+          {!thumb && !failed && <span className="fp-scene-load" aria-hidden />}
         </StaticBasemap>
       ) : null}
     </span>
@@ -112,6 +109,10 @@ function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
 }) {
   const sc = scenes[at];
   const layer = useLiveLayer(field, sc.id, sc.date, index, true);
+  const { thumb } = useThumb(field.id, sc.id, index, true); // shown at once; the live tiles sharpen it as they arrive
+  useEffect(() => { // read the neighbouring dates ahead so stepping is instant
+    for (const k of [at - 1, at + 1]) if (scenes[k]) void loadThumb(field.id, scenes[k].id, index).catch(() => undefined);
+  }, [at, scenes, field.id, index]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" && at > 0) setAt(at - 1);
@@ -125,10 +126,10 @@ function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
   const used = sc.status !== "skipped";
   const label = `${date(sc.date)}${m != null ? ` · ${INDEX_INFO[index].label} ${num(m)}` : ""} · ${used ? "Used in the map" : REASONS[sc.reason ?? ""] ?? "Not used"}`;
   return (
-    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={null} corners={null} tiles={layer ? [layer.url] : null}
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={thumb?.url ?? null} corners={(thumb?.corners ?? null) as never} tiles={layer ? [layer.url] : null}
       ramp={indexRampCss(index)} rampLabels={[String(INDEX_INFO[index].range[0]), String(INDEX_INFO[index].range[1])]} showLegend overlayOpacity={1}
       expanded onCloseExpand={onClose} showNav canPrev={at > 0} canNext={at < scenes.length - 1} onPrev={() => setAt(at - 1)} onNext={() => setAt(at + 1)}
-      placeholder={!layer ? <span className="spinner" /> : undefined} />
+      placeholder={!thumb && !layer ? <span className="spinner" /> : undefined} />
   );
 }
 

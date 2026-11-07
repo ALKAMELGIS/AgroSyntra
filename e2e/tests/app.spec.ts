@@ -348,8 +348,8 @@ test("field report: every date of the productivity map shows its own analysis of
   await expect(scenes.first()).toBeVisible({ timeout: 30000 });
   await page.locator(".fp-scenes").scrollIntoViewIfNeeded();
   // the picture is the field's index on that date from our API — not the raw Sentinel tile from the catalogue
-  // the date's live index layer, clipped to the field, streamed as tiles from our API (with the session)
-  const pic = scenes.first().locator(".sbm-live").first();
+  // the date's index clipped to the field (one small picture per date, kept on the server), placed by its corners
+  const pic = scenes.first().locator(".sbm-overlay");
   await expect(pic).toBeVisible({ timeout: 60000 });
   expect(await pic.getAttribute("src")).toMatch(/^blob:/);
   // on a satellite basemap, and interactive: a date opens on a map, arrows step through the dates, Esc closes

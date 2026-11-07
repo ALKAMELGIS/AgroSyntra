@@ -852,7 +852,7 @@ def test_report_gallery_thumbnail_is_the_fields_index_on_that_date(client, pro, 
     assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     img = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
     assert img[0, 0, 3] == 0 and img[..., 3].max() == 255  # clipped to the field
-    assert max(img.shape[:2]) <= 4 * 192
+    assert max(img.shape[:2]) <= 320  # thumbnail-sized
     import json as _json
     corners = _json.loads(r.headers["x-corners"])
     assert len(corners) == 4 and all(len(c) == 2 for c in corners)  # where to lay it on the basemap
