@@ -33,6 +33,7 @@ from app.models.identity import (
     RefreshToken,
     User,
 )
+from app.models.gis import GisFeature, GisLayer
 from app.models.imagery import IndexObservation, Job
 from app.models.platform import AuditLog, PlatformSetting
 from app.models.precision import (
@@ -57,5 +58,5 @@ __all__ = [
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
     "Subscription", "Trial", "TrialObservation", "TrialPlot", "TrialTreatment", "UsageEvent", "User",
-    "FieldLayer", "WeatherCache", "YieldMap", "Zone", "ZoneMap",
+    "FieldLayer", "GisFeature", "GisLayer", "WeatherCache", "YieldMap", "Zone", "ZoneMap",
 ]

@@ -239,6 +239,36 @@ def create_field(body: FieldIn, ctx: OrgContext = Depends(require(Perm.fields_wr
     return _out(ctx, f)
 
 
+def _boundaries(filename: str, data: bytes) -> list[dict]:
+    """Field boundaries from GeoJSON / zipped Shapefile, or any GIS file the data layers read (KML, KMZ, File
+    Geodatabase, GeoPackage): every polygon becomes a field, named from its name attribute."""
+    low = filename.lower()
+    if low.endswith((".geojson", ".json")) or (low.endswith(".zip") and b".gdbtable" not in data[:2_000_000] and b".gdb/" not in data[:2_000_000]):
+        try:
+            return geo.parse_upload(filename, data)
+        except geo.GeometryError:
+            if not low.endswith(".zip"):
+                raise
+    from app.services import gis_sources
+
+    try:
+        layers = gis_sources.read_file(filename, data)["layers"]
+    except gis_sources.SourceError as e:
+        raise geo.GeometryError(str(e)) from e
+    out = []
+    for ly in layers:
+        for i, f in enumerate(ly["features"]):
+            g = f.get("geometry") or {}
+            if g.get("type") not in ("Polygon", "MultiPolygon"):
+                continue
+            p = f.get("properties") or {}
+            nm = next((p[k] for k in ("name", "Name", "NAME", "field", "Field") if p.get(k) not in (None, "")), None) or f"{ly['name']} {i + 1}"
+            out.append({"name": str(nm), "geometry": g, "properties": p})
+    if not out:
+        raise geo.GeometryError("The file has no polygons to use as field boundaries")
+    return out
+
+
 @router.post("/fields/import", response_model=list[FieldOut], status_code=201)
 async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None = None, ctx: OrgContext = Depends(require(Perm.fields_write))):
     data = await file.read()
@@ -246,7 +276,7 @@ async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None 
         raise BadRequest("File too large")
     _check_farm(ctx, farm_id)
     try:
-        feats = geo.parse_upload(file.filename or "", data)
+        feats = _boundaries(file.filename or "", data)
         parsed = [(ft["name"][:200], *geo.validate_field_geometry(ft["geometry"])) for ft in feats]
     except geo.GeometryError as e:
         raise BadRequest(str(e)) from e

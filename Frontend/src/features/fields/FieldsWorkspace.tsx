@@ -20,6 +20,8 @@ import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControl
 import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
 import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
+import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
+import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
 import { INDEX_INFO, type FieldIndex } from "./indices";
@@ -333,7 +335,7 @@ export default function FieldsWorkspace() {
             groups={groups.data ?? []} filters={filters} setFilters={setFilters}
             selectedId={fieldId} checked={bulkSelected} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
             onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
-            onDrawField={startDraw} onImport={() => setImporting(true)} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
+            onDrawField={startDraw} onImport={() => setImporting(true)} onAddData={() => openGisDialog({ kind: "add" })} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
             onDetect={startDetect}
             onRotation={() => { setRotation(true); if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }}
           />
@@ -369,7 +371,9 @@ export default function FieldsWorkspace() {
                 tool={tool}
                 onToolCancel={() => setToolState(null)}
                 onReady={(m) => { setMainMap(m); if (import.meta.env.DEV) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
+                layersPanelTop={<GisLayersPanel onZoom={zoomTo} />}
               />
+              <GisLayersOnMap map={mainMap} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
               {!selected && !tool && !drawing && !fleetMode && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
@@ -441,6 +445,7 @@ export default function FieldsWorkspace() {
         <NewFieldModal geometry={newGeom.geometry} farms={farms.data ?? []} defaultFarmId={newGeom.farmId} onClose={() => { setNewGeom(null); setLayers({ zones: null }); }}
           onCreated={(f) => { setNewGeom(null); setLayers({ zones: null }); void fields.reload(); toast(`Field “${f.name}” created · ${ha(f.area_ha)}`); openField(f.id, "overview"); }} />
       )}
+      <GisDialogsHost onZoom={zoomTo} />
       {importing && (
         <ImportModal farms={farms.data ?? []} defaultFarmId={farmId || undefined} onClose={() => setImporting(false)}
           onDone={(n) => { setImporting(false); void fields.reload(); toast(`${n} field(s) imported`); }} />

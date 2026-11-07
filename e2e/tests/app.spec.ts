@@ -365,3 +365,62 @@ test("field report: every date of the productivity map shows its own analysis of
   await expect(scenes.first()).toBeVisible(); // the field page stays open
   if (process.env.SHOT) await page.locator(".fp-scenes").screenshot({ path: `${process.env.SHOT}/report-dates.png` });
 });
+
+test("GIS data layers: add a KML, per-layer options, attribute table, filter, delete", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) < 1100, "the map's layers panel is checked on desktop");
+  test.setTimeout(150_000);
+  await login(page);
+  await page.evaluate(async () => { // a clean start: no Wells / Blocks left from an earlier run
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "{}");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    const ls = await fetch("/api/v1/gis/layers", { headers: h }).then((r) => r.json());
+    for (const l of ls) if (["Wells", "Blocks"].includes(l.name)) await fetch(`/api/v1/gis/layers/${l.id}`, { method: "DELETE", headers: h });
+  });
+  await page.reload();
+  const layersBtn = page.getByRole("button", { name: "Layers and basemap" });
+  await layersBtn.click();
+  await page.getByRole("button", { name: "Add data" }).click();
+  const dlg = page.getByRole("dialog", { name: "Add data" });
+  await dlg.locator("input[type=file]").setInputFiles(require("path").join(__dirname, "..", "fixtures", "farm-assets.kml"));
+  await expect(dlg.getByText("Points · 2 features · 3 fields")).toBeVisible({ timeout: 20000 }); // folders become layers, attributes typed
+  await dlg.getByRole("button", { name: "Add 2 layers" }).click();
+  await expect(dlg).toHaveCount(0);
+  if (!(await page.getByRole("button", { name: "Options for Wells" }).isVisible())) await layersBtn.click();
+
+  // every layer has its own ⋮ menu with the layer options
+  await page.getByRole("button", { name: "Options for Wells" }).click();
+  for (const item of ["Rename", "Change color", "Change symbol", "Transparency", "Edit layer", "Duplicate layer", "Hide layer", "Layer properties",
+    "Attribute table", "Filter", "Export layer", "Move up", "Move down", "Zoom to layer", "Delete layer"]) {
+    await expect(page.getByRole("menuitem", { name: item, exact: true })).toBeAttached();
+  }
+  await page.getByRole("menuitem", { name: "Attribute table" }).click();
+  const table = page.getByRole("dialog", { name: "Attribute table · Wells" });
+  await expect(table.getByRole("cell", { name: "W-1" })).toBeVisible();
+  await table.getByLabel("Search").fill("dry");
+  await expect(table.getByRole("cell", { name: "W-1" })).toHaveCount(0);
+  await expect(table.getByRole("cell", { name: "W-2" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(table).toHaveCount(0);
+
+  // filter: only deep wells on the map
+  if (!(await page.getByRole("button", { name: "Options for Wells" }).isVisible())) await layersBtn.click();
+  await page.getByRole("button", { name: "Options for Wells" }).click();
+  await page.getByRole("menuitem", { name: "Filter", exact: true }).click();
+  const fd = page.getByRole("dialog", { name: "Filter · Wells" });
+  await fd.getByLabel("Field").selectOption("depth_m");
+  await fd.getByLabel("Condition").selectOption(">");
+  await fd.getByLabel("Value").fill("100");
+  await fd.getByRole("button", { name: "Apply" }).click();
+  await expect(fd).toHaveCount(0);
+  if (!(await page.getByRole("button", { name: "Options for Wells" }).isVisible())) await layersBtn.click();
+  await expect(page.locator(".gl-row", { hasText: "Wells" })).toContainText("filtered");
+
+  // delete both layers again (asks first)
+  for (const name of ["Wells", "Blocks"]) {
+    if (!(await page.getByRole("button", { name: `Options for ${name}` }).isVisible())) await layersBtn.click();
+    await page.getByRole("button", { name: `Options for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete layer" }).click();
+    await page.locator(".gl-confirm").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("button", { name: `Options for ${name}` })).toHaveCount(0);
+  }
+});

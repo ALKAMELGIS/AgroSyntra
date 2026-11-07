@@ -102,9 +102,9 @@ export function ImportModal({ farms, defaultFarmId, onClose, onDone }: { farms: 
   return (
     <Modal title="Import field boundaries" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!file} loading={busy} onClick={go}>Import</Button></>}>
       {err && <div className="alert alert-error">{err}</div>}
-      <p className="muted">GeoJSON (.geojson/.json) or a zipped ESRI Shapefile (.zip with .shp, .shx, .dbf and .prj — any projection is converted to WGS84). A <code>name</code> attribute becomes the field name.</p>
+      <p className="muted">GeoJSON, KML / KMZ, a zipped ESRI Shapefile (.shp, .shx, .dbf, .prj) or File Geodatabase (.gdb), or a GeoPackage — any projection is converted to WGS84. Every polygon becomes a field; a <code>name</code> attribute becomes the field name.</p>
       <label className={`dropzone ${file ? "has-file" : ""}`}>
-        <input type="file" accept=".geojson,.json,.zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="file" accept=".geojson,.json,.zip,.kml,.kmz,.gpkg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <span>{file ? file.name : "Choose a file or drop it here"}</span>
       </label>
       <Field label="Add to farm"><Select value={farmId} onChange={(e) => setFarmId(e.target.value)} options={[{ value: "", label: "No farm" }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} /></Field>

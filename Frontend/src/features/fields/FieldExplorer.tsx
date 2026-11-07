@@ -56,6 +56,7 @@ type Props = {
   onToggleFavorite: (f: FieldT) => void;
   onDrawField: (farmId?: string) => void;
   onImport: () => void;
+  onAddData?: () => void;
   onCreateFarm: () => void;
   /** Open the crop-rotation table. */
   onRotation?: () => void;
@@ -241,13 +242,13 @@ export function FieldExplorer(p: Props) {
           );
         })}
       </div>
-      {p.canWrite && <AddMenu onDraw={() => p.onDrawField()} onImport={p.onImport} onFarm={p.onCreateFarm} onDetect={p.onDetect} />}
+      {p.canWrite && <AddMenu onDraw={() => p.onDrawField()} onImport={p.onImport} onFarm={p.onCreateFarm} onDetect={p.onDetect} onAddData={p.onAddData} />}
     </aside>
   );
 }
 
 /** OneSoil-style round "+" at the bottom of the list: draw a field, import boundaries, new farm. */
-function AddMenu({ onDraw, onImport, onFarm, onDetect }: { onDraw: () => void; onImport: () => void; onFarm: () => void; onDetect?: () => void }) {
+function AddMenu({ onDraw, onImport, onFarm, onDetect, onAddData }: { onDraw: () => void; onImport: () => void; onFarm: () => void; onDetect?: () => void; onAddData?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -263,7 +264,8 @@ function AddMenu({ onDraw, onImport, onFarm, onDetect }: { onDraw: () => void; o
         <div className="wx-fab-menu" role="menu" aria-label="Add fields">
           {onDetect && <button type="button" role="menuitem" title="Click a field on the satellite image: its boundary is traced for you" onClick={() => go(onDetect)}>Select on map</button>}
           <button type="button" role="menuitem" title="Draw boundaries with polygon, rectangle, circle or freehand tools" onClick={() => go(onDraw)}>Draw fields</button>
-          <button type="button" role="menuitem" title="GeoJSON or zipped Shapefile" onClick={() => go(onImport)}>Upload file</button>
+          <button type="button" role="menuitem" title="Field boundaries from GeoJSON, KML / KMZ, Shapefile, File Geodatabase or GeoPackage" onClick={() => go(onImport)}>Upload file</button>
+          {onAddData && <button type="button" role="menuitem" title="Map layers from KML, Shapefile, Geodatabase, Excel, ArcGIS, WFS, WMS, WMTS…" onClick={() => go(onAddData)}>Add GIS data</button>}
           <hr />
           <button type="button" role="menuitem" title="A farm that groups fields" onClick={() => go(onFarm)}>Create group</button>
         </div>

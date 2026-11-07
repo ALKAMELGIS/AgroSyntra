@@ -1,7 +1,7 @@
 import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
@@ -50,6 +50,8 @@ type Props = {
   onDrawCancel?: () => void;
   onMapClick?: (lngLat: [number, number]) => void;
   /** Fit to this bbox whenever `fitKey` changes (falls back to `selectedId`). */
+  /** Extra content at the top of the layers panel (the organisation's GIS data layers). */
+  layersPanelTop?: ReactNode;
   fitTo?: [number, number, number, number] | null;
   fitKey?: string | null;
   /** Extra bottom padding (px) for fits — room for UI floating over the map bottom (date strip, phone sheet). */
@@ -299,7 +301,8 @@ export function GisMap(p: Props) {
   useEffect(() => {
     const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: { compact: true }, dragRotate: false,
       // live Sentinel-2 tiles from our API need the session headers
-      transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") ? { url, headers: authHeaders() } : { url }) });
+      transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
+        ? { url, headers: authHeaders() } : { url }) });
     map.current = m;
     m.on("load", () => {
       m.addSource("fields", { type: "geojson", data: EMPTY, promoteId: "id" });
@@ -878,7 +881,11 @@ export function GisMap(p: Props) {
 
   useEffect(() => {
     if (!layersOpen) return;
-    const close = (e: MouseEvent) => { if (panelRef.current && !panelRef.current.contains(e.target as Node)) setLayersOpen(false); };
+    const close = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.("[data-keep-layer-panel]")) return; // a menu or dialog opened from the panel
+      if (panelRef.current && !panelRef.current.contains(t as Node)) setLayersOpen(false);
+    };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [layersOpen]);
@@ -1050,6 +1057,7 @@ export function GisMap(p: Props) {
           <div className="gis-tools-col" ref={panelRef}>
             {layersOpen && (
               <div className="gis-layer-panel" role="dialog" aria-label="Layers">
+                {p.layersPanelTop}
                 {p.onLayerStateChange && (
                   <>
                     <p className="gis-basemap-heading">Layers</p>

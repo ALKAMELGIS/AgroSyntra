@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
+    # GIS services on the local network (ArcGIS Enterprise, GeoServer…); unset = allowed on single-machine (SQLite) installs only
+    gis_allow_private_urls: bool | None = None
 
     stac_url: str = "https://earth-search.aws.element84.com/v1"
     stac_collection: str = "sentinel-2-l2a"
