@@ -224,7 +224,7 @@ export function FieldScenePreview({
           </button>
         )}
       </div>
-      {showLegend && ramp && overlayUrl && (
+      {showLegend && ramp && (overlayUrl || tiles?.length) && (
         <div className="fd-preview-legend" title={legendTitle ?? label}>
           <span className="num">{rampLabels[0]}</span><i style={{ background: ramp }} /><span className="num">{rampLabels[1]}</span>
         </div>

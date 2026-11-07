@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { StaticBasemap } from "@/gis/StaticBasemap";
+import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
 import { API_BASE, authHeaders, imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, ha, num } from "@/lib/format";
@@ -57,9 +58,24 @@ function useThumb(fieldId: string, sceneId: string, index: string, on: boolean) 
   return { thumb: t, failed };
 }
 
-/** One date of the report on a satellite basemap, loaded when it scrolls into view; the field outline (in the date's
- *  mean colour) stands in until the picture arrives. */
-function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; index: FieldIndex; mean: number | null }) {
+/** The live index layer of one date, clipped to the field (AOI) — the same tiles the main map streams. */
+function useLiveLayer(field: FieldT, sceneId: string, sceneDate: string, index: FieldIndex, on: boolean) {
+  const cfg = useLiveConfig();
+  const [layer, setLayer] = useState<{ url: string; tileSize: number; bounds: [number, number, number, number] } | null>(null);
+  useEffect(() => {
+    if (!on || !cfg) return;
+    let live = true;
+    const t = liveTiles(cfg, field, sceneId, sceneDate, index);
+    void resolveLive(t).then((tiles) => { if (live) setLayer({ url: tiles[0], tileSize: t.tileSize, bounds: t.bounds }); });
+    return () => { live = false; };
+  }, [on, cfg, field, sceneId, sceneDate, index]);
+  return layer;
+}
+
+/** One date of the report on a satellite basemap with that date's live index layer clipped to the field, loaded when
+ *  it scrolls into view; the outline in the date's mean colour stands in until the layer arrives (and the rendered
+ *  picture replaces it if live tiles cannot be read). */
+function SceneThumb({ field, sceneId, sceneDate, index, mean }: { field: FieldT; sceneId: string; sceneDate: string; index: FieldIndex; mean: number | null }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -69,13 +85,16 @@ function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: s
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
-  const { thumb, failed } = useThumb(field.id, sceneId, index, seen);
+  const layer = useLiveLayer(field, sceneId, sceneDate, index, seen);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const { thumb } = useThumb(field.id, sceneId, index, seen && state === "error");
   return (
     <span ref={ref} className="fp-scene-img">
       {seen ? (
-        <StaticBasemap bbox={field.bbox} pad={0.1} overlay={thumb?.url} overlayCorners={thumb?.corners} outline={field.geometry}
-          outlineFill={mean != null ? `${indexColor(index, mean)}cc` : undefined}>
-          {!thumb && !failed && <span className="fp-scene-load" aria-hidden />}
+        <StaticBasemap bbox={field.bbox} pad={0.1} outline={field.geometry} outlineFill={mean != null ? `${indexColor(index, mean)}cc` : undefined}
+          overlayTiles={state !== "error" ? layer : null} onOverlayState={setState}
+          overlay={state === "error" ? thumb?.url : null} overlayCorners={state === "error" ? thumb?.corners : null}>
+          {state === "loading" && <span className="fp-scene-load" aria-hidden />}
         </StaticBasemap>
       ) : null}
     </span>
@@ -92,10 +111,7 @@ function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
   field: FieldT; neighbours: GeoJSON.FeatureCollection; scenes: SceneCandidate[]; at: number; setAt: (i: number) => void; index: FieldIndex; onClose: () => void;
 }) {
   const sc = scenes[at];
-  const { thumb } = useThumb(field.id, sc.id, index, true);
-  useEffect(() => { // read the neighbours ahead so stepping is instant
-    for (const k of [at - 1, at + 1]) if (scenes[k]) void loadThumb(field.id, scenes[k].id, index).catch(() => undefined);
-  }, [at, scenes, field.id, index]);
+  const layer = useLiveLayer(field, sc.id, sc.date, index, true);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" && at > 0) setAt(at - 1);
@@ -109,10 +125,10 @@ function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
   const used = sc.status !== "skipped";
   const label = `${date(sc.date)}${m != null ? ` · ${INDEX_INFO[index].label} ${num(m)}` : ""} · ${used ? "Used in the map" : REASONS[sc.reason ?? ""] ?? "Not used"}`;
   return (
-    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={thumb?.url ?? null} corners={thumb?.corners as never ?? null}
-      ramp={indexRampCss(index)} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1} expanded onCloseExpand={onClose}
-      showNav canPrev={at > 0} canNext={at < scenes.length - 1} onPrev={() => setAt(at - 1)} onNext={() => setAt(at + 1)}
-      placeholder={!thumb ? <span className="spinner" /> : undefined} />
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={null} corners={null} tiles={layer ? [layer.url] : null}
+      ramp={indexRampCss(index)} rampLabels={[String(INDEX_INFO[index].range[0]), String(INDEX_INFO[index].range[1])]} showLegend overlayOpacity={1}
+      expanded onCloseExpand={onClose} showNav canPrev={at > 0} canNext={at < scenes.length - 1} onPrev={() => setAt(at - 1)} onNext={() => setAt(at + 1)}
+      placeholder={!layer ? <span className="spinner" /> : undefined} />
   );
 }
 
@@ -206,7 +222,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
               <button type="button" key={sc.id} className={`fp-scene ${used ? "" : "is-off"}`} title={used ? "Open on the map" : REASONS[sc.reason ?? ""] ?? "Not used"}
                 onClick={() => setViewing(i)} aria-label={`${date(sc.date)}${m != null ? `, ${INDEX_INFO[ix].label} ${num(m)}` : ""}, ${used ? "used" : "not used"} — open on the map`}>
                 <span className={`fp-scene-mark ${used ? "is-on" : ""}`}>{used ? <Check size={11} /> : <X size={11} />}</span>
-                <SceneThumb field={field} sceneId={sc.id} index={ix} mean={m ?? null} />
+                <SceneThumb field={field} sceneId={sc.id} sceneDate={sc.date} index={ix} mean={m ?? null} />
                 <span className="fp-scene-date">{new Date(`${sc.date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
                 {m != null && <small className="num subtle">{`${INDEX_INFO[ix].label} ${num(m)}`}</small>}
               </button>
