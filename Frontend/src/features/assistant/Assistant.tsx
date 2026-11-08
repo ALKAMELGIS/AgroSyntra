@@ -1,10 +1,9 @@
 import {
-  Camera, CloudSun, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, Mic, Paperclip, Radio, RotateCcw,
-  ScanLine, SendHorizontal, Sparkles, Sprout, Square, TestTubes, Volume2, VolumeX, X,
+  Camera, CloudSun, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw,
+  ScanLine, SendHorizontal, Sparkles, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { PageHeader } from "@/design-system/PageHeader";
 import { Button, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -17,6 +16,7 @@ type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
 type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[] };
 type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[] };
+type Tab = "chat" | "files" | "plants" | "data";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
 const KEY = "ags.assistant";
@@ -93,6 +93,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
   const [autoSpeak, setAutoSpeak] = useState(false);
+  const [tab, setTab] = useState<Tab>("chat");
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -209,18 +210,37 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         </header>
       )}
       {page && (
-        <div className="asst-pagebar" data-no-i18n>
-          <span className="asst-status"><i />{status}</span>
-          <span className="grow" />
-          {"speechSynthesis" in window && (
-            <button type="button" className={`btn btn-ghost btn-sm ${autoSpeak ? "is-on" : ""}`} aria-pressed={autoSpeak} onClick={() => { setAutoSpeak((v) => !v); window.speechSynthesis.cancel(); }}
-              title={ar ? "قراءة الإجابات بصوت عالٍ" : "Read answers aloud"}>
-              {autoSpeak ? <Volume2 size={14} aria-hidden /> : <VolumeX size={14} aria-hidden />} {ar ? "الرد الصوتي" : "Voice replies"}
-            </button>
-          )}
-          {msgs.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={14} aria-hidden /> {ar ? "محادثة جديدة" : "New conversation"}</button>}
-        </div>
+        <header className="asst-top">
+          <div className="asst-top-row" data-no-i18n>
+            <span className="asst-badge"><Sparkles size={16} aria-hidden /></span>
+            <span className="asst-top-title"><b>{ar ? "المساعد الزراعي" : "Farm assistant"}</b><small><i />{status}</small></span>
+            <span className="grow" />
+            {"speechSynthesis" in window && (
+              <button type="button" className={`asst-icon ${autoSpeak ? "is-on" : ""}`} aria-pressed={autoSpeak} onClick={() => { setAutoSpeak((v) => !v); window.speechSynthesis.cancel(); }}
+                title={ar ? "قراءة الإجابات بصوت عالٍ" : "Read answers aloud"} aria-label={ar ? "الرد الصوتي" : "Voice replies"}>
+                {autoSpeak ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
+              </button>
+            )}
+            {msgs.length > 0 && <button type="button" className="asst-icon" onClick={() => { reset(); setTab("chat"); }} title={ar ? "محادثة جديدة" : "New conversation"} aria-label={ar ? "محادثة جديدة" : "New conversation"}><SquarePen size={18} aria-hidden /></button>}
+          </div>
+          <div className="asst-tabs" role="tablist" aria-label={ar ? "أقسام المساعد" : "Assistant sections"}>
+            {([["chat", <MessageSquare key="c" size={16} />, ar ? "المحادثة" : "Chat", 0],
+              ["files", <Paperclip key="f" size={16} />, ar ? "الملفات" : "Files", attached.length],
+              ["plants", <Leaf key="p" size={16} />, ar ? "صحة النبات" : "Plant health", 0],
+              ["data", <Database key="d" size={16} />, ar ? "مصادر البيانات" : "Data sources", 0]] as [Tab, ReactNode, string, number][]).map(([k, ic, label, n]) => (
+              <button key={k} type="button" role="tab" aria-label={label} title={label} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)} data-no-i18n>
+                {ic}<span>{label}</span>{n > 0 && <em>{n}</em>}
+              </button>
+            ))}
+            <button type="button" className="asst-tab-cam" onClick={() => nav("/assistant/camera")} aria-label={ar ? "كاميرا النبات" : "Plant camera"} data-no-i18n><ScanLine size={16} /><span>{ar ? "كاميرا النبات" : "Plant camera"}</span></button>
+          </div>
+        </header>
       )}
+      {page && tab !== "chat" ? (
+        <div className="asst-panel" role="tabpanel">
+          <Panel tab={tab} files={attached} setFiles={setFiles} onAttach={() => picker.current?.click()} onAsk={(t) => { setTab("chat"); void ask(t); }} />
+        </div>
+      ) : <>
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
           <div className="asst-hello" data-no-i18n>
@@ -281,7 +301,6 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             aria-label="Message" onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
           <button type="button" className="asst-tool" onClick={() => picker.current?.click()} aria-label="Attach a file" title={ar ? "إرفاق ملف: Excel، CSV، Word، PDF، نص أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={20} /></button>
-          <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           <button type="button" className="asst-tool" onClick={() => { onClose?.(); nav("/assistant/camera"); }} aria-label="Plant camera" title={ar ? "كاميرا النبات" : "Plant camera"}><Camera size={20} /></button>
         </div>
         {q.trim() || !SRClass ? (
@@ -293,7 +312,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           </button>
         )}
       </form>
-      <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>
+      </>}
+      <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+      {(!page || tab === "chat") && <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>}
     </div>
   );
 }
@@ -330,51 +351,66 @@ export function Assistant() {
 
 type Finding = { id: string; label: string; crop: string; condition: string; confidence: number; field_name: string | null; taken_at: string };
 
-/** Right column on wide screens: the files in this conversation, the plant camera, and what the assistant can use. */
-function SidePanel({ files, setFiles }: { files: AFile[]; setFiles: (f: (x: AFile[]) => AFile[]) => void }) {
+/** The tabs next to the conversation: files of this conversation, plant health from the camera, and the data used. */
+function Panel({ tab, files, setFiles, onAttach, onAsk }: {
+  tab: Tab; files: AFile[]; setFiles?: (f: (x: AFile[]) => AFile[]) => void; onAttach: () => void; onAsk: (q: string) => void;
+}) {
   const ar = currentLang() === "ar";
   const nav = useNavigate();
-  const found = useApi<Finding[]>("/plant/detections?limit=4", []);
-  const SOURCES: [ReactNode, string][] = [[<Layers key="f" size={14} />, "Fields and crops"], [<Leaf key="s" size={14} />, "Satellite (NDVI, NDMI)"], [<CloudSun key="w" size={14} />, "Weather and forecast"],
-    [<Sprout key="r" size={14} />, "Crop history and yields"], [<TestTubes key="t" size={14} />, "Soil analyses"], [<Radio key="n" size={14} />, "Sensor stations"],
-    [<ScanLine key="c" size={14} />, "Plant camera findings"], [<Database key="d" size={14} />, "Alerts and planned work"]];
-  return (
-    <aside className="asst-side">
-      <section className="asst-card asst-cam">
-        <span className="asst-cam-ico"><ScanLine size={20} /></span>
-        <div><b>Plant camera</b><p>Diagnose a leaf on this device — offline, no cloud AI — and save it to the field.</p></div>
-        <Button variant="primary" size="sm" onClick={() => nav("/assistant/camera")}>Open camera</Button>
-      </section>
-      <section className="asst-card">
-        <h4>Files in this conversation</h4>
-        {files.length === 0 ? <p className="subtle asst-small">Attach Excel, CSV, Word or PDF — soil lab results, yield sheets, scouting reports. I read them and link them to your fields.</p> : (
-          <ul className="asst-files" data-no-i18n>
-            {files.map((f) => (
-              <li key={f.id}>
-                <FileIcon kind={f.kind} size={16} />
-                <span className="asst-ftxt"><b className="truncate">{f.name}</b>
-                  <small>{f.flags.length ? (ar ? `${f.flags.length} ملاحظات` : `${f.flags.length} finding${f.flags.length > 1 ? "s" : ""}`) : (ar ? "مقروء" : "Read")}{f.fields.length ? ` · ${f.fields.slice(0, 3).join(", ")}` : ""}</small></span>
-                <button type="button" onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))} aria-label={ar ? "إزالة" : "Remove"}><X size={13} /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {(found.data?.length ?? 0) > 0 && (
-        <section className="asst-card">
-          <h4>Latest plant findings</h4>
-          <ul className="asst-finds" data-no-i18n>
-            {found.data!.map((d) => (
-              <li key={d.id}><i className={d.condition.toLowerCase() === "healthy" ? "ok" : ""} /><span className="truncate">{d.crop} · {d.condition}</span><small>{d.field_name ?? ""}</small></li>
-            ))}
-          </ul>
-        </section>
+  const found = useApi<Finding[]>(tab === "plants" ? "/plant/detections?limit=20" : null, [tab]);
+  if (tab === "files") return (
+    <section className="asst-pane">
+      <div className="asst-pane-h">
+        <div><h3>Files in this conversation</h3><p className="subtle">Attach Excel, CSV, Word or PDF — soil lab results, yield sheets, scouting reports. I read them and link them to your fields.</p></div>
+        <Button variant="primary" icon={<Paperclip size={15} />} onClick={onAttach}>Attach a file</Button>
+      </div>
+      {files.length === 0 ? <div className="asst-empty"><FileText size={28} /><b>No files yet</b></div> : (
+        <div className="asst-fgrid" data-no-i18n>
+          {files.map((f) => (
+            <article key={f.id} className="asst-fcard">
+              <span className="asst-fcard-ico"><FileIcon kind={f.kind} size={20} /></span>
+              <span className="asst-ftxt"><b className="truncate">{f.name}</b>
+                <small>{f.flags.length ? (ar ? `${f.flags.length} ملاحظات تحتاج انتباهاً` : `${f.flags.length} finding${f.flags.length > 1 ? "s" : ""} to check`) : (ar ? "لا توجد ملاحظات" : "Nothing out of range")}{f.fields.length ? ` · ${f.fields.slice(0, 3).join(", ")}` : ""}</small></span>
+              <div className="asst-fcard-act">
+                <Button size="sm" onClick={() => onAsk(ar ? `لخّص ${f.name}` : `Summarise ${f.name}`)}>{ar ? "لخّص" : "Summarise"}</Button>
+                <button type="button" className="asst-icon" onClick={() => setFiles?.((x) => x.filter((y) => y.id !== f.id))} aria-label={ar ? "إزالة" : "Remove"} title={ar ? "إزالة" : "Remove"}><X size={16} /></button>
+              </div>
+            </article>
+          ))}
+        </div>
       )}
-      <section className="asst-card">
-        <h4>What I can use</h4>
-        <ul className="asst-src">{SOURCES.map(([ic, t]) => <li key={t}>{ic}<span>{t}</span></li>)}</ul>
-      </section>
-    </aside>
+    </section>
+  );
+  if (tab === "plants") return (
+    <section className="asst-pane">
+      <div className="asst-cam">
+        <span className="asst-cam-ico"><ScanLine size={22} /></span>
+        <div><b>Plant camera</b><p>Diagnose a leaf on this device — offline, no cloud AI — and save it to the field.</p></div>
+        <Button variant="primary" icon={<Camera size={15} />} onClick={() => nav("/assistant/camera")}>Open camera</Button>
+      </div>
+      <h4 className="asst-pane-sub">Latest plant findings</h4>
+      {!found.data ? <div className="cr-loading" style={{ minHeight: 120, margin: 0 }} /> : !found.data.length ? <div className="asst-empty"><Leaf size={28} /><b>No diagnoses yet</b></div> : (
+        <ul className="asst-finds" data-no-i18n>
+          {found.data.map((d) => (
+            <li key={d.id}><i className={d.condition.toLowerCase() === "healthy" ? "ok" : ""} />
+              <span className="asst-ftxt"><b className="truncate">{d.crop} · {d.condition}</b><small>{d.field_name ?? (ar ? "بدون حقل" : "No field")} · {new Date(d.taken_at).toLocaleDateString(ar ? "ar" : undefined)} · {Math.round(d.confidence * 100)}%</small></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+  const SOURCES: [ReactNode, string, string][] = [[<Layers key="f" size={18} />, "Fields and crops", "How are my fields?"], [<Leaf key="s" size={18} />, "Satellite (NDVI, NDMI)", "How is vegetation across my fields?"],
+    [<CloudSun key="w" size={18} />, "Weather and forecast", "Is the weather good for spraying?"], [<Sprout key="r" size={18} />, "Crop history and yields", "What did each field grow before?"],
+    [<TestTubes key="t" size={18} />, "Soil analyses", "What do my soil analyses say?"], [<Radio key="n" size={18} />, "Sensor stations", "What do my sensor stations read?"],
+    [<ScanLine key="c" size={18} />, "Plant camera findings", "Any diseases found by the camera?"], [<Database key="d" size={18} />, "Alerts and planned work", "What needs my attention today?"]];
+  return (
+    <section className="asst-pane">
+      <div className="asst-pane-h"><div><h3>What I can use</h3><p className="subtle">Every answer comes from your organization's data. Tap a source to ask about it.</p></div></div>
+      <div className="asst-src">
+        {SOURCES.map(([ic, t, q]) => <button key={t} type="button" onClick={() => onAsk(q)}>{ic}<span>{t}</span></button>)}
+      </div>
+    </section>
   );
 }
 
@@ -389,17 +425,11 @@ export function AssistantPage() {
 }
 
 function AssistantHome() {
-  const nav = useNavigate();
   const [files, setFilesState] = useState<AFile[]>(() => load<AFile>(FKEY, 5));
   const setFiles = (f: (x: AFile[]) => AFile[]) => setFilesState((x) => { const n = f(x); try { sessionStorage.setItem(FKEY, JSON.stringify(n)); } catch { /* ignore */ } return n; });
   return (
-    <div className="page asst-page">
-      <PageHeader title="Assistant" icon={<Sparkles size={22} />} sub="Your agricultural AI agent: fields, satellite, weather, soil, sensors, files and the plant camera"
-        actions={<Button icon={<ScanLine size={15} />} onClick={() => nav("/assistant/camera")}>Plant camera</Button>} />
-      <div className="asst-ws">
-        <Chat variant="page" files={files} setFiles={setFiles} />
-        <SidePanel files={files} setFiles={setFiles} />
-      </div>
+    <div className="asst-page asst-page--full">
+      <Chat variant="page" files={files} setFiles={setFiles} />
     </div>
   );
 }

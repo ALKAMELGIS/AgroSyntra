@@ -781,7 +781,7 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   await login(page);
   await page.goto(`${APP}/assistant`);
   const path = require("path");
-  await page.locator(".asst-input input[type=file]").setInputFiles(path.join(__dirname, "..", "fixtures", "soil-lab.csv"));
+  await page.locator(".asst--page > input[type=file]").setInputFiles(path.join(__dirname, "..", "fixtures", "soil-lab.csv"));
   const chip = page.locator(".asst-chip:not(.is-up)", { hasText: "soil-lab.csv" });
   await expect(chip).toBeVisible({ timeout: 20000 });
   await expect(chip.locator("em")).toHaveText("4"); // pH, EC, organic matter and phosphorus out of range
@@ -791,10 +791,16 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   await expect(answer).toContainText("Needs attention", { timeout: 20000 });
   await expect(answer).toContainText("Pivot 1");
   await expect(page.locator(".asst-msg.user").last().locator(".asst-msg-files")).toContainText("soil-lab.csv");
-  if ((viewport?.width ?? 0) > 1180) await expect(page.locator(".asst-side")).toContainText("soil-lab.csv");
   // the composer stays on screen with the file chip and the tools
-  const box = await page.locator(".asst-input").boundingBox();
+  const box = await page.locator(".asst-compose").boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+  // tabs at the top of the chat: the file, the plant camera, the data sources
+  await page.getByRole("tab", { name: /Files/ }).click();
+  await expect(page.locator(".asst-fcard")).toContainText("soil-lab.csv");
+  await page.getByRole("tab", { name: /Data sources/ }).click();
+  await expect(page.locator(".asst-src button")).toHaveCount(8);
+  await page.getByRole("tab", { name: /Chat/ }).click();
+  await expect(page.locator(".asst-compose")).toBeVisible();
 
   // plant camera: a photo is diagnosed on this device (CPU), then saved to a field
   await page.goto(`${APP}/assistant/camera`);
