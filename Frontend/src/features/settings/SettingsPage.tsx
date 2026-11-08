@@ -52,7 +52,7 @@ export default function SettingsPage() {
         <div className="card-head"><h3>Profile</h3></div>
         <Field label="Email"><Input value={me?.user.email ?? ""} disabled /></Field>
         <Field label="Full name"><Input value={profile.full_name} onChange={(e) => setProfile({ full_name: e.target.value })} /></Field>
-        <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => run(async () => { await api("/auth/me", { method: "PATCH", body: profile }); await reload(); }, "Profile saved")}>Save profile</Button>
+        <Button variant="primary" style={{ alignSelf: "flex-start" }} disabled={!profile.full_name.trim() || profile.full_name.trim() === (me?.user.full_name ?? "")} onClick={() => run(async () => { await api("/auth/me", { method: "PATCH", body: { full_name: profile.full_name.trim() } }); await reload(); }, "Profile saved")}>Save profile</Button>
       </section>
       <section id="password" className="card col gap-4">
         <div className="card-head"><h3>Password</h3></div>

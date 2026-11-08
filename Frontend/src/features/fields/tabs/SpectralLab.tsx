@@ -60,7 +60,8 @@ export function SpectralLab({ field }: { field: FieldT }) {
   const poll = useRef<number | null>(null);
   useEffect(() => () => { if (poll.current) window.clearTimeout(poll.current); }, []);
 
-  const list = scenes.data ?? [];
+  // newest first: the lab opens on the latest clear image (the catalogue's order is not guaranteed)
+  const list = useMemo(() => [...(scenes.data ?? [])].sort((a, b) => b.date.localeCompare(a.date) || (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100)), [scenes.data]);
   useEffect(() => {
     if (!list.length) return;
     if (!sceneId) setSceneId(list[0].id);

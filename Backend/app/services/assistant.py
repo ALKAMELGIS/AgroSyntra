@@ -136,7 +136,9 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
                 days.append({"date": day, "tmax": _at(d, "temperature_2m_max", i), "tmin": _at(d, "temperature_2m_min", i),
                              "rain_mm": _at(d, "precipitation_sum", i), "rain_prob": _at(d, "precipitation_probability_max", i),
                              "wind_max": _at(d, "wind_speed_10m_max", i)})
-            win = weather.spray_windows(fc, 72)
+            # local "now" at the field (forecast hours are local): a window that has already started counts, past hours don't
+            now_local = (datetime.now(UTC) + timedelta(seconds=int(fc.get("utc_offset_seconds") or 0))).strftime("%Y-%m-%dT%H")
+            win = [w for w in weather.spray_windows(fc, 96) if w["time"][:13] >= now_local][:72]
             first = next((w["time"] for w in win if w["suitable"]), None)
             snap["weather"] = {"place": ref.name, "days": days, "next_spray_window": first,
                                "spray_hours_72h": sum(w["hours"] for w in win if w["suitable"])}
@@ -237,8 +239,13 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
 def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
            lang: str = "en", files: list | None = None) -> dict:
     """``files``: AssistantFile rows attached to this question."""
-    lang = "ar" if lang == "ar" else "en"
+    lang = question_lang(question, lang)
     snap = snapshot(db, org_id, focus_id)
+    # a question about a named field ("…spraying on Pivot 2?") is answered for that field: its own water balance and
+    # forecast, not those of the field that happens to be open (or the first one)
+    named = _named_field(snap, question)
+    if named and not named["focus"]:
+        snap = snapshot(db, org_id, uuid.UUID(named["id"]))
     files = files or []
     source = "builtin"
     text = None
@@ -257,6 +264,27 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
     if text is None:
         text = Advisor(snap, lang).reply(question)
     return {"answer": text, "source": source, "suggestions": suggestions(snap, lang)}
+
+
+_ARABIC = re.compile(r"[\u0600-\u06FF]")
+_LATIN = re.compile(r"[A-Za-z]{3,}")
+
+
+def question_lang(question: str, ui_lang: str) -> str:
+    """Answer in the language the farmer wrote in (Arabic letters → Arabic; only Latin words → English), else the UI's.
+    Field names in Latin letters inside an Arabic sentence ("رش Pivot 2") keep it Arabic."""
+    if _ARABIC.search(question):
+        return "ar"
+    if _LATIN.search(question):
+        return "en"
+    return "ar" if ui_lang == "ar" else "en"
+
+
+def _named_field(snap: dict, question: str) -> dict | None:
+    """The field the question names — the longest matching name, so "Pivot 12" is not taken for "Pivot 1"."""
+    ql = question.lower()
+    hits = [f for f in snap["fields"] if f["name"] and f["name"].lower() in ql]
+    return max(hits, key=lambda f: len(f["name"])) if hits else None
 
 
 def suggestions(snap: dict, lang: str) -> list[str]:
@@ -304,7 +332,7 @@ class Advisor:
             return self.t("You have no fields yet. Draw or import a field on the map, then I can follow its vegetation, water and weather.",
                           "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
         ql = q.lower()
-        named = [f for f in self.s["fields"] if f["name"].lower() in ql]
+        named = sorted([f for f in self.s["fields"] if f["name"].lower() in ql], key=lambda f: -len(f["name"]))
         if any(k in ql for k in ("disease", "pest", "camera", "diagnos", "infect", "مرض", "أمراض", "امراض", "آف", "افات", "كاميرا", "تشخيص", "إصابة", "اصابة")):
             return self.plants()
         if any(k in ql for k in ("soil", "ph", "salinity", "fertil", "nutrient", "تربة", "التربة", "ملوحة", "خصوبة", "تسميد", "عناصر")):

@@ -167,7 +167,7 @@ function PayChoice({ stripe, amount, onPick }: { stripe: boolean; amount: string
       <p>Total due: <b>{amount}</b></p>
       <div className="grid grid-2">
         <button className="card card-hover col" disabled={!stripe} style={{ opacity: stripe ? 1 : 0.5, alignItems: "flex-start" }} onClick={() => onPick("stripe")}>
-          <CreditCard size={20} /><b>Card</b><span className="subtle">{stripe ? "Secure checkout by Stripe; saved for renewals" : "Not configured on this server"}</span>
+          <CreditCard size={20} /><b>Card</b><span className="subtle">{stripe ? "Secure checkout by Stripe; saved for renewals" : "Card payment is not available yet — use bank transfer"}</span>
         </button>
         <button className="card card-hover col" style={{ alignItems: "flex-start" }} onClick={() => onPick("manual")}>
           <Landmark size={20} /><b>Bank transfer</b><span className="subtle">We issue an invoice; activation on receipt</span>

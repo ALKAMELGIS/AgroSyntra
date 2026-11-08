@@ -2,6 +2,7 @@ import { CloudSun, MessageCircle, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Input, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 
@@ -16,6 +17,7 @@ const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 /** Settings → Notifications (personal): WhatsApp alerts with a verified number, and the daily weather brief. */
 export function Notifications() {
+  const { me } = useAuth();
   const toast = useToast();
   const ch = useApi<Channels>("/alerts/channels");
   const [p, setP] = useState<Prefs | null>(null);
@@ -42,7 +44,7 @@ export function Notifications() {
 
       <section className="nt-sec">
         <div className="nt-title"><span className="nt-ic nt-ic--wa"><MessageCircle size={18} /></span><b>WhatsApp alerts</b></div>
-        {!wa && <p className="nt-note">WhatsApp is not connected on this server yet. The platform administrator can connect it in Admin → Platform settings.</p>}
+        {!wa && <p className="nt-note">{me?.user.is_superadmin ? "WhatsApp is not connected on this server yet. Connect it in Admin → Platform settings." : "WhatsApp alerts are not available yet. E-mail alerts work in the meantime."}</p>}
         {wa && !linked && (
           <div className="col gap-2">
                         {!sentTo ? (

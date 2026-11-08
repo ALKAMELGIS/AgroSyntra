@@ -158,13 +158,16 @@ def forecast(db: Session, lat: float, lon: float) -> dict:
 
 
 def spray_windows(fc: dict, horizon_hours: int = 72) -> list[dict]:
-    """Periods suitable for spraying: wind < 15 km/h, no rain, rain probability < 30%, 8–28 °C."""
+    """Periods suitable for spraying: daylight (05:00–20:00 local — night brings inversions and dew), wind < 15 km/h,
+    no rain, rain probability < 30%, 8–28 °C."""
     h = fc.get("hourly") or {}
     step = int(fc.get("step_hours") or 1)
     out = []
     for i, t in enumerate(h.get("time", [])[: max(1, horizon_hours // step)]):
-        ok = ((h["wind_speed_10m"][i] or 99) < 15 and (h["precipitation"][i] or 0) == 0
-              and (h["precipitation_probability"][i] or 0) < 30 and 8 <= (h["temperature_2m"][i] or -99) <= 28)
+        hour = int(t[11:13]) if len(t) >= 13 and t[11:13].isdigit() else 12
+        ok = (5 <= hour < 20 and (h["wind_speed_10m"][i] if h["wind_speed_10m"][i] is not None else 99) < 15
+              and (h["precipitation"][i] or 0) == 0
+              and (h["precipitation_probability"][i] or 0) < 30 and 8 <= (h["temperature_2m"][i] if h["temperature_2m"][i] is not None else -99) <= 28)
         out.append({"time": t, "suitable": bool(ok), "hours": step})
     return out
 

@@ -34,7 +34,7 @@ function describe(s: Schedule) {
 
 /** Settings → Report delivery: e-mail schedules and the share links that are still open. */
 export function ReportDelivery() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
   const ov = useApi<Overview>("/reports/delivery");
   const [edit, setEdit] = useState<Schedule | "new" | null>(null);
@@ -59,7 +59,7 @@ export function ReportDelivery() {
         {may && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit("new")}>New schedule</Button>}
       </div>
       {ov.data && !ov.data.email_configured && (
-        <div className="rd-note"><Mail size={16} /><span>No e-mail server is set up yet, so scheduled e-mails cannot go out. The platform administrator can add one in Admin → E-mail. Share links work without it.</span></div>
+        <div className="rd-note"><Mail size={16} /><span>{me?.user.is_superadmin ? "No e-mail server is set up yet, so scheduled e-mails cannot go out. Add one in Admin → E-mail. Share links work without it." : "Scheduled e-mails are not available yet. Share links work in the meantime."}</span></div>
       )}
       <div className="rd-list">
         {(ov.data?.schedules ?? []).length === 0 && <p className="subtle">No schedules yet.</p>}

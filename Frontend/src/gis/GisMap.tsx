@@ -307,7 +307,6 @@ export function GisMap(p: Props) {
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
         ? { url, headers: authHeaders() } : { url }) });
     map.current = m;
-    if (import.meta.env.DEV) (window as unknown as { __agsMap?: maplibregl.Map }).__agsMap = m; // QA scripts inspect the live map
     m.on("load", () => {
       m.addSource("fields", { type: "geojson", data: EMPTY, promoteId: "id" });
       m.addSource("field-points", { type: "geojson", data: EMPTY });
