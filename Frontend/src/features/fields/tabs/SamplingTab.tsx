@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { Download, FlaskConical, Grid3x3, Layers, MapPinned } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Empty, Field, Input, Modal, Progress, Segmented, Select, Spinner, useToast } from "@/design-system/components";
@@ -155,7 +156,7 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this soil sampling map?")) return;
+    if (!(await askConfirm("Delete this soil sampling map?"))) return;
     await api(`/zone-maps/${id}`, { method: "DELETE" }).catch((e) => toast(errorMessage(e), true));
     onSelect("");
   };

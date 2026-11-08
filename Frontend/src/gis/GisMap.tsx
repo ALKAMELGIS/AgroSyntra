@@ -1026,6 +1026,7 @@ export function GisMap(p: Props) {
     p.onLayerStateChange?.({ ...ls, [k]: { ...ls[k], ...patch } });
 
   const hoverField = hover ? fieldById.get(hover.id) : null;
+  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const toolHint = drawingPolygon
     ? (draft.length === 0 && zoom < MIN_DRAW_ZOOM ? "Zoom in to your farm first: click near it, or use your location"
       : limitHit && !draft.length ? limitHit
@@ -1034,8 +1035,8 @@ export function GisMap(p: Props) {
       : shape === "circle" ? (draft.length ? "Click to set the radius" : "Click the centre")
       : shape === "freehand" ? "Press and drag around the field; release to finish"
       : draft.length < 3
-      ? `Click on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
-        : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · Enter or double-click to finish`)
+      ? `${coarse ? "Tap" : "Click"} on the map to add boundary points${draft.length ? ` · ${draft.length} points` : ""}`
+        : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · ${coarse ? "tap Finish when done" : "Enter or double-click to finish"}`)
     : tool?.kind === "line" ? `${tool.label} · ${draft.length < 2 ? "click to add points (start and end outside the shape)" : `${draft.length} points · Enter to finish`}`
       : tool?.kind === "point" ? tool.label
         : tool?.kind === "edit" ? (editMode === "move" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag the shape to move it`

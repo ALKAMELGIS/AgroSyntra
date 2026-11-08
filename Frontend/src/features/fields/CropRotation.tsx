@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Check, ChevronDown, Copy, Download, Leaf, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -107,7 +108,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
   };
   const deleteSeason = async (s: RotSeason) => {
     const n = rows.filter((f) => cropsOf(f, s).length).length;
-    if (!window.confirm(n ? `Delete ${s.name} and the crops of ${n} field${n > 1 ? "s" : ""} in it?` : `Delete ${s.name}?`)) return;
+    if (!(await askConfirm(n ? `Delete ${s.name} and the crops of ${n} field${n > 1 ? "s" : ""} in it?` : `Delete ${s.name}?`))) return;
     try { await api(`/seasons/${s.id}?force=true`, { method: "DELETE" }); reload(); toast(`${s.name} deleted`); } catch (e) { toast(errorMessage(e), true); }
   };
   const exportCsv = () => void download("/rotation/export.csv", "crop-rotation.csv").catch((e) => toast(errorMessage(e), true));

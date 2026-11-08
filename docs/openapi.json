@@ -2427,7 +2427,7 @@
      "farms & fields"
     ],
     "summary": "Detect Field",
-    "description": "Click on the map \u2192 the field's boundary, detected from recent Sentinel-2 imagery (not saved yet).",
+    "description": "Click on the map → the field's boundary, detected from recent Sentinel-2 imagery (not saved yet).",
     "operationId": "detect_field_api_v1_fields_detect_post",
     "security": [
      {
@@ -2873,7 +2873,7 @@
      "farms & fields"
     ],
     "summary": "Duplicate Field",
-    "description": "A copy of the field (boundary, farm, group, attributes, map style) \u2014 e.g. to try another layout of the same land.",
+    "description": "A copy of the field (boundary, farm, group, attributes, map style) — e.g. to try another layout of the same land.",
     "operationId": "duplicate_field_api_v1_fields__field_id__duplicate_post",
     "security": [
      {
@@ -4005,7 +4005,7 @@
      "remote sensing"
     ],
     "summary": "Observations",
-    "description": "One index (`index=ndvi`) or several at once (`indices=ndvi,ndre,bsi` or `indices=all`) \u2014 one round trip for the\nwhole layer list.",
+    "description": "One index (`index=ndvi`) or several at once (`indices=ndvi,ndre,bsi` or `indices=all`) — one round trip for the\nwhole layer list.",
     "operationId": "observations_api_v1_fields__field_id__observations_get",
     "security": [
      {
@@ -4795,7 +4795,7 @@
      "remote sensing"
     ],
     "summary": "Scene Thumb",
-    "description": "The field's `index` on one acquisition as a small image (report galleries: every date shows its own analysis,\nclipped to the field). Uses a stored analysis when there is one; otherwise renders once and keeps it with the\nfield's imagery (removed with the field, re-made when the boundary changes). The image's geographic corners come\nin the `X-Corners` header ([[lon, lat] \u00d7 4], NW NE SE SW) so the page can lay it over a basemap.",
+    "description": "The field's `index` on one acquisition as a small image (report galleries: every date shows its own analysis,\nclipped to the field). Uses a stored analysis when there is one; otherwise renders once and keeps it with the\nfield's imagery (removed with the field, re-made when the boundary changes). The image's geographic corners come\nin the `X-Corners` header ([[lon, lat] × 4], NW NE SE SW) so the page can lay it over a basemap.",
     "operationId": "scene_thumb_api_v1_fields__field_id__scene_thumb__scene_id___index__png_get",
     "security": [
      {
@@ -4892,7 +4892,7 @@
      "remote sensing"
     ],
     "summary": "Scene Truecolor Tile",
-    "description": "Sentinel-2 L2A natural colour (B04 \u00b7 B03 \u00b7 B02, 10 m) of one acquisition around a field \u2014 not clipped, so the\nfield is seen in its surroundings on that date. Clouds and cloud shadows (SCL) are shown light grey.",
+    "description": "Sentinel-2 L2A natural colour (B04 · B03 · B02, 10 m) of one acquisition around a field — not clipped, so the\nfield is seen in its surroundings on that date. Clouds and cloud shadows (SCL) are shown light grey.",
     "operationId": "scene_truecolor_tile_api_v1_fields__field_id__scene_tiles__scene_id__truecolor__z___x___y__png_get",
     "security": [
      {
@@ -5236,7 +5236,7 @@
      "remote sensing"
     ],
     "summary": "Index Values",
-    "description": "The index over the field as a small grid (10 m pixels) the map reads under the pointer \u2014 values, not a picture:\npointing anywhere on the field shows the exact value there with no further requests. int16 \u00d7 1e-4, nodata \u221232768,\n`to_px` maps lon/lat to (column, row).",
+    "description": "The index over the field as a small grid (10 m pixels) the map reads under the pointer — values, not a picture:\npointing anywhere on the field shows the exact value there with no further requests. int16 × 1e-4, nodata −32768,\n`to_px` maps lon/lat to (column, row).",
     "operationId": "index_values_api_v1_fields__field_id__values__scene_id___index__get",
     "security": [
      {
@@ -5670,7 +5670,7 @@
      "precision agriculture"
     ],
     "summary": "Zone Candidates",
-    "description": "Catalogue scenes inside each season window (no pixels read, free) \u2014 the image gallery's choices.",
+    "description": "Catalogue scenes inside each season window (no pixels read, free) — the image gallery's choices.",
     "operationId": "zone_candidates_api_v1_fields__field_id__zone_candidates_get",
     "security": [
      {
@@ -5819,7 +5819,7 @@
      "precision agriculture"
     ],
     "summary": "Import Zone Map",
-    "description": "Custom GIS layer (GeoJSON / zipped Shapefile) \u2192 zone map clipped to the field, as a gap/overlap-free coverage.\nClasses come from `attribute` (numbers are ranked, text values become categories) or one class per feature.",
+    "description": "Custom GIS layer (GeoJSON / zipped Shapefile) → zone map clipped to the field, as a gap/overlap-free coverage.\nClasses come from `attribute` (numbers are ranked, text values become categories) or one class per feature.",
     "operationId": "import_zone_map_api_v1_fields__field_id__zone_maps_import_post",
     "security": [
      {
@@ -5908,7 +5908,7 @@
      "precision agriculture"
     ],
     "summary": "Create Sampling Zones",
-    "description": "Soil-sampling zones. Two modes: `match_vra` clones an existing Productivity zone map's own zones instantly\n(free \u2014 no new imagery read); otherwise this kicks off a background job that builds fresh zones sized to\n`zone_size_ha`, each carrying a homogeneity score (returns 202 + a Job to poll instead of the zone map).",
+    "description": "Soil-sampling zones. Two modes: `match_vra` clones an existing Productivity zone map's own zones instantly\n(free — no new imagery read); otherwise this kicks off a background job that builds fresh zones sized to\n`zone_size_ha`, each carrying a homogeneity score (returns 202 + a Job to poll instead of the zone map).",
     "operationId": "create_sampling_zones_api_v1_fields__field_id__sampling_zones_post",
     "security": [
      {
@@ -6234,7 +6234,7 @@
      "precision agriculture"
     ],
     "summary": "Edit Zone Map",
-    "description": "Merge / split / reclassify / replace zones \u2192 a new version (parent_id = this map). `rename` edits in place.",
+    "description": "Merge / split / reclassify / replace zones → a new version (parent_id = this map). `rename` edits in place.",
     "operationId": "edit_zone_map_api_v1_zone_maps__zm_id__edit_post",
     "security": [
      {
@@ -7057,7 +7057,7 @@
      "precision agriculture"
     ],
     "summary": "Send Prescription",
-    "description": "Send the prescription as ISOXML to a connected platform (John Deere Operations Center \u2192 the machines' displays).",
+    "description": "Send the prescription as ISOXML to a connected platform (John Deere Operations Center → the machines' displays).",
     "operationId": "send_prescription_api_v1_prescriptions__rx_id__send_post",
     "security": [
      {
@@ -8408,7 +8408,7 @@
      "yield"
     ],
     "summary": "Preview Yield File",
-    "description": "Read the file and suggest the yield column, unit and speed column \u2014 nothing is stored.",
+    "description": "Read the file and suggest the yield column, unit and speed column — nothing is stored.",
     "operationId": "preview_yield_file_api_v1_fields__field_id__yield_maps_preview_post",
     "security": [
      {
@@ -9131,7 +9131,7 @@
      "yield"
     ],
     "summary": "Vra Results",
-    "description": "Variable-rate results across the farm: per harvested field, input planned vs a uniform rate, the strip-trial yield effect\nand \u2014 with crop prices (`prices=wheat:1250,alfalfa:900`) \u2014 what the variable rate earned.",
+    "description": "Variable-rate results across the farm: per harvested field, input planned vs a uniform rate, the strip-trial yield effect\nand — with crop prices (`prices=wheat:1250,alfalfa:900`) — what the variable rate earned.",
     "operationId": "vra_results_api_v1_analytics_vra_get",
     "security": [
      {
@@ -10940,7 +10940,7 @@
      "operations, weather & insights"
     ],
     "summary": "Field Report",
-    "description": "Field report for the farmer: today's condition, the season curve, what to do, zones, soil and operations \u2014 PDF, Word or Excel.",
+    "description": "Field report for the farmer: today's condition, the season curve, what to do, zones, soil and operations — PDF, Word or Excel.",
     "operationId": "field_report_api_v1_fields__field_id__report_get",
     "security": [
      {
@@ -13286,7 +13286,7 @@
      "fleet"
     ],
     "summary": "Import Field Data",
-    "description": "Import harvests (\u2192 yield maps) and applications/seeding/tillage (\u2192 operations) now (otherwise every 6 h).",
+    "description": "Import harvests (→ yield maps) and applications/seeding/tillage (→ operations) now (otherwise every 6 h).",
     "operationId": "import_field_data_api_v1_fleet_connections__cid__import_field_data_post",
     "security": [
      {
@@ -13651,7 +13651,7 @@
      "fleet"
     ],
     "summary": "Session Quality",
-    "description": "As-applied check of one session: overlap, gaps, unworked area \u2014 and per prescription zone, applied vs planned.",
+    "description": "As-applied check of one session: overlap, gaps, unworked area — and per prescription zone, applied vs planned.",
     "operationId": "session_quality_api_v1_fleet_sessions__sid__quality_get",
     "security": [
      {
@@ -14122,7 +14122,7 @@
      "fleet"
     ],
     "summary": "Ingest Osmand",
-    "description": "OsmAnd protocol (Traccar Client, GPSLogger\u2026): ?id=&lat=&lon=&timestamp=&speed=&bearing=&altitude=&batt=",
+    "description": "OsmAnd protocol (Traccar Client, GPSLogger…): ?id=&lat=&lon=&timestamp=&speed=&bearing=&altitude=&batt=",
     "operationId": "ingest_osmand_api_v1_fleet_osmand__token__post",
     "parameters": [
      {
@@ -14161,7 +14161,7 @@
      "fleet"
     ],
     "summary": "Ingest Osmand",
-    "description": "OsmAnd protocol (Traccar Client, GPSLogger\u2026): ?id=&lat=&lon=&timestamp=&speed=&bearing=&altitude=&batt=",
+    "description": "OsmAnd protocol (Traccar Client, GPSLogger…): ?id=&lat=&lon=&timestamp=&speed=&bearing=&altitude=&batt=",
     "operationId": "ingest_osmand_api_v1_fleet_osmand__token__post",
     "parameters": [
      {
@@ -14703,7 +14703,7 @@
      "reports"
     ],
     "summary": "Create Share",
-    "description": "A link that opens a fresh report without signing in (for WhatsApp, e-mail\u2026). Field links are charged once, when created.",
+    "description": "A link that opens a fresh report without signing in (for WhatsApp, e-mail…). Field links are charged once, when created.",
     "operationId": "create_share_api_v1_reports_shares_post",
     "security": [
      {
@@ -19001,7 +19001,7 @@
      "field data"
     ],
     "summary": "Preview",
-    "description": "Read the file and suggest the column(s) to map \u2014 nothing is stored.",
+    "description": "Read the file and suggest the column(s) to map — nothing is stored.",
     "operationId": "preview_api_v1_fields__field_id__layers_preview_post",
     "security": [
      {
@@ -26846,6 +26846,25 @@
       },
       "type": "array",
       "title": "Permissions"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features",
+      "default": []
      }
     },
     "type": "object",
@@ -27258,7 +27277,7 @@
     },
     "type": "object",
     "title": "NotePatch",
-    "description": "Partial update \u2014 e.g. resolve from the list without resending the note."
+    "description": "Partial update — e.g. resolve from the list without resending the note."
    },
    "OperationIn": {
     "properties": {
@@ -29928,7 +29947,7 @@
      "scene_id"
     ],
     "title": "VegetationZonesIn",
-    "description": "Zones from one clear acquisition (current crop status) \u2014 labelled as vegetation, never as productivity."
+    "description": "Zones from one clear acquisition (current crop status) — labelled as vegetation, never as productivity."
    },
    "VerifyEmailIn": {
     "properties": {

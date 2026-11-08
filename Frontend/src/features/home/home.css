@@ -81,3 +81,5 @@
 [data-theme="dark"] .hm-tip { background: #3A1512; color: #FDA29B; } [data-theme="dark"] .hm-tip.is-ok { background: #0F3020; color: #6FD9A0; }
 @media (max-width: 400px) { .hm-wx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-tiles { gap: 8px; } .hm-tile { font-size: 11.5px; } }
 @media (min-width: 900px) { .hm-hero { border-radius: 0 0 36px 36px; } }
+.hm-loading { display: grid; place-items: center; min-height: 96px; }
+.hm-hello h1 b > span:first-child { margin-inline-end: .28em; } /* the gap belongs to the greeting: the (Latin) name has its own direction */

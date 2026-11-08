@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { AlertTriangle, CheckCircle2, Download, FileUp, FlaskConical, Trash2, Upload, Wheat, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
@@ -85,7 +86,7 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
   }, [cur?.id, cur?.image_url, setLayers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const del = async (m: YieldMapT) => {
-    if (!confirm(`Delete "${m.name}"?`)) return;
+    if (!(await askConfirm(`Delete "${m.name}"?`))) return;
     try { await api(`/yield-maps/${m.id}`, { method: "DELETE" }); setSel(null); maps.reload(); } catch (e) { toast(errorMessage(e), true); }
   };
   const exportTif = async (m: YieldMapT) => {

@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -87,7 +88,7 @@ export function UsersPage() {
               <td>{date(u.last_login_at)}</td><td>{date(u.created_at)}</td>
               <td className="row">
                 <Button size="sm" onClick={() => patch(u, { is_active: !u.is_active })}>{u.is_active ? "Disable" : "Enable"}</Button>
-                <Button size="sm" variant="ghost" onClick={() => confirm(`${u.is_superadmin ? "Revoke" : "Grant"} platform-owner access for ${u.email}?`) && patch(u, { is_superadmin: !u.is_superadmin })}>{u.is_superadmin ? "Revoke owner" : "Make owner"}</Button>
+                <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(`${u.is_superadmin ? "Revoke" : "Grant"} platform-owner access for ${u.email}?`, { danger: u.is_superadmin, confirmLabel: u.is_superadmin ? "Revoke" : "Grant" })) patch(u, { is_superadmin: !u.is_superadmin }); }}>{u.is_superadmin ? "Revoke owner" : "Make owner"}</Button>
               </td>
             </tr>))}</tbody>
         </table></div>
@@ -147,7 +148,7 @@ function OrgModal({ id, onClose }: { id: string; onClose: () => void }) {
         <Stat label="Members" value={o.members} />
       </div>
       <div className="row wrap">
-        <Button variant={o.is_suspended ? "primary" : "danger"} onClick={() => confirm(`${o.is_suspended ? "Reactivate" : "Suspend"} ${o.name}?`) && run(() => api(`/admin/organizations/${id}`, { method: "PATCH", body: { is_suspended: !o.is_suspended } }), o.is_suspended ? "Reactivated" : "Suspended")}>{o.is_suspended ? "Reactivate" : "Suspend organization"}</Button>
+        <Button variant={o.is_suspended ? "primary" : "danger"} onClick={async () => (await askConfirm(`${o.is_suspended ? "Reactivate" : "Suspend"} ${o.name}?`, { danger: !o.is_suspended, confirmLabel: o.is_suspended ? "Reactivate" : "Suspend" })) && run(() => api(`/admin/organizations/${id}`, { method: "PATCH", body: { is_suspended: !o.is_suspended } }), o.is_suspended ? "Reactivated" : "Suspended")}>{o.is_suspended ? "Reactivate" : "Suspend organization"}</Button>
       </div>
       <div className="grid grid-2">
         <div className="card-flat col gap-3">
@@ -321,7 +322,7 @@ export function InvoicesPage() {
           <tbody>{list.data?.items.map((i) => (
             <tr key={i.id}><td className="mono">{i.number}</td><td>{i.org_name}</td><td>{titleCase(i.kind)}</td><td className="num">{money(i.total_cents, i.currency)}</td>
               <td><Badge tone={i.status === "paid" ? "green" : i.status === "open" ? "warn" : undefined}>{i.status}</Badge></td><td>{date(i.created_at)}</td>
-              <td className="row">{i.status === "open" && <><Button size="sm" variant="primary" onClick={() => setPaying(i)}>Mark paid</Button><Button size="sm" variant="ghost" onClick={() => confirm(`Void ${i.number}?`) && act(() => api(`/admin/invoices/${i.id}/void`, { method: "POST" }), "Invoice voided")}>Void</Button></>}</td></tr>))}</tbody>
+              <td className="row">{i.status === "open" && <><Button size="sm" variant="primary" onClick={() => setPaying(i)}>Mark paid</Button><Button size="sm" variant="ghost" onClick={async () => (await askConfirm(`Void ${i.number}?`, { confirmLabel: "Void" })) && act(() => api(`/admin/invoices/${i.id}/void`, { method: "POST" }), "Invoice voided")}>Void</Button></>}</td></tr>))}</tbody>
         </table></div>
       )}
       {list.pager}

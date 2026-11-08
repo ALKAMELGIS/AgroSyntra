@@ -12,6 +12,7 @@ function Scene() {
   useEffect(() => {
     let off: (() => void) | undefined;
     let alive = true;
+    if (window.matchMedia("(max-width: 480px)").matches) return; // hidden on phones: don't download or run the 3D scene
     import("@/scene/treeScene").then(({ mountTree }) => {
       const dark = document.documentElement.dataset.theme === "dark";
       if (alive && ref.current) off = mountTree(ref.current, { theme: dark ? "dark" : "light", moon: false });
@@ -124,7 +125,10 @@ export function ForgotPasswordPage() {
   return (
     <Frame title="Reset your password" subtitle="We'll e-mail you a link to choose a new one">
       {sent ? (
-        <Alert tone="success">If an account exists for {email}, a reset link is on its way. Check your inbox.</Alert>
+        <div className="col gap-4">
+          <Alert tone="success">{`If an account exists for ${email}, a reset link is on its way. Check your inbox.`}</Alert>
+          <p className="muted" style={{ textAlign: "center" }}><Link to="/login">Back to sign in</Link></p>
+        </div>
       ) : (
         <form className="col gap-4" onSubmit={submit}>
           {err && <Alert tone="error">{err}</Alert>}

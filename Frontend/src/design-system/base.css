@@ -143,7 +143,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .input-error { border-color: var(--c-danger); }
 .error-text { color: var(--c-danger); font-size: 12px; margin-top: 4px; }
 
-.badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--r-full); font-size: 11.5px; font-weight: 600; background: var(--surface-sunken); color: var(--text-2); }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--r-full); font-size: 11.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0; background: var(--surface-sunken); color: var(--text-2); }
 .badge-green { background: var(--accent-soft); color: var(--accent-strong); }
 .badge-warn { background: #FBF3E6; color: #93510B; }
 .badge-danger { background: #FBEDEC; color: #A8261B; }
@@ -432,3 +432,5 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
   :root .sn-pin { position: relative; }
   :root .sn-pin::after { content: ""; position: absolute; inset: -12px; } /* map pins: the finger target grows, the pin does not */
 }
+.tm-role-row { align-items: flex-start; gap: 10px; }
+.tm-role-row .subtle { min-width: 0; line-height: 1.45; padding-top: 2px; }

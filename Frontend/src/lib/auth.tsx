@@ -6,6 +6,8 @@ type AuthState = {
   loading: boolean;
   org: Membership | null;
   can: (perm: string) => boolean;
+  /** the organisation's plan includes this feature (unknown plan → assume yes and let the API decide) */
+  has: (feature: string) => boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (data: { email: string; password: string; full_name: string; org_name: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       me, loading, org,
       can: (p) => !!org?.permissions.includes(p),
+      has: (f) => !org?.features || org.features.includes("*") || org.features.includes(f),
       login: async (email, password) => {
         const t = await api<{ access_token: string; refresh_token: string }>("/auth/login", { body: { email, password } });
         setSession({ access_token: t.access_token, refresh_token: t.refresh_token });

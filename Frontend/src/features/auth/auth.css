@@ -54,5 +54,5 @@
 @media (max-width: 480px) {
   .auth-card { padding: 26px 18px; border-radius: 18px; }
   .auth-card h2 { font-size: 26px; }
-  .auth-scene { opacity: .22; }
+  .auth-hero { display: none; } /* phones: no 3D scene — only a clipped trunk would show below the card */
 }

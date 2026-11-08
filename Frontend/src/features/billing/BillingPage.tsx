@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { Check, Coins, CreditCard, Download, Landmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -70,7 +71,7 @@ export default function BillingPage() {
           {can("billing:manage") && sub && o.plan.code !== "free" && (
             sub.cancel_at_period_end
               ? <Button size="sm" style={{ alignSelf: "flex-start" }} onClick={async () => { await run(async () => { await api("/billing/resume", { method: "POST" }); ov.reload(); }); }}>Resume renewal</Button>
-              : <Button size="sm" variant="ghost" style={{ alignSelf: "flex-start" }} onClick={async () => { if (confirm("Cancel at the end of the current period?")) { await run(async () => { await api("/billing/cancel", { method: "POST" }); ov.reload(); }); } }}>Cancel renewal</Button>
+              : <Button size="sm" variant="ghost" style={{ alignSelf: "flex-start" }} onClick={async () => { if (await askConfirm("Cancel at the end of the current period?", { title: "Cancel renewal", confirmLabel: "Cancel renewal" })) { await run(async () => { await api("/billing/cancel", { method: "POST" }); ov.reload(); }); } }}>Cancel renewal</Button>
           )}
         </div>
         <div className="card col stat">

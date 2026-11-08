@@ -288,6 +288,7 @@ export default function FieldsWorkspace() {
   const startDetect = () => {
     setDrawing(null);
     setFieldPanel(selected ? "minimized" : "closed");
+    if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); // the point is picked on the map
     setToolState({ kind: "point", label: "Click inside a field — its boundary is detected from Sentinel-2", onPick: async ([lon, lat]) => {
       setToolState(null);
       setDetecting(true);
@@ -298,7 +299,18 @@ export default function FieldsWorkspace() {
       } catch (e) { toast(errorMessage(e), true); } finally { setDetecting(false); }
     } });
   };
-  const startDraw = (farm?: string) => { setToolState(null); setDrawing({ farmId: farm ?? (farmId || undefined) }); setFieldPanel(selected ? "minimized" : "closed"); };
+  const startDraw = (farm?: string) => {
+    setToolState(null); setDrawing({ farmId: farm ?? (farmId || undefined) }); setFieldPanel(selected ? "minimized" : "closed");
+    if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); // phones/tablets: the list covers the map being drawn on
+  };
+  // "Add a field" from Home (or a link) arrives as /fields?draw=1: open the drawing tools straight away
+  const drawAsk = useRef(qs.get("draw") === "1");
+  useEffect(() => {
+    if (!drawAsk.current || !fields.data) return;
+    drawAsk.current = false;
+    setQs({}, { replace: true });
+    startDraw();
+  }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const imageryChip = selected && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite")
     ? { label: mapLayer.kind === "satellite" ? COMPOSITES.find((c) => c.id === (mapLayer.composite ?? "truecolor"))!.label : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }
@@ -369,7 +381,7 @@ export default function FieldsWorkspace() {
           farmId={farmId} setFarmId={setFarmId} seasonId={seasonId} setSeasonId={setSeasonId}
           crop={filters.crop} setCrop={(c) => setFilters({ ...filters, crop: c })}
           selected={selected} onOpenField={(id) => openField(id)}
-          imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
+          onPlace={zoomTo} imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
         />
         <div className="wx-body">
           {fleetMode ? (

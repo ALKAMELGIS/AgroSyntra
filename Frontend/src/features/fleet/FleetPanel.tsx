@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import {
   ArrowLeft, Battery, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
@@ -320,7 +321,7 @@ function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; onClose:
     } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
   };
   const del = async () => {
-    if (!asset || !confirm(`Delete ${asset.name} and its position history?`)) return;
+    if (!asset || !(await askConfirm(`Delete ${asset.name} and its position history?`))) return;
     try { await api(`/fleet/assets/${asset.id}`, { method: "DELETE" }); onSaved(asset); window.history.back(); } catch (e) { toast(errorMessage(e), true); }
   };
   return (

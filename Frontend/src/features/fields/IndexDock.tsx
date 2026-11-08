@@ -60,7 +60,7 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
  * index selector ("Contrasted NDVI ▾") with a horizontal legend. Works on the existing workspace map only.
  */
 export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; onSaveLayer?: () => void; savingLayer?: boolean }) {
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const toast = useToast();
   const { activeIndex: ix, setIndexLayerVisible, activeObservation, setActiveObservation, contrast, mapLayer } = useWorkspace();
   const comp = compositeOf(mapLayer);
@@ -103,14 +103,14 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
   // OneSoil shows every date with its picture: fill the strip in one background job (stats + images, all dates)
   useEffect(() => {
     const key = `${field.id}:${ix}`;
-    if (jobId || Date.now() - (filled.get(key) ?? 0) < REFILL_MS || !can("analysis:run") || scenes.loading || obs.all.loading || !cards.length) return;
+    if (jobId || Date.now() - (filled.get(key) ?? 0) < REFILL_MS || !can("analysis:run") || !has("timeseries") || scenes.loading || obs.all.loading || !cards.length) return;
     const missing = cards.filter((c) => !c.obs || (!observationMapReady(c.obs) && c.obs.valid_fraction >= CLEAR)).length;
     if (missing < 2) return;
     filled.set(key, Date.now());
     api<Job>(`/fields/${field.id}/timeseries`, { body: { start: daysAgo(180), end: iso(new Date()), indices: [ix], max_cloud: 60, max_scenes: 40, images: true } })
       .then((j) => setJobId(j.id))
       .catch(() => undefined); // plan without time series / no credits: cards still analyse one by one on click
-  }, [field.id, ix, cards, scenes.loading, obs.all.loading, jobId, can]);
+  }, [field.id, ix, cards, scenes.loading, obs.all.loading, jobId, can, has]);
 
   const activeKey = activeObservation && activeObservation.index === ix ? activeObservation.scene_id : null;
   // keep the selected date in view (newest on first open)

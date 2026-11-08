@@ -12,7 +12,7 @@ import os
 APP = os.environ.get("APP_URL", "http://127.0.0.1:5173")
 EMAIL, PASSWORD = os.environ.get("DEMO_EMAIL", ""), os.environ.get("DEMO_PASSWORD", "")
 FIELD = os.environ.get("FIELD_ID", "")
-PAGES = ["/fields", *([f"/fields/{FIELD}", f"/manage/{FIELD}"] if FIELD else []), "/manage", "/rotation",
+PAGES = ["/home", "/fields", *([f"/fields/{FIELD}", f"/manage/{FIELD}"] if FIELD else []), "/manage", "/rotation",
          "/operations", "/trials", "/analytics", "/fleet", "/sensors", "/assistant", "/assistant/camera", "/integrations", "/team", "/billing", "/settings"]
 VIEWS = {"phone375": dict(width=375, height=740), "landscape": dict(width=812, height=375), "tablet": dict(width=820, height=1180), "desktop": dict(width=1440, height=900)}
 AUDIT = r"""() => {
@@ -47,12 +47,16 @@ def main(lang="en", theme="light", only=None):
             pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)[:160]))
             pg.on("response", lambda r: bad.append(f"{r.status} {r.request.method} {r.url.split('/api/v1')[-1][:70]}") if "/api/" in r.url and r.status >= 400 and r.status not in (401,) else None)
             pg.goto(APP + "/login"); pg.fill("input[type=email]", EMAIL); pg.fill("input[type=password]", PASSWORD)
-            pg.click("button[type=submit]"); pg.wait_for_url("**/fields**", timeout=30000)
+            pg.click("button[type=submit]"); pg.wait_for_url(lambda u: "/fields" in u or "/home" in u, timeout=30000)
             for path in PAGES:
                 errs.clear(); bad.clear()
                 pg.goto(APP + path); pg.wait_for_timeout(3500)
-                a = pg.evaluate(AUDIT)
+                try:
+                    a = pg.evaluate(AUDIT)
+                except Exception:  # the page navigated by itself (a redirect): record it and audit where it landed
+                    pg.wait_for_timeout(2500); a = pg.evaluate(AUDIT)
                 issues = {k: v for k, v in a.items() if v and (k != "hscroll" or v > 1)}
+                if not pg.url.split("?")[0].endswith(path): issues["redirected"] = pg.url.replace(APP, "")
                 if errs: issues["console"] = errs[:6]
                 if bad: issues["api"] = sorted(set(bad))[:6]
                 if issues: rep[f"{vname} {path}"] = issues

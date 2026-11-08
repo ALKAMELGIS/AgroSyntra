@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
@@ -36,7 +37,7 @@ export function OperationModal({ op, fieldId, fields, seasons, onClose, onSaved 
     finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!op || !confirm("Delete this operation?")) return;
+    if (!op || !(await askConfirm("Delete this operation?"))) return;
     try { await api(`/operations/${op.id}`, { method: "DELETE" }); onSaved(); }
     catch (e) { toast(errorMessage(e), true); }
   };

@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { CheckCircle2, Copy, ExternalLink, KeyRound, Plus, RefreshCw, Satellite, Smartphone, Trash2, Webhook, AlertTriangle, Server, Tractor, Wheat } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, type ReactNode } from "react";
@@ -32,8 +33,8 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
       else if (what === "sync") { const r = await api<{ status: string; stored: number; devices: number; error: string | null }>(`/fleet/connections/${c.id}/sync`, { method: "POST" });
         toast(r.error ?? `${r.devices} machines · ${r.stored} new positions`, !!r.error); }
       else if (what === "connect") { const r = await api<{ url: string }>(`/fleet/connections/${c.id}/oauth/start`); window.location.href = r.url; return; }
-      else if (what === "delete") { if (!confirm(`Remove “${c.name}”? Machines and their history stay.`)) return; await api(`/fleet/connections/${c.id}`, { method: "DELETE" }); }
-      else if (what === "rotate") { if (!confirm("Create a new ingest URL? Devices using the old one will stop reporting until you update them.")) return;
+      else if (what === "delete") { if (!(await askConfirm(`Remove “${c.name}”? Machines and their history stay.`, { confirmLabel: "Remove" }))) return; await api(`/fleet/connections/${c.id}`, { method: "DELETE" }); }
+      else if (what === "rotate") { if (!(await askConfirm("Create a new ingest URL? Devices using the old one will stop reporting until you update them.", { danger: false, confirmLabel: "Create new URL" }))) return;
         await api(`/fleet/connections/${c.id}/rotate-token`, { method: "POST" }); }
       else await api(`/fleet/connections/${c.id}`, { method: "PATCH", body: { status: what === "pause" ? "disabled" : "active" } });
       conns.reload();

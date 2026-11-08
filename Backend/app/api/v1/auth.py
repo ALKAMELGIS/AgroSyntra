@@ -93,9 +93,18 @@ def _issue(db: Session, user: User, platform: str) -> TokenOut:
 def me_payload(db: Session, user: User) -> MeOut:
     rows = db.execute(select(Membership, Organization).join(Organization, Organization.id == Membership.org_id)
                       .where(Membership.user_id == user.id).order_by(Organization.name)).all()
-    return MeOut(user=UserOut.model_validate(user), memberships=[
-        MembershipOut(org_id=o.id, org_name=o.name, role=m.role, permissions=sorted(p.value for p in ROLE_PERMISSIONS[Role(m.role)]))
-        for m, o in rows])
+    from app.services import billing
+
+    def plan_of(org_id):
+        plan = billing.current_plan(db, org_id)
+        return plan.code, ["*"] if user.is_superadmin else sorted(plan.features or [])
+
+    out = []
+    for m, o in rows:
+        code, feats = plan_of(o.id)
+        out.append(MembershipOut(org_id=o.id, org_name=o.name, role=m.role, permissions=sorted(p.value for p in ROLE_PERMISSIONS[Role(m.role)]),
+                                 plan=code, features=feats))
+    return MeOut(user=UserOut.model_validate(user), memberships=out)
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)

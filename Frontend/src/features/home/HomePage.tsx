@@ -72,7 +72,7 @@ export default function HomePage() {
         <div className="hm-hero-in">
           <div className="hm-hello">
             <div>
-              <h1><span>Hello,</span> <b><span>{greeting(now.getHours())}</span>{name && <span dir="auto">{` ${name}`}</span>}</b></h1>
+              <h1><span>Hello,</span> <b><span>{greeting(now.getHours())}</span>{name && <bdi className="hm-name" data-no-i18n>{name}</bdi>}</b></h1>
               <p className="num">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
             <button type="button" className="hm-bell" onClick={openAlerts} aria-label={`Notifications${alerts.data?.unread ? `, ${alerts.data.unread} unread` : ""}`}>
@@ -121,8 +121,10 @@ export default function HomePage() {
               )}
               {sprayNow && <p className={`hm-tip ${sprayNow.suitable ? "is-ok" : ""}`}>{sprayNow.suitable ? "Good conditions for spraying in the next hours." : "Not a good time to spray — wind or rain expected."}</p>}
             </>
+          ) : !fields.data ? (
+            <div className="hm-loading" aria-busy="true"><span className="spinner" /></div>
           ) : (
-            <div className="hm-empty"><p>Draw your first field to see the weather and satellite data of your farm.</p><Link className="btn btn-primary" to="/fields">Add a field</Link></div>
+            <div className="hm-empty"><p>Draw your first field to see the weather and satellite data of your farm.</p><Link className="btn btn-primary" to="/fields?draw=1">Add a field</Link></div>
           )}
         </section>
 
@@ -164,7 +166,8 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-          ) : <p className="subtle">No alerts — your fields look fine.</p>}
+          ) : !alerts.data ? <div className="hm-loading" aria-busy="true"><span className="spinner" /></div>
+            : <p className="subtle">{list.length ? "No alerts — your fields look fine." : "Alerts about your fields will appear here."}</p>}
           <Link to="/fields" className="btn btn-primary hm-cta">Open the field map</Link>
         </section>
       </div>

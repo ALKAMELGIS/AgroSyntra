@@ -1,5 +1,6 @@
 import { ClipboardList, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge, Button, Empty, Segmented, Skeleton } from "@/design-system/components";
 import { PageHeader, SearchBox } from "@/design-system/PageHeader";
 import type { FieldT, Operation, Season } from "@/lib/api";
@@ -22,7 +23,7 @@ export default function OperationsPage() {
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     const day = (o: Operation) => o.completed_date ?? o.planned_date ?? "";
-    return [...(ops.data ?? [])].sort((a, b) => day(b).localeCompare(day(a))).filter((o) => !t || [names.get(o.field_id), o.kind, o.status, ...o.inputs.map((i) => i.product)]
+    return [...(ops.data ?? [])].sort((a, b) => day(b).localeCompare(day(a))).filter((o) => !t || [names.get(o.field_id), o.kind, o.status, ...o.inputs.map((i) => i.product), o.notes]
       .some((x) => x?.toLowerCase().includes(t)));
   }, [ops.data, q, names]);
   const open = (o: Operation) => { if (can("operations:write")) setEdit(o); };
@@ -30,13 +31,16 @@ export default function OperationsPage() {
     <div className="page">
       <PageHeader title="Operations" icon={<ClipboardList size={22} />}
         sub={<span className="row wrap" style={{ gap: 6 }}><span className="chip-count">Operations <b>{ops.data?.length ?? "—"}</b></span><span className="chip-count">Fields <b>{fields.data?.length ?? "—"}</b></span></span>}
-        actions={can("operations:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setEdit("new")}>New operation</Button>}
+        actions={can("operations:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} title={fields.data && !fields.data.length ? "Add a field first" : undefined} onClick={() => setEdit("new")}>New operation</Button>}
         toolbar={<>
           <Segmented options={[{ id: "all", label: "All" }, { id: "planned", label: "Planned" }, { id: "in_progress", label: "In progress" }, { id: "done", label: "Done" }]} value={status} onChange={setStatus} />
           <span className="grow" />
-          <SearchBox value={q} onChange={setQ} placeholder="Search field, type or product" />
+          <SearchBox value={q} onChange={setQ} placeholder="Search field, type, product or notes" />
         </>} />
-      {ops.loading ? <Skeleton rows={6} /> : !ops.data?.length ? <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." /> : (
+      {ops.loading ? <Skeleton rows={6} /> : !ops.data?.length ? (fields.data && !fields.data.length
+        ? <Empty icon={<ClipboardList size={32} />} title="Add a field first" text="Operations are planned and recorded per field: draw or import your first field, then plan sowing, spraying or irrigation here."
+            action={<Link className="btn btn-primary" to="/fields?draw=1">Add a field</Link>} />
+        : <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." />) : (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Field</th><th>Type</th><th>Status</th><th className="hide-sm">Planned</th><th>Completed</th><th className="hide-sm">Inputs</th><th className="hide-sm">Cost</th></tr></thead>

@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import maplibregl from "@/gis/maplibre";
 import { ArrowLeft, ExternalLink, Eye, EyeOff, KeyRound, MapPin, MoreVertical, RadioTower, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -41,7 +42,7 @@ export default function SensorsPage() {
     catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
   };
   const disconnect = async () => {
-    if (!conn || !window.confirm(`Disconnect FieldClimate (${conn.account})? Its stations disappear from AgroSyntra; nothing changes in FieldClimate.`)) return;
+    if (!conn || !(await askConfirm(`Disconnect FieldClimate (${conn.account})? Its stations disappear from AgroSyntra; nothing changes in FieldClimate.`, { confirmLabel: "Disconnect" }))) return;
     try { await api(`/sensors/connections/${conn.id}`, { method: "DELETE" }); setSel(null); toast("FieldClimate disconnected"); void ov.reload(); }
     catch (e) { toast(errorMessage(e), true); }
   };

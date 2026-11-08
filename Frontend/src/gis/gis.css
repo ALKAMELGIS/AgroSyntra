@@ -364,3 +364,12 @@
 .sbm-live { position: absolute; z-index: 1; max-width: none; pointer-events: none; animation: sbm-in .25s ease-out; }
 @keyframes sbm-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sbm-live { animation: none; } }
+
+/* phones: the drawing bar wraps — the instruction on its own line, every control (Undo, Finish, Cancel) on screen */
+@media (max-width: 640px) {
+  .gis-drawbar { flex-wrap: wrap; justify-content: center; white-space: normal; overflow: visible; width: calc(100% - 20px); max-width: none; border-radius: 18px; padding: 10px; gap: 6px; bottom: 12px; }
+  .gis-drawbar > span { order: -1; flex-basis: 100%; text-align: center; font-size: 13px; line-height: 1.35; padding: 0 4px 2px; }
+  .gis-drawbar button { height: 40px; }
+  .gis-drawbar .gis-seg button { height: 36px; width: 38px; }
+  .gis-drawbar .gis-icon-btn { width: 40px; }
+}

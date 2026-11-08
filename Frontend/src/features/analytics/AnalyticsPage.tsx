@@ -26,7 +26,7 @@ export default function AnalyticsPage() {
   return (
     <div className="page">
       <PageHeader title="Analytics" icon={<BarChart3 size={22} />} sub="Fields, crops, operations and credits across the organization"
-        actions={<Button variant="primary" icon={<FileText size={16} />} onClick={() => setReport(true)}>Season report</Button>} />
+        actions={<Button variant="primary" icon={<FileText size={16} />} disabled={!d.fields} title={d.fields ? undefined : "Add a field first"} onClick={() => setReport(true)}>Season report</Button>} />
       {report && <SeasonReportModal onClose={() => setReport(false)} />}
       <div className="grid grid-4">
         <Stat label="Fields" value={d.fields} />

@@ -39,6 +39,8 @@ class MembershipOut(BaseModel):
     org_name: str
     role: str
     permissions: list[str]
+    plan: str | None = None
+    features: list[str] = []  # what the organisation's plan includes ("*": everything — platform staff)
 
 
 class UserOut(ORM):

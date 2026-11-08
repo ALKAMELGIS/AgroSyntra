@@ -1413,3 +1413,6 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ixd-save:disabled { opacity: .7; cursor: default; }
 @media (max-width: 520px) { .ixd-save span { display: none; } .ixd-save { padding: 0 9px; } }
 .wx-save-layer svg { color: var(--accent); }
+.wx-empty-acts { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; max-width: 260px; margin-inline: auto; }
+.wx-top-search-sep { padding: 8px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.wx-place-ic { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--brand, #17824B) 12%, transparent); color: var(--brand, #17824B); }

@@ -162,13 +162,19 @@ export function FieldExplorer(p: Props) {
 
       <div className="wx-explorer-body">
         {p.loading && !p.fields && <Spinner />}
-        {p.fields && (!p.fields.length ? p.canWrite : true) && (
+        {p.fields && p.fields.length > 0 && (
           <GettingStarted fields={p.fields} canWrite={p.canWrite} onDraw={() => p.onDrawField()} onImport={p.onImport} onOpenField={p.onOpenField} />
         )}
-        {p.fields && !list.length && (p.fields.length > 0 || !p.canWrite) && (
+        {p.fields && !list.length && (
           <Empty icon={<PenLine size={26} />} title={p.fields.length ? "No matching fields" : "No fields yet"}
-            text={p.fields.length ? "Change the search or filters." : "Draw a boundary on the map or import GeoJSON / Shapefile."}
-            action={p.canWrite && !p.fields.length ? <Button variant="primary" onClick={() => p.onDrawField()}>Draw first field</Button> : undefined} />
+            text={p.fields.length ? "Change the search or filters." : "Draw your field's boundary on the map, or import it from a KML, Shapefile or GeoJSON file. Satellite readings start right after."}
+            action={p.canWrite && !p.fields.length ? (
+              <div className="wx-empty-acts">
+                <Button variant="primary" onClick={() => p.onDrawField()}>Draw first field</Button>
+                <Button onClick={p.onImport}>Import a file</Button>
+                {p.onDetect && <Button variant="ghost" onClick={p.onDetect}>Detect fields automatically</Button>}
+              </div>
+            ) : undefined} />
         )}
         {groups.map((g) => {
           const isCollapsed = collapsed.includes(g.key);

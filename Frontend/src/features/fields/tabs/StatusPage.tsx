@@ -75,7 +75,7 @@ function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Obse
 export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, onShowMap }: {
   field: FieldT; fields: FieldT[]; zoneMaps: ZoneMapT[] | undefined; onEditCrop: () => void; onCreateRx: (kind: string) => void; onShowMap: () => void;
 }) {
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const toast = useToast();
   const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod } = useWorkspace();
   const info = INDEX_INFO[ix];
@@ -155,7 +155,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   };
   // OneSoil fills the season curve by itself: one background job per field / index / period
   useEffect(() => {
-    if (!obs.all.data || jobId || !can("analysis:run")) return;
+    if (!obs.all.data || jobId || !can("analysis:run") || !has("timeseries")) return;
     if (inPeriod.length < 4) void startHistory(true);
   }, [obs.all.data, ix, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
 

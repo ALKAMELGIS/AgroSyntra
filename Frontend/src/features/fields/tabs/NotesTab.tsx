@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import {
   Bug, Camera, CheckCircle2, CloudDownload, CloudOff, Crosshair, Droplets, ExternalLink, FlaskConical, Leaf, LocateFixed, MapPin, MoreHorizontal,
   Navigation, Plus, RefreshCw, RotateCcw, Sprout, StickyNote, Trash2, TriangleAlert, X,
@@ -127,7 +128,7 @@ export function NotesTab({ field }: { field: FieldT }) {
   const del = async (n: Note) => {
     setMenu(null);
     if (n.pending) { await discardQueued(n.client_id!); return; }
-    if (!confirm("Delete this note and its photos?")) return;
+    if (!(await askConfirm("Delete this note and its photos?"))) return;
     try { await api(`/notes/${n.id}`, { method: "DELETE" }); if (navTo?.id === n.id) setNavTo(null); notes.reload(); }
     catch (e) { toast(errorMessage(e), true); }
   };

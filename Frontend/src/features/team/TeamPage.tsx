@@ -1,3 +1,4 @@
+import { askConfirm } from "@/design-system/confirm";
 import { Copy, UserPlus , Users} from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -31,7 +32,7 @@ export default function TeamPage() {
     await run(async () => { await api(`/orgs/current/members/${m.user_id}`, { method: "PATCH", body: { role } }); members.reload(); });
   };
   const remove = async (m: Member) => {
-    if (!confirm(`Remove ${m.email} from ${org?.org_name}?`)) return;
+    if (!(await askConfirm(`Remove ${m.email} from ${org?.org_name}?`, { confirmLabel: "Remove" }))) return;
     await run(async () => { await api(`/orgs/current/members/${m.user_id}`, { method: "DELETE" }); members.reload(); if (m.user_id === me?.user.id) reload(); });
   };
   const join = async () => {
@@ -71,7 +72,7 @@ export default function TeamPage() {
       </div>
       <div className="card col gap-2">
         <div className="card-head"><h3>Roles</h3></div>
-        {ROLES.map((r) => <div key={r} className="row"><Badge tone="navy">{titleCase(r)}</Badge><span className="subtle">{ROLE_DESC[r]}</span></div>)}
+        {ROLES.map((r) => <div key={r} className="row tm-role-row"><Badge tone="navy">{titleCase(r)}</Badge><span className="subtle">{ROLE_DESC[r]}</span></div>)}
       </div>
 
       {inviting && <InviteModal onClose={() => setInviting(false)} onCreated={(i) => { setInviting(false); setCreated(i); invites.reload(); }} />}

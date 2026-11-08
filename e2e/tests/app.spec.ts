@@ -894,3 +894,60 @@ test("home: greeting, weather, shortcuts, fields and alerts fit the screen; phon
   await page.waitForURL(/\/fields/);
   expect(errors).toEqual([]);
 });
+
+test("delete asks in the app's own dialog (not the browser's): Cancel keeps, Delete removes", async ({ page }) => {
+  const errors = collectErrors(page);
+  let native = 0;
+  page.on("dialog", (d) => { native += 1; void d.dismiss(); });
+  await login(page);
+  await page.goto(`${APP}/operations`);
+  await page.getByRole("button", { name: "New operation" }).click();
+  const form = page.getByRole("dialog", { name: "New operation" });
+  const note = `e2e delete check ${Date.now()}`;
+  await form.getByRole("textbox").last().fill(note);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByPlaceholder("Search field, type, product or notes").fill(note);
+  const rows = page.locator("tbody tr");
+  await expect(rows).toHaveCount(1);
+  for (const answer of ["Cancel", "Delete"]) {
+    await rows.first().click();
+    await page.getByRole("dialog", { name: "Edit operation" }).getByRole("button", { name: "Delete" }).click();
+    const ask = page.getByRole("dialog", { name: "Are you sure?" });
+    await expect(ask).toContainText("Delete this operation?");
+    await ask.getByRole("button", { name: answer }).click();
+    await expect(ask).toHaveCount(0);
+    if (answer === "Cancel") await page.keyboard.press("Escape");
+  }
+  await expect(page.getByText("Nothing matches your search.")).toBeVisible();
+  expect(native, "a native browser dialog was used").toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("new account: empty states explain the first step and 'Add a field' opens the drawing tools on the map", async ({ page }, info) => {
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.goto(`${APP}/register`);
+  await page.getByLabel("Your name").fill("New Grower");
+  await page.getByLabel("Farm or company name").fill("New Farm");
+  await page.getByLabel("Email").fill(`e2e-${info.project.name}-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("Str0ng-pass-123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/(home|fields)/);
+  await page.goto(`${APP}/home`);
+  await expect(page.getByText("Alerts about your fields will appear here.")).toBeVisible();
+  await page.goto(`${APP}/operations`);
+  await expect(page.getByRole("heading", { name: "Add a field first" })).toBeVisible();
+  await page.goto(`${APP}/fields`);
+  await expect(page.getByRole("button", { name: "Draw first field" })).toBeVisible();
+  await page.goto(`${APP}/home`);
+  await page.getByRole("link", { name: "Add a field" }).click();
+  const bar = page.getByRole("toolbar", { name: "Map tool" });
+  await expect(bar).toBeVisible();
+  // the whole drawing bar is on screen (Cancel included) on every size
+  const cancel = await bar.getByRole("button", { name: "Cancel" }).boundingBox();
+  const vw = page.viewportSize()!.width;
+  expect(cancel && cancel.x >= 0 && cancel.x + cancel.width <= vw, "Cancel is off screen").toBeTruthy();
+  // a place by coordinates
+  await page.getByRole("combobox", { name: "Find a field or place" }).fill("30.4395, 38.141");
+  await expect(page.getByText("Coordinates")).toBeVisible();
+});
