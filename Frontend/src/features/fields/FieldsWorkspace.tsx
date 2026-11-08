@@ -30,8 +30,7 @@ import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import type { SheetSize } from "./FieldDetail";
 import {
   defaultLayerState, emptyLayers, mapLayerForIndex, Workspace,
-  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx,
-} from "./workspace";
+  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx, COMPOSITES } from "./workspace";
 import "./fields.css";
 import "./workspace.css";
 
@@ -300,7 +299,7 @@ export default function FieldsWorkspace() {
   const startDraw = (farm?: string) => { setToolState(null); setDrawing({ farmId: farm ?? (farmId || undefined) }); setFieldPanel(selected ? "minimized" : "closed"); };
 
   const imageryChip = selected && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite")
-    ? { label: mapLayer.kind === "satellite" ? "True colour" : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }
+    ? { label: mapLayer.kind === "satellite" ? COMPOSITES.find((c) => c.id === (mapLayer.composite ?? "truecolor"))!.label : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }
     : null;
   const bulkFields = all.filter((f) => bulkSelected.includes(f.id));
   const panelOpen = !!selected && fieldPanel === "open" && !rotation;
@@ -335,7 +334,7 @@ export default function FieldsWorkspace() {
   }, [selected, tool, farmNotes.data, mapFields, setLayers, openField]);
   const dropped = useMemo(() => mapFields.filter((f) => (overview.data?.[f.id]?.delta ?? 0) <= -0.05).length, [mapFields, overview.data]);
   const split = !!layers.source && (splitOn || vra) && !tool && !drawing;
-  const dock = !!selected && !tool && !drawing && isIndexLayer(mapLayer) && !layers.zones && !layers.analysisOverlay && bulkFields.length === 0;
+  const dock = !!selected && !tool && !drawing && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite") && !layers.zones && !layers.analysisOverlay && bulkFields.length === 0;
 
   return (
     <Workspace.Provider value={ctx}>

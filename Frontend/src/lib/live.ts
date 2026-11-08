@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_BASE, api } from "./api";
 import { INDEX_INFO, type FieldIndex } from "@/features/fields/indices";
+import type { Composite } from "@/features/fields/workspace";
 
 /**
  * Live Sentinel-2 on the map — tiles streamed for the visible area instead of a downloaded image.
@@ -104,17 +105,25 @@ const hexRgb = (h: string) => `[${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 
 
 /** Only the bands the layer needs (+ SCL for clouds, dataMask): Sentinel Hub reads and bills per input band, so an
  *  NDVI tile asks for 4 bands instead of 11 — faster tiles, fewer processing units, the same pixels. */
-function inputBands(layer: FieldIndex | "truecolor"): string[] {
-  const used = layer === "truecolor" ? ["B02", "B03", "B04"] : [...new Set(SH_EXPR[layer].match(/B(?:8A|\d\d)/g) ?? [])];
-  return [...used, ...(layer === "truecolor" ? [] : ["SCL"]), "dataMask"];
+/** R · G · B bands of each band combination (Sentinel Hub names). */
+const SH_RGB: Record<Composite, [string, string, string]> = {
+  truecolor: ["B04", "B03", "B02"], falsecolor: ["B08", "B04", "B03"], agriculture: ["B11", "B08", "B02"], swir: ["B12", "B8A", "B04"],
+};
+const isComposite = (l: string): l is Composite => l in SH_RGB;
+
+function inputBands(layer: FieldIndex | Composite): string[] {
+  if (isComposite(layer)) return [...SH_RGB[layer], "dataMask"];
+  return [...new Set(SH_EXPR[layer].match(/B(?:8A|\d\d)/g) ?? []), "SCL", "dataMask"];
 }
 
-function evalscript(layer: FieldIndex | "truecolor", lo: number, hi: number): string {
+function evalscript(layer: FieldIndex | Composite, lo: number, hi: number): string {
   const head = `//VERSION=3
 function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],output:{bands:4}};}
 `;
-  if (layer === "truecolor") {
-    return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/0.3,0),1),1/1.6);};return[g(s.B04),g(s.B03),g(s.B02),s.dataMask];}`;
+  if (isComposite(layer)) {
+    // same display stretch as the API's tiles: natural colour /0.3, the infrared combinations /0.5, gamma 1.6
+    const [r, g, b] = SH_RGB[layer], k = layer === "truecolor" ? 0.3 : 0.5;
+    return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/${k},0),1),1/1.6);};return[g(s.${r}),g(s.${g}),g(s.${b}),s.dataMask];}`;
   }
   const cols = INDEX_INFO[layer].colors;
   const stops = cols.map((_, i) => (lo + ((hi - lo) * i) / (cols.length - 1)).toFixed(4)).join(",");
@@ -160,8 +169,8 @@ const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 
 /** Tile template for one acquisition + layer, clipped to the field. */
 export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number] },
-  sceneId: string, date: string, layer: FieldIndex | "truecolor", range?: [number, number] | null): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
-  const [lo, hi] = layer === "truecolor" ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
+  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
+  const [lo, hi] = isComposite(layer) ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
   const pad = 0.002;
   const bounds: [number, number, number, number] = [field.bbox[0] - pad, field.bbox[1] - pad, field.bbox[2] + pad, field.bbox[3] + pad];
   if (c.provider === "sentinel-hub-wms" && c.wms_url) {
@@ -172,7 +181,7 @@ export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
-  const qs = layer !== "truecolor" && range ? `?vmin=${lo}&vmax=${hi}` : "";
+  const qs = !isComposite(layer) && range ? `?vmin=${lo}&vmax=${hi}` : "";
   return { tiles: [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sceneId)}/${layer}/{z}/{x}/{y}.png${qs}`], bounds, tileSize: 256 };
 }
 

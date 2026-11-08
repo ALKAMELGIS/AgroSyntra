@@ -8,7 +8,7 @@ import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
-import { mapLayerForIndex, useWorkspace } from "./workspace";
+import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite } from "./workspace";
 
 /** A date in the strip: an analysed observation and/or a catalogue scene not analysed yet for this index. */
 type Card = { key: string; date: string; sceneId: string; obs: Observation | null; cloud: number | null };
@@ -62,7 +62,8 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
 export function IndexDock({ field }: { field: FieldT }) {
   const { can } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, setIndexLayerVisible, activeObservation, setActiveObservation, contrast } = useWorkspace();
+  const { activeIndex: ix, setIndexLayerVisible, activeObservation, setActiveObservation, contrast, mapLayer } = useWorkspace();
+  const comp = compositeOf(mapLayer);
   const obs = useFieldIndexObservations(field.id);
   const scenes = useApi<Scene[]>(`/fields/${field.id}/scenes?start=${daysAgo(180)}&end=${iso(new Date())}&max_cloud=60`, [field.id]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -190,11 +191,15 @@ export function IndexDock({ field }: { field: FieldT }) {
       </div>
       <div className="ixd-bar">
         <IndexPicker />
-        <div className="ixd-legend" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
-          <span className="num">{legendLabels[0]}</span>
-          <span className="ixd-ramp" style={{ background: indexRampCss(ix) }} />
-          <span className="num">{legendLabels[1]}</span>
-        </div>
+        {comp ? (
+          <div className="ixd-legend"><span className="num">{COMPOSITES.find((c) => c.id === comp)!.bands}</span><span className="subtle">{COMPOSITES.find((c) => c.id === comp)!.desc}</span></div>
+        ) : (
+          <div className="ixd-legend" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
+            <span className="num">{legendLabels[0]}</span>
+            <span className="ixd-ramp" style={{ background: indexRampCss(ix) }} />
+            <span className="num">{legendLabels[1]}</span>
+          </div>
+        )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>
           : <span className="ixd-clouds"><i /> Clouds</span>}
       </div>
@@ -202,9 +207,10 @@ export function IndexDock({ field }: { field: FieldT }) {
   );
 }
 
-/** "Contrasted NDVI ▾" — index + colour-scale picker shared by the map dock and the field page previews. */
+/** "Contrasted NDVI ▾" — indices and band combinations, plus the colour scale; shared by the map dock and the field page
+ *  previews. A band combination (natural colour, colour infrared, agriculture, SWIR) shows the picked date as a picture. */
 export function IndexPicker({ variant = "light", up = true }: { variant?: "light" | "dark"; up?: boolean }) {
-  const { activeIndex: ix, setActiveIndex, setMapLayer, setIndexLayerVisible, contrast, setContrast } = useWorkspace();
+  const { activeIndex: ix, setActiveIndex, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setContrast } = useWorkspace();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -213,32 +219,49 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [menu]);
+  const comp = compositeOf(mapLayer);
+  const compInfo = comp ? COMPOSITES.find((c) => c.id === comp)! : null;
   const pick = (k: FieldIndex) => { setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); setMenu(false); };
+  const pickComposite = (c: Composite) => { setMapLayer({ kind: "satellite", composite: c }); setIndexLayerVisible(true); setMenu(false); };
   const group = INDEX_GROUPS.find((g) => g.id === INDEX_INFO[ix].group)!;
   return (
     <div className={`ixd-pick ixd-pick--${variant}`} ref={ref}>
       <button type="button" className="ixd-pick-btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-        {variant === "dark" ? <span className="ixd-pick-mode">{group.label}</span> : contrast && <span className="ixd-pick-mode">Contrasted</span>}
-        <b>{INDEX_INFO[ix].label}</b><ChevronDown size={14} />
+        {compInfo ? <b>{compInfo.label}</b> : <>
+          {variant === "dark" ? <span className="ixd-pick-mode">{group.label}</span> : contrast && <span className="ixd-pick-mode">Contrasted</span>}
+          <b>{INDEX_INFO[ix].label}</b>
+        </>}
+        <ChevronDown size={14} />
       </button>
       {menu && (
-        <div className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} role="menu">
+        <div className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} role="menu" aria-label="Indices and band combinations">
+          <p className="ixd-menu-title">Indices and band combinations</p>
           <div className="ixd-mode" role="group" aria-label="Colour scale">
-            <button type="button" aria-pressed={contrast} onClick={() => setContrast(true)}>Contrasted</button>
-            <button type="button" aria-pressed={!contrast} onClick={() => setContrast(false)}>Absolute</button>
+            <button type="button" aria-pressed={contrast} disabled={!!comp} onClick={() => setContrast(true)}>Contrasted</button>
+            <button type="button" aria-pressed={!contrast} disabled={!!comp} onClick={() => setContrast(false)}>Absolute</button>
           </div>
           {INDEX_GROUPS.map((g) => (
             <div key={g.id} className="ixd-menu-group">
               <p>{g.label}</p>
               {g.indices.map((k) => (
-                <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => pick(k)}>
+                <button key={k} type="button" role="menuitemradio" aria-checked={!comp && k === ix} onClick={() => pick(k)}>
                   <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
                   <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
-                  {k === ix && <Check size={15} />}
+                  {!comp && k === ix && <Check size={15} />}
                 </button>
               ))}
             </div>
           ))}
+          <div className="ixd-menu-group">
+            <p>Band combinations</p>
+            {COMPOSITES.map((c) => (
+              <button key={c.id} type="button" role="menuitemradio" aria-checked={comp === c.id} onClick={() => pickComposite(c.id)}>
+                <span className="ixd-menu-ramp" style={{ background: c.swatch }} />
+                <span className="ixd-menu-text" title={c.desc}><b>{c.label}</b><small className="num">{c.bands}</small></span>
+                {comp === c.id && <Check size={15} />}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -91,7 +91,7 @@ export type FieldPanelMode = "closed" | "open" | "minimized";
 export type MapLayerSelection =
   | { kind: "crop" }
   | { kind: "productivity" }
-  | { kind: "satellite" }
+  | { kind: "satellite"; composite?: Composite }
   | { kind: "vegetation"; index: FieldIndex }
   | { kind: "moisture"; index: FieldIndex }
   | { kind: "soil"; index: FieldIndex }
@@ -106,6 +106,16 @@ export type IndexLayer = Extract<MapLayerSelection, { index: FieldIndex }>;
 export function isIndexLayer(layer: MapLayerSelection): layer is IndexLayer {
   return layer.kind === "vegetation" || layer.kind === "moisture" || layer.kind === "soil";
 }
+
+/** Sentinel-2 band combinations (R · G · B) shown as a picture of the field on a date. */
+export type Composite = "truecolor" | "falsecolor" | "agriculture" | "swir";
+export const COMPOSITES: { id: Composite; label: string; bands: string; desc: string; swatch: string }[] = [
+  { id: "truecolor", label: "Natural colour", bands: "B4 · B3 · B2", desc: "The field as the eye sees it", swatch: "linear-gradient(90deg,#6b5a3e,#8c8a5a,#3f6b3a)" },
+  { id: "falsecolor", label: "Colour infrared", bands: "B8 · B4 · B3", desc: "Healthy vegetation bright red", swatch: "linear-gradient(90deg,#3b3f5c,#b0413e,#e8564e)" },
+  { id: "agriculture", label: "Agriculture", bands: "B11 · B8 · B2", desc: "Crops bright green, bare soil brown", swatch: "linear-gradient(90deg,#8a5a3c,#6aa84f,#2f9e44)" },
+  { id: "swir", label: "Short-wave infrared", bands: "B12 · B8A · B4", desc: "Moisture, bare and burnt ground", swatch: "linear-gradient(90deg,#3a6b8c,#7ab36b,#c9a56b)" },
+];
+export const compositeOf = (l: MapLayerSelection): Composite | null => (l.kind === "satellite" ? l.composite ?? "truecolor" : null);
 
 export function mapLayerForIndex(ix: FieldIndex): MapLayerSelection {
   const g = INDEX_INFO[ix].group;

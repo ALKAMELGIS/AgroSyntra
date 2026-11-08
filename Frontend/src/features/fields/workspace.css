@@ -497,6 +497,8 @@
 .ixd-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-sunken); margin-bottom: 4px; }
 .ixd-mode button { height: 30px; border: none; border-radius: 8px; background: none; font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; }
 .ixd-mode button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08)); }
+.ixd-menu-title { margin: 2px 8px 8px; font-size: 13px; font-weight: 700; color: var(--text); }
+.ixd-mode button:disabled { opacity: .45; cursor: default; }
 .ixd-menu-group p { margin: 8px 8px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); }
 .ixd-menu-group button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: none; border-radius: 9px; background: none; cursor: pointer; text-align: left; color: var(--text); }
 .ixd-menu-group button:hover { background: var(--surface-sunken); }

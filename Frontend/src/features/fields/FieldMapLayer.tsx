@@ -9,7 +9,7 @@ import { liveTiles, resolveLive, useLiveConfig, contrastRange } from "@/lib/live
 import { INDEX_INFO, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "./indices";
 import { zoneName } from "./tabs/ZonesTab";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
-import { isIndexLayer, useWorkspace } from "./workspace";
+import { compositeOf, isIndexLayer, useWorkspace, type Composite } from "./workspace";
 
 function obsIndexMatches(o: Observation | null | undefined, indexKey: string): boolean {
   if (!o) return false;
@@ -33,22 +33,21 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
   const statusDrivesObs = statusOpen;
 
   const indexObs = useFieldIndexObservations(field.id);
+  const composite = compositeOf(mapLayer);
   const truecolorObs = useApi<Observation[]>(
-    mapLayer.kind === "satellite" ? `/fields/${field.id}/observations?index=truecolor` : null,
-    [field.id, mapLayer.kind],
+    composite === "truecolor" ? `/fields/${field.id}/observations?index=truecolor` : null,
+    [field.id, composite],
   );
 
   const indexKey =
     isIndexLayer(mapLayer)
       ? mapLayer.index
-      : mapLayer.kind === "satellite"
-        ? "truecolor"
-        : activeIndex;
+      : composite ?? activeIndex;
 
   const obsForIndex =
     isIndexLayer(mapLayer)
       ? indexObs.pick(mapLayer.index)
-      : mapLayer.kind === "satellite"
+      : composite === "truecolor"
         ? truecolorObs
         : null;
 
@@ -86,7 +85,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
+    if (!isIndexLayer(mapLayer)) return; // band combinations are drawn live for the timeline's date: nothing to analyse
     const obsData = obsForIndex?.data;
     const autoKey = `${field.id}:${indexKey}`;
     if (autoStarted.current === autoKey || !scenes.data?.length || !can("analysis:run")) return;
@@ -116,7 +115,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
+    if (!isIndexLayer(mapLayer)) return; // band combinations are drawn live for the timeline's date: nothing to analyse
     const obsData = obsForIndex?.data;
     if (obsIndexMatches(activeObservation, indexKey) && observationMapReady(activeObservation)) return;
 
@@ -139,7 +138,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
   useEffect(() => {
     if (statusDrivesObs) return;
-    if (!isIndexLayer(mapLayer) && mapLayer.kind !== "satellite") return;
+    if (!isIndexLayer(mapLayer)) return; // band combinations are drawn live for the timeline's date: nothing to analyse
     const o = activeObservation;
     if (!o?.scene_id || !can("analysis:run") || observationMapReady(o)) return;
     if (!obsIndexMatches(o, indexKey)) return;
@@ -228,8 +227,8 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     const indexOverlay =
       isIndexLayer(mapLayer)
         ? mapLayer.index
-        : mapLayer.kind === "satellite"
-          ? "truecolor"
+        : composite
+          ? composite
           : statusDrivesObs
             ? activeIndex
             : null;
@@ -241,8 +240,9 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       const indexMatches = obsIndexMatches(o, ix);
 
       // LIVE: stream the acquisition as tiles right away (no waiting for an analysis / image download)
-      const liveScene = indexMatches && o?.scene_id ? { id: o.scene_id, date: o.date }
-        : !statusDrivesObs ? (() => {
+      // a band combination shows the date picked on the timeline (any index), else the clearest recent scene
+      const liveScene = (indexMatches || composite) && o?.scene_id ? { id: o.scene_id, date: o.date }
+        : !statusDrivesObs || composite ? (() => {
           const best = [...(scenes.data ?? [])].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100) || b.date.localeCompare(a.date))[0];
           return best ? { id: best.id, date: best.date } : null;
         })() : null;
@@ -250,9 +250,9 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       // re-rendering it as live tiles would make every click wait for the server
       const storedReady = indexMatches && o != null && observationMapReady(o);
       if (liveCfg && liveScene && !storedReady) {
-        const range: [number, number] | null = ix !== "truecolor" && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
+        const range: [number, number] | null = !composite && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
           ? contrastRange(ix as FieldIndex, o.p10, o.p90) : null;
-        const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | "truecolor", range);
+        const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | Composite, range);
         void resolveLive(t).then((tiles) => {
           if (!cancelled) setLayers({ overlay: { tiles, bounds: t.bounds, tileSize: t.tileSize }, productivityZones: null, imageryLegend: null });
         });
@@ -261,7 +261,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
       const mapReady = indexMatches && o && observationMapReady(o);
 
-      if (ix !== "truecolor") {
+      if (!composite) {
         // the index legend lives in the timeline dock (horizontal, OneSoil-style); only problems go to the map legend slot
         setLayers({
           imageryLegend: sceneMessage && !mapReady ? { title: INDEX_INFO[ix as FieldIndex].label, message: sceneMessage } : null,

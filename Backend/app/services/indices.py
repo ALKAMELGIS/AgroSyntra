@@ -66,7 +66,10 @@ INDEX_DEFS: dict[str, dict[str, Any]] = {
     "cmr":   {"bands": ("swir16", "swir22"), "f": lambda b: b["swir16"] / b["swir22"], "range": (1.0, 2.0), "clip": (0, 5), "ramp": "ix_cmr", "feature": "advanced_indices"},
 }
 # Colour composites (no statistics): shown as images of the field, open to every plan with satellite access.
-COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green")}
+# band combinations (R, G, B): natural colour, colour infrared (vegetation red), agriculture (crops bright green,
+# bare soil brown) and short-wave infrared (moisture / burnt and bare ground)
+COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green"),
+                                               "agriculture": ("swir16", "nir", "blue"), "swir": ("swir22", "nir08", "red")}
 
 INDEX_BANDS = {k: v["bands"] for k, v in INDEX_DEFS.items()}
 ABS_RANGE = {k: v["range"] for k, v in INDEX_DEFS.items()}
