@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Sprout, Trash2, Upload, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
@@ -196,8 +196,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
               {menu && (
                 <div className="wx-pop fdx-menu" role="menu">
-                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/rotation/field/${field.id}`); }}><Sprout size={14} /> Crop rotation</button>}
-                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("attrs"); }}><Pencil size={14} /> Edit details</button>}
+                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } }); }}><Pencil size={14} /> Field settings</button>}
                   {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
                   {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
                   <button type="button" role="menuitem" onClick={() => exportField("geojson")}><Download size={14} /> Export GeoJSON</button>
@@ -222,7 +221,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {tool?.kind === "sampling" && <SamplingTab field={field} />}
           {tool?.kind === "notes" && <NotesTab field={field} />}
           {!tool && page === "status" && (
-            <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => nav(`/rotation/field/${field.id}`)}
+            <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } })}
               onCreateRx={() => { setPage("rx"); newRx(); }} onShowMap={onClose} />
           )}
           {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
@@ -232,7 +231,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
           {!tool && page === "spectral" && <SpectralLab field={field} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} onYield={() => setPage("yield")} />}
-          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => nav(`/rotation/field/${field.id}`)}
+          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } })}
             onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}
         </div>
       </div>

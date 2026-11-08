@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
+import { BarChart3, ClipboardList, Layers, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -14,6 +14,7 @@ import "./shell.css";
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
   { to: "/fields", label: "Fields", icon: Map, primary: true },
+  { to: "/manage", label: "Manage", icon: Layers, primary: false },
   { to: "/rotation", label: "Rotation", icon: Repeat2, primary: false },
   { to: "/sensors", label: "Sensors", icon: RadioTower, primary: false },
   { to: "/fleet", label: "Fleet", icon: Tractor, primary: true },

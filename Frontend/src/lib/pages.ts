@@ -12,6 +12,7 @@ export const pages = {
   integrations: () => import("../features/integrations/IntegrationsPage"),
   sensors: () => import("../features/sensors/SensorsPage"),
   rotation: () => import("../features/fields/RotationPage"),
+  manage: () => import("../features/fields/ManagePage"),
   admin: () => import("../features/admin/AdminApp"),
 };
 const once = new Map<string, Promise<unknown>>();

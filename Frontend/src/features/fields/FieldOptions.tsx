@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, CheckSquare, ChevronRight, Copy, Download, Eye, EyeOff, FolderInput, MapPin, Palette, Pencil, Plus, RotateCcw, Shapes,
-  SlidersHorizontal, Sprout, Star, Trash2, Type, ZoomIn } from "lucide-react";
+  SlidersHorizontal, Star, Trash2, Type, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -77,8 +77,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
               {f.display && Object.keys(f.display).length > 0 && <Item icon={<RotateCcw size={15} />} label="Reset style"
                 onClick={() => run(async () => { await api(`/fields/${f.id}`, { method: "PATCH", body: { display: {} } }); c.onChanged(); }, "Default style restored")} />}
               <hr />
-              <Item icon={<Pencil size={15} />} label="Edit details" onClick={() => { onClose(); setDlg({ kind: "details", field: f }); }} />
-              <Item icon={<Sprout size={15} />} label="Crop rotation" onClick={() => { onClose(); nav(`/rotation/field/${f.id}`); }} />
+              <Item icon={<Pencil size={15} />} label="Field settings" onClick={() => { onClose(); nav(`/manage/${f.id}`, { state: { back: "/fields" } }); }} />
               <Item icon={<Shapes size={15} />} label="Edit boundary on map" onClick={() => editBoundary(f)} />
               <Item icon={<Copy size={15} />} label="Duplicate" onClick={() => run(async () => { const d = await api<FieldT>(`/fields/${f.id}/duplicate`, { method: "POST" }); c.onChanged(); return d; }, "Field duplicated")} />
               <Sub icon={<FolderInput size={15} />} label="Move to farm" onClick={() => setSub("move")} />

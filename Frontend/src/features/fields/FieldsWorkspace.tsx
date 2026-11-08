@@ -1,6 +1,6 @@
 import { Columns2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { trackSegments, type FleetLive, type TrackT } from "@/features/fleet/types";
 import type { FleetLayer } from "@/gis/GisMap";
@@ -133,6 +133,23 @@ export default function FieldsWorkspace() {
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
+  // "Edit boundaries" from the field editing page arrives as /fields/:id?edit=boundary
+  const [qs, setQs] = useSearchParams();
+  const editAsk = useRef<string | null>(qs.get("edit") === "boundary" ? fieldId ?? null : null); // remembered: the workspace may rewrite the address first
+  useEffect(() => {
+    if (!editAsk.current || !selected || selected.id !== editAsk.current) return;
+    editAsk.current = null;
+    if (qs.get("edit")) setQs({}, { replace: true });
+    const f = selected;
+    // after the per-field reset below has run for this field
+    window.setTimeout(() => setTool({
+      kind: "edit", label: `Editing ${f.name}`, geometry: f.geometry, fieldId: f.id,
+      onSave: async (g) => {
+        try { await api(`/fields/${f.id}`, { method: "PATCH", body: { geometry: g } }); setTool(null); toast("Boundary saved — satellite statistics will be recomputed for the new shape"); void fields.reload(); }
+        catch (e) { toast(errorMessage(e), true); }
+      },
+    }), 0);
+  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
 
   // ---- fleet & live tracking (same map): live positions polled every 5 s on /fleet, 20 s elsewhere

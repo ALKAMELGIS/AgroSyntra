@@ -528,7 +528,7 @@ test("crop rotation: seasons × fields, warnings, two crops a season, field out 
   const myCell = (i: number) => (phone ? page.locator(".crm-list li").nth(i).locator(".crm-cell") : page.locator("tbody tr").nth(i).locator(`.cr-cell[data-season="${mySeason}"]`));
   // a cell opens the field's page (no pop-up), on that season
   await myCell(0).locator(".cr-empty").click();
-  await expect(page).toHaveURL(/\/rotation\/field\/[^?]+\?season=/);
+  await expect(page).toHaveURL(/\/manage\/[^?]+\?season=/);
   const sid = new URL(page.url()).searchParams.get("season")!;
   const sec = page.locator(`#fr-${sid}`);
   await expect(sec).toBeVisible({ timeout: 15000 });
@@ -583,10 +583,10 @@ test("field crop rotation: every season of one field, live rotation warnings whi
   const row = page.locator(".wx-row").filter({ hasText: "Pivot 3" }).first();
   await expect(row).toBeVisible({ timeout: 20000 });
   await row.locator(".wx-kebab").evaluate((e: HTMLElement) => e.click());
-  await page.getByRole("menuitem", { name: "Crop rotation" }).click();
-  await expect(page).toHaveURL(/\/rotation\/field\//);
+  await page.getByRole("menuitem", { name: "Field settings" }).click();
+  await expect(page).toHaveURL(/\/manage\/[0-9a-f-]+$/);
   const pg = page.locator(".rpg");
-  await expect(pg.getByRole("heading", { name: "Pivot 3" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByLabel("Field name")).toHaveValue("Pivot 3", { timeout: 15000 });
   await expect(pg.locator(".fr-season").first()).toBeVisible({ timeout: 15000 });
   expect(await pg.locator(".fr-season").count()).toBeGreaterThan(1);
   await expectNoHorizontalScroll(page);
@@ -597,8 +597,7 @@ test("field crop rotation: every season of one field, live rotation warnings whi
   await expect(sec.locator(".cr-ed-note--risk, .cr-ed-note--caution").first()).toBeVisible({ timeout: 10000 });
   await expect(page.locator(".rpg-bar").getByRole("button", { name: "Save" })).toBeEnabled();
   await page.locator(".rpg-bar").getByRole("button", { name: "Cancel" }).click();
-  await expect(page).toHaveURL(/\/rotation$/);
-  await expect(page.locator(".cr-table, .crm-list").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/fields/); // back where it was opened from
   expect(errors).toEqual([]);
 });
 
@@ -689,5 +688,51 @@ test("side rail: every section visible, organization tools in the account menu, 
   await menu.getByRole("menuitem", { name: "Team" }).click();
   await expect(page).toHaveURL(/\/team$/);
   await expect(menu).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("field editing page: name, picture, border editing, field details and crop rotation on one page — no pop-ups", async ({ page }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/rotation`);
+  await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
+  await expect(page).toHaveURL(/\/manage\//);
+  await expect(page.getByLabel("Field name")).toHaveValue("Pivot 2", { timeout: 15000 });
+  for (const h of ["Field border editing", "Field details", "Crop rotation"]) await expect(page.getByRole("heading", { name: h })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  // Save stays off until something changes
+  const save = page.locator(".rpg-bar").getByRole("button", { name: "Save" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Field name").fill("Pivot 2 (edited)");
+  await expect(save).toBeEnabled();
+  await page.locator(".rpg-bar").getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/\/rotation$/);
+  // Edit boundaries opens the map with the boundary editor on that field
+  await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
+  await page.getByRole("button", { name: "Edit boundaries" }).click();
+  await expect(page).toHaveURL(/\/fields\//);
+  await expect(page.getByText(/Editing Pivot 2/).first()).toBeAttached({ timeout: 20000 }); // the boundary editor is on (phones hide its long label)
+  await expect(page.getByRole("button", { name: /Save boundary/ }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("field management: its own page in the rail, every drawn field with farm, crop, irrigation, soil, status; opens the field's settings", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/manage`);
+  await expect(page.getByRole("heading", { name: "Field management" })).toBeVisible({ timeout: 20000 });
+  if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: "Manage" })).toHaveClass(/active/);
+  const rows = page.locator("button.fm-tr");
+  await expect(rows.first()).toBeAttached({ timeout: 15000 });
+  expect(await rows.count()).toBeGreaterThan(1);
+  await expectNoHorizontalScroll(page);
+  await page.getByLabel("Search fields or crops").fill("Pivot 3");
+  await expect(rows).toHaveCount(1);
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/manage\/[0-9a-f-]+$/);
+  await expect(page.getByLabel("Field name")).toHaveValue("Pivot 3", { timeout: 15000 });
+  await page.locator(".rpg-back").click();
+  await expect(page).toHaveURL(/\/manage$/);
   expect(errors).toEqual([]);
 });

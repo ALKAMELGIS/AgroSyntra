@@ -1,10 +1,9 @@
 import { useMemo } from "react";
-import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert } from "@/design-system/components";
 import type { FieldT } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { AllocateDialog, CropRotation, SeasonDialog, type RotCrop, type RotData, type RotSeason } from "./CropRotation";
-import { FieldRotationPage } from "./FieldRotation";
 import { RotationInsights } from "./RotationInsights";
 import { RotPage } from "./RotPage";
 import "./rotation.css";
@@ -12,7 +11,7 @@ import "./rotation.css";
 /**
  * Crop rotation as its own full page (no map behind, no pop-up windows):
  *   /rotation                     fields × seasons
- *   /rotation/field/:id?season=   one field, every season (field editing)
+ *   (a field's own page is in Field management: /manage/:id)
  *   /rotation/allocate/:seasonId  automatic crop allocation
  *   /rotation/season/new | /:id   create / edit a season
  *   /rotation/insights            yield through the rotation
@@ -37,14 +36,13 @@ export default function RotationPage() {
       <Routes>
         <Route index element={
           <CropRotation fields={list} rot={rot} onChanged={reload}
-            onOpenField={(id, sid) => nav(`/rotation/field/${id}${sid ? `?season=${sid}` : ""}`)}
+            onOpenField={(id, sid) => nav(`/manage/${id}${sid ? `?season=${sid}` : ""}`, { state: { back: "/rotation" } })}
             onAllocate={(sid) => nav(`/rotation/allocate/${sid}`)}
             onSeason={(id) => nav(`/rotation/season/${id}`)}
             onInsights={() => nav("/rotation/insights")}
             onAddField={() => nav("/fields")} />
         } />
-        <Route path="field/:fieldId" element={<FieldView fields={list} loading={!fields.data} onDone={() => { reload(); home(); }} onBack={home}
-          onNewSeason={(fid) => nav("/rotation/season/new", { state: { back: `/rotation/field/${fid}` } })} />} />
+        <Route path="field/:fieldId" element={<LegacyField />} />
         <Route path="allocate/:seasonId" element={<AllocateView seasons={seasons} loading={!rot.data || !fields.data} fields={list} cropsOf={cropsOf} outOf={outOf}
           onBack={home} onApplied={() => { reload(); home(); }} />} />
         <Route path="season/:seasonId" element={<SeasonView seasons={seasons} loading={!rot.data}
@@ -60,12 +58,11 @@ function Loading({ onBack }: { onBack: () => void }) {
   return <RotPage title="…" onClose={onBack}><div className="cr-loading" style={{ minHeight: 240, margin: 0 }} /></RotPage>;
 }
 
-function FieldView({ fields, loading, onDone, onBack, onNewSeason }: { fields: FieldT[]; loading: boolean; onDone: () => void; onBack: () => void; onNewSeason: (fieldId: string) => void }) {
+/** old address of the field page: it lives in Field management now */
+function LegacyField() {
   const { fieldId } = useParams();
   const [q] = useSearchParams();
-  const f = fields.find((x) => x.id === fieldId);
-  if (!f) return loading ? <Loading onBack={onBack} /> : <RotPage title="Field not found" onClose={onBack}><p className="subtle">This field was removed or belongs to another organization.</p></RotPage>;
-  return <FieldRotationPage key={f.id} field={f} focusSeason={q.get("season")} onClose={onBack} onSaved={onDone} onNewSeason={() => onNewSeason(f.id)} />;
+  return <Navigate to={`/manage/${fieldId}${q.get("season") ? `?season=${q.get("season")}` : ""}`} replace state={{ back: "/rotation" }} />;
 }
 
 function AllocateView({ seasons, loading, fields, cropsOf, outOf, onBack, onApplied }: {
