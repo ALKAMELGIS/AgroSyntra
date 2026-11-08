@@ -55,7 +55,7 @@ export function App() {
           <Route path="/operations" element={<OperationsPage />} />
           <Route path="/trials" element={<TrialsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/assistant" element={<AssistantPage />} />
+          <Route path="/assistant/*" element={<AssistantPage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/settings" element={<SettingsPage />} />

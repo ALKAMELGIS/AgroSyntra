@@ -1,4 +1,5 @@
-import { Check, Leaf, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Leaf, Pencil, Plus, ScanLine, Trash2, TriangleAlert, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
 import { Alert, Button, Field, Input, Select, useToast } from "@/design-system/components";
@@ -197,6 +198,39 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
           {write && <Button className="fe-newseason" icon={<Plus size={15} />} onClick={onNewSeason}>New season</Button>}
         </div>
       )}
+      <PlantHealth fieldId={field.id} />
     </RotPage>
+  );
+}
+
+type Diagnosis = { id: string; crop: string; condition: string; confidence: number; status: string; taken_at: string; advice: { kind: string } };
+
+/** The field's plant-health record: every plant-camera diagnosis saved on it, newest first. */
+function PlantHealth({ fieldId }: { fieldId: string }) {
+  const nav = useNavigate();
+  const list = useApi<Diagnosis[]>(`/plant/detections?field_id=${fieldId}&limit=12`, [fieldId]);
+  const items = list.data ?? [];
+  const sick = items.filter((d) => d.condition.toLowerCase() !== "healthy").length;
+  return (
+    <section className="fe-sec fe-health">
+      <div className="fe-health-h">
+        <div><h2>Plant health</h2>
+          <p className="subtle">Diagnoses from the plant camera (on-device AI), with their photo and advice. Confirm in the field before treating.</p></div>
+        <Button icon={<ScanLine size={15} />} onClick={() => nav("/assistant/camera")}>Plant camera</Button>
+      </div>
+      {list.error ? <Alert tone="error">{errorMessage(list.error)}</Alert> : !list.data ? null : !items.length ? (
+        <p className="fe-health-empty">No diagnoses yet. Photograph a leaf in this field with the plant camera and save it here.</p>
+      ) : <>
+        <p className="fe-health-sum" data-no-i18n>{sick ? `${sick} / ${items.length}` : `${items.length}`} <span>{sick ? "with a problem" : "all healthy"}</span></p>
+        <ul className="fe-health-list">
+          {items.map((d) => (
+            <li key={d.id}>
+              <i className={d.condition.toLowerCase() === "healthy" ? "ok" : d.advice?.kind === "viral" ? "bad" : ""} />
+              <span className="fe-h-txt"><b data-no-i18n>{d.crop} · {d.condition}</b><small>{date(d.taken_at)} · {Math.round(d.confidence * 100)}%{d.status === "confirmed" ? " · confirmed" : ""}</small></span>
+            </li>
+          ))}
+        </ul>
+      </>}
+    </section>
   );
 }

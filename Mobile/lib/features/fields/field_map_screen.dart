@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme/tokens.dart';
 import '../notes/new_note_screen.dart';
+import '../plant/plant_camera_screen.dart';
 import '../sampling/sampling_screen.dart';
 import '../weather/weather_sheet.dart';
 
@@ -91,6 +92,7 @@ class _FieldMapScreenState extends State<FieldMapScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(f.name), actions: [
         IconButton(icon: const Icon(Icons.cloud_outlined), tooltip: 'Weather', onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => WeatherSheet(fieldId: f.id))),
+        IconButton(icon: const Icon(Icons.document_scanner_outlined), tooltip: 'Plant camera', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlantCameraScreen(fieldId: f.id)))),
         IconButton(icon: const Icon(Icons.science_outlined), tooltip: 'Soil sampling', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SamplingScreen(field: f)))),
       ]),
       body: Stack(children: [

@@ -406,3 +406,18 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
   .fm-tr > :nth-child(7) { grid-area: status; justify-self: end; } .fm-tr > :nth-child(8) { grid-area: go; }
   .fm-tr > :nth-child(3), .fm-tr > :nth-child(5), .fm-tr > :nth-child(6) { display: none; }
 }
+
+/* field page: plant health record */
+.fe-health { margin-top: 18px; }
+.fe-health-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fe-health-empty { margin: 4px 0 0; padding: 14px 16px; border: 1px dashed var(--border-strong, var(--border)); border-radius: 12px; font-size: 13px; color: var(--text-2); }
+.fe-health-sum { margin: 2px 0 6px; font-size: 13px; font-weight: 700; }
+.fe-health-sum span { font-weight: 500; color: var(--text-2); }
+.fe-health-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.fe-health-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fe-health-list i { width: 10px; height: 10px; border-radius: 50%; background: #F79009; flex: none; }
+.fe-health-list i.ok { background: #12B76A; }
+.fe-health-list i.bad { background: #D92D20; }
+.fe-h-txt { display: flex; flex-direction: column; min-width: 0; }
+.fe-h-txt b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fe-h-txt small { font-size: 11.5px; color: var(--text-3); }

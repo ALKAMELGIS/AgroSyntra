@@ -775,3 +775,40 @@ test("assistant page fits the screen and notifications (with the e-mail reminder
   expect(pb!.x + pb!.width).toBeLessThanOrEqual(viewport!.width);
   expect(errors).toEqual([]);
 });
+
+test("assistant agent: attach a soil-lab file and get findings; plant camera runs on the device and refuses an image that is not a leaf", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/assistant`);
+  const path = require("path");
+  await page.locator(".asst-input input[type=file]").setInputFiles(path.join(__dirname, "..", "fixtures", "soil-lab.csv"));
+  const chip = page.locator(".asst-chip:not(.is-up)", { hasText: "soil-lab.csv" });
+  await expect(chip).toBeVisible({ timeout: 20000 });
+  await expect(chip.locator("em")).toHaveText("4"); // pH, EC, organic matter and phosphorus out of range
+  await page.locator(".asst-input textarea").fill("Summarise this soil report");
+  await page.keyboard.press("Enter");
+  const answer = page.locator(".asst-msg.assistant").last();
+  await expect(answer).toContainText("Needs attention", { timeout: 20000 });
+  await expect(answer).toContainText("Pivot 1");
+  await expect(page.locator(".asst-msg.user").last().locator(".asst-msg-files")).toContainText("soil-lab.csv");
+  if ((viewport?.width ?? 0) > 1180) await expect(page.locator(".asst-side")).toContainText("soil-lab.csv");
+  // the composer stays on screen with the file chip and the tools
+  const box = await page.locator(".asst-input").boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+
+  // plant camera: a photo is diagnosed on this device (CPU), then saved to a field
+  await page.goto(`${APP}/assistant/camera`);
+  await expect(page.locator(".pc-run")).toContainText(/CPU/);
+  await page.getByRole("tab", { name: "Photo" }).click();
+  await page.locator(".pc-drop input[type=file]").setInputFiles(path.join(__dirname, "..", "..", "Frontend", "public", "brand", "icon-192.png"));
+  await expect(page.locator(".pc-result h2")).not.toBeEmpty({ timeout: 45000 });
+  await expect(page.locator(".pc-run")).toContainText(/ms/);
+  // a logo is not a leaf: the guard says so — no disease, no treatment, nothing to save
+  await expect(page.locator(".pc-result h2")).toHaveText("Not a leaf the model knows");
+  await expect(page.locator(".pc-result small")).toHaveText("Not sure");
+  await expect(page.locator(".pc-hint")).toBeVisible();
+  await expect(page.locator(".pc-advice")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save diagnosis" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});

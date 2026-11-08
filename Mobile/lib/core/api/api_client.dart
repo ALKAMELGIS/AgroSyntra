@@ -142,6 +142,18 @@ class ApiClient {
     });
     return jsonDecode(r.body);
   }
+
+  /// Multipart form with text fields and one file (e.g. a plant-camera result and its photo).
+  Future<dynamic> uploadForm(String path, Map<String, String> fields, String fileField, String filePath, String contentType) async {
+    final r = await _send(() async {
+      final req = http.MultipartRequest('POST', _u(path))
+        ..headers.addAll(headers())
+        ..fields.addAll(fields)
+        ..files.add(await http.MultipartFile.fromPath(fileField, filePath, contentType: _mediaType(contentType)));
+      return http.Response.fromStream(await req.send());
+    });
+    return jsonDecode(r.body);
+  }
 }
 
 MediaType _mediaType(String ct) {

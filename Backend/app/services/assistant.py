@@ -18,8 +18,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Alert, Field, IndexObservation, Operation
-from app.services import geo, irrigation, weather
+from app.models import Alert, Field, IndexObservation, Operation, PlantDetection, SamplePoint, SamplingPlan, SensorStation
+from app.services import docs_ai, geo, irrigation, weather
 from app.services.fleet.secrets import seal, unseal
 from app.services.settings_store import get_setting, set_setting
 
@@ -113,6 +113,8 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
                           "status": o.status} for o in ops],
         "water": [], "weather": None,
     }
+    names_by_id = {f.id: f.name for f in fields}
+    _extend(db, org_id, fields, snap, names_by_id)
     # water balance for the focused field, else the irrigated fields (the first few), and the week's weather
     targets = [f for f in fields if f.id == focus_id] or [f for f in fields if f.irrigation and f.irrigation != "rainfed"][:6]
     for f in targets:
@@ -143,6 +145,40 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
     return snap
 
 
+def _extend(db: Session, org_id: uuid.UUID, fields: list[Field], snap: dict, names: dict) -> None:
+    """Crop history, soil analyses, sensor readings and plant-camera findings — each part optional, never fatal."""
+    for f, out in zip(fields, snap["fields"], strict=False):
+        try:
+            out["history"] = [{"crop": c.crop, "season": getattr(c.season, "name", ""), "yield_t_ha": c.actual_yield_t_ha} for c in list(f.crops)[:4]]
+        except Exception:  # noqa: BLE001
+            out["history"] = []
+    try:
+        soil: dict[str, dict[str, list[float]]] = {}
+        q = (select(SamplingPlan.field_id, SamplePoint.results).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id)
+             .where(SamplingPlan.org_id == org_id, SamplePoint.results != {}))
+        for fid, res in db.execute(q).all()[:3000]:
+            for k, v in (res or {}).items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    soil.setdefault(names.get(fid, ""), {}).setdefault(k, []).append(float(v))
+        snap["soil"] = [{"field": n, **{k: round(sum(v) / len(v), 2) for k, v in m.items()}, "samples": max(len(v) for v in m.values())}
+                        for n, m in soil.items() if n]
+    except Exception:  # noqa: BLE001
+        snap["soil"] = []
+    try:
+        st = db.scalars(select(SensorStation).where(SensorStation.org_id == org_id).limit(12)).all()
+        snap["sensors"] = [{"station": s.name or s.external_id, "field": names.get(s.field_id, ""), **{k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float))},
+                            "last": s.last_communication.isoformat()[:16] if s.last_communication else None} for s in st]
+    except Exception:  # noqa: BLE001
+        snap["sensors"] = []
+    try:
+        ds = db.scalars(select(PlantDetection).where(PlantDetection.org_id == org_id, PlantDetection.status != "rejected")
+                        .order_by(PlantDetection.created_at.desc()).limit(10)).all()
+        snap["plant_findings"] = [{"field": names.get(d.field_id, ""), "crop": d.crop, "condition": d.condition, "confidence": round(d.confidence, 2),
+                                   "date": (d.taken_at or d.created_at).isoformat()[:10]} for d in ds]
+    except Exception:  # noqa: BLE001
+        snap["plant_findings"] = []
+
+
 def _at(d: dict, k: str, i: int):
     v = d.get(k) or []
     return v[i] if i < len(v) else None
@@ -161,10 +197,13 @@ do and why. Use units (ha, mm, m³, °C, km/h).
 NDMI below 0 suggests water stress.
 - Safety: give general agronomic guidance; for pesticide products and doses tell them to follow the label and local \
 regulations (UAE MOCCAE). Do not give financial or medical advice.
+- Files the user attached are in <file> tags: read them, cite figures from them exactly, link what they say to the \
+farm's fields, and say what is missing. Never claim to have read something that is not there.
+- plant_findings are results of the on-device plant camera (a model, not a lab test): treat them as leads to check.
 - Answer in the user's language ({lang})."""
 
 
-def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str) -> str:
+def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str, files: str = "") -> str:
     c = _cfg(db)
     key = (unseal(c["secret_enc"]) or {}).get("s")
     if not key:
@@ -174,7 +213,7 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str)
     while msgs and msgs[0]["role"] != "user":
         msgs.pop(0)
     farm = json.dumps(snap, ensure_ascii=False, separators=(",", ":"))
-    msgs.append({"role": "user", "content": f"<farm>{farm}</farm>\n\n{question[:2000]}"})
+    msgs.append({"role": "user", "content": f"<farm>{farm}</farm>\n{files}\n\n{question[:2000]}"})
     with httpx.Client(timeout=45, **_TRANSPORT) as cli:
         r = cli.post(ANTHROPIC, headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                      json={"model": c.get("model") or DEFAULT_MODEL, "max_tokens": 900,
@@ -189,16 +228,25 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str)
 
 
 def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
-           lang: str = "en") -> dict:
+           lang: str = "en", files: list | None = None) -> dict:
+    """``files``: AssistantFile rows attached to this question."""
     lang = "ar" if lang == "ar" else "en"
     snap = snapshot(db, org_id, focus_id)
+    files = files or []
     source = "builtin"
     text = None
     if configured(db):
         try:
-            text, source = _llm(db, snap, question, history or [], lang), "ai"
+            ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
+            text, source = _llm(db, snap, question, history or [], lang, ctx), "ai"
         except (AssistantError, httpx.HTTPError):
             text = None  # fall back to the built-in advisor, the farmer still gets an answer
+    if text is None and files:
+        parts = []
+        for f in files:
+            specific = docs_ai.answer_about(f.analysis, f.extract, question, lang == "ar")
+            parts.append(f"**{f.name}**\n" + (specific or f.analysis.get("summary") or ""))
+        text = "\n\n".join(parts)
     if text is None:
         text = Advisor(snap, lang).reply(question)
     return {"answer": text, "source": source, "suggestions": suggestions(snap, lang)}
@@ -250,6 +298,12 @@ class Advisor:
                           "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
         ql = q.lower()
         named = [f for f in self.s["fields"] if f["name"].lower() in ql]
+        if any(k in ql for k in ("disease", "pest", "camera", "diagnos", "infect", "مرض", "أمراض", "امراض", "آف", "افات", "كاميرا", "تشخيص", "إصابة", "اصابة")):
+            return self.plants()
+        if any(k in ql for k in ("soil", "ph", "salinity", "fertil", "nutrient", "تربة", "التربة", "ملوحة", "خصوبة", "تسميد", "عناصر")):
+            return self.soil()
+        if any(k in ql for k in ("sensor", "station", "metos", "حساس", "محطة")):
+            return self.sensors()
         if any(k in ql for k in ("irrigat", "water", "ري", "سقي", "مياه", "ماء")):
             return self.water()
         if any(k in ql for k in ("weather", "spray", "rain", "wind", "heat", "طقس", "رش", "مطر", "رياح", "حرارة", "الجو")):
@@ -262,6 +316,49 @@ class Advisor:
         if focus and any(k in ql for k in ("this field", "how is", "حال", "هذا الحقل")):
             return self.field(focus)
         return self.today()
+
+    def plants(self) -> str:
+        ps = self.s.get("plant_findings") or []
+        if not ps:
+            return self.t("No plant-camera findings yet. Open the plant camera, photograph a leaf and save the result to its field; I'll follow it here.",
+                          "لا توجد نتائج من كاميرا النبات بعد. افتح كاميرا النبات وصوّر ورقة واحفظ النتيجة في حقلها، وسأتابعها هنا.")
+        lines = [self.t("**Plant camera findings** (on-device model — confirm in the field)", "**نتائج كاميرا النبات** (نموذج على الجهاز — تحقّق في الحقل)")]
+        for p in ps[:8]:
+            where = f"**{p['field']}** · " if p["field"] else ""
+            lines.append(f"- {where}{p['crop']}: {p['condition']} ({p['confidence'] * 100:.0f}%) · {self.day(p['date'])}")
+        sick = [p for p in ps if p["condition"].lower() != "healthy"]
+        if sick:
+            lines.append(self.t("\nOpen each finding for treatment and prevention; products and doses must follow the label.",
+                                "\nافتح كل نتيجة لترى العلاج والوقاية؛ المبيدات وجرعاتها حسب الملصق."))
+        return "\n".join(lines)
+
+    def soil(self) -> str:
+        so = self.s.get("soil") or []
+        if not so:
+            return self.t("No soil analysis results yet. Create a sampling plan on a field and enter the lab results (pH, EC, organic matter, N-P-K), or attach the lab report here.",
+                          "لا توجد نتائج تحليل تربة بعد. أنشئ خطة عينات للحقل وأدخل نتائج المختبر (pH، EC، المادة العضوية، NPK)، أو أرفق تقرير المختبر هنا.")
+        lines = [self.t("**Soil (average of analysed samples)**", "**التربة (متوسط العينات المحللة)**")]
+        for r in so[:8]:
+            vals = ", ".join(f"{k} {v}" for k, v in r.items() if k not in ("field", "samples"))
+            lines.append(f"- **{r['field']}** · {vals} ({r['samples']} " + self.t("samples)", "عينة)"))
+            ph, ec = r.get("ph"), r.get("ec")
+            if isinstance(ph, (int, float)) and ph > 8.2:
+                lines.append(self.t("  alkaline: phosphorus, iron and zinc are less available — consider acidifying fertilisers and chelates.",
+                                    "  قلوية: يقل توفر الفوسفور والحديد والزنك — فكّر في أسمدة حمضية التأثير ومخلبيات."))
+            if isinstance(ec, (int, float)) and ec > 4:
+                lines.append(self.t("  saline: plan leaching irrigations and salt-tolerant crops.", "  مالحة: خطط لري الغسيل ومحاصيل تتحمل الملوحة."))
+        return "\n".join(lines)
+
+    def sensors(self) -> str:
+        st = self.s.get("sensors") or []
+        if not st:
+            return self.t("No sensor stations connected. Connect FieldClimate (METOS) in Sensors to see live readings here.",
+                          "لا توجد محطات حساسات مربوطة. اربط FieldClimate (METOS) من صفحة الحساسات لترى القراءات هنا.")
+        lines = [self.t("**Sensor stations (latest readings)**", "**محطات الحساسات (آخر القراءات)**")]
+        for s in st[:8]:
+            vals = ", ".join(f"{k} {v}" for k, v in s.items() if k not in ("station", "field", "last"))
+            lines.append(f"- **{s['station']}**" + (f" ({s['field']})" if s["field"] else "") + f": {vals}")
+        return "\n".join(lines)
 
     # -- pieces
     def _ndvi_word(self, v: float | None) -> str:

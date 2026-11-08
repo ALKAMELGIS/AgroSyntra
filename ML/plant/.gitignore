@@ -1,0 +1,6 @@
+# training outputs and caches (large); the shipped models live in Frontend/public/models and Mobile/assets/models
+out/
+cache/
+*.pt
+*.pth
+__pycache__/

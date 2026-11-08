@@ -1,15 +1,23 @@
-"""AgroSyntra Assistant: questions about the farm, answered from the organization's own data."""
+"""AgroSyntra Assistant: questions about the farm, answered from the organization's own data, attached files and the
+plant camera's findings."""
+import json
 import uuid
+from urllib.parse import quote
+from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from pydantic import Field as PField
+from sqlalchemy import select
 
-from app.api.deps import OrgContext, require
-from app.core.errors import NotFound
+from app.api.deps import OrgContext, get_owned, require
+from app.core.config import get_settings
+from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
-from app.models import Field
-from app.services import assistant
+from app.models import AssistantFile, Field, Note, PlantDetection
+from app.services import assistant, docs_ai, plant_ai, storage
+from app.services.audit import audit
 
 router = APIRouter(tags=["assistant"])
 
@@ -23,6 +31,7 @@ class AskIn(BaseModel):
     message: str = PField(min_length=1, max_length=2000)
     history: list[Turn] = PField(default_factory=list, max_length=20)
     field_id: uuid.UUID | None = None
+    files: list[uuid.UUID] = PField(default_factory=list, max_length=5)
     lang: str = "en"
 
 
@@ -32,9 +41,184 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
         f = ctx.db.get(Field, body.field_id)
         if f is None or f.org_id != ctx.org.id:
             raise NotFound("Field not found")
-    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang)
+    files = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File") for fid in dict.fromkeys(body.files)]
+    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang, files)
 
 
 @router.get("/assistant/status")
 def status(ctx: OrgContext = Depends(require(Perm.fields_read))):
     return {"ai": assistant.configured(ctx.db)}
+
+
+# ------------------------------------------------------------------ attached files
+
+def _file_out(f: AssistantFile) -> dict:
+    a = f.analysis or {}
+    return {"id": str(f.id), "name": f.name, "kind": f.kind, "size": f.size, "created_at": f.created_at.isoformat(),
+            "summary": a.get("summary", ""), "measures": a.get("measures", []), "flags": a.get("flags", []), "fields": a.get("fields", []),
+            "tables": [{"name": t["name"], "rows": t["rows"], "columns": t["columns"]} for t in a.get("tables", [])],
+            "pages": a.get("pages"), "words": a.get("words", 0)}
+
+
+@router.post("/assistant/files", status_code=201)
+async def upload_file(file: UploadFile = File(...), lang: str = Form("en"), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    name = (file.filename or "file").replace("/", "_").replace("\\", "_")[:255]
+    try:
+        kind = docs_ai.kind_of(name)
+    except docs_ai.FileError as e:
+        raise BadRequest(str(e)) from e
+    data = await file.read()
+    if len(data) > min(docs_ai.MAX_BYTES, get_settings().max_upload_mb * 1024 * 1024):
+        raise BadRequest("The file is larger than 15 MB.")
+    if not data:
+        raise BadRequest("The file is empty.")
+    try:
+        ex = docs_ai.extract(name, data)
+    except docs_ai.FileError as e:
+        raise BadRequest(str(e)) from e
+    names = list(ctx.db.scalars(select(Field.name).where(Field.org_id == ctx.org.id, Field.status != "archived")))
+    an = docs_ai.analyze(ex, names, "ar" if lang == "ar" else "en")
+    key = storage.put(f"orgs/{ctx.org.id}/assistant", data, name.rsplit(".", 1)[-1].lower())
+    f = AssistantFile(org_id=ctx.org.id, user_id=ctx.user.id, name=name, kind=kind, size=len(data), storage_key=key,
+                      extract=docs_ai.stored(ex), analysis=an)
+    ctx.db.add(f)
+    ctx.db.commit()
+    return _file_out(f)
+
+
+@router.get("/assistant/files")
+def list_files(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    rows = ctx.db.scalars(select(AssistantFile).where(AssistantFile.org_id == ctx.org.id, AssistantFile.user_id == ctx.user.id)
+                          .order_by(AssistantFile.created_at.desc()).limit(30)).all()
+    return [_file_out(f) for f in rows]
+
+
+@router.get("/assistant/files/{file_id}/download")
+def download_file(file_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    f = get_owned(ctx.db, AssistantFile, file_id, ctx.org.id, "File")
+    return Response(storage.get(f.storage_key), media_type="application/octet-stream",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f.name)}"})
+
+
+@router.delete("/assistant/files/{file_id}", status_code=204)
+def delete_file(file_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    f = get_owned(ctx.db, AssistantFile, file_id, ctx.org.id, "File")
+    if f.user_id != ctx.user.id:
+        ctx.require(Perm.org_manage)
+    storage.delete(f.storage_key)
+    ctx.db.delete(f)
+    ctx.db.commit()
+
+
+# ------------------------------------------------------------------ plant camera (results of on-device models)
+
+@router.get("/plant/advice")
+def plant_advice(label: str = Query(..., max_length=120), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    crop, cond = plant_ai.parse_label(label)
+    return {"label": label, "crop": crop, "condition": cond, "advice": plant_ai.advice(label)}
+
+
+@router.get("/plant/field-at")
+def plant_field_at(lat: float, lon: float, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    f = plant_ai.field_at(ctx.db, ctx.org.id, lat, lon)
+    return {"field_id": str(f.id) if f else None, "field_name": f.name if f else None}
+
+
+@router.post("/plant/detections", status_code=201)
+async def save_detection(result: str = Form(..., max_length=20_000), image: UploadFile | None = File(None),
+                         ctx: OrgContext = Depends(require(Perm.notes_write))):
+    """``result``: JSON {label, confidence, top:[{label,p}], boxes:[{label,p,x,y,w,h}], model, runtime, field_id?, lat?, lon?,
+    notes?, taken_at?} produced on the device."""
+    try:
+        r = json.loads(result)
+        label = str(r["label"])[:120]
+        conf = float(r.get("confidence", 0))
+    except (ValueError, KeyError, TypeError) as e:
+        raise BadRequest("Invalid detection result") from e
+    if not 0 <= conf <= 1:
+        raise BadRequest("Confidence must be between 0 and 1")
+    lat, lon = r.get("lat"), r.get("lon")
+    lat = float(lat) if isinstance(lat, (int, float)) and -90 <= lat <= 90 else None
+    lon = float(lon) if isinstance(lon, (int, float)) and -180 <= lon <= 180 else None
+    field = None
+    if r.get("field_id"):
+        try:
+            field = get_owned(ctx.db, Field, uuid.UUID(str(r["field_id"])), ctx.org.id, "Field")
+        except ValueError as e:
+            raise BadRequest("Invalid field") from e
+    elif lat is not None and lon is not None:
+        field = plant_ai.field_at(ctx.db, ctx.org.id, lat, lon)
+    key = None
+    if image is not None:
+        if (image.content_type or "") not in ("image/jpeg", "image/png", "image/webp"):
+            raise BadRequest("Only JPEG, PNG or WebP photos")
+        data = await image.read()
+        if len(data) > 8 * 1024 * 1024:
+            raise BadRequest("Photo too large (8 MB max)")
+        key = storage.put(f"orgs/{ctx.org.id}/plant", data, {"image/png": "png", "image/webp": "webp"}.get(image.content_type, "jpg"))
+    top = [{"label": str(t.get("label", ""))[:120], "p": round(float(t.get("p", 0)), 4)} for t in (r.get("top") or [])[:5] if isinstance(t, dict)]
+    boxes = [{k: (round(float(b[k]), 4) if k != "label" else str(b[k])[:60]) for k in ("label", "p", "x", "y", "w", "h") if k in b}
+             for b in (r.get("boxes") or [])[:50] if isinstance(b, dict)]
+    taken = None
+    if isinstance(r.get("taken_at"), str):
+        try:
+            taken = datetime.fromisoformat(r["taken_at"].replace("Z", "+00:00"))
+        except ValueError:
+            taken = None
+    d = plant_ai.save(ctx.db, ctx.org.id, ctx.user.id, label=label, confidence=conf, top=top, boxes=boxes,
+                      model=str(r.get("model", "")), runtime=str(r.get("runtime", "")), field=field, lat=lat, lon=lon,
+                      image_key=key, notes=str(r.get("notes", "")), taken_at=taken)
+    audit(ctx.db, "plant.detection", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="plant_detection", target_id=d.id,
+          data={"label": label, "confidence": conf, "field_id": str(field.id) if field else None})
+    ctx.db.commit()
+    return plant_ai.out(d, field.name if field else None)
+
+
+@router.get("/plant/detections")
+def list_detections(field_id: uuid.UUID | None = None, limit: int = Query(50, ge=1, le=200), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    q = select(PlantDetection).where(PlantDetection.org_id == ctx.org.id)
+    if field_id:
+        q = q.where(PlantDetection.field_id == field_id)
+    rows = ctx.db.scalars(q.order_by(PlantDetection.created_at.desc()).limit(limit)).all()
+    names = {f.id: f.name for f in ctx.db.scalars(select(Field).where(Field.org_id == ctx.org.id))}
+    return [plant_ai.out(d, names.get(d.field_id)) for d in rows]
+
+
+@router.get("/plant/detections/{det_id}/image")
+def detection_image(det_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    d = get_owned(ctx.db, PlantDetection, det_id, ctx.org.id, "Detection")
+    if not d.image_key:
+        raise NotFound("Photo")
+    ext = d.image_key.rsplit(".", 1)[-1]
+    return Response(storage.get(d.image_key), media_type={"png": "image/png", "webp": "image/webp"}.get(ext, "image/jpeg"))
+
+
+class DetPatch(BaseModel):
+    status: str | None = PField(default=None, pattern="^(auto|confirmed|rejected)$")
+    notes: str | None = PField(default=None, max_length=2000)
+
+
+@router.patch("/plant/detections/{det_id}")
+def update_detection(det_id: uuid.UUID, body: DetPatch, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    d = get_owned(ctx.db, PlantDetection, det_id, ctx.org.id, "Detection")
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(d, k, v)
+    ctx.db.commit()
+    f = ctx.db.get(Field, d.field_id) if d.field_id else None
+    return plant_ai.out(d, f.name if f else None)
+
+
+@router.delete("/plant/detections/{det_id}", status_code=204)
+def delete_detection(det_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    """A wrong diagnosis is removed with the scouting note it created on the field."""
+    d = get_owned(ctx.db, PlantDetection, det_id, ctx.org.id, "Detection")
+    note = ctx.db.get(Note, d.note_id) if d.note_id else None
+    if note is not None and note.org_id == ctx.org.id:
+        for ph in note.photos:
+            if ph.get("key") != d.image_key:
+                storage.delete(ph["key"])
+        ctx.db.delete(note)
+    if d.image_key:
+        storage.delete(d.image_key)
+    ctx.db.delete(d)
+    ctx.db.commit()

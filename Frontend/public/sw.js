@@ -4,6 +4,7 @@
  *  API calls are not cached here: the app keeps its own offline data (notes cache + outbox). */
 const SHELL = "ags-shell-v1";
 const TILES = "ags-tiles-v1";
+const MODELS = "ags-models-v1";
 const TILE_MAX = 4000;
 const TILE_HOSTS = ["server.arcgisonline.com", "services.arcgisonline.com", "api.mapbox.com", "tile.openstreetmap.org", "tiles.stadiamaps.com"];
 
@@ -14,7 +15,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (![SHELL, TILES].includes(k)) await caches.delete(k);
+    for (const k of await caches.keys()) if (![SHELL, TILES, MODELS].includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -41,6 +42,15 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
+  if (url.pathname.startsWith("/models/")) {
+    e.respondWith((async () => {
+      const c = await caches.open(MODELS);
+      const hit = await c.match(req);
+      const net = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit || Response.error());
+      return hit || net;
+    })());
+    return;
+  }
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).then((r) => { caches.open(SHELL).then((c) => c.put("/index.html", r.clone())); return r; })
       .catch(async () => (await caches.match("/index.html")) || Response.error()));

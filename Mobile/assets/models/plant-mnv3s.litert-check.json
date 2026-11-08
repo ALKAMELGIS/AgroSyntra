@@ -1,0 +1,20 @@
+{
+ "shipped": "float32",
+ "float16": {
+  "error": "tflite/kernels/conv.cc:360 input_type == kTfLiteFloat32 || input_type == kTfLiteUInt8 || input_type == kTfLiteInt8 || input_type == kTfLiteInt16 was not true.Node number 1 (CONV_2D) failed to prepare."
+ },
+ "float32": {
+  "n": 500,
+  "same_top_class": 1.0,
+  "accuracy_litert": 0.996,
+  "accuracy_onnx": 0.996,
+  "max_abs_prob_diff": 1e-05,
+  "size_mb": 7.67,
+  "input": [
+   1,
+   224,
+   224,
+   3
+  ]
+ }
+}
