@@ -1255,7 +1255,7 @@ const ROT: Record<string, string> = {
   "Previous crop": "المحصول السابق", "No crop": "بدون محصول", "No field breaks a rotation rule.": "لا يخالف أي حقل قواعد الدورة الزراعية.",
   "Field": "الحقل", "kept": "مُبقى", "A season with this name exists": "يوجد موسم بهذا الاسم", "Must be after the start": "يجب أن يكون بعد البداية",
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
-  "Nothing planted": "لا شيء مزروع", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
+  "Nothing planted": "لا شيء مزروع", "Crop history": "سجل المحاصيل", "Plan": "خطة", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
   "Average yield": "متوسط الإنتاجية", "Nothing changed": "لم يتغير شيء",
   "Create a season (e.g. 2026 or 2025/26) to record what grows on this field.": "أنشئ موسماً (مثل 2026 أو 2025/26) لتسجيل ما يُزرع في هذا الحقل.", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
   "Create a season and assign a crop to every field.": "أنشئ موسماً وحدد محصولاً لكل حقل.",

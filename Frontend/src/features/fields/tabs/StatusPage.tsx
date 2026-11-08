@@ -1,4 +1,6 @@
 import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
+import { CropTimeline } from "../CropTimeline";
+import { currentCrop } from "../crops";
 import { analyse } from "../analyse";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
@@ -79,9 +81,9 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
   const [wxOpen, setWxOpen] = useState(false);
-  const running = (() => { const c = field.crops[0]; return !!c?.sowing_date && Date.parse(c.sowing_date) <= Date.now() && (!c.harvest_date || Date.parse(c.harvest_date) >= Date.now()); })();
+  const running = (() => { const c = currentCrop(field); return !!c?.sowing_date && Date.parse(c.sowing_date) <= Date.now() && (!c.harvest_date || Date.parse(c.harvest_date) >= Date.now()); })();
   const defPeriod = usePeriod(field, running ? "season" : "year");
-  const sowing = field.crops[0]?.sowing_date;
+  const sowing = currentCrop(field)?.sowing_date;
   const presets = useMemo<RangePreset[]>(() => [
     ...(sowing ? [{ label: "This season", range: (): [string, string] => [sowing, todayYmd()] }] : []),
     ...RANGE_PRESETS,
@@ -174,7 +176,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const crop = field.crops[0];
+  const crop = currentCrop(field);
   const c = wx.data?.current;
   const sownDays = crop?.sowing_date ? Math.floor((Date.now() - Date.parse(crop.sowing_date)) / DAY) : null;
 
@@ -203,6 +205,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
           ) : <span className="subtle">Weather unavailable{wx.error ? ` · ${wx.error.message}` : ""}</span>}
         </button>
       </div>
+      <CropTimeline field={field} onOpen={onEditCrop} />
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>

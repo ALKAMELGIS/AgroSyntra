@@ -202,3 +202,23 @@
   .fr-row:last-of-type { border-bottom: none; }
   .fr-row .fr-icon { justify-self: end; }
 }
+
+/* crop history strip on the field page */
+.ct { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.ct-head { display: flex; align-items: center; gap: 10px; }
+.ct-head h3 { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+.ct-head h3 svg { color: var(--text-2); }
+.ct-risk { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, #E5484D 12%, var(--surface)); color: #B42318; font-size: 11.5px; font-weight: 700; }
+.ct-open { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 2px; border: none; background: none; font-size: 12.5px; font-weight: 600; color: var(--accent-strong, var(--accent)); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.ct-open:hover { background: var(--surface-2); }
+[dir="rtl"] .ct-open svg { transform: scaleX(-1); }
+.ct-track { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.ct-item { position: relative; flex: 0 0 132px; display: flex; flex-direction: column; gap: 5px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-align: start; cursor: pointer; color: var(--text); }
+.ct-item:hover { border-color: var(--border-strong); }
+.ct-item.is-current { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.ct-item.is-future { border-style: dashed; }
+.ct-season { font-size: 11.5px; font-weight: 700; color: var(--text-2); padding-inline-end: 18px; }
+.ct-bars { display: flex; flex-direction: column; gap: 3px; }
+.ct-bar { display: flex; align-items: center; min-height: 24px; padding: 0 7px; border-inline-start: 3px solid; border-radius: 3px; font-size: 12px; font-weight: 500; min-width: 0; }
+.ct-bar--empty { border-color: var(--border-strong); background: var(--surface-sunken); color: var(--text-3); }
+.ct-item .cr-flag { top: 8px; inset-inline-end: 8px; }

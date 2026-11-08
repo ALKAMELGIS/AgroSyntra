@@ -64,6 +64,27 @@ GOOD_AFTER: dict[tuple[str, str], str] = {
 }
 
 
+def current_planting(db, f, day: date | None = None) -> dict | None:
+    """The crop on a field on a given day, from its rotation: the latest season that has started, and within it
+    (two crops a season) the crop whose planting / harvest dates contain the day, else the last one planted."""
+    from app.models import Season  # local: models import nothing from services
+    day = day or date.today()
+    for fs in f.crops:
+        s = db.get(Season, fs.season_id)
+        if s is None or s.start_date > day:
+            continue
+        entries = [{"crop": fs.crop, "variety": fs.variety, "sowing_date": fs.sowing_date, "harvest_date": fs.harvest_date}]
+        for e in fs.extra or []:
+            entries.append({**e, "sowing_date": date.fromisoformat(e["sowing_date"]) if e.get("sowing_date") else None,
+                            "harvest_date": date.fromisoformat(e["harvest_date"]) if e.get("harvest_date") else None})
+        growing = [e for e in entries if e["sowing_date"] and e["sowing_date"] <= day and (not e["harvest_date"] or e["harvest_date"] >= day)]
+        if growing:
+            return growing[-1] | {"season_id": str(s.id), "season": s.name}
+        planted = [e for e in entries if e["sowing_date"] and e["sowing_date"] <= day]
+        return (planted[-1] if planted else entries[0]) | {"season_id": str(s.id), "season": s.name}
+    return None
+
+
 def info(crop: str) -> tuple[str, int, int, bool]:
     """(family, min_gap_years, max_in_a_row, perennial) for a crop name; unknown crops are their own family, gap 2."""
     k = crop.strip().lower()

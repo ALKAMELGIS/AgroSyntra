@@ -1,9 +1,10 @@
 import type { FieldT } from "@/lib/api";
 import { date, ha } from "@/lib/format";
+import { currentCrop } from "./crops";
 import type { FieldMapLabel } from "./workspace";
 
 export function primaryCrop(field: FieldT): string {
-  const c = field.crops?.[0];
+  const c = currentCrop(field);
   return c?.crop?.trim() || "—";
 }
 
@@ -28,7 +29,7 @@ export function fieldAttributeLabel(
   field: FieldT,
   layer: "planting" | "harvest" | "yield",
 ): string {
-  const c = field.crops?.[0];
+  const c = currentCrop(field);
   if (layer === "planting") return c?.sowing_date ? date(c.sowing_date) : "—";
   if (layer === "harvest") return c?.harvest_date ? date(c.harvest_date) : "—";
   if (c?.actual_yield_t_ha != null) return `${c.actual_yield_t_ha} t/ha`;

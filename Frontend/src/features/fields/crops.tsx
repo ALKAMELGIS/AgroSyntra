@@ -1,5 +1,6 @@
 import { ChevronsUpDown, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Crop, FieldT } from "@/lib/api";
 
 /** Crop catalogue (OneSoil-like list; free text is still accepted). */
 export const CROP_LIST = [
@@ -83,4 +84,17 @@ export function CropSelect({ value, onChange, placeholder = "Select…", extra =
       )}
     </div>
   );
+}
+
+/** What is on the field now, from its rotation: crops[0] is the latest season that has started (the server orders
+ *  them); with two crops in that season, the one whose planting / harvest dates contain today, else the last planted. */
+export function currentCrop(field: FieldT): (Crop & { second?: boolean }) | null {
+  const c = field.crops?.[0];
+  if (!c) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const all = [{ ...c, second: false }, ...(c.extra ?? []).map((e) => ({ ...c, ...e, variety: e.variety ?? "", sowing_date: e.sowing_date ?? null, harvest_date: e.harvest_date ?? null, second: true }))];
+  const growing = all.filter((e) => e.sowing_date && e.sowing_date <= today && (!e.harvest_date || e.harvest_date >= today));
+  if (growing.length) return growing[growing.length - 1];
+  const planted = all.filter((e) => e.sowing_date && e.sowing_date <= today);
+  return planted.length ? planted[planted.length - 1] : all[0];
 }

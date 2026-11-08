@@ -96,3 +96,35 @@ def test_rotation_api(client, make_account):
     assert client.get(f"{B}/rotation", headers=other.h).json()["cells"] == []
     assert client.put(f"{B}/rotation/cells/{f1['id']}/{s25['id']}", headers=other.h, json={"crops": []}).status_code == 404
     assert client.get(f"{B}/rotation", headers={"Authorization": a.h["Authorization"]}).status_code in (400, 403)
+
+
+@needs_db
+def test_current_crop_comes_from_the_rotation(client, make_account):
+    """crops[0] is the latest season that has started (not whatever row was saved first), and irrigation plans with
+    the crop growing today — also the second crop of a season."""
+    from datetime import date as d, timedelta
+
+    from app.db.session import SessionLocal
+    from app.models import Field
+    from app.services.irrigation import config_for
+    from app.services.rotation import current_planting
+
+    a = make_account()
+    f = client.post(f"{B}/fields", headers=a.h, json={"name": "Hist", "geometry": FIELD}).json()
+    today = d.today()
+    y = today.year
+    mk = lambda n, a0, b0: client.post(f"{B}/seasons", headers=a.h, json={"name": n, "start_date": a0, "end_date": b0}).json()  # noqa: E731
+    future = mk("Next", f"{y + 1}-01-01", f"{y + 1}-12-31")
+    old = mk("Old", f"{y - 2}-01-01", f"{y - 2}-12-31")
+    now = mk("Now", (today - timedelta(days=100)).isoformat(), (today + timedelta(days=200)).isoformat())
+    client.put(f"{B}/rotation/cells/{f['id']}/{future['id']}", headers=a.h, json={"crops": [{"crop": "Peas"}]})
+    client.put(f"{B}/rotation/cells/{f['id']}/{old['id']}", headers=a.h, json={"crops": [{"crop": "Sunflower"}]})
+    client.put(f"{B}/rotation/cells/{f['id']}/{now['id']}", headers=a.h, json={"crops": [
+        {"crop": "Barley, winter", "sowing_date": (today - timedelta(days=90)).isoformat(), "harvest_date": (today - timedelta(days=10)).isoformat()},
+        {"crop": "Sorghum", "sowing_date": (today - timedelta(days=5)).isoformat()}]})
+    fl = next(x for x in client.get(f"{B}/fields", headers=a.h).json() if x["id"] == f["id"])
+    assert [c["crop"] for c in fl["crops"]] == ["Barley, winter", "Sunflower", "Peas"]
+    with SessionLocal() as db:
+        fo = db.get(Field, __import__("uuid").UUID(f["id"]))
+        assert current_planting(db, fo)["crop"] == "Sorghum"  # barley is harvested, sorghum is growing
+        assert config_for(fo)["crop"] == "Sorghum"

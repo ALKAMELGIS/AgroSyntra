@@ -1,3 +1,4 @@
+import { currentCrop } from "./crops";
 import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Empty, Spinner } from "@/design-system/components";
@@ -219,7 +220,7 @@ export function FieldExplorer(p: Props) {
                     <span className="wx-row-main">
                       <span className="wx-row-name truncate">{x.name}</span>
                       <span className="wx-row-sub truncate num">
-                        {ha(x.area_ha)}{x.crops[0] ? ` · ${x.crops[0].crop}` : ""}
+                        {ha(x.area_ha)}{currentCrop(x) ? ` · ${currentCrop(x)!.crop}` : ""}
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
                       </span>
                     </span>

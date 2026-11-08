@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy import Date, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, case, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.types import DateTime, Geometry, JSONB, UUID
@@ -55,7 +55,9 @@ class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     # How this field is drawn on the map, set from its options menu: {color, opacity (fill 0–1), outline, width}; empty = default
     display: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
 
-    crops: Mapped[list["FieldSeason"]] = relationship(back_populates="field", cascade="all, delete-orphan")
+    # crop history, ordered so that crops[0] is the latest season that has started (what is on the field now);
+    # planned future seasons come after the history
+    crops: Mapped[list["FieldSeason"]] = relationship(back_populates="field", cascade="all, delete-orphan", order_by=lambda: _crop_order())
 
 
 class FieldSeason(IdMixin, TimestampMixin, TenantMixin, Base):
@@ -173,3 +175,8 @@ class MonitoringState(IdMixin, TimestampMixin, TenantMixin, Base):
 
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_result: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+def _crop_order():
+    start = select(Season.start_date).where(Season.id == FieldSeason.season_id).correlate_except(Season).scalar_subquery()
+    return [case((start <= func.current_date(), 0), else_=1), start.desc(), FieldSeason.created_at.desc()]

@@ -54,8 +54,15 @@ def kc_from_ndvi(ndvi: float) -> float:
 
 
 def config_for(f: Field) -> dict:
-    """Effective configuration: field settings over defaults derived from crop, soil and irrigation type."""
-    crop = f.crops[0].crop if f.crops else ""
+    """Effective configuration: field settings over defaults derived from crop, soil and irrigation type.
+    The crop is the one growing today according to the field's crop rotation (also the second crop of a season)."""
+    from sqlalchemy.orm import object_session
+
+    from app.services.rotation import current_planting
+
+    db = object_session(f)
+    now = current_planting(db, f) if db is not None else None
+    crop = now["crop"] if now else (f.crops[0].crop if f.crops else "")
     kc_mid, root, p = crop_params(crop)
     system = (f.irrigation_config or {}).get("system") or (f.irrigation or "").lower() or "drip"
     base = {"system": system, "efficiency": EFFICIENCY.get(system, 0.8), "flow_m3h": None, "pivot_mm_at_100": None,
