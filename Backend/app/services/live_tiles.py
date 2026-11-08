@@ -7,7 +7,9 @@ Kept light on purpose:
  - remote COGs stay open per worker thread (no new HTTP handshake + header read for every tile and band);
  - a band window wanted by several tiles/fields at the same moment is read once (the others wait for that read);
  - index tiles are written as 8-bit palette PNGs (the ramp in 254 steps): several times smaller and faster to encode
-   than RGBA, same colours on screen.
+   than RGBA, same colours on screen;
+ - a tile clipped to a field is cut from that field's band window (one read per band for the whole field, kept in
+   memory and on disk by the analysis), so opening the map costs no remote reads once a field has been analysed.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ from rasterio.vrt import WarpedVRT
 
 from app.core.errors import BadRequest, UpstreamError
 from app.services import indices
-from app.services.geo import project
+from app.services.geo import area_ha, project
 
 TILE = 256
 _R = 6378137.0
@@ -135,6 +137,46 @@ def _tile_bands(scene: dict, names: list[str], z: int, x: int, y: int) -> dict[s
     return out
 
 
+FIELD_WINDOW_MAX_HA = 2_000  # larger fields: per-tile reads (a whole window would be too big for one tile)
+
+
+def _field_tile_bands(scene: dict, geom4326, names: list[str], z: int, x: int, y: int):
+    """Reflectance + SCL of one tile cut from the field's cached band window (indices.read_bands_cached): every tile of
+    the field — at every zoom — comes from one read per band, which the analysis has usually saved on disk already."""
+    from rasterio.warp import reproject
+
+    st = indices.read_bands_cached(scene, geom4326, names, superset=False)
+    t = transform_from_bounds(*tile_bounds(z, x, y), TILE, TILE)
+    coarse = 156543.034 / 2 ** z * math.cos(math.radians(geom4326.centroid.y)) > 12  # tile pixel coarser than 10 m
+    data: dict[str, np.ndarray] = {}
+    for n in names:
+        dst = np.full((TILE, TILE), np.nan, np.float32)
+        reproject(st.bands[n], dst, src_transform=st.transform, src_crs=st.crs, dst_transform=t, dst_crs="EPSG:3857",
+                  resampling=Resampling.average if coarse else Resampling.bilinear, src_nodata=np.nan, dst_nodata=np.nan)
+        data[n] = dst
+    scl = np.zeros((TILE, TILE), np.uint8)
+    reproject(st.bands["scl"], scl, src_transform=st.transform, src_crs=st.crs, dst_transform=t, dst_crs="EPSG:3857",
+              resampling=Resampling.nearest, src_nodata=None, dst_nodata=0)
+    nodata = scl == 0
+    for a in data.values():
+        nodata |= ~np.isfinite(a)
+    return data, scl, nodata
+
+
+def prewarm(items: list[tuple[dict, object, str]]) -> None:
+    """Read the band windows the farm map is about to draw (scene, field, index) in the background, so its first tiles
+    are cut from memory. Reads already cached or in flight are shared (read_bands_cached is single-flight)."""
+    def one(it):
+        scene, geom, index = it
+        try:
+            if area_ha(geom) <= FIELD_WINDOW_MAX_HA:
+                indices.read_bands_cached(scene, geom, list(indices.INDEX_BANDS[index]), superset=False)
+        except Exception:  # noqa: BLE001 - warming is best effort; the tile itself reports real errors
+            pass
+    for it in items:
+        _BANDS.submit(one, it)
+
+
 _LUT: dict[str, np.ndarray] = {}
 
 
@@ -179,19 +221,22 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
             return None
     assets = scene.get("assets") or {}
     bands = list(indices.COMPOSITES[layer]) if layer in indices.COMPOSITES else list(indices.INDEX_BANDS[layer])
-    raw = _tile_bands(scene, list(dict.fromkeys([*bands, "scl"])), z, x, y)
-    data = {}
-    nodata = np.zeros((TILE, TILE), bool)
-    for n in bands:
-        nodata |= raw[n] == 0
-        s_, o = indices._scale_offset(assets[n], scene)
-        data[n] = raw[n].astype(np.float32) * s_ + o
+    if geom4326 is not None and area_ha(geom4326) <= FIELD_WINDOW_MAX_HA:
+        data, scl, nodata = _field_tile_bands(scene, geom4326, bands, z, x, y)
+    else:
+        raw = _tile_bands(scene, list(dict.fromkeys([*bands, "scl"])), z, x, y)
+        data = {}
+        nodata = np.zeros((TILE, TILE), bool)
+        for n in bands:
+            nodata |= raw[n] == 0
+            s_, o = indices._scale_offset(assets[n], scene)
+            data[n] = raw[n].astype(np.float32) * s_ + o
+        scl = raw["scl"].astype(np.uint8)
     transform = transform_from_bounds(*bounds, TILE, TILE)
     inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False) if g3857 is not None \
         else np.ones((TILE, TILE), bool)
     if not inside.any():
         return None
-    scl = raw["scl"].astype(np.uint8)
     cloud = inside & ~nodata & np.isin(scl, indices.SCL_INVALID)
     valid = inside & ~nodata & ~cloud
     if layer in indices.COMPOSITES:

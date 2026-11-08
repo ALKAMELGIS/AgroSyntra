@@ -2,6 +2,7 @@
 // menu item), and navigation runs as a React transition: the current page stays on screen until the next one is ready,
 // so moving between pages never blanks the window.
 export const pages = {
+  home: () => import("../features/home/HomePage"),
   fields: () => import("../features/fields/FieldsWorkspace"),
   operations: () => import("../features/operations/OperationsPage"),
   trials: () => import("../features/trials/TrialsPage"),

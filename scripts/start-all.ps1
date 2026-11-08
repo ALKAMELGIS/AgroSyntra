@@ -58,11 +58,19 @@ function Wait-Port([int]$port, [int]$seconds) {
 }
 
 function Need-Install([string]$dir) {
-  # true when any dependency in package.json is missing from node_modules (a package added by an update)
+  # true when a dependency in package.json is missing from node_modules (added by an update) or older than the version
+  # package.json asks for (upgraded by an update, e.g. MapLibre 4 -> 6)
   $pkg = Get-Content (Join-Path $root "$dir\package.json") -Raw | ConvertFrom-Json
-  $names = @()
-  foreach ($sec in 'dependencies', 'devDependencies') { if ($pkg.$sec) { $names += @($pkg.$sec.PSObject.Properties.Name) } }
-  foreach ($n in $names) { if (-not (Test-Path (Join-Path $root "$dir\node_modules\$n\package.json"))) { return $true } }
+  foreach ($sec in 'dependencies', 'devDependencies') {
+    if (-not $pkg.$sec) { continue }
+    foreach ($p in $pkg.$sec.PSObject.Properties) {
+      $file = Join-Path $root "$dir\node_modules\$($p.Name)\package.json"
+      if (-not (Test-Path $file)) { return $true }
+      $want = ($p.Value -replace '^[\^~>=\s]+', '') -replace '[^0-9.].*$', ''
+      $have = ((Get-Content $file -Raw | ConvertFrom-Json).version) -replace '[^0-9.].*$', ''
+      try { if ($want -and $have -and ([version]$have -lt [version]$want)) { return $true } } catch { }
+    }
+  }
   return $false
 }
 $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }

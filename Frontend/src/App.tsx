@@ -7,6 +7,7 @@ import { AssistantPage } from "./features/assistant/Assistant";
 import { useAuth } from "./lib/auth";
 import { pages } from "./lib/pages";
 
+const HomePage = lazy(pages.home);
 const FieldsWorkspace = lazy(pages.fields);
 const OperationsPage = lazy(pages.operations);
 const TrialsPage = lazy(pages.trials);
@@ -45,7 +46,8 @@ export function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/admin/*" element={<RequireAuth><RequireOwner><AdminApp /></RequireOwner></RequireAuth>} />
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-          <Route index element={<Navigate to="/fields" replace />} />
+          <Route index element={<Navigate to={window.innerWidth < 720 ? "/home" : "/fields"} replace />} />
+          <Route path="/home" element={<HomePage />} />
           <Route path="/fields" element={<FieldsWorkspace />} />
           <Route path="/rotation/*" element={<RotationPage />} />
           <Route path="/manage/*" element={<ManagePage />} />

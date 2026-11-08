@@ -146,13 +146,13 @@ function aoiWkt(g: GeoJSON.MultiPolygon): string {
   return `MULTIPOLYGON(${g.coordinates.map((poly) => `(${poly.map(ring).join(",")})`).join(",")})`;
 }
 
-/** Contrast range of one image from its p10–p90 (±20 %), never narrower than a fifth of the index's full range — the
- *  same rule as the API (indices.widen_range): a nearly uniform field shows as one colour, not as stretched noise. */
+/** Contrast range of one image from its p10–p90 (±20 %), stretched over the field's own values (like the productivity map), never narrower than 5 % of the index's range — the
+ *  same rule as the API (indices.widen_range): a truly uniform field is not blown up into noise. */
 export function contrastRange(ix: FieldIndex, p10: number, p90: number): [number, number] {
   const [alo, ahi] = INDEX_INFO[ix].range.map(Number) as [number, number];
   const pad = (p90 - p10) * 0.2;
   let lo = p10 - pad, hi = p90 + pad;
-  const span = (ahi - alo) * 0.2;
+  const span = (ahi - alo) * 0.05;
   if (hi - lo >= span) return [lo, hi];
   const mid = (lo + hi) / 2;
   lo = mid - span / 2; hi = mid + span / 2;

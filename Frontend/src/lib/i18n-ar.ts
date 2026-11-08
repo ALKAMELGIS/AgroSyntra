@@ -966,6 +966,7 @@ const DEERE: Record<string, string> = {
   "Active — set here": "فعّال — مضبوط هنا",
   "Active — from server environment": "فعّال — من بيئة الخادم",
   "Not set up": "غير مُعد",
+  "Home": "الرئيسية", "Hello": "مرحباً", "Hello,": "مرحباً،", "Good morning": "صباح الخير", "Good afternoon": "مساء الخير", "Good evening": "مساء الخير", "Search fields or crops…": "ابحث عن حقل أو محصول…", "Rain today": "مطر اليوم", "Sunrise": "الشروق", "Sunset": "الغروب", "Field map": "خريطة الحقول", "Plant check": "فحص النبات", "My fields": "حقولي", "Latest alerts": "آخر التنبيهات", "No alerts — your fields look fine.": "لا تنبيهات — حقولك بحالة جيدة.", "Open the field map": "افتح خريطة الحقول", "Good conditions for spraying in the next hours.": "ظروف مناسبة للرش في الساعات القادمة.", "Not a good time to spray — wind or rain expected.": "ليس وقتاً مناسباً للرش — رياح أو أمطار متوقعة.", "Draw your first field to see the weather and satellite data of your farm.": "ارسم أول حقل لترى الطقس وبيانات الأقمار الصناعية لمزرعتك.", "All notifications": "كل الإشعارات", "Today's weather": "طقس اليوم", "Shortcuts": "اختصارات",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

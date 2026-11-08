@@ -411,7 +411,29 @@ def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index:
         cur, prev = own[0], own[1] if len(own) > 1 else None
         out[str(fid)] = {"value": round(cur["mean"], 4), "date": cur["date"], "scene_id": cur["scene_id"],
                          "delta": round(cur["mean"] - prev["mean"], 4) if prev else None, "prev_date": prev["date"] if prev else None}
+    _warm_farm(ctx, out, index)
     return out
+
+
+def _warm_farm(ctx: OrgContext, overview: dict, index: str) -> None:
+    """The overview is the first thing the map asks for: start reading each field's band window for its latest image
+    now, so the filled farm map that follows is drawn from memory instead of waiting on the imagery archive."""
+    if not overview:
+        return
+    ids = [uuid.UUID(k) for k in list(overview)[:60]]
+    shapes = {str(f.id): geo.from_db(f.geom) for f in ctx.db.scalars(select(Field).where(Field.id.in_(ids)))}
+    jobs = [(overview[k]["scene_id"], shapes[k]) for k in overview if k in shapes]
+
+    def run() -> None:
+        items = []
+        for sid, shape in jobs:
+            try:
+                items.append((_scene(sid), shape, index))
+            except Exception:  # noqa: BLE001 - best effort
+                continue
+        live_tiles.prewarm(items)
+
+    threading.Thread(target=run, name="farm-warm", daemon=True).start()
 
 
 # Which field takes its colour from which acquisition (and its contrast range) does not change while the map is panned,

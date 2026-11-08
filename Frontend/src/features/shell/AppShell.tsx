@@ -1,4 +1,4 @@
-import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
+import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X, House } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -13,6 +13,7 @@ import "./shell.css";
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
+  { to: "/home", label: "Home", long: "Home", icon: House, primary: true, group: "" },
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
   { to: "/manage", label: "Field", long: "Field", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Assistant", long: "Assistant", icon: Sparkles, primary: false, group: "" },
@@ -20,7 +21,7 @@ const NAV = [
   { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
   { to: "/trials", label: "Trials", long: "Trials", icon: FlaskConical, primary: false, group: "Planning" },
   { to: "/sensors", label: "Sensors", long: "Sensors", icon: RadioTower, primary: false, group: "Monitoring" },
-  { to: "/fleet", label: "Fleet", long: "Fleet", icon: Tractor, primary: true, group: "Monitoring" },
+  { to: "/fleet", label: "Fleet", long: "Fleet", icon: Tractor, primary: false, group: "Monitoring" },
   { to: "/analytics", label: "Analytics", long: "Analytics", icon: BarChart3, primary: true, group: "Monitoring" },
   { to: "/integrations", label: "Integrations", long: "Integrations", icon: Plug, primary: false, rail: false, group: "Organization" },
   { to: "/team", label: "Team", long: "Team", icon: Users, primary: false, rail: false, group: "Organization" },

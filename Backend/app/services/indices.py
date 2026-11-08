@@ -562,8 +562,12 @@ def corners(transform: Affine, shape: tuple[int, int], crs) -> list[list[float]]
 # spread is only sensor noise, and stretching it paints random red/green blotches that are not in the field. The
 # stretch is therefore never narrower than a fifth of the index's full range: real differences still stand out, noise
 # stays one colour. Stored contrast images carry this version; older narrow ones are re-rendered.
-CONTRAST_VERSION = "2"
-MIN_CONTRAST_SHARE = 0.2
+# "Contrasted" stretches the colours over the field's own values (like the productivity map): a field whose NDVI only
+# runs 0.06–0.14 still shows its weak and strong parts from red to green. The floor only keeps a truly uniform field
+# (sensor noise) from being blown up into false patterns. v2 used a 20 % floor, which left low-vegetation fields pale.
+CONTRAST_VERSION = "3"
+MIN_CONTRAST_SHARE = 0.05
+_OLD_MIN_CONTRAST_SHARE = 0.2
 
 
 def min_contrast_span(index: str) -> float:
@@ -587,8 +591,11 @@ def widen_range(index: str, lo: float, hi: float) -> tuple[float, float]:
 
 
 def contrast_is_narrow(index: str, p10: float | None, p90: float | None) -> bool:
-    """Could this observation's stored contrast image have been stretched over noise (made before widen_range)?"""
-    return index in INDEX_DEFS and p10 is not None and p90 is not None and (p90 - p10) < min_contrast_span(index)
+    """Could this observation's stored contrast image differ from today's stretch (noise before v2, too wide in v2)?"""
+    if index not in INDEX_DEFS or p10 is None or p90 is None:
+        return False
+    lo, hi = ABS_RANGE[index]
+    return (p90 - p10) < (hi - lo) * _OLD_MIN_CONTRAST_SHARE
 
 
 def render_range(index: str, values: np.ndarray, valid: np.ndarray, stretch: str) -> tuple[float, float]:

@@ -876,3 +876,21 @@ test("OpenLandMap: add soil and land-cover layers to the map from the official c
   await expect(sec.locator(".fe-olm-src")).toContainText("OpenLandMap");
   expect(errors).toEqual([]);
 });
+
+test("home: greeting, weather, shortcuts, fields and alerts fit the screen; phones open on it", async ({ page }, info) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.goto(`${APP}/login`);
+  await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
+  await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(info.project.name === "phone" ? /\/home/ : /\/fields/);
+  await page.goto(`${APP}/home`);
+  await expect(page.getByText(/^Hello,/)).toBeVisible();
+  await expect(page.getByText("My fields")).toBeVisible();
+  await expect(page.getByText("Latest alerts")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("link", { name: "Field map" }).first().click();
+  await page.waitForURL(/\/fields/);
+  expect(errors).toEqual([]);
+});
