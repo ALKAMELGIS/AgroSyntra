@@ -1,5 +1,5 @@
-import { Database, FileUp, Globe, KeyRound, Link2, Map as MapIcon, Table2 } from "lucide-react";
-import { useState } from "react";
+import { Database, FileUp, Globe, KeyRound, Layers3, Link2, Map as MapIcon, Table2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { addLayers, type GisField, type GisLayer, SOURCE_LABEL } from "./store";
@@ -18,7 +18,13 @@ const GEOM: Record<string, string> = { Point: "Points", LineString: "Lines", Pol
  *  service address (ArcGIS REST / ArcGIS Online, WFS, WMS, WMTS): see what it holds, pick layers, add. */
 export function AddDataDialog({ onClose, onAdded }: { onClose: () => void; onAdded?: (made: GisLayer[]) => void }) {
   const toast = useToast();
-  const [tab, setTab] = useState<"file" | "url">("file");
+  const [tab, setTab] = useState<"file" | "url" | "olm">("file");
+  const [olm, setOlm] = useState<OlmCatalog | null>(null);
+  const [olmSel, setOlmSel] = useState<Record<string, { depth?: string; year?: number; month?: string }>>({});
+  useEffect(() => {
+    if (tab !== "olm" || olm) return;
+    api<OlmCatalog>("/openlandmap/layers").then(setOlm).catch((e) => setErr((e as Error).message));
+  }, [tab, olm]);
   const [file, setFile] = useState<File | null>(null);
   const [ins, setIns] = useState<Inspect | null>(null);
   const [opts, setOpts] = useState<{ lon_field?: string; lat_field?: string; wkt_field?: string }>({});
@@ -56,7 +62,10 @@ export function AddDataDialog({ onClose, onAdded }: { onClose: () => void; onAdd
     setErr(""); setBusy(true);
     try {
       let made: GisLayer[];
-      if (tab === "file" && file) {
+      if (tab === "olm") {
+        made = [];
+        for (const k of picked) made.push(await api<GisLayer>("/gis/layers/openlandmap", { body: { layer: k, ...(olmSel[k] ?? {}) } }));
+      } else if (tab === "file" && file) {
         const form = new FormData();
         form.append("file", file);
         form.append("layers", JSON.stringify([...picked]));
@@ -82,9 +91,12 @@ export function AddDataDialog({ onClose, onAdded }: { onClose: () => void; onAdd
       <div className="gd-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "file"} onClick={() => { setTab("file"); setPicked(new Set(ins?.layers.map((x) => x.name) ?? [])); setErr(""); }}><FileUp size={14} /> File</button>
         <button type="button" role="tab" aria-selected={tab === "url"} onClick={() => { setTab("url"); setPicked(new Set()); setErr(""); }}><Globe size={14} /> Service URL</button>
+        <button type="button" role="tab" aria-selected={tab === "olm"} onClick={() => { setTab("olm"); setPicked(new Set()); setErr(""); }}><Layers3 size={14} /> OpenLandMap</button>
       </div>
       {err && <div className="alert alert-error" role="alert">{err}</div>}
-      {tab === "file" ? (
+      {tab === "olm" ? (
+        <OlmPicker cat={olm} picked={picked} toggle={toggle} sel={olmSel} setSel={(k, v) => setOlmSel((x) => ({ ...x, [k]: { ...x[k], ...v } }))} />
+      ) : tab === "file" ? (
         <>
           <label className={`dropzone ${file ? "has-file" : ""}`} onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void inspectFile(f); }}>
@@ -164,5 +176,58 @@ function LayerList({ items, source, picked, toggle, open, setOpen }: {
         ))}
       </ul>
     </div>
+  );
+}
+
+type OlmLayer = { key: string; title: string; title_ar: string; kind: "continuous" | "class"; unit: string | null; resolution: string; depths: string[];
+  years: number[]; months: string[]; license: string; doi: string | null; legend: { kind: string; ramp?: string[]; range?: [number, number]; classes?: { value: number; label: string; color: string }[] } };
+type OlmCatalog = { layers: OlmLayer[]; attribution: string };
+const DEPTH = (d: string) => d.replace(/^b(\d+)cm$/, "$1 cm");
+const MONTH: Record<string, string> = { jan: "Jan", feb: "Feb", mar: "Mar", apr: "Apr", may: "May", jun: "Jun", jul: "Jul", aug: "Aug", sep: "Sep", oct: "Oct", nov: "Nov", dec: "Dec" };
+
+/** OpenLandMap open global layers: soil properties by depth, texture, land cover by year, terrain, rainfall. */
+function OlmPicker({ cat, picked, toggle, sel, setSel }: {
+  cat: OlmCatalog | null; picked: Set<string>; toggle: (id: string) => void;
+  sel: Record<string, { depth?: string; year?: number; month?: string }>; setSel: (k: string, v: { depth?: string; year?: number; month?: string }) => void;
+}) {
+  if (!cat) return <div className="ad-olm-wait"><span className="spinner" /> Reading the OpenLandMap catalogue…</div>;
+  return (
+    <>
+      <p className="gd-hint">Open global maps from OpenLandMap (OpenGeoHub): soil at 250 m by depth, land cover at 30 m by year, terrain and climate. Drawn on the map from the official files; values are model predictions — confirm with soil samples.</p>
+      <ul className="ad-olm">
+        {cat.layers.map((l) => {
+          const s = sel[l.key] ?? {};
+          const on = picked.has(l.key);
+          return (
+            <li key={l.key} className={on ? "is-on" : undefined}>
+              <label className="ad-layer">
+                <input type="checkbox" checked={on} onChange={() => toggle(l.key)} />
+                <span className="ad-olm-sw" aria-hidden style={{ background: l.legend.kind === "continuous" ? `linear-gradient(135deg, ${(l.legend.ramp ?? []).join(", ")})`
+                  : `conic-gradient(${(l.legend.classes ?? []).slice(0, 6).map((c) => c.color).join(", ")})` }} />
+                <span className="ad-name">{l.title}<small data-no-i18n>{l.resolution}{l.unit ? ` · ${l.unit}` : l.kind === "class" ? " · classes" : ""} · {l.license}</small></span>
+              </label>
+              <span className="ad-olm-opts">
+                {l.depths.length > 0 && (
+                  <select className="input" aria-label={`Depth for ${l.title}`} value={s.depth ?? l.depths[0]} onChange={(e) => setSel(l.key, { depth: e.target.value })}>
+                    {l.depths.map((d) => <option key={d} value={d}>{DEPTH(d)}</option>)}
+                  </select>
+                )}
+                {l.years.length > 0 && (
+                  <select className="input" aria-label={`Year for ${l.title}`} value={s.year ?? l.years[l.years.length - 1]} onChange={(e) => setSel(l.key, { year: Number(e.target.value) })}>
+                    {[...l.years].reverse().map((y) => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                )}
+                {l.months.length > 0 && (
+                  <select className="input" aria-label={`Month for ${l.title}`} value={s.month ?? l.months[0]} onChange={(e) => setSel(l.key, { month: e.target.value })}>
+                    {l.months.map((m) => <option key={m} value={m}>{MONTH[m] ?? m}</option>)}
+                  </select>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="gd-hint" data-no-i18n>{cat.attribution} · CC-BY-SA 4.0 / CC-BY 4.0</p>
+    </>
   );
 }

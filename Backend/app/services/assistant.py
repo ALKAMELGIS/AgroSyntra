@@ -18,7 +18,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Alert, Field, IndexObservation, Operation, PlantDetection, SamplePoint, SamplingPlan, SensorStation
+from app.models import Alert, Field, FieldEnvProfile, IndexObservation, Operation, PlantDetection, SamplePoint, SamplingPlan, SensorStation
 from app.services import docs_ai, geo, irrigation, weather
 from app.services.fleet.secrets import seal, unseal
 from app.services.settings_store import get_setting, set_setting
@@ -164,6 +164,12 @@ def _extend(db: Session, org_id: uuid.UUID, fields: list[Field], snap: dict, nam
                         for n, m in soil.items() if n]
     except Exception:  # noqa: BLE001
         snap["soil"] = []
+    try:  # OpenLandMap (open global maps): soil, texture, land cover, elevation, rainfall per field
+        from app.services import openlandmap
+        ps = db.scalars(select(FieldEnvProfile).where(FieldEnvProfile.org_id == org_id, FieldEnvProfile.source == "openlandmap")).all()
+        snap["soil_maps"] = [{"field": names.get(p.field_id, ""), **openlandmap.summary(p.data)} for p in ps if p.data and names.get(p.field_id)]
+    except Exception:  # noqa: BLE001
+        snap["soil_maps"] = []
     try:
         st = db.scalars(select(SensorStation).where(SensorStation.org_id == org_id).limit(12)).all()
         snap["sensors"] = [{"station": s.name or s.external_id, "field": names.get(s.field_id, ""), **{k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float))},
@@ -199,6 +205,7 @@ NDMI below 0 suggests water stress.
 regulations (UAE MOCCAE). Do not give financial or medical advice.
 - Files the user attached are in <file> tags: read them, cite figures from them exactly, link what they say to the \
 farm's fields, and say what is missing. Never claim to have read something that is not there.
+- soil_maps are OpenLandMap model estimates (global maps, 250 m): use them when there are no lab results, say they are estimates.
 - plant_findings are results of the on-device plant camera (a model, not a lab test): treat them as leads to check.
 - Answer in the user's language ({lang})."""
 
@@ -332,8 +339,33 @@ class Advisor:
                                 "\nافتح كل نتيجة لترى العلاج والوقاية؛ المبيدات وجرعاتها حسب الملصق."))
         return "\n".join(lines)
 
+    def soil_maps(self) -> str:
+        sm = self.s.get("soil_maps") or []
+        lines = [self.t("**Soil from OpenLandMap** (global model maps — 250 m soil, 30 m land cover; confirm with a lab sample)",
+                        "**التربة من OpenLandMap** (خرائط نموذجية عالمية — تربة 250 م، غطاء أرضي 30 م؛ أكّدها بعينة مختبر)")]
+        for r in sm[:8]:
+            parts = []
+            if r.get("ph") is not None:
+                parts.append(f"pH {r['ph']}")
+            if r.get("soc_g_kg") is not None:
+                parts.append(self.t(f"organic carbon {r['soc_g_kg']} g/kg", f"الكربون العضوي {r['soc_g_kg']} غ/كغ"))
+            if r.get("sand_pct") is not None:
+                parts.append(self.t(f"sand {r['sand_pct']:.0f}%", f"الرمل {r['sand_pct']:.0f}%"))
+            if r.get("texture"):
+                parts.append(r["texture"])
+            if r.get("land_cover"):
+                parts.append(self.t(f"land cover {r['land_cover']} ({r['land_cover_year']})", f"الغطاء الأرضي {r['land_cover']} ({r['land_cover_year']})"))
+            lines.append(f"- **{r['field']}** · " + ("، " if self.ar else ", ").join(parts))
+            if isinstance(r.get("ph"), (int, float)) and r["ph"] > 8.2:
+                lines.append(self.t("  alkaline: phosphorus, iron and zinc are less available.", "  قلوية: يقل توفر الفوسفور والحديد والزنك."))
+            if isinstance(r.get("sand_pct"), (int, float)) and r["sand_pct"] >= 70:
+                lines.append(self.t("  sandy: low water holding — shorter, more frequent irrigations.", "  رملية: احتفاظ ضعيف بالماء — ريّات أقصر وأكثر تكراراً."))
+        return "\n".join(lines)
+
     def soil(self) -> str:
         so = self.s.get("soil") or []
+        if not so and self.s.get("soil_maps"):
+            return self.soil_maps()
         if not so:
             return self.t("No soil analysis results yet. Create a sampling plan on a field and enter the lab results (pH, EC, organic matter, N-P-K), or attach the lab report here.",
                           "لا توجد نتائج تحليل تربة بعد. أنشئ خطة عينات للحقل وأدخل نتائج المختبر (pH، EC، المادة العضوية، NPK)، أو أرفق تقرير المختبر هنا.")

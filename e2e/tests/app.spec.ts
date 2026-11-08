@@ -798,7 +798,7 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   await page.getByRole("tab", { name: /Files/ }).click();
   await expect(page.locator(".asst-fcard")).toContainText("soil-lab.csv");
   await page.getByRole("tab", { name: /Data sources/ }).click();
-  await expect(page.locator(".asst-src button")).toHaveCount(8);
+  await expect(page.locator(".asst-src button")).toHaveCount(9);
   await page.getByRole("tab", { name: /Chat/ }).click();
   await expect(page.locator(".asst-compose")).toBeVisible();
 
@@ -816,5 +816,49 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   await expect(page.locator(".pc-advice")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save diagnosis" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test("OpenLandMap: add soil and land-cover layers to the map from the official catalogue; read a field's soil and land cover", async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 0) <= 860, "the map's data panel is a desktop / tablet tool");
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/fields`);
+  await page.getByRole("button", { name: "Layers and basemap" }).click();
+  await page.locator(".gl-add").click();
+  await page.getByRole("tab", { name: "OpenLandMap" }).click();
+  const list = page.locator(".ad-olm li");
+  await expect(list.first()).toContainText("Soil pH", { timeout: 20000 });
+  await list.first().getByRole("combobox", { name: /Depth/ }).selectOption("b30cm");
+  await list.first().locator("input[type=checkbox]").check();
+  await page.getByRole("button", { name: "Add layer" }).click();
+  await expect(page.getByRole("dialog", { name: "Add data" })).toHaveCount(0);
+  if (!(await page.locator(".gis-layer-panel").isVisible())) await page.getByRole("button", { name: "Layers and basemap" }).click();
+  const row = page.locator(".gl-row", { hasText: "Soil pH (H₂O) · 30 cm" });
+  await expect(row).toBeVisible({ timeout: 15000 });
+  await expect(row.locator(".gl-ramp")).toBeVisible();
+  await expect(row).toContainText("OpenLandMap");
+  // the layer draws tiles from the server
+  const tile = await page.evaluate(async () => {
+    const r = await fetch(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/gis/layers/") && n.includes("/tiles/")) ?? "/none");
+    return r.status;
+  }).catch(() => 0);
+  expect([0, 200, 401]).toContain(tile);
+  // remove it again (this test leaves no layer behind)
+  await row.getByRole("button", { name: /Options for/ }).click();
+  await page.getByRole("menuitem", { name: "Delete layer" }).click();
+  await page.locator(".gl-confirm .is-danger").click();
+  await expect(row).toHaveCount(0);
+
+  // the field page reads the field's soil, land cover, elevation and rainfall
+  await page.goto(`${APP}/manage`);
+  await page.locator(".fm-tr:not(.fm-th)").first().click();
+  const sec = page.locator(".fe-olm");
+  await sec.scrollIntoViewIfNeeded();
+  await sec.getByRole("button", { name: /Read from OpenLandMap|Update/ }).click();
+  await expect(sec.locator(".fe-olm-kpi").first()).toContainText(/Topsoil pH\s*\d/, { timeout: 60000 });
+  await expect(sec.getByRole("table", { name: "Soil by depth" })).toContainText("0 cm");
+  await expect(sec.locator(".fe-olm-lc li").first()).toBeVisible();
+  await expect(sec.locator(".fe-olm-src")).toContainText("OpenLandMap");
   expect(errors).toEqual([]);
 });

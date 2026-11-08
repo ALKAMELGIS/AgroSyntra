@@ -732,6 +732,9 @@ _R = 20037508.342789244
 async def raster_tile(layer_id: uuid.UUID, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read))):
     """A service's map tile through this server: no browser CORS limits, credentials stay here, tiles cached in memory."""
     ly = _layer(ctx, layer_id)
+    if ly.source_type == "openlandmap" and 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z:
+        from app.api.v1.openlandmap import olm_tile
+        return await olm_tile(ly, z, x, y)
     tpl = (ly.meta or {}).get("template")
     if ly.kind != "raster" or not tpl or not (0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise NotFound("No tile")

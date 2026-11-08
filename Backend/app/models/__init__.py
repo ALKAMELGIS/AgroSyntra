@@ -24,6 +24,7 @@ from app.models.billing import (
     UsageEvent,
 )
 from app.models.ai import AssistantFile, PlantDetection
+from app.models.environment import FieldEnvProfile
 from app.models.deere import DeereField, DeereOperation, DeereOrganization
 from app.models.sensors import SensorConnection, SensorStation
 from app.models.fleet import ExternalImport, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession
@@ -58,7 +59,7 @@ __all__ = [
     "DeereField", "DeereOperation", "DeereOrganization",
     "EmailVerificationToken", "ExternalImport", "FleetAsset", "FleetConnection", "FleetPosition", "FleetWorkSession",
     "PasswordResetToken", "ReportSchedule", "ReportShare", "SensorConnection", "SensorStation",
-    "AssistantFile", "PlantDetection",
+    "AssistantFile", "PlantDetection", "FieldEnvProfile",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
     "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",

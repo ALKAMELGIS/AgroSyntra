@@ -1,4 +1,4 @@
-import { Check, Leaf, Pencil, Plus, ScanLine, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Layers3, Leaf, Map as MapIcon, Pencil, Plus, RefreshCw, ScanLine, Trash2, TriangleAlert, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
@@ -198,6 +198,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
           {write && <Button className="fe-newseason" icon={<Plus size={15} />} onClick={onNewSeason}>New season</Button>}
         </div>
       )}
+      <SoilMaps fieldId={field.id} />
       <PlantHealth fieldId={field.id} />
     </RotPage>
   );
@@ -232,5 +233,104 @@ function PlantHealth({ fieldId }: { fieldId: string }) {
         </ul>
       </>}
     </section>
+  );
+}
+
+type Stat = { mean: number; min: number; max: number; pixels: number };
+type Cls = { value: number; label: string; shares?: { value: number; share: number; label?: string }[] };
+type OlmProfile = {
+  status: string; error: string | null; fetched_at: string | null; soil: Record<string, Partial<Record<"ph" | "soc" | "sand" | "bulkdens" | "water33", Stat>>>;
+  texture: Record<string, Cls>; landcover: (Cls & { year: number })[]; elevation: Stat | null; rainfall: Record<string, number>; rainfall_annual_mm?: number;
+  resolution: Record<string, string>; errors?: string[];
+};
+const DEPTHS = ["b0cm", "b10cm", "b30cm", "b60cm", "b100cm", "b200cm"];
+const dl = (d: string) => d.replace(/^b(\d+)cm$/, "$1 cm");
+const f1 = (v?: number | null, d = 1) => (v == null ? "—" : num(v, d));
+
+/** Soil, land cover, terrain and rainfall of the field from OpenLandMap's open global maps. */
+function SoilMaps({ fieldId }: { fieldId: string }) {
+  const nav = useNavigate();
+  const toast = useToast();
+  const q = useApi<{ profile: OlmProfile | null; attribution: string }>(`/fields/${fieldId}/openlandmap`, [fieldId]);
+  const [busy, setBusy] = useState(false);
+  const p = q.data?.profile;
+  const refresh = async () => {
+    setBusy(true);
+    try { await api(`/fields/${fieldId}/openlandmap/refresh`, { method: "POST" }); await q.reload(); toast("Updated from OpenLandMap"); }
+    catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
+  };
+  const showOnMap = async (layer: string, depth?: string) => {
+    try {
+      await api("/gis/layers/openlandmap", { method: "POST", body: { layer, depth } });
+      nav(`/fields/${fieldId}`);
+    } catch (e) { toast(errorMessage(e), true); }
+  };
+  const top = p?.soil?.b0cm ?? {};
+  const tex = p?.texture?.b0cm;
+  const lc = p?.landcover ?? [];
+  const now = lc[lc.length - 1];
+  return (
+    <section className="fe-sec fe-olm">
+      <div className="fe-health-h">
+        <div><h2>Soil and environment</h2>
+          <p className="subtle">From OpenLandMap open global maps: soil by depth (250 m), land cover since 1990 (30 m), terrain and long-term rainfall. Model estimates — confirm with a soil sample.</p></div>
+        <span className="fe-olm-act">
+          {p && <Button icon={<MapIcon size={15} />} onClick={() => void showOnMap("ph", "b0cm")}>Show on map</Button>}
+          <Button variant={p ? "secondary" : "primary"} icon={<RefreshCw size={15} />} loading={busy} onClick={() => void refresh()}>{p ? "Update" : "Read from OpenLandMap"}</Button>
+        </span>
+      </div>
+      {q.error ? <Alert tone="error">{errorMessage(q.error)}</Alert> : !q.data ? <div className="cr-loading" style={{ minHeight: 120, margin: 0 }} /> : !p ? (
+        <p className="fe-health-empty"><Layers3 size={15} /> Not read yet. One click reads this field's soil, land cover, elevation and rainfall from the official OpenLandMap files (about 15 seconds).</p>
+      ) : <>
+        {p.status === "error" && <Alert tone="warning">{p.error}</Alert>}
+        <div className="fe-olm-kpis" data-no-i18n>
+          <Kpi label="Topsoil pH" value={f1(top.ph?.mean)} sub={top.ph ? (top.ph.mean > 8.2 ? "alkaline" : top.ph.mean < 5.5 ? "acidic" : "neutral") : ""} warn={!!top.ph && (top.ph.mean > 8.2 || top.ph.mean < 5.5)} />
+          <Kpi label="Organic carbon" value={f1(top.soc?.mean)} unit="g/kg" sub={top.soc && top.soc.mean < 6 ? "low" : ""} warn={!!top.soc && top.soc.mean < 6} />
+          <Kpi label="Sand" value={f1(top.sand?.mean, 0)} unit="%" />
+          <Kpi label="Texture" value={tex?.label ?? "—"} />
+          <Kpi label="Elevation" value={f1(p.elevation?.mean, 0)} unit="m" />
+          <Kpi label="Rainfall" value={p.rainfall_annual_mm != null ? num(p.rainfall_annual_mm, 0) : "—"} unit="mm/yr" />
+        </div>
+        <div className="fe-olm-table" role="table" aria-label="Soil by depth">
+          <div role="row" className="fe-olm-tr fe-olm-th">
+            <span role="columnheader">Depth</span><span role="columnheader" className="num">pH</span><span role="columnheader" className="num">Organic C (g/kg)</span><span role="columnheader" className="num">Sand (%)</span>
+            <span role="columnheader" className="num">Bulk density (kg/m³)</span><span role="columnheader" className="num">Field capacity (% vol)</span><span role="columnheader">Texture</span>
+          </div>
+          {DEPTHS.filter((d) => p.soil?.[d] || p.texture?.[d]).map((d) => {
+            const r = p.soil?.[d] ?? {};
+            return (
+              <div role="row" key={d} className="fe-olm-tr" data-no-i18n>
+                <span role="cell"><b>{dl(d)}</b></span><span role="cell" className="num">{f1(r.ph?.mean)}</span><span role="cell" className="num">{f1(r.soc?.mean)}</span>
+                <span role="cell" className="num">{f1(r.sand?.mean, 0)}</span><span role="cell" className="num">{f1(r.bulkdens?.mean, 0)}</span>
+                <span role="cell" className="num">{f1(r.water33?.mean, 0)}</span><span role="cell">{p.texture?.[d]?.label ?? "—"}</span>
+              </div>
+            );
+          })}
+        </div>
+        {lc.length > 0 && (
+          <div className="fe-olm-lc">
+            <h3>Land cover over the years</h3>
+            <ol data-no-i18n>
+              {lc.map((x) => (
+                <li key={x.year} className={x === now ? "is-now" : ""}>
+                  <b>{x.year}</b><span>{x.label}</span><small>{Math.round((x.shares?.[0]?.share ?? 1) * 100)}%</small>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <p className="fe-olm-src" data-no-i18n>{q.data.attribution} · CC-BY-SA 4.0 / CC-BY 4.0 · {p.fetched_at ? date(p.fetched_at) : ""}{p.errors?.length ? ` · ${p.errors.length} layer(s) unavailable` : ""}</p>
+      </>}
+    </section>
+  );
+}
+
+function Kpi({ label, value, unit, sub, warn }: { label: string; value: string; unit?: string; sub?: string; warn?: boolean }) {
+  return (
+    <div className={`fe-olm-kpi ${warn ? "is-warn" : ""}`}>
+      <small>{label}</small>
+      <b>{value}{unit && value !== "—" ? <em> {unit}</em> : null}</b>
+      {sub && <span>{sub}</span>}
+    </div>
   );
 }

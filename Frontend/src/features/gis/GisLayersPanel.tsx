@@ -1,4 +1,4 @@
-import {
+import { Layers3,
   ArrowDown, ArrowUp, ChevronRight, Copy, Download, Eye, EyeOff, Filter, Info, MoreVertical, Palette, Pencil, Plus, RefreshCw, Shapes,
   SlidersHorizontal, Table2, Trash2, Type, ZoomIn,
 } from "lucide-react";
@@ -54,6 +54,7 @@ export function GisLayersPanel({ onZoom }: { onZoom: (bbox: [number, number, num
                 {l.name}
                 <small>{l.kind === "raster" ? (SOURCE_LABEL[l.source_type] ?? "Map") : `${l.feature_count.toLocaleString()} ${l.kind === "table" ? "rows" : "features"}`}
                   {l.filter?.rules?.length ? " · filtered" : ""}</small>
+                {l.source_type === "openlandmap" && l.visible && <OlmLegend l={l} />}
               </span>
             )}
             <div className="gl-more">
@@ -72,8 +73,31 @@ export function GisLayersPanel({ onZoom }: { onZoom: (bbox: [number, number, num
   );
 }
 
+type Legend = { kind: "continuous"; unit: string; range: [number, number]; ramp: string[] } | { kind: "class"; classes: { value: number; label: string; color: string }[] };
+
+/** Legend of an OpenLandMap layer: a colour ramp with its range, or its classes. */
+function OlmLegend({ l }: { l: GisLayer }) {
+  const lg = (l.meta as { legend?: Legend }).legend;
+  if (!lg) return null;
+  if (lg.kind === "continuous") return (
+    <span className="gl-legend" data-no-i18n>
+      <i className="gl-ramp" style={{ background: `linear-gradient(90deg, ${lg.ramp.join(", ")})` }} />
+      <span className="gl-ramp-l"><em>{lg.range[0]}</em><em>{lg.unit}</em><em>{lg.range[1]}</em></span>
+    </span>
+  );
+  const chip = (c: { value: number; label: string; color: string }) => <span key={c.value}><i style={{ background: c.color }} />{c.label}</span>;
+  if (lg.classes.length <= 6) return <span className="gl-legend gl-legend--cls">{lg.classes.map(chip)}</span>;
+  return (
+    <details className="gl-legend gl-legend-more" onClick={(e) => e.stopPropagation()}>
+      <summary><span className="gl-legend--cls">{lg.classes.slice(0, 4).map(chip)}</span><em>Legend ({lg.classes.length})</em></summary>
+      <span className="gl-legend--cls gl-legend-all">{lg.classes.map(chip)}</span>
+    </details>
+  );
+}
+
 function LayerSwatch({ l }: { l: GisLayer }) {
   const c = l.style?.color || "#2E90FA";
+  if (l.source_type === "openlandmap") return <i className="gl-sw gl-sw--olm" aria-hidden><Layers3 size={12} /></i>;
   if (l.kind === "raster") return <i className="gl-sw gl-sw--raster" aria-hidden />;
   if (l.kind === "table") return <i className="gl-sw gl-sw--table" aria-hidden><Table2 size={12} /></i>;
   if (l.geometry_type === "Point") return <i className={`gl-sw gl-sym gl-sym--${l.style?.symbol || "circle"}`} style={{ color: c }} aria-hidden />;

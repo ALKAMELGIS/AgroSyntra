@@ -137,5 +137,5 @@ export const SWATCHES = ["#2E90FA", "#06AED4", "#12B76A", "#84CC16", "#FAC515", 
 
 export const SOURCE_LABEL: Record<string, string> = {
   geojson: "GeoJSON", kml: "KML", kmz: "KMZ", shapefile: "Shapefile", gdb: "File Geodatabase", gpkg: "GeoPackage", xlsx: "Excel",
-  csv: "CSV", arcgis: "ArcGIS REST", wfs: "OGC WFS", wms: "OGC WMS", wmts: "OGC WMTS",
+  csv: "CSV", arcgis: "ArcGIS REST", wfs: "OGC WFS", wms: "OGC WMS", wmts: "OGC WMTS", openlandmap: "OpenLandMap",
 };

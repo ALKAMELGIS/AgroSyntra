@@ -403,7 +403,8 @@ function Panel({ tab, files, setFiles, onAttach, onAsk }: {
   const SOURCES: [ReactNode, string, string][] = [[<Layers key="f" size={18} />, "Fields and crops", "How are my fields?"], [<Leaf key="s" size={18} />, "Satellite (NDVI, NDMI)", "How is vegetation across my fields?"],
     [<CloudSun key="w" size={18} />, "Weather and forecast", "Is the weather good for spraying?"], [<Sprout key="r" size={18} />, "Crop history and yields", "What did each field grow before?"],
     [<TestTubes key="t" size={18} />, "Soil analyses", "What do my soil analyses say?"], [<Radio key="n" size={18} />, "Sensor stations", "What do my sensor stations read?"],
-    [<ScanLine key="c" size={18} />, "Plant camera findings", "Any diseases found by the camera?"], [<Database key="d" size={18} />, "Alerts and planned work", "What needs my attention today?"]];
+    [<ScanLine key="c" size={18} />, "Plant camera findings", "Any diseases found by the camera?"], [<Database key="d" size={18} />, "Alerts and planned work", "What needs my attention today?"],
+    [<Layers key="o" size={18} />, "OpenLandMap (soil, land cover, terrain)", "What is my soil like?"]];
   return (
     <section className="asst-pane">
       <div className="asst-pane-h"><div><h3>What I can use</h3><p className="subtle">Every answer comes from your organization's data. Tap a source to ask about it.</p></div></div>
