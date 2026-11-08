@@ -93,6 +93,8 @@ export const INDEX_GROUPS: { id: IndexGroup; label: string; indices: FieldIndex[
   .map((id) => ({ id, label: GROUP_LABEL[id], indices: ALL_INDICES.filter((k) => INDEX_INFO[k].group === id) }));
 /** Indices included in every plan with satellite access. */
 export const BASIC_INDICES = ALL_INDICES.filter((k) => INDEX_INFO[k].basic);
+/** The plan feature that unlocks an index (same rule as the API's indices.feature_for). */
+export const featureOf = (k: FieldIndex): string => (k === "ndvi" || k === "ndmi" || k === "ndwi" ? k : "advanced_indices");
 
 export function indexRampCss(ix: FieldIndex): string {
   return `linear-gradient(90deg, ${INDEX_INFO[ix].colors.join(", ")})`;

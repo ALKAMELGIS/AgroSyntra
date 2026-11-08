@@ -1,3 +1,4 @@
+import { PlanGate } from "@/features/billing/PlanGate";
 import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, Shapes, Sprout, TestTubes, Tractor, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
@@ -138,7 +139,7 @@ const PRODUCTIVITY_RAMP = "linear-gradient(90deg,#B42318,#F04438,#FDB022,#FEE08B
 /* ------------------------------------------------------------------ Field report (productivity) */
 
 export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: FieldT; fields: FieldT[]; zoneMaps: ZoneMapT[] | undefined; onOpenZones: () => void }) {
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const zm = zoneMaps?.find((z) => z.source === "productivity") ?? zoneMaps?.find((z) => z.source !== "sampling");
   const src = usePath(zm?.image_url);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -165,7 +166,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
         <Shapes size={28} />
         <h3>No productivity map yet</h3>
         <p>Productivity zones split the field into areas that performed consistently high or low over several seasons of Sentinel-2 imagery. They are the base for variable-rate prescriptions.</p>
-        {can("analysis:run") && <Button variant="primary" icon={<Plus size={15} />} onClick={onOpenZones}>Build productivity map</Button>}
+        {can("analysis:run") && (has("zones") ? <Button variant="primary" icon={<Plus size={15} />} onClick={onOpenZones}>Build productivity map</Button> : <PlanGate plan="Professional" />)}
       </div>
     );
   }
@@ -276,7 +277,7 @@ function RxThumb({ id }: { id: string }) {
 }
 
 export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; zoneMaps: ZoneMapT[] | undefined; onOpen: (id: string) => void; onNew: () => void }) {
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const list = useApi<Prescription[]>(`/fields/${field.id}/prescriptions`, [field.id]);
   const years = useMemo(() => {
     const m = new Map<string, Prescription[]>();
@@ -293,7 +294,7 @@ export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; z
           <ClipboardList size={28} />
           <h3>No prescription maps yet</h3>
           <p>Variable-rate seeding, fertiliser, crop-protection and irrigation maps built on the field's zones, ready for your terminal (Shapefile, GeoJSON, CSV, GeoTIFF).</p>
-          {can("prescriptions:write") && <Button variant="primary" icon={<Plus size={15} />} onClick={onNew}>{zoneMaps?.length ? "New prescription map" : "Build zones first"}</Button>}
+          {can("prescriptions:write") && (has("prescriptions") ? <Button variant="primary" icon={<Plus size={15} />} onClick={onNew}>{zoneMaps?.length ? "New prescription map" : "Build zones first"}</Button> : <PlanGate plan="Professional" />)}
         </div>
       )}
       {years.map(([y, items], yi) => (

@@ -951,3 +951,37 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.getByRole("combobox", { name: "Find a field or place" }).fill("30.4395, 38.141");
   await expect(page.getByText("Coordinates")).toBeVisible();
 });
+
+test("free plan: indices and tools outside the plan are shown locked and explain the upgrade — no failing requests", async ({ page, request }, info) => {
+  test.skip(info.project.name !== "desktop", "one size is enough for plan rules");
+  const email = `e2e-free-${Date.now()}@example.com`;
+  const API = process.env.API_URL ?? "http://127.0.0.1:8000";
+  const reg = await request.post(`${API}/api/v1/auth/register`, { data: { email, password: "Str0ng-pass-123", full_name: "Free Grower", org_name: "Free Farm" } });
+  expect(reg.ok()).toBeTruthy();
+  const token = (await reg.json()).access_token as string;
+  const me = await (await request.get(`${API}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  expect(me.memberships[0].plan).toBe("free");
+  expect(me.memberships[0].features).not.toContain("advanced_indices");
+  const org = me.memberships[0].org_id as string;
+  const geometry = { type: "Polygon", coordinates: [[[38.136, 30.436], [38.146, 30.436], [38.146, 30.443], [38.136, 30.443], [38.136, 30.436]]] };
+  const f = await (await request.post(`${API}/api/v1/fields`, { headers: { Authorization: `Bearer ${token}`, "X-Org-Id": org }, data: { name: "Locked test", geometry } })).json();
+
+  const failed: string[] = [];
+  page.on("response", (r) => { if (r.url().includes("/api/") && r.status() === 403) failed.push(r.url()); });
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.goto(`${APP}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("Str0ng-pass-123");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/(fields|home)/);
+  await page.goto(`${APP}/fields/${f.id}`);
+  await page.locator(".wx-detail .ixd-pick-btn").first().click();
+  const ndmi = page.locator(".wx-detail [role=menu]").getByRole("menuitemradio", { name: "NDMI" });
+  await expect(ndmi).toHaveAttribute("aria-disabled", "true");
+  await ndmi.click({ force: true });
+  await expect(page.getByText("NDMI is included in the Basic plan and above — see Billing to upgrade")).toBeVisible();
+  await page.getByRole("tab", { name: "Field report" }).click();
+  await expect(page.getByText("Included in the Professional plan")).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(failed, "requests for features outside the plan").toEqual([]);
+});

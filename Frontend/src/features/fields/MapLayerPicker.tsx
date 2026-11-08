@@ -1,7 +1,9 @@
-import { Check, ChevronRight, ChevronsUpDown, Layers } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, Layers, Lock } from "lucide-react";
+import { useToast } from "@/design-system/components";
+import { useAuth } from "@/lib/auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldT } from "@/lib/api";
-import { INDEX_GROUPS, INDEX_INFO, indexRampCss, pickBestObservation } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, featureOf, indexRampCss, pickBestObservation } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import {
   isIndexLayer,
@@ -46,6 +48,8 @@ const LABEL_OPTIONS: { id: FieldMapLabel; label: string }[] = [
 type SubMenu = "vegetation" | "chlorophyll" | "water" | "soil" | "labels" | null;
 
 export function MapLayerPicker({ field }: { field: FieldT }) {
+  const { has } = useAuth();
+  const toast = useToast();
   const {
     mapLayer,
     setMapLayer,
@@ -150,10 +154,12 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
                 <div className="map-layer-flyout" role="listbox" aria-label={`${g.label} indices`}>
                   {g.indices.map((ix) => {
                     const on = isSelected(mapLayerForIndex(ix));
+                    const lock = !has(featureOf(ix));
                     return (
-                      <button key={ix} type="button" role="option" aria-selected={on} className={on ? "selected" : undefined} onClick={() => pickLayer(mapLayerForIndex(ix))} title={`${INDEX_INFO[ix].desc} · ${INDEX_INFO[ix].formula}`}>
+                      <button key={ix} type="button" role="option" aria-selected={on} aria-disabled={lock || undefined} className={`${on ? "selected" : ""} ${lock ? "is-locked" : ""}`}
+                        onClick={() => (lock ? toast(`${INDEX_INFO[ix].label} is included in the Basic plan and above — see Billing to upgrade`) : pickLayer(mapLayerForIndex(ix)))} title={`${INDEX_INFO[ix].desc} · ${INDEX_INFO[ix].formula}`}>
                         <span className="map-layer-ix"><span className="map-layer-ix-ramp" style={{ background: indexRampCss(ix) }} /><span>{INDEX_INFO[ix].label}</span></span>
-                        {on && <Check size={16} aria-hidden />}
+                        {lock ? <Lock size={13} aria-label="Not in your plan" /> : on && <Check size={16} aria-hidden />}
                       </button>
                     );
                   })}

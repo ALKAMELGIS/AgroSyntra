@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, getSession, onSession, setOrg, setSession, type Me, type Membership } from "./api";
+import { api, ApiError, getSession, onSession, setOrg, setSession, type Me, type Membership } from "./api";
 
 type AuthState = {
   me: Me | null;
@@ -31,8 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!cur || !m.memberships.some((x) => x.org_id === cur)) {
         if (m.memberships[0]) { setOrg(m.memberships[0].org_id); setOrgId(m.memberships[0].org_id); }
       }
-    } catch {
-      setMe(null);
+    } catch (e) {
+      // only a rejected session signs the person out; a network blip while refreshing keeps them where they are
+      if (e instanceof ApiError && e.status === 401) setMe(null);
     } finally {
       setLoading(false);
     }

@@ -18,7 +18,7 @@ const FEATURE_LABELS: Record<string, string> = {
 };
 
 export default function BillingPage() {
-  const { can } = useAuth();
+  const { can, reload: reloadMe } = useAuth();
   const toast = useToast();
   const run = useRun();
   const [params] = useSearchParams();
@@ -34,11 +34,11 @@ export default function BillingPage() {
 
   useEffect(() => {
     const c = params.get("checkout");
-    if (c === "success") toast("Payment received — your account updates as soon as the payment is confirmed.");
+    if (c === "success") { toast("Payment received — your account updates as soon as the payment is confirmed."); void reloadMe(); }
     if (c === "cancelled") toast("Checkout cancelled", true);
-  }, [params, toast]);
+  }, [params, toast, reloadMe]);
 
-  const reloadAll = () => { ov.reload(); invoices.reload(); ledger.reload(); };
+  const reloadAll = () => { ov.reload(); invoices.reload(); ledger.reload(); void reloadMe(); }; // reloadMe: the plan's features unlock at once
   const checkout = async (method: "stripe" | "manual") => {
     if (!pay) return;
     try {

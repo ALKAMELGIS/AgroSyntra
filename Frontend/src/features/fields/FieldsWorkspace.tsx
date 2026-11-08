@@ -235,6 +235,12 @@ export default function FieldsWorkspace() {
     if (fieldId !== id) nav(`/fields/${id}`);
   }, [fieldId, nav, setListOpen]);
   const closeField = useCallback(() => { setBulkSelected([]); setFieldPanel("closed"); nav("/fields"); }, [nav]);
+  // a field opened by its address (Home, a notification, a shared link): on phones the list must not hide it
+  useEffect(() => {
+    if (!fieldId) return;
+    setFieldPanel((p) => (p === "closed" ? "open" : p));
+    if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false);
+  }, [fieldId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!selected) return;

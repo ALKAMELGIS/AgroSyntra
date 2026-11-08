@@ -19,7 +19,7 @@ type Trial = {
 };
 
 export default function TrialsPage() {
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const toast = useToast();
   const list = useApi<TrialSummary[]>("/trials");
   const fields = useApi<FieldT[]>("/fields");
@@ -39,7 +39,7 @@ export default function TrialsPage() {
     <div className="page">
       <PageHeader title="Field trials" icon={<FlaskConical size={22} />}
         sub={<span className="chip-count">Trials <b>{list.data?.length ?? "—"}</b></span>}
-        actions={can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} onClick={() => setCreating(true)}>New trial</Button>} />
+        actions={can("trials:write") && <Button variant="primary" icon={<Plus size={16} />} disabled={!fields.data?.length} title={fields.data && !fields.data.length ? "Add a field first" : undefined} onClick={() => (has("trials") ? setCreating(true) : toast("Trials is included in the Professional plan — see Billing to upgrade"))}>New trial</Button>} />
       {list.data && !list.data.length ? (
         <Empty icon={<FlaskConical size={28} />} title="No trials yet"
           text="A trial compares treatments on strips inside one field (rates, varieties, products), so you can measure what really pays off."

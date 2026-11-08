@@ -1,11 +1,11 @@
-import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus } from "lucide-react";
+import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type Scene } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
-import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
 import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite } from "./workspace";
@@ -226,7 +226,13 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
   }, [menu]);
   const comp = compositeOf(mapLayer);
   const compInfo = comp ? COMPOSITES.find((c) => c.id === comp)! : null;
-  const pick = (k: FieldIndex) => { setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); setMenu(false); };
+  const { has } = useAuth();
+  const toast = useToast();
+  const locked = (k: FieldIndex) => !has(featureOf(k));
+  const pick = (k: FieldIndex) => {
+    if (locked(k)) { toast(`${INDEX_INFO[k].label} is included in the Basic plan and above — see Billing to upgrade`); return; }
+    setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); setMenu(false);
+  };
   const pickComposite = (c: Composite) => { setMapLayer({ kind: "satellite", composite: c }); setIndexLayerVisible(true); setMenu(false); };
   const group = INDEX_GROUPS.find((g) => g.id === INDEX_INFO[ix].group)!;
   return (
@@ -249,10 +255,10 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
             <div key={g.id} className="ixd-menu-group">
               <p>{g.label}</p>
               {g.indices.map((k) => (
-                <button key={k} type="button" role="menuitemradio" aria-checked={!comp && k === ix} onClick={() => pick(k)}>
+                <button key={k} type="button" role="menuitemradio" aria-checked={!comp && k === ix} aria-disabled={locked(k) || undefined} className={locked(k) ? "is-locked" : undefined} onClick={() => pick(k)}>
                   <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
                   <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
-                  {!comp && k === ix && <Check size={15} />}
+                  {locked(k) ? <Lock size={13} aria-label="Not in your plan" /> : !comp && k === ix && <Check size={15} />}
                 </button>
               ))}
             </div>

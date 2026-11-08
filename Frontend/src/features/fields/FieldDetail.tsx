@@ -104,8 +104,11 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
   const [tool, setToolMode] = useState<Tool | null>(init.tool);
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<"attrs" | "crop" | "delete" | "vra" | null>(null);
-  const { can } = useAuth();
+  const { can, has } = useAuth();
   const toast = useToast();
+  /** an action the plan does not include says so (and where to upgrade) instead of failing after the work is done */
+  const gated = (feature: string, plan: string, label: string, run: () => void) => () =>
+    (has(feature) ? run() : toast(`${label} is included in the ${plan} plan — see Billing to upgrade`));
   const nav = useNavigate();
   const { setTool } = useWorkspace();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -191,9 +194,9 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               </div>
             </div>
             <div className="fdx-actions" ref={menuRef}>
-              {!side && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={() => { setPage("rx"); newRx(); }}><MapIcon size={18} /><span>Prescription map</span></button>}
-              {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={() => { setPage("data"); openTool({ kind: "sampling" }); }}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
-              {!side && write && <button type="button" className="fdx-act" onClick={() => { setPage("report"); openTool({ kind: "zones" }); }}><Upload size={18} /><span>Upload data</span></button>}
+              {!side && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={gated("prescriptions", "Professional", "Prescription maps", () => { setPage("rx"); newRx(); })}><MapIcon size={18} /><span>Prescription map</span></button>}
+              {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={gated("sampling", "Professional", "Soil sampling", () => { setPage("data"); openTool({ kind: "sampling" }); })}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
+              {!side && write && <button type="button" className="fdx-act" onClick={gated("zones", "Professional", "Productivity zones", () => { setPage("report"); openTool({ kind: "zones" }); })}><Upload size={18} /><span>Upload data</span></button>}
               <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
               <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
