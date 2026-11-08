@@ -587,3 +587,18 @@ test("field crop rotation: every season of one field, live rotation warnings whi
   await expect(dlg).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("crop rotation yield insights: yield by season, by previous crop, with vs without rotation warnings", async ({ page }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/rotation`);
+  await expect(page.locator(".cr-table, .crm-list").first()).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: "Yield insights" }).first().click();
+  const dlg = page.getByRole("dialog", { name: "Yield through the rotation" });
+  await expect(dlg.locator(".ri-col").first()).toBeVisible({ timeout: 15000 });
+  await expect(dlg.locator(".ri-prev li").first()).toBeVisible();
+  const tabs = dlg.getByRole("tab");
+  if ((await tabs.count()) > 1) { await tabs.nth(1).click(); await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true"); }
+  await expectNoHorizontalScroll(page);
+  expect(errors).toEqual([]);
+});

@@ -222,3 +222,49 @@
 .ct-bar { display: flex; align-items: center; min-height: 24px; padding: 0 7px; border-inline-start: 3px solid; border-radius: 3px; font-size: 12px; font-weight: 500; min-width: 0; }
 .ct-bar--empty { border-color: var(--border-strong); background: var(--surface-sunken); color: var(--text-3); }
 .ct-item .cr-flag { top: 8px; inset-inline-end: 8px; }
+
+/* yield through the rotation */
+.ri { display: flex; flex-direction: column; gap: 18px; }
+.ri-crops { display: flex; flex-wrap: wrap; gap: 6px; }
+.ri-crops button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.ri-crops button i { width: 9px; height: 9px; border-radius: 2px; }
+.ri-crops button small { font-weight: 500; color: var(--text-3); }
+.ri-crops button[aria-selected="true"] { border-color: var(--text); color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.ri-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ri-kpis > div { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.ri-kpis > div > small:first-child { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.ri-kpis b { font-size: 22px; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+.ri-kpis b span { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.ri-kpis .ri-kpi-crop { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ri-sec { display: flex; flex-direction: column; gap: 10px; }
+.ri-sec h4 { font-size: 13.5px; }
+.ri-chart { display: grid; grid-template-columns: 30px minmax(0, 1fr); height: 210px; }
+.ri-axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 22px; font-size: 10.5px; color: var(--text-3); text-align: end; padding-inline-end: 6px; transform: translateY(-6px); }
+.ri-plot { position: relative; display: flex; align-items: stretch; justify-content: space-around; gap: 10px; padding: 0 6px; border-bottom: 1px solid var(--border-strong); overflow-x: auto; }
+.ri-grid { position: absolute; inset: 0 0 22px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.ri-grid i { border-top: 1px dashed var(--border); }
+.ri-grid i:last-child { border: none; }
+.ri-col { position: relative; flex: 1 0 44px; max-width: 90px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding-bottom: 22px; }
+.ri-col > b { font-size: 11.5px; font-weight: 700; }
+.ri-col > small { position: absolute; bottom: 3px; font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.ri-stack { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; max-width: 42px; margin-top: 6px; }
+.ri-bar { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.ri-dot { position: absolute; left: 50%; z-index: 1; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px var(--text); }
+.ri-prev { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ri-prev li { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 46px 86px; align-items: center; gap: 10px; font-size: 13px; }
+.ri-prev-name { display: inline-flex; align-items: center; gap: 7px; }
+.ri-prev-name i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.ri-prev-track { height: 10px; border-radius: 3px; background: var(--surface-sunken); overflow: hidden; }
+.ri-prev-track span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.ri-prev li b { text-align: end; }
+.ri-warn { flex-direction: row; flex-wrap: wrap; gap: 10px; }
+.ri-warn > div { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+.ri-warn > div:first-child svg { color: #E5484D; }
+.ri-warn > div:last-child svg { color: #16A34A; }
+.ri-warn b { margin-inline-start: auto; }
+.ri-note { font-size: 12px; }
+@media (max-width: 720px) {
+  .ri-kpis { grid-template-columns: 1fr; }
+  .ri-prev li { grid-template-columns: minmax(0, 1fr) 40px 70px; }
+  .ri-prev-track { grid-column: 1 / -1; grid-row: 2; }
+}

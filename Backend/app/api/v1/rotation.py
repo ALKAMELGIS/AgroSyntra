@@ -246,6 +246,64 @@ def allocate(body: AllocateIn, ctx: OrgContext = Depends(require(Perm.fields_rea
     }
 
 
+@router.get("/rotation/insights")
+def insights(crop: str | None = None, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Yield through the rotation: a crop's average yield season by season and per field, how it yields after each
+    previous crop, and with vs without rotation warnings. Only recorded (actual) yields count; averages are area-weighted."""
+    seasons, fields, cells = _load(ctx)
+    recs: list[dict] = []  # one per planting with a recorded yield
+    for f in fields:
+        fid = str(f.id)
+        hist: list[tuple[R.Planting, dict]] = []
+        for s in seasons:
+            fs = cells.get((fid, str(s.id)))
+            if not fs:
+                continue
+            for i, e in enumerate(_entries(fs)):
+                start = date.fromisoformat(e["sowing_date"]) if e.get("sowing_date") else s.start_date + timedelta(days=i)
+                hist.append((R.Planting(str(s.id), start, e["crop"]), e))
+        hist.sort(key=lambda x: x[0].start)
+        plist = [h[0] for h in hist]
+        for i, (p, e) in enumerate(hist):
+            y = e.get("actual_yield_t_ha")
+            if y is None:
+                continue
+            notes = R.check(plist, i)
+            recs.append({"field_id": fid, "field": f.name, "area": f.area_ha, "season_id": p.season_id, "crop": p.crop, "t_ha": float(y),
+                         "prev": plist[i - 1].crop if i else None, "risk": any(n.level in ("risk", "caution") for n in notes)})
+    counts: dict[str, int] = {}
+    for r in recs:
+        counts[r["crop"]] = counts.get(r["crop"], 0) + 1
+    crops = [{"crop": c, "records": n} for c, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
+    pick = crop if crop in counts else (crops[0]["crop"] if crops else None)
+    mine = [r for r in recs if r["crop"] == pick]
+
+    def avg(rs: list[dict]) -> float | None:
+        a = sum(r["area"] for r in rs)
+        return round(sum(r["t_ha"] * r["area"] for r in rs) / a, 2) if a else None
+
+    by_season = []
+    for s in seasons:
+        rs = [r for r in mine if r["season_id"] == str(s.id)]
+        if rs:
+            by_season.append({"season_id": str(s.id), "season": s.name, "start_date": s.start_date, "t_ha": avg(rs), "area_ha": round(sum(r["area"] for r in rs), 2),
+                              "fields": [{"field_id": r["field_id"], "field": r["field"], "t_ha": r["t_ha"]} for r in sorted(rs, key=lambda r: -r["t_ha"])]})
+    groups: dict[str, list[dict]] = {}
+    for r in mine:
+        groups.setdefault(r["prev"] or "(no record)", []).append(r)
+    prev = sorted(({"crop": k, "t_ha": avg(v), "n": len(v)} for k, v in groups.items()), key=lambda x: -(x["t_ha"] or 0))
+    risky, clean = [r for r in mine if r["risk"]], [r for r in mine if not r["risk"]]
+    return {
+        "crops": crops,
+        "crop": pick,
+        "overall_t_ha": avg(mine),
+        "records": len(mine),
+        "seasons": by_season,
+        "predecessors": prev,
+        "warnings": {"with": {"t_ha": avg(risky), "n": len(risky)}, "without": {"t_ha": avg(clean), "n": len(clean)}},
+    }
+
+
 @router.get("/rotation/export.csv")
 def export_csv(ctx: OrgContext = Depends(require(Perm.fields_read))):
     seasons, fields, cells = _load(ctx)

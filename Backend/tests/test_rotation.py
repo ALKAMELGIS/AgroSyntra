@@ -128,3 +128,22 @@ def test_current_crop_comes_from_the_rotation(client, make_account):
         fo = db.get(Field, __import__("uuid").UUID(f["id"]))
         assert current_planting(db, fo)["crop"] == "Sorghum"  # barley is harvested, sorghum is growing
         assert config_for(fo)["crop"] == "Sorghum"
+
+
+@needs_db
+def test_rotation_insights(client, make_account):
+    a = make_account()
+    f1 = client.post(f"{B}/fields", headers=a.h, json={"name": "A", "geometry": FIELD}).json()
+    f2 = client.post(f"{B}/fields", headers=a.h, json={"name": "B", "geometry": _shift(0.01)}).json()
+    ss = [client.post(f"{B}/seasons", headers=a.h, json={"name": str(y), "start_date": f"{y}-01-01", "end_date": f"{y}-12-31"}).json() for y in (2023, 2024, 2025)]
+    plan = {f1["id"]: [("Peas", None), ("Wheat, winter", 6.0), ("Wheat, winter", 4.0)], f2["id"]: [("Sunflower", 2.5), ("Rapeseed, winter", None), ("Wheat, winter", 5.4)]}
+    for fid, rows in plan.items():
+        for s, (c, y) in zip(ss, rows):
+            client.put(f"{B}/rotation/cells/{fid}/{s['id']}", headers=a.h, json={"crops": [{"crop": c, "actual_yield_t_ha": y}]})
+    r = client.get(f"{B}/rotation/insights", headers=a.h).json()
+    assert r["crop"] == "Wheat, winter" and r["records"] == 3 and r["crops"][0] == {"crop": "Wheat, winter", "records": 3}
+    assert [x["season"] for x in r["seasons"]] == ["2024", "2025"]
+    prev = {p["crop"]: p for p in r["predecessors"]}
+    assert prev["Peas"]["t_ha"] == 6.0 and prev["Wheat, winter"]["t_ha"] == 4.0 and prev["Rapeseed, winter"]["t_ha"] == 5.4
+    assert r["warnings"]["with"] == {"t_ha": 4.0, "n": 1} and r["warnings"]["without"]["n"] == 2  # wheat after wheat
+    assert client.get(f"{B}/rotation/insights?crop=Sunflower", headers=a.h).json()["overall_t_ha"] == 2.5

@@ -970,6 +970,9 @@ const DEERE: Record<string, string> = {
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // crop rotation
+  [/^([\d.,]+) t\/ha$/, (m) => `${m[1]} طن/هكتار`],
+  [/^(\d+) harvests? recorded$/, (m) => `${m[1]} حصاد مسجل`],
+  [/^(.+) after…$/, (m) => `${cropAr(m[1])} بعد…`],
   [/^Crop rotation · (.+)$/, (m) => `الدورة الزراعية · ${m[1]}`],
   [/^Crop rotation of (.+) saved$/, (m) => `حُفظت الدورة الزراعية لـ ${m[1]}`],
   [/^([\d.,]+) ha · each season keeps its own crops, dates and yield\.$/, (m) => `${m[1]} هكتار · لكل موسم محاصيله وتواريخه وإنتاجيته`],
@@ -1255,7 +1258,13 @@ const ROT: Record<string, string> = {
   "Previous crop": "المحصول السابق", "No crop": "بدون محصول", "No field breaks a rotation rule.": "لا يخالف أي حقل قواعد الدورة الزراعية.",
   "Field": "الحقل", "kept": "مُبقى", "A season with this name exists": "يوجد موسم بهذا الاسم", "Must be after the start": "يجب أن يكون بعد البداية",
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
-  "Nothing planted": "لا شيء مزروع", "Crop history": "سجل المحاصيل", "Plan": "خطة", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
+  "Nothing planted": "لا شيء مزروع", "Yield insights": "تحليل الإنتاجية", "Yield through the rotation": "الإنتاجية عبر الدورة الزراعية",
+  "Best previous crop": "أفضل محصول سابق", "Rotation warnings": "تحذيرات الدورة", "with a warning vs without": "مع تحذير مقارنة بدونه", "By season": "حسب الموسم",
+  "Bars: area-weighted average. Dots: each field.": "الأعمدة: متوسط مرجّح بالمساحة. النقاط: كل حقل.", "No earlier record": "لا يوجد سجل سابق",
+  "With a rotation warning": "مع تحذير في الدورة", "Without": "بدون تحذير", "avg": "المتوسط", "No yields recorded yet": "لم تُسجَّل إنتاجية بعد",
+  "harvests, nothing to compare yet": "حصاد، لا يوجد ما يُقارن بعد", "no harvest broke a rule": "لم يخالف أي حصاد قاعدة",
+  "Few harvests make a weak comparison: read differences as hints, not proof.": "قلة عدد مرات الحصاد تجعل المقارنة ضعيفة: اعتبر الفروق مؤشرات لا براهين.",
+  "Enter the average yield of each crop in the crop rotation (or import yield maps) to compare seasons and previous crops.": "أدخل متوسط إنتاجية كل محصول في الدورة الزراعية (أو استورد خرائط الإنتاجية) لمقارنة المواسم والمحاصيل السابقة.", "Crop history": "سجل المحاصيل", "Plan": "خطة", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
   "Average yield": "متوسط الإنتاجية", "Nothing changed": "لم يتغير شيء",
   "Create a season (e.g. 2026 or 2025/26) to record what grows on this field.": "أنشئ موسماً (مثل 2026 أو 2025/26) لتسجيل ما يُزرع في هذا الحقل.", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
   "Create a season and assign a crop to every field.": "أنشئ موسماً وحدد محصولاً لكل حقل.",

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Copy, Download, Leaf, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Check, ChevronDown, Copy, Download, Leaf, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DateInput } from "@/design-system/DatePicker";
@@ -9,6 +9,7 @@ import { date, dateShort, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { CropSelect, cropColor } from "./crops";
 import { FieldThumb } from "./FieldExplorer";
+import { RotationInsights } from "./RotationInsights";
 import "./rotation.css";
 
 // ------------------------------------------------------------------ data from /rotation
@@ -55,6 +56,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
   const [sort, setSort] = useState<Sort>({ key: "name", dir: 1 });
   const [busy, setBusy] = useState<string | null>(null);
   const [seasonSel, setSeasonSel] = useState<string | null>(null);
+  const [insights, setInsights] = useState(false);
 
   const cols = useMemo(() => [...(rot.data?.seasons ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date)), [rot.data]);
   const cellMap = useMemo(() => new Map((rot.data?.cells ?? []).map((c) => [`${c.field_id}:${c.season_id}`, c.crops])), [rot.data]);
@@ -178,6 +180,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
   const header = (
     <>
       {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setSeasonDlg("new")}>New season</Button>}
+      <Button icon={<BarChart3 size={15} />} onClick={() => setInsights(true)}>Yield insights</Button>
       <button type="button" className="wx-icon-btn" aria-label="Export crop rotation (CSV)" title="Export crop rotation (CSV)" onClick={exportCsv}><Download size={17} /></button>
       <button type="button" className="wx-icon-btn" aria-label="Close crop rotation" onClick={onClose}><X size={19} /></button>
     </>
@@ -194,6 +197,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
         onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
       {alloc && <AllocateDialog season={alloc} seasons={cols} fields={rows.filter((f) => !outOf(f, alloc))} cropsOf={cropsOf} outOf={outOf}
         onClose={() => setAlloc(null)} onApplied={() => { setAlloc(null); reload(); }} />}
+      {insights && <RotationInsights onClose={() => setInsights(false)} />}
       {seasonDlg && <SeasonDialog season={seasonDlg === "new" ? null : seasonDlg} seasons={cols}
         onClose={() => setSeasonDlg(null)} onSaved={() => { setSeasonDlg(null); onSeasonsChanged(); void rot.reload(); }} />}
     </>
@@ -210,6 +214,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
         <header className="crm-head">
           <div className="crm-title"><h2>Crop rotation</h2><small className="subtle num">{rows.length} fields · {num(rows.reduce((t, f) => t + f.area_ha, 0), 1)} ha</small></div>
           {write && <button type="button" className="crm-icon crm-icon--primary" aria-label="New season" onClick={() => setSeasonDlg("new")}><Plus size={18} /></button>}
+          <button type="button" className="crm-icon" aria-label="Yield insights" onClick={() => setInsights(true)}><BarChart3 size={17} /></button>
           <button type="button" className="crm-icon" aria-label="Export crop rotation (CSV)" onClick={exportCsv}><Download size={17} /></button>
           <button type="button" className="crm-icon" aria-label="Close crop rotation" onClick={onClose}><X size={19} /></button>
         </header>
