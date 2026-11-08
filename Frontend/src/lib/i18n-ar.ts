@@ -1274,7 +1274,9 @@ const ROT: Record<string, string> = {
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
   "Nothing planted": "لا شيء مزروع",
   // sensors (FieldClimate / METOS)
-  "Sensors": "الحساسات", "Field sensors": "حساسات الحقل", "Sign in to": "سجّل الدخول إلى", "Open the user menu →": "افتح قائمة المستخدم ←", "and create a key pair (HMAC).": "وأنشئ زوج مفاتيح (HMAC).", "Connect FieldClimate": "ربط FieldClimate", "Link your FieldClimate account to see METOS stations here.": "اربط حسابك في FieldClimate لعرض محطات METOS هنا.",
+  "Sensors": "الحساسات", "Account": "الحساب", "Account and organization": "الحساب والمؤسسة", "Owner admin": "إدارة المالك", "Light theme": "المظهر الفاتح", "Dark theme": "المظهر الداكن", "Field editing": "تعديل الحقل", "Automatic allocation": "التوزيع التلقائي", "Add fields": "إضافة حقول", "Add a field": "إضافة حقل",
+  "Field not found": "الحقل غير موجود", "Season not found": "الموسم غير موجود", "This season was deleted.": "حُذف هذا الموسم.",
+  "This field was removed or belongs to another organization.": "حُذف هذا الحقل أو يتبع مؤسسة أخرى.", "Field sensors": "حساسات الحقل", "Sign in to": "سجّل الدخول إلى", "Open the user menu →": "افتح قائمة المستخدم ←", "and create a key pair (HMAC).": "وأنشئ زوج مفاتيح (HMAC).", "Connect FieldClimate": "ربط FieldClimate", "Link your FieldClimate account to see METOS stations here.": "اربط حسابك في FieldClimate لعرض محطات METOS هنا.",
   "Connect": "ربط", "Ask an owner or admin of your organization to connect it.": "اطلب من مالك المؤسسة أو مديرها ربط الحساب.",
   "Sync stations now": "مزامنة المحطات الآن", "Connection options": "خيارات الربط", "Replace API keys": "استبدال مفاتيح API", "Disconnect": "إلغاء الربط",
   "This FieldClimate account has no stations yet.": "لا توجد محطات في حساب FieldClimate هذا بعد.", "Reporting": "يرسل البيانات", "Not reporting": "لا يرسل البيانات",

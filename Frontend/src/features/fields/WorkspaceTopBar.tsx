@@ -6,6 +6,7 @@ import type { Farm, FieldT, Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, ha } from "@/lib/format";
 import { AlertsBell } from "./AlertsBell";
+import { useTheme } from "@/lib/theme";
 import { Dropdown } from "./Dropdown";
 import { FieldThumb } from "./FieldExplorer";
 
@@ -74,20 +75,24 @@ function FieldSearch({ fields, onOpen, selected }: { fields: FieldT[]; onOpen: (
   );
 }
 
+/** Light / dark, right after the notifications bell. */
+export function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const dark = theme === "dark";
+  return (
+    <button type="button" className="al-bell wx-theme" onClick={toggle} aria-label={dark ? "Light theme" : "Dark theme"} title={dark ? "Light theme" : "Dark theme"}>
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
+}
+
 function UserMenu() {
   const { me, org, switchOrg, logout } = useAuth();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, open, () => setOpen(false));
   const initials = (me?.user.full_name || me?.user.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join("");
-  const toggleTheme = () => {
-    const t = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
-    setTheme(t);
-  };
   return (
     <div className="wx-user" ref={ref}>
       <button type="button" className="wx-avatar" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{initials}</button>
@@ -113,7 +118,6 @@ function UserMenu() {
           <button type="button" role="menuitem" onClick={() => setLang(getLang() === "ar" ? "en" : "ar")} data-no-i18n>
             <Languages size={14} /> {getLang() === "ar" ? "English" : "العربية"}
           </button>
-          <button type="button" role="menuitem" onClick={toggleTheme}>{theme === "dark" ? <Sun size={14} /> : <Moon size={14} />} {theme === "dark" ? "Light theme" : "Dark theme"}</button>
           <button type="button" role="menuitem" onClick={logout}><LogOut size={14} /> Sign out</button>
         </div>
       )}
@@ -142,6 +146,7 @@ export function WorkspaceTopBar(p: Props) {
         </button>
       )}
       <AlertsBell onOpenField={p.onOpenField} />
+      <ThemeToggle />
       <UserMenu />
     </header>
   );

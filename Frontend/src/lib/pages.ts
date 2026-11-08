@@ -11,11 +11,12 @@ export const pages = {
   settings: () => import("../features/settings/SettingsPage"),
   integrations: () => import("../features/integrations/IntegrationsPage"),
   sensors: () => import("../features/sensors/SensorsPage"),
+  rotation: () => import("../features/fields/RotationPage"),
   admin: () => import("../features/admin/AdminApp"),
 };
 const once = new Map<string, Promise<unknown>>();
 export function preloadPage(key: keyof typeof pages | string): void {
-  const k = (key === "/rotation" ? "fields" : key.replace(/^\//, "").split("/")[0]) as keyof typeof pages;
+  const k = key.replace(/^\//, "").split("/")[0] as keyof typeof pages;
   if (!pages[k] || once.has(k)) return;
   once.set(k, pages[k]().catch(() => { once.delete(k); }));
 }

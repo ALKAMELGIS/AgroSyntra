@@ -2,14 +2,14 @@ import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Check, ChevronDown, Copy, D
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DateInput } from "@/design-system/DatePicker";
-import { Alert, Button, Field, Input, Modal, useToast } from "@/design-system/components";
+import { Alert, Button, Field, Input, useToast } from "@/design-system/components";
 import { api, download, type FieldT, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, dateShort, num } from "@/lib/format";
-import { errorMessage, useApi } from "@/lib/hooks";
+import { errorMessage } from "@/lib/hooks";
 import { CropSelect, cropColor } from "./crops";
 import { FieldThumb } from "./FieldExplorer";
-import { RotationInsights } from "./RotationInsights";
+import { RotPage } from "./RotPage";
 import "./rotation.css";
 
 // ------------------------------------------------------------------ data from /rotation
@@ -40,23 +40,22 @@ const worst = (notes: RotNote[] | undefined): RotNote["level"] | null =>
   !notes?.length ? null : notes.some((n) => n.level === "risk") ? "risk" : notes.some((n) => n.level === "caution") ? "caution" : "good";
 
 /** Crop rotation: fields × seasons, crops per season (also two a season), rotation warnings, automatic allocation. */
-export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsChanged, onClose, onOpenField }: {
-  fields: FieldT[]; seasons: Season[]; onChanged: () => void; onSeasonsChanged: () => void; onClose: () => void; onOpenField: (id: string) => void;
+export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, onSeason, onInsights, onAddField }: {
+  fields: FieldT[]; rot: { data?: RotData; error: unknown; reload: () => unknown }; onChanged: () => void;
+  onOpenField: (id: string, seasonId?: string) => void; onAllocate: (seasonId: string) => void; onSeason: (id: string | "new") => void;
+  onInsights: () => void; onAddField: () => void;
 }) {
   const { can } = useAuth();
   const toast = useToast();
   const write = can("fields:write");
-  const rot = useApi<RotData>("/rotation", [_seasons.length]);
   const phone = usePhone();
-  const [edit, setEdit] = useState<{ f: FieldT; s: RotSeason } | null>(null);
-  const [alloc, setAlloc] = useState<RotSeason | null>(null);
-  const [seasonDlg, setSeasonDlg] = useState<RotSeason | "new" | null>(null);
   const [menu, setMenu] = useState<{ s: RotSeason; el: HTMLElement } | null>(null);
   const [showCrops, setShowCrops] = useState(false);
   const [sort, setSort] = useState<Sort>({ key: "name", dir: 1 });
   const [busy, setBusy] = useState<string | null>(null);
-  const [seasonSel, setSeasonSel] = useState<string | null>(null);
-  const [insights, setInsights] = useState(false);
+  // phones show one season: keep the chosen one when coming back from a field / allocation page
+  const [seasonSel, setSeasonSelRaw] = useState<string | null>(() => { try { return sessionStorage.getItem("ags.rot.season"); } catch { return null; } });
+  const setSeasonSel = (id: string) => { setSeasonSelRaw(id); try { sessionStorage.setItem("ags.rot.season", id); } catch { /* private mode */ } };
 
   const cols = useMemo(() => [...(rot.data?.seasons ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date)), [rot.data]);
   const cellMap = useMemo(() => new Map((rot.data?.cells ?? []).map((c) => [`${c.field_id}:${c.season_id}`, c.crops])), [rot.data]);
@@ -91,7 +90,6 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
     return { total, planted, crops: [...by].sort((a, b) => b[1] - a[1]), risks: inside.filter((f) => worst(notesOf(f, s)) === "risk").length };
   };
   const reload = () => { void rot.reload(); onChanged(); };
-  const used = useMemo(() => [...new Set((rot.data?.cells ?? []).flatMap((c) => c.crops.map((x) => x.crop)))], [rot.data]);
   const maxCrops = showCrops ? Math.max(0, ...cols.map((s) => stats(s).crops.length + 1)) : 0;
 
   const copyForward = async (s: RotSeason) => {
@@ -110,7 +108,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
   const deleteSeason = async (s: RotSeason) => {
     const n = rows.filter((f) => cropsOf(f, s).length).length;
     if (!window.confirm(n ? `Delete ${s.name} and the crops of ${n} field${n > 1 ? "s" : ""} in it?` : `Delete ${s.name}?`)) return;
-    try { await api(`/seasons/${s.id}?force=true`, { method: "DELETE" }); onSeasonsChanged(); reload(); toast(`${s.name} deleted`); } catch (e) { toast(errorMessage(e), true); }
+    try { await api(`/seasons/${s.id}?force=true`, { method: "DELETE" }); reload(); toast(`${s.name} deleted`); } catch (e) { toast(errorMessage(e), true); }
   };
   const exportCsv = () => void download("/rotation/export.csv", "crop-rotation.csv").catch((e) => toast(errorMessage(e), true));
 
@@ -127,16 +125,16 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
   const cell = (f: FieldT, s: RotSeason) => {
     const key = `${f.id}:${s.id}`;
     if (outOf(f, s)) {
-      return <button type="button" className="cr-out" disabled={!write} onClick={() => setEdit({ f, s })}>The field is not in this season</button>;
+      return <button type="button" className="cr-out" disabled={!write} onClick={() => onOpenField(f.id, s.id)}>The field is not in this season</button>;
     }
     const cs = cropsOf(f, s);
     const notes = notesOf(f, s);
     const lvl = worst(notes);
     if (!cs.length) {
-      return <button type="button" className="cr-empty" disabled={!write || busy === key} aria-label={`Set crop for ${f.name} in ${s.name}`} onClick={() => setEdit({ f, s })}><Plus size={15} /></button>;
+      return <button type="button" className="cr-empty" disabled={!write || busy === key} aria-label={`Set crop for ${f.name} in ${s.name}`} onClick={() => onOpenField(f.id, s.id)}><Plus size={15} /></button>;
     }
     return (
-      <button type="button" className={`cr-crop ${cs.length > 1 ? "cr-crop--two" : ""}`} disabled={!write && !notes?.length} onClick={() => setEdit({ f, s })}
+      <button type="button" className={`cr-crop ${cs.length > 1 ? "cr-crop--two" : ""}`} disabled={!write && !notes?.length} onClick={() => onOpenField(f.id, s.id)}
         aria-label={`${f.name}, ${s.name}: ${cs.map((c) => c.crop).join(" then ")}${lvl === "risk" || lvl === "caution" ? " — rotation warning" : ""}`}>
         {cs.map((c, i) => (
           <span key={i} className="cr-crop-row" style={{ background: `color-mix(in srgb, ${cropColor(c.crop)} 20%, var(--surface))`, borderInlineStartColor: cropColor(c.crop) }}>
@@ -171,7 +169,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
             <li className="cr-legend-free"><i /><span>Not planted</span><b className="num">{num(Math.max(0, st.total - st.planted), 1)} ha</b></li>
           </ul>
         )}
-        {write && <button type="button" className="cr-allocate" aria-label="Allocate crops automatically" title="Allocate crops automatically" onClick={() => setAlloc(s)}><Sparkles size={13} /><span>Allocate crops</span></button>}
+        {write && <button type="button" className="cr-allocate" aria-label="Allocate crops automatically" title="Allocate crops automatically" onClick={() => onAllocate(s.id)}><Sparkles size={13} /><span>Allocate crops</span></button>}
         {st.risks > 0 && <small className="cr-risks"><TriangleAlert size={12} /><span>{`${st.risks} rotation risk${st.risks > 1 ? "s" : ""}`}</span></small>}
       </>
     );
@@ -179,31 +177,28 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
 
   const header = (
     <>
-      {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setSeasonDlg("new")}>New season</Button>}
-      <Button icon={<BarChart3 size={15} />} onClick={() => setInsights(true)}>Yield insights</Button>
-      <button type="button" className="wx-icon-btn" aria-label="Export crop rotation (CSV)" title="Export crop rotation (CSV)" onClick={exportCsv}><Download size={17} /></button>
-      <button type="button" className="wx-icon-btn" aria-label="Close crop rotation" onClick={onClose}><X size={19} /></button>
+      <span className="cr-head-start">
+        {write && <Button icon={<Plus size={15} />} onClick={onAddField}>Add fields</Button>}
+        {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => onSeason("new")}>New season</Button>}
+      </span>
+      <span className="cr-head-end">
+        <Button icon={<BarChart3 size={15} />} onClick={onInsights}>Yield insights</Button>
+        <button type="button" className="wx-icon-btn" aria-label="Export crop rotation (CSV)" title="Export crop rotation (CSV)" onClick={exportCsv}><Download size={17} /></button>
+      </span>
     </>
   );
   const dialogs = (
     <>
       {menu && <SeasonMenu anchor={menu.el} onClose={() => setMenu(null)} items={[
-        { icon: <Pencil size={14} />, label: "Edit season", run: () => setSeasonDlg(menu.s) },
+        { icon: <Pencil size={14} />, label: "Edit season", run: () => onSeason(menu.s.id) },
         ...(cols.indexOf(menu.s) > 0 ? [{ icon: <Copy size={14} />, label: `Copy crops from ${cols[cols.indexOf(menu.s) - 1].name}`, run: () => void copyForward(menu.s) }] : []),
-        { icon: <Sparkles size={14} />, label: "Allocate crops automatically", run: () => setAlloc(menu.s) },
+        { icon: <Sparkles size={14} />, label: "Allocate crops automatically", run: () => onAllocate(menu.s.id) },
         { icon: <Trash2 size={14} />, label: "Delete season", danger: true, run: () => void deleteSeason(menu.s) },
       ]} />}
-      {edit && <CellEditor field={edit.f} season={edit.s} crops={cropsOf(edit.f, edit.s)} out={outOf(edit.f, edit.s)} notes={notesOf(edit.f, edit.s)} used={used} write={write}
-        onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
-      {alloc && <AllocateDialog season={alloc} seasons={cols} fields={rows.filter((f) => !outOf(f, alloc))} cropsOf={cropsOf} outOf={outOf}
-        onClose={() => setAlloc(null)} onApplied={() => { setAlloc(null); reload(); }} />}
-      {insights && <RotationInsights onClose={() => setInsights(false)} />}
-      {seasonDlg && <SeasonDialog season={seasonDlg === "new" ? null : seasonDlg} seasons={cols}
-        onClose={() => setSeasonDlg(null)} onSaved={() => { setSeasonDlg(null); onSeasonsChanged(); void rot.reload(); }} />}
     </>
   );
 
-  if (rot.error) return <div className="cr"><div className="cr-head">{header}</div><div style={{ padding: 24 }}><Alert tone="error">{errorMessage(rot.error)}</Alert></div></div>;
+  if (rot.error) return <div className="cr"><div className="cr-head">{header}</div><div style={{ padding: 24 }}><Alert tone="error">{errorMessage(rot.error as Error)}</Alert></div></div>;
 
   // ---------------------------------------------------------------- phone: one season at a time
   const today = new Date().toISOString().slice(0, 10);
@@ -213,16 +208,15 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
       <div className="crm">
         <header className="crm-head">
           <div className="crm-title"><h2>Crop rotation</h2><small className="subtle num">{rows.length} fields · {num(rows.reduce((t, f) => t + f.area_ha, 0), 1)} ha</small></div>
-          {write && <button type="button" className="crm-icon crm-icon--primary" aria-label="New season" onClick={() => setSeasonDlg("new")}><Plus size={18} /></button>}
-          <button type="button" className="crm-icon" aria-label="Yield insights" onClick={() => setInsights(true)}><BarChart3 size={17} /></button>
+          {write && <button type="button" className="crm-icon crm-icon--primary" aria-label="New season" onClick={() => onSeason("new")}><Plus size={18} /></button>}
+          <button type="button" className="crm-icon" aria-label="Yield insights" onClick={onInsights}><BarChart3 size={17} /></button>
           <button type="button" className="crm-icon" aria-label="Export crop rotation (CSV)" onClick={exportCsv}><Download size={17} /></button>
-          <button type="button" className="crm-icon" aria-label="Close crop rotation" onClick={onClose}><X size={19} /></button>
         </header>
         {!rot.data ? <div className="cr-loading" /> : !s ? (
           <div className="fp-empty" style={{ margin: 12 }}>
             <h3>No seasons yet</h3>
             <p>Create a season and assign a crop to every field.</p>
-            {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setSeasonDlg("new")}>New season</Button>}
+            {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => onSeason("new")}>New season</Button>}
           </div>
         ) : (
           <>
@@ -258,7 +252,7 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
         <div className="fp-empty" style={{ margin: 22 }}>
           <h3>No seasons yet</h3>
           <p>Create a season (e.g. 2026 or 2025/26) and assign a crop to every field.</p>
-          {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setSeasonDlg("new")}>New season</Button>}
+          {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => onSeason("new")}>New season</Button>}
         </div>
       ) : (
         <div className="cr-scroll">
@@ -290,9 +284,15 @@ export function CropRotation({ fields, seasons: _seasons, onChanged, onSeasonsCh
                     <button type="button" onClick={() => onOpenField(f.id)} title="Open field"><FieldThumb field={f} size={36} /><span className="truncate">{f.name}</span></button>
                   </td>
                   <td className="cr-sticky cr-area num">{num(f.area_ha, 1)} ha</td>
-                  {cols.map((s) => <td key={s.id} className="cr-cell">{cell(f, s)}</td>)}
+                  {cols.map((s) => <td key={s.id} className="cr-cell" data-season={s.id}>{cell(f, s)}</td>)}
                 </tr>
               ))}
+              {write && (
+                <tr className="cr-addrow">
+                  <td className="cr-sticky cr-name" colSpan={2}><button type="button" onClick={onAddField}><span className="cr-add-ico"><Plus size={16} /></span><span>Add a field</span></button></td>
+                  {cols.map((s) => <td key={s.id} />)}
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -325,73 +325,8 @@ function SeasonMenu({ anchor, items, onClose }: { anchor: HTMLElement; items: { 
   );
 }
 
-// ------------------------------------------------------------------ one field in one season
-function CellEditor({ field, season, crops, out, notes, used, write, onClose, onSaved }: {
-  field: FieldT; season: RotSeason; crops: RotCrop[]; out: boolean; notes?: RotNote[]; used: string[]; write: boolean; onClose: () => void; onSaved: () => void;
-}) {
-  const toast = useToast();
-  const blank: RotCrop = { crop: "", variety: "", sowing_date: null, harvest_date: null, expected_yield_t_ha: null, actual_yield_t_ha: null };
-  const [list, setList] = useState<RotCrop[]>(crops.length ? crops.map((c) => ({ ...blank, ...c })) : [blank]);
-  const [busy, setBusy] = useState(false);
-  const set = (i: number, p: Partial<RotCrop>) => setList((l) => l.map((c, j) => (j === i ? { ...c, ...p } : c)));
-  const bad = list.some((c) => c.sowing_date && c.harvest_date && c.harvest_date < c.sowing_date);
-  const save = async (body: RotCrop[]) => {
-    setBusy(true);
-    try {
-      await api(`/rotation/cells/${field.id}/${season.id}`, { method: "PUT", body: { crops: body.filter((c) => c.crop.trim()).map((c) => ({ ...c, variety: c.variety ?? "" })) } });
-      onSaved();
-    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
-  };
-  const include = async (included: boolean) => {
-    if (!included && crops.length && !window.confirm(`Take ${field.name} out of ${season.name}? Its crops in this season are removed.`)) return;
-    setBusy(true);
-    try { await api(`/rotation/seasons/${season.id}/fields/${field.id}`, { method: "PUT", body: { included } }); onSaved(); } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
-  };
-  const num0 = (v: string) => (v === "" ? null : Math.max(0, Number(v)));
-  return (
-    <Modal title={`${field.name} · ${season.name}`} onClose={onClose} wide footer={write ? (
-      out ? <><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void include(true)}>Add the field to this season</Button></>
-        : <>
-          <Button variant="ghost" className="cr-ed-out" disabled={busy} onClick={() => void include(false)}>Field not in this season</Button>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" icon={<Check size={15} />} loading={busy} disabled={bad} onClick={() => void save(list)}>Save</Button>
-        </>
-    ) : <Button onClick={onClose}>Close</Button>}>
-      <p className="subtle cr-ed-sub num">{num(field.area_ha, 1)} ha · {date(season.start_date)} – {date(season.end_date)}</p>
-      {out ? <Alert tone="info">{field.name} is not farmed in {season.name}.</Alert> : <>
-        {!!notes?.length && (
-          <ul className="cr-ed-notes">
-            {notes.map((n, i) => <li key={i} className={`cr-ed-note cr-ed-note--${n.level}`}>{n.level === "good" ? <Leaf size={14} /> : <TriangleAlert size={14} />}<span>{n.message}</span></li>)}
-          </ul>
-        )}
-        {list.map((c, i) => (
-          <div key={i} className="cr-ed-crop">
-            <div className="cr-ed-crop-head">
-              <b>{list.length > 1 ? (i === 0 ? "First crop" : "Second crop") : "Crop"}</b>
-              {write && (list.length > 1 || c.crop) && <button type="button" className="cr-ed-remove" aria-label={`Remove ${c.crop || "crop"}`} onClick={() => setList((l) => (l.length > 1 ? l.filter((_, j) => j !== i) : [blank]))}><Trash2 size={14} /></button>}
-            </div>
-            <div className="cr-ed-grid">
-              <Field label="Crop"><CropSelect value={c.crop} onChange={(v) => set(i, { crop: v })} extra={used} placeholder="Select a crop" /></Field>
-              <Field label="Variety / hybrid"><Input value={c.variety ?? ""} placeholder="Not selected" disabled={!write} onChange={(e) => set(i, { variety: e.target.value })} /></Field>
-              <Field label="Planting date"><DateInput value={c.sowing_date} onChange={(v) => set(i, { sowing_date: v || null })} placeholder="Select date" aria-label="Planting date" /></Field>
-              <Field label="Harvest date" error={c.sowing_date && c.harvest_date && c.harvest_date < c.sowing_date ? "Before the planting date" : undefined}>
-                <DateInput value={c.harvest_date} min={c.sowing_date ?? undefined} onChange={(v) => set(i, { harvest_date: v || null })} placeholder="Select date" aria-label="Harvest date" />
-              </Field>
-              <Field label="Expected yield (t/ha)"><Input type="number" min={0} step="0.1" inputMode="decimal" value={c.expected_yield_t_ha ?? ""} disabled={!write} onChange={(e) => set(i, { expected_yield_t_ha: num0(e.target.value) })} /></Field>
-              <Field label="Average yield (t/ha)"><Input type="number" min={0} step="0.1" inputMode="decimal" value={c.actual_yield_t_ha ?? ""} disabled={!write} onChange={(e) => set(i, { actual_yield_t_ha: num0(e.target.value) })} /></Field>
-            </div>
-          </div>
-        ))}
-        {write && list.length < 3 && list[list.length - 1].crop && (
-          <button type="button" className="cr-ed-add" onClick={() => setList((l) => [...l, blank])}><Plus size={14} /> Add another crop this season</button>
-        )}
-      </>}
-    </Modal>
-  );
-}
-
 // ------------------------------------------------------------------ automatic allocation
-function AllocateDialog({ season, seasons, fields, cropsOf, outOf, onClose, onApplied }: {
+export function AllocateDialog({ season, seasons, fields, cropsOf, outOf, onClose, onApplied }: {
   season: RotSeason; seasons: RotSeason[]; fields: FieldT[]; cropsOf: (f: FieldT, s: RotSeason) => RotCrop[]; outOf: (f: FieldT, s: RotSeason) => boolean;
   onClose: () => void; onApplied: () => void;
 }) {
@@ -430,7 +365,7 @@ function AllocateDialog({ season, seasons, fields, cropsOf, outOf, onClose, onAp
   const name = new Map(fields.map((f) => [f.id, f]));
   const risks = plan?.assignments.filter((a) => a.notes.some((n) => n.level === "risk")).length ?? 0;
   return (
-    <Modal title={`Allocate crops · ${season.name}`} onClose={onClose} wide footer={plan ? <>
+    <RotPage title={`Allocate crops · ${season.name}`} kicker="Automatic allocation" onClose={onClose} wide footer={plan ? <>
       <Button onClick={() => setPlan(null)}>Back</Button>
       <Button variant="primary" icon={<Check size={15} />} loading={busy} onClick={() => void run(true)}>Allocate to fields</Button>
     </> : <>
@@ -517,7 +452,7 @@ function AllocateDialog({ season, seasons, fields, cropsOf, outOf, onClose, onAp
           </table>
         </div>
       </>}
-    </Modal>
+    </RotPage>
   );
 }
 
@@ -546,13 +481,13 @@ export function SeasonDialog({ season, seasons, onClose, onSaved }: { season: Ro
     catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
   };
   return (
-    <Modal title={season ? "Edit season" : "New season"} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button>
+    <RotPage title={season ? `Edit ${season.name}` : "New season"} kicker="Season" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button>
       <Button variant="primary" loading={busy} disabled={!s.name.trim() || dup || !s.start_date || !s.end_date || s.end_date <= s.start_date} onClick={save}>{season ? "Save" : "Create"}</Button></>}>
       <div className="grid grid-3">
         <Field label="Name" error={dup ? "A season with this name exists" : undefined}><Input value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></Field>
         <Field label="Starts"><DateInput value={s.start_date} onChange={(v) => setS({ ...s, start_date: v })} aria-label="Starts" clearable={false} /></Field>
         <Field label="Ends" error={s.end_date && s.start_date && s.end_date <= s.start_date ? "Must be after the start" : undefined}><DateInput value={s.end_date} min={s.start_date} onChange={(v) => setS({ ...s, end_date: v })} aria-label="Ends" clearable={false} /></Field>
       </div>
-    </Modal>
+    </RotPage>
   );
 }

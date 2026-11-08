@@ -1,5 +1,6 @@
 import { BarChart3, ClipboardList, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { preloadAllPages, preloadPage } from "@/lib/pages";
 import { Alert, Button, Logo } from "@/design-system/components";
@@ -9,7 +10,8 @@ import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
-/** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. */
+/** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
+ *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
   { to: "/fields", label: "Fields", icon: Map, primary: true },
   { to: "/rotation", label: "Rotation", icon: Repeat2, primary: false },
@@ -19,25 +21,29 @@ const NAV = [
   { to: "/trials", label: "Trials", icon: FlaskConical, primary: false },
   { to: "/analytics", label: "Analytics", icon: BarChart3, primary: true },
   { to: "/assistant", label: "Assistant", icon: Sparkles, primary: false },
-  { to: "/integrations", label: "Integrations", icon: Plug, primary: false },
-  { to: "/team", label: "Team", icon: Users, primary: false },
-  { to: "/billing", label: "Billing", icon: CreditCard, primary: false },
+  { to: "/integrations", label: "Integrations", icon: Plug, primary: false, rail: false },
+  { to: "/team", label: "Team", icon: Users, primary: false, rail: false },
+  { to: "/billing", label: "Billing", icon: CreditCard, primary: false, rail: false },
 ] as const;
+const inRail = (n: (typeof NAV)[number]) => !("rail" in n) || n.rail !== false;
 
 export function AppShell() {
   const { me, org, switchOrg, logout } = useAuth();
   const loc = useLocation();
   const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
+  const [theme, toggleTheme] = useTheme();
+  const [acct, setAcct] = useState(false);
   const [more, setMore] = useState(false);
   useEffect(() => { preloadAllPages(); }, []);
-  useEffect(() => setMore(false), [loc.pathname]);
-  const toggleTheme = useCallback(() => {
-    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("ags.theme", t); } catch { /* ignore */ }
-    setTheme(t);
-  }, []);
+  useEffect(() => { setMore(false); setAcct(false); }, [loc.pathname]);
+  const initials = (me?.user.full_name || me?.user.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("");
+  useEffect(() => {
+    if (!acct) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setAcct(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [acct]);
+  const acctActive = NAV.some((n) => !inRail(n) && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
   const [verifySent, setVerifySent] = useState(false);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyHidden, setVerifyHidden] = useState(() => { try { return sessionStorage.getItem("ags.verify.hide") === "1"; } catch { return false; } });
@@ -54,7 +60,7 @@ export function AppShell() {
       <nav className="rail" aria-label="Main">
         <div className="rail-logo"><Logo size={40} withText={false} light /></div>
         <div className="rail-items">
-          {NAV.map(({ to, label, icon: Icon, primary }) => (
+          {NAV.map((n) => ({ ...n, inRail: inRail(n) })).map(({ to, label, icon: Icon, primary, inRail: shown }) => !shown ? null : (
             <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={label} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
               <Icon size={22} strokeWidth={1.75} aria-hidden />
               <span className="rail-label">{label}</span>
@@ -66,30 +72,39 @@ export function AppShell() {
           </button>
         </div>
         <div className="rail-items rail-bottom">
-          <button type="button" className="rail-item" onClick={() => setCmdk(true)} title="Search (Ctrl K)" aria-keyshortcuts="Control+K">
-            <Search size={22} strokeWidth={1.75} aria-hidden />
-            <span className="rail-label">Search</span>
-          </button>
-          {me?.user.is_superadmin && (
-            <NavLink to="/admin" className="rail-item" title="Owner admin">
-              <Shield size={22} strokeWidth={1.75} aria-hidden />
-              <span className="rail-label">Admin</span>
-            </NavLink>
-          )}
-          <button type="button" className="rail-item" onClick={toggleTheme} title="Toggle theme">
-            {theme === "dark" ? <Sun size={22} strokeWidth={1.75} aria-hidden /> : <Moon size={22} strokeWidth={1.75} aria-hidden />}
-            <span className="rail-label">Theme</span>
-          </button>
-          <NavLink to="/settings" className="rail-item" title="Settings">
-            <Settings size={22} strokeWidth={1.75} aria-hidden />
-            <span className="rail-label">Settings</span>
-          </NavLink>
-          <button type="button" className="rail-item" onClick={logout} title="Sign out">
-            <LogOut size={22} strokeWidth={1.75} aria-hidden />
-            <span className="rail-label">Sign out</span>
+          <button type="button" className={`rail-item rail-acct ${acctActive || acct ? "active" : ""}`} aria-haspopup="menu" aria-expanded={acct}
+            title="Account and organization" onClick={() => setAcct((o) => !o)}>
+            <span className="rail-avatar" aria-hidden>{initials}</span>
+            <span className="rail-label">Account</span>
           </button>
         </div>
       </nav>
+      {acct && (
+        <div className="acct-backdrop" role="presentation" onClick={() => setAcct(false)}>
+          <div className="acct-menu" role="menu" aria-label="Account and organization" onClick={(e) => e.stopPropagation()}>
+            <div className="acct-id">
+              <span className="rail-avatar rail-avatar--lg" aria-hidden>{initials}</span>
+              <span className="col" style={{ gap: 0, minWidth: 0 }}><b className="truncate">{me?.user.full_name || me?.user.email}</b>
+                <small className="truncate subtle">{me?.memberships.find((m) => m.org_id === org?.org_id)?.org_name}</small></span>
+            </div>
+            {me && me.memberships.length > 1 && (
+              <select className="select" value={org?.org_id} onChange={(e) => { switchOrg(e.target.value); setAcct(false); }} aria-label="Organization">
+                {me.memberships.map((m) => <option key={m.org_id} value={m.org_id}>{m.org_name} · {m.role}</option>)}
+              </select>
+            )}
+            <p className="acct-heading">Organization</p>
+            {NAV.filter((n) => !inRail(n)).map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} role="menuitem" className="acct-item" onPointerEnter={() => preloadPage(to)}><Icon size={17} aria-hidden /><span>{label}</span></NavLink>
+            ))}
+            <NavLink to="/settings" role="menuitem" className="acct-item"><Settings size={17} aria-hidden /><span>Settings</span></NavLink>
+            {me?.user.is_superadmin && <NavLink to="/admin" role="menuitem" className="acct-item"><Shield size={17} aria-hidden /><span>Owner admin</span></NavLink>}
+            <hr />
+            <button type="button" role="menuitem" className="acct-item" onClick={() => { setAcct(false); setCmdk(true); }}><Search size={17} aria-hidden /><span>Search</span><kbd>Ctrl K</kbd></button>
+            <button type="button" role="menuitem" className="acct-item" onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}<span>{theme === "dark" ? "Light theme" : "Dark theme"}</span></button>
+            <button type="button" role="menuitem" className="acct-item" onClick={logout}><LogOut size={17} aria-hidden /><span>Sign out</span></button>
+          </div>
+        </div>
+      )}
       {more && (
         <div className="rail-sheet-backdrop" onClick={() => setMore(false)} role="presentation">
           <div id="rail-sheet" className="rail-sheet" role="menu" aria-label="More" onClick={(e) => e.stopPropagation()}>

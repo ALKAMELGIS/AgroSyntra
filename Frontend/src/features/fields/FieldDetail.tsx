@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Sprout, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
@@ -6,7 +7,6 @@ import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { FieldThumb } from "./FieldExplorer";
-import { FieldRotationModal } from "./FieldRotation";
 import { ConfirmDialog, FieldAttributesModal, STATUS_LABEL } from "./FieldModals";
 import { CreateVraModal } from "./tabs/CreateVra";
 import { DataPage, ReportPage, RxGallery } from "./tabs/FieldPages";
@@ -106,6 +106,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
   const [modal, setModal] = useState<"attrs" | "crop" | "delete" | "vra" | null>(null);
   const { can } = useAuth();
   const toast = useToast();
+  const nav = useNavigate();
   const { setTool } = useWorkspace();
   const menuRef = useRef<HTMLDivElement>(null);
   const zms = useApi<ZoneMapT[]>(`/fields/${field.id}/zone-maps`, [field.id, tool?.kind]);
@@ -195,7 +196,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
               {menu && (
                 <div className="wx-pop fdx-menu" role="menu">
-                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("crop"); }}><Sprout size={14} /> Crop rotation</button>}
+                  {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/rotation/field/${field.id}`); }}><Sprout size={14} /> Crop rotation</button>}
                   {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); setModal("attrs"); }}><Pencil size={14} /> Edit details</button>}
                   {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
                   {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
@@ -221,7 +222,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {tool?.kind === "sampling" && <SamplingTab field={field} />}
           {tool?.kind === "notes" && <NotesTab field={field} />}
           {!tool && page === "status" && (
-            <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => setModal("crop")}
+            <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => nav(`/rotation/field/${field.id}`)}
               onCreateRx={() => { setPage("rx"); newRx(); }} onShowMap={onClose} />
           )}
           {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
@@ -231,7 +232,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
           {!tool && page === "spectral" && <SpectralLab field={field} />}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} onYield={() => setPage("yield")} />}
-          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => setModal("crop")}
+          {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => nav(`/rotation/field/${field.id}`)}
             onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}
         </div>
       </div>
@@ -241,7 +242,6 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
         <CreateVraModal field={field} zoneMaps={zms.data ?? []} onClose={() => setModal(null)}
           onReady={(k, zm) => { setModal(null); setPage("rx"); void zms.reload(); openTool({ kind: "rx", isNew: true, zm, rxKind: k }); }} />
       )}
-      {modal === "crop" && <FieldRotationModal field={field} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
       {modal === "delete" && (
         <ConfirmDialog title={`Delete “${field.name}”?`} onClose={() => setModal(null)}
           onConfirm={async () => { await api(`/fields/${field.id}`, { method: "DELETE" }); toast("Field deleted"); onDeleted(); }}>

@@ -18,7 +18,7 @@
 [dir="rtl"] .nt-menu, [dir="rtl"] .nt-menu--right { right: auto; left: 0; }
 [dir="rtl"] .al-count { right: auto; left: -4px; }
 [dir="rtl"] .al-item, [dir="rtl"] .nt-menu > button, [dir="rtl"] .nt-menu > a { text-align: right; }
-[dir="rtl"] .fmc { left: auto; right: 12px; }
+[dir="rtl"] .fmc { left: auto; right: 64px; } /* clear of the map buttons on that side */
 [dir="rtl"] .fmc-menu { left: auto; right: 0; }
 [dir="rtl"] .yl-bar-fill { inset: 0 0 0 auto; }
 [dir="rtl"] .yl-avgmark { left: auto; right: 0; }

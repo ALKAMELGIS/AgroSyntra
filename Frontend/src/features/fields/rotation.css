@@ -1,18 +1,19 @@
 /* Crop rotation — fields × seasons table (desktop / tablet), one season at a time on phones */
-.cr { --cr-col: 184px; --cr-name: 214px; --cr-areaw: 78px; --cr-h1: calc(236px + var(--cr-extra, 0px)); position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
-.cr-head { position: absolute; top: 14px; inset-inline-end: 16px; z-index: 7; display: flex; align-items: center; gap: 8px; }
+.cr { --cr-col: 200px; --cr-name: 230px; --cr-areaw: 84px; --cr-h1: calc(196px + var(--cr-extra, 0px)); position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
+.cr-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 22px 4px; }
+.cr-head-start, .cr-head-end { display: flex; align-items: center; gap: 8px; }
 .cr-loading { flex: 1; margin: 22px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-sunken), var(--surface-2), var(--surface-sunken)); background-size: 200% 100%; animation: cr-shimmer 1.4s linear infinite; min-height: 200px; }
 @keyframes cr-shimmer { to { background-position: -200% 0; } }
 .cr-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 24px; overscroll-behavior: contain; }
 .cr-table { border-collapse: separate; border-spacing: 0; width: max-content; font-size: 13px; }
 .cr-table th, .cr-table td { background: var(--surface); }
 .cr-table thead th { position: sticky; z-index: 3; text-align: start; font-weight: 400; }
-.cr-h1 th { top: 0; height: var(--cr-h1); vertical-align: top; padding: 66px 10px 12px; }
+.cr-h1 th { top: 0; height: var(--cr-h1); vertical-align: top; padding: 26px 10px 12px; }
 .cr-h2 th { top: var(--cr-h1); height: 36px; padding: 0 10px; vertical-align: middle; border-bottom: 1px solid var(--border); }
 .cr-sticky { position: sticky; z-index: 2; }
 .cr-table thead .cr-sticky { z-index: 5; }
-.cr-corner { inset-inline-start: 0; padding-inline-start: 22px !important; vertical-align: top !important; padding-top: 22px !important; }
-.cr-corner h2 { font-size: 30px; letter-spacing: -.035em; line-height: 1.1; }
+.cr-corner { inset-inline-start: 0; padding-inline-start: 22px !important; vertical-align: top !important; padding-top: 14px !important; }
+.cr-corner h2 { font-family: var(--font-display); font-size: 36px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
 .cr-corner > small { display: block; margin-top: 6px; }
 .cr-showcrops { display: inline-flex; align-items: center; gap: 4px; margin-top: 16px; padding: 4px 8px 4px 4px; border: none; border-radius: 6px; background: none; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
 .cr-showcrops:hover { background: var(--surface-2); }
@@ -267,4 +268,44 @@
   .ri-kpis { grid-template-columns: 1fr; }
   .ri-prev li { grid-template-columns: minmax(0, 1fr) 40px 70px; }
   .ri-prev-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* crop rotation as its own page */
+.rot-page { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+.rot-page > .cr, .rot-page > .crm { flex: 1; min-height: 0; }
+.cr-addrow td { border-bottom: none !important; height: 68px !important; }
+.cr-addrow button { display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer; }
+.cr-add-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
+.cr-addrow button:hover .cr-add-ico { background: var(--surface-sunken); color: var(--text); }
+
+/* a page inside crop rotation (field editing, allocation, season, insights) */
+.rpg { position: relative; flex: 1; min-height: 0; overflow-y: auto; background: var(--surface); }
+.rpg--bar { padding-bottom: 104px; }
+.rpg-col { max-width: 760px; margin: 0 auto; padding: 22px 24px 32px; display: flex; flex-direction: column; gap: 10px; }
+.rpg-col--wide { max-width: 1040px; }
+.rpg-crumbs { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.rpg-back { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; margin-inline-start: -6px; border: none; border-radius: 6px; background: none; font-size: 13px; font-weight: 600; color: var(--accent-strong, var(--accent)); cursor: pointer; }
+.rpg-back:hover { background: var(--surface-2); }
+[dir="rtl"] .rpg-back svg { transform: scaleX(-1); }
+.rpg-title { font-family: var(--font-display); font-size: 34px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin: 4px 0 6px; overflow-wrap: anywhere; }
+.rpg-body { display: flex; flex-direction: column; gap: 14px; }
+.rpg-bar { position: sticky; bottom: 18px; z-index: 5; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 10px 10px 10px 18px; border-radius: 14px; background: #24292E; color: #fff; box-shadow: 0 14px 34px rgba(14, 18, 16, .28); }
+[dir="rtl"] .rpg-bar { padding: 10px 18px 10px 10px; }
+.rpg-bar-title { display: flex; flex-direction: column; min-width: 0; max-width: 220px; }
+.rpg-bar-title small { font-size: 11.5px; color: rgba(255, 255, 255, .7); }
+.rpg-bar-title b { font-family: var(--font-display); font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.rpg-bar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rpg-bar-actions .btn:not(.btn-primary) { background: rgba(255, 255, 255, .1); border-color: transparent; color: #fff; }
+.rpg-bar-actions .btn:not(.btn-primary):hover { background: rgba(255, 255, 255, .18); }
+.rpg-bar-actions .btn-primary { min-width: 150px; justify-content: center; }
+.fr-season.is-focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.rpg .fr { max-height: none; overflow: visible; }
+.rpg .fr-head { top: -1px; }
+@media (max-width: 720px) {
+  .rpg-col { padding: 14px 14px 24px; }
+  .rpg-title { font-size: 26px; }
+  .rpg-bar { width: auto; left: 0; right: 0; margin: 0 10px; flex-wrap: wrap; bottom: 10px; }
+  .rpg-bar-title { display: none; }
+  .rpg-bar-actions { width: 100%; justify-content: flex-end; }
+  .rpg-bar-actions .btn-primary { min-width: 0; flex: 1; }
 }

@@ -15,7 +15,6 @@ import { farmTiles, fieldsVersion, resolveLive, useLiveConfig } from "@/lib/live
 import { BottomAnalytics } from "./BottomAnalytics";
 import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
 import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
-import { CropRotation } from "./CropRotation";
 import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControls";
 import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
@@ -108,10 +107,8 @@ export default function FieldsWorkspace() {
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
   const [layout, setLayout] = useState<"wide" | "side" | "vra">("wide");
   const wide = layout === "wide";
-  // crop rotation has its own address (/rotation, also in the side rail); closing it goes back to the field map
-  const rotation = path === "/rotation";
-  const setRotation = (on: boolean) => { if (on !== rotation) nav(on ? "/rotation" : "/fields"); };
-  useEffect(() => { if (rotation && window.matchMedia("(max-width: 860px)").matches) setListOpen(false); }, [rotation]); // eslint-disable-line react-hooks/exhaustive-deps
+  // crop rotation is its own full page (/rotation, also in the side rail)
+  const rotation = false;
 
   // farm map (OneSoil "Filling" / "Value")
   const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill", { index: "ndvi", contrast: true });
@@ -122,7 +119,6 @@ export default function FieldsWorkspace() {
   const [mainMap, setMainMap] = useState<import("maplibre-gl").Map | null>(null);
   /** Split view (prescription | source data): on by default on wide screens. */
   const [splitOn, setSplitOn] = useLocalState("ags.ws.split", typeof window === "undefined" || !window.matchMedia("(max-width: 860px)").matches);
-  const allFields = useApi<FieldT[]>(rotation ? "/fields" : null, [rotation]);
 
   const all = useMemo(() => fields.data ?? [], [fields.data]);
   const selected = all.find((f) => f.id === fieldId) ?? null;
@@ -348,7 +344,7 @@ export default function FieldsWorkspace() {
             onDetect={startDetect}
             onFieldMenu={(f, at) => setFieldMenu({ kind: "field", field: f, at })}
             onGroupMenu={(g, at) => setFieldMenu({ kind: "group", group: g, at })}
-            onRotation={() => setRotation(true)}
+            onRotation={() => nav("/rotation")}
           />
           )}
           <section className="wx-map">
@@ -413,14 +409,6 @@ export default function FieldsWorkspace() {
             )}
             {selected && <BottomAnalytics field={selected} open={bottomOpen} setOpen={setBottomOpen} />}
           </section>
-          {rotation && (
-            <aside className="wx-detail" data-sheet="full" aria-label="Crop rotation">
-              <CropRotation
-                fields={(allFields.data ?? all).filter((f) => !farmId || f.farm_id === farmId)} seasons={seasons.data ?? []}
-                onChanged={() => { void allFields.reload(); void fields.reload(); }} onSeasonsChanged={() => { void seasons.reload(); }}
-                onClose={() => setRotation(false)} onOpenField={(id) => openField(id)} />
-            </aside>
-          )}
           {panelOpen && (
             <aside className="wx-detail" data-sheet={sheet} aria-label={`${selected.name} details`}>
               <FieldDetail

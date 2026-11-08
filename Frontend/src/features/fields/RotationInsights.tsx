@@ -1,9 +1,10 @@
 import { Leaf, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { Alert, Modal } from "@/design-system/components";
+import { Alert } from "@/design-system/components";
 import { num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { cropColor } from "./crops";
+import { RotPage } from "./RotPage";
 import "./rotation.css";
 
 type Insights = {
@@ -26,7 +27,7 @@ export function RotationInsights({ onClose }: { onClose: () => void }) {
   const w = d?.warnings;
   const gap = w?.with.t_ha != null && w.without.t_ha != null ? w.without.t_ha - w.with.t_ha : null;
   return (
-    <Modal title="Yield through the rotation" onClose={onClose} wide>
+    <RotPage title="Yield through the rotation" kicker="Yield insights" onClose={onClose} wide>
       {q.error ? <Alert tone="error">{errorMessage(q.error)}</Alert> : !d ? <div className="cr-loading" style={{ minHeight: 260, margin: 0 }} /> : !d.crop ? (
         <div className="fp-empty"><h3>No yields recorded yet</h3><p>Enter the average yield of each crop in the crop rotation (or import yield maps) to compare seasons and previous crops.</p></div>
       ) : (
@@ -95,6 +96,6 @@ export function RotationInsights({ onClose }: { onClose: () => void }) {
           <p className="subtle ri-note">Few harvests make a weak comparison: read differences as hints, not proof.</p>
         </div>
       )}
-    </Modal>
+    </RotPage>
   );
 }

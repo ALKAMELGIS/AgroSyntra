@@ -1,13 +1,14 @@
 import { Check, Leaf, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
-import { Alert, Button, Input, Modal, useToast } from "@/design-system/components";
+import { Alert, Button, Input, useToast } from "@/design-system/components";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
-import { SeasonDialog, type RotCrop, type RotData, type RotNote, type RotSeason } from "./CropRotation";
+import { type RotCrop, type RotData, type RotNote, type RotSeason } from "./CropRotation";
 import { CropSelect } from "./crops";
+import { RotPage } from "./RotPage";
 import "./rotation.css";
 
 type Row = { season: RotSeason; out: boolean; crops: RotCrop[] };
@@ -18,7 +19,7 @@ const same = (a: Row, b: Row) => a.out === b.out && JSON.stringify(a.crops.filte
  * The crop rotation of one field: every season, newest first, with its crop(s), variety, planting / harvest dates and yield,
  * edited in one place and saved together. Rotation warnings update while you type (nothing is saved until Save).
  */
-export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT; onClose: () => void; onSaved: () => void }) {
+export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewSeason }: { field: FieldT; focusSeason?: string | null; onClose: () => void; onSaved: () => void; onNewSeason: () => void }) {
   const toast = useToast();
   const { can } = useAuth();
   const write = can("fields:write");
@@ -26,7 +27,6 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [orig, setOrig] = useState<Row[]>([]);
   const [notes, setNotes] = useState<Record<string, RotNote[]>>({});
-  const [newSeason, setNewSeason] = useState(false);
   const [busy, setBusy] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -41,6 +41,19 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
     setRows((prev) => fresh.map((r) => prev?.find((p) => p.season.id === r.season.id) ?? (r.crops.length || r.out ? r : { ...r, crops: [blank()] })));
     setNotes(rot.data.notes[field.id] ?? {});
   }, [rot.data, field.id]);
+
+  // opened from a cell: bring that season into view
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!rows || !focusSeason || focused.current) return;
+    focused.current = true;
+    requestAnimationFrame(() => {
+      // scroll only the page's own column (scrollIntoView would also move the app shell)
+      const el = document.getElementById(`fr-${focusSeason}`);
+      const box = el?.closest(".rpg") as HTMLElement | null;
+      if (el && box) box.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 3), behavior: "smooth" });
+    });
+  }, [rows, focusSeason]);
 
   // live rotation warnings for what is on screen
   const key = useMemo(() => JSON.stringify(rows?.map((r) => [r.season.id, r.out ? [] : r.crops.map((c) => c.crop.trim()).filter(Boolean)])), [rows]);
@@ -74,8 +87,8 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
   const yieldIn = (v: string) => (v === "" ? null : Math.max(0, Number(v)));
 
   return (
-    <Modal title={`Crop rotation · ${field.name}`} onClose={onClose} wide footer={write ? <>
-      <Button variant="ghost" icon={<Plus size={15} />} className="cr-ed-out" onClick={() => setNewSeason(true)}>New season</Button>
+    <RotPage title={field.name} kicker="Field editing" onClose={onClose} wide footer={write ? <>
+      <Button variant="ghost" icon={<Plus size={15} />} className="cr-ed-out" onClick={onNewSeason}>New season</Button>
       <Button onClick={onClose}>Cancel</Button>
       <Button variant="primary" icon={<Check size={15} />} loading={busy} disabled={!rows || bad || !changed.length} onClick={() => void save()}>Save</Button>
     </> : <Button onClick={onClose}>Close</Button>}>
@@ -83,7 +96,7 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
       {rot.error && <Alert tone="error">{errorMessage(rot.error)}</Alert>}
       {!rows ? <div className="cr-loading" style={{ minHeight: 180, margin: 0 }} /> : !rows.length ? (
         <div className="fp-empty"><h3>No seasons yet</h3><p>Create a season (e.g. 2026 or 2025/26) to record what grows on this field.</p>
-          {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setNewSeason(true)}>New season</Button>}</div>
+          {write && <Button variant="primary" icon={<Plus size={15} />} onClick={onNewSeason}>New season</Button>}</div>
       ) : (
         <div className="fr">
           <div className="fr-head" aria-hidden><span>Crop</span><span>Variety / hybrid</span><span>Planting date</span><span>Harvest date</span><span>Average yield</span><span /></div>
@@ -91,7 +104,7 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
             const n = notes[r.season.id] ?? [];
             const cur = r.season.start_date <= today && r.season.end_date >= today;
             return (
-              <section key={r.season.id} className={`fr-season ${cur ? "is-current" : ""} ${r.out ? "is-out" : ""}`} aria-label={r.season.name}>
+              <section key={r.season.id} id={`fr-${r.season.id}`} className={`fr-season ${cur ? "is-current" : ""} ${r.out ? "is-out" : ""} ${focusSeason === r.season.id ? "is-focus" : ""}`} aria-label={r.season.name}>
                 <div className="fr-season-top">
                   <b>{r.season.name}</b>
                   <small className="subtle">{date(r.season.start_date)} – {date(r.season.end_date)}</small>
@@ -130,8 +143,6 @@ export function FieldRotationModal({ field, onClose, onSaved }: { field: FieldT;
           })}
         </div>
       )}
-      {newSeason && <SeasonDialog season={null} seasons={[...(rot.data?.seasons ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date))}
-        onClose={() => setNewSeason(false)} onSaved={() => { setNewSeason(false); void rot.reload(); }} />}
-    </Modal>
+    </RotPage>
   );
 }

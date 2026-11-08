@@ -510,11 +510,11 @@ test("crop rotation: seasons × fields, warnings, two crops a season, field out 
   await login(page);
   // a clean test season at the end of the table
   const name = `QA ${info.project.name}`;  // one season per device project: parallel runs don't touch each other
-  await page.evaluate(async (n) => {
+  const mySeason: string = await page.evaluate(async (n) => {
     const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
     const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id, "content-type": "application/json" };
     for (const x of await (await fetch("/api/v1/seasons", { headers: h })).json()) if (x.name === n) await fetch(`/api/v1/seasons/${x.id}?force=true`, { method: "DELETE", headers: h });
-    await fetch("/api/v1/seasons", { method: "POST", headers: h, body: JSON.stringify({ name: n, start_date: "2031-01-01", end_date: "2031-12-31" }) });
+    return (await (await fetch("/api/v1/seasons", { method: "POST", headers: h, body: JSON.stringify({ name: n, start_date: "2031-01-01", end_date: "2031-12-31" }) })).json()).id;
   }, name);
   await page.goto(`${APP}/rotation`);
   const phone = (viewport?.width ?? 0) < 720;
@@ -525,36 +525,47 @@ test("crop rotation: seasons × fields, warnings, two crops a season, field out 
   await expect(col).toContainText("0.0 ha out of");
   // set two crops on the first field
   // only ever touch this test's own season (column), never the demo farm's history
-  const colIdx = phone ? 0 : await page.locator(".cr-season").evaluateAll((els, n) => els.findIndex((e) => e.querySelector(".cr-sh-top b")?.textContent === n), name);
-  const myCell = (i: number) => (phone ? page.locator(".crm-list li").nth(i).locator(".crm-cell") : page.locator("tbody tr").nth(i).locator(".cr-cell").nth(colIdx));
-  const firstEmpty = myCell(0).locator(".cr-empty");
-  await firstEmpty.click();
-  const dlg = page.getByRole("dialog");
-  await dlg.locator(".crop-select-btn").first().click();
-  await dlg.getByRole("option", { name: "Barley, winter" }).click();
-  await dlg.getByRole("button", { name: "Add another crop this season" }).click();
-  await dlg.locator(".crop-select-btn").nth(1).click();
-  await dlg.getByRole("option", { name: "Sorghum" }).click();
-  await dlg.getByRole("button", { name: "Save" }).click();
-  await expect(dlg).toBeHidden();
+  const myCell = (i: number) => (phone ? page.locator(".crm-list li").nth(i).locator(".crm-cell") : page.locator("tbody tr").nth(i).locator(`.cr-cell[data-season="${mySeason}"]`));
+  // a cell opens the field's page (no pop-up), on that season
+  await myCell(0).locator(".cr-empty").click();
+  await expect(page).toHaveURL(/\/rotation\/field\/[^?]+\?season=/);
+  const sid = new URL(page.url()).searchParams.get("season")!;
+  const sec = page.locator(`#fr-${sid}`);
+  await expect(sec).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await sec.locator(".crop-select-btn").first().click();
+  await page.getByRole("option", { name: "Barley, winter" }).click();
+  await sec.getByRole("button", { name: /Add another crop/ }).click();
+  await sec.locator(".crop-select-btn").nth(1).click();
+  await page.getByRole("option", { name: "Sorghum" }).click();
+  await page.locator(".rpg-bar").getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/rotation$/);
   await expect(myCell(0).locator(".cr-crop--two")).toContainText("Sorghum");
-  // automatic allocation for the rest
+  // automatic allocation is its own page too
+  if (phone) await page.getByRole("tab", { name }).click();
   await col.getByRole("button", { name: "Allocate crops automatically" }).click();
-  const al = page.getByRole("dialog");
+  await expect(page).toHaveURL(/\/rotation\/allocate\//);
+  const al = page.locator(".rpg");
   await al.locator(".crop-select-btn").first().click();
-  await al.getByRole("option", { name: "Alfalfa" }).click();
-  await al.getByRole("textbox").or(al.locator("input[type=number]")).first().fill("60");
-  await al.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("option", { name: "Alfalfa" }).click();
+  await al.locator(".cr-al-row input[type=number]").first().fill("60");
+  await page.locator(".rpg-bar").getByRole("button", { name: "Preview" }).click();
   await expect(al.locator(".cr-al-table")).toBeVisible({ timeout: 15000 });
   await expect(al.locator(".cr-al-ach")).toContainText("Alfalfa");
-  await al.getByRole("button", { name: "Allocate to fields" }).click();
-  await expect(al).toBeHidden();
+  await expectNoHorizontalScroll(page);
+  await page.locator(".rpg-bar").getByRole("button", { name: "Allocate to fields" }).click();
+  await expect(page).toHaveURL(/\/rotation$/);
+  if (phone) await page.getByRole("tab", { name }).click();
   await expect(col).not.toContainText("0.0 ha out of");
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/rotation-${phone ? "phone" : "wide"}.png` });
-  // take the first field out of the season and back
+  // take the first field out of the season (on its page), save
   await myCell(0).locator(".cr-crop--two").click();
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("dialog").getByRole("button", { name: "Field not in this season" }).click();
+  const sec2 = page.locator(`#fr-${sid}`);
+  await expect(sec2).toBeVisible({ timeout: 15000 });
+  await sec2.getByRole("button", { name: "Not in this season" }).click();
+  await page.locator(".rpg-bar").getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/rotation$/);
+  if (phone) await page.getByRole("tab", { name }).click();
   await expect(myCell(0)).toContainText("The field is not in this season");
   // clean up
   await page.evaluate(async (n) => {
@@ -573,18 +584,21 @@ test("field crop rotation: every season of one field, live rotation warnings whi
   await expect(row).toBeVisible({ timeout: 20000 });
   await row.locator(".wx-kebab").evaluate((e: HTMLElement) => e.click());
   await page.getByRole("menuitem", { name: "Crop rotation" }).click();
-  const dlg = page.getByRole("dialog", { name: /Crop rotation · Pivot 3/ });
-  await expect(dlg.locator(".fr-season").first()).toBeVisible({ timeout: 15000 });
-  expect(await dlg.locator(".fr-season").count()).toBeGreaterThan(1);
+  await expect(page).toHaveURL(/\/rotation\/field\//);
+  const pg = page.locator(".rpg");
+  await expect(pg.getByRole("heading", { name: "Pivot 3" })).toBeVisible({ timeout: 15000 });
+  await expect(pg.locator(".fr-season").first()).toBeVisible({ timeout: 15000 });
+  expect(await pg.locator(".fr-season").count()).toBeGreaterThan(1);
   await expectNoHorizontalScroll(page);
   // what-if: wheat on top of wheat → a warning appears without saving
-  const sec = dlg.locator(".fr-season").filter({ hasText: "2025/26" }).first();
+  const sec = pg.locator(".fr-season").filter({ hasText: "2025/26" }).first();
   await sec.locator(".crop-select-btn").first().click();
   await page.getByRole("option", { name: "Wheat, winter" }).click();
   await expect(sec.locator(".cr-ed-note--risk, .cr-ed-note--caution").first()).toBeVisible({ timeout: 10000 });
-  await expect(dlg.getByRole("button", { name: "Save" })).toBeEnabled();
-  await dlg.getByRole("button", { name: "Cancel" }).click();
-  await expect(dlg).toBeHidden();
+  await expect(page.locator(".rpg-bar").getByRole("button", { name: "Save" })).toBeEnabled();
+  await page.locator(".rpg-bar").getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/\/rotation$/);
+  await expect(page.locator(".cr-table, .crm-list").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -594,7 +608,9 @@ test("crop rotation yield insights: yield by season, by previous crop, with vs w
   await page.goto(`${APP}/rotation`);
   await expect(page.locator(".cr-table, .crm-list").first()).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: "Yield insights" }).first().click();
-  const dlg = page.getByRole("dialog", { name: "Yield through the rotation" });
+  await expect(page).toHaveURL(/\/rotation\/insights$/);
+  const dlg = page.locator(".rpg");
+  await expect(dlg.getByRole("heading", { name: "Yield through the rotation" })).toBeVisible({ timeout: 15000 });
   await expect(dlg.locator(".ri-col").first()).toBeVisible({ timeout: 15000 });
   await expect(dlg.locator(".ri-prev li").first()).toBeVisible();
   const tabs = dlg.getByRole("tab");
@@ -646,5 +662,32 @@ test("sensors: connect FieldClimate (METOS) — empty state, wrong keys refused,
   await expect(page.getByRole("tab", { name: "30 days" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".sn-chart").first()).toBeVisible({ timeout: 20000 });
   if ((viewport?.width ?? 0) >= 720) await expectNoHorizontalScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test("side rail: every section visible, organization tools in the account menu, theme next to the alerts", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/fields`);
+  await expect(page.locator(".al-bell").first()).toBeVisible({ timeout: 20000 });
+  // theme: an icon right after the alerts bell
+  const theme = page.locator(".wx-theme");
+  await expect(theme).toBeVisible();
+  const before = await page.locator("html").getAttribute("data-theme");
+  await theme.click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", before ?? "light");
+  await theme.click();
+  if ((viewport?.width ?? 0) <= 860) { expect(errors).toEqual([]); return; } // phones: bottom bar + More sheet
+  // nothing in the rail is cut off
+  const cut = await page.evaluate(() => { const r = document.querySelector(".rail")!; return r.scrollHeight - r.clientHeight; });
+  expect(cut).toBeLessThanOrEqual(1);
+  for (const n of ["Fields", "Rotation", "Sensors", "Fleet", "Operations", "Trials", "Analytics", "Assistant"]) await expect(page.locator(".rail").getByRole("link", { name: n })).toBeVisible();
+  // organization tools live in one account menu
+  await page.locator(".rail-acct").click();
+  const menu = page.getByRole("menu", { name: "Account and organization" });
+  for (const n of ["Integrations", "Team", "Billing", "Settings"]) await expect(menu.getByRole("menuitem", { name: n })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Team" }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  await expect(menu).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -16,6 +16,7 @@ const TeamPage = lazy(pages.team);
 const SettingsPage = lazy(pages.settings);
 const IntegrationsPage = lazy(pages.integrations);
 const SensorsPage = lazy(pages.sensors);
+const RotationPage = lazy(pages.rotation);
 const AdminApp = lazy(pages.admin);
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -45,7 +46,7 @@ export function App() {
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route index element={<Navigate to="/fields" replace />} />
           <Route path="/fields" element={<FieldsWorkspace />} />
-          <Route path="/rotation" element={<FieldsWorkspace />} />
+          <Route path="/rotation/*" element={<RotationPage />} />
           <Route path="/fields/:fieldId" element={<FieldsWorkspace />} />
           <Route path="/fleet" element={<FieldsWorkspace />} />
           <Route path="/fleet/:assetId" element={<FieldsWorkspace />} />
