@@ -171,7 +171,9 @@ if ((Test-Port 8000) -and -not (Test-Api)) { Write-Host 'The API is not answerin
 elseif ((Test-Port 8000) -and $apiStale) { Write-Host 'The API was updated: restarting it...'; Stop-Port 8000 }
 if (-not (Test-Port 8000)) { Set-Content -Path $apiStamp -Value $apiCode }
 if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000' 'api.log' }
-if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'set AGS_NO_API_AUTOSTART=1&& npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
+# the web app must not start its own API (this script runs it): set here, inherited by both the PowerShell and the cmd window
+$env:AGS_NO_API_AUTOSTART = '1'
+if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
 if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 127.0.0.1' 'site.log' }
 
 $ok = (Wait-Api 90) -and (Wait-Port 5173 90) -and (Wait-Port 5174 90)
