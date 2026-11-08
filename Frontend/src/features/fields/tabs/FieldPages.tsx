@@ -75,7 +75,7 @@ function useLiveLayer(field: FieldT, sceneId: string, sceneDate: string, index: 
 /** One date of the report on a satellite basemap: that date's index clipped to the field (one small picture per date,
  *  rendered once on the server and kept — a gallery of live tile layers would ask the server for ~100 tiles at
  *  seconds each). Loaded when it scrolls into view; the outline in the date's mean colour stands in until then. */
-function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; sceneDate?: string; index: FieldIndex; mean: number | null }) {
+export function SceneThumb({ field, sceneId, index, mean }: { field: FieldT; sceneId: string; sceneDate?: string; index: FieldIndex; mean: number | null }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {

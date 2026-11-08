@@ -5,7 +5,7 @@ import { imageUrl, releaseImageUrl, type FieldT, type Observation, type Scene, t
 import { useAuth } from "@/lib/auth";
 import { daysAgo, iso } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
+import { liveTiles, resolveLive, useLiveConfig, contrastRange } from "@/lib/live";
 import { INDEX_INFO, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "./indices";
 import { zoneName } from "./tabs/ZonesTab";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
@@ -251,7 +251,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       const storedReady = indexMatches && o != null && observationMapReady(o);
       if (liveCfg && liveScene && !storedReady) {
         const range: [number, number] | null = ix !== "truecolor" && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
-          ? [o.p10 - (o.p90 - o.p10) * 0.2, o.p90 + (o.p90 - o.p10) * 0.2] : null;
+          ? contrastRange(ix as FieldIndex, o.p10, o.p90) : null;
         const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | "truecolor", range);
         void resolveLive(t).then((tiles) => {
           if (!cancelled) setLayers({ overlay: { tiles, bounds: t.bounds, tileSize: t.tileSize }, productivityZones: null, imageryLegend: null });

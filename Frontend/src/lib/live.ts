@@ -137,6 +137,21 @@ function aoiWkt(g: GeoJSON.MultiPolygon): string {
   return `MULTIPOLYGON(${g.coordinates.map((poly) => `(${poly.map(ring).join(",")})`).join(",")})`;
 }
 
+/** Contrast range of one image from its p10–p90 (±20 %), never narrower than a fifth of the index's full range — the
+ *  same rule as the API (indices.widen_range): a nearly uniform field shows as one colour, not as stretched noise. */
+export function contrastRange(ix: FieldIndex, p10: number, p90: number): [number, number] {
+  const [alo, ahi] = INDEX_INFO[ix].range.map(Number) as [number, number];
+  const pad = (p90 - p10) * 0.2;
+  let lo = p10 - pad, hi = p90 + pad;
+  const span = (ahi - alo) * 0.2;
+  if (hi - lo >= span) return [lo, hi];
+  const mid = (lo + hi) / 2;
+  lo = mid - span / 2; hi = mid + span / 2;
+  if (lo < alo) return [alo, alo + span];
+  if (hi > ahi) return [ahi - span, ahi];
+  return [lo, hi];
+}
+
 /** Sentinel-2 is 10 m: past z15 (4.8 m per 256-px tile pixel) a tile only adds pixels the map can enlarge itself.
  *  Index sources stop there (512-px WMS tiles one level earlier) — far fewer requests when zoomed in, same image. */
 export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 14 : 15);

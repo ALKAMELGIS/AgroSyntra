@@ -34,6 +34,14 @@ def _image_current(o: IndexObservation) -> bool:
     return storage.png_tag(o.image_key, "ags-render") == indices.RENDER_VERSION
 
 
+def _contrast_ok(o: IndexObservation) -> bool:
+    """The stored contrast image exists and was not stretched over noise (only narrow fields need the tag check)."""
+    if not o.image_key or not storage.exists(storage.sibling(o.image_key, "c")):
+        return False
+    return not indices.contrast_is_narrow(o.index, o.p10, o.p90) or \
+        storage.png_tag(storage.sibling(o.image_key, "c"), "ags-contrast") == indices.CONTRAST_VERSION
+
+
 def obs_out(o: IndexObservation) -> dict:
     if not _image_current(o):
         return {**_obs_out(o), "image_url": None, "contrast_url": None}
@@ -45,8 +53,7 @@ def _obs_out(o: IndexObservation) -> dict:
             "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90, "min": o.min, "max": o.max,
             "valid_fraction": o.valid_fraction, "cloud_cover": o.scene_cloud_cover, "corners": o.corners,
             "image_url": f"/api/v1/observations/{o.id}/image.png" if o.image_key else None,
-            "contrast_url": f"/api/v1/observations/{o.id}/image.png?stretch=contrast"
-            if o.image_key and storage.exists(storage.sibling(o.image_key, "c")) else None}
+            "contrast_url": f"/api/v1/observations/{o.id}/image.png?stretch=contrast" if _contrast_ok(o) else None}
 
 
 @router.get("/indices")
@@ -102,7 +109,7 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
     cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
                                                            IndexObservation.index == body.index)).first()
     if cached and cached.image_key and storage.complete_png(cached.image_key) and _image_current(cached) and (
-            body.stretch == "absolute" or storage.exists(storage.sibling(cached.image_key, "c"))):
+            body.stretch == "absolute" or _contrast_ok(cached)):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)
@@ -435,7 +442,7 @@ def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | 
         lo = hi = None
         if mode == "contrast" and e["own"] and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
             pad = (cur["p90"] - cur["p10"]) * 0.2
-            lo, hi = cur["p10"] - pad, cur["p90"] + pad
+            lo, hi = indices.widen_range(layer if layer in indices.INDEX_DEFS else "ndvi", cur["p10"] - pad, cur["p90"] + pad)
         shape = geo.from_db(f.geom)
         items.append((shape, shape.bounds, cur["scene_id"], lo, hi, f"{f.id}:{cur['scene_id']}:{lo}:{hi}:{f.geom_updated_at}"))
     with _farm_lock:

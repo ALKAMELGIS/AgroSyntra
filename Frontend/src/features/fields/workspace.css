@@ -261,12 +261,13 @@
 .zt-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .zt-check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .zt-gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.zt-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.zt-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.zt-scene .fp-scene-img { border-radius: 0; }
+.zt-scene.is-off .fp-scene-img { filter: saturate(.6); }
 .zt-scene { position: relative; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; cursor: pointer; text-align: left; transition: border-color var(--motion-fast), opacity var(--motion-fast); }
 .zt-scene:disabled { cursor: default; }
 .zt-scene img, .zt-scene-ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--c-navy-800); }
-.zt-scene.is-off { opacity: .45; }
-.zt-scene.is-off img { filter: grayscale(1); }
+.zt-scene.is-off { opacity: .8; }
 .zt-scene.is-on { border-color: var(--accent); }
 .zt-scene-meta { display: flex; flex-direction: column; padding: 5px 7px 6px; font-size: 11px; color: var(--text-3); }
 .zt-scene-meta b { color: var(--text); font-size: 11.5px; }
@@ -1389,3 +1390,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: calc(min(320px, 88vw) + 12px); top: 64px; max-width: calc(100% - min(320px, 88vw) - 72px); }
   [dir="rtl"] .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: auto; right: calc(min(320px, 88vw) + 12px); }
 }
+
+/* a tool opened inside the field page (zones, soil sampling, notes): breadcrumb back to its tab */
+.fdx-crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
+.fdx-crumbs .fdx-back { margin: 0; }
+.fdx-crumbs b { color: var(--text); font-weight: 600; }

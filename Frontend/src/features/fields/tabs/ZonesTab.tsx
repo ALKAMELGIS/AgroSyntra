@@ -8,6 +8,7 @@ import { date, daysAgo, ha, iso, num, titleCase } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { ConfirmDialog } from "../FieldModals";
 import { bboxOf, useWorkspace } from "../workspace";
+import { SceneThumb as FieldSceneThumb } from "./FieldPages";
 
 export const ZONE_NAMES: Record<number, string[]> = {
   2: ["Low", "High"], 3: ["Low", "Medium", "High"], 4: ["Very low", "Low", "High", "Very high"],
@@ -52,10 +53,12 @@ function StepHead({ n, title, hint }: { n: number; title: string; hint?: string 
   return <div className="zt-step"><span className="zt-step-n">{n}</span><div><b>{title}</b>{hint && <div className="subtle">{hint}</div>}</div></div>;
 }
 
-function SceneThumb({ s, on, onToggle, editable }: { s: SceneCandidate; on: boolean; onToggle?: () => void; editable: boolean }) {
+/** One date of the analysis: the field itself on that date (NDVI over the field on the basemap, the same picture as the
+ *  Field report cards) — not the whole 110 km satellite tile. */
+function SceneThumb({ field, s, on, onToggle, editable }: { field: FieldT; s: SceneCandidate; on: boolean; onToggle?: () => void; editable: boolean }) {
   return (
     <button type="button" className={`zt-scene ${on ? "is-on" : "is-off"}`} disabled={!editable} onClick={onToggle} title={s.reason ? SKIP_REASON[s.reason] ?? s.reason : undefined}>
-      {s.thumbnail ? <img src={s.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="zt-scene-ph" />}
+      <FieldSceneThumb field={field} sceneId={s.id} sceneDate={s.date} index="ndvi" mean={s.mean_ndvi ?? null} />
       <span className="zt-scene-meta"><b className="num">{date(s.date)}</b><span className="num">{s.cloud_cover != null ? `${Math.round(s.cloud_cover)}% cloud` : ""}{s.mean_ndvi != null ? ` · NDVI ${num(s.mean_ndvi)}` : ""}</span></span>
       <span className="zt-scene-check">{on ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}</span>
     </button>
@@ -160,7 +163,7 @@ function Builder({ field, onQueued, onImported, onCancel, initial }: {
           {loadCands && (cands.loading ? <Spinner /> : cands.error ? <Alert tone="error">{cands.error.message}</Alert> : (
             <div className="zt-gallery">
               {(cands.data?.scenes ?? []).length === 0 && <p className="subtle">No scenes under {Math.max(cfg.max_cloud, 30)}% cloud in these windows.</p>}
-              {(cands.data?.scenes ?? []).map((s) => <SceneThumb key={s.id} s={s} editable on={picked ? picked.includes(s.id) : true} onToggle={() => toggleScene(s.id)} />)}
+              {(cands.data?.scenes ?? []).map((s) => <SceneThumb field={field} key={s.id} s={s} editable on={picked ? picked.includes(s.id) : true} onToggle={() => toggleScene(s.id)} />)}
             </div>
           ))}
         </>
@@ -457,7 +460,7 @@ export function ZonesTab({ field, onUseForRx }: { field: FieldT; onUseForRx?: (z
               </div>
               <div className="zt-gallery">
                 {cands.map((s) => (
-                  <SceneThumb key={s.id} s={s} editable={!!editScenes} on={editScenes ? editScenes.includes(s.id) : s.status !== "skipped"}
+                  <SceneThumb field={field} key={s.id} s={s} editable={!!editScenes} on={editScenes ? editScenes.includes(s.id) : s.status !== "skipped"}
                     onToggle={() => editScenes && setEditScenes(editScenes.includes(s.id) ? editScenes.filter((x) => x !== s.id) : [...editScenes, s.id])} />
                 ))}
               </div>

@@ -312,29 +312,46 @@ OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "rededge2", "nir", "nir08",
 SUPERSET_MAX_HA = 2_000  # above this, read only what the index needs (memory)
 
 
-def read_bands_cached(scene: dict, geom4326, names: list[str]) -> BandStack:
+_STACK_INFLIGHT: dict[tuple, threading.Event] = {}
+
+
+def read_bands_cached(scene: dict, geom4326, names: list[str], superset: bool = True) -> BandStack:
     """Bands for one scene clipped to one field, cached. For normal-sized fields every optical band is read at once (in
-    parallel), so the next index on the same scene — NDRE after NDVI, BSI after NDMI — is computed from memory."""
+    parallel), so the next index on the same scene — NDRE after NDVI, BSI after NDMI — is computed from memory.
+    `superset=False` (batch statistics of one index over many dates) reads only the bands asked for: a third of the
+    network for NDVI. The same read wanted twice at the same moment (the timeline and a background series opening the
+    same date) is done once — the second caller waits for the first."""
     from app.services.geo import area_ha
 
     available = list(OPTICAL_BANDS) if scene.get("provider") == "sentinel-hub" else [b for b in OPTICAL_BANDS if b in scene.get("assets", {})]
     want = sorted(set(names))
-    if area_ha(geom4326) <= SUPERSET_MAX_HA and set(want) <= set(available):
+    if superset and area_ha(geom4326) <= SUPERSET_MAX_HA and set(want) <= set(available):
         want = available
-    with _cache_lock:
-        for key in (_stack_cache_key(scene["id"], available, geom4326), _stack_cache_key(scene["id"], names, geom4326)):
-            hit = _BAND_STACK_CACHE.get(key)
-            if hit is not None and set(names) <= set(hit.bands):
-                _BAND_STACK_CACHE.move_to_end(key)
-                return hit
     key = _stack_cache_key(scene["id"], want, geom4326)
-    stack = read_bands(scene, geom4326, want)
-    with _cache_lock:
-        _BAND_STACK_CACHE[key] = stack
-        total = sum(_stack_bytes(s) for s in _BAND_STACK_CACHE.values())
-        while total > _BAND_STACK_CACHE_MAX_BYTES and len(_BAND_STACK_CACHE) > 1:
-            _, old = _BAND_STACK_CACHE.popitem(last=False)
-            total -= _stack_bytes(old)
+    while True:
+        with _cache_lock:
+            for k in (_stack_cache_key(scene["id"], available, geom4326), _stack_cache_key(scene["id"], names, geom4326), key):
+                hit = _BAND_STACK_CACHE.get(k)
+                if hit is not None and set(names) <= set(hit.bands):
+                    _BAND_STACK_CACHE.move_to_end(k)
+                    return hit
+            ev = _STACK_INFLIGHT.get(key)
+            if ev is None:
+                ev = _STACK_INFLIGHT[key] = threading.Event()
+                break
+        ev.wait(120)  # someone else is reading exactly this: use their result (or read it ourselves if it failed)
+    try:
+        stack = read_bands(scene, geom4326, want)
+        with _cache_lock:
+            _BAND_STACK_CACHE[key] = stack
+            total = sum(_stack_bytes(s) for s in _BAND_STACK_CACHE.values())
+            while total > _BAND_STACK_CACHE_MAX_BYTES and len(_BAND_STACK_CACHE) > 1:
+                _, old = _BAND_STACK_CACHE.popitem(last=False)
+                total -= _stack_bytes(old)
+    finally:
+        with _cache_lock:
+            _STACK_INFLIGHT.pop(key, None)
+        ev.set()
     return stack
 
 
@@ -542,11 +559,43 @@ def corners(transform: Affine, shape: tuple[int, int], crs) -> list[list[float]]
     return [[round(p.x, 7), round(p.y, 7)] for p in mp.geoms]
 
 
+# "Contrasted" stretches each image to its own spread. On a nearly uniform field (bare soil, a dense even canopy) that
+# spread is only sensor noise, and stretching it paints random red/green blotches that are not in the field. The
+# stretch is therefore never narrower than a fifth of the index's full range: real differences still stand out, noise
+# stays one colour. Stored contrast images carry this version; older narrow ones are re-rendered.
+CONTRAST_VERSION = "2"
+MIN_CONTRAST_SHARE = 0.2
+
+
+def min_contrast_span(index: str) -> float:
+    lo, hi = ABS_RANGE[index]
+    return (hi - lo) * MIN_CONTRAST_SHARE
+
+
+def widen_range(index: str, lo: float, hi: float) -> tuple[float, float]:
+    """A contrast range at least `min_contrast_span` wide, centred on the data and kept inside the index's range."""
+    span = min_contrast_span(index)
+    if hi - lo >= span:
+        return float(lo), float(hi)
+    alo, ahi = ABS_RANGE[index]
+    mid = (lo + hi) / 2
+    lo, hi = mid - span / 2, mid + span / 2
+    if lo < alo:
+        lo, hi = alo, alo + span
+    elif hi > ahi:
+        lo, hi = ahi - span, ahi
+    return float(lo), float(hi)
+
+
+def contrast_is_narrow(index: str, p10: float | None, p90: float | None) -> bool:
+    """Could this observation's stored contrast image have been stretched over noise (made before widen_range)?"""
+    return index in INDEX_DEFS and p10 is not None and p90 is not None and (p90 - p10) < min_contrast_span(index)
+
+
 def render_range(index: str, values: np.ndarray, valid: np.ndarray, stretch: str) -> tuple[float, float]:
     if stretch == "relative" and valid.any():
         lo, hi = np.percentile(values[valid], [2, 98])
-        if hi - lo > 0.02:
-            return float(lo), float(hi)
+        return widen_range(index, float(lo), float(hi))
     return ABS_RANGE[index]
 
 

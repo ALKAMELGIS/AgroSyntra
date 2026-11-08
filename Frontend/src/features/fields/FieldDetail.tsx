@@ -117,7 +117,10 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
   const write = can("fields:write");
 
   useEffect(() => { if (startTab) { const d = fromDeepLink(startTab); setPage(d.page); setToolMode(d.tool); } }, [startTab]);
-  useEffect(() => { onLayout?.(!tool ? "wide" : tool.kind === "rx" ? "vra" : "side"); }, [tool, onLayout]);
+  /** Zones, soil sampling and scouting notes open inside the wide field page (under its tabs), not as a narrow side column. */
+  const pageTool = tool != null && (tool.kind === "zones" || tool.kind === "sampling" || tool.kind === "notes");
+  const side = tool != null && !pageTool;
+  useEffect(() => { onLayout?.(!side ? "wide" : tool!.kind === "rx" ? "vra" : "side"); }, [side, tool, onLayout]);
   useEffect(() => {
     if (!menu) return;
     const close = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
@@ -167,18 +170,18 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
 
   return (
     <>
-      <div className={`fdx ${tool ? "fdx--tool" : "fdx--page"} ${tool?.kind === "rx" ? "fdx--vra" : ""}`}>
+      <div className={`fdx ${side ? "fdx--tool" : "fdx--page"} ${tool?.kind === "rx" ? "fdx--vra" : ""}`}>
         {onSheet && <SheetHandle sheet={sheet} onSheet={onSheet} />}
         <header className="fdx-head" onClick={(e) => { if (sheet === "peek" && onSheet && !(e.target as HTMLElement).closest("button")) onSheet("half"); }}>
-          {tool && (
+          {side && tool && (
             <button type="button" className="fdx-back" onClick={() => { setPage(BACK_TO[tool.kind]); setToolMode(null); }}>
               <ArrowLeft size={15} /> {PAGES.find((p) => p.id === BACK_TO[tool.kind])!.label}
             </button>
           )}
           <div className="fdx-title-row">
-            {!tool && <span className="fdx-thumb"><FieldThumb field={field} size={46} /></span>}
+            {!side && <span className="fdx-thumb"><FieldThumb field={field} size={46} /></span>}
             <div className="grow" style={{ minWidth: 0 }}>
-              <h2 className="fdx-title truncate" title={field.name}>{tool ? `${TOOL_TITLE[tool.kind]} · ${field.name}` : field.name}</h2>
+              <h2 className="fdx-title truncate" title={field.name}>{side && tool ? `${TOOL_TITLE[tool.kind]} · ${field.name}` : field.name}</h2>
               <div className="fdx-meta num">
                 <span>{ha(field.area_ha, 2)}{crop ? `, ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}` : ", No crop"}</span>
                 {season && <span>{season.name}</span>}
@@ -188,9 +191,9 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               </div>
             </div>
             <div className="fdx-actions" ref={menuRef}>
-              {!tool && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={() => { setPage("rx"); newRx(); }}><MapIcon size={18} /><span>Prescription map</span></button>}
-              {!tool && can("analysis:run") && <button type="button" className="fdx-act" onClick={() => { setPage("data"); openTool({ kind: "sampling" }); }}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
-              {!tool && write && <button type="button" className="fdx-act" onClick={() => { setPage("report"); openTool({ kind: "zones" }); }}><Upload size={18} /><span>Upload data</span></button>}
+              {!side && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={() => { setPage("rx"); newRx(); }}><MapIcon size={18} /><span>Prescription map</span></button>}
+              {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={() => { setPage("data"); openTool({ kind: "sampling" }); }}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
+              {!side && write && <button type="button" className="fdx-act" onClick={() => { setPage("report"); openTool({ kind: "zones" }); }}><Upload size={18} /><span>Upload data</span></button>}
               <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
               <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
@@ -211,10 +214,19 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
             </div>
           </div>
         </header>
-        {!tool && (
-          <div className="fdx-tabs"><Tabs tabs={PAGES} value={page} onChange={(t) => { setPage(t); if (sheet === "peek") onSheet?.("half"); }} /></div>
+        {!side && (
+          <div className="fdx-tabs"><Tabs tabs={PAGES} value={pageTool && tool ? BACK_TO[tool.kind] : page}
+            onChange={(t) => { setToolMode(null); setPage(t); if (sheet === "peek") onSheet?.("half"); }} /></div>
         )}
-        <div className={`fdx-body ${tool ? "" : "fdx-body--page"}`} key={tool ? `t:${tool.kind}` : page}>
+        <div className={`fdx-body ${side ? "" : "fdx-body--page"}`} key={tool ? `t:${tool.kind}` : page}>
+          {pageTool && tool && (
+            <nav className="fdx-crumbs" aria-label="Breadcrumb">
+              <button type="button" className="fdx-back" onClick={() => { setPage(BACK_TO[tool.kind]); setToolMode(null); }}>
+                <ArrowLeft size={15} /> {PAGES.find((p) => p.id === BACK_TO[tool.kind])!.label}
+              </button>
+              <span aria-hidden>/</span><b>{TOOL_TITLE[tool.kind]}</b>
+            </nav>
+          )}
           {tool?.kind === "zones" && <ZonesTab field={field} onUseForRx={(id) => { setPage("rx"); setToolMode({ kind: "rx", zm: id }); }} />}
           {tool?.kind === "rx" && <RxTool field={field} rxId={tool.selId} zoneMapId={tool.zm} kind={tool.rxKind}
             onExit={() => { setPage("rx"); setToolMode(null); void zms.reload(); }} onEditZones={() => { setPage("report"); setToolMode({ kind: "zones" }); }} />}

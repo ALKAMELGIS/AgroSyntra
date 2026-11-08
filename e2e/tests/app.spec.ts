@@ -178,6 +178,7 @@ test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async (
     // far out? one click flies in to drawing zoom
     if (await page.locator(".gis-drawbar").getByText(/Zoom in to your farm/).count()) { const c = at(0.5, 0.5); await page.mouse.click(c.x, c.y); await page.waitForTimeout(1500); }
     await page.keyboard.press(key);
+    await page.waitForTimeout(800); // let a running fly-in finish: clicks during a camera move land in the wrong place
   };
   const created = async () => {
     await expect(page.getByRole("dialog", { name: "New field" })).toBeVisible({ timeout: 10000 });

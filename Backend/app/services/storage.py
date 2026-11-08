@@ -56,6 +56,19 @@ def complete_png(key: str) -> bool:
         return False
 
 
+def with_png_tag(data: bytes, name: str, value: str) -> bytes:
+    """The PNG with a text tag (tEXt chunk) added right after its header — readable by `png_tag` without decoding."""
+    import struct
+    import zlib
+
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return data
+    end = 8 + 12 + struct.unpack(">I", data[8:12])[0]
+    body = b"tEXt" + name.encode("latin-1") + b"\x00" + value.encode("latin-1")
+    chunk = struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+    return data[:end] + chunk + data[end:]
+
+
 def png_tag(key: str, name: str) -> str | None:
     """A text tag written into a stored PNG's header (e.g. the renderer version), or None."""
     import struct
