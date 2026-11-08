@@ -688,6 +688,20 @@ test("side rail: every section visible, organization tools in the account menu, 
   await menu.getByRole("menuitem", { name: "Team" }).click();
   await expect(page).toHaveURL(/\/team$/);
   await expect(menu).toBeHidden();
+  // expand into the wide sidebar: labelled groups, collapsible Organization, remembered after reload
+  if (await page.locator(".rail.rail--wide").count()) {
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await expect(page.locator(".rail.rail--wide")).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(page.locator(".rail.rail--wide")).toBeVisible();
+  for (const n of ["Planning", "Monitoring"]) await expect(page.locator(".rail-heading", { hasText: n })).toBeVisible();
+  await expect(page.locator(".rail").getByRole("link", { name: "Crop rotation" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".rail.rail--wide")).toBeVisible({ timeout: 20000 });
+  expect(await page.evaluate(() => { const r = document.querySelector(".rail")!; return r.scrollHeight - r.clientHeight; })).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.locator(".rail.rail--wide")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

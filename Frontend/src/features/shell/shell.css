@@ -161,3 +161,72 @@
 @media (max-width: 860px) {
   .acct-menu, .acct-backdrop { display: none; }
 }
+
+/* ── sidebar: compact icon rail ⇄ wide sidebar with labels and groups (remembered per browser) ── */
+.rail { transition: width var(--motion-base, .2s) var(--motion-ease, ease); }
+.rail-top { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 4px; }
+.rail-collapse { display: grid; place-items: center; width: 30px; height: 26px; border: none; border-radius: 7px; background: none; color: rgba(255, 255, 255, .55); cursor: pointer; }
+.rail-collapse:hover, .rail-collapse:focus-visible { background: rgba(255, 255, 255, .08); color: #fff; outline: none; }
+.rail-group { display: flex; flex-direction: column; gap: var(--s-1); }
+.rail-group-items { display: flex; flex-direction: column; gap: var(--s-1); }
+.rail-sep { display: block; height: 1px; margin: 2px 14px; background: rgba(255, 255, 255, .09); }
+.rail-heading { display: none; }
+
+.rail--wide { width: 248px; padding: 12px 10px; gap: 6px; }
+.rail--wide .rail-top { flex-direction: row; align-items: center; padding: 0; gap: 4px; }
+.rail--wide .rail-items { padding: 0; gap: 10px; }
+.rail--wide .rail-group, .rail--wide .rail-group-items { gap: 1px; }
+.rail--wide .rail-item { flex-direction: row; justify-content: flex-start; gap: 11px; min-height: 36px; padding: 0 10px; border-radius: 8px; }
+.rail--wide .rail-item svg { width: 18px; height: 18px; }
+.rail--wide .rail-label { font-size: 13.5px; font-weight: 500; text-align: start; letter-spacing: 0; }
+.rail--wide .rail-item.active { background: rgba(255, 255, 255, .13); }
+.rail--wide .rail-item.active .rail-label { font-weight: 650; letter-spacing: 0; }
+.rail--wide .rail-heading { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .42); }
+.rail-heading--btn { width: 100%; border: none; background: none; cursor: pointer; border-radius: 6px; }
+.rail-heading--btn:hover { color: rgba(255, 255, 255, .8); }
+.rail-heading--btn svg { transition: transform .2s; }
+.rail-heading--btn svg.is-open { transform: rotate(90deg); }
+[dir="rtl"] .rail-heading--btn svg:not(.is-open) { transform: scaleX(-1); }
+.rail--wide .rail-sep { display: none; }
+.rail-group-items { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .25s ease, opacity .25s ease; }
+.rail-group-items > * { min-height: 0; }
+.rail-group-items.is-closed { grid-template-rows: 0fr; opacity: 0; overflow: hidden; }
+.rail-group-items.is-closed > * { min-height: 0; height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+.rail-org-wrap { position: relative; flex: 1; min-width: 0; }
+.rail-org { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px; border: none; border-radius: 10px; background: none; color: #fff; cursor: pointer; text-align: start; }
+.rail-org:hover, .rail-org[aria-expanded="true"] { background: rgba(255, 255, 255, .08); }
+.rail-org-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: #fff; color: var(--rail); font-weight: 800; font-size: 14px; }
+.rail-org-mark--sm { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; background: var(--accent); color: #fff; }
+.rail-org-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rail-org-text b { font-size: 13.5px; font-weight: 650; }
+.rail-org-text small { font-size: 11px; color: rgba(255, 255, 255, .55); text-transform: capitalize; }
+.rail-org-chev { flex: none; color: rgba(255, 255, 255, .5); }
+.rail-org-backdrop { position: fixed; inset: 0; z-index: 96; }
+.rail-org-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 97; width: 236px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 16px 40px rgba(10, 16, 13, .22); animation: fade var(--motion-base) var(--motion-ease); }
+[dir="rtl"] .rail-org-menu { left: auto; right: 0; }
+.rail-org-menu button, .rail-org-menu a { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--text); font-size: 13px; cursor: pointer; text-decoration: none !important; text-align: start; }
+.rail-org-menu button small { margin-inline-start: auto; color: var(--text-3); font-size: 11px; text-transform: capitalize; }
+.rail-org-menu button:hover, .rail-org-menu a:hover { background: var(--surface-2); }
+.rail-org-menu button.is-on { background: var(--accent-soft, var(--surface-2)); font-weight: 600; }
+.rail-org-menu a svg { color: var(--text-2); }
+.rail-org-menu hr { margin: 4px 4px; border: none; border-top: 1px solid var(--border); }
+.rail-search { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 4px 0 2px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 9px; background: rgba(255, 255, 255, .05); color: rgba(255, 255, 255, .7); font-size: 13px; cursor: pointer; text-align: start; }
+.rail-search:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+.rail-search span { flex: 1; }
+.rail-search kbd { font: 600 10px/1 var(--font-sans, system-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .6); }
+.rail--wide .rail-bottom { gap: 2px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .09); }
+.rail--wide .rail-acct { min-height: 48px; padding: 0 6px; }
+.rail-user { display: flex; flex-direction: column; min-width: 0; text-align: start; }
+.rail-user b { font-size: 13px; font-weight: 650; color: #fff; }
+.rail-user small { font-size: 11px; color: rgba(255, 255, 255, .55); }
+.rail--wide ~ .acct-backdrop .acct-menu { left: 256px; }
+[dir="rtl"] .rail--wide ~ .acct-backdrop .acct-menu { left: auto; right: 256px; }
+@media (max-width: 860px) {
+  .rail--wide { width: auto; padding: 0; }
+  .rail-top, .rail-search, .rail-heading, .rail-sep, .rail-collapse { display: none !important; }
+  .rail-group, .rail-group-items { display: contents !important; }
+  .rail--wide .rail-item { flex-direction: column; gap: 2px; min-height: 0; padding: 6px 2px; }
+  .rail--wide .rail-label { font-size: 10px; text-align: center; }
+  .rail--wide .rail-bottom { border: none; }
+}

@@ -1278,7 +1278,8 @@ const ROT: Record<string, string> = {
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
   "Nothing planted": "لا شيء مزروع",
   // sensors (FieldClimate / METOS)
-  "Sensors": "الحساسات", "Manage": "إدارة الحقول", "Field management": "إدارة الحقول", "Field settings": "إعدادات الحقل", "Current crop": "المحصول الحالي",
+  "Sensors": "الحساسات", "Planning": "التخطيط", "Monitoring": "المراقبة", "Collapse sidebar": "طي القائمة", "Expand sidebar": "توسيع القائمة",
+  "Organization settings": "إعدادات المؤسسة", "Manage": "إدارة الحقول", "Field management": "إدارة الحقول", "Field settings": "إعدادات الحقل", "Current crop": "المحصول الحالي",
   "The drawn fields every analysis, prescription, crop plan and report works on.": "الحقول المرسومة التي تُبنى عليها كل التحليلات والوصفات وخطط المحاصيل والتقارير.",
   "Sort by farm": "ترتيب حسب المزرعة", "Sort": "ترتيب", "No field matches": "لا يوجد حقل مطابق", "Try another search or farm.": "جرّب بحثاً أو مزرعة أخرى.",
   "Draw or import your fields on the map; everything else builds on them.": "ارسم حقولك أو استوردها على الخريطة، وكل شيء آخر يُبنى عليها.", "Soil": "التربة", "Irrigation": "الري", "Enter field name": "أدخل اسم الحقل", "Field border editing": "تعديل حدود الحقل", "Edit boundaries": "تعديل الحدود",

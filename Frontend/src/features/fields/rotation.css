@@ -298,6 +298,9 @@
 .rpg-bar-actions .btn:not(.btn-primary) { background: rgba(255, 255, 255, .1); border-color: transparent; color: #fff; }
 .rpg-bar-actions .btn:not(.btn-primary):hover { background: rgba(255, 255, 255, .18); }
 .rpg-bar-actions .btn-primary { min-width: 150px; justify-content: center; }
+/* nothing to save yet: a calm, legible outline instead of a washed-out green block */
+.rpg-bar-actions .btn-primary:disabled { opacity: 1; background: transparent; border: 1px solid rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .72); box-shadow: none; cursor: default; }
+.rpg-bar-actions .btn-primary:not(:disabled) { box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 46, 125, 50), .28); }
 .fr-season.is-focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .rpg .fr { max-height: none; overflow: visible; }
 .rpg .fr-head { top: -1px; }

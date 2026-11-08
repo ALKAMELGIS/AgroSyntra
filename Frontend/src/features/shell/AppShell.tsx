@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, Layers, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -13,19 +13,29 @@ import "./shell.css";
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
-  { to: "/fields", label: "Fields", icon: Map, primary: true },
-  { to: "/manage", label: "Manage", icon: Layers, primary: false },
-  { to: "/rotation", label: "Rotation", icon: Repeat2, primary: false },
-  { to: "/sensors", label: "Sensors", icon: RadioTower, primary: false },
-  { to: "/fleet", label: "Fleet", icon: Tractor, primary: true },
-  { to: "/operations", label: "Operations", icon: ClipboardList, primary: true },
-  { to: "/trials", label: "Trials", icon: FlaskConical, primary: false },
-  { to: "/analytics", label: "Analytics", icon: BarChart3, primary: true },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, primary: false },
-  { to: "/integrations", label: "Integrations", icon: Plug, primary: false, rail: false },
-  { to: "/team", label: "Team", icon: Users, primary: false, rail: false },
-  { to: "/billing", label: "Billing", icon: CreditCard, primary: false, rail: false },
+  { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
+  { to: "/manage", label: "Manage", long: "Field management", icon: Layers, primary: false, group: "" },
+  { to: "/assistant", label: "Assistant", long: "Assistant", icon: Sparkles, primary: false, group: "" },
+  { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
+  { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
+  { to: "/trials", label: "Trials", long: "Trials", icon: FlaskConical, primary: false, group: "Planning" },
+  { to: "/sensors", label: "Sensors", long: "Sensors", icon: RadioTower, primary: false, group: "Monitoring" },
+  { to: "/fleet", label: "Fleet", long: "Fleet", icon: Tractor, primary: true, group: "Monitoring" },
+  { to: "/analytics", label: "Analytics", long: "Analytics", icon: BarChart3, primary: true, group: "Monitoring" },
+  { to: "/integrations", label: "Integrations", long: "Integrations", icon: Plug, primary: false, rail: false, group: "Organization" },
+  { to: "/team", label: "Team", long: "Team", icon: Users, primary: false, rail: false, group: "Organization" },
+  { to: "/billing", label: "Billing", long: "Billing", icon: CreditCard, primary: false, rail: false, group: "Organization" },
 ] as const;
+const GROUPS = ["", "Planning", "Monitoring", "Organization"] as const;
+/** wide sidebar (labels, groups) or the compact icon rail; remembered per browser, wide by default on large screens */
+function useWideRail(): [boolean, () => void] {
+  const [wide, setWide] = useState(() => {
+    try { const v = localStorage.getItem("ags.rail.wide"); if (v != null) return v === "1"; } catch { /* private mode */ }
+    return typeof window !== "undefined" && window.innerWidth >= 1440;
+  });
+  const toggle = useCallback(() => setWide((w) => { try { localStorage.setItem("ags.rail.wide", w ? "0" : "1"); } catch { /* ignore */ } return !w; }), []);
+  return [wide, toggle];
+}
 const inRail = (n: (typeof NAV)[number]) => !("rail" in n) || n.rail !== false;
 
 export function AppShell() {
@@ -34,6 +44,11 @@ export function AppShell() {
   const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
   const [theme, toggleTheme] = useTheme();
   const [acct, setAcct] = useState(false);
+  const [wide, toggleWide] = useWideRail();
+  const [orgOpen, setOrgOpen] = useState(() => { try { return localStorage.getItem("ags.rail.org") !== "0"; } catch { return true; } });
+  const [orgMenu, setOrgMenu] = useState(false);
+  const orgName = me?.memberships.find((m) => m.org_id === org?.org_id)?.org_name ?? "";
+  const orgRole = me?.memberships.find((m) => m.org_id === org?.org_id)?.role ?? "";
   const [more, setMore] = useState(false);
   useEffect(() => { preloadAllPages(); }, []);
   useEffect(() => { setMore(false); setAcct(false); }, [loc.pathname]);
@@ -58,25 +73,84 @@ export function AppShell() {
   const secondaryActive = NAV.some((n) => !n.primary && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
   return (
     <div className="shell">
-      <nav className="rail" aria-label="Main">
-        <div className="rail-logo"><Logo size={40} withText={false} light /></div>
+      <nav className={`rail ${wide ? "rail--wide" : ""}`} aria-label="Main">
+        <div className="rail-top">
+          {wide ? (
+            <div className="rail-org-wrap">
+              <button type="button" className="rail-org" aria-haspopup="menu" aria-expanded={orgMenu} onClick={() => setOrgMenu((o) => !o)} title={orgName}>
+                <span className="rail-org-mark" aria-hidden>{(orgName || "A").charAt(0).toUpperCase()}</span>
+                <span className="rail-org-text"><b className="truncate">{orgName || "AgroSyntra"}</b><small className="truncate">{orgRole || "Organization"}</small></span>
+                <ChevronDown size={15} className="rail-org-chev" aria-hidden />
+              </button>
+              {orgMenu && (
+                <>
+                  <div className="rail-org-backdrop" onClick={() => setOrgMenu(false)} role="presentation" />
+                  <div className="rail-org-menu" role="menu" aria-label="Organization">
+                    {(me?.memberships ?? []).map((m) => (
+                      <button key={m.org_id} type="button" role="menuitemradio" aria-checked={m.org_id === org?.org_id} className={m.org_id === org?.org_id ? "is-on" : ""}
+                        onClick={() => { setOrgMenu(false); if (m.org_id !== org?.org_id) switchOrg(m.org_id); }}>
+                        <span className="rail-org-mark rail-org-mark--sm" aria-hidden>{m.org_name.charAt(0).toUpperCase()}</span><span className="truncate">{m.org_name}</span><small>{m.role}</small>
+                      </button>
+                    ))}
+                    <hr />
+                    <NavLink to="/settings" role="menuitem" onClick={() => setOrgMenu(false)}><Settings size={15} aria-hidden /><span>Organization settings</span></NavLink>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : <div className="rail-logo"><Logo size={40} withText={false} light /></div>}
+          <button type="button" className="rail-collapse" onClick={toggleWide} aria-label={wide ? "Collapse sidebar" : "Expand sidebar"} title={wide ? "Collapse sidebar" : "Expand sidebar"}>
+            {wide ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
+          </button>
+        </div>
+        {wide && (
+          <button type="button" className="rail-search" onClick={() => setCmdk(true)} aria-keyshortcuts="Control+K">
+            <Search size={16} aria-hidden /><span>Search</span><kbd>Ctrl K</kbd>
+          </button>
+        )}
         <div className="rail-items">
-          {NAV.map((n) => ({ ...n, inRail: inRail(n) })).map(({ to, label, icon: Icon, primary, inRail: shown }) => !shown ? null : (
-            <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={label} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
-              <Icon size={22} strokeWidth={1.75} aria-hidden />
-              <span className="rail-label">{label}</span>
-            </NavLink>
-          ))}
+          {GROUPS.map((g) => {
+            const items = NAV.filter((n) => n.group === g && (wide || inRail(n)));
+            if (!items.length) return null;
+            const collapsible = g === "Organization";
+            const shown = !collapsible || orgOpen;
+            return (
+              <div key={g || "main"} className="rail-group">
+                {g && wide && (collapsible ? (
+                  <button type="button" className="rail-heading rail-heading--btn" aria-expanded={orgOpen}
+                    onClick={() => setOrgOpen((o) => { try { localStorage.setItem("ags.rail.org", o ? "0" : "1"); } catch { /* ignore */ } return !o; })}>
+                    <span>{g}</span><ChevronRight size={13} className={orgOpen ? "is-open" : ""} aria-hidden />
+                  </button>
+                ) : <span className="rail-heading">{g}</span>)}
+                {g && !wide && <span className="rail-sep" aria-hidden />}
+                <div className={`rail-group-items ${shown ? "" : "is-closed"}`}>
+                  {items.map(({ to, label, long, icon: Icon, primary }) => (
+                    <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={wide ? undefined : long} tabIndex={shown ? undefined : -1}
+                      onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
+                      <Icon size={22} strokeWidth={1.75} aria-hidden />
+                      <span className="rail-label">{wide ? long : label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
           <button type="button" className={`rail-item rail-more ${secondaryActive || more ? "active" : ""}`} aria-expanded={more} aria-controls="rail-sheet" onClick={() => setMore((m) => !m)}>
             {more ? <X size={22} strokeWidth={1.75} aria-hidden /> : <Menu size={22} strokeWidth={1.75} aria-hidden />}
             <span className="rail-label">More</span>
           </button>
         </div>
         <div className="rail-items rail-bottom">
+          {wide && (
+            <NavLink to="/settings" className="rail-item rail-secondary">
+              <Settings size={22} strokeWidth={1.75} aria-hidden /><span className="rail-label">Settings</span>
+            </NavLink>
+          )}
           <button type="button" className={`rail-item rail-acct ${acctActive || acct ? "active" : ""}`} aria-haspopup="menu" aria-expanded={acct}
             title="Account and organization" onClick={() => setAcct((o) => !o)}>
             <span className="rail-avatar" aria-hidden>{initials}</span>
-            <span className="rail-label">Account</span>
+            {wide ? <span className="rail-user"><b className="truncate">{me?.user.full_name || "Account"}</b><small className="truncate">{me?.user.email}</small></span>
+              : <span className="rail-label">Account</span>}
           </button>
         </div>
       </nav>
