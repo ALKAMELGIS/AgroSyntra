@@ -112,7 +112,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
   const toggleOut = (si: number) => setRows((rs) => rs!.map((x, i) => (i !== si ? x : { ...x, out: !x.out, crops: x.out ? (x.crops.length ? x.crops : [blank()]) : x.crops })));
 
   return (
-    <RotPage title={meta.name.trim() || field.name} kicker="Field editing" backLabel={backLabel ?? "Field management"} onClose={onClose} wide
+    <RotPage title={meta.name.trim() || field.name} kicker="Field editing" backLabel={backLabel ?? "Field"} onClose={onClose} wide
       topAction={write && cur ? (
         <button type="button" className={`fe-remove ${cur.out ? "is-undo" : ""}`} onClick={() => toggleOut(curIdx)}>
           {cur.out ? <><Plus size={14} /> {`Add field to ${cur.season.name}`}</> : <><Trash2 size={14} /> {`Remove field from ${cur.season.name}`}</>}

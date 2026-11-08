@@ -410,3 +410,25 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 /* a short form on a wide page: fields keep a comfortable width and start at the content edge */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 320px)); gap: 14px 16px; align-items: start; }
 @media (max-width: 560px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Touch screens: every control at least 44 × 44 px to hit with a finger (Apple HIG / Material 48 dp, WCAG 2.5.5).
+   Visual size of icons stays the same; only the hit box grows. Applies to touch layouts only (pointer: coarse). */
+@media (pointer: coarse) {
+  :root .btn, :root select, :root .dd-btn, :root .wx-filter-btn, :root .cr-sort, :root .cr-allocate, :root .cr-showcrops, :root .rpg-back, :root .fe-remove, :root .pc-back { min-height: 44px; }
+  :root .wx-icon-btn, :root .wx-mini-btn, :root .al-bell, :root .wx-avatar, :root .cr-kebab, :root .sn-icon, :root .ig-more, :root .crm-icon, :root .asst-icon, :root .pc-del, :root .fr-icon,
+  :root .wx-group-toggle, :root .btn-icon, :root .maplibregl-ctrl-group button { min-width: 44px; min-height: 44px; }
+  :root [role="tab"], :root .seg button, :root [role="group"] > button { min-height: 44px; }
+  :root .fr-link { min-height: 44px; display: inline-flex; align-items: center; }
+  :root .fl-grab, :root .pc-tabs button, :root .crm-field, :root .fl-work, :root .dp > button { min-height: 44px; }
+  :root .dd-btn, :root .wx-filter-btn, :root .wx-kebab, :root .fr-icon { min-width: 44px; }
+  :root .wx-kebab { min-height: 44px; }
+  :root .btn { min-width: 44px; }
+  :root .cr-name button { min-height: 40px; }
+  :root .wx-topbar .dd-btn { width: 44px; height: 44px; }
+  :root .settings-nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  :root .fmc-chip > button, :root .ixd-pick-btn, :root .ixd-save { min-height: 40px; }
+  :root .ixd-save { min-width: 40px; }
+  :root .ixd-bar { height: auto; min-height: 48px; }
+  :root .sn-pin { position: relative; }
+  :root .sn-pin::after { content: ""; position: absolute; inset: -12px; } /* map pins: the finger target grows, the pin does not */
+}

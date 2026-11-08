@@ -749,8 +749,8 @@ test("field management: its own page in the rail, every drawn field with farm, c
   const errors = collectErrors(page);
   await login(page);
   await page.goto(`${APP}/manage`);
-  await expect(page.getByRole("heading", { name: "Field management" })).toBeVisible({ timeout: 20000 });
-  if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: "Manage" })).toHaveClass(/active/);
+  await expect(page.getByRole("heading", { name: "Field", exact: true })).toBeVisible({ timeout: 20000 });
+  if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: "Field", exact: true })).toHaveClass(/active/);
   const rows = page.locator("button.fm-tr");
   await expect(rows.first()).toBeAttached({ timeout: 15000 });
   expect(await rows.count()).toBeGreaterThan(1);

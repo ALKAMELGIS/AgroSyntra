@@ -374,7 +374,7 @@
   .rx-kinds { grid-template-columns: repeat(3, 1fr); }
   .wx-legends { bottom: 56px; }
   /* dock above the peeking sheet; hidden while the sheet is pulled up */
-  .ixd { left: 8px; right: 8px; bottom: 10px; width: auto; max-width: none; transform: none; }
+  .wx .ixd { left: 8px; right: 8px; bottom: 10px; width: auto; max-width: none; transform: none; } /* .wx: wins over the base rule further down */
   .wx--sheet-peek .ixd { bottom: calc(var(--wx-peek-h) + 8px); }
   .wx--sheet-half .ixd, .wx--sheet-full .ixd { display: none; }
   .ixd-card { width: 84px; }
@@ -512,6 +512,10 @@
   .ixd-pick-mode { display: none; }
   .ixd-clouds { font-size: 0; gap: 0; padding-right: 6px; }
   .ixd-menu { width: min(320px, calc(100vw - 24px)); max-height: min(46vh, 380px); }
+  /* a narrow bar (and longer Arabic words): the colour scale gives way first, every button stays on screen */
+  .ixd-legend { flex: 1 1 0; gap: 4px; font-size: 10.5px; }
+  .ixd-ramp { width: auto; min-width: 20px; }
+  .ixd-pick-btn { padding: 0 8px; }
 }
 
 /* horizontal ramp legend (productivity etc.) */

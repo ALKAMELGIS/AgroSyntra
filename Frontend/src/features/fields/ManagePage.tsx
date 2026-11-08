@@ -55,7 +55,7 @@ function FieldList({ fields }: { fields: { data?: FieldT[]; error: unknown } }) 
     <div className="fm">
       <div className="fm-col">
         <div className="fm-head">
-          <h1 className="fm-title"><Layers size={26} /> Field management</h1>
+          <h1 className="fm-title"><Layers size={26} /> Field</h1>
           {can("fields:write") && <Button variant="primary" icon={<Plus size={15} />} onClick={() => nav("/fields")}>Add fields</Button>}
         </div>
         <p className="subtle">The drawn fields every analysis, prescription, crop plan and report works on.</p>
@@ -107,7 +107,7 @@ function FieldSettings({ fields, loading, reload }: { fields?: FieldT[]; loading
   const { fieldId } = useParams();
   const [q] = useSearchParams();
   const back = (loc.state as { back?: string } | null)?.back ?? "/manage";
-  const backLabel = back.startsWith("/rotation") ? "Crop rotation" : back.startsWith("/fields") ? "Fields" : "Field management";
+  const backLabel = back.startsWith("/rotation") ? "Crop rotation" : back.startsWith("/fields") ? "Fields" : "Field";
   const goBack = () => nav(back);
   const f = fields?.find((x) => x.id === fieldId);
   if (!f) {

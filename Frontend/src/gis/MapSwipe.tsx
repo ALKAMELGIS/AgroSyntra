@@ -19,6 +19,7 @@ export function MapSwipe({ left, right, bbox, outline }: { left: Side; right: Si
     const opts = { style: satelliteStyle(), bounds: [[bbox[0], bbox[1]], [bbox[2], bbox[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 40 }, attributionControl: false as const, dragRotate: false };
     const a = new maplibregl.Map({ container: aEl.current!, ...opts });
     const b = new maplibregl.Map({ container: bEl.current!, ...opts, interactive: false });
+    a.on("error", () => undefined); b.on("error", () => undefined); // offline basemap tiles: keep the swipe usable
     maps.current = [a, b];
     const sync = () => b.jumpTo({ center: a.getCenter(), zoom: a.getZoom(), bearing: a.getBearing(), pitch: a.getPitch() });
     a.on("move", sync);

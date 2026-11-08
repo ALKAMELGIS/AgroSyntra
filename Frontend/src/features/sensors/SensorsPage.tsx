@@ -120,6 +120,7 @@ function StationsMap({ stations, fields, selected, onSelect }: { stations: Stati
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     const unfollow = followBasemap(m);
     m.on("load", () => setReady(true));
+    m.on("error", () => undefined); // basemap tiles unreachable (offline): the stations still show, no console noise
     map.current = m;
     return () => { unfollow(); map.current = null; queueMicrotask(() => { try { m.remove(); } catch { /* already gone */ } }); };
   }, []);

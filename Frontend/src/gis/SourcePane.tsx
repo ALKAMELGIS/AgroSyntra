@@ -55,6 +55,7 @@ export function SourcePane({ main, spec, onClose }: { main: MlMap; spec: NonNull
   // second map + camera / pointer sync
   useEffect(() => {
     const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(), center: main.getCenter(), zoom: main.getZoom(), attributionControl: false, dragRotate: false, pitchWithRotate: false });
+    m.on("error", () => undefined); // offline basemap tiles: the pane stays usable
     sm.current = m;
     const unfollow = followBasemap(m);
     let lock = false;

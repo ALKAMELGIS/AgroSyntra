@@ -14,7 +14,7 @@ import "./shell.css";
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
-  { to: "/manage", label: "Manage", long: "Field management", icon: Layers, primary: false, group: "" },
+  { to: "/manage", label: "Field", long: "Field", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Assistant", long: "Assistant", icon: Sparkles, primary: false, group: "" },
   { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
   { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
