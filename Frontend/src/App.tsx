@@ -15,6 +15,7 @@ const BillingPage = lazy(pages.billing);
 const TeamPage = lazy(pages.team);
 const SettingsPage = lazy(pages.settings);
 const IntegrationsPage = lazy(pages.integrations);
+const SensorsPage = lazy(pages.sensors);
 const AdminApp = lazy(pages.admin);
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -56,6 +57,7 @@ export function App() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/integrations" element={<IntegrationsPage />} />
+          <Route path="/sensors" element={<SensorsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -602,3 +602,49 @@ test("crop rotation yield insights: yield by season, by previous crop, with vs w
   await expectNoHorizontalScroll(page);
   expect(errors).toEqual([]);
 });
+
+test("sensors: connect FieldClimate (METOS) — empty state, wrong keys refused, stations on list and map, station charts", async ({ page, viewport }, info) => {
+  test.setTimeout(90_000);
+  const errors = collectErrors(page);
+  await login(page);
+  if (info.project.name !== "desktop") {
+    // other devices only check the page lays out (one connection per organization: the desktop run owns the connect flow)
+    await page.goto(`${APP}/sensors`);
+    await expect(page.locator(".sn-empty, .sn-list, .sn-conn").first()).toBeVisible({ timeout: 20000 });
+    await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+    return;
+  }
+  // start from no connection (the test restores nothing else: it only touches sensor connections)
+  await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    for (const c of (await (await fetch("/api/v1/sensors", { headers: h })).json()).connections) await fetch(`/api/v1/sensors/connections/${c.id}`, { method: "DELETE", headers: h });
+  });
+  await page.goto(`${APP}/sensors`);
+  await expect(page.getByRole("heading", { name: "Connect FieldClimate" })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText("Link your FieldClimate account to see METOS stations here.")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "Connect FieldClimate" });
+  await dlg.getByLabel("Public key").fill("not-a-real-key-000");
+  await dlg.locator(".sn-secret input").fill("not-a-real-secret-000");
+  await dlg.getByRole("button", { name: "Connect" }).click();
+  await expect(dlg.getByRole("alert").or(dlg.locator(".alert"))).toBeVisible({ timeout: 20000 });
+  const pub = process.env.FC_PUBLIC_KEY, priv = process.env.FC_PRIVATE_KEY;
+  if (!pub || !priv) { await dlg.getByRole("button", { name: "Cancel" }).click(); expect(errors).toEqual([]); return; }
+  await dlg.getByLabel("Public key").fill(pub);
+  await dlg.locator(".sn-secret input").fill(priv);
+  await dlg.getByRole("button", { name: "Connect" }).click();
+  await expect(dlg).toBeHidden({ timeout: 20000 });
+  const item = page.locator(".sn-item").first();
+  await expect(item).toBeVisible();
+  await expect(page.locator(".sn-pin").first()).toBeAttached();
+  await item.click();
+  await expect(page.locator(".sn-chart").first()).toBeVisible({ timeout: 20000 });
+  await page.getByRole("tab", { name: "30 days" }).click();
+  await expect(page.getByRole("tab", { name: "30 days" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".sn-chart").first()).toBeVisible({ timeout: 20000 });
+  if ((viewport?.width ?? 0) >= 720) await expectNoHorizontalScroll(page);
+  expect(errors).toEqual([]);
+});

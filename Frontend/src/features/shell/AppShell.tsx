@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
+import { BarChart3, ClipboardList, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { preloadAllPages, preloadPage } from "@/lib/pages";
@@ -13,6 +13,7 @@ import "./shell.css";
 const NAV = [
   { to: "/fields", label: "Fields", icon: Map, primary: true },
   { to: "/rotation", label: "Rotation", icon: Repeat2, primary: false },
+  { to: "/sensors", label: "Sensors", icon: RadioTower, primary: false },
   { to: "/fleet", label: "Fleet", icon: Tractor, primary: true },
   { to: "/operations", label: "Operations", icon: ClipboardList, primary: true },
   { to: "/trials", label: "Trials", icon: FlaskConical, primary: false },

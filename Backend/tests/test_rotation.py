@@ -147,3 +147,33 @@ def test_rotation_insights(client, make_account):
     assert prev["Peas"]["t_ha"] == 6.0 and prev["Wheat, winter"]["t_ha"] == 4.0 and prev["Rapeseed, winter"]["t_ha"] == 5.4
     assert r["warnings"]["with"] == {"t_ha": 4.0, "n": 1} and r["warnings"]["without"]["n"] == 2  # wheat after wheat
     assert client.get(f"{B}/rotation/insights?crop=Sunflower", headers=a.h).json()["overall_t_ha"] == 2.5
+
+
+@needs_db
+def test_yield_map_yield_lands_in_the_rotation(client, make_account):
+    """A harvest's average yield goes to the right season (from the harvest day when none is given) and the right crop
+    of that season (the second crop by name or by its planting–harvest window); a season without a crop gets one."""
+    import uuid as _u
+
+    from app.db.session import SessionLocal
+    from app.models import Field
+    from app.services.rotation import record_yield
+
+    a = make_account()
+    f = client.post(f"{B}/fields", headers=a.h, json={"name": "Y", "geometry": FIELD}).json()
+    s1 = client.post(f"{B}/seasons", headers=a.h, json={"name": "24/25", "start_date": "2024-09-01", "end_date": "2025-08-31"}).json()
+    s2 = client.post(f"{B}/seasons", headers=a.h, json={"name": "25/26", "start_date": "2025-09-01", "end_date": "2026-08-31"}).json()
+    client.put(f"{B}/rotation/cells/{f['id']}/{s1['id']}", headers=a.h, json={"crops": [
+        {"crop": "Barley, winter", "sowing_date": "2024-11-10"}, {"crop": "Sorghum", "sowing_date": "2025-05-01"}]})
+    with SessionLocal() as db:
+        fo = db.get(Field, _u.UUID(f["id"]))
+        org = fo.org_id
+        assert record_yield(db, org, fo, None, date(2025, 4, 20), "", 5.4) == (_u.UUID(s1["id"]), "Barley, winter")
+        assert record_yield(db, org, fo, None, date(2025, 8, 25), "", 31.0)[1] == "Sorghum"  # inside sorghum's window
+        assert record_yield(db, org, fo, None, date(2026, 5, 2), "Wheat, winter", 6.3)[1] == "Wheat, winter"  # new crop in 25/26
+        assert record_yield(db, org, fo, None, date(2030, 1, 1), "Wheat", 1.0) == (None, None)  # no season
+        db.commit()
+    cells = {c["season_id"]: c["crops"] for c in client.get(f"{B}/rotation", headers=a.h).json()["cells"] if c["field_id"] == f["id"]}
+    assert cells[s1["id"]][0]["actual_yield_t_ha"] == 5.4 and cells[s1["id"]][0]["harvest_date"] == "2025-04-20"
+    assert cells[s1["id"]][1]["actual_yield_t_ha"] == 31.0
+    assert cells[s2["id"]][0] | {} and cells[s2["id"]][0]["crop"] == "Wheat, winter" and cells[s2["id"]][0]["actual_yield_t_ha"] == 6.3

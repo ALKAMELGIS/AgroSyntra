@@ -85,6 +85,56 @@ def current_planting(db, f, day: date | None = None) -> dict | None:
     return None
 
 
+def record_yield(db, org_id, f, season_id, harvested_on: date | None, crop: str, t_ha: float):
+    """Put a harvest's average yield (e.g. from a yield map) into the field's crop rotation: the season given, else the
+    one whose dates contain the harvest day; within it the crop that matches (also the second crop of a season, by
+    name or by its planting–harvest window), creating the season's crop when none is recorded yet.
+    Returns (season_id, crop) written, or (None, None) when no season fits."""
+    from sqlalchemy import select
+
+    from app.models import FieldSeason, Season
+
+    if season_id is None and harvested_on:
+        season_id = db.scalar(select(Season.id).where(Season.org_id == org_id, Season.start_date <= harvested_on, Season.end_date >= harvested_on)
+                              .order_by(Season.start_date.desc()))
+    if season_id is None:
+        return None, None
+    s = db.get(Season, season_id)
+    if s is None or (f.id and str(f.id) in (s.excluded_fields or [])):
+        return None, None
+    fs = db.scalar(select(FieldSeason).where(FieldSeason.field_id == f.id, FieldSeason.season_id == season_id, FieldSeason.org_id == org_id))
+    value = round(float(t_ha), 2)
+    if fs is None:
+        if not crop.strip():
+            return None, None
+        fs = FieldSeason(org_id=org_id, field_id=f.id, season_id=season_id, crop=crop.strip()[:80], harvest_date=harvested_on, actual_yield_t_ha=value)
+        db.add(fs)
+        return season_id, fs.crop
+    extra = [dict(e) for e in (fs.extra or [])]
+    entries = [{"crop": fs.crop, "sowing_date": fs.sowing_date and fs.sowing_date.isoformat(), "harvest_date": fs.harvest_date and fs.harvest_date.isoformat()}, *extra]
+    pick = 0
+    if crop.strip():
+        named = [i for i, e in enumerate(entries) if same_crop(e["crop"], crop)]
+        if named:
+            pick = named[0]
+    if pick == 0 and harvested_on and extra:
+        day = harvested_on.isoformat()
+        inside = [i for i, e in enumerate(entries) if e.get("sowing_date") and e["sowing_date"] <= day and (not e.get("harvest_date") or day <= e["harvest_date"] or day[:7] == e["harvest_date"][:7])]
+        if inside:
+            pick = inside[-1]
+    if pick == 0:
+        fs.actual_yield_t_ha = value
+        if harvested_on and not fs.harvest_date:
+            fs.harvest_date = harvested_on
+    else:
+        e = extra[pick - 1]
+        e["actual_yield_t_ha"] = value
+        if harvested_on and not e.get("harvest_date"):
+            e["harvest_date"] = harvested_on.isoformat()
+        fs.extra = extra
+    return season_id, entries[pick]["crop"]
+
+
 def info(crop: str) -> tuple[str, int, int, bool]:
     """(family, min_gap_years, max_in_a_row, perennial) for a crop name; unknown crops are their own family, gap 2."""
     k = crop.strip().lower()

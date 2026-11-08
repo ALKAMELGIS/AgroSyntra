@@ -60,6 +60,7 @@ async def lifespan(_: FastAPI):
         tasks.append(asyncio.create_task(_fleet_loop()))
         tasks.append(asyncio.create_task(_reports_loop()))
         tasks.append(asyncio.create_task(_deere_loop()))
+        tasks.append(asyncio.create_task(_sensors_loop()))
     yield
     for t in tasks:
         t.cancel()
@@ -126,6 +127,38 @@ async def _deere_loop() -> None:
         except Exception:  # noqa: BLE001 - keep the loop alive
             log.exception("john deere sync failed")
         await asyncio.sleep(300)
+
+
+async def _sensors_loop() -> None:
+    """Sensor networks (FieldClimate / METOS): refresh stations and their latest readings every 30 minutes."""
+    log = logging.getLogger("agrosyntra.sensors")
+    await asyncio.sleep(120)
+    while True:
+        try:
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services import locks
+                from app.services.sensors.sync import sync_due
+
+                db = SessionLocal()
+                lock = locks.acquire(db, 727312)
+                if lock is None:
+                    db.close()
+                    return {"skipped": True}
+                try:
+                    return sync_due(db)
+                finally:
+                    locks.release(lock)
+                    db.close()
+
+            r = await asyncio.to_thread(run)
+            if r.get("synced"):
+                log.info("sensors: %s", r)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("sensor sync failed")
+        await asyncio.sleep(600)
 
 
 async def _reports_loop() -> None:

@@ -25,3 +25,14 @@ export function ndviColor(v: number | null | undefined): string {
   const t = Math.max(0, Math.min(0.999, v / 0.9));
   return stops[Math.floor(t * stops.length)];
 }
+export const dateTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+/** "5 min ago", "3 h ago", "2 days ago" (Arabic through the translator patterns) */
+export const relTime = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const m = Math.max(0, Math.round((Date.now() - new Date(s).getTime()) / 60000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} h ago`;
+  return `${Math.round(h / 24)} days ago`;
+};

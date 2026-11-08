@@ -969,6 +969,20 @@ const DEERE: Record<string, string> = {
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  // sensors
+  [/^FieldClimate · (.+)$/, (m) => `FieldClimate · ${m[1]}`],
+  [/^Updated (.+)$/, (m) => `حُدّث ${trRel(m[1])}`],
+  [/^(\d+) min ago$/, (m) => `قبل ${m[1]} دقيقة`],
+  [/^(\d+) h ago$/, (m) => `قبل ${m[1]} ساعة`],
+  [/^(\d+) days ago$/, (m) => `قبل ${m[1]} أيام`],
+  [/^Field: (.+)$/, (m) => `الحقل: ${m[1]}`],
+  [/^Automatic · (.+)$/, (m) => `تلقائي · ${m[1]}`],
+  [/^Last data (.+)$/, (m) => `آخر بيانات ${m[1]}`],
+  [/^Total ([\d.,]+) (.+)$/, (m) => `المجموع ${m[1]} ${m[2]}`],
+  [/^Now ([\d.,−-]+) (.+)$/, (m) => `الآن ${m[1]} ${m[2]}`],
+  [/^(\d+) stations? updated$/, (m) => `حُدّثت ${m[1]} محطة`],
+  [/^FieldClimate connected · (\d+) stations?$/, (m) => `رُبط FieldClimate · ${m[1]} محطة`],
+  [/^Soil moisture (.+)$/, (m) => `رطوبة التربة ${m[1]}`],
   // crop rotation
   [/^([\d.,]+) t\/ha$/, (m) => `${m[1]} طن/هكتار`],
   [/^(\d+) harvests? recorded$/, (m) => `${m[1]} حصاد مسجل`],
@@ -1258,7 +1272,23 @@ const ROT: Record<string, string> = {
   "Previous crop": "المحصول السابق", "No crop": "بدون محصول", "No field breaks a rotation rule.": "لا يخالف أي حقل قواعد الدورة الزراعية.",
   "Field": "الحقل", "kept": "مُبقى", "A season with this name exists": "يوجد موسم بهذا الاسم", "Must be after the start": "يجب أن يكون بعد البداية",
   "Starts": "يبدأ", "Ends": "ينتهي", "Create": "إنشاء", "Sort by name": "ترتيب حسب الاسم", "Sort by area": "ترتيب حسب المساحة", "Sort by crop": "ترتيب حسب المحصول",
-  "Nothing planted": "لا شيء مزروع", "Yield insights": "تحليل الإنتاجية", "Yield through the rotation": "الإنتاجية عبر الدورة الزراعية",
+  "Nothing planted": "لا شيء مزروع",
+  // sensors (FieldClimate / METOS)
+  "Sensors": "الحساسات", "Field sensors": "حساسات الحقل", "Sign in to": "سجّل الدخول إلى", "Open the user menu →": "افتح قائمة المستخدم ←", "and create a key pair (HMAC).": "وأنشئ زوج مفاتيح (HMAC).", "Connect FieldClimate": "ربط FieldClimate", "Link your FieldClimate account to see METOS stations here.": "اربط حسابك في FieldClimate لعرض محطات METOS هنا.",
+  "Connect": "ربط", "Ask an owner or admin of your organization to connect it.": "اطلب من مالك المؤسسة أو مديرها ربط الحساب.",
+  "Sync stations now": "مزامنة المحطات الآن", "Connection options": "خيارات الربط", "Replace API keys": "استبدال مفاتيح API", "Disconnect": "إلغاء الربط",
+  "This FieldClimate account has no stations yet.": "لا توجد محطات في حساب FieldClimate هذا بعد.", "Reporting": "يرسل البيانات", "Not reporting": "لا يرسل البيانات",
+  "No field nearby": "لا يوجد حقل قريب", "Air temperature": "حرارة الهواء", "Relative humidity": "الرطوبة النسبية", "Rain, last 24 h": "المطر، آخر 24 ساعة",
+  "Wind speed": "سرعة الرياح", "Battery": "البطارية", "Map of stations": "خريطة المحطات", "Replace FieldClimate API keys": "استبدال مفاتيح FieldClimate",
+  "Save keys": "حفظ المفاتيح", "Public key": "المفتاح العام", "Private key": "المفتاح الخاص", "Show private key": "إظهار المفتاح الخاص", "Hide private key": "إخفاء المفتاح الخاص",
+  "Stored encrypted; only used to sign requests to FieldClimate.": "يُخزَّن مشفّراً، ويُستخدم فقط لتوقيع الطلبات إلى FieldClimate.",
+  "AgroSyntra reads your METOS stations and their measurements from FieldClimate with an API key pair. It never changes anything in FieldClimate.": "يقرأ AgroSyntra محطات METOS وقياساتها من FieldClimate بزوج مفاتيح API، ولا يغيّر شيئاً في FieldClimate.",
+  "Paste the public and the private key here.": "الصق المفتاح العام والمفتاح الخاص هنا.", "All stations": "كل المحطات", "No data received yet": "لم تصل بيانات بعد",
+  "Field of this station": "حقل هذه المحطة", "Automatic (nearest field)": "تلقائي (أقرب حقل)", "Period": "الفترة", "24 h": "24 ساعة", "7 days": "7 أيام", "30 days": "30 يوماً", "90 days": "90 يوماً",
+  "No measurements in this period.": "لا توجد قياسات في هذه الفترة.", "Station linked to the field": "رُبطت المحطة بالحقل", "Field set automatically": "حُدد الحقل تلقائياً",
+  "FieldClimate disconnected": "أُلغي ربط FieldClimate", "Not synced yet": "لم تتم المزامنة بعد", "just now": "الآن", "Sensor network": "شبكة الحساسات",
+  "HC Air temperature": "حرارة الهواء", "HC Relative humidity": "الرطوبة النسبية", "Precipitation": "الهطول", "Leaf wetness": "ابتلال الأوراق", "Solar radiation": "الإشعاع الشمسي",
+  "Dew point": "نقطة الندى", "Soil temperature": "حرارة التربة", "Soil moisture": "رطوبة التربة", "Yield insights": "تحليل الإنتاجية", "Yield through the rotation": "الإنتاجية عبر الدورة الزراعية",
   "Best previous crop": "أفضل محصول سابق", "Rotation warnings": "تحذيرات الدورة", "with a warning vs without": "مع تحذير مقارنة بدونه", "By season": "حسب الموسم",
   "Bars: area-weighted average. Dots: each field.": "الأعمدة: متوسط مرجّح بالمساحة. النقاط: كل حقل.", "No earlier record": "لا يوجد سجل سابق",
   "With a rotation warning": "مع تحذير في الدورة", "Without": "بدون تحذير", "avg": "المتوسط", "No yields recorded yet": "لم تُسجَّل إنتاجية بعد",
@@ -1290,3 +1320,12 @@ const ROT: Record<string, string> = {
   "Fallow restores soil water and breaks disease cycles": "يعيد التبوير ماء التربة ويقطع دورات الأمراض",
 };
 export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...ROT, ...CROPS_AR };
+
+/** "5 min ago" → Arabic, for "Updated …" */
+function trRel(s: string): string {
+  if (s === "just now") return "الآن";
+  let m = s.match(/^(\d+) min ago$/); if (m) return `قبل ${m[1]} دقيقة`;
+  m = s.match(/^(\d+) h ago$/); if (m) return `قبل ${m[1]} ساعة`;
+  m = s.match(/^(\d+) days ago$/); if (m) return `قبل ${m[1]} أيام`;
+  return s;
+}

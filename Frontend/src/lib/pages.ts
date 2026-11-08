@@ -10,6 +10,7 @@ export const pages = {
   team: () => import("../features/team/TeamPage"),
   settings: () => import("../features/settings/SettingsPage"),
   integrations: () => import("../features/integrations/IntegrationsPage"),
+  sensors: () => import("../features/sensors/SensorsPage"),
   admin: () => import("../features/admin/AdminApp"),
 };
 const once = new Map<string, Promise<unknown>>();

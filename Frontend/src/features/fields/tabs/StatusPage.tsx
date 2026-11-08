@@ -1,5 +1,6 @@
 import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
 import { CropTimeline } from "../CropTimeline";
+import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { currentCrop } from "../crops";
 import { analyse } from "../analyse";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -206,6 +207,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
         </button>
       </div>
       <CropTimeline field={field} onOpen={onEditCrop} />
+      <FieldSensors fieldId={field.id} />
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>
