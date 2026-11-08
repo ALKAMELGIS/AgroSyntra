@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import Boolean, String, text
 from sqlalchemy.sql.elements import TextClause
 
-from app.db.types import IS_SQLITE, DateTime, UUID
+from app.db.types import IS_SQLITE, UUID, DateTime
 
 
 def json_list_has(col, value: str):

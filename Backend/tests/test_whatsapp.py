@@ -79,7 +79,6 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     # alerts: critical heat in Arabic, info never, then nothing twice
     db = SessionLocal()
     org = uuid.UUID(a.org_id)
-    from datetime import datetime
 
     from app.services.fleet.alerts import org_timezone
 

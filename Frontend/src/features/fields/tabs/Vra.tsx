@@ -16,7 +16,7 @@ export type VraInfo = {
  * (spread between zone means + area that deviates > 5 % from the field mean); otherwise from the spread of the
  * latest clear NDVI image (P10–P90 relative to the mean), with three equal-area zones as OneSoil does.
  */
-export function vraPotential(field: FieldT, zm: ZoneMapT | undefined, latest: Observation | null): VraInfo | null {
+function vraPotential(field: FieldT, zm: ZoneMapT | undefined, latest: Observation | null): VraInfo | null {
   const potential = (diff: number) => Math.max(0, Math.min(100, Math.round((diff / 15) * 100)));
   const label = (p: number) => (p >= 70 ? "Excellent VRA potential" : p >= 40 ? "Good VRA potential" : "Low VRA potential");
   if (zm && zm.zones.some((z) => z.mean_value != null)) {

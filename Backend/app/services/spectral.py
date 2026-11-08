@@ -17,7 +17,8 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import shapely
@@ -180,8 +181,8 @@ def _read(scene: dict, geom4326, codes: list[str], grid: int) -> indices.BandSta
 
 
 _lock = threading.Lock()
-_native_cache: "OrderedDict[tuple, indices.BandStack]" = OrderedDict()
-_results: "OrderedDict[str, dict]" = OrderedDict()
+_native_cache: OrderedDict[tuple, indices.BandStack] = OrderedDict()
+_results: OrderedDict[str, dict] = OrderedDict()
 _RESULTS_MAX = 64
 
 

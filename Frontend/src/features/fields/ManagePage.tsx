@@ -117,7 +117,7 @@ function FieldSettings({ fields, loading, reload }: { fields?: FieldT[]; loading
   }
   return (
     <FieldRotationPage key={f.id} field={f} focusSeason={q.get("season")} backLabel={backLabel} onClose={goBack}
-      onSaved={() => { reload(); goBack(); }}
+      onSaved={reload}
       onNewSeason={() => nav("/rotation/season/new", { state: { back: `/manage/${f.id}` } })}
       onEditBoundary={() => nav(`/fields/${f.id}?edit=boundary`)} />
   );

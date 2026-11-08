@@ -40,8 +40,7 @@ export function applyBasemap(map: MlMap, basemapId: string): boolean {
 }
 
 /** Productivity palette: low → high reads red → amber → green (the convention agronomists expect). */
-export const ZONE_RAMP = ["#D92D20", "#F97066", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#079455"];
-export const ZONE_COLORS = ZONE_RAMP;
+const ZONE_RAMP = ["#D92D20", "#F97066", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#079455"];
 
 function zonePalette(n: number): string[] {
   if (n <= 1) return [ZONE_RAMP[6]];
@@ -62,7 +61,7 @@ export function zoneColor(cls: number, n: number) {
 
 /** Purple-shade palette for variable-rate RESULT maps, visually distinct from the green
  * productivity-zone palette above so a prescription's rate map reads apart from its source zones. */
-export const RATE_COLORS = ["#F3E8FF", "#E4C9F5", "#D0A3EC", "#B87BE0", "#9A4FD1", "#7A2EB8", "#5A1A94"];
+const RATE_COLORS = ["#F3E8FF", "#E4C9F5", "#D0A3EC", "#B87BE0", "#9A4FD1", "#7A2EB8", "#5A1A94"];
 
 export function rateColorExpr(n: number): any {
   const colors = n <= 3 ? [RATE_COLORS[0], RATE_COLORS[3], RATE_COLORS[5]] : RATE_COLORS.slice(0, n);
@@ -70,11 +69,6 @@ export function rateColorExpr(n: number): any {
   colors.forEach((c, i) => expr.push(i + 1, c));
   expr.push("#888");
   return expr;
-}
-
-export function rateColor(cls: number, n: number) {
-  const colors = n <= 3 ? [RATE_COLORS[0], RATE_COLORS[3], RATE_COLORS[5]] : RATE_COLORS.slice(0, n);
-  return colors[cls - 1] ?? "#888";
 }
 
 /** Continuous red→green productivity ramp, used for zone sets too large/irregular for discrete class colors

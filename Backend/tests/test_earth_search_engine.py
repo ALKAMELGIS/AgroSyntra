@@ -1,6 +1,7 @@
 """Earth Search engine: real windowed COG reads (local Cloud-Optimized GeoTIFFs stand in for the AWS archive), exact
 reflectance scaling and cloud masking, any-formula time series as a job, GeoTIFF export in the scene's CRS, disk cache."""
 import time
+
 import numpy as np
 import pytest
 import rasterio

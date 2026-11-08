@@ -12,7 +12,7 @@ import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
 const DAY = 864e5;
 
 /** Time axis ticks readable at any period: half-months for short periods, months, then every 2–3 months. */
-export function timeTicks(start: string, end: string): { ticks: number[]; fmt: (t: number) => string } {
+function timeTicks(start: string, end: string): { ticks: number[]; fmt: (t: number) => string } {
   const days = (Date.parse(end) - Date.parse(start)) / DAY;
   if (days <= 120) {
     const out: number[] = [];
@@ -38,7 +38,7 @@ export function timeTicks(start: string, end: string): { ticks: number[]; fmt: (
 }
 
 /** Round axis bounds with evenly spaced ticks (0.1 / 0.2 / 0.25 / 0.5 … steps). */
-export function niceTicks(lo: number, hi: number, count = 5): number[] {
+function niceTicks(lo: number, hi: number, count = 5): number[] {
   if (!(hi > lo)) hi = lo + 1;
   const raw = (hi - lo) / Math.max(1, count - 1);
   const mag = 10 ** Math.floor(Math.log10(raw));
@@ -54,7 +54,7 @@ const shortDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(un
 
 /* ------------------------------------------------------------------ shared pieces */
 
-export function ChartCard({ icon, title, subtitle, actions, kpis, children, legend }: {
+function ChartCard({ icon, title, subtitle, actions, kpis, children, legend }: {
   icon: ReactNode; title: string; subtitle: ReactNode; actions?: ReactNode; kpis?: Kpi[]; children: ReactNode; legend?: ReactNode;
 }) {
   return (

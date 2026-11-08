@@ -540,6 +540,9 @@ test("crop rotation: seasons × fields, warnings, two crops a season, field out 
   await sec.locator(".crop-select-btn").nth(1).click();
   await page.getByRole("option", { name: "Sorghum" }).click();
   await page.locator(".rpg-actions").getByRole("button", { name: "Save" }).click();
+  // saved in place: the page stays, Save turns off; the back link returns to the rotation
+  await expect(page.locator(".rpg-actions").getByRole("button", { name: "Save" })).toBeDisabled({ timeout: 15000 });
+  await page.locator(".rpg-back").click();
   await expect(page).toHaveURL(/\/rotation$/);
   await expect(myCell(0).locator(".cr-crop--two")).toContainText("Sorghum");
   // automatic allocation is its own page too
@@ -565,6 +568,8 @@ test("crop rotation: seasons × fields, warnings, two crops a season, field out 
   await expect(sec2).toBeVisible({ timeout: 15000 });
   await sec2.getByRole("button", { name: "Not in this season" }).click();
   await page.locator(".rpg-actions").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".rpg-actions").getByRole("button", { name: "Save" })).toBeDisabled({ timeout: 15000 });
+  await page.locator(".rpg-back").click();
   await expect(page).toHaveURL(/\/rotation$/);
   if (phone) await page.getByRole("tab", { name }).click();
   await expect(myCell(0)).toContainText("The field is not in this season");
@@ -597,8 +602,11 @@ test("field crop rotation: every season of one field, live rotation warnings whi
   await page.getByRole("option", { name: "Wheat, winter" }).click();
   await expect(sec.locator(".cr-ed-note--risk, .cr-ed-note--caution").first()).toBeVisible({ timeout: 10000 });
   await expect(page.locator(".rpg-actions").getByRole("button", { name: "Save" })).toBeEnabled();
+  // Cancel puts back what is saved and stays on the page; the back link returns where it was opened from
   await page.locator(".rpg-actions").getByRole("button", { name: "Cancel" }).click();
-  await expect(page).toHaveURL(/\/fields/); // back where it was opened from
+  await expect(page.locator(".rpg-actions").getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.locator(".rpg-back").click();
+  await expect(page).toHaveURL(/\/fields/);
   expect(errors).toEqual([]);
 });
 
@@ -721,7 +729,12 @@ test("field editing page: name, picture, border editing, field details and crop 
   await expect(save).toBeDisabled();
   await page.getByLabel("Field name").fill("Pivot 2 (edited)");
   await expect(save).toBeEnabled();
+  // the actions sit with the page title (part of the page, not a separate bar)
+  await expect(page.locator(".rpg-title-row .rpg-actions")).toBeVisible();
   await page.locator(".rpg-actions").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("Field name")).toHaveValue("Pivot 2");
+  await expect(save).toBeDisabled();
+  await page.locator(".rpg-back").click();
   await expect(page).toHaveURL(/\/rotation$/);
   // Edit boundaries opens the map with the boundary editor on that field
   await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();

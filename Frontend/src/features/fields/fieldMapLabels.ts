@@ -3,7 +3,7 @@ import { date, ha } from "@/lib/format";
 import { currentCrop } from "./crops";
 import type { FieldMapLabel } from "./workspace";
 
-export function primaryCrop(field: FieldT): string {
+function primaryCrop(field: FieldT): string {
   const c = currentCrop(field);
   return c?.crop?.trim() || "—";
 }

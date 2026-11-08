@@ -304,7 +304,7 @@ function valueNoise(seed: number) {
 }
 
 /** Paints the near side of the Moon: noise-edged maria, regolith grain, a few soft craters, Tycho, limb darkening. */
-export function paintMoon(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme) {
+function paintMoon(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme) {
   const lit = theme === "dark";
   const N = Math.max(96, Math.min(360, Math.round(R * 1.4)));
   const tex = document.createElement("canvas"); tex.width = tex.height = N;
@@ -362,70 +362,10 @@ export function paintMoon(c: CanvasRenderingContext2D, cx: number, cy: number, R
 }
 
 /** Glow around the moon; strength 0..1 lets the caller breathe it. */
-export function moonGlow(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme, strength: number) {
+function moonGlow(c: CanvasRenderingContext2D, cx: number, cy: number, R: number, theme: MoonTheme, strength: number) {
   const g = c.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.9);
   if (theme === "dark") { g.addColorStop(0, `rgba(240,238,228,${0.09 * strength})`); g.addColorStop(0.35, `rgba(240,238,228,${0.035 * strength})`); }
   else { g.addColorStop(0, `rgba(255,255,255,${0.9 * strength})`); g.addColorStop(0.3, `rgba(255,255,255,${0.45 * strength})`); }
   g.addColorStop(1, "rgba(255,255,255,0)");
   c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.9, 0, Math.PI * 2); c.fill();
-}
-
-/**
- * A standalone moon for a page backdrop: painted once, then a very slow breathing glow and a faint drift.
- * `place` positions it in the host (fractions of width/height; radius as a fraction of the smaller side).
- */
-export function mountMoon(host: HTMLElement, opts: { theme?: MoonTheme; x?: number; y?: number; r?: number; alpha?: number } = {}): () => void {
-  const alpha = opts.alpha ?? 1; // how much of the moon shows through: a backdrop wants a whisper
-  const theme: MoonTheme = opts.theme === "dark" ? "dark" : "light";
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none";
-  host.appendChild(canvas);
-  const ctx = canvas.getContext("2d")!;
-  const disk = document.createElement("canvas");
-  let W = 0, H = 0, dpr = 1, R = 0, t = 0;
-  function resize() {
-    W = host.clientWidth; H = host.clientHeight;
-    if (!W || !H) return false;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    R = Math.min(W, H) * (opts.r ?? 0.3);
-    disk.width = disk.height = Math.ceil(R * 2 * dpr) + 4;
-    const d = disk.getContext("2d")!;
-    d.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintMoon(d, R + 1, R + 1, R, theme);
-    return true;
-  }
-  function render() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    const sec = t / 60;
-    const cx = W * (opts.x ?? 0.5), cy = H * (opts.y ?? 0.45) + Math.sin(sec / 7) * 3;
-    moonGlow(ctx, cx, cy, R, theme, (0.75 + 0.25 * Math.sin(sec / 4)) * alpha);
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(sec / 11) * 0.02);
-    ctx.globalAlpha = (theme === "dark" ? 0.86 : 1) * alpha;
-    ctx.drawImage(disk, -(R + 1), -(R + 1), disk.width / dpr, disk.height / dpr);
-    ctx.globalAlpha = 1;
-    ctx.restore();
-  }
-  let raf = 0, last = 0, visible = true, ready = false;
-  const loop = (now: number) => {
-    raf = 0;
-    if (!visible || document.hidden) return;
-    const dt = last ? Math.min(3, ((now - last) / 1000) * 60) : 1;
-    last = now; t += dt;
-    if (!ready) ready = resize();
-    if (ready) render();
-    raf = requestAnimationFrame(loop);
-  };
-  const start = () => { if (!raf && !reduced) { last = 0; raf = requestAnimationFrame(loop); } };
-  const ro = new ResizeObserver(() => { ready = resize(); if (ready) render(); });
-  ro.observe(host);
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); });
-  io.observe(host);
-  const onVis = () => { if (!document.hidden) start(); };
-  document.addEventListener("visibilitychange", onVis);
-  start();
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis); canvas.remove(); };
 }

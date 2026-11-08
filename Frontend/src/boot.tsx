@@ -31,7 +31,7 @@ const Router = (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__ ? MemoryRoute
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Router>
       {isDemo && <DemoBridge />}
       <AuthProvider>
         <ToastProvider>

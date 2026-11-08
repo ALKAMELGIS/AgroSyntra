@@ -2,9 +2,9 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 /**
- * A full page (field editing, season, automatic allocation, yield insights): one header that stays at the top of the
- * page — back link, where you are, and the page's actions (Cancel / Save …) — then the title and the content, all on
- * the shared page grid (same width, margins and spacing as every other page). No pop-ups, no floating bars.
+ * A full page (field editing, season, automatic allocation, yield insights): a plain header (back link, where you are)
+ * that scrolls with the page, then the page itself — its title with the page's own actions (Cancel / Save …) on the
+ * same line, part of the content they act on — and the content. Nothing frozen, no separate action bar, no pop-ups.
  */
 export function RotPage({ title, onClose, footer, children, wide, kicker, titleNode, topAction, backLabel = "Crop rotation" }: {
   /** where the back link goes, as the reader knows it ("Crop rotation", "Field management", …) */ backLabel?: string;
@@ -26,11 +26,13 @@ export function RotPage({ title, onClose, footer, children, wide, kicker, titleN
           </nav>
           <span className="grow" />
           {topAction && <span className="rpg-top-action">{topAction}</span>}
-          {footer && <span className="rpg-actions" role="toolbar" aria-label="Actions">{footer}</span>}
         </div>
       </header>
       <div className="rpg-col">
-        {titleNode ?? <h1 className="rpg-title">{title}</h1>}
+        <div className="rpg-title-row">
+          <div className="rpg-title-main">{titleNode ?? <h1 className="rpg-title">{title}</h1>}</div>
+          {footer && <span className="rpg-actions" role="toolbar" aria-label="Actions">{footer}</span>}
+        </div>
         <div className="rpg-body">{children}</div>
       </div>
     </div>

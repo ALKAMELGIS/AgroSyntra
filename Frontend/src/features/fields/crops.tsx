@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Crop, FieldT } from "@/lib/api";
 
 /** Crop catalogue (OneSoil-like list; free text is still accepted). */
-export const CROP_LIST = [
+const CROP_LIST = [
   "Alfalfa", "Barley, spring", "Barley, winter", "Bean, kidney", "Buckwheat", "Canola", "Carrot", "Chickpea", "Corn, grain", "Corn, silage",
   "Cotton", "Cucumber", "Date palm", "Fallow", "Flax", "Grapes", "Lemon", "Lentil", "Lettuce", "Maize silage", "Millet", "Oats", "Olive",
   "Onion", "Orange", "Peanuts", "Peas", "Pepper", "Potato", "Rapeseed, winter", "Rhodes grass", "Rice", "Rye", "Sorghum", "Soybean",

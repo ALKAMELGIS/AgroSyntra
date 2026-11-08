@@ -10,13 +10,15 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select
+from pydantic import BaseModel
+from pydantic import Field as PField
+from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_org_context, get_owned, require
 from app.core.config import get_settings
 from app.core.errors import BadRequest
 from app.core.permissions import Perm
-from app.models import Field, IndexObservation, Job
+from app.models import Field, GisLayer, IndexObservation, Job
 from app.schemas.common import AnalysisIn, JobOut, TimeseriesIn
 from app.services import billing, credits, geo, indices, jobs, live_tiles, sentinel, storage
 
@@ -498,3 +500,106 @@ async def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depend
     if png is None:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+
+
+# ------------------------------------------------------------------ index values for the map (hover / tap a point)
+_VALUES: "OrderedDict[tuple, dict]" = OrderedDict()
+
+
+@router.get("/fields/{field_id}/values/{scene_id}/{index}")
+async def index_values(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The index over the field as a small grid (10 m pixels) the map reads under the pointer — values, not a picture:
+    pointing anywhere on the field shows the exact value there with no further requests. int16 × 1e-4, nodata −32768,
+    `to_px` maps lon/lat to (column, row)."""
+    import base64
+
+    import numpy as np
+
+    if index not in indices.INDEX_DEFS:
+        raise BadRequest("Unknown index")
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(index), user=ctx.user)
+    key = (str(f.id), scene_id, index, str(f.geom_updated_at))
+    hit = _VALUES.get(key)
+    if hit is None:
+        shape = geo.from_db(f.geom)
+
+        def build() -> dict:
+            stack = indices.read_bands_cached(_scene(scene_id), shape, list(indices.INDEX_BANDS[index]))
+            v = indices.compute(index, stack.bands)
+            h, w = v.shape
+            if h * w > 1_500_000:
+                raise BadRequest("Field too large for point values")
+            q = np.where(stack.valid, np.round(v * 10000), -32768).astype("<i2")
+            # lon/lat → pixel: exact affine through three pixel centres (the UTM grid is affine in lon/lat over a field)
+            from shapely.geometry import MultiPoint
+            px = [(0.5, 0.5), (w - 0.5, 0.5), (0.5, h - 0.5)]
+            pts = geo.project(MultiPoint([stack.transform * p for p in px]), stack.crs, "EPSG:4326").geoms
+            A = np.array([[p.x, p.y, 1] for p in pts])
+            m = np.linalg.solve(A, np.array(px))
+            return {"w": w, "h": h, "scale": 1e-4, "nodata": -32768, "index": index, "scene_id": scene_id,
+                    "to_px": [float(m[0, 0]), float(m[1, 0]), float(m[2, 0]), float(m[0, 1]), float(m[1, 1]), float(m[2, 1])],
+                    "values": base64.b64encode(q.tobytes()).decode()}
+
+        hit = await _tile_lane(build)
+        if hit is None:
+            raise BadRequest("The imagery server is busy — try again in a moment")
+        _VALUES[key] = hit
+        while len(_VALUES) > 64:
+            _VALUES.popitem(last=False)
+    return hit
+
+
+# ------------------------------------------------------------------ save the map's index / date as a GIS layer
+class SaveLayerIn(BaseModel):
+    field_id: uuid.UUID
+    scene_id: str = PField(min_length=3, max_length=120)
+    layer: str = PField(max_length=20)
+    vmin: float | None = None
+    vmax: float | None = None
+
+
+@router.post("/gis/layers/satellite", status_code=201)
+def save_satellite_layer(body: SaveLayerIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    """Keep what the map shows (an index or band combination of one date over one field) as a layer of the GIS panel:
+    drawn live from the same imagery, with its legend, toggled and re-ordered like any other layer."""
+    from app.api.v1.gis import _out
+    from app.services.audit import audit
+
+    if body.layer not in indices.INDEX_DEFS and body.layer not in indices.COMPOSITES:
+        raise BadRequest("Unknown layer")
+    f = get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
+    if body.layer in indices.INDEX_DEFS:
+        billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.layer), user=ctx.user)
+    sc = _scene(body.scene_id)
+    label = body.layer.upper() if body.layer in indices.INDEX_DEFS else {"truecolor": "Natural colour", "falsecolor": "Colour infrared",
+                                                                        "agriculture": "Agriculture", "swir": "Short-wave infrared"}[body.layer]
+    lo, hi = (body.vmin, body.vmax) if body.vmin is not None and body.vmax is not None and body.vmax > body.vmin else \
+        (indices.ABS_RANGE[body.layer] if body.layer in indices.INDEX_DEFS else (None, None))
+    legend = {"kind": "continuous", "unit": "", "range": [round(lo, 3), round(hi, 3)], "ramp": indices.RAMPS[indices.INDEX_DEFS[body.layer]["ramp"]]} \
+        if body.layer in indices.INDEX_DEFS else None
+    name = f"{label} · {f.name} · {sc['date']}"
+    b = geo.from_db(f.geom).bounds
+    pos = (ctx.db.scalar(select(func.max(GisLayer.position)).where(GisLayer.org_id == ctx.org.id)) or 0) + 1
+    ly = GisLayer(org_id=ctx.org.id, name=name[:200], kind="raster", source_type="sentinel2", source_name="Copernicus Sentinel-2",
+                  source_layer=body.layer, geometry_type="", schema=[], style={"opacity": 1}, filter={}, visible=True, position=pos,
+                  feature_count=0, bbox=[b[0], b[1], b[2], b[3]], field_id=f.id,
+                  meta={"s2": {"scene_id": body.scene_id, "layer": body.layer, "vmin": lo if legend else None, "vmax": hi if legend else None,
+                               "date": sc["date"]}, "legend": legend, "attribution": "Contains modified Copernicus Sentinel-2 data", "resolution": "10 m"})
+    ctx.db.add(ly)
+    audit(ctx.db, "gis.layers_added", actor_id=ctx.user.id, org_id=ctx.org.id, data={"source": "sentinel2", "layers": [name]})
+    ctx.db.commit()
+    return _out(ly)
+
+
+async def s2_layer_tile(ly: GisLayer, ctx: OrgContext, z: int, x: int, y: int) -> Response:
+    """Tile of a saved Sentinel-2 layer: the same live renderer as the map, clipped to the layer's field."""
+    s2 = (ly.meta or {}).get("s2") or {}
+    f = ctx.db.get(Field, ly.field_id) if ly.field_id else None
+    if f is None or f.org_id != ctx.org.id or z < 10:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+    shape = geo.from_db(f.geom)
+    png = await _tile_lane(lambda: live_tiles.render(_scene(s2["scene_id"]), shape, s2["layer"], z, x, y, s2.get("vmin"), s2.get("vmax")))
+    if png is None:
+        return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})

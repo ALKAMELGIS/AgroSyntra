@@ -10,7 +10,7 @@ from pyproj import CRS, Geod, Transformer
 from shapely import make_valid
 from shapely.affinity import rotate as _rotate
 from shapely.geometry import MultiPolygon, Point, Polygon, box, mapping, shape
-from shapely.ops import transform, unary_union
+from shapely.ops import transform
 
 _GEOD = Geod(ellps="WGS84")
 MAX_FIELD_HA = 20_000
@@ -135,9 +135,6 @@ def parse_upload(filename: str, data: bytes) -> list[dict]:
         raise GeometryError("No features found")
     return out
 
-
-def dissolve(geoms):
-    return unary_union(geoms)
 
 
 def generate_trial_strips(field_geom, direction_deg: float, orientation: str, n_strips: int, control_width_m: float) -> dict:

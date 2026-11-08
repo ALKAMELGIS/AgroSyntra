@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import numpy as np
 from sqlalchemy import select
@@ -102,5 +102,3 @@ def collect(ctx, field_id: uuid.UUID, season_id: uuid.UUID | None = None, with_w
     }
 
 
-def as_date(s: str | None) -> date | None:
-    return date.fromisoformat(s) if s else None

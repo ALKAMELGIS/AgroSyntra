@@ -33,6 +33,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
   const [orig, setOrig] = useState<Row[]>([]);
   const [notes, setNotes] = useState<Record<string, RotNote[]>>({});
   const [busy, setBusy] = useState(false);
+  const reloadAfterSave = useRef(false);
   const farms = useApi<Farm[]>("/farms", []);
   const groups = useApi<FieldGroup[]>("/field-groups", []);
   // the field itself: name and details (these belong to the field, in every season)
@@ -49,7 +50,9 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
       season: s, out: s.excluded_fields.includes(field.id), crops: (cells.get(s.id) ?? []).map((c) => ({ ...blank(), ...c })),
     }));
     setOrig(fresh.map((r) => ({ ...r, crops: r.crops.map((c) => ({ ...c })) })));
-    setRows((prev) => fresh.map((r) => prev?.find((p) => p.season.id === r.season.id) ?? (r.crops.length || r.out ? r : { ...r, crops: [blank()] })));
+    const takeSaved = reloadAfterSave.current; // just saved: show exactly what the server kept
+    reloadAfterSave.current = false;
+    setRows((prev) => fresh.map((r) => (!takeSaved && prev?.find((p) => p.season.id === r.season.id)) || (r.crops.length || r.out ? { ...r, crops: r.crops.map((c) => ({ ...c })) } : { ...r, crops: [blank()] })));
     setNotes(rot.data.notes[field.id] ?? {});
   }, [rot.data, field.id]);
 
@@ -93,8 +96,15 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         if (!r.out) await api(`/rotation/cells/${field.id}/${r.season.id}`, { method: "PUT", body: { crops: r.crops.filter((c) => c.crop.trim()).map((c) => ({ ...c, variety: c.variety ?? "" })) } });
       }
       toast(changed.length || metaChanged ? `${meta.name.trim() || field.name} saved` : "Nothing changed");
-      onSaved();
+      onSaved(); // the page stays open with the saved values
+      reloadAfterSave.current = true;
+      rot.reload();
     } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
+  };
+  /** Cancel: put back what is saved, stay on the page */
+  const discard = () => {
+    setMeta(initial);
+    setRows(orig.map((r) => ({ ...r, crops: r.crops.length || r.out ? r.crops.map((c) => ({ ...c })) : [blank()] })));
   };
   const yieldIn = (v: string) => (v === "" ? null : Math.max(0, Number(v)));
   const curIdx = rows ? rows.findIndex((r) => r.season.start_date <= today && r.season.end_date >= today) : -1;
@@ -115,7 +125,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         </label>
       }
       footer={write ? <>
-      <Button icon={<X size={15} />} onClick={onClose}>Cancel</Button>
+      <Button icon={<X size={15} />} disabled={busy || (!changed.length && !metaChanged)} onClick={discard}>Cancel</Button>
       <Button variant="primary" icon={<Check size={15} />} loading={busy} disabled={!rows || bad || !meta.name.trim() || (!changed.length && !metaChanged)} onClick={() => void save()}>Save</Button>
     </> : <Button onClick={onClose}>Close</Button>}>
       <div className="fe-top">

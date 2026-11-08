@@ -63,7 +63,7 @@ def test_extract_and_analyze_units():
     assert a["fields"] == ["Pivot A"] and "Soil pH" in a["summary"] and "alkaline" in a["summary"]
     ar = docs_ai.analyze(ex, ["Pivot A"], "ar")
     assert "قلوية" in ar["summary"] and "حموضة التربة" in ar["summary"]
-    csv = docs_ai.extract("y.csv", "field;yield t/ha\nPivot A;6,5\nPivot B;7.25\n".encode())
+    csv = docs_ai.extract("y.csv", b"field;yield t/ha\nPivot A;6,5\nPivot B;7.25\n")
     assert csv["tables"][0]["rows"][1] == ["Pivot B", 7.25]
     w = docs_ai.analyze(docs_ai.extract("r.docx", _docx()), ["Pivot A", "Pivot B"])
     assert any("Whitefly" in k for k in w["key_points"]) and set(w["fields"]) == {"Pivot A", "Pivot B"}

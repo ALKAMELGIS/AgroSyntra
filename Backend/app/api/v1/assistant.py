@@ -2,8 +2,8 @@
 plant camera's findings."""
 import json
 import uuid
-from urllib.parse import quote
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response

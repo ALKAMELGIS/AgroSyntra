@@ -102,7 +102,8 @@ def test_rotation_api(client, make_account):
 def test_current_crop_comes_from_the_rotation(client, make_account):
     """crops[0] is the latest season that has started (not whatever row was saved first), and irrigation plans with
     the crop growing today — also the second crop of a season."""
-    from datetime import date as d, timedelta
+    from datetime import date as d
+    from datetime import timedelta
 
     from app.db.session import SessionLocal
     from app.models import Field

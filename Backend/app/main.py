@@ -283,10 +283,9 @@ _error_log_handler()
 
 @app.exception_handler(Exception)
 async def unexpected_handler(request: Request, exc: Exception):
+    import errno
     import traceback
     import uuid as _uuid
-
-    import errno
 
     if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:  # the disk the data lives on is full: say so plainly
         _errlog.error("disk full: %s %s", request.method, request.url.path)

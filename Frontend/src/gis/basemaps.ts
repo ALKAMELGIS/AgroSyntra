@@ -122,7 +122,6 @@ export function isBasemapAvailable(preset: BasemapPreset): boolean {
   return preset.tiles.length > 0;
 }
 
-export const DEFAULT_BASEMAP_ID = "esri-imagery";
 export const FALLBACK_BASEMAP_ID = "esri-imagery";
 
 /** Default basemap: Esri World Imagery (satellite, no key needed); VITE_DEFAULT_BASEMAP can pin another (e.g. mapbox-satellite). */

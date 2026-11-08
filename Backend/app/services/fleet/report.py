@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from shapely.geometry import shape
 from shapely.ops import unary_union
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.compat import positions_sql

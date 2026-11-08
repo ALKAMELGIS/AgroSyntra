@@ -11,9 +11,9 @@ import hashlib
 import hmac
 import math
 import time
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from email.utils import formatdate
-from typing import Callable
 
 import httpx
 
@@ -90,7 +90,7 @@ def parse_station(s: dict) -> dict:
     when = None
     if last:
         try:
-            when = datetime.fromisoformat(str(last).replace(" ", "T")).replace(tzinfo=timezone.utc)
+            when = datetime.fromisoformat(str(last).replace(" ", "T")).replace(tzinfo=UTC)
         except ValueError:
             when = None
     latest = {

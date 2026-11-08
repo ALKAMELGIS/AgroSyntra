@@ -1,5 +1,6 @@
 import { liveMaxZoom } from "@/lib/live";
-import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
+import maplibregl from "@/gis/maplibre";
+import { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2, X } from "lucide-react";
@@ -91,8 +92,8 @@ export function FieldScenePreview({
     mapRef.current = m;
     const unfollow = followBasemap(m);
     // when the basemap can't load, show a calm neutral ground and a lightly filled field rather than a black void
-    m.on("error", (e: { sourceId?: string }) => {
-      if (e.sourceId !== "sat") return;
+    m.on("error", (e) => {
+      if ((e as { sourceId?: string }).sourceId !== "sat") return;
       setBaseOff(true);
       const light = document.documentElement.dataset.theme !== "dark";
       try { m.setPaintProperty("bg", "background-color", light ? "#E7EAE5" : "#1A1E1B"); } catch { /* style not ready */ }

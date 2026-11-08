@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.types import DateTime, UUID
 from app.db.base import Base, IdMixin, TimestampMixin
+from app.db.types import UUID, DateTime
 
 
 class User(IdMixin, TimestampMixin, Base):

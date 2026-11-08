@@ -1,4 +1,4 @@
-import maplibregl from "maplibre-gl";
+import maplibregl from "@/gis/maplibre";
 import { ArrowLeft, ExternalLink, Eye, EyeOff, KeyRound, MapPin, MoreVertical, RadioTower, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";

@@ -24,7 +24,7 @@ type View = "days" | "months" | "years";
  * Calendar grid with day / month / year navigation. `mode="range"` picks a start and an end with two clicks.
  * `marks` are days that have data (a dot under the number). Nothing is restricted unless `min` / `max` are given.
  */
-export function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max }: {
+function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max }: {
   mode?: "single" | "range"; value?: string | null; range?: [string, string] | null; onPick?: (d: string) => void;
   onRange?: (r: [string, string]) => void; marks?: Set<string>; min?: string; max?: string;
 }) {

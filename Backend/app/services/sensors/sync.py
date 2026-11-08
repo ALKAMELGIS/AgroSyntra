@@ -3,7 +3,7 @@ the field it stands in (or the nearest field within 3 km) unless the user chose 
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from shapely.geometry import Point
 from sqlalchemy import select
@@ -37,7 +37,7 @@ def nearest_field(fields: list[tuple[Field, object]], lat: float, lon: float):
 
 
 def sync(db: Session, conn: SensorConnection) -> dict:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         found = fc.stations(keys_of(conn))
     except fc.FieldClimateError as e:
@@ -67,7 +67,7 @@ def sync(db: Session, conn: SensorConnection) -> dict:
 
 
 def sync_due(db: Session) -> dict:
-    cutoff = datetime.now(timezone.utc) - SYNC_EVERY
+    cutoff = datetime.now(UTC) - SYNC_EVERY
     due = db.scalars(select(SensorConnection).where((SensorConnection.last_sync_at.is_(None)) | (SensorConnection.last_sync_at < cutoff))).all()
     n = 0
     for c in due:

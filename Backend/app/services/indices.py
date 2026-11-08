@@ -548,10 +548,6 @@ def _png(rgba: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def colorize_classes(classes: np.ndarray, valid: np.ndarray, n: int, upscale: int = 4) -> bytes:
-    ramp = RAMPS["zones"][:max(n, 2)] if n <= len(RAMPS["zones"]) else RAMPS["zones"]
-    return colorize(classes.astype(np.float32), valid & (classes > 0), ramp, 1, max(n, 2), upscale)
-
 
 def corners(transform: Affine, shape: tuple[int, int], crs) -> list[list[float]]:
     from shapely.geometry import MultiPoint

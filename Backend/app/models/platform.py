@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.types import JSONB, UUID
 from app.db.base import Base, IdMixin, TimestampMixin
+from app.db.types import JSONB, UUID
 
 
 class PlatformSetting(TimestampMixin, Base):

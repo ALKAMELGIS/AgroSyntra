@@ -15,7 +15,8 @@ from xml.sax.saxutils import escape
 import httpx
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, Field as PField
+from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlalchemy import delete, func, select
 
 from app.api.deps import OrgContext, require
@@ -735,6 +736,9 @@ async def raster_tile(layer_id: uuid.UUID, z: int, x: int, y: int, ctx: OrgConte
     if ly.source_type == "openlandmap" and 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z:
         from app.api.v1.openlandmap import olm_tile
         return await olm_tile(ly, z, x, y)
+    if ly.source_type == "sentinel2" and 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z:
+        from app.api.v1.imagery import s2_layer_tile
+        return await s2_layer_tile(ly, ctx, z, x, y)
     tpl = (ly.meta or {}).get("template")
     if ly.kind != "raster" or not tpl or not (0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise NotFound("No tile")

@@ -47,7 +47,7 @@ export function rxColor(cls: number, n: number, v: number, lo: number, hi: numbe
 const fmtRate = (v: number) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : num(v, v % 1 ? 2 : 0));
 
 type ClassRow = { zone_class: number; name: string; area_ha: number; pct: number; rel_pct: number | null };
-export function zoneClasses(zm: ZoneMapT): ClassRow[] {
+function zoneClasses(zm: ZoneMapT): ClassRow[] {
   const by = new Map<number, ClassRow & { w: number; wr: number }>();
   for (const z of zm.zones) {
     const r = by.get(z.zone_class) ?? { zone_class: z.zone_class, name: z.name ?? `Zone ${z.zone_class}`, area_ha: 0, pct: 0, rel_pct: null, w: 0, wr: 0 };
@@ -59,7 +59,7 @@ export function zoneClasses(zm: ZoneMapT): ClassRow[] {
 }
 
 /** Rate map FeatureCollection for the main map: each zone coloured by its rate for one product. */
-export function rateFC(zm: ZoneMapT, p: Product, geojson?: GeoJSON.FeatureCollection | null): GeoJSON.FeatureCollection {
+function rateFC(zm: ZoneMapT, p: Product, geojson?: GeoJSON.FeatureCollection | null): GeoJSON.FeatureCollection {
   const src = geojson ?? zm.geojson ?? { type: "FeatureCollection", features: [] };
   const rateOf = (cls: number, role?: string) => (role === "control" ? p.standard_rate : p.rates[String(cls)] ?? p.standard_rate);
   const vals = src.features.map((f) => rateOf(Number(f.properties?.zone), f.properties?.role));
@@ -74,7 +74,7 @@ export function rateFC(zm: ZoneMapT, p: Product, geojson?: GeoJSON.FeatureCollec
 const PRODUCTIVITY_RAMP = ["#B42318", "#F04438", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#039855", "#05603A"];
 
 /** Source pane for the split view: the zone map's own raster (productivity / vegetation index) or its coloured zones. */
-export function sourceSpecFor(zm: ZoneMapT, kindLabel: string): NonNullable<SourceSpec> {
+function sourceSpecFor(zm: ZoneMapT, kindLabel: string): NonNullable<SourceSpec> {
   const ix = (zm.params?.index as FieldIndex | undefined) ?? "ndvi";
   const veg = zm.source === "vegetation";
   const ramp = zm.image_url ? (veg ? INDEX_INFO[ix]?.colors ?? null : PRODUCTIVITY_RAMP) : null;

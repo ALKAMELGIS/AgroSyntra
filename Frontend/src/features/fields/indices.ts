@@ -93,8 +93,6 @@ export const INDEX_GROUPS: { id: IndexGroup; label: string; indices: FieldIndex[
   .map((id) => ({ id, label: GROUP_LABEL[id], indices: ALL_INDICES.filter((k) => INDEX_INFO[k].group === id) }));
 /** Indices included in every plan with satellite access. */
 export const BASIC_INDICES = ALL_INDICES.filter((k) => INDEX_INFO[k].basic);
-/** Kept for older callers: the indices prefetched together. */
-export const STATUS_INDICES = ALL_INDICES;
 
 export function indexRampCss(ix: FieldIndex): string {
   return `linear-gradient(90deg, ${INDEX_INFO[ix].colors.join(", ")})`;

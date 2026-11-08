@@ -4,8 +4,8 @@ from datetime import date, datetime
 from sqlalchemy import Date, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, case, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.types import DateTime, Geometry, JSONB, UUID
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.db.types import JSONB, UUID, DateTime, Geometry
 
 
 class Farm(IdMixin, TimestampMixin, TenantMixin, Base):

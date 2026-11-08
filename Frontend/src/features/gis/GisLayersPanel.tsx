@@ -54,7 +54,7 @@ export function GisLayersPanel({ onZoom }: { onZoom: (bbox: [number, number, num
                 {l.name}
                 <small>{l.kind === "raster" ? (SOURCE_LABEL[l.source_type] ?? "Map") : `${l.feature_count.toLocaleString()} ${l.kind === "table" ? "rows" : "features"}`}
                   {l.filter?.rules?.length ? " · filtered" : ""}</small>
-                {l.source_type === "openlandmap" && l.visible && <OlmLegend l={l} />}
+                {(l.source_type === "openlandmap" || l.source_type === "sentinel2") && l.visible && <OlmLegend l={l} />}
               </span>
             )}
             <div className="gl-more">
@@ -97,7 +97,7 @@ function OlmLegend({ l }: { l: GisLayer }) {
 
 function LayerSwatch({ l }: { l: GisLayer }) {
   const c = l.style?.color || "#2E90FA";
-  if (l.source_type === "openlandmap") return <i className="gl-sw gl-sw--olm" aria-hidden><Layers3 size={12} /></i>;
+  if (l.source_type === "openlandmap" || l.source_type === "sentinel2") return <i className="gl-sw gl-sw--olm" aria-hidden><Layers3 size={12} /></i>;
   if (l.kind === "raster") return <i className="gl-sw gl-sw--raster" aria-hidden />;
   if (l.kind === "table") return <i className="gl-sw gl-sw--table" aria-hidden><Table2 size={12} /></i>;
   if (l.geometry_type === "Point") return <i className={`gl-sw gl-sym gl-sym--${l.style?.symbol || "circle"}`} style={{ color: c }} aria-hidden />;

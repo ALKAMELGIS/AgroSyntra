@@ -22,13 +22,13 @@ function memoryStorage(): Storage {
 }
 
 /** Same normalisation the recorder used: sorted query, volatile params dropped. */
-export function normQuery(search: string) {
+function normQuery(search: string) {
   const sp = new URLSearchParams(search);
   const keep = [...sp.entries()].filter(([k]) => !["_", "t", "ts", "nocache"].includes(k)).sort(([a], [b]) => a.localeCompare(b));
   return keep.map(([k, v]) => `${k}=${v}`).join("&");
 }
 
-export function hashBody(s: string) { // small stable hash for POST bodies
+function hashBody(s: string) { // small stable hash for POST bodies
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

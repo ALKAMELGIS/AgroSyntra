@@ -1,6 +1,6 @@
 """Local filesystem object storage (mount a volume or swap for S3 in production)."""
-import re
 import os
+import re
 import uuid
 from pathlib import Path
 

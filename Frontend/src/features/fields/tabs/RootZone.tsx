@@ -31,7 +31,7 @@ const UPTAKE = [0.4, 0.3, 0.2, 0.1];
 type Layer = { i: number; top: number; bottom: number; topM: number; bottomM: number; water: number; mm: number; capMm: number; deep?: boolean };
 
 /** Depletion (mm) spread over the N root-zone layers by the uptake pattern; overflow goes to the next layer with room. */
-export function layerWater(depl: number, taw: number): number[] {
+function layerWater(depl: number, taw: number): number[] {
   const cap = taw / N;
   const d = UPTAKE.map((w) => Math.min(cap, Math.max(0, depl) * w));
   let left = Math.max(0, depl) - d.reduce((a, b) => a + b, 0);

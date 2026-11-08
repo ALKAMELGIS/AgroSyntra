@@ -11,7 +11,6 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
-
 _local: set[int] = set()  # SQLite: one machine, one API process, so an in-process lock is the whole story
 _mx = threading.Lock()
 

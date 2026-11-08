@@ -122,10 +122,6 @@ export function mapLayerForIndex(ix: FieldIndex): MapLayerSelection {
   return g === "water" ? { kind: "moisture", index: ix } : g === "soil" ? { kind: "soil", index: ix } : { kind: "vegetation", index: ix };
 }
 
-export function indexFromMapLayer(layer: MapLayerSelection): FieldIndex | null {
-  return isIndexLayer(layer) ? layer.index : null;
-}
-
 /** Map interaction modes driven from panels (all on the same map). */
 export type MapTool =
   | { kind: "none" }

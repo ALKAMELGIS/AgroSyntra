@@ -7,7 +7,7 @@ operations, fleet work), so the report never disagrees with the screens.
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy import func, select
 
@@ -150,5 +150,3 @@ def collect(ctx, season_id: uuid.UUID | None, prices: dict[str, float]) -> dict:
     }
 
 
-def as_date(s: str | None) -> date | None:
-    return date.fromisoformat(s) if s else None

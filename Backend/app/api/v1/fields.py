@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import Response
 from shapely.geometry import mapping
 from shapely.ops import unary_union
-from sqlalchemy import update, func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import OrgContext, get_org_context, get_owned, require

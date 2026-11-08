@@ -199,9 +199,8 @@ def test_generic_rest_mapping_and_gpx_import(client, make_account):
 def test_fleet_alerts_geofence_idle_fuel_offline(client, make_account, db):
     import uuid as _uuid
 
-    from app.services.fleet import alerts as fleet_alerts
-
     from app.models import Organization
+    from app.services.fleet import alerts as fleet_alerts
 
     a = make_account()
     org = _uuid.UUID(a.org_id)

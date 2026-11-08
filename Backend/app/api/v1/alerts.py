@@ -10,10 +10,10 @@ from pydantic import BaseModel
 from pydantic import Field as PField
 from sqlalchemy import func, select
 
-from app.db.compat import json_list_has
 from app.api.deps import OrgContext, get_org_context, require
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
+from app.db.compat import json_list_has
 from app.db.session import SessionLocal
 from app.models import Alert, AlertPreference, Field, MonitoringState
 from app.services import monitoring

@@ -12,7 +12,8 @@ from pyproj import Transformer
 from shapely import contains_xy, prepare
 from shapely.geometry import LineString, mapping
 from shapely.ops import unary_union
-from sqlalchemy import select, text
+from sqlalchemy import select
+
 from app.db.compat import positions_sql
 from app.db.types import IS_SQLITE
 

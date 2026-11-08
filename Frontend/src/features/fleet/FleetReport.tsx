@@ -23,7 +23,7 @@ type Report = {
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-export const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${m % 60}m`; };
 const PRESETS: [string, string, () => [string, string]][] = [
   ["today", "Today", () => [iso(new Date()), iso(new Date())]],
   ["yesterday", "Yesterday", () => [iso(addDays(new Date(), -1)), iso(addDays(new Date(), -1))]],

@@ -17,7 +17,7 @@ def _shifted(dx: float) -> dict:
 def test_deleting_a_field_leaves_nothing_behind(client, make_account, db):
     from shapely.geometry import Point
 
-    from app.models import (Alert, FieldLayer, IndexObservation, Job, Note, Prescription, ReportSchedule, Zone, ZoneMap)
+    from app.models import Alert, FieldLayer, IndexObservation, Job, Note, Prescription, ReportSchedule, Zone, ZoneMap
     from app.services import field_purge, geo, storage
 
     a = make_account()

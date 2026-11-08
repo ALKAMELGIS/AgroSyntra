@@ -1,10 +1,11 @@
 """Sensors: connect a FieldClimate account (METOS stations), list stations with their latest readings, station data
 series, and the field each station belongs to."""
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field as PField
+from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlalchemy import select
 
 from app.api.deps import OrgContext, get_owned, require
@@ -35,7 +36,7 @@ def _conn_out(c: SensorConnection) -> dict:
 
 
 def _station_out(s: SensorStation, names: dict) -> dict:
-    age = (datetime.now(timezone.utc) - s.last_communication).total_seconds() / 3600 if s.last_communication else None
+    age = (datetime.now(UTC) - s.last_communication).total_seconds() / 3600 if s.last_communication else None
     return {"id": str(s.id), "connection_id": str(s.connection_id), "provider": s.provider, "external_id": s.external_id, "name": s.name or s.external_id,
             "device": s.device, "lat": s.lat, "lon": s.lon, "altitude_m": s.altitude_m, "last_communication": s.last_communication,
             "online": age is not None and age <= 3, "hours_since": round(age, 1) if age is not None else None, "latest": s.latest or {},

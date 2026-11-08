@@ -11,7 +11,8 @@ import { api, type Farm, type FieldGroup, type FieldT, type Observation, type Se
 import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage, useApi, useLocalState } from "@/lib/hooks";
-import { farmTiles, fieldsVersion, resolveLive, useLiveConfig } from "@/lib/live";
+import { contrastRange, farmTiles, fieldsVersion, resolveLive, useLiveConfig } from "@/lib/live";
+import { reloadGis } from "@/features/gis/store";
 import { BottomAnalytics } from "./BottomAnalytics";
 import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
 import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
@@ -20,6 +21,7 @@ import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
 import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
 import { FieldOptions, type FieldMenuReq } from "./FieldOptions";
+import { ValueProbe, type ProbeTarget } from "@/gis/ValueProbe";
 import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
@@ -114,7 +116,7 @@ export default function FieldsWorkspace() {
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
   const liveCfg = useLiveConfig();
   const overviewIx = farmFill.index ?? "ndvi";
-  const overview = useApi<Record<string, { value: number; date: string; delta: number | null }>>(`/fields-overview?index=${overviewIx}`, [overviewIx]);
+  const overview = useApi<Record<string, { value: number; date: string; delta: number | null; scene_id?: string }>>(`/fields-overview?index=${overviewIx}`, [overviewIx]);
   const [mainMap, setMainMap] = useState<import("maplibre-gl").Map | null>(null);
   /** Split view (prescription | source data): on by default on wide screens. */
   const [splitOn, setSplitOn] = useLocalState("ags.ws.split", typeof window === "undefined" || !window.matchMedia("(max-width: 860px)").matches);
@@ -301,6 +303,29 @@ export default function FieldsWorkspace() {
   const imageryChip = selected && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite")
     ? { label: mapLayer.kind === "satellite" ? COMPOSITES.find((c) => c.id === (mapLayer.composite ?? "truecolor"))!.label : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }
     : null;
+  // keep what the map shows as a GIS layer (top-bar icon next to the date, and the button at the bottom of the map)
+  const [savingLayer, setSavingLayer] = useState(false);
+  const saveLayer = selected && activeObservation?.scene_id && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite") ? async () => {
+    const layer = mapLayer.kind === "satellite" ? mapLayer.composite ?? "truecolor" : isIndexLayer(mapLayer) ? mapLayer.index : null;
+    if (!layer || !activeObservation?.scene_id) return;
+    const o = activeObservation;
+    const range = isIndexLayer(mapLayer) && contrast && o.p10 != null && o.p90 != null && o.p90 > o.p10 ? contrastRange(mapLayer.index, o.p10, o.p90) : null;
+    setSavingLayer(true);
+    try {
+      const ly = await api<{ name: string }>("/gis/layers/satellite", { body: { field_id: selected.id, scene_id: o.scene_id, layer, vmin: range?.[0] ?? null, vmax: range?.[1] ?? null } });
+      void reloadGis();
+      toast(`Saved to Layers: ${ly.name}`);
+    } catch (e) { toast(errorMessage(e), true); } finally { setSavingLayer(false); }
+  } : null;
+  // the value under the pointer: the selected field's date and index, or (farm filling) each field's latest image
+  const probeTarget = (fid: string): ProbeTarget => {
+    if (selected) {
+      if (fid !== selected.id || !isIndexLayer(mapLayer) || !activeObservation?.scene_id) return null;
+      return { sceneId: activeObservation.scene_id, index: mapLayer.index, label: INDEX_INFO[mapLayer.index].label };
+    }
+    const o = farmFill.index ? overview.data?.[fid] : undefined;
+    return o?.scene_id && farmFill.index ? { sceneId: o.scene_id, index: farmFill.index, label: INDEX_INFO[farmFill.index].label } : null;
+  };
   const bulkFields = all.filter((f) => bulkSelected.includes(f.id));
   const panelOpen = !!selected && fieldPanel === "open" && !rotation;
   const zonesOnMap = layers.zones ?? layers.productivityZones;
@@ -344,7 +369,7 @@ export default function FieldsWorkspace() {
           farmId={farmId} setFarmId={setFarmId} seasonId={seasonId} setSeasonId={setSeasonId}
           crop={filters.crop} setCrop={(c) => setFilters({ ...filters, crop: c })}
           selected={selected} onOpenField={(id) => openField(id)}
-          imagery={imageryChip} onImageryClick={() => setBottomOpen(true)}
+          imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
         />
         <div className="wx-body">
           {fleetMode ? (
@@ -397,12 +422,13 @@ export default function FieldsWorkspace() {
                 layersPanelTop={<GisLayersPanel onZoom={zoomTo} />}
               />
               <GisLayersOnMap map={mainMap} />
+              <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
               {!selected && !tool && !drawing && !fleetMode && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }} />
               )}
-              {dock && <IndexDock field={selected} />}
+              {dock && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} />}
               {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
               {split && mainMap && layers.source && <SourcePane main={mainMap} spec={layers.source} onClose={vra ? undefined : () => setSplitOn(false)} />}
               {layers.source && !split && !tool && !drawing && (

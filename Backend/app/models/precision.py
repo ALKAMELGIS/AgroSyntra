@@ -4,8 +4,8 @@ from datetime import date, datetime
 from sqlalchemy import Date, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.types import DateTime, Geometry, JSONB, UUID
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.db.types import JSONB, UUID, DateTime, Geometry
 
 
 class ZoneMap(IdMixin, TimestampMixin, TenantMixin, Base):

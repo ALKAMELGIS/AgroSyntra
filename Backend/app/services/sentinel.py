@@ -10,7 +10,6 @@ from typing import Any
 import httpx
 from shapely.geometry import mapping
 
-from app.core.config import get_settings
 from app.core.errors import UpstreamError
 from app.services import imagery_config
 

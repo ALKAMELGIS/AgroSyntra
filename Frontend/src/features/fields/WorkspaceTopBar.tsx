@@ -1,4 +1,4 @@
-import { Building2, CalendarDays, Languages, LogOut, Moon, Satellite, Search, Settings, Sprout, Sun, Tractor } from "lucide-react";
+import { Building2, CalendarDays, Languages, LogOut, Moon, Satellite, Search, Settings, Sprout, Sun, Tractor, BookmarkPlus } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -24,6 +24,9 @@ type Props = {
   onOpenField: (id: string) => void;
   imagery: { label: string; date: string | null } | null;
   onImageryClick: () => void;
+  /** keep what the map shows (index / band combination of this date) as a GIS layer */
+  onSaveLayer?: () => void;
+  savingLayer?: boolean;
 };
 
 function useOutside(ref: React.RefObject<HTMLElement>, open: boolean, close: () => void) {
@@ -76,7 +79,7 @@ function FieldSearch({ fields, onOpen, selected }: { fields: FieldT[]; onOpen: (
 }
 
 /** Light / dark, right after the notifications bell. */
-export function ThemeToggle() {
+function ThemeToggle() {
   const [theme, toggle] = useTheme();
   const dark = theme === "dark";
   return (
@@ -143,6 +146,12 @@ export function WorkspaceTopBar(p: Props) {
       {p.selected && p.imagery && (
         <button type="button" className="wx-imagery-chip" onClick={p.onImageryClick} title="Satellite timeline">
           <Satellite size={15} /> <b>{p.imagery.label}</b> <span className="num">{p.imagery.date ? date(p.imagery.date) : "no image yet"}</span>
+        </button>
+      )}
+      {p.selected && p.imagery?.date && p.onSaveLayer && (
+        <button type="button" className="wx-icon-btn wx-save-layer" onClick={p.onSaveLayer} disabled={p.savingLayer}
+          title="Save this map as a layer" aria-label="Save this map as a layer">
+          <BookmarkPlus size={17} />
         </button>
       )}
       <AlertsBell onOpenField={p.onOpenField} />

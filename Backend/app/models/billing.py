@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.types import BigInteger, DateTime, JSONB, UUID
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.db.types import JSONB, UUID, BigInteger, DateTime
 
 
 class Plan(IdMixin, TimestampMixin, Base):

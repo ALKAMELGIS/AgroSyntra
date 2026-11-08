@@ -1,4 +1,4 @@
-import maplibregl from "maplibre-gl";
+import maplibregl from "@/gis/maplibre";
 import { useEffect, useRef } from "react";
 import { API_BASE } from "@/lib/api";
 import { type GisLayer, type GisSymbol, loadData, useGisLayers } from "./store";
@@ -77,7 +77,10 @@ function draw(map: maplibregl.Map, l: GisLayer, fc: GeoJSON.FeatureCollection | 
   const color = s.color || "#2E90FA";
   const op = s.opacity ?? 1;
   if (l.kind === "raster") {
-    if (!map.getSource(k.src) && l.tiles) map.addSource(k.src, { type: "raster", tiles: [`${API_BASE}${l.tiles}`], tileSize: 256 });
+    // a saved Sentinel-2 layer: 10 m data, drawn from z10 to z15 and enlarged by the map beyond (as on the main map)
+    const s2 = l.source_type === "sentinel2";
+    if (!map.getSource(k.src) && l.tiles) map.addSource(k.src, { type: "raster", tiles: [`${API_BASE}${l.tiles}`], tileSize: 256,
+      ...(s2 ? { minzoom: 10, maxzoom: 15, ...(l.bbox ? { bounds: l.bbox as [number, number, number, number] } : {}) } : {}) });
     if (!map.getLayer(k.raster)) map.addLayer({ id: k.raster, type: "raster", source: k.src, paint: { "raster-opacity": op } });
     map.setPaintProperty(k.raster, "raster-opacity", op);
     map.setLayoutProperty(k.raster, "visibility", vis);

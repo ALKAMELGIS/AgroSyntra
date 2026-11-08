@@ -860,3 +860,46 @@ def test_report_gallery_thumbnail_is_the_fields_index_on_that_date(client, pro, 
     again = client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/ndvi.png", headers=a.h)
     assert again.content == r.content and again.headers["x-corners"] == r.headers["x-corners"]
     assert client.get(f"/api/v1/fields/{fid}/scene-thumb/{sc['id']}/nope.png", headers=a.h).status_code == 400
+
+
+def test_point_values_grid_and_saved_satellite_layer(client, pro, fake_sentinel, monkeypatch, tmp_path):
+    """Values under the pointer come as a small grid (exact index at any lon/lat of the field); the map's index of one
+    date can be kept as a GIS layer drawn live with its legend."""
+    import base64
+    import math
+
+    import numpy as np
+
+    from app.api.v1 import imagery
+
+    fid = client.post("/api/v1/fields", headers=pro.h, json={"name": "Probe", "geometry": FIELD}).json()["id"]
+    assets = _local_cogs(tmp_path)
+    real_get = sentinel.get_scene
+    monkeypatch.setattr(sentinel, "get_scene", lambda sid: {**real_get(sid), "assets": assets})
+    imagery._scene_cache.clear()
+    imagery._VALUES.clear()
+    sid = "S2X_TEST_20260601_0"
+    g = client.get(f"/api/v1/fields/{fid}/values/{sid}/ndvi", headers=pro.h)
+    assert g.status_code == 200, g.text
+    d = g.json()
+    vals = np.frombuffer(base64.b64decode(d["values"]), "<i2").reshape(d["h"], d["w"])
+
+    def at(lon, lat):
+        a, b, c, e, f_, h = d["to_px"]
+        col, row = a * lon + b * lat + c, e * lon + f_ * lat + h
+        return vals[int(math.floor(row)), int(math.floor(col))] * d["scale"]
+
+    west, east = at(32.0006, 48.5013), at(32.0062, 48.5013)
+    assert 0.2 < west < east < 0.95  # the west→east vigour gradient of the fixture, read at two points
+    assert client.get(f"/api/v1/fields/{fid}/values/{sid}/nope", headers=pro.h).status_code == 400
+    ly = client.post("/api/v1/gis/layers/satellite", headers=pro.h, json={"field_id": fid, "scene_id": sid, "layer": "ndvi", "vmin": 0.3, "vmax": 0.9})
+    assert ly.status_code == 201, ly.text
+    lj = ly.json()
+    assert lj["kind"] == "raster" and lj["source_type"] == "sentinel2" and lj["meta"]["legend"]["range"] == [0.3, 0.9] and "Probe" in lj["name"]
+    z = 16
+    x = int((32.0034 + 180) / 360 * 2 ** z)
+    y = int((1 - math.asinh(math.tan(math.radians(48.50135))) / math.pi) / 2 * 2 ** z)
+    t = client.get(lj["tiles"].replace("{z}", str(z)).replace("{x}", str(x)).replace("{y}", str(y)), headers=pro.h)
+    assert t.status_code == 200 and t.content[:4] == b"\x89PNG" and len(t.content) > 200
+    tc = client.post("/api/v1/gis/layers/satellite", headers=pro.h, json={"field_id": fid, "scene_id": sid, "layer": "agriculture"}).json()
+    assert tc["meta"]["legend"] is None and tc["name"].startswith("Agriculture")

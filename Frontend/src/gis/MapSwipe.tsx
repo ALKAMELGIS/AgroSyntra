@@ -1,4 +1,5 @@
-import maplibregl, { type Map as MlMap } from "maplibre-gl";
+import maplibregl from "@/gis/maplibre";
+import { type Map as MlMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Corners } from "@/lib/api";
 import { satelliteStyle } from "./mapStyle";

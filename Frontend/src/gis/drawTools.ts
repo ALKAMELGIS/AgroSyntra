@@ -7,7 +7,7 @@ export type DrawShape = "polygon" | "rectangle" | "circle" | "freehand";
 export type SnapKind = "vertex" | "edge" | "close";
 export type Snap = { ll: LngLat; kind: SnapKind };
 
-export const SNAP_TOL_PX = 10;
+const SNAP_TOL_PX = 10;
 const R = 6378137;
 
 const ll = (p: { lng: number; lat: number }): LngLat => [p.lng, p.lat];

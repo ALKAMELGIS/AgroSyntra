@@ -70,7 +70,7 @@ function sparkIndices(len: number, n: number): number[] {
 }
 
 /** Local time HH:MM from API timestamps (OWM local or ISO). */
-export function formatHourlyTime(iso: string): string {
+function formatHourlyTime(iso: string): string {
   if (iso.length >= 16) return iso.slice(11, 16);
   try {
     return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });

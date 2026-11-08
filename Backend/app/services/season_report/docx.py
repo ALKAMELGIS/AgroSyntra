@@ -52,16 +52,6 @@ def _borders(table, edges: dict[str, tuple[str, int]]):
     table._tbl.tblPr.append(b)
 
 
-def _cell_border(cell, side: str, color: str, sz: int = 24):
-    tcpr = cell._tc.get_or_add_tcPr()
-    b = OxmlElement("w:tcBorders")
-    e = OxmlElement(f"w:{side}")
-    e.set(qn("w:val"), "single")
-    e.set(qn("w:sz"), str(sz))
-    e.set(qn("w:color"), color.lstrip("#"))
-    b.append(e)
-    tcpr.append(b)
-
 
 def _cell_margins(table, top: float = 1.6, side: float = 2.2):
     m = OxmlElement("w:tblCellMar")

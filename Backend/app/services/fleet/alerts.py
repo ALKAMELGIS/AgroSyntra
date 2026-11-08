@@ -21,7 +21,7 @@ from pyproj import Transformer
 from shapely import contains_xy, prepare
 from shapely.geometry import Point
 from shapely.ops import transform, unary_union
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.compat import positions_sql

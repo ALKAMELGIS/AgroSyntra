@@ -5,8 +5,6 @@ import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT } from "
 import { ha } from "@/lib/format";
 import { errorMessage } from "@/lib/hooks";
 
-export const CROPS = ["Wheat, winter", "Wheat, spring", "Barley", "Corn, grain", "Corn, silage", "Sorghum", "Rice", "Soybean", "Sunflower",
-  "Rapeseed, winter", "Cotton", "Potato", "Sugar beet", "Alfalfa", "Rhodes grass", "Date palm", "Tomato", "Onion", "Fallow"];
 export const IRRIGATION = [
   { value: "", label: "Not set" }, { value: "rainfed", label: "Rainfed" }, { value: "pivot", label: "Centre pivot" },
   { value: "drip", label: "Drip" }, { value: "sprinkler", label: "Sprinkler" }, { value: "flood", label: "Flood / furrow" },

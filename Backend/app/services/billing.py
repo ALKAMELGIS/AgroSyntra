@@ -125,12 +125,6 @@ def ensure_local_owner(db: Session) -> str | None:
 
 # ---------------------------------------------------------------- limits
 
-def has_feature(db: Session, org_id: uuid.UUID, feature: str, user: User | None = None) -> bool:
-    """Platform superadmins (the owner account) are not bound by any plan."""
-    if user is not None and user.is_superadmin:
-        return True
-    return feature in (current_plan(db, org_id).features or [])
-
 
 def require_feature(db: Session, org_id: uuid.UUID, feature: str, user: User | None = None) -> None:
     if user is not None and user.is_superadmin:

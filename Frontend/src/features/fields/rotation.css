@@ -280,10 +280,14 @@
 .cr-add-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
 .cr-addrow button:hover .cr-add-ico { background: var(--surface-sunken); color: var(--text); }
 
-/* a full page (field editing, season, allocation, insights): sticky page header with the actions, then the page grid */
+/* a full page (field editing, season, allocation, insights): plain header that scrolls with the page, the page grid,
+   the actions at the end of the page */
 .rpg { position: relative; flex: 1; min-height: 0; overflow-y: auto; background: var(--surface); }
-.rpg-head { position: sticky; top: 0; z-index: 6; background: color-mix(in srgb, var(--surface) 96%, transparent); border-bottom: 1px solid var(--border);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.rpg-head { background: var(--surface); }
+/* the page title and its actions on one line: Save sits with what it saves */
+.rpg-title-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.rpg-title-main { flex: 1 1 320px; min-width: 0; }
+.rpg-title-row .rpg-actions { padding-bottom: 10px; }
 .rpg-head-in { max-width: var(--page-max); margin: 0 auto; min-height: 60px; padding: 10px var(--page-px); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rpg-crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
 .rpg-sep { color: var(--text-3); }

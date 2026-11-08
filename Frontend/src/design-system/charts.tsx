@@ -7,8 +7,8 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
  * - recessive axes (no axis line, muted ticks), solid hairline grid, 2px lines, ≤24px bars with 4px rounded ends
  * - one glass tooltip with a colour key per row; text always in text colours, never the series colour
  */
-export const VIZ = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)", "var(--viz-4)", "var(--viz-5)", "var(--viz-6)"];
-export const vizColor = (i: number) => (i < VIZ.length ? VIZ[i] : "var(--viz-other)");
+const VIZ = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)", "var(--viz-4)", "var(--viz-5)", "var(--viz-6)"];
+const vizColor = (i: number) => (i < VIZ.length ? VIZ[i] : "var(--viz-other)");
 
 export const axis = { tick: { fontSize: 11, fill: "var(--text-3)" }, axisLine: false, tickLine: false } as const;
 export const grid = { stroke: "var(--border)", vertical: false } as const;

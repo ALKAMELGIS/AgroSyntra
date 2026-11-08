@@ -12,6 +12,7 @@ from app.models.agro import (
     Season,
     WeatherCache,
 )
+from app.models.ai import AssistantFile, PlantDetection
 from app.models.billing import (
     CreditPack,
     CreditTransaction,
@@ -23,11 +24,10 @@ from app.models.billing import (
     Subscription,
     UsageEvent,
 )
-from app.models.ai import AssistantFile, PlantDetection
-from app.models.environment import FieldEnvProfile
 from app.models.deere import DeereField, DeereOperation, DeereOrganization
-from app.models.sensors import SensorConnection, SensorStation
+from app.models.environment import FieldEnvProfile
 from app.models.fleet import ExternalImport, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession
+from app.models.gis import GisFeature, GisLayer
 from app.models.identity import (
     EmailVerificationToken,
     Invitation,
@@ -37,7 +37,6 @@ from app.models.identity import (
     RefreshToken,
     User,
 )
-from app.models.gis import GisFeature, GisLayer
 from app.models.imagery import IndexObservation, Job
 from app.models.platform import AuditLog, PlatformSetting
 from app.models.precision import (
@@ -54,6 +53,7 @@ from app.models.precision import (
     ZoneMap,
 )
 from app.models.reports import ReportSchedule, ReportShare
+from app.models.sensors import SensorConnection, SensorStation
 
 __all__ = [
     "DeereField", "DeereOperation", "DeereOrganization",

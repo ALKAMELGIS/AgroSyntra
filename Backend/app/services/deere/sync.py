@@ -591,7 +591,7 @@ def sync_connection(db: Session, conn: FleetConnection, reason: str = "manual", 
         ok, err = False, str(e)
         conn = db.get(FleetConnection, conn.id)
         conn.status, conn.last_error = "error", err
-    except Exception as e:  # noqa: BLE001 - recorded on the connection, never crashes the scheduler
+    except Exception:  # noqa: BLE001 - recorded on the connection, never crashes the scheduler
         db.rollback()
         log.exception("John Deere sync failed for %s", conn.id)
         ok, err = False, "Unexpected problem during the sync — it will be retried"

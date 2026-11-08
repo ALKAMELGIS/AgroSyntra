@@ -5,8 +5,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.types import DateTime, Geometry, JSONB, UUID
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.db.types import JSONB, UUID, DateTime, Geometry
 
 
 class FleetConnection(IdMixin, TimestampMixin, TenantMixin, Base):

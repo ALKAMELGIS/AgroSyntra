@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import ForeignKey, MetaData
 from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
 
-from app.db.types import DateTime, UUID
+from app.db.types import UUID, DateTime
 
 NAMING = {
     "ix": "ix_%(column_0_label)s",

@@ -30,7 +30,7 @@ const START = {
 /** Direction of a line from its first strong letter: Arabic → rtl, Latin → ltr (each line on its own, so mixed answers read right). */
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LTR = /[A-Za-z\u00C0-\u024F]/;
-export function dirOf(s: string, fallback: "rtl" | "ltr" = "ltr"): "rtl" | "ltr" {
+function dirOf(s: string, fallback: "rtl" | "ltr" = "ltr"): "rtl" | "ltr" {
   for (const ch of s) { if (RTL.test(ch)) return "rtl"; if (LTR.test(ch)) return "ltr"; }
   return fallback;
 }
@@ -62,7 +62,7 @@ function load<T>(k: string, n = 30): T[] {
 }
 let aiCache: boolean | null = null;
 
-export function FileIcon({ kind, size = 15 }: { kind: string; size?: number }) {
+function FileIcon({ kind, size = 15 }: { kind: string; size?: number }) {
   if (kind === "xlsx" || kind === "csv") return <FileSpreadsheet size={size} aria-hidden />;
   if (kind === "pdf") return <FileType2 size={size} aria-hidden />;
   return <FileText size={size} aria-hidden />;

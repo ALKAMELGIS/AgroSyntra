@@ -14,7 +14,7 @@ import { cachedNotes, cacheNotes, discardQueued, submitNote, syncOutbox, useOutb
 import { useWorkspace } from "../workspace";
 
 /** OneSoil-style note types: each has its own colour and icon. */
-export const NOTE_TYPES: { id: string; label: string; color: string; icon: ReactNode }[] = [
+const NOTE_TYPES: { id: string; label: string; color: string; icon: ReactNode }[] = [
   { id: "pest", label: "Pests", color: "#E5484D", icon: <Bug size={15} /> },
   { id: "disease", label: "Disease", color: "#A855F7", icon: <Leaf size={15} /> },
   { id: "weed", label: "Weeds", color: "#167046", icon: <Sprout size={15} /> },

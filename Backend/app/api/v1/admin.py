@@ -4,13 +4,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Query, Request
-from sqlalchemy import Date, cast, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.compat import day_of
 from app.api.deps import client_ip, require_superadmin
 from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.permissions import ROLE_PERMISSIONS, Role
+from app.db.compat import day_of
 from app.db.session import get_db
 from app.models import (
     AuditLog,

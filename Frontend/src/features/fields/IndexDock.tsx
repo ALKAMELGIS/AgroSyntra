@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Cloud, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type Scene } from "@/lib/api";
@@ -59,7 +59,7 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
  * OneSoil-style index dock on the map: a strip of date cards (thumbnail · date · value · change), and under it the
  * index selector ("Contrasted NDVI ▾") with a horizontal legend. Works on the existing workspace map only.
  */
-export function IndexDock({ field }: { field: FieldT }) {
+export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; onSaveLayer?: () => void; savingLayer?: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
   const { activeIndex: ix, setIndexLayerVisible, activeObservation, setActiveObservation, contrast, mapLayer } = useWorkspace();
@@ -202,6 +202,11 @@ export function IndexDock({ field }: { field: FieldT }) {
         )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>
           : <span className="ixd-clouds"><i /> Clouds</span>}
+        {onSaveLayer && (
+          <button type="button" className="ixd-save" onClick={onSaveLayer} disabled={savingLayer} title="Save this map as a layer (Layers panel)">
+            {savingLayer ? <Loader2 size={14} className="ixd-spin-inline" /> : <BookmarkPlus size={14} />}<span>Save layer</span>
+          </button>
+        )}
       </div>
     </div>
   );
