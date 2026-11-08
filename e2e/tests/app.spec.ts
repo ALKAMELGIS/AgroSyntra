@@ -132,14 +132,14 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
     const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
     const h: Record<string, string> = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
     const fields = await (await fetch("/api/v1/fields", { headers: h })).json();
-    const f = (Array.isArray(fields) ? fields : fields.items).find((x: { name: string }) => x.name === "Palm block A");
+    const f = (Array.isArray(fields) ? fields : fields.items).find((x: { name: string }) => x.name === "Olive block A");
     const ls = await (await fetch(`/api/v1/fields/${f.id}/layers`, { headers: h })).json();
     for (const l of Array.isArray(ls) ? ls : ls.items ?? []) await fetch(`/api/v1/field-layers/${l.id}`, { method: "DELETE", headers: h });
   });
-  await page.getByText("Palm block A").first().click();
+  await page.getByText("Olive block A").first().click();
   await page.getByRole("tab", { name: "Data" }).click();
   await page.getByRole("button", { name: /Electrical conductivity/ }).click();
-  await page.locator(".ly-drop input[type=file]").setInputFiles(require("path").join(__dirname, "..", "fixtures", "veris_palm_block_a.txt"));
+  await page.locator(".ly-drop input[type=file]").setInputFiles(require("path").join(__dirname, "..", "fixtures", "veris_olive_block_a.txt"));
   await expect(page.getByText("EC_SH", { exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole("button", { name: /Create .*map/ }).click();
   await expect(page.locator(".ly-card").first()).toContainText("mS/m", { timeout: 30000 });

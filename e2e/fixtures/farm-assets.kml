@@ -2,11 +2,11 @@
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Farm assets</name>
 <Folder><name>Wells</name>
  <Placemark id="W-1"><name>Well 1</name><ExtendedData><Data name="depth_m"><value>120</value></Data><Data name="status"><value>active</value></Data></ExtendedData>
-  <Point><coordinates>55.70,24.25,0</coordinates></Point></Placemark>
+  <Point><coordinates>38.136067,30.437600,0</coordinates></Point></Placemark>
  <Placemark id="W-2"><name>Well 2</name><ExtendedData><Data name="depth_m"><value>95.5</value></Data><Data name="status"><value>dry</value></Data></ExtendedData>
-  <Point><coordinates>55.71,24.26,0</coordinates></Point></Placemark>
+  <Point><coordinates>38.146113,30.447100,0</coordinates></Point></Placemark>
 </Folder>
 <Folder><name>Blocks</name>
  <Placemark id="B-7"><name>Block 7</name><ExtendedData><SchemaData><SimpleData name="crop">Alfalfa</SimpleData></SchemaData></ExtendedData>
-  <Polygon><outerBoundaryIs><LinearRing><coordinates>55.70,24.25 55.72,24.25 55.72,24.27 55.70,24.27 55.70,24.25</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+  <Polygon><outerBoundaryIs><LinearRing><coordinates>38.136067,30.437600 38.128367,30.441390 38.128367,30.455890 38.136067,30.456600 38.136067,30.437600</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
 </Folder></Document></kml>

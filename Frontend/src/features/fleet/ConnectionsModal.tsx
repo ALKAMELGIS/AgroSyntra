@@ -70,7 +70,7 @@ export function ConnectionsModal({ onClose }: { onClose: () => void }) {
                     <details className="fc-help"><summary>How to send positions</summary>
                       <p><b>Phones:</b> install “Traccar Client” (Android/iOS), set <i>Server URL</i> to the OsmAnd URL above and the <i>Device identifier</i> to the worker's or vehicle's name.</p>
                       <p><b>Trackers / gateways:</b> POST JSON to the JSON URL:</p>
-                      <pre data-no-i18n>{`{"device_id":"TR-01","lat":24.2512,"lon":55.7031,"timestamp":"2026-11-01T08:15:00Z",
+                      <pre data-no-i18n>{`{"device_id":"TR-01","lat":30.4398,"lon":38.1411,"timestamp":"2026-11-01T08:15:00Z",
  "speed":8.5,"heading":92,"fuel":61,"ignition":true,"working":true}`}</pre>
                       <p>A list or {`{"positions":[…]}`} sends many at once. Speed unit: km/h (set another in the connection).</p>
                     </details>

@@ -65,7 +65,7 @@ async function rendersS2(wms: string, layer: string): Promise<boolean> {
   const end = new Date(), start = new Date(end.getTime() - 60 * 864e5);
   const q = new URLSearchParams({
     SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:4326",
-    WIDTH: "16", HEIGHT: "16", BBOX: "24.24,55.69,24.26,55.72", LAYERS: layer, MAXCC: "100", SHOWLOGO: "false",
+    WIDTH: "16", HEIGHT: "16", BBOX: "30.434,38.118,30.446,38.146", LAYERS: layer, MAXCC: "100", SHOWLOGO: "false",
     TIME: `${start.toISOString().slice(0, 10)}/${end.toISOString().slice(0, 10)}`, EVALSCRIPT: b64(evalscript("ndvi", 0, 1)),
   });
   try {
