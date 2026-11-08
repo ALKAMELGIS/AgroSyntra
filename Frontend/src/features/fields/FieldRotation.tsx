@@ -1,4 +1,4 @@
-import { Check, Leaf, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Leaf, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
 import { Alert, Button, Field, Input, Select, useToast } from "@/design-system/components";
@@ -114,7 +114,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         </label>
       }
       footer={write ? <>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button icon={<X size={15} />} onClick={onClose}>Cancel</Button>
       <Button variant="primary" icon={<Check size={15} />} loading={busy} disabled={!rows || bad || !meta.name.trim() || (!changed.length && !metaChanged)} onClick={() => void save()}>Save</Button>
     </> : <Button onClick={onClose}>Close</Button>}>
       <div className="fe-top">

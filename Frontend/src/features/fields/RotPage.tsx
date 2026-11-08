@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PenLine } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 /**
@@ -28,8 +28,11 @@ export function RotPage({ title, onClose, footer, children, wide, kicker, titleN
       </div>
       {footer && (
         <div className="rpg-bar" role="toolbar" aria-label="Actions">
-          <span className="rpg-bar-title"><small>{kicker ?? backLabel}</small><b className="truncate">{title}</b></span>
-          <span className="rpg-bar-actions">{footer}</span>
+          <div className={`rpg-bar-in ${wide ? "rpg-col--wide" : ""}`}>
+            <span className="rpg-bar-ico" aria-hidden><PenLine size={17} /></span>
+            <span className="rpg-bar-title"><small>{kicker ?? backLabel}</small><b className="truncate">{title}</b></span>
+            <span className="rpg-bar-actions">{footer}</span>
+          </div>
         </div>
       )}
     </div>

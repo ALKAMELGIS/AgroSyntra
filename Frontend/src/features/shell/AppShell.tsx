@@ -221,7 +221,7 @@ export function AppShell() {
           <div className="verify-banner">
             <Alert tone="warning">
               <span className="row gap-3" style={{ alignItems: "center", flexWrap: "wrap" }}>
-                <span>Please verify your e-mail address{verifySent ? " — a new link is on its way." : "."}</span>
+                <span>{verifySent ? "Please verify your e-mail address — a new link is on its way." : "Please verify your e-mail address."}</span>
                 {!verifySent && (
                   <Button variant="ghost" loading={verifyBusy} onClick={async () => {
                     setVerifyBusy(true);
