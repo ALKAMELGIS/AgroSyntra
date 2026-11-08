@@ -2,6 +2,7 @@ import maplibregl, { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMa
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
@@ -699,7 +700,7 @@ export function GisMap(p: Props) {
       return;
     }
     const id = `overlay-${++overlaySeq.current}`;
-    if (hasTiles) m.addSource(id, { type: "raster", tiles: o.tiles!, tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 10, maxzoom: 17 });
+    if (hasTiles) m.addSource(id, { type: "raster", tiles: o.tiles!, tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 10, maxzoom: liveMaxZoom(o.tileSize ?? 256) });
     else m.addSource(id, { type: "image", url: o.url!, coordinates: overlayCoords(o.corners!) });
     m.addLayer({ id, type: "raster", source: id,
       paint: { "raster-opacity": (o.opacity ?? 1) * ls.imagery.opacity, "raster-fade-duration": 0, "raster-resampling": "linear" } },
@@ -732,7 +733,7 @@ export function GisMap(p: Props) {
     drop();
     const fo = p.farmOverlay;
     if (!fo?.tiles?.length) return;
-    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles, tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: 17 });
+    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles, tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
     m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
       overlayIds.current.find((id) => m.getLayer(id)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
     if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");

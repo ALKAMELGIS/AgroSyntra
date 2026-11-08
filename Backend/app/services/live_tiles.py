@@ -2,6 +2,12 @@
 
 Each 256 px tile reads only the COG windows/overviews it needs (ranged HTTP), computes the index, colours it with
 the index ramp and clips it to the field (AOI). Tiles are cached in memory, so panning back is instant.
+
+Kept light on purpose:
+ - remote COGs stay open per worker thread (no new HTTP handshake + header read for every tile and band);
+ - a band window wanted by several tiles/fields at the same moment is read once (the others wait for that read);
+ - index tiles are written as 8-bit palette PNGs (the ramp in 254 steps): several times smaller and faster to encode
+   than RGBA, same colours on screen.
 """
 from __future__ import annotations
 
@@ -48,12 +54,41 @@ def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
     return minx, maxy - size, minx + size, maxy
 
 
+_local = threading.local()
+_OPEN_MAX = 32  # open COGs kept per worker thread
+
+
+def _open(href: str):
+    """The COG opened once per worker thread and reused: opening a remote file costs round trips (header, IFDs)."""
+    ds: OrderedDict | None = getattr(_local, "ds", None)
+    if ds is None:
+        ds = _local.ds = OrderedDict()
+    src = ds.get(href)
+    if src is not None and not src.closed:
+        ds.move_to_end(href)
+        return src
+    src = ds[href] = rasterio.open(href)
+    while len(ds) > _OPEN_MAX:
+        ds.popitem(last=False)[1].close()
+    return src
+
+
 def _read_tile(href: str, bounds, resampling: Resampling) -> np.ndarray:
     """Warp just this tile's footprint (GDAL picks the matching COG overview) onto a 256 px Web-Mercator grid."""
     t = transform_from_bounds(*bounds, TILE, TILE)
-    with rasterio.Env(**indices.GDAL_ENV), rasterio.open(href) as src, \
-            WarpedVRT(src, crs="EPSG:3857", transform=t, width=TILE, height=TILE, resampling=resampling, src_nodata=0, nodata=0) as vrt:
-        return vrt.read(1)
+    with rasterio.Env(**indices.GDAL_ENV):
+        try:
+            src = _open(href)
+        except rasterio.errors.RasterioIOError:
+            getattr(_local, "ds", {}).pop(href, None)
+            raise
+        with WarpedVRT(src, crs="EPSG:3857", transform=t, width=TILE, height=TILE, resampling=resampling, src_nodata=0, nodata=0) as vrt:
+            return vrt.read(1)
+
+
+# band reads run on long-lived threads (so each keeps its open COGs); identical reads in flight are shared
+_BANDS = ThreadPoolExecutor(max_workers=12, thread_name_prefix="tile-bands")
+_INFLIGHT: dict[tuple, object] = {}
 
 
 _RAW: OrderedDict[tuple, dict] = OrderedDict()
@@ -61,45 +96,79 @@ _RAW_MAX = 300
 
 
 def _tile_bands(scene: dict, names: list[str], z: int, x: int, y: int) -> dict[str, np.ndarray]:
-    """Raw band windows for one tile, cached — several fields (and layers) on the same scene share one read."""
+    """Raw band windows for one tile, cached — several fields (and layers) on the same scene share one read, and a read
+    already running for another request is waited for instead of being repeated."""
     assets = scene.get("assets") or {}
     out: dict[str, np.ndarray] = {}
-    todo = []
+    missing = [n for n in names if n not in assets]
+    if missing:
+        raise UpstreamError(f"Scene {scene['id']} has no {missing} assets for live tiles")
+    bounds = tile_bounds(z, x, y)
+    waits = {}
     with _lock:
         for n in names:
-            hit = _RAW.get((scene["id"], n, z, x, y))
+            k = (scene["id"], n, z, x, y)
+            hit = _RAW.get(k)
             if hit is not None:
                 out[n] = hit["a"]
-                _RAW.move_to_end((scene["id"], n, z, x, y))
+                _RAW.move_to_end(k)
+            elif k in _INFLIGHT:
+                waits[n] = _INFLIGHT[k]
             else:
-                todo.append(n)
-    if todo:
-        missing = [n for n in todo if n not in assets]
-        if missing:
-            raise UpstreamError(f"Scene {scene['id']} has no {missing} assets for live tiles")
-        bounds = tile_bounds(z, x, y)
-
-        def one(name: str):
-            rs = Resampling.nearest if name == "scl" else Resampling.bilinear
-            return name, _read_tile(assets[name]["href"], bounds, rs)
-
-        try:
-            with ThreadPoolExecutor(max_workers=len(todo)) as pool:
-                got = dict(pool.map(one, todo))
-        except rasterio.errors.RasterioIOError as e:
-            raise UpstreamError(f"Could not read imagery for scene {scene['id']}: {e}") from e
+                rs = Resampling.nearest if n == "scl" else Resampling.bilinear
+                waits[n] = _INFLIGHT[k] = _BANDS.submit(_read_tile, assets[n]["href"], bounds, rs)
+    try:
+        for n, fut in waits.items():
+            out[n] = fut.result()
+    except rasterio.errors.RasterioIOError as e:
+        raise UpstreamError(f"Could not read imagery for scene {scene['id']}: {e}") from e
+    finally:
         with _lock:
-            for n, a in got.items():
-                _RAW[(scene["id"], n, z, x, y)] = {"a": a}
+            for n, fut in waits.items():
+                k = (scene["id"], n, z, x, y)
+                if _INFLIGHT.get(k) is fut:
+                    del _INFLIGHT[k]
+                    if fut.done() and not fut.exception():
+                        _RAW[k] = {"a": fut.result()}
             while len(_RAW) > _RAW_MAX:
                 _RAW.popitem(last=False)
-        out |= got
     return out
 
 
-def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> np.ndarray | None:
+_LUT: dict[str, np.ndarray] = {}
+
+
+def _lut(layer: str) -> np.ndarray:
+    """The index ramp in 254 steps (+ transparent at 255) as an RGBA table: colour = LUT[step]."""
+    name = indices.INDEX_DEFS[layer]["ramp"]
+    hit = _LUT.get(name)
+    if hit is None:
+        ramp = indices.RAMPS[name]
+        stops = np.array([indices._hex(c) for c in ramp], dtype=np.float32)
+        t = np.linspace(0, len(ramp) - 1, 255)
+        hit = np.zeros((256, 4), np.uint8)
+        for ch in range(3):
+            hit[:255, ch] = np.round(np.interp(t, np.arange(len(ramp)), stops[:, ch])).astype(np.uint8)
+        hit[:255, 3] = 255
+        _LUT[name] = hit
+    return hit
+
+
+class Steps:
+    """An index tile as ramp steps (uint8, 255 = transparent): encoded as a palette PNG."""
+    __slots__ = ("layer", "q")
+
+    def __init__(self, layer: str, q: np.ndarray):
+        self.layer, self.q = layer, q
+
+    def rgba(self) -> np.ndarray:
+        return _lut(self.layer)[self.q]
+
+
+def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None,
+              steps: bool = False) -> np.ndarray | Steps | None:
     """RGBA array (256×256) of `layer` clipped to `geom4326` (None: the whole tile, e.g. true colour around a field),
-    or None when the geometry misses the tile."""
+    or None when the geometry misses the tile. With `steps`, a cloud-free index tile comes back as ramp steps."""
     if layer not in indices.INDEX_DEFS and layer not in indices.COMPOSITES:
         raise BadRequest(f"Unknown layer '{layer}'")
     bounds = tile_bounds(z, x, y)
@@ -133,35 +202,44 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
         return rgba
     values = indices.compute(layer, data)
     lo, hi = (vmin, vmax) if vmin is not None and vmax is not None and vmax > vmin else indices.ABS_RANGE[layer]
-    ramp = indices.RAMPS[indices.INDEX_DEFS[layer]["ramp"]]
-    stops = np.array([indices._hex(c) for c in ramp], dtype=np.float32)
-    t = np.clip((values - lo) / max(hi - lo, 1e-6), 0, 1) * (len(ramp) - 1)
-    rgba = np.zeros((TILE, TILE, 4), np.uint8)
-    for ch in range(3):
-        rgba[..., ch] = np.interp(t, np.arange(len(ramp)), stops[:, ch]).astype(np.uint8)
-    rgba[..., 3] = np.where(valid, 255, 0)
-    if cloud.any():  # clouds over the field drawn as clouds (same look as the stored images), the index under thin ones
-        st = indices.BandStack({**data, "scl": scl}, inside & ~nodata, valid, transform, None, None)
-        cl = indices.cloud_layer(st)
-        if cl is not None:
-            from PIL import ImageFilter
+    with np.errstate(invalid="ignore"):
+        q = np.round(np.clip((values - lo) / max(hi - lo, 1e-6), 0, 1) * 254)
+    q = np.where(valid & np.isfinite(q), q, 255).astype(np.uint8)
+    if not cloud.any():
+        return Steps(layer, q) if steps else Steps(layer, q).rgba()
+    rgba = Steps(layer, q).rgba()
+    # clouds over the field drawn as clouds (same look as the stored images), the index under thin ones
+    st = indices.BandStack({**data, "scl": scl}, inside & ~nodata, valid, transform, None, None)
+    cl = indices.cloud_layer(st)
+    if cl is not None:
+        from PIL import ImageFilter
 
-            crgb, ca = cl
-            ca = np.asarray(Image.fromarray((ca * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255
-            ca *= inside & ~nodata
-            base = rgba[..., :3].astype(np.float32)
-            crgb = np.where(cloud[..., None], crgb, 235)
-            base[cloud] = crgb[cloud]  # no index under the cloud on a tile (no neighbours to fill from): the cloud itself
-            rgba[..., :3] = np.clip(base * (1 - ca[..., None]) + crgb * ca[..., None], 0, 255).astype(np.uint8)
-            rgba[..., 3] = np.where(valid | cloud | (ca > 0.02), 255, 0)
+        crgb, ca = cl
+        ca = np.asarray(Image.fromarray((ca * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255
+        ca *= inside & ~nodata
+        base = rgba[..., :3].astype(np.float32)
+        crgb = np.where(cloud[..., None], crgb, 235)
+        base[cloud] = crgb[cloud]  # no index under the cloud on a tile (no neighbours to fill from): the cloud itself
+        rgba[..., :3] = np.clip(base * (1 - ca[..., None]) + crgb * ca[..., None], 0, 255).astype(np.uint8)
+        rgba[..., 3] = np.where(valid | cloud | (ca > 0.02), 255, 0)
     return rgba
 
 
-def encode(rgba: np.ndarray | None) -> bytes:
-    if rgba is None or not rgba[..., 3].any():
+def encode(img: np.ndarray | Steps | None) -> bytes:
+    if img is None:
         return EMPTY_PNG
     buf = io.BytesIO()
-    Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=False, compress_level=3)
+    if isinstance(img, Steps):
+        if (img.q == 255).all():
+            return EMPTY_PNG
+        lut = _lut(img.layer)
+        im = Image.fromarray(img.q, "P")
+        im.putpalette(lut[:, :3].reshape(-1).tolist())
+        im.save(buf, "PNG", optimize=False, compress_level=6, transparency=bytes(lut[:, 3].tolist()))  # tRNS: step 255 clear
+        return buf.getvalue()
+    if not img[..., 3].any():
+        return EMPTY_PNG
+    Image.fromarray(img, "RGBA").save(buf, "PNG", optimize=False, compress_level=3)
     return buf.getvalue()
 
 
@@ -181,26 +259,33 @@ def _cached(key: tuple, make) -> bytes:
 
 def render(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> bytes:
     key = (scene["id"], layer, z, x, y, vmin, vmax, geom4326.wkb_hex[:64] if geom4326 is not None else "-", len(geom4326.wkb) if geom4326 is not None else 0)
-    return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax)))
+    return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax, steps=True)))
 
 
 def render_farm(parts: list[tuple[dict, object, float | None, float | None]], layer: str, z: int, x: int, y: int, key: tuple) -> bytes:
     """Many fields in one tile, each from its own latest clear scene (and its own contrast range)."""
     def make() -> bytes:
-        out = np.zeros((TILE, TILE, 4), np.uint8)
+        q: np.ndarray | None = None      # all parts as ramp steps → one palette tile
+        out: np.ndarray | None = None    # any part with clouds → RGBA
         for scene, geom, lo, hi in parts:
             try:
-                a = rgba_tile(scene, geom, layer, z, x, y, lo, hi)
+                a = rgba_tile(scene, geom, layer, z, x, y, lo, hi, steps=True)
             except UpstreamError:
                 continue  # one unreadable scene must not blank the farm
-            if a is not None:
-                m = a[..., 3] > 0
-                out[m] = a[m]
-        return encode(out)
+            if a is None:
+                continue
+            if isinstance(a, Steps) and out is None:
+                if q is None:
+                    q = np.full((TILE, TILE), 255, np.uint8)
+                m = a.q != 255
+                q[m] = a.q[m]
+                continue
+            if out is None:
+                out = Steps(layer, q).rgba() if q is not None else np.zeros((TILE, TILE, 4), np.uint8)
+            a = a.rgba() if isinstance(a, Steps) else a
+            m = a[..., 3] > 0
+            out[m] = a[m]
+        if out is not None:
+            return encode(out)
+        return encode(Steps(layer, q)) if q is not None and layer in indices.INDEX_DEFS else EMPTY_PNG
     return _cached(("farm", layer, z, x, y, *key), make)
-
-
-def forget_all() -> None:
-    """Drop rendered tiles (a deleted field must not be drawn from memory)."""
-    with _lock:
-        _CACHE.clear()

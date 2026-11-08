@@ -1,9 +1,11 @@
 import asyncio
 import logging
 import threading
-from contextlib import contextmanager
+import time
 import uuid
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
@@ -403,9 +405,50 @@ def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index:
     return out
 
 
+# Which field takes its colour from which acquisition (and its contrast range) does not change while the map is panned,
+# so it is worked out once per organisation / layer / mode / field-set version and reused by every tile of that view:
+# a tile then needs no database work beyond the permission check (it used to query the fields and their observations
+# for each of the dozens of tiles of a pan). Short-lived, and keyed by the version the map sends (fields, newest image).
+_FARM_SNAP: "OrderedDict[tuple, tuple[float, list]]" = OrderedDict()
+_FARM_TTL = 30.0
+_farm_lock = threading.Lock()
+
+
+def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | None, v: str | None) -> list:
+    key = (ctx.org.id, layer, mode, farm_id, v)
+    now = time.monotonic()
+    with _farm_lock:
+        hit = _FARM_SNAP.get(key)
+        if hit and now - hit[0] < _FARM_TTL:
+            return hit[1]
+    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
+    if farm_id:
+        q = q.where(Field.farm_id == farm_id)
+    fields = list(ctx.db.scalars(q))
+    latest = _latest_clear(ctx, [f.id for f in fields], layer if layer in indices.INDEX_DEFS else "ndvi")
+    items = []
+    for f in fields:
+        e = latest.get(f.id)
+        if not e:
+            continue
+        cur = (e["own"] or e["ndvi"])[0]
+        lo = hi = None
+        if mode == "contrast" and e["own"] and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
+            pad = (cur["p90"] - cur["p10"]) * 0.2
+            lo, hi = cur["p10"] - pad, cur["p90"] + pad
+        shape = geo.from_db(f.geom)
+        items.append((shape, shape.bounds, cur["scene_id"], lo, hi, f"{f.id}:{cur['scene_id']}:{lo}:{hi}:{f.geom_updated_at}"))
+    with _farm_lock:
+        _FARM_SNAP[key] = (now, items)
+        while len(_FARM_SNAP) > 200:
+            _FARM_SNAP.popitem(last=False)
+    return items
+
+
 @router.get("/farm-tiles/{layer}/{z}/{x}/{y}.png")
 async def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)),
-              mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"), farm_id: uuid.UUID | None = None):
+              mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"), farm_id: uuid.UUID | None = None,
+              v: str | None = Query(default=None, max_length=40)):
     """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition."""
     if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise BadRequest("Invalid tile")
@@ -416,38 +459,22 @@ async def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depend
     empty = Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
     if z < 11:
         return empty
+    import math
+
+    from shapely.geometry import box
+
     x0, y0, x1, y1 = live_tiles.tile_bounds(z, x, y)
-    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
-    if farm_id:
-        q = q.where(Field.farm_id == farm_id)
-    if ctx.db.get_bind().dialect.name == "sqlite":  # no spatial index: test the tile against each field's shape
-        import math
-
-        from shapely.geometry import box
-
-        R = 6378137.0
-        lon = lambda m: math.degrees(m / R)  # noqa: E731
-        lat = lambda m: math.degrees(2 * math.atan(math.exp(m / R)) - math.pi / 2)  # noqa: E731
-        tile = box(lon(x0), lat(y0), lon(x1), lat(y1))
-        fields = [f for f in ctx.db.scalars(q) if geo.from_db(f.geom).intersects(tile)]
-    else:
-        from geoalchemy2.functions import ST_Intersects, ST_MakeEnvelope, ST_Transform
-
-        env = ST_Transform(ST_MakeEnvelope(x0, y0, x1, y1, 3857), 4326)
-        fields = list(ctx.db.scalars(q.where(ST_Intersects(Field.geom, env))))
-    latest = _latest_clear(ctx, [f.id for f in fields], layer if layer in indices.INDEX_DEFS else "ndvi")
+    R = 6378137.0
+    lon = lambda m: math.degrees(m / R)  # noqa: E731
+    lat = lambda m: math.degrees(2 * math.atan(math.exp(m / R)) - math.pi / 2)  # noqa: E731
+    tb = (lon(x0), lat(y0), lon(x1), lat(y1))
+    tile = box(*tb)
     parts, key = [], []
-    for f in fields:
-        e = latest.get(f.id)
-        if not e:
+    for shape, (bx0, by0, bx1, by1), sid, lo, hi, k in _farm_snapshot(ctx, layer, mode, farm_id, v):
+        if bx1 < tb[0] or bx0 > tb[2] or by1 < tb[1] or by0 > tb[3] or not shape.intersects(tile):
             continue
-        cur = (e["own"] or e["ndvi"])[0]
-        lo = hi = None
-        if mode == "contrast" and e["own"] and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
-            pad = (cur["p90"] - cur["p10"]) * 0.2
-            lo, hi = cur["p10"] - pad, cur["p90"] + pad
-        parts.append((cur["scene_id"], geo.from_db(f.geom), lo, hi))
-        key.append(f"{f.id}:{cur['scene_id']}:{lo}:{hi}:{f.geom_updated_at}")
+        parts.append((sid, shape, lo, hi))
+        key.append(k)
     if not parts:
         return empty
 

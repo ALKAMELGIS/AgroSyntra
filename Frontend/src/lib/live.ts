@@ -102,9 +102,16 @@ const SH_EXPR: Record<FieldIndex, string> = {
 
 const hexRgb = (h: string) => `[${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(",")}]`;
 
+/** Only the bands the layer needs (+ SCL for clouds, dataMask): Sentinel Hub reads and bills per input band, so an
+ *  NDVI tile asks for 4 bands instead of 11 — faster tiles, fewer processing units, the same pixels. */
+function inputBands(layer: FieldIndex | "truecolor"): string[] {
+  const used = layer === "truecolor" ? ["B02", "B03", "B04"] : [...new Set(SH_EXPR[layer].match(/B(?:8A|\d\d)/g) ?? [])];
+  return [...used, ...(layer === "truecolor" ? [] : ["SCL"]), "dataMask"];
+}
+
 function evalscript(layer: FieldIndex | "truecolor", lo: number, hi: number): string {
   const head = `//VERSION=3
-function setup(){return{input:[{bands:["B02","B03","B04","B05","B06","B08","B8A","B11","B12","SCL","dataMask"]}],output:{bands:4}};}
+function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],output:{bands:4}};}
 `;
   if (layer === "truecolor") {
     return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/0.3,0),1),1/1.6);};return[g(s.B04),g(s.B03),g(s.B02),s.dataMask];}`;
@@ -129,6 +136,10 @@ function aoiWkt(g: GeoJSON.MultiPolygon): string {
   };
   return `MULTIPOLYGON(${g.coordinates.map((poly) => `(${poly.map(ring).join(",")})`).join(",")})`;
 }
+
+/** Sentinel-2 is 10 m: past z15 (4.8 m per 256-px tile pixel) a tile only adds pixels the map can enlarge itself.
+ *  Index sources stop there (512-px WMS tiles one level earlier) — far fewer requests when zoomed in, same image. */
+export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 14 : 15);
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 

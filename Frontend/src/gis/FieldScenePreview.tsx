@@ -1,3 +1,4 @@
+import { liveMaxZoom } from "@/lib/live";
 import maplibregl, { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
@@ -136,7 +137,7 @@ export function FieldScenePreview({
     if (m.getLayer("scene-tiles")) m.removeLayer("scene-tiles");
     if (m.getSource("scene-tiles")) m.removeSource("scene-tiles");
     if (!tiles?.length) return;
-    m.addSource("scene-tiles", { type: "raster", tiles, tileSize: 256, minzoom: 10, maxzoom: 18 });
+    m.addSource("scene-tiles", { type: "raster", tiles, tileSize: 256, minzoom: 10, maxzoom: liveMaxZoom(256) });
     m.addLayer({ id: "scene-tiles", type: "raster", source: "scene-tiles", paint: { "raster-fade-duration": 150 } },
       m.getLayer("neighbours-line") ? "neighbours-line" : "field-fill");
   }, [ready, tilesKey]); // eslint-disable-line react-hooks/exhaustive-deps
