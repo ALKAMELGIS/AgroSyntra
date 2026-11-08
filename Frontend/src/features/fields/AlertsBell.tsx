@@ -1,6 +1,8 @@
-import { Bell, CheckCheck, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
+import { Bell, CheckCheck, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import "./alerts.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -40,8 +42,23 @@ function ago(iso: string): string {
 }
 
 /** Bell in the top bar: unread count, alert list, "check now", alert settings. */
-export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void }) {
-  const { can, org } = useAuth();
+/** opens the notifications from anywhere (e.g. the phone "More" sheet) */
+export const openAlerts = () => window.dispatchEvent(new Event("ags:alerts-open"));
+
+/**
+ * Notifications: field and machine alerts, plus account reminders pinned on top (e-mail verification) —
+ * nothing of this kind takes space on the pages themselves.
+ *   variant "top"  the bell in the workspace top bar
+ *   variant "rail" an item in the side rail (every other page); its panel opens beside the rail
+ */
+export function AlertsBell({ onOpenField, variant = "top", label }: { onOpenField: (id: string) => void; variant?: "top" | "rail"; label?: string }) {
+  const { can, org, me } = useAuth();
+  const unverified = !!me && !me.user.email_verified_at;
+  const [verify, setVerify] = useState<"" | "busy" | "sent">("");
+  const resend = async () => {
+    setVerify("busy");
+    try { await api("/auth/verify/request", { method: "POST" }); setVerify("sent"); } catch (e) { setVerify(""); toast(errorMessage(e), true); }
+  };
   const toast = useToast();
   const [data, setData] = useState<AlertList | null>(null);
   const [open, setOpen] = useState(false);
@@ -59,8 +76,15 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
     return () => clearInterval(t);
   }, [load, org?.org_id]);
   useEffect(() => {
+    if (variant !== "rail") return;
+    const o = () => setOpen(true);
+    window.addEventListener("ags:alerts-open", o);
+    return () => window.removeEventListener("ags:alerts-open", o);
+  }, [variant]);
+  const popRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const h = (e: MouseEvent) => { const t = e.target as Node; if (ref.current && !ref.current.contains(t) && !popRef.current?.contains(t)) setOpen(false); };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
@@ -100,20 +124,31 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
   };
 
   const unread = data?.unread ?? 0;
+  const badge = unread + (unverified ? 1 : 0);
   const items = data?.items ?? [];
   const today = new Date().toDateString();
+  // the rail panel lives in <body>: the rail itself is hidden on phones, its panel is not
+  const wrap = (el: ReactNode) => (variant === "rail" ? createPortal(el, document.body) : el);
   const groups: [string, AlertT[]][] = [
     ["Today", items.filter((a) => new Date(a.created_at).toDateString() === today)],
     ["Earlier", items.filter((a) => new Date(a.created_at).toDateString() !== today)],
   ];
   return (
     <div className="al" ref={ref}>
-      <button type="button" className="al-bell" aria-label={`Alerts${unread ? `, ${unread} unread` : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Bell size={17} />
-        {unread > 0 && <span className="al-count num">{unread > 99 ? "99+" : unread}</span>}
-      </button>
-      {open && (
-        <div className="al-pop" role="dialog" aria-label="Alerts">
+      {variant === "rail" ? (
+        <button type="button" className={`rail-item al-rail ${open ? "active" : ""}`} aria-label={`Notifications${badge ? `, ${badge} unread` : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="al-rail-ico"><Bell size={22} strokeWidth={1.75} aria-hidden />{badge > 0 && <span className="al-count num">{badge > 99 ? "99+" : badge}</span>}</span>
+          <span className="rail-label">{label ?? "Alerts"}</span>
+          {badge > 0 && <span className="al-count al-count--end num" aria-hidden>{badge > 99 ? "99+" : badge}</span>}
+        </button>
+      ) : (
+        <button type="button" className="al-bell" aria-label={`Alerts${badge ? `, ${badge} unread` : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <Bell size={17} />
+          {badge > 0 && <span className="al-count num">{badge > 99 ? "99+" : badge}</span>}
+        </button>
+      )}
+      {open && wrap(
+        <div className={`al-pop ${variant === "rail" ? "al-pop--rail" : ""}`} role="dialog" aria-label="Alerts" ref={popRef}>
           <div className="al-head">
             <b>Alerts</b>
             <span className="grow" />
@@ -123,7 +158,19 @@ export function AlertsBell({ onOpenField }: { onOpenField: (id: string) => void 
             <button type="button" className="al-x" aria-label="Close" onClick={() => setOpen(false)}><X size={16} /></button>
           </div>
           <div className="al-list">
-            {!items.length && (
+            {unverified && (
+              <div className="al-item al-item--warning al-pin is-unread" role="group" aria-label="Account">
+                <span className="al-ic al-ic--verify"><MailWarning size={15} /></span>
+                <span className="al-txt">
+                  <b>Verify your e-mail address</b>
+                  <span>{verify === "sent" ? "A new link is on its way." : "Open the link we sent to your e-mail to secure your account and receive reports."}</span>
+                  <small data-no-i18n>{me!.user.email}</small>
+                  {verify !== "sent" && <span className="al-pin-act"><Button size="sm" loading={verify === "busy"} onClick={() => void resend()}>Resend link</Button></span>}
+                </span>
+                <i className="al-dot" aria-hidden />
+              </div>
+            )}
+            {!items.length && !unverified && (
               <div className="al-empty">
                 <Bell size={24} />
                 <b>No alerts yet</b>

@@ -750,3 +750,28 @@ test("field management: its own page in the rail, every drawn field with farm, c
   await expect(page).toHaveURL(/\/manage$/);
   expect(errors).toEqual([]);
 });
+
+test("assistant page fits the screen and notifications (with the e-mail reminder) open from every page", async ({ page, viewport }) => {
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/assistant`);
+  const input = page.locator(".asst-input textarea");
+  await expect(input).toBeVisible({ timeout: 20000 });
+  // the whole conversation fits: the input is inside the viewport and the page itself does not scroll
+  const box = await input.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+  expect(await page.evaluate(() => { const m = document.querySelector(".shell-main")!; return m.scrollHeight - m.clientHeight; })).toBeLessThanOrEqual(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // no banner on the page: account reminders live in the notifications
+  await expect(page.locator(".verify-banner")).toHaveCount(0);
+  if ((viewport?.width ?? 0) > 720) await page.locator(".al-rail").click();
+  else { await page.locator(".rail-more").click(); await page.getByRole("menuitem", { name: "Notifications" }).click(); }
+  const pop = page.getByRole("dialog", { name: "Alerts" });
+  await expect(pop).toBeVisible();
+  const pin = pop.locator(".al-pin");
+  if (await pin.count()) await expect(pin.getByRole("button", { name: "Resend link" })).toBeVisible();
+  const pb = await pop.boundingBox();
+  expect(pb!.x).toBeGreaterThanOrEqual(0);
+  expect(pb!.x + pb!.width).toBeLessThanOrEqual(viewport!.width);
+  expect(errors).toEqual([]);
+});
