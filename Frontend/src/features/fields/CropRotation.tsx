@@ -483,7 +483,7 @@ export function SeasonDialog({ season, seasons, onClose, onSaved }: { season: Ro
   return (
     <RotPage title={season ? `Edit ${season.name}` : "New season"} kicker="Season" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button>
       <Button variant="primary" loading={busy} disabled={!s.name.trim() || dup || !s.start_date || !s.end_date || s.end_date <= s.start_date} onClick={save}>{season ? "Save" : "Create"}</Button></>}>
-      <div className="grid grid-3">
+      <div className="form-grid">
         <Field label="Name" error={dup ? "A season with this name exists" : undefined}><Input value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></Field>
         <Field label="Starts"><DateInput value={s.start_date} onChange={(v) => setS({ ...s, start_date: v })} aria-label="Starts" clearable={false} /></Field>
         <Field label="Ends" error={s.end_date && s.start_date && s.end_date <= s.start_date ? "Must be after the start" : undefined}><DateInput value={s.end_date} min={s.start_date} onChange={(v) => setS({ ...s, end_date: v })} aria-label="Ends" clearable={false} /></Field>

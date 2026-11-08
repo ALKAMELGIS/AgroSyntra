@@ -1383,3 +1383,9 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .fc-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
 }
 @media (prefers-reduced-motion: reduce) { .fc-cal-cell { transition: none; } }
+
+/* tablet: the field list floats over the map — the farm-map filters start beside it, never under it */
+@media (min-width: 561px) and (max-width: 860px) {
+  .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: calc(min(320px, 88vw) + 12px); top: 64px; max-width: calc(100% - min(320px, 88vw) - 72px); }
+  [dir="rtl"] .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: auto; right: calc(min(320px, 88vw) + 12px); }
+}

@@ -123,14 +123,8 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
           <FieldScenePreview field={field} label="" overlayUrl={null} corners={null} />
           <span className="fe-area num">{num(field.area_ha, 1)} ha</span>
         </div>
-        <div className="fe-border">
-          <h2>Field border editing</h2>
-          <p>Edit the boundary on the map if the field has changed. Satellite statistics are recomputed for the new shape.</p>
-          {write && <Button icon={<Pencil size={15} />} onClick={onEditBoundary}>Edit boundaries</Button>}
-        </div>
-      </div>
-
-      <section className="fe-sec">
+        <div className="fe-side">
+          <section className="fe-sec fe-sec--first">
         <h2>Field details</h2>
         <p className="subtle">These details belong to the field in every season.</p>
         <div className="fe-grid">
@@ -142,6 +136,14 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         </div>
         <Field label="Notes"><textarea className="textarea" value={meta.notes} disabled={!write} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} rows={2} /></Field>
       </section>
+
+        <div className="fe-border">
+          <h2>Field border editing</h2>
+          <p>Edit the boundary on the map if the field has changed. Satellite statistics are recomputed for the new shape.</p>
+          {write && <Button icon={<Pencil size={15} />} onClick={onEditBoundary}>Edit boundaries</Button>}
+        </div>
+        </div>
+      </div>
 
       <section className="fe-sec">
         <h2>Crop rotation</h2>

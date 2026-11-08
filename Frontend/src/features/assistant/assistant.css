@@ -213,12 +213,15 @@
 /* ---------- full-page assistant: the conversation fills the page; tabs at the top; reading column centred */
 .asst-page--full { flex: 1; min-height: 0; max-width: none; width: 100%; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0; }
 .asst-page--full > .asst--page { flex: 1; min-height: 0; border: 0; border-radius: 0; background: var(--surface); }
-.asst--page { --col: min(920px, 100%); --pad: max(16px, calc((100% - 920px) / 2)); }
+.asst--page { --pad: max(var(--page-px), calc((100% - 1040px) / 2)); --wide: max(var(--page-px), calc((100% - var(--page-max)) / 2)); }
+/* the reading column (messages) stays readable; the header, tabs and panels use the full page grid */
+.asst--page .asst-top-row, .asst--page .asst-tabs { padding-inline: var(--wide); }
+.asst-panel { padding-inline: var(--wide); }
 .asst--page .asst-body, .asst--page .asst-sugg, .asst--page .asst-chips { padding-inline: var(--pad); }
 .asst--page .asst-compose { margin: 0 var(--pad); }
 .asst--page .asst-note { padding-bottom: 12px; }
 .asst-top { flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--surface); }
-.asst-top-row { display: flex; align-items: center; gap: 10px; padding: 12px var(--pad) 6px; }
+.asst-top-row { display: flex; align-items: center; gap: 10px; padding-block: 12px 6px; }
 .asst-top-row .asst-badge { width: 34px; height: 34px; border-radius: 10px; }
 .asst-top-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .asst-top-title b { font-family: var(--font-display); font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
@@ -226,7 +229,7 @@
 .asst-top-title small i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand, #17824B); flex: none; }
 .asst-top .asst-icon { width: 38px; height: 38px; border-radius: 50%; }
 .asst-top .asst-icon.is-on { color: var(--accent-strong, var(--accent)); background: var(--accent-soft, var(--action-hover)); }
-.asst-tabs { display: flex; gap: 4px; padding: 0 var(--pad); overflow-x: auto; scrollbar-width: none; }
+.asst-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .asst-tabs::-webkit-scrollbar { display: none; }
 .asst-tabs button { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none;
   color: var(--text-2); font: 600 13.5px var(--font-body); cursor: pointer; white-space: nowrap; border-radius: 8px 8px 0 0; }
@@ -235,10 +238,10 @@
 .asst-tabs button.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
 .asst-tabs button em { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; display: grid; place-items: center; }
 .asst-tabs .asst-tab-cam { margin-inline-start: auto; color: var(--accent-strong, var(--accent)); }
-.asst-panel { flex: 1; min-height: 0; overflow-y: auto; padding: 20px var(--pad) 24px; }
+.asst-panel { flex: 1; min-height: 0; overflow-y: auto; padding-block: var(--page-pt) var(--page-pb); }
 .asst-pane { display: flex; flex-direction: column; gap: 14px; }
 .asst-pane-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.asst-pane-h h3 { margin: 0 0 2px; font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
+.asst-pane-h h3 { margin: 0 0 2px; font-size: var(--t-section); font-weight: 700; letter-spacing: -.015em; }
 .asst-pane-h p { margin: 0; font-size: 13px; max-width: 560px; }
 .asst-pane-sub { margin: 6px 0 0; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
 .asst-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 16px; border: 1px dashed var(--border-strong, var(--border)); border-radius: 14px; color: var(--text-3); }

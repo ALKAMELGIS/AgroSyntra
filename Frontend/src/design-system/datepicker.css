@@ -1,6 +1,6 @@
 /* ---------- date pickers: one calendar for the whole app */
 .dp { position: relative; display: inline-flex; min-width: 0; }
-.dp-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; text-align: start; color: var(--text); font: inherit; font-size: 13.5px; }
+.dp-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-h, 38px); cursor: pointer; text-align: start; color: var(--text); font: inherit; font-size: 13.5px; }
 button.input.dp-trigger { width: 100%; justify-content: flex-start; }
 .dp-trigger svg { color: var(--text-3); flex-shrink: 0; }
 .dp-placeholder { color: var(--text-3); }
@@ -151,3 +151,7 @@ button.input.dp-trigger { width: 100%; justify-content: flex-start; }
   .rp-btn { flex: 1; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .rp, .rp-backdrop { animation: none; } }
+
+/* inside a form field the date fills its column, like every other input */
+label > .dp { display: flex; width: 100%; }
+label > .dp > .dp-trigger { width: 100%; justify-content: flex-start; }
