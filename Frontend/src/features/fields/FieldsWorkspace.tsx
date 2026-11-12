@@ -317,6 +317,12 @@ export default function FieldsWorkspace() {
     setQs({}, { replace: true });
     startDraw();
   }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Import boundaries" from Home arrives as /fields?import=1: open the import dialog
+  useEffect(() => {
+    if (qs.get("import") !== "1") return;
+    setQs({}, { replace: true });
+    setImporting(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const imageryChip = selected && (isIndexLayer(mapLayer) || mapLayer.kind === "satellite")
     ? { label: mapLayer.kind === "satellite" ? COMPOSITES.find((c) => c.id === (mapLayer.composite ?? "truecolor"))!.label : INDEX_INFO[mapLayer.index].label, date: activeObservation?.date ?? null }

@@ -974,7 +974,10 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.goto(`${APP}/fields`);
   await expect(page.getByRole("button", { name: "Draw first field" })).toBeVisible();
   await page.goto(`${APP}/dashboard`);
-  await page.getByRole("link", { name: "Add a field" }).click();
+  // the dashboard of a new account explains the first steps; drawing and importing are one tap away
+  await expect(page.getByRole("heading", { name: "Set up your farm in three steps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import boundaries" })).toBeVisible();
+  await page.getByRole("link", { name: "Draw your first field" }).click();
   const bar = page.getByRole("toolbar", { name: "Map tool" });
   await expect(bar).toBeVisible();
   // the whole drawing bar is on screen (Cancel included) on every size

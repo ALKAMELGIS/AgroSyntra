@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Layers, Leaf, Map as MapIcon, MapPin, Moon, Plus, RadioTower, Ruler, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
+import { ArrowRight, BellRing, Bell, FileUp, PenTool, Satellite, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Layers, Leaf, Map as MapIcon, MapPin, Moon, Plus, RadioTower, Ruler, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FieldThumb } from "@/features/fields/FieldExplorer";
@@ -114,6 +114,24 @@ export default function HomePage() {
           </section>
         )}
         <div className="hm-main">
+        {fields.data && list.length === 0 && (
+          <section className="hm-start" aria-labelledby="hm-start-t">
+            <div className="hm-start-head">
+              <span className="hm-start-badge">Getting started</span>
+              <h2 id="hm-start-t">Set up your farm in three steps</h2>
+              <p>Add the boundaries of your fields — AgroSyntra then follows every field from space and tells you where to look.</p>
+            </div>
+            <ol className="hm-steps">
+              <li><span className="hm-step-ic hm-c1"><PenTool size={20} /></span><span><b>Add your fields</b><small>Draw them on the satellite map or import a KML, GeoJSON, Shapefile (.zip) or GeoPackage file.</small></span></li>
+              <li><span className="hm-step-ic hm-c2"><Satellite size={20} /></span><span><b>Get the satellite indices</b><small>NDVI and the other indices arrive automatically from Sentinel-2 for every clear image.</small></span></li>
+              <li><span className="hm-step-ic hm-c3"><BellRing size={20} /></span><span><b>Act on alerts</b><small>Weak zones, weather and spray windows, and work done by machines show up here.</small></span></li>
+            </ol>
+            <div className="hm-start-acts">
+              <Link className="btn btn-primary" to="/fields?draw=1"><PenTool size={16} aria-hidden />Draw your first field</Link>
+              <Link className="btn btn-secondary" to="/fields?import=1"><FileUp size={16} aria-hidden />Import boundaries</Link>
+            </div>
+          </section>
+        )}
         {list.length > 0 && (
           <section className="hm-mine">
             <div className="hm-sec-head"><h2>My fields</h2><Link to="/manage">{`${list.length} · ${ha(total, 0)}`} <ArrowRight size={14} /></Link></div>
@@ -190,7 +208,7 @@ export default function HomePage() {
           ) : !fields.data ? (
             <div className="hm-loading" aria-busy="true"><span className="spinner" /></div>
           ) : (
-            <div className="hm-empty"><p>Draw your first field to see the weather and satellite data of your farm.</p><Link className="btn btn-primary" to="/fields?draw=1">Add a field</Link></div>
+            <div className="hm-empty"><span className="hm-step-ic hm-c2"><CloudSun size={20} /></span><p>Today's weather, sunrise and spray windows for your farm appear here once you add a field.</p></div>
           )}
         </section>
         <section className="hm-card hm-alerts">

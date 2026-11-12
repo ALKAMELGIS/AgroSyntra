@@ -96,8 +96,10 @@
 /* ---- tablet and desktop: a full-width dashboard — plain page header, KPI row, fields table, side column */
 @media (min-width: 760px) {
   .hm { background: var(--bg, var(--surface-2)); }
-  .hm-hero { background: none !important; color: var(--text); padding: 28px var(--page-px, 28px) 0; border-radius: 0; }
-  .hm-hero-in, .hm-body { max-width: 1360px; }
+  /* the same frame as every other page: --page-max wide with --page-px inside, header and body on one edge */
+  .hm-hero { background: none !important; color: var(--text); padding: 0; border-radius: 0; }
+  .hm-hero-in, .hm-body { box-sizing: border-box; width: 100%; max-width: var(--page-max, 1480px); padding-inline: var(--page-px, 28px); }
+  .hm-hero-in { padding-top: var(--page-pt, 24px); }
   .hm-hello { align-items: center; flex-wrap: wrap; }
   .hm-hello h1 { font-size: 26px; }
   .hm-hello p { color: var(--text-3); opacity: 1; }
@@ -110,7 +112,7 @@
   .hm-search:focus-within { background: var(--surface); border-color: var(--accent); }
   .hm-hits { max-width: 520px; }
 
-  .hm-body { margin-top: 20px; padding: 0 var(--page-px, 28px) 48px; gap: 20px; }
+  .hm-body { margin-top: 20px; padding-bottom: 48px; gap: 20px; }
   .hm-main, .hm-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   .hm-card, .hm-mine { border-radius: var(--r-xl, 16px); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
 
@@ -148,6 +150,7 @@
   .hm-frow > :nth-child(5) { display: none; }
   .hm-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; order: -1; }
   .hm-kpis { order: -2; }
+  .hm-body:has(.hm-start) .hm-side { order: 1; }
 }
 @media (min-width: 760px) and (max-width: 900px) {
   .hm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -160,4 +163,30 @@
   .hm-tile-ic { width: 40px; height: 40px; border-radius: 11px; }
   .hm-wx .hm-temp { font-size: 44px; }
   .hm-side { position: sticky; top: 20px; }
+}
+
+/* ---- a new account: the first steps, on every size */
+.hm-start { order: 0; display: grid; gap: 18px; padding: 22px; border-radius: 22px; background: var(--surface); box-shadow: 0 10px 30px rgba(14, 40, 25, .08), 0 1px 2px rgba(14, 40, 25, .06);
+  background-image: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent, #0F6B3A) 10%, transparent), transparent 55%); }
+.hm-start-badge { display: inline-block; padding: 3px 10px; border-radius: 99px; background: var(--accent-soft, #E7F6EC); color: var(--accent-strong, #0F6B3A); font-size: 12px; font-weight: 700; }
+.hm-start-head h2 { margin: 10px 0 6px; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.hm-start-head p { margin: 0; max-width: 620px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.hm-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: st; }
+.hm-steps li { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); counter-increment: st; }
+.hm-steps li::after { content: counter(st); position: absolute; top: 10px; inset-inline-end: 12px; font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--border-strong, #D0D5CF); }
+.hm-steps b { display: block; font-size: 14px; font-weight: 650; padding-inline-end: 22px; }
+.hm-steps small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.hm-step-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.hm-start-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.hm-start-acts .btn { gap: 6px; text-decoration: none; }
+.hm-empty { display: flex; align-items: center; gap: 12px; }
+.hm-empty p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+@media (max-width: 759px) {
+  .hm-start { order: 0; }
+  .hm-start-acts .btn { flex: 1 1 200px; justify-content: center; min-height: 46px; }
+}
+@media (min-width: 760px) {
+  .hm-start { padding: 28px; border-radius: var(--r-xl, 16px); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+  .hm-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hm-steps li { flex-direction: column; }
 }
