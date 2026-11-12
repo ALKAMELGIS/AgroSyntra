@@ -433,3 +433,28 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .faq-item p { padding: 0 4px 24px; color: var(--ink-2); max-width: 70ch; }
 @media (max-width: 1020px) { .how-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .who-grid, .how-steps { grid-template-columns: minmax(0, 1fr); } .who-card { padding: 24px; } .faq-item summary { font-size: 16px; } }
+
+/* ---- 3D devices (three.js): laptop + phone with screens captured from the app */
+.dv-stage { height: clamp(420px, 50vw, 760px); position: relative; isolation: isolate; margin-top: 8px; overflow: clip; }
+.dv-3d { position: absolute; inset: 0; cursor: grab; opacity: 0; transition: opacity .8s var(--ease); }
+.dv-3d.ready { opacity: 1; }
+.dv-3d.dragging { cursor: grabbing; }
+.dv-stage .glow { position: absolute; left: 12%; right: 12%; bottom: 2%; height: 26%; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--green) 20%, transparent), transparent); filter: blur(30px); }
+.dv-chip { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 13px; border-radius: 99px; font: 600 12.5px/1 var(--font); color: var(--ink);
+  background: color-mix(in srgb, var(--bg, #f4f3ef) 78%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 10px 30px rgba(10, 30, 18, .12); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; will-change: transform; }
+.dv-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent); }
+.dv-chip.on { animation: dv-chip-in .7s .35s var(--ease) forwards; }
+@keyframes dv-chip-in { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }
+.dv-flat { position: absolute; inset: 6% 4%; display: grid; grid-template-columns: 1fr 22%; gap: 4%; align-items: end; }
+.dv-flat img { width: 100%; border-radius: 14px; box-shadow: 0 30px 60px rgba(0,0,0,.18); border: 8px solid #111; }
+.dv-flat-p { border-radius: 28px !important; }
+.tour-hint a { color: var(--green); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; }
+.tour-hint a:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .dv-stage { height: 96vw; }
+  .dv-chip { font-size: 11px; padding: 6px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .dv-3d { transition: none; } .dv-chip.on { animation: none; opacity: 1; } }

@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
+import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
+import type { DevicesController } from "./scene/devicesScene";
 
 const CobeGlobe = lazy(() => import("./components/ui/cobe-globe").then((m) => ({ default: m.CobeGlobe })));
 
@@ -13,6 +14,11 @@ type Copy = typeof TX_EN;
 type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[] };
 
 const BASE = import.meta.env.BASE_URL;
+/** A tour step of the 3D devices: [screen, tab label, laptop chip, phone chip]. */
+type Shot = [ShotId, string, string, string];
+type ShotId = "home" | "map" | "report" | "rx" | "water" | "analytics";
+/** What the phone shows beside each laptop screen (a phone and a laptop on the same farm, not the same page twice). */
+const PHONE_OF: Record<ShotId, string> = { home: "map", map: "home", report: "map", rx: "analytics", water: "home", analytics: "analytics" };
 
 const TX_EN = {
   nav: ["Platform", "Satellites", "Devices", "Pricing"], signin: "Sign in", start: "Start free", lang: "العربية",
@@ -23,6 +29,10 @@ const TX_EN = {
   chips: [["NDVI", "0.74"], ["Sentinel-2", "10 m"]],
   devEy: "One system", devT: "Every screen,", devT2: "the same field.",
   liveTag: "Live demo", liveHint: "This is the real app on demo data. Try it.",
+  shotTag: "Product tour", shotHint: "Screens captured from the AgroSyntra app on demo data. Drag to turn the devices.", tryLive: "Try the live demo",
+  shots: [["home", "Dashboard", "Farm at a glance", "Live NDVI · Pivot 1"], ["map", "NDVI map", "Sentinel-2 L2A · 10 m", "Farm dashboard"],
+    ["report", "Productivity zones", "4 seasons · 98% stable", "NDVI 0.81 ▲ 0.07"], ["rx", "Prescription maps", "Variable-rate · ISOXML", "Season analytics"],
+    ["water", "Irrigation", "Root-zone water 28%", "Today's weather"], ["analytics", "Analytics", "Crop structure · 444 ha", "Latest NDVI by field"]] as Shot[],
   tour: [["map", "NDVI map"], ["status", "Field status"], ["report", "Productivity zones"], ["rx", "Prescription maps"], ["water", "Irrigation"], ["yield", "Yield analysis"], ["fleet", "Fleet live"], ["analytics", "Analytics"]] as [DemoStep, string][],
   strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "The workspace you use in the office is the one in your pocket on the pivot — web, tablet and phone.",
@@ -65,6 +75,10 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   chips: [["NDVI", "0.74"], ["Sentinel-2", "10 م"]],
   devEy: "نظام واحد", devT: "كل شاشة،", devT2: "الحقل نفسه.",
   liveTag: "عرض حي", liveHint: "هذا هو التطبيق الحقيقي على بيانات تجريبية. جرّبه.",
+  shotTag: "جولة في المنتج", shotHint: "شاشات ملتقطة من تطبيق AgroSyntra على بيانات تجريبية. اسحب لتدوير الأجهزة.", tryLive: "جرّب العرض الحي",
+  shots: [["home", "لوحة التحكم", "المزرعة بلمحة", "NDVI مباشر · Pivot 1"], ["map", "خريطة NDVI", "Sentinel-2 L2A · ‏10 م", "لوحة المزرعة"],
+    ["report", "المناطق الإنتاجية", "4 مواسم · 98% ثابتة", "NDVI 0.81 ▲ 0.07"], ["rx", "خرائط الوصفات", "معدل متغير · ISOXML", "تحليلات الموسم"],
+    ["water", "الري", "ماء منطقة الجذور 28%", "طقس اليوم"], ["analytics", "التحليلات", "تركيب المحاصيل · 444 هكتار", "آخر NDVI لكل حقل"]] as Shot[],
   tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "خرائط الوصفات"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول مباشر"], ["analytics", "التحليلات"]] as [DemoStep, string][],
   strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "مساحة العمل في المكتب هي نفسها في جيبك عند المحور — ويب وتابلت وجوال.",
@@ -184,29 +198,30 @@ function Globe({ pins }: { pins: string[] }) {
   );
 }
 
-/** Laptop and iPhone running the real app side by side, on the same tour step: one product, every screen. */
+/** A thin aluminium laptop and a titanium phone in 3D, showing screens captured from the app, stepped by the tour. */
 function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
-  const stage = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const ctl = useRef<DevicesController | null>(null);
   const [hold, interact] = useHold();
-  const [i, setI] = useTour(t.tour.map(([s]) => s), 5600, hold);
-  const step = t.tour[i][0];
-  const phoneOnly = useMedia("(max-width: 720px)");
+  const [i, setI] = useTour(t.shots.map(([s]) => s as unknown as DemoStep), 5600, hold);
+  const [failed, setFailed] = useState(false);
+  const shotLang = lang === "ar" ? "ar" : "en";
+  const shot = (k: number) => {
+    const [id, , a, b] = t.shots[k];
+    return { laptop: `${BASE}showcase/laptop-${shotLang}-${id}.webp`, phone: `${BASE}showcase/phone-${shotLang}-${PHONE_OF[id]}.webp`, chips: [a, b] as [string, string] };
+  };
   useEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const r = el.getBoundingClientRect(), vh = window.innerHeight;
-        el.style.setProperty("--p", Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9))).toFixed(3));
-      });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
-  }, []);
+    let alive = true;
+    void import("./scene/devicesScene").then(({ mountDevices }) => {
+      if (!alive || !host.current) return;
+      try { ctl.current = mountDevices(host.current, { theme: theme === "dark" ? "dark" : "light" }); ctl.current.show(shot(i)); }
+      catch { setFailed(true); } // no WebGL: the screens are shown flat
+    });
+    return () => { alive = false; ctl.current?.dispose(); ctl.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { ctl.current?.show(shot(i)); }, [i, shotLang]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { ctl.current?.setTheme(theme === "dark" ? "dark" : "light"); }, [theme]);
+  const now = shot(i);
   return (
     <section id="devices" className="sec devices">
       <div className="sec-head reveal">
@@ -214,27 +229,25 @@ function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
         <h2>{t.devT} <em>{t.devT2}</em></h2>
         <p className="sec-lead">{t.devP}</p>
       </div>
-      <div className={`stage live-stage ${phoneOnly ? "solo" : ""}`} ref={stage} dir="ltr">
-        <div className="rig">
-          {!phoneOnly && (
-            <div className="laptop">
-              <div className="lid"><div className="glass-screen"><LiveScreen device="laptop" step={step} theme={theme} lang={lang} label="AgroSyntra on a laptop" onInteract={interact} /></div></div>
-              <div className="deck" />
-            </div>
-          )}
-          <IPhone><LiveScreen device="phone" step={step} theme={theme} lang={lang} label="AgroSyntra on a phone" onInteract={interact} /></IPhone>
-        </div>
+      <div className="stage dv-stage" dir="ltr" onPointerEnter={() => interact(true)} onPointerLeave={() => interact(false)}>
+        <div ref={host} className="dv-3d" role="img" aria-label={`${t.shots[i][1]} — AgroSyntra on a laptop and a phone`} />
+        {failed && (
+          <div className="dv-flat">
+            <img src={now.laptop} alt={`${t.shots[i][1]} — AgroSyntra on a laptop`} className="dv-flat-l" />
+            <img src={now.phone} alt={`${t.shots[i][1]} — AgroSyntra on a phone`} className="dv-flat-p" />
+          </div>
+        )}
         <div className="glow" aria-hidden="true" />
       </div>
-      <div className="tour" role="tablist" aria-label={t.liveTag}>
-        <span className="tour-live"><i />{t.liveTag}</span>
-        {t.tour.map(([s, label], k) => (
+      <div className="tour" role="tablist" aria-label={t.shotTag}>
+        <span className="tour-live"><i />{t.shotTag}</span>
+        {t.shots.map(([s, label], k) => (
           <button key={s} type="button" role="tab" aria-selected={k === i} className={k === i ? "on" : ""} onClick={() => { setI(k); interact(true); interact(false); }}>
             {label}{k === i && <span className="tour-bar" style={{ animationPlayState: hold ? "paused" : "running" }} />}
           </button>
         ))}
       </div>
-      <p className="tour-hint">{t.liveHint}</p>
+      <p className="tour-hint">{t.shotHint} <a href={demoSrc(theme, lang)} target="_blank" rel="noopener">{t.tryLive} <ArrowUpRight size={14} aria-hidden /></a></p>
     </section>
   );
 }
