@@ -143,14 +143,18 @@ export default function FieldsWorkspace() {
     if (qs.get("edit")) setQs({}, { replace: true });
     const f = selected;
     // after the per-field reset below has run for this field
-    window.setTimeout(() => setTool({
+    window.setTimeout(() => editBoundary(f), 0);
+  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Move / reshape a field's boundary on the map (also what Select does while drawing). */
+  function editBoundary(f: FieldT) {
+    setTool({
       kind: "edit", label: `Editing ${f.name}`, geometry: f.geometry, fieldId: f.id,
       onSave: async (g) => {
         try { await api(`/fields/${f.id}`, { method: "PATCH", body: { geometry: g } }); setTool(null); toast("Boundary saved — satellite statistics will be recomputed for the new shape"); void fields.reload(); }
         catch (e) { toast(errorMessage(e), true); }
       },
-    }), 0);
-  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+    });
+  }
   const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
 
   // ---- fleet & live tracking (same map): live positions polled every 5 s on /fleet, 20 s elsewhere
@@ -433,6 +437,7 @@ export default function FieldsWorkspace() {
                 remainingHa={limits.data ? limits.data.remaining_ha : undefined}
                 onDrawComplete={(g) => { const fid = drawing?.farmId; setDrawing(null); setNewGeom({ geometry: g, farmId: fid }); }}
                 onDrawCancel={() => setDrawing(null)}
+                onDrawSelectField={(id) => { const f = (fields.data ?? []).find((x) => x.id === id); if (f) { setDrawing(null); editBoundary(f); } }}
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
                 fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : fleetMode && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}

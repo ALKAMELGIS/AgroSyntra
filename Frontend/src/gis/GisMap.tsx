@@ -1,7 +1,7 @@
 import maplibregl from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
+import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
@@ -48,6 +48,8 @@ type Props = {
   /** On-farm strip-trial design (control/treatment bands), drawn as a thin-lined overlay above `zones`. */
   trialStrips?: GeoJSON.FeatureCollection | null;
   drawing?: boolean;
+  /** Select mode while drawing: a field clicked on the map is handed over to be edited (moved, reshaped). */
+  onDrawSelectField?: (id: string) => void;
   onDrawComplete?: (geom: GeoJSON.Polygon) => void;
   onDrawCancel?: () => void;
   onMapClick?: (lngLat: [number, number]) => void;
@@ -276,7 +278,10 @@ export function GisMap(p: Props) {
   const [snapOn, setSnapState] = useState(() => { try { return localStorage.getItem("ags.draw.snap") !== "0"; } catch { return true; } });
   const setSnapOn = (v: boolean) => { setSnapState(v); try { localStorage.setItem("ags.draw.snap", v ? "1" : "0"); } catch { /* storage blocked */ } };
   const [cursor, setCursor] = useState<{ ll: LngLat; px: Px; snap: SnapKind | null; shift: boolean } | null>(null);
-  const [editMode, setEditMode] = useState<"vertices" | "move">("vertices");
+  const [editMode, setEditMode] = useState<"vertices" | "move" | "pan">("vertices");
+  /** While drawing: Draw adds points, Pan only moves the map (the drawing so far is kept), Select picks a field to edit. */
+  const [mode, setMode] = useState<"draw" | "pan" | "select">("draw");
+  const [, setViewTick] = useState(0);
   const [xform, setXform] = useState<null | "rotate" | "scale">(null);
   const [xval, setXval] = useState("");
   const [limitHit, setLimitHit] = useState<string | null>(null);
@@ -294,8 +299,8 @@ export function GisMap(p: Props) {
   const drawing = drawingPolygon || drawingLine;
   const toolRef = useRef(tool);
   toolRef.current = tool;
-  const live = useRef({ shape, snapOn, draft: [] as LngLat[], editMode, fields: p.fields, editFieldId: null as string | null });
-  live.current = { shape, snapOn, draft: draft as LngLat[], editMode, fields: p.fields, editFieldId: tool?.kind === "edit" ? tool.fieldId ?? null : null };
+  const live = useRef({ shape, snapOn, draft: [] as LngLat[], editMode, mode, fields: p.fields, editFieldId: null as string | null });
+  live.current = { shape, snapOn, draft: draft as LngLat[], editMode, mode, fields: p.fields, editFieldId: tool?.kind === "edit" ? tool.fieldId ?? null : null };
 
   const overlayCoords = (c: Corners): [[number, number], [number, number], [number, number], [number, number]] =>
     c.map(([lng, lat]) => [Number(lng), Number(lat)] as [number, number]) as [[number, number], [number, number], [number, number], [number, number]];
@@ -444,6 +449,13 @@ export function GisMap(p: Props) {
     m.on("click", (e: MapMouseEvent) => {
       const t = toolRef.current;
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      if (cbs.current.drawing && live.current.mode === "pan") return; // panning: clicks never add points
+      if (cbs.current.drawing && live.current.mode === "select") {
+        const hit = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ["fields-fill", "field-dots"] })[0];
+        const fid = hit?.properties?.id as string | undefined;
+        if (fid) cbs.current.onDrawSelectField?.(fid);
+        return;
+      }
       if (cbs.current.drawing || t?.kind === "line") {
         // a field drawn from far away would cover a country: ask to zoom in first (the hint says so)
         if (cbs.current.drawing && m.getZoom() < MIN_DRAW_ZOOM) { m.flyTo({ center: e.lngLat, zoom: Math.max(m.getZoom() + 3, MIN_DRAW_ZOOM) }); return; }
@@ -499,7 +511,7 @@ export function GisMap(p: Props) {
     });
     // freehand: press and drag around the field
     m.on("mousedown", (e) => {
-      if (!cbs.current.drawing || live.current.shape !== "freehand" || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
+      if (!cbs.current.drawing || live.current.mode !== "draw" || live.current.shape !== "freehand" || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
       e.preventDefault();
       m.dragPan.disable();
       freehand.current = [[e.lngLat.lng, e.lngLat.lat]];
@@ -547,7 +559,7 @@ export function GisMap(p: Props) {
         if (Math.hypot(e.point.x - last.x, e.point.y - last.y) >= 3) { freehand.current.push([e.lngLat.lng, e.lngLat.lat]); setDraft([...freehand.current]); }
         return;
       }
-      if (cbs.current.drawing || toolRef.current?.kind === "line") {
+      if ((cbs.current.drawing && live.current.mode === "draw") || toolRef.current?.kind === "line") {
         const r = pointFor(e);
         setCursor({ ll: r.ll, px: m.project(r.ll), snap: r.snap, shift: e.originalEvent.shiftKey });
       }
@@ -824,6 +836,7 @@ export function GisMap(p: Props) {
   // ---- polygon / line drafting
   useEffect(() => {
     if (!drawing) { setDraft([]); setCursor(null); }
+    setMode("draw");
     draftRedo.current = [];
     setLimitHit(null);
     if (map.current) map.current.doubleClickZoom[drawing || tool ? "disable" : "enable"]();
@@ -851,9 +864,30 @@ export function GisMap(p: Props) {
       .map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { over: draftOver } }));
     if (preview.closed && ring.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] }, properties: { over: draftOver } });
     else if (ring.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: ring }, properties: { over: draftOver } });
-    (map.current!.getSource("draft") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
-    if (drawing || tool) keepToolsOnTop(map.current!); // a saved layer or a filling added since must not cover the shape
+    // the live preview is drawn as SVG above the map (see draftSvg): nothing a layer, a filling or a busy tile worker does can hide it
+    void feats;
+    (map.current!.getSource("draft") as GeoJSONSource).setData(EMPTY);
+    if (drawing || tool) keepToolsOnTop(map.current!);
   }, [ready, draft, draftOver, drawingPolygon, cursor, shape]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the SVG preview follows the map while it pans / zooms
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m || !drawing) return;
+    let raf = 0;
+    const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setViewTick((t) => t + 1); }); };
+    m.on("move", on);
+    return () => { m.off("move", on); if (raf) cancelAnimationFrame(raf); };
+  }, [ready, drawing]);
+  // the map's cursor says what a click will do
+  useEffect(() => {
+    const c = map.current?.getCanvas();
+    if (!c) return;
+    c.classList.toggle("gis-mode-pan", drawing && mode === "pan");
+    c.classList.toggle("gis-mode-select", drawing && mode === "select");
+    c.classList.toggle("gis-mode-draw", drawing && mode === "draw");
+    c.classList.toggle("gis-mode-editpan", tool?.kind === "edit" && editMode === "pan");
+  }, [drawing, mode, tool, editMode, ready]);
 
   // ---- boundary editing
   useEffect(() => {
@@ -922,12 +956,15 @@ export function GisMap(p: Props) {
       if (drawingPolygon && !mod && !e.altKey) {
         const k = e.key.toLowerCase();
         const pick: Record<string, DrawShape> = { p: "polygon", r: "rectangle", o: "circle", f: "freehand" };
-        if (pick[k]) setShape(pick[k]);
+        if (pick[k]) { if (pick[k] !== shape) setShape(pick[k]); setMode("draw"); }
+        if (k === "h") { setMode("pan"); setCursor(null); }
+        if (k === "s") { setMode("select"); setCursor(null); }
       }
       if (tool?.kind === "edit" && !mod && !e.altKey) {
         const k = e.key.toLowerCase();
         if (k === "v") setEditMode("vertices");
         if (k === "m") setEditMode("move");
+        if (k === "h") setEditMode("pan");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1030,7 +1067,9 @@ export function GisMap(p: Props) {
   const hoverField = hover ? fieldById.get(hover.id) : null;
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const toolHint = drawingPolygon
-    ? (draft.length === 0 && zoom < MIN_DRAW_ZOOM ? "Zoom in to your farm first: click near it, or use your location"
+    ? (mode === "pan" ? "Pan: drag to move the map — your drawing is kept. Pick a shape to keep drawing"
+      : mode === "select" ? "Select: click a field to move or reshape it"
+      : draft.length === 0 && zoom < MIN_DRAW_ZOOM ? "Zoom in to your farm first: click near it, or use your location"
       : limitHit && !draft.length ? limitHit
       : draftOver ? `${draftAreaHa.toFixed(1)} ha — over your plan's limit (${p.remainingHa!.toFixed(1)} ha left)`
       : shape === "rectangle" ? (draft.length ? "Click the opposite corner · Shift for a square" : "Click the first corner")
@@ -1130,6 +1169,27 @@ export function GisMap(p: Props) {
           </button>
         </div>
       )}
+      {drawing && ready && map.current && (() => {
+        const m = map.current;
+        const ring = preview.ring;
+        const pts = (draft as LngLat[]).filter(() => shape === "polygon" || !drawingPolygon);
+        if (!ring.length && !pts.length) return null;
+        const xy = (c: LngLat) => { const q = m.project(c); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; };
+        const col = draftOver ? "#F04438" : "#6FD9A0";
+        const d = ring.length ? ring.map(xy).join(" ") : "";
+        return (
+          <svg className="gis-draft-svg" aria-hidden data-testid="draft-preview">
+            {preview.closed && ring.length >= 3 ? (
+              <polygon points={d} fill={col} fillOpacity={0.28} stroke="#0E1210" strokeOpacity={0.55} strokeWidth={4} strokeLinejoin="round" />
+            ) : ring.length >= 2 ? <polyline points={d} fill="none" stroke="#0E1210" strokeOpacity={0.55} strokeWidth={4} strokeLinejoin="round" /> : null}
+            {preview.closed && ring.length >= 3 ? <polygon points={d} fill="none" stroke={col} strokeWidth={2.5} strokeDasharray="7 4" strokeLinejoin="round" />
+              : ring.length >= 2 ? <polyline points={d} fill="none" stroke={col} strokeWidth={2.5} strokeDasharray="7 4" strokeLinejoin="round" /> : null}
+            {pts.map((c, i) => { const q = m.project(c); return <circle key={i} cx={q.x} cy={q.y} r={i === 0 ? 5.5 : 4.5} fill={col} stroke="#0E1210" strokeWidth={1.5} />; })}
+            {drawingPolygon && (shape === "circle" || shape === "rectangle") && pts.length === 0 && (draft as LngLat[]).length > 0 && (() => {
+              const q = m.project((draft as LngLat[])[0]); return <circle cx={q.x} cy={q.y} r={5} fill={col} stroke="#0E1210" strokeWidth={1.5} />; })()}
+          </svg>
+        );
+      })()}
       {cursor && (drawing || dragging.current) && (() => {
         const d = draft as LngLat[];
         const ring = preview.ring;
@@ -1152,9 +1212,18 @@ export function GisMap(p: Props) {
       {(drawing || tool) && (
         <div className="gis-drawbar" role="toolbar" aria-label="Map tool">
           {drawingPolygon && (
+            <div className="gis-seg" role="radiogroup" aria-label="Map mode">
+              <button type="button" role="radio" aria-checked={mode === "select"} aria-label="Select (S)" title="Select (S): click a field to move or reshape it"
+                onClick={() => { setMode("select"); setCursor(null); }}><MousePointer2 size={15} /></button>
+              <button type="button" role="radio" aria-checked={mode === "pan"} aria-label="Pan (H)" title="Pan (H): move the map without drawing"
+                onClick={() => { setMode("pan"); setCursor(null); }}><Hand size={15} /></button>
+            </div>
+          )}
+          {drawingPolygon && (
             <div className="gis-seg" role="radiogroup" aria-label="Shape">
               {([["polygon", Pentagon, "Polygon (P)"], ["rectangle", Square, "Rectangle (R)"], ["circle", Circle, "Circle (O)"], ["freehand", PenLine, "Freehand (F)"]] as const).map(([k, Icon, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={shape === k} aria-label={label} title={label} onClick={() => setShape(k)}><Icon size={15} /></button>
+                <button key={k} type="button" role="radio" aria-checked={mode === "draw" && shape === k} aria-label={label} title={label}
+                  onClick={() => { if (k !== shape) setShape(k); setMode("draw"); }}><Icon size={15} /></button>
               ))}
             </div>
           )}
@@ -1162,6 +1231,7 @@ export function GisMap(p: Props) {
             <div className="gis-seg" role="radiogroup" aria-label="Edit mode">
               <button type="button" role="radio" aria-checked={editMode === "vertices"} aria-label="Edit vertices (V)" title="Edit vertices (V)" onClick={() => setEditMode("vertices")}><MousePointer2 size={15} /></button>
               <button type="button" role="radio" aria-checked={editMode === "move"} aria-label="Move (M)" title="Move (M)" onClick={() => setEditMode("move")}><Move size={15} /></button>
+              <button type="button" role="radio" aria-checked={editMode === "pan"} aria-label="Pan (H)" title="Pan (H): move the map without changing the boundary" onClick={() => setEditMode("pan")}><Hand size={15} /></button>
               <button type="button" aria-pressed={xform === "rotate"} aria-label="Rotate" title="Rotate" onClick={() => { setXform(xform === "rotate" ? null : "rotate"); setXval(""); }}><RotateCw size={15} /></button>
               <button type="button" aria-pressed={xform === "scale"} aria-label="Scale" title="Scale" onClick={() => { setXform(xform === "scale" ? null : "scale"); setXval(""); }}><Scaling size={15} /></button>
             </div>

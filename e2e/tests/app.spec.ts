@@ -1081,9 +1081,40 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   await page.getByRole("toolbar", { name: "Map tool" }).getByRole("radio", { name: /Circle/ }).click();
   await page.mouse.click(cx - 60, cy - 40);
   await page.mouse.move(cx + 40, cy + 20, { steps: 6 });
-  const order = await page.evaluate(() => (window as unknown as { __agsMap: { getLayersOrder: () => string[] } }).__agsMap.getLayersOrder());
-  expect(order.indexOf("draft-fill")).toBeGreaterThan(order.indexOf("qa-cover"));
-  expect(order.indexOf("draft-line")).toBeGreaterThan(order.indexOf("qa-cover"));
+  // the preview is drawn above the map itself: nothing on the map can cover it
+  const preview = page.getByTestId("draft-preview");
+  await expect(preview.locator("polygon").first()).toBeVisible();
+  const pb = (await preview.locator("polygon").first().boundingBox())!;
+  expect(pb.width).toBeGreaterThan(100);
   await expect(page.getByText(/^r \d+ m · [\d.,]+ ha$/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(`${APP}/fields?draw=1`);
+  const bar = page.getByRole("toolbar", { name: "Map tool" });
+  // Pan: dragging moves the map, clicks add nothing, the points so far stay; a shape resumes drawing
+  await bar.getByRole("radio", { name: /Polygon/ }).click();
+  await page.mouse.click(cx - 100, cy - 60);
+  await page.mouse.click(cx + 80, cy - 70);
+  await bar.getByRole("radio", { name: "Pan (H)" }).click();
+  await expect(bar).toContainText("Pan: drag to move the map");
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 120, cy + 50, { steps: 8 }); await page.mouse.up();
+  await page.mouse.click(cx + 150, cy + 90);
+  await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(2);
+  await bar.getByRole("radio", { name: /Polygon/ }).click();
+  await page.mouse.click(cx + 40, cy + 110);
+  await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(3);
+  // Select: a field clicked on the map opens its boundary for moving / reshaping
+  await bar.getByRole("radio", { name: "Select (S)" }).click();
+  const at = await page.evaluate(() => {
+    const m = (window as unknown as { __agsMap: { queryRenderedFeatures: (o: unknown) => { geometry: { coordinates: number[][][] } }[]; project: (c: number[]) => { x: number; y: number } } }).__agsMap;
+    const f = m.queryRenderedFeatures({ layers: ["fields-fill"] })[0];
+    if (!f) return null;
+    const r = f.geometry.coordinates[0];
+    const c = r.reduce((a, p) => [a[0] + p[0] / r.length, a[1] + p[1] / r.length], [0, 0]);
+    return m.project(c);
+  });
+  expect(at, "a field is on screen").toBeTruthy();
+  await page.mouse.click(box.x + at!.x, box.y + at!.y);
+  await expect(bar).toContainText("Editing");
+  await expect(bar.getByRole("button", { name: "Save boundary" })).toBeVisible();
   expect(errors).toEqual([]);
 });

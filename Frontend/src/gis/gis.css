@@ -373,3 +373,15 @@
   .gis-drawbar .gis-seg button { height: 36px; width: 38px; }
   .gis-drawbar .gis-icon-btn { width: 40px; }
 }
+
+/* the live drawing preview: SVG above the map, under the readout and the bar */
+.gis-draft-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 24; pointer-events: none; overflow: hidden; }
+.gis-draft-svg polygon, .gis-draft-svg polyline { vector-effect: non-scaling-stroke; }
+/* map modes while drawing / editing */
+.maplibregl-canvas.gis-mode-draw { cursor: crosshair; }
+.maplibregl-canvas.gis-mode-pan, .maplibregl-canvas.gis-mode-editpan { cursor: grab; }
+.maplibregl-canvas.gis-mode-pan:active, .maplibregl-canvas.gis-mode-editpan:active { cursor: grabbing; }
+.maplibregl-canvas.gis-mode-select { cursor: default; }
+
+/* while a map tool is open its bar owns the bottom of the screen: the assistant button steps aside */
+body:has(.gis-drawbar) .asst-fab:not(.on) { opacity: 0; pointer-events: none; transform: scale(.8); }
