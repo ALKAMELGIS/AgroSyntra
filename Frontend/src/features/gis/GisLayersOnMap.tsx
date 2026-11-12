@@ -1,5 +1,6 @@
 import maplibregl from "@/gis/maplibre";
 import { useEffect, useRef } from "react";
+import { belowTools } from "@/gis/mapStyle";
 import { API_BASE } from "@/lib/api";
 import { type GisLayer, type GisSymbol, loadData, useGisLayers } from "./store";
 
@@ -81,10 +82,10 @@ function draw(map: maplibregl.Map, l: GisLayer, fc: GeoJSON.FeatureCollection | 
     const s2 = l.source_type === "sentinel2";
     if (!map.getSource(k.src) && l.tiles) map.addSource(k.src, { type: "raster", tiles: [`${API_BASE}${l.tiles}`], tileSize: 256,
       ...(s2 ? { minzoom: 10, maxzoom: 15, ...(l.bbox ? { bounds: l.bbox as [number, number, number, number] } : {}) } : {}) });
-    if (!map.getLayer(k.raster)) map.addLayer({ id: k.raster, type: "raster", source: k.src, paint: { "raster-opacity": op } });
+    if (!map.getLayer(k.raster)) map.addLayer({ id: k.raster, type: "raster", source: k.src, paint: { "raster-opacity": op } }, belowTools(map));
     map.setPaintProperty(k.raster, "raster-opacity", op);
     map.setLayoutProperty(k.raster, "visibility", vis);
-    map.moveLayer(k.raster);
+    map.moveLayer(k.raster, belowTools(map)); // above the fields, below the drawing tools
     return;
   }
   const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -96,11 +97,11 @@ function draw(map: maplibregl.Map, l: GisLayer, fc: GeoJSON.FeatureCollection | 
   const poly: maplibregl.FilterSpecification = ["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false];
   const lines: maplibregl.FilterSpecification = ["match", ["geometry-type"], ["LineString", "MultiLineString", "Polygon", "MultiPolygon"], true, false];
   const pts: maplibregl.FilterSpecification = ["match", ["geometry-type"], ["Point", "MultiPoint"], true, false];
-  if (!map.getLayer(k.fill)) map.addLayer({ id: k.fill, type: "fill", source: k.src, filter: poly, paint: {} });
-  if (!map.getLayer(k.line)) map.addLayer({ id: k.line, type: "line", source: k.src, filter: lines, layout: { "line-join": "round", "line-cap": "round" }, paint: {} });
-  if (!map.getLayer(k.pt)) map.addLayer({ id: k.pt, type: "symbol", source: k.src, filter: pts, layout: { "icon-allow-overlap": true, "icon-ignore-placement": true } });
+  if (!map.getLayer(k.fill)) map.addLayer({ id: k.fill, type: "fill", source: k.src, filter: poly, paint: {} }, belowTools(map));
+  if (!map.getLayer(k.line)) map.addLayer({ id: k.line, type: "line", source: k.src, filter: lines, layout: { "line-join": "round", "line-cap": "round" }, paint: {} }, belowTools(map));
+  if (!map.getLayer(k.pt)) map.addLayer({ id: k.pt, type: "symbol", source: k.src, filter: pts, layout: { "icon-allow-overlap": true, "icon-ignore-placement": true } }, belowTools(map));
   if (!map.getLayer(k.label)) map.addLayer({ id: k.label, type: "symbol", source: k.src, layout: { "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", "text-optional": true },
-    paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,.75)", "text-halo-width": 1.4 } });
+    paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,.75)", "text-halo-width": 1.4 } }, belowTools(map));
   map.setPaintProperty(k.fill, "fill-color", color);
   map.setPaintProperty(k.fill, "fill-opacity", (s.fill_opacity ?? 0.28) * op);
   map.setPaintProperty(k.line, "line-color", s.stroke || color);
@@ -112,7 +113,7 @@ function draw(map: maplibregl.Map, l: GisLayer, fc: GeoJSON.FeatureCollection | 
   map.setLayoutProperty(k.label, "text-field", s.label_field ? ["to-string", ["get", s.label_field]] : "");
   for (const lid of [k.fill, k.line, k.pt, k.label]) {
     map.setLayoutProperty(lid, "visibility", lid === k.label && !s.label_field ? "none" : vis);
-    map.moveLayer(lid);
+    map.moveLayer(lid, belowTools(map)); // above the fields, below the drawing tools
   }
 }
 

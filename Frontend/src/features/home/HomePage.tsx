@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Map as MapIcon, MapPin, Moon, RadioTower, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
+import { ArrowRight, Bell, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Layers, Leaf, Map as MapIcon, MapPin, Moon, Plus, RadioTower, Ruler, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FieldThumb } from "@/features/fields/FieldExplorer";
@@ -6,7 +6,7 @@ import { openAlerts } from "@/features/fields/AlertsBell";
 import type { AlertT } from "@/features/fields/AlertsBell";
 import type { FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ha, num } from "@/lib/format";
+import { ha, ndviColor, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
 import "./home.css";
@@ -57,6 +57,12 @@ export default function HomePage() {
   const name = (me?.user.full_name || "").split(" ")[0];
   const hits = q.trim() ? list.filter((f) => `${f.name} ${f.crops[0]?.crop ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const total = list.reduce((s, f) => s + f.area_ha, 0);
+  // area-weighted average of each field's latest clear NDVI (fields without an image yet are left out)
+  const withNdvi = list.filter((f) => f.latest_ndvi != null);
+  const ndviArea = withNdvi.reduce((s, f) => s + f.area_ha, 0);
+  const avgNdvi = ndviArea > 0 ? withNdvi.reduce((s, f) => s + (f.latest_ndvi as number) * f.area_ha, 0) / ndviArea : null;
+  const lastImage = withNdvi.map((f) => f.latest_ndvi_date ?? "").sort().pop();
+  const byNdvi = useMemo(() => [...list].sort((a, b) => (a.latest_ndvi ?? 9) - (b.latest_ndvi ?? 9)), [list]); // weakest first
 
   const c = wx.data?.current;
   const d = wx.data?.daily;
@@ -75,6 +81,10 @@ export default function HomePage() {
               <h1><span>Hello,</span> <b><span>{greeting(now.getHours())}</span>{name && <bdi className="hm-name" data-no-i18n>{name}</bdi>}</b></h1>
               <p className="num">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
+            <div className="hm-head-acts">
+              <Link to="/fields?draw=1" className="btn btn-secondary"><Plus size={16} aria-hidden />Add a field</Link>
+              <Link to="/fields" className="btn btn-primary"><MapIcon size={16} aria-hidden />Open the field map</Link>
+            </div>
             <button type="button" className="hm-bell" onClick={openAlerts} aria-label={`Notifications${alerts.data?.unread ? `, ${alerts.data.unread} unread` : ""}`}>
               <Bell size={20} />{!!alerts.data?.unread && <span className="num">{alerts.data.unread > 99 ? "99+" : alerts.data.unread}</span>}
             </button>
@@ -92,6 +102,62 @@ export default function HomePage() {
       </header>
 
       <div className="hm-body">
+        {list.length > 0 && (
+          <section className="hm-kpis" aria-label="Farm at a glance">
+            <div className="hm-kpi"><span className="hm-kpi-ic hm-c1"><Layers size={18} /></span><span><small>Fields</small><b className="num">{list.length}</b></span></div>
+            <div className="hm-kpi"><span className="hm-kpi-ic hm-c3"><Ruler size={18} /></span><span><small>Total area</small><b className="num">{ha(total, 0)}</b></span></div>
+            <div className="hm-kpi"><span className="hm-kpi-ic hm-c1"><Leaf size={18} /></span>
+              <span><small>Average NDVI</small><b className="num">{avgNdvi != null ? num(avgNdvi, 2) : "—"}</b>
+                {lastImage && <em className="num">{`Latest image ${new Date(lastImage).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}</em>}</span></div>
+            <button type="button" className="hm-kpi hm-kpi--btn" onClick={openAlerts}><span className="hm-kpi-ic hm-c5"><Bell size={18} /></span>
+              <span><small>Unread alerts</small><b className="num">{alerts.data?.unread ?? "—"}</b></span></button>
+          </section>
+        )}
+        <div className="hm-main">
+        {list.length > 0 && (
+          <section className="hm-mine">
+            <div className="hm-sec-head"><h2>My fields</h2><Link to="/manage">{`${list.length} · ${ha(total, 0)}`} <ArrowRight size={14} /></Link></div>
+            <div className="hm-ftable" role="table" aria-label="Fields, weakest vegetation first">
+              <div className="hm-frow hm-frow--head" role="row">
+                <span role="columnheader">Field</span><span role="columnheader">Crop</span><span role="columnheader">Area</span><span role="columnheader">NDVI</span><span role="columnheader">Image</span>
+              </div>
+              {byNdvi.slice(0, 10).map((f) => (
+                <Link key={f.id} to={`/fields/${f.id}`} className="hm-frow" role="row">
+                  <span className="hm-fname" role="cell"><FieldThumb field={f} size={34} /><b className="truncate">{f.name}</b></span>
+                  <span className="truncate subtle" role="cell">{f.crops[0]?.crop ?? "No crop"}</span>
+                  <span className="num" role="cell">{ha(f.area_ha, 1)}</span>
+                  <span className="hm-fndvi" role="cell">
+                    {f.latest_ndvi != null ? (
+                      <><i className="hm-fbar"><i style={{ width: `${Math.max(4, Math.min(100, (f.latest_ndvi / 0.9) * 100))}%`, background: ndviColor(f.latest_ndvi) }} /></i><b className="num">{num(f.latest_ndvi, 2)}</b></>
+                    ) : <span className="subtle">—</span>}
+                  </span>
+                  <span className="subtle num" role="cell">{f.latest_ndvi_date ? new Date(f.latest_ndvi_date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "—"}</span>
+                </Link>
+              ))}
+              {list.length > 10 && <Link to="/manage" className="hm-fmore">{`All ${list.length} fields`} <ArrowRight size={14} /></Link>}
+            </div>
+            <div className="hm-fields">
+              {list.slice(0, 8).map((f) => (
+                <Link key={f.id} to={`/fields/${f.id}`} className="hm-field">
+                  <span className="hm-field-pic"><FieldThumb field={f} size={64} /></span>
+                  <b className="truncate">{f.name}</b>
+                  <span className="hm-field-meta num">{ha(f.area_ha, 1)}{f.crops[0]?.crop ? ` · ${f.crops[0].crop}` : ""}</span>
+                  {f.latest_ndvi != null && <span className="hm-ndvi num">NDVI {num(f.latest_ndvi, 2)}</span>}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+        <section className="hm-short" aria-label="Shortcuts">
+          <div className="hm-tiles">
+            <Link to="/fields" className="hm-tile"><span className="hm-tile-ic hm-c1"><MapIcon size={22} /></span>Field map</Link>
+            <Link to="/assistant/camera" className="hm-tile"><span className="hm-tile-ic hm-c2"><ScanLine size={22} /></span>Plant check</Link>
+            <Link to="/operations" className="hm-tile"><span className="hm-tile-ic hm-c3"><ClipboardList size={22} /></span>Operations</Link>
+            <Link to="/sensors" className="hm-tile"><span className="hm-tile-ic hm-c4"><RadioTower size={22} /></span>Sensors</Link>
+          </div>
+        </section>
+        </div>
+        <aside className="hm-side">
         <section className="hm-card hm-wx" aria-label="Today's weather">
           {first ? (
             <>
@@ -127,32 +193,6 @@ export default function HomePage() {
             <div className="hm-empty"><p>Draw your first field to see the weather and satellite data of your farm.</p><Link className="btn btn-primary" to="/fields?draw=1">Add a field</Link></div>
           )}
         </section>
-
-        <section aria-label="Shortcuts">
-          <div className="hm-tiles">
-            <Link to="/fields" className="hm-tile"><span className="hm-tile-ic hm-c1"><MapIcon size={22} /></span>Field map</Link>
-            <Link to="/assistant/camera" className="hm-tile"><span className="hm-tile-ic hm-c2"><ScanLine size={22} /></span>Plant check</Link>
-            <Link to="/operations" className="hm-tile"><span className="hm-tile-ic hm-c3"><ClipboardList size={22} /></span>Operations</Link>
-            <Link to="/sensors" className="hm-tile"><span className="hm-tile-ic hm-c4"><RadioTower size={22} /></span>Sensors</Link>
-          </div>
-        </section>
-
-        {list.length > 0 && (
-          <section>
-            <div className="hm-sec-head"><h2>My fields</h2><Link to="/manage">{`${list.length} · ${ha(total, 0)}`} <ArrowRight size={14} /></Link></div>
-            <div className="hm-fields">
-              {list.slice(0, 8).map((f) => (
-                <Link key={f.id} to={`/fields/${f.id}`} className="hm-field">
-                  <span className="hm-field-pic"><FieldThumb field={f} size={64} /></span>
-                  <b className="truncate">{f.name}</b>
-                  <span className="hm-field-meta num">{ha(f.area_ha, 1)}{f.crops[0]?.crop ? ` · ${f.crops[0].crop}` : ""}</span>
-                  {f.latest_ndvi != null && <span className="hm-ndvi num">NDVI {num(f.latest_ndvi, 2)}</span>}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
         <section className="hm-card hm-alerts">
           <div className="hm-sec-head"><h2>Latest alerts</h2><button type="button" onClick={openAlerts} aria-label="All notifications"><ArrowRight size={16} /></button></div>
           {(alerts.data?.items ?? []).length ? (
@@ -170,6 +210,7 @@ export default function HomePage() {
             : <p className="subtle">{list.length ? "No alerts — your fields look fine." : "Alerts about your fields will appear here."}</p>}
           <Link to="/fields" className="btn btn-primary hm-cta">Open the field map</Link>
         </section>
+        </aside>
       </div>
     </div>
   );

@@ -1059,3 +1059,28 @@ test("entry: / is the landing page (no redirect), Login → /login → dashboard
   await expect(page.locator(".ld-hero").getByRole("link", { name: "Login" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("drawing: the shape stays visible while drawing, even when a saved layer or filling is added above everything", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse drawing");
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/fields?draw=1`);
+  await expect(page.getByRole("toolbar", { name: "Map tool" })).toBeVisible();
+  await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap));
+  // something opaque lands on top of the map after drawing started (a saved layer, a farm filling…)
+  await page.evaluate(() => {
+    const m = (window as unknown as { __agsMap: { addSource: (id: string, s: unknown) => void; addLayer: (l: unknown) => void } }).__agsMap;
+    m.addSource("qa-cover", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]] } } });
+    m.addLayer({ id: "qa-cover", type: "fill", source: "qa-cover", paint: { "fill-color": "#000", "fill-opacity": 1 } });
+  });
+  const box = (await page.locator(".gis-canvas").boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.getByRole("toolbar", { name: "Map tool" }).getByRole("radio", { name: /Circle/ }).click();
+  await page.mouse.click(cx - 60, cy - 40);
+  await page.mouse.move(cx + 40, cy + 20, { steps: 6 });
+  const order = await page.evaluate(() => (window as unknown as { __agsMap: { getLayersOrder: () => string[] } }).__agsMap.getLayersOrder());
+  expect(order.indexOf("draft-fill")).toBeGreaterThan(order.indexOf("qa-cover"));
+  expect(order.indexOf("draft-line")).toBeGreaterThan(order.indexOf("qa-cover"));
+  await expect(page.getByText(/^r \d+ m · [\d.,]+ ha$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

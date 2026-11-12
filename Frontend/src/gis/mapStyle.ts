@@ -91,3 +91,22 @@ export function followBasemap(map: MlMap): () => void {
   window.addEventListener("ags:basemap", h);
   return () => window.removeEventListener("ags:basemap", h);
 }
+
+/** The layers of the drawing and editing tools: always the topmost, so a shape being drawn is never hidden under a
+ *  saved layer, a farm filling or an index image added later. */
+export const TOOL_LAYERS = ["draft-fill", "draft-line", "draft-pts", "edit-fill", "edit-line", "edit-mid", "edit-vertex"] as const;
+
+/** The layer new content must go under (the first tool layer), so it lands below the drawing tools. */
+export function belowTools(map: MlMap): string | undefined {
+  return TOOL_LAYERS.find((id) => map.getLayer(id));
+}
+
+/** Put the tool layers back on top if anything was added or moved above them (cheap: compares the layer order). */
+export function keepToolsOnTop(map: MlMap): void {
+  const order = map.getLayersOrder();
+  const present = TOOL_LAYERS.filter((id) => map.getLayer(id));
+  if (!present.length) return;
+  const tail = order.slice(-present.length);
+  if (tail.every((id, i) => id === present[i])) return;
+  for (const id of present) map.moveLayer(id);
+}

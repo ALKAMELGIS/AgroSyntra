@@ -9,7 +9,7 @@ import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
   ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
 } from "./basemaps";
-import { applyBasemap, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
+import { applyBasemap, keepToolsOnTop, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import type { FieldWeather } from "@/lib/weather";
@@ -852,6 +852,7 @@ export function GisMap(p: Props) {
     if (preview.closed && ring.length >= 3) feats.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] }, properties: { over: draftOver } });
     else if (ring.length >= 2) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: ring }, properties: { over: draftOver } });
     (map.current!.getSource("draft") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
+    if (drawing || tool) keepToolsOnTop(map.current!); // a saved layer or a filling added since must not cover the shape
   }, [ready, draft, draftOver, drawingPolygon, cursor, shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- boundary editing
@@ -876,6 +877,7 @@ export function GisMap(p: Props) {
       })));
     }
     (map.current!.getSource("edit") as GeoJSONSource).setData({ type: "FeatureCollection", features: feats });
+    if (edit) keepToolsOnTop(map.current!);
   }, [ready, edit]);
   const editAreaHa = edit ? edit.reduce((s, poly) => s + geodesicAreaHa(poly[0] as [number, number][]) - poly.slice(1).reduce((h, r) => h + geodesicAreaHa(r as [number, number][]), 0), 0) : 0;
 
