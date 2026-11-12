@@ -31,7 +31,7 @@ const Router = (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__ ? MemoryRoute
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Router>
+    <Router {...(isDemo ? { initialEntries: ["/fields"] } : {})}>
       {isDemo && <DemoBridge />}
       <AuthProvider>
         <ToastProvider>

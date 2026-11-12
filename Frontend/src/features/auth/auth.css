@@ -56,3 +56,13 @@
   .auth-card h2 { font-size: 26px; }
   .auth-hero { display: none; } /* phones: no 3D scene — only a clipped trunk would show below the card */
 }
+
+/* sign-in options: Remember me on one side, Forgot password on the other */
+.auth-opts { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: -6px; font-size: 13.5px; }
+.auth-remember { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; user-select: none; }
+.auth-remember input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.auth-home { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13.5px; font-weight: 500; text-decoration: none; }
+.auth-home:hover { color: var(--accent-strong); }
+[dir="rtl"] .auth-flip { transform: scaleX(-1); }
+.auth-logo { display: inline-flex; text-decoration: none; }
+@media (pointer: coarse) { .auth-remember { min-height: 44px; } .auth-home { min-height: 44px; } }

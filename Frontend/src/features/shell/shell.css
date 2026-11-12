@@ -158,7 +158,9 @@
   .rail-item { min-height: 50px; padding: 4px 2px; }
   .rail-logo { padding-bottom: 0; }
 }
-@media (max-width: 860px) {
+/* the account menu belongs to the side rail: hidden only where the rail turns into the bottom bar (≤720 px) —
+   at 721–860 px the rail and its Account button are still there and must open it */
+@media (max-width: 720px) {
   .acct-menu, .acct-backdrop { display: none; }
 }
 

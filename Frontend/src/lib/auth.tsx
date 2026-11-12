@@ -8,7 +8,7 @@ type AuthState = {
   can: (perm: string) => boolean;
   /** the organisation's plan includes this feature (unknown plan → assume yes and let the API decide) */
   has: (feature: string) => boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, remember?: boolean) => Promise<void>;
   register: (data: { email: string; password: string; full_name: string; org_name: string }) => Promise<void>;
   logout: () => Promise<void>;
   switchOrg: (orgId: string) => void;
@@ -16,6 +16,11 @@ type AuthState = {
 };
 
 const Ctx = createContext<AuthState | null>(null);
+
+let signedOut = false;
+/** True just after the person signed out on purpose: the next page is the landing page, not "please sign in".
+ *  Read-only during render (safe under StrictMode); it lapses on its own a moment later. */
+export function justSignedOut(): boolean { return signedOut; }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -48,17 +53,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       me, loading, org,
       can: (p) => !!org?.permissions.includes(p),
       has: (f) => !org?.features || org.features.includes("*") || org.features.includes(f),
-      login: async (email, password) => {
+      login: async (email, password, remember = true) => {
         const t = await api<{ access_token: string; refresh_token: string }>("/auth/login", { body: { email, password } });
-        setSession({ access_token: t.access_token, refresh_token: t.refresh_token });
+        setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, remember);
         await reload();
       },
       register: async (data) => {
         const t = await api<{ access_token: string; refresh_token: string }>("/auth/register", { body: data });
-        setSession({ access_token: t.access_token, refresh_token: t.refresh_token });
+        setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, true);
         await reload();
       },
       logout: async () => {
+        signedOut = true; // a chosen sign-out goes back to the landing page, not to the login form
+        window.setTimeout(() => { signedOut = false; }, 3000);
         const s = getSession();
         if (s) await api("/auth/logout", { body: { refresh_token: s.refresh_token } }).catch(() => {});
         setSession(null);

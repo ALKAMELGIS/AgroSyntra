@@ -10,15 +10,28 @@ export class ApiError extends Error {
   }
 }
 
+// "Remember me": the session is kept in localStorage (survives closing the browser) or, unticked, in sessionStorage
+// (gone when the browser closes). Token refreshes stay in whichever store the sign-in chose.
+let remember = true;
 let session: Session | null = (() => {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; }
+  try {
+    const kept = localStorage.getItem(KEY);
+    if (kept) return JSON.parse(kept);
+    const tab = sessionStorage.getItem(KEY);
+    if (tab) { remember = false; return JSON.parse(tab); }
+  } catch { /* storage unavailable */ }
+  return null;
 })();
 const listeners = new Set<() => void>();
 
 export function getSession() { return session; }
-export function setSession(s: Session | null) {
+export function setSession(s: Session | null, keep?: boolean) {
   session = s;
-  try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage unavailable */ }
+  if (keep !== undefined) remember = keep;
+  try {
+    localStorage.removeItem(KEY); sessionStorage.removeItem(KEY);
+    if (s) (remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(s));
+  } catch { /* storage unavailable */ }
   listeners.forEach((l) => l());
 }
 export function onSession(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }

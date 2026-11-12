@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -27,7 +28,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle: string;
     <div className="auth">
       <main className="auth-panel">
         <div className="auth-top">
-          <Logo size={30} />
+          <Link to="/" className="auth-logo" aria-label="AgroSyntra — home"><Logo size={30} /></Link>
           <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
         </div>
         <div className="auth-card">
@@ -53,13 +54,15 @@ export function LoginPage() {
   const loc = useLocation() as { state?: { from?: string } };
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  if (me) return <Navigate to="/" replace />;
+  // signed in already: straight to the dashboard (or the page that asked for a sign-in)
+  if (me) return <Navigate to={loc.state?.from ?? "/dashboard"} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr("");
-    try { await login(email, password); nav(loc.state?.from ?? "/", { replace: true }); }
+    try { await login(email.trim(), password, remember); nav(loc.state?.from ?? "/dashboard", { replace: true }); }
     catch (e) { setErr(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -67,13 +70,17 @@ export function LoginPage() {
     <Frame title="Welcome back" subtitle="Sign in to your workspace">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
-        <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Email"><Input type="email" autoComplete="username" inputMode="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password">
-          <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input type="password" autoComplete="current-password" dir="ltr" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
-        <p className="muted" style={{ textAlign: "end", marginTop: -8 }}><Link to="/forgot-password">Forgot password?</Link></p>
-        <Button variant="primary" size="lg" loading={busy} type="submit">Sign in</Button>
-        <p className="muted" style={{ textAlign: "center" }}>New to AgroSyntra? <Link to="/register">Create a free account</Link></p>
+        <div className="auth-opts">
+          <label className="auth-remember"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><span>Remember me</span></label>
+          <Link to="/forgot-password">Forgot password?</Link>
+        </div>
+        <Button variant="primary" size="lg" loading={busy} type="submit">Login</Button>
+        <p className="muted" style={{ textAlign: "center", margin: 0 }}>New to AgroSyntra? <Link to="/register">Create a free account</Link></p>
+        <p style={{ textAlign: "center", margin: 0 }}><Link to="/" className="auth-home"><ArrowLeft size={15} className="auth-flip" aria-hidden />Back to home</Link></p>
       </form>
     </Frame>
   );
@@ -85,13 +92,13 @@ export function RegisterPage() {
   const [f, setF] = useState({ full_name: "", email: "", password: "", org_name: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  if (me) return <Navigate to="/" replace />;
+  if (me) return <Navigate to="/dashboard" replace />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (f.password.length < 10) { setErr("Password must be at least 10 characters"); return; }
     setBusy(true); setErr("");
-    try { await register(f); nav("/fields", { replace: true }); }
+    try { await register(f); nav("/dashboard", { replace: true }); }
     catch (e) { setErr(errorMessage(e)); }
     finally { setBusy(false); }
   };
@@ -188,7 +195,7 @@ export function VerifyEmailPage() {
   return (
     <Frame title="E-mail verification" subtitle="">
       {state === "pending" && <Alert tone="info">Confirming your e-mail…</Alert>}
-      {state === "ok" && <Alert tone="success">Your e-mail is verified. <Link to="/">Continue to AgroSyntra</Link></Alert>}
+      {state === "ok" && <Alert tone="success">Your e-mail is verified. <Link to="/dashboard">Continue to AgroSyntra</Link></Alert>}
       {state === "error" && <Alert tone="error">This link is invalid or has expired. You can request a new one from Settings.</Alert>}
     </Frame>
   );

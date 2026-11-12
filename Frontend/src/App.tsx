@@ -4,10 +4,11 @@ import { Spinner } from "./design-system/components";
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from "./features/auth/AuthPages";
 import { AppShell } from "./features/shell/AppShell";
 import { AssistantPage } from "./features/assistant/Assistant";
-import { useAuth } from "./lib/auth";
+import { justSignedOut, useAuth } from "./lib/auth";
 import { pages } from "./lib/pages";
 
 const HomePage = lazy(pages.home);
+const LandingPage = lazy(pages.landing);
 const FieldsWorkspace = lazy(pages.fields);
 const OperationsPage = lazy(pages.operations);
 const TrialsPage = lazy(pages.trials);
@@ -25,13 +26,13 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <Spinner label="Loading AgroSyntra…" />;
-  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (!me) return justSignedOut() ? <Navigate to="/" replace /> : <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return <>{children}</>;
 }
 
 function RequireOwner({ children }: { children: ReactNode }) {
   const { me } = useAuth();
-  if (!me?.user.is_superadmin) return <Navigate to="/" replace />;
+  if (!me?.user.is_superadmin) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -39,6 +40,8 @@ export function App() {
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
+        {/* the front door: open to everyone, never redirected to /login */}
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -46,8 +49,8 @@ export function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/admin/*" element={<RequireAuth><RequireOwner><AdminApp /></RequireOwner></RequireAuth>} />
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-          <Route index element={<Navigate to={window.innerWidth < 720 ? "/home" : "/fields"} replace />} />
-          <Route path="/home" element={<HomePage />} />
+          <Route path="/dashboard" element={<HomePage />} />
+          <Route path="/home" element={<Navigate to="/dashboard" replace />} />
           <Route path="/fields" element={<FieldsWorkspace />} />
           <Route path="/rotation/*" element={<RotationPage />} />
           <Route path="/manage/*" element={<ManagePage />} />

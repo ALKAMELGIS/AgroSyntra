@@ -13,7 +13,7 @@ import "./shell.css";
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
-  { to: "/home", label: "Home", long: "Home", icon: House, primary: true, group: "" },
+  { to: "/dashboard", label: "Dashboard", long: "Dashboard", icon: House, primary: true, group: "" },
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
   { to: "/manage", label: "Field", long: "Field", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Assistant", long: "Assistant", icon: Sparkles, primary: false, group: "" },
@@ -40,8 +40,10 @@ function useWideRail(): [boolean, () => void] {
 const inRail = (n: (typeof NAV)[number]) => !("rail" in n) || n.rail !== false;
 
 export function AppShell() {
-  const { me, org, switchOrg, logout } = useAuth();
+  const { me, org, switchOrg, logout: endSession } = useAuth();
   const nav = useNavigate();
+  // signing out returns to the front door (the landing page), not to a login form
+  const logout = () => { void endSession(); };
   const loc = useLocation();
   const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
   const [theme, toggleTheme] = useTheme();

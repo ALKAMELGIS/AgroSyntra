@@ -108,7 +108,8 @@ test("Arabic: the field page sits beside the field list, not over it", async ({ 
   await page.locator("input[type=email]").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
   await page.locator("input[type=password]").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
   await page.locator("button[type=submit]").click();
-  await page.waitForURL(/\/fields/);
+  await page.waitForURL(/\/dashboard/);
+  await page.goto(`${APP}/fields`);
   await page.getByText("Pivot 1", { exact: true }).first().click();
   await expect(page.locator(".wx-detail")).toBeVisible();
   const list = await page.locator(".wx-explorer").boundingBox();
@@ -916,9 +917,9 @@ test("home: greeting, weather, shortcuts, fields and alerts fit the screen; phon
   await page.goto(`${APP}/login`);
   await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
   await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(info.project.name === "phone" ? /\/home/ : /\/fields/);
-  await page.goto(`${APP}/home`);
+  await page.getByRole("button", { name: "Login" }).click();
+  await page.waitForURL(/\/dashboard/);
+  await page.goto(`${APP}/dashboard`);
   await expect(page.getByText(/^Hello,/)).toBeVisible();
   await expect(page.getByText("My fields")).toBeVisible();
   await expect(page.getByText("Latest alerts")).toBeVisible();
@@ -965,14 +966,14 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.getByLabel("Email").fill(`e2e-${info.project.name}-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("Str0ng-pass-123");
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/(home|fields)/);
-  await page.goto(`${APP}/home`);
+  await page.waitForURL(/\/dashboard/);
+  await page.goto(`${APP}/dashboard`);
   await expect(page.getByText("Alerts about your fields will appear here.")).toBeVisible();
   await page.goto(`${APP}/operations`);
   await expect(page.getByRole("heading", { name: "Add a field first" })).toBeVisible();
   await page.goto(`${APP}/fields`);
   await expect(page.getByRole("button", { name: "Draw first field" })).toBeVisible();
-  await page.goto(`${APP}/home`);
+  await page.goto(`${APP}/dashboard`);
   await page.getByRole("link", { name: "Add a field" }).click();
   const bar = page.getByRole("toolbar", { name: "Map tool" });
   await expect(bar).toBeVisible();
@@ -1005,8 +1006,8 @@ test("free plan: indices and tools outside the plan are shown locked and explain
   await page.goto(`${APP}/login`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("Str0ng-pass-123");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(fields|home)/);
+  await page.getByRole("button", { name: "Login" }).click();
+  await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/fields/${f.id}`);
   await page.locator(".wx-detail .ixd-pick-btn").first().click();
   const ndmi = page.locator(".wx-detail [role=menu]").getByRole("menuitemradio", { name: "NDMI" });
@@ -1017,4 +1018,44 @@ test("free plan: indices and tools outside the plan are shown locked and explain
   await expect(page.getByText("Included in the Professional plan")).toBeVisible();
   await page.waitForTimeout(1500);
   expect(failed, "requests for features outside the plan").toEqual([]);
+});
+
+test("entry: / is the landing page (no redirect), Login → /login → dashboard, Back to home → /, sign out → /", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.goto(`${APP}/`);
+  await expect(page).toHaveURL(`${APP}/`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Every field");
+  await expect(page.getByRole("heading", { name: "Six disciplines, one map." })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // the hero's Login (always visible; the top bar folds into a menu on phones)
+  await page.locator(".ld-hero").getByRole("link", { name: "Login" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Remember me")).toBeChecked();
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL(`${APP}/`);
+  // sign in without "remember me": the session lives only for this browser session
+  await page.goto(`${APP}/login`);
+  await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
+  await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
+  await page.getByLabel("Remember me").uncheck();
+  await page.getByRole("button", { name: "Login" }).click();
+  await page.waitForURL(/\/dashboard$/);
+  expect(await page.evaluate(() => [localStorage.getItem("ags.session"), sessionStorage.getItem("ags.session")].map(Boolean))).toEqual([false, true]);
+  // signed in, the landing page offers the dashboard instead of Login
+  await page.goto(`${APP}/`);
+  await expect(page.locator(".ld-hero").getByRole("link", { name: "Open dashboard" })).toBeVisible();
+  await page.goto(`${APP}/dashboard`);
+  await expect(page.getByText(/^Hello,/)).toBeVisible();
+  if (await page.locator(".rail-acct").isVisible()) {
+    await page.locator(".rail-acct").click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+  } else {
+    await page.locator(".rail-more").click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+  }
+  await expect(page).toHaveURL(`${APP}/`);
+  await expect(page.locator(".ld-hero").getByRole("link", { name: "Login" })).toBeVisible();
+  expect(errors).toEqual([]);
 });

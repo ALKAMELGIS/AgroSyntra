@@ -17,10 +17,10 @@ export async function login(page: Page) {
   await page.goto(`${APP}/login`);
   await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
   await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  // phones land on Home, wider screens on the field map; the tests start from the field map
-  await page.waitForURL(/\/(fields|home)/);
-  if (page.url().includes("/home")) await page.goto(`${APP}/fields`);
+  await page.getByRole("button", { name: "Login" }).click();
+  // every sign-in lands on the dashboard; the tests start from the field map
+  await page.waitForURL(/\/dashboard/);
+  await page.goto(`${APP}/fields`);
 }
 
 /** No sideways scrolling of the page itself. */
