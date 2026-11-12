@@ -16,7 +16,8 @@ const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 /** Settings → Notifications (personal): WhatsApp alerts with a verified number, and the daily weather brief. */
-export function Notifications() {
+/** `bare`: inside the Settings panel, which already carries the title. */
+export function Notifications({ bare = false }: { bare?: boolean } = {}) {
   const { me } = useAuth();
   const toast = useToast();
   const ch = useApi<Channels>("/alerts/channels");
@@ -39,8 +40,8 @@ export function Notifications() {
   const wa = ch.data?.whatsapp_configured;
 
   return (
-    <div className="card col gap-4 nt">
-      <div className="card-head"><h3>Notifications</h3></div>
+    <div className={bare ? "col gap-4 nt nt--bare" : "card col gap-4 nt"}>
+      {!bare && <div className="card-head"><h3>Notifications</h3></div>}
 
       <section className="nt-sec">
         <div className="nt-title"><span className="nt-ic nt-ic--wa"><MessageCircle size={18} /></span><b>WhatsApp alerts</b></div>
@@ -107,7 +108,7 @@ export function Notifications() {
               <label className="nt-chk"><input type="checkbox" checked={Boolean(p.weather_brief_whatsapp)} disabled={!linked} onChange={(e) => save({ weather_brief_whatsapp: e.target.checked })} /><span>WhatsApp</span>
                 {!linked && <small>Link a number above first</small>}</label>
               <label className="nt-chk"><input type="checkbox" checked={Boolean(p.weather_brief_email)} onChange={(e) => save({ weather_brief_email: e.target.checked })} /><span>E-mail</span>
-                {!ch.data?.email_configured && <small>No e-mail server yet</small>}</label>
+                {!ch.data?.email_configured && <small>Not available yet</small>}</label>
             </div>
             <div className="row wrap" style={{ gap: 8 }}>
               <Button size="sm" loading={busy === "preview"} onClick={() => run("preview", async () => {

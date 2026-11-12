@@ -53,11 +53,44 @@ test.describe("web app", () => {
     await expect(rows).toHaveCount(all);
   });
 
-  test("settings: section nav jumps to the section", async ({ page }) => {
+  test("settings: one section at a time; each saves inside its own card and stays on the page", async ({ page, viewport }) => {
+    const errors = collectErrors(page);
     await login(page);
     await page.goto(`${APP}/settings`);
-    await page.locator(".settings-nav").getByText("Password").click();
-    await expect(page.locator("#password")).toBeInViewport();
+    const nav = page.getByRole("navigation", { name: "Settings sections" });
+    const panel = page.locator(".set-panel");
+    await expect(panel.getByRole("heading", { name: "Profile" })).toBeVisible();
+    // save is inside the card and only active after a change
+    const save = panel.getByRole("button", { name: "Save changes" });
+    await expect(save).toBeDisabled();
+    const name = panel.getByRole("textbox").first();
+    const original = await name.inputValue();
+    await name.fill(`${original} QA`);
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByText("Profile saved")).toBeVisible();
+    await expect(page).toHaveURL(/\/settings/);
+    await name.fill(original);
+    await save.click();
+    await expect(save).toBeDisabled();
+    // password: mismatch is said in place
+    await nav.getByRole("button", { name: /Password/ }).click();
+    await expect(page).toHaveURL(/s=security/);
+    const pws = panel.locator("input[type=password]");
+    await pws.nth(1).fill("Abcdefghij12");
+    await pws.nth(2).fill("Abcdefghij13");
+    await expect(panel.getByText("The passwords don't match")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Change password" })).toBeDisabled();
+    // organization and report delivery open in the same card
+    await nav.getByRole("button", { name: /Organization/ }).click();
+    await expect(panel.getByText("Working hours")).toBeVisible();
+    await nav.getByRole("button", { name: /Report delivery/ }).click();
+    await expect(panel.getByRole("button", { name: "New schedule" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const nb = await nav.boundingBox();
+    expect(nb!.x).toBeGreaterThanOrEqual(-1);
+    if ((viewport?.width ?? 0) < 720) expect(nb!.height).toBeLessThan(80); // phones: a row of tabs, not a tall list
+    expect(errors).toEqual([]);
   });
 
   test("theme toggle switches to the black theme", async ({ page }, info) => {

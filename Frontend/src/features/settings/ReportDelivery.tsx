@@ -33,7 +33,8 @@ function describe(s: Schedule) {
 }
 
 /** Settings → Report delivery: e-mail schedules and the share links that are still open. */
-export function ReportDelivery() {
+/** `bare`: inside the Settings panel, which already carries the title — only the action stays, on the end side. */
+export function ReportDelivery({ bare = false }: { bare?: boolean } = {}) {
   const { can, me } = useAuth();
   const toast = useToast();
   const ov = useApi<Overview>("/reports/delivery");
@@ -53,9 +54,9 @@ export function ReportDelivery() {
   const toggle = (s: Schedule, enabled: boolean) => act(`tg${s.id}`, () => api(`/reports/schedules/${s.id}`, { method: "PUT", body: { ...s, enabled } }));
 
   return (
-    <div className="card col gap-4 rd">
-      <div className="card-head row between">
-        <h3>Report delivery</h3>
+    <div className={bare ? "col gap-4 rd rd--bare" : "card col gap-4 rd"}>
+      <div className={bare ? "rd-bar" : "card-head row between"}>
+        {bare ? <span className="rd-bar-t">Scheduled reports are e-mailed to the people you choose; share links open without an account.</span> : <h3>Report delivery</h3>}
         {may && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit("new")}>New schedule</Button>}
       </div>
       {ov.data && !ov.data.email_configured && (
