@@ -3,7 +3,6 @@
 // so moving between pages never blanks the window.
 export const pages = {
   home: () => import("../features/home/HomePage"),
-  landing: () => import("../features/landing/LandingPage"),
   fields: () => import("../features/fields/FieldsWorkspace"),
   operations: () => import("../features/operations/OperationsPage"),
   trials: () => import("../features/trials/TrialsPage"),

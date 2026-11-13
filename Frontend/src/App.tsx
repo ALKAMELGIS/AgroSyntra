@@ -1,4 +1,5 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { toSite } from "@/lib/site";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Spinner } from "./design-system/components";
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from "./features/auth/AuthPages";
@@ -8,7 +9,6 @@ import { justSignedOut, useAuth } from "./lib/auth";
 import { pages } from "./lib/pages";
 
 const HomePage = lazy(pages.home);
-const LandingPage = lazy(pages.landing);
 const FieldsWorkspace = lazy(pages.fields);
 const OperationsPage = lazy(pages.operations);
 const TrialsPage = lazy(pages.trials);
@@ -36,12 +36,18 @@ function RequireOwner({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** The app has no landing page of its own: "/" is the public site. */
+function SiteRedirect() {
+  useEffect(() => { toSite(); }, []);
+  return null;
+}
+
 export function App() {
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
         {/* the front door: open to everyone, never redirected to /login */}
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<SiteRedirect />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -67,7 +73,7 @@ export function App() {
           <Route path="/integrations" element={<IntegrationsPage />} />
           <Route path="/sensors" element={<SensorsPage />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </Suspense>
   );

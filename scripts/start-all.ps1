@@ -28,8 +28,8 @@ trap { Fail ("AgroSyntra could not start: " + $_.Exception.Message + "`nDetails:
 
 function Open-App {
   if ($NoBrowser) { return }
-  # the system's front door is its landing page at / (the public site keeps running on :5174)
-  Start-Process 'http://127.0.0.1:5173/'
+  # the system's front door is the public site (its Sign in leads into the app on :5173)
+  Start-Process 'http://127.0.0.1:5174/'
 }
 
 function Test-Port([int]$port) {

@@ -76,6 +76,7 @@ services:
         VITE_BASEMAP_ATTRIBUTION: ${VITE_BASEMAP_ATTRIBUTION:-}
         VITE_DEFAULT_BASEMAP: ${VITE_DEFAULT_BASEMAP:-}
         VITE_MAPBOX_ACCESS_TOKEN: ${VITE_MAPBOX_ACCESS_TOKEN:-${MAPBOX_ACCESS_TOKEN:-}}
+        VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost:5174}
     depends_on: [api]
     ports: ["${WEB_PORT:-5173}:80"]
     restart: unless-stopped

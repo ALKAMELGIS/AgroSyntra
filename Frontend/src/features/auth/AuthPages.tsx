@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { ArrowLeft } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -28,7 +29,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle: string;
     <div className="auth">
       <main className="auth-panel">
         <div className="auth-top">
-          <Link to="/" className="auth-logo" aria-label="AgroSyntra — home"><Logo size={30} /></Link>
+          <a href={SITE_URL} className="auth-logo" aria-label="AgroSyntra — home"><Logo size={30} /></a>
           <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
         </div>
         <div className="auth-card">
@@ -80,7 +81,7 @@ export function LoginPage() {
         </div>
         <Button variant="primary" size="lg" loading={busy} type="submit">Login</Button>
         <p className="muted" style={{ textAlign: "center", margin: 0 }}>New to AgroSyntra? <Link to="/register">Create a free account</Link></p>
-        <p style={{ textAlign: "center", margin: 0 }}><Link to="/" className="auth-home"><ArrowLeft size={15} className="auth-flip" aria-hidden />Back to home</Link></p>
+        <p style={{ textAlign: "center", margin: 0 }}><a href={SITE_URL} className="auth-home"><ArrowLeft size={15} className="auth-flip" aria-hidden />Back to home</a></p>
       </form>
     </Frame>
   );

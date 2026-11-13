@@ -1023,21 +1023,20 @@ test("free plan: indices and tools outside the plan are shown locked and explain
   expect(failed, "requests for features outside the plan").toEqual([]);
 });
 
-test("entry: / is the landing page (no redirect), Login → /login → dashboard, Back to home → /, sign out → /", async ({ page }) => {
+test("entry: the app's / is the public site; its Sign in → /login → dashboard; Back to home and sign out → the site", async ({ page }) => {
   const errors = collectErrors(page);
-  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); localStorage.setItem("ags.home.theme", "light"); });
+  // one landing page: the app's own address forwards to the public site
   await page.goto(`${APP}/`);
-  await expect(page).toHaveURL(`${APP}/`);
+  await expect(page).toHaveURL(/:5174\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Every field");
-  await expect(page.getByRole("heading", { name: "Six disciplines, one map." })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  // the hero's Login (always visible; the top bar folds into a menu on phones)
-  await page.locator(".ld-hero").getByRole("link", { name: "Login" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator("header.nav a", { hasText: "Sign in" })).toHaveAttribute("href", /:5173\/login$/);
+  // the sign-in page: Remember me, Forgot password, and Back to home returns to the site
+  await page.goto(`${APP}/login`);
   await expect(page.getByLabel("Remember me")).toBeChecked();
   await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
   await page.getByRole("link", { name: "Back to home" }).click();
-  await expect(page).toHaveURL(`${APP}/`);
+  await expect(page).toHaveURL(/:5174\/$/);
   // sign in without "remember me": the session lives only for this browser session
   await page.goto(`${APP}/login`);
   await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
@@ -1046,10 +1045,9 @@ test("entry: / is the landing page (no redirect), Login → /login → dashboard
   await page.getByRole("button", { name: "Login" }).click();
   await page.waitForURL(/\/dashboard$/);
   expect(await page.evaluate(() => [localStorage.getItem("ags.session"), sessionStorage.getItem("ags.session")].map(Boolean))).toEqual([false, true]);
-  // signed in, the landing page offers the dashboard instead of Login
-  await page.goto(`${APP}/`);
-  await expect(page.locator(".ld-hero").getByRole("link", { name: "Open dashboard" })).toBeVisible();
-  await page.goto(`${APP}/dashboard`);
+  // an unknown address inside the app goes to the dashboard, not out to the site
+  await page.goto(`${APP}/no-such-page`);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator(".hm-hello h1")).toBeVisible(); // the page title: the farm's name
   if (await page.locator(".rail-acct").isVisible()) {
     await page.locator(".rail-acct").click();
@@ -1058,8 +1056,7 @@ test("entry: / is the landing page (no redirect), Login → /login → dashboard
     await page.locator(".rail-more").click();
     await page.getByRole("button", { name: "Sign out" }).click();
   }
-  await expect(page).toHaveURL(`${APP}/`);
-  await expect(page.locator(".ld-hero").getByRole("link", { name: "Login" })).toBeVisible();
+  await expect(page).toHaveURL(/:5174\/$/);
   expect(errors).toEqual([]);
 });
 
