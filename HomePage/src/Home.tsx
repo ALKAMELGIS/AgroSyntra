@@ -384,7 +384,6 @@ export function Home() {
 
       <section className="hero">
         <Canvas key={`m-${theme}`} className="moon" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountMoon }) => (el: HTMLElement) => mountMoon(el, { theme, y: window.innerWidth <= 720 ? 0.34 : window.innerWidth <= 1020 ? 0.36 : 0.47, r: window.innerWidth <= 720 ? 0.15 : 0.18, alpha: theme === "dark" ? 0.06 : 0.12 }))} />
-        <div className="ghost-word" aria-hidden="true" dir="ltr">AgroSyntra</div>
         <Canvas key={theme} className="tree" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountTree }) => (el: HTMLElement) => mountTree(el, { theme, moon: false }))} />
         <div className="chip glass c1" dir="ltr"><span>{t.chips[0][0]}</span><b>{t.chips[0][1]}</b><i className="up">▲</i></div>
         <div className="chip glass c2" dir="ltr"><span>{t.chips[1][0]}</span><b>{t.chips[1][1]}</b></div>
@@ -475,7 +474,6 @@ export function Home() {
 
 
       <section className="final">
-        <div className="ghost-word sm" aria-hidden="true" dir="ltr">AgroSyntra</div>
         <div className="reveal">
           <h2>{t.ctaT}<br /><em>{t.ctaT2}</em></h2>
           <p>{t.ctaP}</p>
