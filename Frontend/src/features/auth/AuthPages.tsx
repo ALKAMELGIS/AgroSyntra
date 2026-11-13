@@ -67,7 +67,7 @@ export function LoginPage() {
     finally { setBusy(false); }
   };
   return (
-    <Frame title="Welcome back" subtitle="Sign in to your workspace">
+    <Frame title="Sign in" subtitle="To your AgroSyntra workspace">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
         <Field label="Email"><Input type="email" autoComplete="username" inputMode="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>

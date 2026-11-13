@@ -7,7 +7,7 @@ test.describe("web app", () => {
   test("sign-in page is clean and usable", async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(`${APP}/login`);
-    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectNamedControls(page);
