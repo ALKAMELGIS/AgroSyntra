@@ -15,7 +15,7 @@
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28); outline: 2px solid rgba(255, 255, 255, .75); outline-offset: -2px; pointer-events: none; }
 .pc-box { position: absolute; border: 2px solid #F5B740; border-radius: 6px; pointer-events: none; }
 .pc-box.is-plant { border-color: #3DDC84; }
-.pc-box em { position: absolute; left: -2px; top: -22px; padding: 2px 6px; border-radius: 5px; background: inherit; background-color: #F5B740; color: #1b1300; font: 700 11px var(--font-body); font-style: normal; white-space: nowrap; }
+.pc-box em { position: absolute; left: -2px; top: -22px; padding: 2px 6px; border-radius: 5px; background: inherit; background-color: #F5B740; color: #1b1300; font: 600 11px var(--font-body); font-style: normal; white-space: nowrap; }
 .pc-box.is-plant em { background-color: #3DDC84; color: #062612; }
 .pc-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; padding: 24px; text-align: center; color: rgba(255, 255, 255, .85); cursor: pointer; border: 2px dashed rgba(255, 255, 255, .25); border-radius: 18px; }
 .pc-drop:hover { background: rgba(255, 255, 255, .04); }
@@ -39,8 +39,8 @@
 .pc-wait svg { color: var(--accent); }
 .pc-wait b { color: var(--text); font-size: 15px; }
 .pc-wait p { margin: 0; font-size: 13px; line-height: 1.5; }
-.pc-result small { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
-.pc-result h2 { margin: 2px 0 10px; font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: -.02em; color: #B42318; }
+.pc-result small { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.pc-result h2 { margin: 2px 0 10px; font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: #B42318; }
 .pc-result--ok h2 { color: var(--accent-strong, var(--accent)); }
 .pc-result--low h2 { color: var(--text); }
 .pc-conf { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
@@ -55,7 +55,7 @@
 .pc-alts i { height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .pc-alts em { display: block; height: 100%; background: var(--text-3); }
 .pc-alts b { text-align: end; font-variant-numeric: tabular-nums; }
-.pc-advice h4, .pc-objs h4, .pc-hist h4 { margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.pc-advice h4, .pc-objs h4, .pc-hist h4 { margin: 12px 0 6px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .pc-advice ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
 .pc-adv-sum { margin: 0; font-size: 13.5px; line-height: 1.5; font-weight: 500; }
 .pc-cause { margin: 6px 0 0; font-size: 12.5px; color: var(--text-2); }

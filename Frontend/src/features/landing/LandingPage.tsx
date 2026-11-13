@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, Cpu, Globe, Layers, Map as MapIcon, Menu, Satellite, Sparkles, Tractor, X } from "lucide-react";
+import { ArrowRight, BarChart3, Cpu, Globe, Layers, Map as MapIcon, Menu, Satellite, MessagesSquare, Tractor, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "@/design-system/components";
@@ -67,7 +67,7 @@ const AR: Copy = {
   foot: "يحتوي على بيانات Copernicus Sentinel معدّلة. الطقس من Open-Meteo.",
 };
 
-const FEAT_ICONS = [MapIcon, Satellite, Layers, Sparkles, Cpu, BarChart3];
+const FEAT_ICONS = [MapIcon, Satellite, Layers, MessagesSquare, Cpu, BarChart3];
 
 /** Three centre pivots and a block, coloured like an NDVI map — drawn here, no photograph. */
 function HeroArt() {

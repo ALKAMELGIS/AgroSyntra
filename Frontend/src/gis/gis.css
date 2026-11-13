@@ -70,7 +70,7 @@
   background: #fff;
   border-radius: 14px 14px 0 0;
 }
-.wx-panel-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; color: #0f172a; }
+.wx-panel-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; color: #0f172a; }
 .wx-panel-sub { margin: 3px 0 0; font-size: 13px; color: #64748b; font-weight: 500; line-height: 1.3; }
 .wx-panel-close {
   border: none; background: #eef1f5; border-radius: 8px;
@@ -107,7 +107,7 @@
 }
 .wx-metric-head svg { flex: none; color: #94a3b8; stroke-width: 2; }
 .wx-metric-val {
-  flex: none; font-size: 17px; font-weight: 700; font-family: var(--font-display);
+  flex: none; font-size: 17px; font-weight: 600; font-family: var(--font-display);
   line-height: 1.15; color: #0f172a; letter-spacing: -.02em;
 }
 .wx-metric-hint {
@@ -125,7 +125,7 @@
   margin-top: 5px; font-weight: 500;
 }
 .wx-forecast-title {
-  font-size: 14px; font-weight: 700; margin: 18px 0 10px; color: #0f172a;
+  font-size: 14px; font-weight: 600; margin: 18px 0 10px; color: #0f172a;
   letter-spacing: -.01em;
 }
 .wx-forecast-card {
@@ -169,7 +169,7 @@
 }
 .gis-controls > * { pointer-events: auto; }
 .gis-controls button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.08); background: rgba(14, 18, 16,.82); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(8px); transition: background var(--motion-fast), transform var(--motion-fast); }
-.gis-controls button:hover { background: rgba(22,41,74,.95); transform: scale(1.05); }
+.gis-controls button:hover { background: rgba(22,41,74,.95); }
 .gis-controls button.active { background: var(--c-green-600); border-color: transparent; }
 .gis-basemap-panel {
   position: absolute; right: calc(100% + 10px); top: 0;
@@ -182,8 +182,7 @@
   box-shadow: 0 12px 40px rgba(14, 18, 16, .55);
 }
 .gis-basemap-heading {
-  margin: 0; padding: 4px 14px 6px; font-size: 10px; font-weight: 700; letter-spacing: .06em;
-  text-transform: uppercase; color: #fff;
+  margin: 0; padding: 4px 14px 6px; font-size: 12px; font-weight: 600; color: #fff;
 }
 .gis-basemap-heading:not(:first-child) { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; }
 .gis-basemap-panel ul { list-style: none; margin: 0; padding: 0; }
@@ -208,7 +207,7 @@
   padding: 12px 14px; border-radius: var(--r-md); font-size: 12px;
   backdrop-filter: blur(8px); min-width: 180px; pointer-events: none;
 }
-.gis-legend:not(.gis-legend--vertical) strong { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.gis-legend:not(.gis-legend--vertical) strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.25; }
 .gis-legend:not(.gis-legend--vertical) .ramp { height: 8px; border-radius: 4px; margin: 6px 0 4px; }
 .gis-legend-range {
   display: flex; justify-content: space-between; gap: 8px;
@@ -241,7 +240,7 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15);
 }
 .gis-legend-tick {
-  font-size: 11px; font-weight: 700; color: #fff; line-height: 1;
+  font-size: 11px; font-weight: 600; color: #fff; line-height: 1;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   font-variant-numeric: tabular-nums;
 }
@@ -265,7 +264,7 @@
 .swipe-map { position: absolute; inset: 0; }
 .swipe-divider { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #6FD9A0; cursor: ew-resize; z-index: 3; touch-action: none; }
 .swipe-divider span { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #6FD9A0; box-shadow: 0 0 0 4px rgba(111, 217, 160,.25); }
-.swipe-divider span::before { content: "⟷"; display: grid; place-items: center; height: 100%; color: #0E1210; font-weight: 800; }
+.swipe-divider span::before { content: "⟷"; display: grid; place-items: center; height: 100%; color: #0E1210; font-weight: 600; }
 .swipe-label { position: absolute; top: 12px; z-index: 3; background: rgba(14, 18, 16,.85); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px; }
 
 /* ---------- layer manager (extends the basemap panel) */
@@ -276,7 +275,7 @@
   box-shadow: 0 18px 48px rgba(0, 0, 0, .4); backdrop-filter: blur(10px);
   animation: gis-wx-rise 180ms var(--motion-ease, ease-out);
 }
-.gis-layer-panel .gis-basemap-heading { margin: 0; padding: 8px 14px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7f92b0; }
+.gis-layer-panel .gis-basemap-heading { margin: 0; padding: 8px 14px 6px; font-size: 12px; font-weight: 600; color: #7f92b0; }
 .gis-layer-panel .gis-basemap-heading:not(:first-child) { margin-top: 6px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; }
 .gis-layer-list { list-style: none; margin: 0; padding: 0 8px; }
 .gis-layer-list li { display: grid; grid-template-columns: 30px 1fr 74px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 8px; }
@@ -302,12 +301,12 @@
   background: rgba(14, 18, 16, .92); color: #fff; padding: 7px 10px; border-radius: 8px; font-size: 12px;
   box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 260px; backdrop-filter: blur(6px);
 }
-.gis-hover strong { font-weight: 700; font-size: 12.5px; }
+.gis-hover strong { font-weight: 600; font-size: 12.5px; }
 .gis-hover span { color: #a9b8d0; font-size: 11.5px; }
 .map-label.is-culled { visibility: hidden; }
 .map-label { pointer-events: none; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; }
 .map-label-text {
-  font-family: var(--font-display); font-weight: 700; font-size: 12px; color: #fff; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 600; font-size: 12px; color: #fff; white-space: nowrap;
   text-shadow: 0 0 3px rgba(14, 18, 16,.95), 0 1px 2px rgba(14, 18, 16,.9), 0 0 8px rgba(14, 18, 16,.6);
   max-width: 180px; overflow: hidden; text-overflow: ellipsis;
 }

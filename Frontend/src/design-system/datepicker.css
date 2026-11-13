@@ -124,7 +124,7 @@ button.input.dp-trigger { width: 100%; justify-content: flex-start; }
   font-variant-numeric: tabular-nums; cursor: pointer; transition: background .12s ease; }
 .rp-day:hover:not(:disabled):not(.sel) { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .rp-day.today:not(.sel) { box-shadow: inset 0 0 0 1px var(--border-strong, var(--text-3)); }
-.rp-day.sel { background: var(--text); color: var(--surface); font-weight: 700; }
+.rp-day.sel { background: var(--text); color: var(--surface); font-weight: 600; }
 .rp-day:disabled { color: var(--text-3); opacity: .5; cursor: default; }
 .rp-day:focus-visible, .rp-btn:focus-visible, .rp-presets button:focus-visible, .rp-sel select:focus-visible, .rp-arrows button:focus-visible, .rp-x:focus-visible {
   outline: 2px solid var(--focus, #2E90FA); outline-offset: 1px; }

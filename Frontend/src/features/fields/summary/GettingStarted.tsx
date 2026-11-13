@@ -1,4 +1,4 @@
-import { PenLine, Satellite, Sparkles, Sprout, Upload, X } from "lucide-react";
+import { PenLine, Satellite, MessagesSquare, Sprout, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT } from "@/lib/api";
@@ -49,7 +49,7 @@ export function GettingStarted({ fields, canWrite, onDraw, onImport, onOpenField
         {next > 0 && first && (
           <button type="button" className="gs-go" onClick={() => onOpenField(first.id)} title={step.text}>Open <span data-no-i18n>{first.name}</span></button>
         )}
-        <button type="button" className="gs-icon" onClick={() => openAssistant()} aria-label="Ask the assistant" title="Questions? Ask the assistant"><Sparkles size={14} /></button>
+        <button type="button" className="gs-icon" onClick={() => openAssistant()} aria-label="Ask the assistant" title="Questions? Ask the assistant"><MessagesSquare size={14} /></button>
         {fields.length > 0 && <button type="button" className="gs-icon" onClick={dismiss} aria-label="Hide getting started" title="Hide"><X size={14} /></button>}
       </div>
     </section>

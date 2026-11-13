@@ -2,7 +2,7 @@
 .al { position: relative; flex: none; }
 .al-bell { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: .5px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
 .al-bell:hover { color: var(--text); border-color: var(--border-strong); }
-.al-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #D92D20; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid var(--surface); }
+.al-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #D92D20; color: #fff; font-size: 10.5px; font-weight: 600; line-height: 18px; text-align: center; border: 2px solid var(--surface); }
 .al-pop { position: absolute; z-index: 80; top: calc(100% + 8px); right: -48px; width: min(400px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 90px)); display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); border: .5px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden; }
 .al-head { display: flex; align-items: center; gap: 2px; padding: 12px 10px 8px 16px; border-bottom: .5px solid var(--border); }
 .al-head b { font-size: 15px; }
@@ -11,7 +11,7 @@
 .al-head .spin { animation: al-spin 1s linear infinite; }
 @keyframes al-spin { to { transform: rotate(360deg); } }
 .al-list { overflow-y: auto; padding: 4px 6px 8px; }
-.al-group { margin: 10px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.al-group { margin: 10px 10px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .al-item { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) 8px; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
 .al-item:hover { background: var(--surface-sunken); }
 .al-item.is-unread { background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -41,7 +41,7 @@
 }
 /* settings */
 .als { display: flex; flex-direction: column; gap: 6px; }
-.als-h { margin: 6px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.als-h { margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .als-row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; font-size: 13px; color: var(--text); cursor: pointer; }
 .als-row small { display: block; font-size: 11.5px; color: var(--text-3); font-weight: 400; }
 .als-email { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-sunken); }

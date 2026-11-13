@@ -35,7 +35,7 @@
 .fo-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .fo-sw { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .14); cursor: pointer; padding: 0; }
 .fo-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
-.fo-sw--auto::after { content: "A"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 11px/1 var(--font-body); color: #0b2a17; }
+.fo-sw--auto::after { content: "A"; position: absolute; inset: 0; display: grid; place-items: center; font: 600 11px/1 var(--font-body); color: #0b2a17; }
 .fo-sw--pick { overflow: hidden; background: conic-gradient(#e11d48, #f97316, #eab308, #16b364, #06b6d4, #3b82f6, #a855f7, #e11d48); }
 .fo-sw--pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .fo-note { margin: 0; font-size: 12px; }

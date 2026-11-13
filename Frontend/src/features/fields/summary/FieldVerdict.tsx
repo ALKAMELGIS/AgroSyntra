@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Droplets, Leaf, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Droplets, Leaf, ClipboardCheck } from "lucide-react";
 import { InfoTip } from "@/design-system/components";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT, Observation } from "@/lib/api";
@@ -53,7 +53,7 @@ export function FieldVerdict({ field, ndvi }: { field: FieldT; ndvi: Observation
         )}
       </div>
       <button type="button" className="fv-ask" onClick={() => openAssistant(`How is ${field.name} doing?`)} aria-label="Ask about this field" title="Ask about this field">
-        <Sparkles size={16} aria-hidden />
+        <ClipboardCheck size={16} aria-hidden />
       </button>
     </section>
   );

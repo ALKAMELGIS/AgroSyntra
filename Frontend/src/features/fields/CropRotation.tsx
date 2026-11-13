@@ -1,5 +1,5 @@
 import { askConfirm } from "@/design-system/confirm";
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Check, ChevronDown, Copy, Download, Leaf, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, Check, ChevronDown, Copy, Download, Leaf, MoreVertical, Pencil, Plus, Shuffle, Trash2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DateInput } from "@/design-system/DatePicker";
@@ -170,7 +170,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
             <li className="cr-legend-free"><i /><span>Not planted</span><b className="num">{num(Math.max(0, st.total - st.planted), 1)} ha</b></li>
           </ul>
         )}
-        {write && <button type="button" className="cr-allocate" aria-label="Allocate crops automatically" title="Allocate crops automatically" onClick={() => onAllocate(s.id)}><Sparkles size={13} /><span>Allocate crops</span></button>}
+        {write && <button type="button" className="cr-allocate" aria-label="Allocate crops automatically" title="Allocate crops automatically" onClick={() => onAllocate(s.id)}><Shuffle size={13} /><span>Allocate crops</span></button>}
         {st.risks > 0 && <small className="cr-risks"><TriangleAlert size={12} /><span>{`${st.risks} rotation risk${st.risks > 1 ? "s" : ""}`}</span></small>}
       </>
     );
@@ -193,7 +193,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
       {menu && <SeasonMenu anchor={menu.el} onClose={() => setMenu(null)} items={[
         { icon: <Pencil size={14} />, label: "Edit season", run: () => onSeason(menu.s.id) },
         ...(cols.indexOf(menu.s) > 0 ? [{ icon: <Copy size={14} />, label: `Copy crops from ${cols[cols.indexOf(menu.s) - 1].name}`, run: () => void copyForward(menu.s) }] : []),
-        { icon: <Sparkles size={14} />, label: "Allocate crops automatically", run: () => onAllocate(menu.s.id) },
+        { icon: <Shuffle size={14} />, label: "Allocate crops automatically", run: () => onAllocate(menu.s.id) },
         { icon: <Trash2 size={14} />, label: "Delete season", danger: true, run: () => void deleteSeason(menu.s) },
       ]} />}
     </>
@@ -371,7 +371,7 @@ export function AllocateDialog({ season, seasons, fields, cropsOf, outOf, onClos
       <Button variant="primary" icon={<Check size={15} />} loading={busy} onClick={() => void run(true)}>Allocate to fields</Button>
     </> : <>
       <Button onClick={onClose}>Cancel</Button>
-      <Button variant="primary" icon={<Sparkles size={15} />} loading={busy} disabled={!valid.length} onClick={() => void run(false)}>Preview</Button>
+      <Button variant="primary" icon={<Shuffle size={15} />} loading={busy} disabled={!valid.length} onClick={() => void run(false)}>Preview</Button>
     </>}>
       {!plan ? <>
         <p className="subtle">Choose the crops for {season.name} and how much area each should get. Fields are matched so that every crop gets close to its area while avoiding bad rotations (the same crop again too soon, shared diseases) and using good predecessors.</p>

@@ -1,6 +1,6 @@
 /* Field workspace: shared pieces used by the panels and tabs (layout lives in workspace.css). */
 .field-thumb { flex: none; border-radius: 10px; background: var(--c-navy-800); }
-.ndvi-pill { font-size: 11px; font-weight: 700; color: #0E1210; padding: 3px 7px; border-radius: 6px; }
+.ndvi-pill { font-size: 11px; font-weight: 600; color: #0E1210; padding: 3px 7px; border-radius: 6px; }
 .ws-map-canvas { position: absolute; inset: 0; }
 
 /* Base-layer picker (imagery shown for the selected field) */
@@ -28,7 +28,7 @@
   min-width: 0; line-height: 1.2; text-align: left;
 }
 .map-layer-trigger-text strong {
-  font-size: 13px; font-weight: 700; color: #fff;
+  font-size: 13px; font-weight: 600; color: #fff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;
 }
 .map-layer-trigger-text span {
@@ -225,7 +225,7 @@
   padding: 10px 12px; border-left: 1px solid var(--border); background: var(--surface);
   position: relative;
 }
-.fd-chart-side-label { font-size: 11px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.fd-chart-side-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .fd-chart-side-val { font-size: 22px; font-family: var(--font-display); line-height: 1.1; }
 .fd-chart-side-icon { color: var(--text-3); margin-bottom: 2px; }
 .fd-chart-dl {

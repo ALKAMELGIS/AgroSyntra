@@ -1,4 +1,4 @@
-import { ArrowRight, BellRing, Bell, FileUp, PenTool, Satellite, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Layers, Leaf, Map as MapIcon, MapPin, Moon, Plus, RadioTower, Ruler, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
+import { ArrowRight, BellRing, Bell, FileUp, PenTool, Satellite, Cloud, CloudRain, CloudSun, ClipboardList, Droplets, Gauge, Map as MapIcon, MapPin, Moon, Plus, RadioTower, ScanLine, Search, Sun, Sunrise, Sunset, Wind } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FieldThumb } from "@/features/fields/FieldExplorer";
@@ -28,9 +28,6 @@ function sunTimes(lat: number, lon: number, day = new Date()): { rise: Date; set
 
 const hhmm = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-function greeting(h: number) {
-  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
 
 function WeatherIcon({ cloud, rain, night, size = 54 }: { cloud: number; rain: number; night: boolean; size?: number }) {
   if (rain > 0.2) return <CloudRain size={size} className="hm-wx-ic hm-wx-ic--rain" />;
@@ -45,7 +42,7 @@ function WeatherIcon({ cloud, rain, night, size = 54 }: { cloud: number; rain: n
  * the farm with sunrise/sunset and a spraying hint, shortcuts, the fields with their latest vegetation, latest alerts.
  */
 export default function HomePage() {
-  const { me } = useAuth();
+  const { org } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState("");
   const fields = useApi<FieldT[]>("/fields", []);
@@ -54,7 +51,6 @@ export default function HomePage() {
   const wx = useApi<FieldWeather>(first ? `/fields/${first.id}/weather` : null, [first?.id]);
   const alerts = useApi<{ items: AlertT[]; unread: number }>("/alerts?limit=4", []);
   const now = new Date();
-  const name = (me?.user.full_name || "").split(" ")[0];
   const hits = q.trim() ? list.filter((f) => `${f.name} ${f.crops[0]?.crop ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const total = list.reduce((s, f) => s + f.area_ha, 0);
   // area-weighted average of each field's latest clear NDVI (fields without an image yet are left out)
@@ -78,7 +74,8 @@ export default function HomePage() {
         <div className="hm-hero-in">
           <div className="hm-hello">
             <div>
-              <h1><span>Hello,</span> <b><span>{greeting(now.getHours())}</span>{name && <bdi className="hm-name" data-no-i18n>{name}</bdi>}</b></h1>
+              {/* the page names its context: the farm, then the day */}
+              <h1>{org?.org_name ? <bdi data-no-i18n>{org.org_name}</bdi> : "Dashboard"}</h1>
               <p className="num">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
             <div className="hm-head-acts">
@@ -91,7 +88,7 @@ export default function HomePage() {
           </div>
           <label className="hm-search">
             <Search size={18} aria-hidden />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fields or crops…" aria-label="Search fields or crops" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fields" aria-label="Search fields or crops" />
           </label>
           {hits.length > 0 && (
             <ul className="hm-hits" role="listbox">
@@ -104,12 +101,12 @@ export default function HomePage() {
       <div className="hm-body">
         {list.length > 0 && (
           <section className="hm-kpis" aria-label="Farm at a glance">
-            <div className="hm-kpi"><span className="hm-kpi-ic hm-c1"><Layers size={18} /></span><span><small>Fields</small><b className="num">{list.length}</b></span></div>
-            <div className="hm-kpi"><span className="hm-kpi-ic hm-c3"><Ruler size={18} /></span><span><small>Total area</small><b className="num">{ha(total, 0)}</b></span></div>
-            <div className="hm-kpi"><span className="hm-kpi-ic hm-c1"><Leaf size={18} /></span>
+            <div className="hm-kpi"><span><small>Fields</small><b className="num">{list.length}</b></span></div>
+            <div className="hm-kpi"><span><small>Total area</small><b className="num">{ha(total, 0)}</b></span></div>
+            <div className="hm-kpi">
               <span><small>Average NDVI</small><b className="num">{avgNdvi != null ? num(avgNdvi, 2) : "—"}</b>
                 {lastImage && <em className="num">{`Latest image ${new Date(lastImage).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}</em>}</span></div>
-            <button type="button" className="hm-kpi hm-kpi--btn" onClick={openAlerts}><span className="hm-kpi-ic hm-c5"><Bell size={18} /></span>
+            <button type="button" className="hm-kpi hm-kpi--btn" onClick={openAlerts}>
               <span><small>Unread alerts</small><b className="num">{alerts.data?.unread ?? "—"}</b></span></button>
           </section>
         )}

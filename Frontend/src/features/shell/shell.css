@@ -69,7 +69,7 @@
   }
   .rail-item.active svg { width: 19px; height: 19px; }
   .rail-item.active::after { content: none; }
-  .rail-item.active .rail-label { font-weight: 700; letter-spacing: 0; }
+  .rail-item.active .rail-label { font-weight: 600; letter-spacing: 0; }
   .rail-item:focus-visible { box-shadow: none; }
   .org-switch { position: static; width: auto; padding: 8px 12px 0; }
 
@@ -108,7 +108,7 @@
 .cmdk-input input::placeholder { color: var(--text-3); }
 .cmdk kbd { font: 600 11px/1 var(--font-body); color: var(--text-3); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 3px 6px; background: var(--surface-2, var(--surface)); }
 .cmdk-list { overflow-y: auto; padding: 6px 8px 8px; overscroll-behavior: contain; }
-.cmdk-group { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: 12px 10px 6px; }
+.cmdk-group { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 12px 10px 6px; }
 .cmdk-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--text); cursor: pointer; }
 .cmdk-item.on { background: var(--action-selected); }
 .cmdk-item.on .cmdk-ico { color: var(--accent-strong); border-color: transparent; background: var(--surface); }
@@ -136,7 +136,7 @@
 
 /* side rail: main sections + one account / organization menu at the bottom (everything visible, nothing cut) */
 .rail::-webkit-scrollbar { display: none; }
-.rail-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.rail-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
 .rail-acct.active .rail-avatar, .rail-acct:hover .rail-avatar { background: #fff; color: var(--rail); }
 .rail-avatar--lg { width: 38px; height: 38px; font-size: 13px; background: var(--accent); color: #fff; box-shadow: none; flex: none; }
 .acct-backdrop { position: fixed; inset: 0; z-index: 95; }
@@ -147,7 +147,7 @@
 .acct-id b { font-size: 13.5px; }
 .acct-id small { font-size: 12px; }
 .acct-menu .select { margin: 0 4px 6px; width: auto; }
-.acct-heading { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.acct-heading { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .acct-item { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: none; border-radius: 9px; background: none; font-size: 13.5px; color: var(--text); text-decoration: none !important; cursor: pointer; text-align: start; }
 .acct-item svg { color: var(--text-2); flex: none; }
 .acct-item:hover, .acct-item:focus-visible { background: var(--surface-2); outline: none; }
@@ -183,7 +183,7 @@
 .rail--wide .rail-label { font-size: 13.5px; font-weight: 500; text-align: start; letter-spacing: 0; }
 .rail--wide .rail-item.active { background: rgba(255, 255, 255, .13); }
 .rail--wide .rail-item.active .rail-label { font-weight: 650; letter-spacing: 0; }
-.rail--wide .rail-heading { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .42); }
+.rail--wide .rail-heading { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .42); }
 .rail-heading--btn { width: 100%; border: none; background: none; cursor: pointer; border-radius: 6px; }
 .rail-heading--btn:hover { color: rgba(255, 255, 255, .8); }
 .rail-heading--btn svg { transition: transform .2s; }
@@ -197,7 +197,7 @@
 .rail-org-wrap { position: relative; flex: 1; min-width: 0; }
 .rail-org { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px; border: none; border-radius: 10px; background: none; color: #fff; cursor: pointer; text-align: start; }
 .rail-org:hover, .rail-org[aria-expanded="true"] { background: rgba(255, 255, 255, .08); }
-.rail-org-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: #fff; color: var(--rail); font-weight: 800; font-size: 14px; }
+.rail-org-mark { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: #fff; color: var(--rail); font-weight: 600; font-size: 14px; }
 .rail-org-mark--sm { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; background: var(--accent); color: #fff; }
 .rail-org-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .rail-org-text b { font-size: 13.5px; font-weight: 650; }

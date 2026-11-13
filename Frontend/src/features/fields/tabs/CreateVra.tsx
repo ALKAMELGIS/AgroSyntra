@@ -1,4 +1,4 @@
-import { Check, Circle, CircleDot, FlaskConical, Layers, Satellite, Shield, Sparkles, Sprout, X } from "lucide-react";
+import { Check, Circle, CircleDot, FlaskConical, Layers, Satellite, Shield, FlaskRound, Sprout, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Progress, useToast } from "@/design-system/components";
 import { api, type FieldT, type Job, type ZoneMapT } from "@/lib/api";
@@ -11,7 +11,7 @@ type Source = "productivity" | "ndvi" | "soil";
 const KIND_CARDS: { id: RxKind; label: string; icon: typeof Sprout }[] = [
   { id: "planting", label: "Planting", icon: Sprout },
   { id: "crop_protection", label: "Crop protection", icon: Shield },
-  { id: "fertilizer", label: "Fertilizer application", icon: Sparkles },
+  { id: "fertilizer", label: "Fertilizer application", icon: FlaskRound },
   { id: "multiple", label: "Multiple inputs", icon: Layers },
 ];
 

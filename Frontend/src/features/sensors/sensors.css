@@ -2,9 +2,9 @@
 .sn { display: grid; grid-template-columns: 340px minmax(0, 1fr); height: 100%; min-height: 0; background: var(--surface); }
 .sn-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-inline-end: 1px solid var(--border); background: var(--surface); }
 .sn-head { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.sn-head h1 { font-size: 15px; font-weight: 700; }
+.sn-head h1 { font-size: 15px; font-weight: 600; }
 .sn-tabs { display: flex; width: 100%; padding: 3px; border-radius: 10px; background: var(--surface-sunken); }
-.sn-tabs span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font-size: 12.5px; font-weight: 700; background: var(--surface); box-shadow: 0 1px 2px rgba(14, 18, 16, .08); }
+.sn-tabs span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: var(--surface); box-shadow: 0 1px 2px rgba(14, 18, 16, .08); }
 .sn-pad { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 .sn-skel { height: 76px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-sunken), var(--surface-2), var(--surface-sunken)); background-size: 200% 100%; animation: cr-shimmer 1.4s linear infinite; }
 .sn-skel--chart { height: 120px; margin-top: 10px; }

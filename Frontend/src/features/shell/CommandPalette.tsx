@@ -1,4 +1,4 @@
-import { type LucideIcon, Sparkles, BarChart3, ClipboardList, CornerDownLeft, CreditCard, FlaskConical, Languages, LogOut, Map, MapPin, Moon, Search, Settings, Shield, Tractor, Users } from "lucide-react";
+import { type LucideIcon, MessagesSquare, BarChart3, ClipboardList, CornerDownLeft, CreditCard, FlaskConical, Languages, LogOut, Map, MapPin, Moon, Search, Settings, Shield, Tractor, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type FieldT } from "@/lib/api";
@@ -35,7 +35,7 @@ export function CommandPalette({ open, onClose, toggleTheme }: { open: boolean; 
       { id: "p-ops", group: "Pages", label: "Operations", icon: ClipboardList, run: go("/operations") },
       { id: "p-trials", group: "Pages", label: "Trials", icon: FlaskConical, run: go("/trials") },
       { id: "p-an", group: "Pages", label: "Analytics", icon: BarChart3, run: go("/analytics") },
-      { id: "p-ai", group: "Pages", label: "Assistant", icon: Sparkles, run: go("/assistant") },
+      { id: "p-ai", group: "Pages", label: "Assistant", icon: MessagesSquare, run: go("/assistant") },
       { id: "p-team", group: "Pages", label: "Team", icon: Users, run: go("/team") },
       { id: "p-bill", group: "Pages", label: "Billing", icon: CreditCard, run: go("/billing") },
       { id: "p-set", group: "Pages", label: "Settings", icon: Settings, run: go("/settings") },
@@ -46,7 +46,7 @@ export function CommandPalette({ open, onClose, toggleTheme }: { open: boolean; 
       hint: [`${f.area_ha.toFixed(1)} ha`, f.crops?.[0]?.crop].filter(Boolean).join(" · "), run: go(`/fields/${f.id}`),
     }));
     const actions: Item[] = [
-      { id: "a-ai", group: "Actions", label: "Ask the farm assistant", icon: Sparkles, run: () => { onClose(); openAssistant(q.trim() || undefined); } },
+      { id: "a-ai", group: "Actions", label: "Ask the farm assistant", icon: MessagesSquare, run: () => { onClose(); openAssistant(q.trim() || undefined); } },
       { id: "a-theme", group: "Actions", label: "Switch theme", icon: Moon, run: () => { toggleTheme(); onClose(); } },
       { id: "a-lang", group: "Actions", label: currentLang() === "ar" ? "English" : "العربية", icon: Languages, run: () => setLang(currentLang() === "ar" ? "en" : "ar") },
       { id: "a-out", group: "Actions", label: "Sign out", icon: LogOut, run: () => { onClose(); logout(); } },

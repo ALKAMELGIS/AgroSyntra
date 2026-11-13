@@ -1,4 +1,4 @@
-import { ArrowUpRight, Shield, Sprout, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Shield, Sprout, FlaskRound, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/design-system/components";
 import type { FieldT, Observation, ZoneMapT } from "@/lib/api";
@@ -86,7 +86,7 @@ export function VraCard({ field, zoneMaps, latest, onCreateRx }: { field: FieldT
 type Kind = "seeding" | "fertilization" | "spraying";
 const KIND_UI: { id: Kind; label: string; icon: typeof Sprout }[] = [
   { id: "seeding", label: "Planting", icon: Sprout },
-  { id: "fertilization", label: "Fertiliser application", icon: Sparkles },
+  { id: "fertilization", label: "Fertiliser application", icon: FlaskRound },
   { id: "spraying", label: "Crop protection", icon: Shield },
 ];
 const UNITS: Record<Kind, string[]> = { seeding: ["seeds/ha", "kg/ha", "plants/ha"], fertilization: ["kg/ha", "l/ha", "t/ha"], spraying: ["l/ha", "kg/ha", "ml/ha"] };

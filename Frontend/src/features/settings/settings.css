@@ -32,7 +32,7 @@
 
 .set-head { display: flex; align-items: center; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
 .set-head-ic { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-lg); background: var(--accent-soft); color: var(--accent-strong); }
-.set-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.set-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .set-head p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
 
 /* who you are — the top of Profile */
@@ -41,7 +41,7 @@
 .set-id .badge { margin-inline-start: auto; }
 .set-avatar {
   width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%;
-  background: linear-gradient(135deg, var(--c-green-500), var(--c-green-700)); color: #fff; font-weight: 700; font-size: 16px; letter-spacing: .02em;
+  background: linear-gradient(135deg, var(--c-green-500), var(--c-green-700)); color: #fff; font-weight: 600; font-size: 16px; letter-spacing: .02em;
 }
 
 /* labelled settings: label + why on the start side, the control on the end side */

@@ -1,7 +1,4 @@
-import {
-  Camera, CloudSun, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw,
-  ScanLine, SendHorizontal, Sparkles, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X,
-} from "lucide-react";
+import { Camera, CloudSun, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -200,7 +197,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       onDragOver={page ? (e) => e.preventDefault() : undefined} onDrop={page ? (e) => { e.preventDefault(); void upload(e.dataTransfer.files); } : undefined}>
       {variant === "pop" && (
         <header className="asst-head">
-          <span className="asst-badge"><Sparkles size={14} aria-hidden /></span>
+          <span className="asst-badge"><MessagesSquare size={14} aria-hidden /></span>
           <div className="asst-title" data-no-i18n><b>{ar ? "مساعد AgroSyntra" : "AgroSyntra Assistant"}</b><span>{status}</span></div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
@@ -212,7 +209,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       {page && (
         <header className="asst-top">
           <div className="asst-top-row" data-no-i18n>
-            <span className="asst-badge"><Sparkles size={16} aria-hidden /></span>
+            <span className="asst-badge"><MessagesSquare size={16} aria-hidden /></span>
             <span className="asst-top-title"><b>{ar ? "المساعد الزراعي" : "Farm assistant"}</b><small><i />{status}</small></span>
             <span className="grow" />
             {"speechSynthesis" in window && (
@@ -244,13 +241,13 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
           <div className="asst-hello" data-no-i18n>
-            <span className="asst-hello-mark"><Sparkles size={page ? 22 : 18} aria-hidden /></span>
+            <span className="asst-hello-mark"><MessagesSquare size={page ? 22 : 18} aria-hidden /></span>
             <h3>{ar ? "كيف أساعدك في مزرعتك اليوم؟" : "How can I help on your farm today?"}</h3>
             <p>{ar ? "أجيب من بيانات حقولك: صور الأقمار الصناعية، والموازنة المائية، والطقس، والتربة، والحساسات، والعمليات — ومن الملفات التي ترفقها."
               : "I answer from your own fields — satellite images, water balance, weather, soil, sensors and planned work — and from the files you attach."}</p>
             {page && (
               <div className="asst-starters">
-                {START[lang].map((s) => <button key={s} type="button" onClick={() => ask(s)}><Sparkles size={14} aria-hidden />{s}</button>)}
+                {START[lang].map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
                 <button type="button" onClick={() => picker.current?.click()}><Paperclip size={14} aria-hidden />{ar ? "حلّل ملفاً (Excel أو Word أو PDF)" : "Analyse a file (Excel, Word, PDF)"}</button>
                 <button type="button" onClick={() => nav("/assistant/camera")}><ScanLine size={14} aria-hidden />{ar ? "شخّص ورقة نبات بالكاميرا" : "Diagnose a leaf with the camera"}</button>
               </div>
@@ -342,7 +339,7 @@ export function Assistant() {
     <>
       <button type="button" className={`asst-fab${open ? " on" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
         aria-label="Ask the farm assistant" title="Ask the farm assistant">
-        {open ? <X size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}
+        {open ? <X size={18} aria-hidden /> : <MessagesSquare size={18} aria-hidden />}
       </button>
       {open && <Chat variant="pop" onClose={() => setOpen(false)} pending={pending} onPendingDone={() => setPending(undefined)} />}
     </>

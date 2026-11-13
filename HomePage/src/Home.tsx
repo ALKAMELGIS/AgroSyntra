@@ -404,7 +404,7 @@ export function Home() {
       </section>
 
       <div className="marquee" dir="ltr" aria-hidden="true">
-        <div className="track">{[...t.strip, ...t.strip].map((x, i) => <span key={i} className="pill glass">{x}</span>)}</div>
+        <div className="track">{t.strip.map((x, i) => <span key={i} className="pill glass">{x}</span>)}</div>
       </div>
 
       <Devices t={t} theme={theme} lang={lang} />

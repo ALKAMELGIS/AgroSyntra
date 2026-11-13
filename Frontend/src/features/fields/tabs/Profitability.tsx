@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Coins, FlaskConical, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Coins, FlaskConical, ClipboardList } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Spinner, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -102,7 +102,7 @@ export function Profitability({ yieldId, rxId, crop, onOpenRx }: { yieldId: stri
                 <small className="subtle">Same zones and products, the advised rates, and the reason written on each zone.</small>
               </div>
               <label className="pf-trial"><input type="checkbox" checked={trial} onChange={(ev) => setTrial(ev.target.checked)} /> With trial strips</label>
-              <Button variant="primary" icon={<Sparkles size={15} />} loading={busy} onClick={createNext}>Create prescription</Button>
+              <Button variant="primary" icon={<ClipboardList size={15} />} loading={busy} onClick={createNext}>Create prescription</Button>
             </div>
           )}
         </>

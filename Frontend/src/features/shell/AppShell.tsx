@@ -1,4 +1,4 @@
-import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, Sparkles, Sun, Tractor, Users, X, House } from "lucide-react";
+import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -16,7 +16,7 @@ const NAV = [
   { to: "/dashboard", label: "Dashboard", long: "Dashboard", icon: House, primary: true, group: "" },
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
   { to: "/manage", label: "Field", long: "Field", icon: Layers, primary: false, group: "" },
-  { to: "/assistant", label: "Assistant", long: "Assistant", icon: Sparkles, primary: false, group: "" },
+  { to: "/assistant", label: "Assistant", long: "Assistant", icon: MessagesSquare, primary: false, group: "" },
   { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
   { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
   { to: "/trials", label: "Trials", long: "Trials", icon: FlaskConical, primary: false, group: "Planning" },
