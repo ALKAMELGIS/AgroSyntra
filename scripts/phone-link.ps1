@@ -7,6 +7,7 @@
 # Started hidden by start-all.ps1 (one copy). Log: .local\logs\phone-link.log
 param([int]$Port = 5180)
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is many times slower with its progress bar
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $logs = Join-Path $root '.local\logs'
