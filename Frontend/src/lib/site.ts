@@ -4,7 +4,7 @@
 const local = location.port === "5173" || location.port === "5174";
 const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, "");
 export const SITE_URL: string = configured ? `${configured}/`
-  : local ? `${location.protocol}//${location.hostname}:5174/` : `${location.origin}/login`;
+  : local ? `${location.protocol}//${location.hostname}:5174/` : `${location.origin}${import.meta.env.BASE_URL}login`;
 
 /** Go to the public site (replacing the current entry, so Back does not bounce through the app's "/"). */
 export function toSite(): void { window.location.replace(SITE_URL); }

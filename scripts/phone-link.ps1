@@ -108,34 +108,38 @@ function Stand-Down {
   if ($script:preview -and -not $script:preview.HasExited) { try { Stop-Process -Id $script:preview.Id -Force } catch { } }
 }
 
-# the web app on GitHub Pages (https://alkamelgis.github.io): the same phone build, published to the public
-# ALKAMELGIS.github.io repository with this computer's GitHub sign-in. It finds the server like the phone app does.
-$pagesRepo = 'https://github.com/ALKAMELGIS/ALKAMELGIS.github.io.git'
+# the web app on GitHub Pages (https://alkamelgis.github.io/AgroSyntra-Management/): a build for that address,
+# pushed to the gh-pages branch of the public AgroSyntra-Management repository with this computer's GitHub sign-in
+# (its main branch is not touched). It finds the server like the phone app does.
+$pagesRepo = 'https://github.com/ALKAMELGIS/AgroSyntra-Management.git'
+$pagesBase = '/AgroSyntra-Management/'
 $pagesDir = Join-Path $root '.local\pages'
 $pagesStamp = Join-Path $root '.local\pages-published.txt'
 $pagesTried = [datetime]::MinValue
 function Publish-Pages {
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
   $stamp = Get-Content $stampFile -ErrorAction SilentlyContinue
-  if (-not $stamp -or (Get-Content $pagesStamp -ErrorAction SilentlyContinue) -eq $stamp) { return }
+  if (-not $stamp -or (Get-Content $pagesStamp -ErrorAction SilentlyContinue) -eq "$pagesBase $stamp") { return }
   if (((Get-Date) - $script:pagesTried).TotalMinutes -lt 5) { return }  # after a failure, try again every 5 minutes
   $script:pagesTried = Get-Date
   try {
     $env:GIT_TERMINAL_PROMPT = '0'
-    if (-not (Test-Path (Join-Path $pagesDir '.git'))) {
-      New-Item -ItemType Directory -Force -Path $pagesDir | Out-Null
-      & git -C $pagesDir init -q 2>&1 | Out-Null
-      & git -C $pagesDir config core.autocrlf false 2>&1 | Out-Null
-      & git -C $pagesDir remote add origin $pagesRepo 2>&1 | Out-Null
-    }
-    Get-ChildItem $pagesDir -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
-    Copy-Item -Path (Join-Path $dist '*') -Destination $pagesDir -Recurse -Force
+    Push-Location $front
+    & cmd.exe /c "npx vite build --base $pagesBase --outDir dist-pages --emptyOutDir > ""$logs\pages-build.log"" 2>&1"
+    $ok = $LASTEXITCODE -eq 0
+    Pop-Location
+    if (-not $ok) { Log 'GitHub Pages build failed (see pages-build.log).'; return }
+    if (Test-Path (Join-Path $pagesDir '.git')) { Remove-Item $pagesDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $pagesDir | Out-Null
+    & git -C $pagesDir init -q -b gh-pages 2>&1 | Out-Null
+    & git -C $pagesDir config core.autocrlf false 2>&1 | Out-Null
+    Copy-Item -Path (Join-Path $front 'dist-pages\*') -Destination $pagesDir -Recurse -Force
     Copy-Item (Join-Path $pagesDir 'index.html') (Join-Path $pagesDir '404.html') -Force  # every app address opens the app
     Set-Content -Path (Join-Path $pagesDir '.nojekyll') -Value ''
     & git -C $pagesDir add -A 2>&1 | Out-Null
     & git -C $pagesDir -c user.name='AgroSyntra' -c user.email='pages@agrosyntra.app' commit -q -m "AgroSyntra web app $stamp" 2>&1 | Out-Null
-    $out = & git -C $pagesDir push -q -f origin HEAD:main 2>&1
-    if ($LASTEXITCODE -eq 0) { Set-Content -Path $pagesStamp -Value $stamp; Log 'Published the web app to GitHub Pages.' }
+    $out = & git -C $pagesDir push -q -f $pagesRepo gh-pages 2>&1
+    if ($LASTEXITCODE -eq 0) { Set-Content -Path $pagesStamp -Value "$pagesBase $stamp"; Log 'Published the web app to GitHub Pages.' }
     else { Log "GitHub Pages publish failed: $((@($out) | Where-Object { $_ -notmatch '^warning:' }) -join ' ')" }
   } catch { Log "GitHub Pages publish failed: $($_.Exception.Message)" }
 }
@@ -156,7 +160,7 @@ while ($true) {
   try {
     # an update changed the app: build again, publish it, serve the new build (same tunnel, same address)
     $built = Build-App
-    if ($built -or -not (Test-Path $pagesStamp) -or ((Get-Content $pagesStamp -ErrorAction SilentlyContinue) -ne (Get-Content $stampFile -ErrorAction SilentlyContinue))) { Publish-Pages }
+    Publish-Pages
     if (Server-Active) { Stand-Down; continue }
     if ($standby) { $standby = $false; Log 'The cloud server is gone: this computer serves phones again.' }
     if ($built) { Start-Preview }

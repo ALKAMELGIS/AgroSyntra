@@ -37,7 +37,7 @@ async function ort(): Promise<typeof OrtNS> {
 
 let manifestP: Promise<Manifest> | null = null;
 export function manifest(): Promise<Manifest> {
-  manifestP ??= fetch("/models/manifest.json").then((r) => { if (!r.ok) throw new Error("Plant models are not installed"); return r.json(); });
+  manifestP ??= fetch(`${import.meta.env.BASE_URL}models/manifest.json`).then((r) => { if (!r.ok) throw new Error("Plant models are not installed"); return r.json(); });
   return manifestP;
 }
 
@@ -49,8 +49,8 @@ export function loadClassifier(): Promise<Loaded> {
   clsP ??= (async () => {
     const [o, m] = await Promise.all([ort(), manifest()]);
     const [s, lab] = await Promise.all([
-      o.InferenceSession.create(`/models/${m.classifier.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
-      fetch(`/models/${m.classifier.labels}`).then((r) => r.json()),
+      o.InferenceSession.create(`${import.meta.env.BASE_URL}models/${m.classifier.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
+      fetch(`${import.meta.env.BASE_URL}models/${m.classifier.labels}`).then((r) => r.json()),
     ]);
     return { s, m, classes: lab.classes, mean: lab.mean, std: lab.std };
   })().catch((e) => { clsP = null; throw e; });
@@ -60,7 +60,7 @@ export function loadClassifier(): Promise<Loaded> {
 export function loadDetector() {
   detP ??= (async () => {
     const [o, m] = await Promise.all([ort(), manifest()]);
-    const s = await o.InferenceSession.create(`/models/${m.detector.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    const s = await o.InferenceSession.create(`${import.meta.env.BASE_URL}models/${m.detector.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
     return { s, m };
   })().catch((e) => { detP = null; throw e; });
   return detP;
