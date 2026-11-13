@@ -79,7 +79,7 @@ export default function TeamPage() {
       {created && (
         <Modal title="Invitation created" onClose={() => setCreated(null)}>
           <Alert tone="info">Share this code with {created.email} — it is shown only once and expires in 7 days. They sign up or sign in with that email, then paste it on the Team page.</Alert>
-          <div className="row"><Input readOnly value={created.token} /><Button icon={<Copy size={14} />} onClick={() => { navigator.clipboard.writeText(created.token!); toast("Copied"); }}>Copy</Button></div>
+          <div className="row"><Input readOnly value={created.token} /><Button icon={<Copy size={14} />} onClick={() => { void navigator.clipboard?.writeText(created.token!); toast("Copied"); }}>Copy</Button></div>
           <p className="subtle mono" style={{ wordBreak: "break-all" }}>{link}</p>
         </Modal>
       )}

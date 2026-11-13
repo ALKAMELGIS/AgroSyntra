@@ -95,7 +95,7 @@ export async function syncOutbox(): Promise<number> {
  * Create a note now if possible, otherwise queue it. Resolves with the saved note, or a local "pending" note.
  */
 export async function submitNote(body: Record<string, unknown>, photos: Blob[]): Promise<{ note: Note; queued: boolean }> {
-  const q: Queued = { client_id: crypto.randomUUID(), body, photos: [...photos], created: new Date().toISOString() };
+  const q: Queued = { client_id: newId(), body, photos: [...photos], created: new Date().toISOString() };
   try { await put(q); } catch { /* storage blocked: still try online */ }
   try {
     if (navigator.onLine === false) throw new ApiError(0, "offline", "You are offline");
@@ -145,4 +145,14 @@ if (typeof window !== "undefined" && typeof indexedDB !== "undefined") {
   void load().then(() => syncOutbox());
   window.addEventListener("online", () => { void syncOutbox(); });
   setInterval(() => { if (items.length) void syncOutbox(); }, 30_000);
+}
+
+/** crypto.randomUUID exists only on https / localhost; the phone app opens the system over the local network (http) */
+function newId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }

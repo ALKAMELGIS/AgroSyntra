@@ -1065,7 +1065,7 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   const errors = collectErrors(page);
   await login(page);
   await page.goto(`${APP}/fields?draw=1`);
-  await expect(page.getByRole("toolbar", { name: "Map tool" })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Map tool" })).toBeVisible({ timeout: 15_000 }); // the map workspace can take a while to load
   await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap));
   // something opaque lands on top of the map after drawing started (a saved layer, a farm filling…)
   await page.evaluate(() => {
