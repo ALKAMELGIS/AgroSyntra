@@ -80,6 +80,11 @@ function Start-Updater {
   if (-not (Test-Path (Join-Path $root '.git')) -or -not (Get-Command git -ErrorAction SilentlyContinue)) { return }
   $running = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*auto-update.ps1*-Watch*' }
+  # a watcher that stopped beating (stuck) is replaced
+  $beat = Get-Item (Join-Path $root '.local\updater-heartbeat.txt') -ErrorAction SilentlyContinue
+  if ($running -and (-not $beat -or ((Get-Date) - $beat.LastWriteTime).TotalMinutes -gt 10)) {
+    $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; $running = $null
+  }
   if ($running) { return }
   Start-Process conhost.exe -WorkingDirectory $root -WindowStyle Hidden -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', """$root\scripts\auto-update.ps1""", '-Watch'
 }

@@ -53,7 +53,8 @@ if (-not $remote) { Invoke-Git @('remote', 'add', 'origin', $repoUrl) | Out-Null
 elseif ($remote -notlike '*ALKAMELGIS/AgroSyntra*' -and $remote -notlike '*ALKAMELGIS/agrosyntra*') { Invoke-Git @('remote', 'set-url', 'origin', $repoUrl) | Out-Null }
 
 function Update-Once {
-  try { Invoke-Git @('fetch', '-q', 'origin', $branch) | Out-Null } catch { Log "GitHub could not be reached ($($_.Exception.Message.Split("`n")[0])). Trying again later."; return $false }
+  # never wait on a stalled connection or a sign-in prompt nobody sees
+  try { Invoke-Git @('-c', 'credential.interactive=false', '-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=30', 'fetch', '-q', 'origin', $branch) | Out-Null } catch { Log "GitHub could not be reached ($($_.Exception.Message.Split("`n")[0])). Trying again later."; return $false }
   $new = (Invoke-Git @('rev-parse', "origin/$branch")).Trim()
   $old = (& git -C $root rev-parse -q --verify HEAD 2>$null)
   if ($old) { $old = "$old".Trim() }
@@ -107,5 +108,7 @@ while ($true) {
       }
     }
   } catch { Log "Update failed: $($_.Exception.Message)" }
+  # heartbeat: start-all.ps1 and phone-link.ps1 restart a watcher that stopped beating
+  try { Set-Content -Path (Join-Path $root '.local\updater-heartbeat.txt') -Value (Get-Date -Format o) } catch { }
   Start-Sleep -Seconds $Interval
 }

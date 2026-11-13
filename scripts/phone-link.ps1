@@ -116,6 +116,7 @@ $pagesBase = '/AgroSyntra-Management/'
 $pagesDir = Join-Path $root '.local\pages'
 $pagesStamp = Join-Path $root '.local\pages-published.txt'
 $pagesTried = [datetime]::MinValue
+$revived = [datetime]::MinValue
 function Publish-Pages {
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
   $stamp = Get-Content $stampFile -ErrorAction SilentlyContinue
@@ -161,6 +162,12 @@ while ($true) {
     # an update changed the app: build again, publish it, serve the new build (same tunnel, same address)
     $built = Build-App
     Publish-Pages
+    # the update watcher stopped beating: start-all replaces it (and this script, when it changed)
+    $beat = Get-Item (Join-Path $root '.local\updater-heartbeat.txt') -ErrorAction SilentlyContinue
+    if ($beat -and ((Get-Date) - $beat.LastWriteTime).TotalMinutes -gt 10 -and ((Get-Date) - $script:revived).TotalMinutes -gt 15) {
+      $script:revived = Get-Date; Log 'The update watcher stopped: starting it again.'
+      Start-Process conhost.exe -WorkingDirectory $root -WindowStyle Hidden -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', """$root\scripts\start-all.ps1""", '-Quiet', '-NoBrowser'
+    }
     if (Server-Active) { Stand-Down; continue }
     if ($standby) { $standby = $false; Log 'The cloud server is gone: this computer serves phones again.' }
     if ($built) { Start-Preview }
