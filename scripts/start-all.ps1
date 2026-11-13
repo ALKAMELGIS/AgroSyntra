@@ -75,6 +75,16 @@ function Need-Install([string]$dir) {
 }
 $installs = @('Frontend', 'HomePage') | Where-Object { Need-Install $_ }
 
+# automatic updates from GitHub (set up once with scripts\auto-update.ps1): keep its hidden watcher running
+function Start-Updater {
+  if (-not (Test-Path (Join-Path $root '.git')) -or -not (Get-Command git -ErrorAction SilentlyContinue)) { return }
+  $running = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*auto-update.ps1*-Watch*' }
+  if ($running) { return }
+  Start-Process conhost.exe -WorkingDirectory $root -WindowStyle Hidden -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', """$root\scripts\auto-update.ps1""", '-Watch'
+}
+Start-Updater
+
 # the API runs without auto-reload (on Windows a reload can hang it): restart it when its code changed since it started
 $apiStamp = Join-Path $root '.local\api-code.txt'
 $apiCode = "$((Get-ChildItem "$root\Backend\app" -Recurse -Filter *.py -ErrorAction SilentlyContinue | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)"
