@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     refresh_token_days: int = 30
 
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174"]
+    # the web app's GitHub Pages copy (https://<owner>.github.io) calls the API from there
+    cors_origin_regex: str | None = r"https://alkamelgis\.github\.io"
 
     storage_dir: str = "./storage"
     max_upload_mb: int = 20

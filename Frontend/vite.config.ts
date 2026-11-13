@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, openSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
@@ -56,6 +56,8 @@ export default defineConfig({
   /** MAPBOX_ACCESS_TOKEN in root .env works alongside VITE_MAPBOX_ACCESS_TOKEN */
   envPrefix: ["VITE_", "MAPBOX_"],
   plugins: [react(), agrosyntraApi()],
+  // the app's announcement channel (AndroidApp/channel.txt): the GitHub Pages copy finds the server through it
+  define: { __AGS_CHANNEL__: JSON.stringify(existsSync(join(repoRoot, "AndroidApp", "channel.txt")) ? readFileSync(join(repoRoot, "AndroidApp", "channel.txt"), "utf8").trim() : "") },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     host: "127.0.0.1",

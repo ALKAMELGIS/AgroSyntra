@@ -26,6 +26,8 @@ if (-not (Test-Path $channelFile)) { Log 'AndroidApp\channel.txt is missing: pho
 $channel = (Get-Content $channelFile -Raw).Trim()
 
 $cf = Join-Path $bin 'cloudflared.exe'
+# a tunnel left by an earlier copy of this script (replaced after an update)
+Get-Process cloudflared -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $cf } | Stop-Process -Force -ErrorAction SilentlyContinue
 function Ensure-Cloudflared {
   if (Test-Path $cf) { return $true }
   try {
@@ -90,7 +92,7 @@ function Announce {
   } catch { Log "Could not announce the address: $($_.Exception.Message)" }
 }
 
-# once the cloud server runs (deploy/cloud), the phone app uses it and this computer is not needed: stand down
+# once the cloud server runs (deploy/cloud), the phone app uses it and this computer's link is not needed
 function Server-Active {
   try {
     $r = Invoke-WebRequest -UseBasicParsing -Uri "https://ntfy.sh/$channel/json?poll=1&since=12h" -TimeoutSec 15
@@ -98,29 +100,64 @@ function Server-Active {
   } catch { }
   return $false
 }
+$standby = $false
 function Stand-Down {
-  Log 'The AgroSyntra cloud server is running: the phone app uses it, phone link off.'
+  if (-not $script:standby) { Log 'The AgroSyntra cloud server is running: the phone app uses it, this computer stops serving phones.' }
+  $script:standby = $true
   if ($script:tunnel -and -not $script:tunnel.HasExited) { try { Stop-Process -Id $script:tunnel.Id -Force } catch { } }
   if ($script:preview -and -not $script:preview.HasExited) { try { Stop-Process -Id $script:preview.Id -Force } catch { } }
-  Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-  exit 0
 }
-if (Server-Active) { Stand-Down }
 
-if (-not (Ensure-Cloudflared)) { exit 0 }
+# the web app on GitHub Pages (https://alkamelgis.github.io): the same phone build, published to the public
+# ALKAMELGIS.github.io repository with this computer's GitHub sign-in. It finds the server like the phone app does.
+$pagesRepo = 'https://github.com/ALKAMELGIS/ALKAMELGIS.github.io.git'
+$pagesDir = Join-Path $root '.local\pages'
+$pagesStamp = Join-Path $root '.local\pages-published.txt'
+function Publish-Pages {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
+  $stamp = Get-Content $stampFile -ErrorAction SilentlyContinue
+  if (-not $stamp -or (Get-Content $pagesStamp -ErrorAction SilentlyContinue) -eq $stamp) { return }
+  try {
+    $env:GIT_TERMINAL_PROMPT = '0'
+    if (-not (Test-Path (Join-Path $pagesDir '.git'))) {
+      New-Item -ItemType Directory -Force -Path $pagesDir | Out-Null
+      & git -C $pagesDir init -q 2>&1 | Out-Null
+      & git -C $pagesDir remote add origin $pagesRepo 2>&1 | Out-Null
+    }
+    Get-ChildItem $pagesDir -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
+    Copy-Item -Path (Join-Path $dist '*') -Destination $pagesDir -Recurse -Force
+    Copy-Item (Join-Path $pagesDir 'index.html') (Join-Path $pagesDir '404.html') -Force  # every app address opens the app
+    Set-Content -Path (Join-Path $pagesDir '.nojekyll') -Value ''
+    & git -C $pagesDir add -A 2>&1 | Out-Null
+    & git -C $pagesDir -c user.name='AgroSyntra' -c user.email='pages@agrosyntra.app' commit -q -m "AgroSyntra web app $stamp" 2>&1 | Out-Null
+    $out = & git -C $pagesDir push -q -f origin HEAD:main 2>&1
+    if ($LASTEXITCODE -eq 0) { Set-Content -Path $pagesStamp -Value $stamp; Log 'Published the web app to GitHub Pages.' }
+    else { Log "GitHub Pages publish failed: $out" }
+  } catch { Log "GitHub Pages publish failed: $($_.Exception.Message)" }
+}
+
 Build-App | Out-Null
 if (-not (Test-Path (Join-Path $dist 'index.html'))) { Log 'No phone build: phone link off.'; exit 0 }
-Start-Preview
-Start-Tunnel
-Log 'Phone link running.'
+Publish-Pages
+if (Server-Active) { Stand-Down }
+else {
+  if (-not (Ensure-Cloudflared)) { exit 0 }
+  Start-Preview
+  Start-Tunnel
+  Log 'Phone link running.'
+}
 
 while ($true) {
   Start-Sleep -Seconds 30
   try {
-    if (Server-Active) { Stand-Down }
-    # an update changed the app: build again, serve the new build (same tunnel, same address)
-    if (Build-App) { Start-Preview }
+    # an update changed the app: build again, publish it, serve the new build (same tunnel, same address)
+    $built = Build-App
+    if ($built -or -not (Test-Path $pagesStamp) -or ((Get-Content $pagesStamp -ErrorAction SilentlyContinue) -ne (Get-Content $stampFile -ErrorAction SilentlyContinue))) { Publish-Pages }
+    if (Server-Active) { Stand-Down; continue }
+    if ($standby) { $standby = $false; Log 'The cloud server is gone: this computer serves phones again.' }
+    if ($built) { Start-Preview }
     if (-not $preview -or $preview.HasExited -or -not (Test-Port $Port)) { Log 'Restarting the phone server.'; Start-Preview }
+    if (-not (Test-Path $cf)) { Ensure-Cloudflared | Out-Null }
     if (-not $tunnel -or $tunnel.HasExited -or -not $url) { Log 'Restarting the tunnel.'; Start-Tunnel }
     # ntfy keeps a message for 12 hours: say it again well before that
     if (((Get-Date) - $announced).TotalHours -gt 4) { Announce }

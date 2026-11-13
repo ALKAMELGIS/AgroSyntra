@@ -90,7 +90,12 @@ function Start-PhoneLink {
   if (-not (Test-Path (Join-Path $root 'AndroidApp\channel.txt'))) { return }
   $running = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*phone-link.ps1*' }
-  if ($running) { return }
+  # an update changed the script: replace the running copy
+  $changed = (Get-Item (Join-Path $root 'scripts\phone-link.ps1')).LastWriteTime
+  $old = $running | Where-Object { $_.CreationDate -lt $changed }
+  foreach ($p in $old) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+  if ($running -and -not $old) { return }
+  if ($old) { Start-Sleep -Seconds 1 }
   Start-Process conhost.exe -WorkingDirectory $root -WindowStyle Hidden -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', """$root\scripts\phone-link.ps1"""
 }
 Start-PhoneLink
