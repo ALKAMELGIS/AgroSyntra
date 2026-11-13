@@ -105,7 +105,7 @@ function fieldsFC(fields: FieldT[], selected?: string | null, bulk?: string[]): 
       id: f.id,
       geometry: f.geometry,
       properties: { id: f.id, name: f.name, color: f.display?.color ?? ndviColor(f.latest_ndvi), selected: f.id === selected, bulk: bulkSet.has(f.id),
-        op: f.display?.opacity ?? 0.28, outline: f.display?.outline ?? "", lw: f.display?.width ?? 1.3 },
+        op: f.display?.opacity ?? 0.28, outline: f.display?.outline ?? "", lw: f.display?.width ?? 1.3, img: !!f.latest_ndvi_date },
     })),
   };
 }
@@ -343,7 +343,10 @@ export function GisMap(p: Props) {
       m.addLayer({ id: "trial-strips-line", type: "line", source: "trial-strips",
         paint: { "line-color": ["case", ["==", ["get", "role"], "control"], "#0E1210", "#6FD9A0"], "line-width": 1.4,
           "line-dasharray": ["case", ["==", ["get", "role"], "control"], ["literal", [2, 1.5]], ["literal", [1, 0]]], "line-opacity": 0.95 } });
-      m.addLayer({ id: "fields-line", type: "line", source: "fields",
+      // a dark casing under every boundary: the white edge reads on bright desert and on dark green crops alike
+      m.addLayer({ id: "fields-casing", type: "line", source: "fields", layout: { "line-join": "round" },
+        paint: { "line-color": "rgba(10, 14, 12, 0.6)", "line-width": ["case", ["get", "selected"], 6, 4], "line-blur": 0.6 } });
+      m.addLayer({ id: "fields-line", type: "line", source: "fields", layout: { "line-join": "round" },
         paint: {
           "line-color": ["case", ["get", "selected"], "#6FD9A0", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD",
             ["!=", ["coalesce", ["get", "outline"], ""], ""], ["get", "outline"], "rgba(255,255,255,0.85)"],
@@ -797,15 +800,17 @@ export function GisMap(p: Props) {
     vis("fields-fill", ls.fields.visible);
     vis("field-dots", ls.fields.visible);
     vis("fields-line", ls.fields.visible);
+    vis("fields-casing", ls.fields.visible);
+    m.setPaintProperty("fields-casing", "line-opacity", 0.9 * ls.fields.opacity);
     const farmFill = Boolean(p.farmOverlay?.tiles?.length) && ls.imagery.visible;
     m.setPaintProperty("fields-fill", "fill-opacity", farmFill
-      ? ["case", ["get", "bulk"], 0.3, 0.06 * ls.fields.opacity] // the live filling is the colour; keep only a faint base for fields without an image
+      ? ["case", ["get", "bulk"], 0.3, ["get", "img"], 0.06 * ls.fields.opacity, 0.22 * ls.fields.opacity] // the filling is the colour; a field still waiting for its first image keeps a visible tint
       : ["case", ["get", "selected"], hasOverlay ? 0 : 0.06, ["get", "bulk"], hasOverlay ? 0.3 : 0.18, (hasOverlay ? 0.42 : 0.28) * ls.fields.opacity]);
     // OneSoil look: with an index raster the selected field gets a crisp white outline, neighbours stay tinted by their
     // latest NDVI so the whole farm still reads at a glance
     m.setPaintProperty("fields-line", "line-color", ["case", ["get", "selected"], hasOverlay ? "#FFFFFF" : "#6FD9A0",
-      ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", hasOverlay ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.85)"]);
-    m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], hasOverlay ? 2.4 : 3, ["boolean", ["feature-state", "hover"], false], 2.6, ["get", "bulk"], 2.2, 1.3]);
+      ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.95)"]);
+    m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.8, ["get", "bulk"], 2.4, 2]);
     m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);
     overlayIds.current.forEach((id) => vis(id, ls.imagery.visible));
     vis("farm-overlay", ls.imagery.visible);

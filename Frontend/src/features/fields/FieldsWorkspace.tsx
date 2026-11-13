@@ -361,6 +361,8 @@ export default function FieldsWorkspace() {
   const [farmOverlay, setFarmOverlay] = useState<import("@/gis/GisMap").Overlay>(null);
   /** Fields saved a moment ago whose first satellite reading is still being computed. */
   const [awaiting, setAwaiting] = useState<string[]>([]);
+  /** Map clicks are ignored until then: the end of a drawing or a save must not open a field by accident. */
+  const quietUntil = useRef(0);
   useEffect(() => { // a field whose reading arrived stops waiting
     if (!awaiting.length) return;
     const done = awaiting.filter((id) => (fields.data ?? []).some((f) => f.id === id && f.latest_ndvi_date));
@@ -436,7 +438,7 @@ export default function FieldsWorkspace() {
                 fields={mapFields}
                 selectedId={fieldId}
                 bulkSelectedIds={bulkSelected}
-                onSelect={(id) => openField(id)}
+                onSelect={(id) => { if (Date.now() - quietUntil.current < 0) return; openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}
                 zones={zonesOnMap}
@@ -449,7 +451,7 @@ export default function FieldsWorkspace() {
                 trialStrips={layers.trialStrips}
                 drawing={!!drawing}
                 remainingHa={limits.data ? limits.data.remaining_ha : undefined}
-                onDrawComplete={(g) => { const fid = drawing?.farmId; setDrawing(null); setNewGeom({ geometry: g, farmId: fid }); }}
+                onDrawComplete={(g) => { const fid = drawing?.farmId; quietUntil.current = Date.now() + 800; setDrawing(null); setNewGeom({ geometry: g, farmId: fid }); }}
                 onDrawCancel={() => setDrawing(null)}
                 onDrawSelectField={(id) => { const f = (fields.data ?? []).find((x) => x.id === id); if (f) { setDrawing(null); editBoundary(f); } }}
                 fitTo={fit?.bbox ?? null}
@@ -529,6 +531,7 @@ export default function FieldsWorkspace() {
         <NewFieldModal geometry={newGeom.geometry} farms={farms.data ?? []} defaultFarmId={newGeom.farmId} onClose={() => { setNewGeom(null); setLayers({ zones: null }); }}
           onCreated={(f) => {
             // the new field stays on the map; its page opens only when it is clicked
+            quietUntil.current = Date.now() + 800;
             setNewGeom(null); setLayers({ zones: null }); void fields.reload();
             if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
             if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: true }); // the analysis is drawn on the new field

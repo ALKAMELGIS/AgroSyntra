@@ -72,7 +72,7 @@ export function NewFieldModal({ geometry, farms, defaultFarmId, onClose, onCreat
   return (
     <Modal title="New field" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save field</Button></>}>
       {err && <div className="alert alert-error">{err}</div>}
-      <Field label="Field name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pivot 7" onKeyDown={(e) => e.key === "Enter" && save()} /></Field>
+      <Field label="Field name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pivot 7" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); void save(); } }} /></Field>
       <div className="grid grid-2">
         <Field label="Farm"><Select value={farmId} onChange={(e) => setFarmId(e.target.value)} options={[{ value: "", label: "No farm" }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} /></Field>
         <Field label="Irrigation"><Select value={irrigation} onChange={(e) => setIrrigation(e.target.value)} options={IRRIGATION} /></Field>
