@@ -334,10 +334,25 @@ export function Assistant() {
     return () => window.removeEventListener("ags:assistant", onOpen);
   }, []);
   useEffect(() => { if (onPage) setOpen(false); }, [onPage]);
+  // phone: the round button steps out of the way while the page scrolls and while a form field is being typed in,
+  // so it never sits over what the user is reading or filling in
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    let t = 0; let typing = false;
+    const onScroll = () => { if (!mq.matches) return; setAway(true); window.clearTimeout(t); t = window.setTimeout(() => { if (!typing) setAway(false); }, 1100); };
+    const isField = (e: Event) => e.target instanceof HTMLElement && e.target.matches("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]") && !e.target.closest(".asst");
+    const onIn = (e: Event) => { if (mq.matches && isField(e)) { typing = true; setAway(true); } };
+    const onOut = (e: Event) => { if (isField(e)) { typing = false; window.clearTimeout(t); t = window.setTimeout(() => setAway(false), 300); } };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => { document.removeEventListener("scroll", onScroll, { capture: true }); document.removeEventListener("focusin", onIn); document.removeEventListener("focusout", onOut); window.clearTimeout(t); };
+  }, []);
   if (onPage) return null;
   return (
     <>
-      <button type="button" className={`asst-fab${open ? " on" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
+      <button type="button" className={`asst-fab${open ? " on" : ""}${away && !open ? " away" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
         aria-label="Ask the farm assistant" title="Ask the farm assistant">
         {open ? <X size={18} aria-hidden /> : <MessagesSquare size={18} aria-hidden />}
       </button>

@@ -1,5 +1,6 @@
 import { ChevronsUpDown, Combine, Download, FolderInput, Grid3x3, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
 import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -56,9 +57,17 @@ export function FieldsBulkActionBar({ fields, seasons, farms, groups, onClear, o
     onCreateVra(fields[0].id);
   };
 
-  return (
-    <>
-      <div className="ws-bulk-bar fd-chart-toolbar" role="toolbar" aria-label="Selected fields">
+  // phone: the field list covers the map, so the bar leaves the map and sits over everything at the bottom
+  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 860px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  const bar = (
+      <div className={`ws-bulk-bar fd-chart-toolbar${phone ? " ws-bulk-bar--phone" : ""}`} role="toolbar" aria-label="Selected fields">
         <button type="button" className="ws-bulk-icon fd-chart-period" onClick={onClear} aria-label="Clear selection">
           <X size={14} strokeWidth={2} />
         </button>
@@ -106,6 +115,11 @@ export function FieldsBulkActionBar({ fields, seasons, farms, groups, onClear, o
           </button>
         )}
       </div>
+  );
+
+  return (
+    <>
+      {phone ? createPortal(bar, document.body) : bar}
       {moveOpen && (
         <AssignFieldsModal
           fields={fields}

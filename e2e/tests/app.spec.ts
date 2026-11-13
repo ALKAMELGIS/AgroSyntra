@@ -1204,3 +1204,65 @@ test("map: the cube switches the 3D globe (Earth, terrain and tilt) on and off, 
   await expect(page.getByRole("button", { name: "Show all fields" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Phone: menus and panels are never covered by other parts of the screen and never run off it
+test("phone: menus and panels sit on top and inside the screen", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "phone layout");
+  test.setTimeout(120_000);
+  await login(page);
+  type Box = { x: number; y: number; width: number; height: number };
+  const onTop = (sel: string) => page.evaluate((sel) => {
+    const m = document.querySelector(sel); if (!m) return "missing";
+    const r = m.getBoundingClientRect();
+    if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) return `outside ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`;
+    for (let x = 0.1; x < 1; x += 0.2) for (let y = 0.1; y < 1; y += 0.2) {
+      const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      if (hit && !m.contains(hit)) return `covered by ${String(hit.className).split(" ")[0] || hit.tagName}`;
+    }
+    return "ok";
+  }, sel);
+  let fieldUrl = "";
+  const field = async () => {
+    if (fieldUrl) await page.goto(fieldUrl);
+    else {
+      await page.goto(`${APP}/fields`);
+      await page.locator(".wx-row").filter({ hasText: "Pivot 1" }).first().click();
+    }
+    await expect(page.getByRole("button", { name: "More actions" })).toBeVisible({ timeout: 20_000 });
+    fieldUrl = page.url();
+    await page.waitForTimeout(800); // the sheet settles
+  };
+
+  // the field's menu (sheet peeking at the bottom) opens where it fits
+  await field();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect.poll(() => onTop(".fdx-menu"), { timeout: 10_000 }).toBe("ok");
+  await page.keyboard.press("Escape");
+
+  // the map's layer panel and layer picker are not covered by the image dates or the field sheet
+  await field();
+  await page.getByRole("button", { name: "Layers and basemap" }).click();
+  await expect.poll(() => onTop(".gis-layer-panel")).toBe("ok");
+  await field();
+  await page.locator(".map-layer-picker button").first().click();
+  await expect.poll(() => onTop(".map-layer-menu")).toBe("ok");
+  // a group opens in place (tap), inside the menu
+  await page.locator(".map-layer-row-btn").filter({ hasText: "Vegetation" }).tap();
+  await expect(page.locator(".map-layer-flyout")).toBeVisible();
+
+  // the search results fit the screen
+  await page.goto(`${APP}/fields`);
+  await page.getByPlaceholder(/Find a field/).first().fill("Pivot");
+  await expect.poll(() => onTop(".wx-top-search-list")).toBe("ok");
+
+  // selecting fields in the list shows the actions bar above the list
+  await page.goto(`${APP}/fields`);
+  const showList = page.getByRole("button", { name: "Show field list" });
+  const row = page.getByRole("button", { name: /^Select Pivot 2$/ });
+  await expect(showList.or(row).first()).toBeVisible({ timeout: 20_000 });
+  if (await showList.isVisible()) await showList.click();
+  await page.getByRole("button", { name: /^Select Pivot 2$/ }).or(page.getByRole("checkbox", { name: /Pivot 2/ })).first().click();
+  await expect.poll(() => onTop(".ws-bulk-bar")).toBe("ok");
+  const box = (await page.locator(".ws-bulk-bar").boundingBox()) as Box;
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+});

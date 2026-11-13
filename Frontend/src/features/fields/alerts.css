@@ -35,7 +35,7 @@
 .al-foot { margin: 0; padding: 8px 16px 10px; border-top: .5px solid var(--border); font-size: 11px; color: var(--text-3); }
 .al-x { display: none !important; }
 @media (max-width: 720px) {
-  .al-pop { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 160px); }
+  .al-pop, [dir="rtl"] .al-pop { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 160px); }
   .al-x { display: grid !important; }
   .al-bell { width: 34px; height: 34px; }
 }

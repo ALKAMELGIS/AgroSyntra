@@ -142,8 +142,8 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
           <hr className="map-layer-divider" />
 
           {INDEX_GROUPS.map((g) => (
-            <div key={g.id} className={`map-layer-row ${sub === g.id ? "sub-open" : ""}`} onMouseEnter={() => setSub(g.id)}>
-              <button type="button" className="map-layer-row-btn" aria-expanded={sub === g.id} onClick={() => setSub((s) => (s === g.id ? null : g.id))}>
+            <div key={g.id} className={`map-layer-row ${sub === g.id ? "sub-open" : ""}`} onPointerEnter={(e) => { if (e.pointerType === "mouse") setSub(g.id); }}>
+              <button type="button" className="map-layer-row-btn" aria-expanded={sub === g.id} onClick={() => setSub(g.id)}>
                 <span>{g.label}</span>
                 <span className="map-layer-row-meta">
                   {isIndexLayer(mapLayer) && INDEX_INFO[mapLayer.index].group === g.id ? INDEX_INFO[mapLayer.index].label : ""}
@@ -208,13 +208,13 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
 
           <div
             className={`map-layer-row map-layer-row-labels ${sub === "labels" ? "sub-open" : ""}`}
-            onMouseEnter={() => setSub("labels")}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setSub("labels"); }}
           >
             <button
               type="button"
               className="map-layer-row-btn map-layer-row-btn-labels"
               aria-expanded={sub === "labels"}
-              onClick={() => setSub((s) => (s === "labels" ? null : "labels"))}
+              onClick={() => setSub("labels")}
             >
               <span>Labels</span>
               <span className="map-layer-row-meta">

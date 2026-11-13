@@ -36,10 +36,12 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;
 }
 .map-layer-trigger-chev { flex: none; color: #64748b; margin-left: 2px; }
+/* open: above the image dates strip and the field's bottom sheet */
+.ws-map-canvas .map-layer-picker:has(.map-layer-menu) { z-index: 50; }
 .map-layer-menu {
   pointer-events: auto;
   position: absolute; top: calc(100% + 8px); left: 0;
-  width: 248px;
+  width: 248px; max-width: calc(100vw - 24px);
   padding: 8px 0 6px;
   background: #fff;
   border-radius: 12px;
@@ -79,6 +81,14 @@
   background: #fff; border-radius: 10px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, .16), 0 0 0 1px rgba(15, 23, 42, .06);
   z-index: 2;
+}
+/* RTL: the picker keeps its place at the map's left edge; its button and menu start there too */
+[dir="rtl"] .ws-map-canvas .map-layer-picker { width: max-content; }
+[dir="rtl"] .map-layer-flyout { left: auto; right: calc(100% + 6px); }
+/* phone and tablet: the menu scrolls inside the screen and a group opens in place under its row, not beside it */
+@media (max-width: 860px) {
+  .map-layer-menu { max-height: calc(100dvh - 190px); overflow-y: auto; overscroll-behavior: contain; }
+  .map-layer-flyout, [dir="rtl"] .map-layer-flyout { position: static; min-width: 0; margin: 2px 12px 6px; padding: 4px 0; box-shadow: none; border: 1px solid #e5e7eb; }
 }
 .map-layer-flyout button {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -345,3 +355,12 @@
 @media (max-width: 720px) {
   .fd-weather-overlay { padding: 60px 8px calc(62px + env(safe-area-inset-bottom) + 8px); }
 }
+
+/* phone: above the field list and the bottom tabs; the round add / assistant buttons step aside meanwhile */
+.ws-bulk-bar.ws-bulk-bar--phone {
+  position: fixed; z-index: 85; left: 8px; right: 8px; top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  transform: none; width: auto; max-width: none; flex-wrap: wrap; justify-content: center;
+  padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+}
+.ws-bulk-bar--phone > * { flex: none; }
+body:has(.ws-bulk-bar--phone) .wx-fab-wrap, body:has(.ws-bulk-bar--phone) .asst-fab { visibility: hidden; }

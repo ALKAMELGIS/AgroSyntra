@@ -37,7 +37,7 @@
 .rz-depth, .rz-depth-label { font: 600 10.5px/1 var(--font-body); fill: rgba(255,255,255,.82); paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 2.5px; }
 .rz-depth-label { font-size: 11px; fill: #fff; }
 
-.rz-tip { position: absolute; inset-inline-end: 40px; transform: translateY(-50%); width: min(220px, 60%); padding: 10px 12px; border-radius: 12px;
+.rz-tip { position: absolute; z-index: 3; inset-inline-end: 40px; transform: translateY(-50%); width: min(220px, 60%); padding: 10px 12px; border-radius: 12px;
   background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; gap: 4px; pointer-events: none; animation: rz-in .14s ease; }
 @keyframes rz-in { from { opacity: 0; transform: translateY(-46%); } }

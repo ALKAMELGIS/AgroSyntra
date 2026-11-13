@@ -4,6 +4,8 @@
   position: absolute; right: 14px; top: 14px;
   z-index: 10; pointer-events: none;
 }
+/* an open layer panel sits above everything else on the map: the image dates strip and the field's bottom sheet */
+.gis-map-tools:has(.gis-layer-panel) { z-index: 50; }
 .gis-tools-col {
   position: relative;
   flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;

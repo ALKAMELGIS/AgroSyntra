@@ -207,7 +207,10 @@
 .fdx-meta > .badge::before, .fdx-meta > .fdx-group::before { content: none !important; }
 .fdx-group { border: 1px solid; border-radius: 99px; padding: 0 8px; font-size: 11px; font-weight: 600; }
 .fdx-actions { position: relative; display: flex; gap: 2px; }
-.fdx-menu { right: 0; top: calc(100% + 6px); width: 240px; }
+.fdx-menu { inset-inline-end: 0; top: calc(100% + 6px); width: 240px; }
+/* not enough room below the button (the field sheet peeking at the bottom of a phone): open upward */
+.fdx-menu--up { top: auto; bottom: calc(100% + 6px); }
+.fdx-menu { max-height: min(70dvh, 480px); overflow-y: auto; }
 .fdx-tabs { flex: none; padding: 0 6px; }
 .fdx-tabs .tabs { min-height: 42px; }
 .fdx-tabs .tab { padding: 10px 10px; min-height: 42px; font-size: 12.5px; }
@@ -352,11 +355,16 @@
   .wx-explorer.is-collapsed { position: absolute; left: 8px; top: 64px; width: 40px; height: auto; padding: 6px 0; border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-md); z-index: 25; }
   .wx-explorer.is-collapsed .wx-explorer-vertical { display: none; }
   .wx-row-actions, .wx-group-actions { opacity: 1; }
+  /* a map panel or menu open (layers, layer picker): the field sheet and the list button step aside while it is
+     open, so nothing sits over it; they come back when it closes */
+  .wx:has(.gis-layer-panel) .wx-detail, .wx:has(.map-layer-menu) .wx-detail { transform: translateY(105%); pointer-events: none; }
+  .wx:has(.gis-layer-panel) .wx-explorer.is-collapsed, .wx:has(.map-layer-menu) .wx-explorer.is-collapsed,
+  .wx:has(.gis-layer-panel) .ixd, .wx:has(.map-layer-menu) .ixd { visibility: hidden; }
   /* detail panel → bottom sheet over the map */
   .wx-detail {
     position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: min(62%, 640px); z-index: 45;
     border-left: none; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 32px rgba(14, 18, 16,.16);
-    animation: wx-sheet var(--motion-slow) var(--motion-ease); transition: height var(--motion-base) var(--motion-ease);
+    animation: wx-sheet var(--motion-slow) var(--motion-ease); transition: height var(--motion-base) var(--motion-ease), transform var(--motion-base) var(--motion-ease);
   }
   .wx-detail[data-sheet="peek"] { height: var(--wx-peek-h); }
   .wx-detail[data-sheet="full"] { height: calc(100% - 6px); border-radius: 14px 14px 0 0; }
@@ -862,7 +870,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .dd-chev { flex: none; width: 13px; height: 13px; color: var(--text-3); transition: transform var(--motion-fast); }
 .dd-btn[aria-expanded="true"] .dd-chev { transform: rotate(180deg); }
 .dd-pop {
-  position: absolute; left: 0; top: calc(100% + 4px); z-index: 70; width: 228px; max-width: calc(100vw - 16px); padding: 4px;
+  position: absolute; inset-inline-start: 0; top: calc(100% + 4px); z-index: 70; width: 228px; max-width: calc(100vw - 16px); padding: 4px;
   border: .5px solid var(--border-strong); border-radius: 10px; background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 10px 28px rgba(14, 18, 16, .12), 0 1px 3px rgba(14, 18, 16, .06);
   animation: rise var(--motion-fast) var(--motion-ease);
@@ -1419,3 +1427,12 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 /* an index the plan does not include: visible (so people know it exists) but clearly locked */
 .ixd-menu button.is-locked, .map-layer-flyout button.is-locked { opacity: .55; }
 .ixd-menu button.is-locked svg, .map-layer-flyout button.is-locked svg { margin-inline-start: auto; flex-shrink: 0; }
+
+/* phone: the "Open details" chip of a closed field sheet sits at the bottom; the image dates dock and the map legends
+   move up above it instead of running under it */
+@media (max-width: 860px) {
+  .wx:has(.wx-reopen) .ixd { bottom: 60px; }
+  .wx--dock:has(.wx-reopen) .wx-legends { bottom: 218px; }
+  .wx:not(.wx--dock):has(.wx-reopen) .wx-legends { bottom: 64px; }
+  .wx-top-search-list { position: fixed; top: calc(var(--wx-top-h, 52px) + 6px); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 140px); overflow-y: auto; }
+}
