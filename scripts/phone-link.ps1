@@ -90,6 +90,23 @@ function Announce {
   } catch { Log "Could not announce the address: $($_.Exception.Message)" }
 }
 
+# once the cloud server runs (deploy/cloud), the phone app uses it and this computer is not needed: stand down
+function Server-Active {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -Uri "https://ntfy.sh/$channel/json?poll=1&since=12h" -TimeoutSec 15
+    foreach ($line in ($r.Content -split "`n")) { if ($line -match '"title":"server"') { return $true } }
+  } catch { }
+  return $false
+}
+function Stand-Down {
+  Log 'The AgroSyntra cloud server is running: the phone app uses it, phone link off.'
+  if ($script:tunnel -and -not $script:tunnel.HasExited) { try { Stop-Process -Id $script:tunnel.Id -Force } catch { } }
+  if ($script:preview -and -not $script:preview.HasExited) { try { Stop-Process -Id $script:preview.Id -Force } catch { } }
+  Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+  exit 0
+}
+if (Server-Active) { Stand-Down }
+
 if (-not (Ensure-Cloudflared)) { exit 0 }
 Build-App | Out-Null
 if (-not (Test-Path (Join-Path $dist 'index.html'))) { Log 'No phone build: phone link off.'; exit 0 }
@@ -100,6 +117,7 @@ Log 'Phone link running.'
 while ($true) {
   Start-Sleep -Seconds 30
   try {
+    if (Server-Active) { Stand-Down }
     # an update changed the app: build again, serve the new build (same tunnel, same address)
     if (Build-App) { Start-Preview }
     if (-not $preview -or $preview.HasExited -or -not (Test-Port $Port)) { Log 'Restarting the phone server.'; Start-Preview }

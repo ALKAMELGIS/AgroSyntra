@@ -1,0 +1,25 @@
+# AgroSyntra on a cloud server (used with the main docker-compose.yml, see setup.sh):
+#   docker compose -f docker-compose.yml -f deploy/cloud/compose.yml up -d --build
+# Only Caddy faces the internet (80/443, automatic HTTPS for $DOMAIN); the database and API stay inside.
+services:
+  db:
+    ports: !reset []
+  api:
+    ports: !reset []
+  web:
+    build:
+      args:
+        VITE_SITE_URL: ""
+    ports: !reset []
+  homepage:
+    profiles: ["site"]
+  caddy:
+    image: caddy:2
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN}", "--to", "web:80"]
+    ports: ["80:80", "443:443"]
+    volumes: [caddydata:/data, caddyconfig:/config]
+    depends_on: [web]
+    restart: unless-stopped
+volumes:
+  caddydata:
+  caddyconfig:

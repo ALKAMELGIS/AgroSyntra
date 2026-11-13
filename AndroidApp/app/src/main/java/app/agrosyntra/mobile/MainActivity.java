@@ -137,15 +137,16 @@ public class MainActivity extends Activity {
             c.setConnectTimeout(8000);
             c.setReadTimeout(10000);
             java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
-            String line, last = null;
+            String line, last = null, cloud = null;
             while ((line = r.readLine()) != null) {
                 try {
                     org.json.JSONObject o = new org.json.JSONObject(line);
                     String m = o.optString("message", "").trim();
-                    if ("message".equals(o.optString("event")) && m.startsWith("https://")) last = m;
+                    if (!"message".equals(o.optString("event")) || !m.startsWith("https://")) continue;
+                    if ("server".equals(o.optString("title"))) cloud = m; else last = m;
                 } catch (Exception ignored) { }
             }
-            return last;
+            return cloud != null ? cloud : last; // the cloud server first; else the computer's own link
         } catch (Exception e) {
             return null;
         } finally {
