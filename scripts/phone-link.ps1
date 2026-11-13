@@ -113,15 +113,19 @@ function Stand-Down {
 $pagesRepo = 'https://github.com/ALKAMELGIS/ALKAMELGIS.github.io.git'
 $pagesDir = Join-Path $root '.local\pages'
 $pagesStamp = Join-Path $root '.local\pages-published.txt'
+$pagesTried = [datetime]::MinValue
 function Publish-Pages {
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
   $stamp = Get-Content $stampFile -ErrorAction SilentlyContinue
   if (-not $stamp -or (Get-Content $pagesStamp -ErrorAction SilentlyContinue) -eq $stamp) { return }
+  if (((Get-Date) - $script:pagesTried).TotalMinutes -lt 5) { return }  # after a failure, try again every 5 minutes
+  $script:pagesTried = Get-Date
   try {
     $env:GIT_TERMINAL_PROMPT = '0'
     if (-not (Test-Path (Join-Path $pagesDir '.git'))) {
       New-Item -ItemType Directory -Force -Path $pagesDir | Out-Null
       & git -C $pagesDir init -q 2>&1 | Out-Null
+      & git -C $pagesDir config core.autocrlf false 2>&1 | Out-Null
       & git -C $pagesDir remote add origin $pagesRepo 2>&1 | Out-Null
     }
     Get-ChildItem $pagesDir -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
@@ -132,7 +136,7 @@ function Publish-Pages {
     & git -C $pagesDir -c user.name='AgroSyntra' -c user.email='pages@agrosyntra.app' commit -q -m "AgroSyntra web app $stamp" 2>&1 | Out-Null
     $out = & git -C $pagesDir push -q -f origin HEAD:main 2>&1
     if ($LASTEXITCODE -eq 0) { Set-Content -Path $pagesStamp -Value $stamp; Log 'Published the web app to GitHub Pages.' }
-    else { Log "GitHub Pages publish failed: $out" }
+    else { Log "GitHub Pages publish failed: $((@($out) | Where-Object { $_ -notmatch '^warning:' }) -join ' ')" }
   } catch { Log "GitHub Pages publish failed: $($_.Exception.Message)" }
 }
 
