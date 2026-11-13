@@ -1090,6 +1090,7 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   await page.keyboard.press("Escape");
   await page.goto(`${APP}/fields?draw=1`);
   const bar = page.getByRole("toolbar", { name: "Map tool" });
+  await page.waitForFunction(() => { const m = (window as unknown as { __agsMap?: { isMoving: () => boolean; loaded: () => boolean } }).__agsMap; return !!m && m.loaded() && !m.isMoving(); });
   // Pan: dragging moves the map, clicks add nothing, the points so far stay; a shape resumes drawing
   await bar.getByRole("radio", { name: /Polygon/ }).click();
   await page.mouse.click(cx - 100, cy - 60);
@@ -1116,5 +1117,64 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   await page.mouse.click(box.x + at!.x, box.y + at!.y);
   await expect(bar).toContainText("Editing");
   await expect(bar.getByRole("button", { name: "Save boundary" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("drawing owns the mouse: Draw never pans the map, Pan and a finished drawing do; saving a field does not open its page", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse drawing");
+  const errors = collectErrors(page);
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.goto(`${APP}/register`);
+  await page.getByLabel("Your name").fill("Draw Tester");
+  await page.getByLabel("Farm or company name").fill("Draw Farm");
+  await page.getByLabel("Email").fill(`e2e-draw-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("Str0ng-pass-123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/dashboard/);
+  await page.goto(`${APP}/fields?draw=1`);
+  const bar = page.getByRole("toolbar", { name: "Map tool" });
+  await expect(bar).toBeVisible({ timeout: 15_000 });
+  await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap));
+  type M = { getCenter: () => { lng: number; lat: number }; jumpTo: (o: unknown) => void; getZoom: () => number };
+  await page.evaluate(() => (window as unknown as { __agsMap: M }).__agsMap.jumpTo({ center: [38.13, 30.452], zoom: 15 }));
+  const center = () => page.evaluate(() => { const c = (window as unknown as { __agsMap: M }).__agsMap.getCenter(); return [c.lng, c.lat]; });
+  const box = (await page.locator(".gis-canvas").boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const drag = async (dx: number, dy: number) => { await page.mouse.move(cx - 60, cy); await page.mouse.down(); await page.mouse.move(cx - 60 + dx, cy + dy, { steps: 10 }); await page.mouse.up(); };
+  const moved = (a: number[], b: number[]) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 1e-5;
+
+  // Draw (polygon): dragging on the map does not move it
+  await bar.getByRole("radio", { name: /Polygon/ }).click();
+  let before = await center();
+  await drag(160, 80);
+  expect(moved(before, await center()), "the map stays put in Draw mode").toBe(false);
+
+  // Pan: the same drag moves the map
+  await bar.getByRole("radio", { name: "Pan (H)" }).click();
+  before = await center();
+  await drag(160, 80);
+  expect(moved(before, await center()), "the map moves in Pan mode").toBe(true);
+
+  // Rectangle: press, drag, release draws it in one gesture — and the map stays put
+  await bar.getByRole("radio", { name: /Rectangle/ }).click();
+  before = await center();
+  await page.mouse.move(cx - 120, cy - 80); await page.mouse.down(); await page.mouse.move(cx + 80, cy + 60, { steps: 10 }); await page.mouse.up();
+  expect(moved(before, await center())).toBe(false);
+  const dialog = page.getByRole("dialog", { name: "New field" });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+  // save with Enter: the field is saved and stays on the map; its page does not open
+  await dialog.getByLabel("Field name").fill("Drawn block");
+  await dialog.getByLabel("Field name").press("Enter");
+  await expect(dialog).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText(/Field “Drawn block” saved/)).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(page.getByRole("tab", { name: "Status" })).toHaveCount(0);
+  expect(page.url()).not.toMatch(/\/fields\/[0-9a-f-]{8,}/);
+
+  // after drawing the map pans normally again
+  before = await center();
+  await drag(160, 80);
+  expect(moved(before, await center()), "the map moves once drawing is over").toBe(true);
   expect(errors).toEqual([]);
 });

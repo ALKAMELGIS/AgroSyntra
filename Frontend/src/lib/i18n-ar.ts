@@ -1122,6 +1122,7 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^This device: (.+)$/, (m) => `هذا الجهاز: ${m[1]}`],
   [/^Latest image (.+)$/, (m) => `آخر صورة ${m[1]}`],
   [/^All (\d+) fields$/, (m) => `كل الحقول (${m[1]})`],
+  [/^Field “(.+)” saved · (.+) — click it on the map to open it$/, (m) => `حُفظ الحقل «${m[1]}» · ${m[2]} — انقر عليه في الخريطة لفتحه`],
   [/^Tap on the map to add boundary points · (\d+) points$/, (m) => `اضغط على الخريطة لإضافة نقاط الحدود · ${m[1]} نقاط`],
   [/^([\d.,]+) ha of ([\d.,]+) ha left · tap Finish when done$/, (m) => `${m[1]} هكتار من ${m[2]} هكتار متبقية · اضغط «إنهاء» عند الانتهاء`],
   [/^([\d.,]+) ha · tap Finish when done$/, (m) => `${m[1]} هكتار · اضغط «إنهاء» عند الانتهاء`],

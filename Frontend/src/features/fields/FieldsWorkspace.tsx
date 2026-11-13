@@ -513,7 +513,12 @@ export default function FieldsWorkspace() {
       {selected && <FieldMapLayer field={selected} />}
       {newGeom && (
         <NewFieldModal geometry={newGeom.geometry} farms={farms.data ?? []} defaultFarmId={newGeom.farmId} onClose={() => { setNewGeom(null); setLayers({ zones: null }); }}
-          onCreated={(f) => { setNewGeom(null); setLayers({ zones: null }); void fields.reload(); toast(`Field “${f.name}” created · ${ha(f.area_ha)}`); openField(f.id, "overview"); }} />
+          onCreated={(f) => {
+            // the new field stays on the map; its page opens only when it is clicked
+            setNewGeom(null); setLayers({ zones: null }); void fields.reload();
+            if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
+            toast(`Field “${f.name}” saved · ${ha(f.area_ha)} — click it on the map to open it`);
+          }} />
       )}
       <GisDialogsHost onZoom={zoomTo} />
       <FieldOptions req={fieldMenu} onClose={() => setFieldMenu(null)} fields={all} farms={farms.data ?? []} groups={groups.data ?? []} seasons={seasons.data ?? []}

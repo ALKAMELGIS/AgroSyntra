@@ -281,6 +281,9 @@ export function GisMap(p: Props) {
   const [editMode, setEditMode] = useState<"vertices" | "move" | "pan">("vertices");
   /** While drawing: Draw adds points, Pan only moves the map (the drawing so far is kept), Select picks a field to edit. */
   const [mode, setMode] = useState<"draw" | "pan" | "select">("draw");
+  const lockRef = useRef<() => void>(() => {});
+  const shapeDrag = useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
   const [, setViewTick] = useState(0);
   const [xform, setXform] = useState<null | "rotate" | "scale">(null);
   const [xval, setXval] = useState("");
@@ -446,8 +449,15 @@ export function GisMap(p: Props) {
       return { ll: raw, snap: null };
     };
 
+    /** The mouse belongs to the drawing tool (not the map) while drawing in Draw mode close enough to draw, or tracing a line. */
+    const panLocked = () => (cbs.current.drawing && live.current.mode === "draw" && m.getZoom() >= MIN_DRAW_ZOOM) || toolRef.current?.kind === "line";
+    const restorePan = () => { if (!panLocked()) m.dragPan.enable(); };
+    lockRef.current = () => { m.dragPan[panLocked() ? "disable" : "enable"](); };
+    m.on("zoomend", () => lockRef.current());
+
     m.on("click", (e: MapMouseEvent) => {
       const t = toolRef.current;
+      if (suppressClick.current) { suppressClick.current = false; return; } // the press-and-drag below already handled this gesture
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       if (cbs.current.drawing && live.current.mode === "pan") return; // panning: clicks never add points
       if (cbs.current.drawing && live.current.mode === "select") {
@@ -509,10 +519,23 @@ export function GisMap(p: Props) {
       if (cbs.current.drawing || toolRef.current) e.preventDefault();
       if ((cbs.current.drawing && live.current.shape === "polygon") || toolRef.current?.kind === "line") finishRef.current(null);
     });
+    // a press while the camera is still flying (opening fit, a search jump) stops it where it is, as the map's own drag did
+    m.on("mousedown", () => { if ((cbs.current.drawing || toolRef.current) && m.isMoving()) m.stop(); });
+    // rectangle / circle: press-and-drag draws it in one gesture (a click, release, click still works)
+    m.on("mousedown", (e) => {
+      const L = live.current;
+      if (!cbs.current.drawing || L.mode !== "draw" || (L.shape !== "rectangle" && L.shape !== "circle") || L.draft.length
+        || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
+      e.preventDefault();
+      e.originalEvent.stopPropagation();
+      shapeDrag.current = { x: e.point.x, y: e.point.y };
+      setDraft([pointFor(e).ll]);
+    });
     // freehand: press and drag around the field
     m.on("mousedown", (e) => {
       if (!cbs.current.drawing || live.current.mode !== "draw" || live.current.shape !== "freehand" || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
       e.preventDefault();
+      e.originalEvent.stopPropagation();
       m.dragPan.disable();
       freehand.current = [[e.lngLat.lng, e.lngLat.lat]];
       setDraft([...freehand.current]);
@@ -564,19 +587,29 @@ export function GisMap(p: Props) {
         setCursor({ ll: r.ll, px: m.project(r.ll), snap: r.snap, shift: e.originalEvent.shiftKey });
       }
     });
-    m.on("mouseup", () => {
+    m.on("mouseup", (e) => {
+      if (shapeDrag.current) {
+        const start = shapeDrag.current; shapeDrag.current = null;
+        suppressClick.current = true; // the click that follows this release is part of the same gesture
+        window.setTimeout(() => { suppressClick.current = false; }, 0);
+        const L = live.current;
+        if (Math.hypot(e.point.x - start.x, e.point.y - start.y) < 6 || !L.draft.length) return; // a plain click: the next click finishes it
+        const a = L.draft[0], pt = pointFor(e).ll;
+        finishRef.current(L.shape === "rectangle" ? rectangle(a, pt, proj, e.originalEvent.shiftKey) : circle(a, distanceM(a, pt)));
+        return;
+      }
       if (freehand.current) {
         const pts = simplify(dedupe(freehand.current), proj);
         freehand.current = null;
-        m.dragPan.enable();
+        restorePan();
         if (pts.length >= 3) finishRef.current(pts); else setDraft([]);
         return;
       }
-      if (moveFrom.current) { moveFrom.current = null; m.dragPan.enable(); m.getCanvas().style.cursor = ""; return; }
+      if (moveFrom.current) { moveFrom.current = null; restorePan(); m.getCanvas().style.cursor = ""; return; }
       if (!dragging.current) return;
       dragging.current = null;
       setCursor(null);
-      m.dragPan.enable();
+      restorePan();
       m.getCanvas().style.cursor = "";
     });
     m.on("contextmenu", "edit-vertex", (e) => {
@@ -841,6 +874,12 @@ export function GisMap(p: Props) {
     setLimitHit(null);
     if (map.current) map.current.doubleClickZoom[drawing || tool ? "disable" : "enable"]();
   }, [drawing, tool]);
+  // Draw mode: the mouse draws and never moves the map; Pan / Select, a finished or cancelled drawing: the map moves again
+  useEffect(() => {
+    if (!ready) return;
+    lockRef.current();
+    return () => { map.current?.dragPan.enable(); };
+  }, [ready, drawing, mode, tool]);
   /** What the drawing would be if clicked now: the corners so far plus the cursor (rubber band), or the rectangle / circle being dragged out. */
   const preview: { ring: LngLat[]; closed: boolean } = (() => {
     const d = draft as LngLat[];
