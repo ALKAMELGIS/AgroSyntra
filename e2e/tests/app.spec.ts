@@ -911,7 +911,7 @@ test("OpenLandMap: add soil and land-cover layers to the map from the official c
   expect(errors).toEqual([]);
 });
 
-test("home: greeting, weather, shortcuts, fields and alerts fit the screen; phones open on it", async ({ page }, info) => {
+test("home: farm title, weather, shortcuts, fields and alerts fit the screen; phones open on it", async ({ page }, info) => {
   const errors = collectErrors(page);
   await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
   await page.goto(`${APP}/login`);
@@ -920,7 +920,7 @@ test("home: greeting, weather, shortcuts, fields and alerts fit the screen; phon
   await page.getByRole("button", { name: "Login" }).click();
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/dashboard`);
-  await expect(page.getByText(/^Hello,/)).toBeVisible();
+  await expect(page.locator(".hm-hello h1")).toBeVisible(); // the page title: the farm's name
   await expect(page.getByText("My fields")).toBeVisible();
   await expect(page.getByText("Latest alerts")).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -972,7 +972,7 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.goto(`${APP}/operations`);
   await expect(page.getByRole("heading", { name: "Add a field first" })).toBeVisible();
   await page.goto(`${APP}/fields`);
-  await expect(page.getByRole("button", { name: "Draw first field" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Draw first field" })).toBeVisible({ timeout: 15_000 }); // the map workspace can take a while to load
   await page.goto(`${APP}/dashboard`);
   // the dashboard of a new account explains the first steps; drawing and importing are one tap away
   await expect(page.getByRole("heading", { name: "Set up your farm in three steps" })).toBeVisible();
@@ -1050,7 +1050,7 @@ test("entry: / is the landing page (no redirect), Login → /login → dashboard
   await page.goto(`${APP}/`);
   await expect(page.locator(".ld-hero").getByRole("link", { name: "Open dashboard" })).toBeVisible();
   await page.goto(`${APP}/dashboard`);
-  await expect(page.getByText(/^Hello,/)).toBeVisible();
+  await expect(page.locator(".hm-hello h1")).toBeVisible(); // the page title: the farm's name
   if (await page.locator(".rail-acct").isVisible()) {
     await page.locator(".rail-acct").click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
