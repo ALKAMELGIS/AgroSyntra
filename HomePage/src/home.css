@@ -19,8 +19,8 @@
   --font: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Instrument Serif', 'IBM Plex Sans Arabic', Georgia, serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  --pad: clamp(20px, 4.4vw, 64px);
-  --frame: max(var(--pad), calc((100vw - 1880px) / 2 + var(--pad))); /* the page gutter: the page uses the full width up to 1880px of content */
+  --pad: clamp(16px, 2.5vw, 48px);
+  --frame: var(--pad); /* the page gutter: content runs edge to edge at every width, only this small margin */
   --sec-gap: clamp(96px, 11vw, 160px); /* between the four sections */
   color-scheme: light;
 }

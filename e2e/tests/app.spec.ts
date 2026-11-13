@@ -1169,6 +1169,9 @@ test("drawing owns the mouse: Draw never pans the map, Pan and a finished drawin
   await page.waitForTimeout(800);
   await expect(page.getByRole("tab", { name: "Status" })).toHaveCount(0);
   expect(page.url()).not.toMatch(/\/fields\/[0-9a-f-]{8,}/);
+  // its outer boundary is drawn on the map, and the whole field is in view
+  type Q = { queryRenderedFeatures: (o: unknown) => unknown[]; getBounds: () => { contains: (p: [number, number]) => boolean }; isMoving: () => boolean };
+  await expect.poll(() => page.evaluate(() => { const m = (window as unknown as { __agsMap: Q }).__agsMap; return !m.isMoving() && m.queryRenderedFeatures({ layers: ["fields-line"] }).length > 0; }), { timeout: 10_000 }).toBe(true);
 
   // after drawing the map pans normally again
   before = await center();

@@ -345,7 +345,7 @@ export function GisMap(p: Props) {
           "line-dasharray": ["case", ["==", ["get", "role"], "control"], ["literal", [2, 1.5]], ["literal", [1, 0]]], "line-opacity": 0.95 } });
       // a dark casing under every boundary: the white edge reads on bright desert and on dark green crops alike
       m.addLayer({ id: "fields-casing", type: "line", source: "fields", layout: { "line-join": "round" },
-        paint: { "line-color": "rgba(10, 14, 12, 0.6)", "line-width": ["case", ["get", "selected"], 6, 4], "line-blur": 0.6 } });
+        paint: { "line-color": "rgba(10, 14, 12, 0.6)", "line-width": ["case", ["get", "selected"], 7, 5.5], "line-blur": 0.6 } });
       m.addLayer({ id: "fields-line", type: "line", source: "fields", layout: { "line-join": "round" },
         paint: {
           "line-color": ["case", ["get", "selected"], "#6FD9A0", ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD",
@@ -810,7 +810,7 @@ export function GisMap(p: Props) {
     // latest NDVI so the whole farm still reads at a glance
     m.setPaintProperty("fields-line", "line-color", ["case", ["get", "selected"], hasOverlay ? "#FFFFFF" : "#6FD9A0",
       ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.95)"]);
-    m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.8, ["get", "bulk"], 2.4, 2]);
+    m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.8, ["get", "bulk"], 2.6, 2.5]);
     m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);
     overlayIds.current.forEach((id) => vis(id, ls.imagery.visible));
     vis("farm-overlay", ls.imagery.visible);
