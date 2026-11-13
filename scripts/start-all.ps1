@@ -85,6 +85,16 @@ function Start-Updater {
 }
 Start-Updater
 
+# the phone app: AgroSyntra over a private https address, found by the app by itself (scripts\phone-link.ps1)
+function Start-PhoneLink {
+  if (-not (Test-Path (Join-Path $root 'AndroidApp\channel.txt'))) { return }
+  $running = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*phone-link.ps1*' }
+  if ($running) { return }
+  Start-Process conhost.exe -WorkingDirectory $root -WindowStyle Hidden -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', """$root\scripts\phone-link.ps1"""
+}
+Start-PhoneLink
+
 # the API runs without auto-reload (on Windows a reload can hang it): restart it when its code changed since it started
 $apiStamp = Join-Path $root '.local\api-code.txt'
 $apiCode = "$((Get-ChildItem "$root\Backend\app" -Recurse -Filter *.py -ErrorAction SilentlyContinue | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)"

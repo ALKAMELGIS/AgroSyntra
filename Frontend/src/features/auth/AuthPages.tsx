@@ -1,4 +1,4 @@
-import { SITE_URL } from "@/lib/site";
+import { HAS_SITE, SITE_URL } from "@/lib/site";
 import { ArrowLeft } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -81,7 +81,7 @@ export function LoginPage() {
         </div>
         <Button variant="primary" size="lg" loading={busy} type="submit">Login</Button>
         <p className="muted" style={{ textAlign: "center", margin: 0 }}>New to AgroSyntra? <Link to="/register">Create a free account</Link></p>
-        <p style={{ textAlign: "center", margin: 0 }}><a href={SITE_URL} className="auth-home"><ArrowLeft size={15} className="auth-flip" aria-hidden />Back to home</a></p>
+        {HAS_SITE && <p style={{ textAlign: "center", margin: 0 }}><a href={SITE_URL} className="auth-home"><ArrowLeft size={15} className="auth-flip" aria-hidden />Back to home</a></p>}
       </form>
     </Frame>
   );

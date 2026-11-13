@@ -1,0 +1,109 @@
+# Makes AgroSyntra reachable from the AgroSyntra phone app anywhere (mobile data or any Wi-Fi), with nothing to set up:
+#  1. builds the web app for phones (fast to load over mobile data) into Frontend\dist-phone, again after every update;
+#  2. serves it on 127.0.0.1:5180 (vite preview; /api is forwarded to the API on this computer);
+#  3. opens a Cloudflare quick tunnel to it (cloudflared, downloaded once into .local\bin) - a private https address;
+#  4. announces that address on the app's own channel (ntfy.sh topic from AndroidApp\channel.txt), so the phone app
+#     finds it by itself, also after the computer restarts and the address changes.
+# Started hidden by start-all.ps1 (one copy). Log: .local\logs\phone-link.log
+param([int]$Port = 5180)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$logs = Join-Path $root '.local\logs'
+$bin = Join-Path $root '.local\bin'
+New-Item -ItemType Directory -Force -Path $logs, $bin | Out-Null
+$logFile = Join-Path $logs 'phone-link.log'
+function Log([string]$msg) { try { Add-Content -Path $logFile -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $msg) -Encoding UTF8 } catch { } }
+
+# one copy only
+$others = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*phone-link.ps1*' }
+if ($others) { exit 0 }
+
+$channelFile = Join-Path $root 'AndroidApp\channel.txt'
+if (-not (Test-Path $channelFile)) { Log 'AndroidApp\channel.txt is missing: phone link off.'; exit 0 }
+$channel = (Get-Content $channelFile -Raw).Trim()
+
+$cf = Join-Path $bin 'cloudflared.exe'
+function Ensure-Cloudflared {
+  if (Test-Path $cf) { return $true }
+  try {
+    Log 'Downloading cloudflared (once)...'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile "$cf.part"
+    Move-Item -Force "$cf.part" $cf
+    return $true
+  } catch { Log "cloudflared download failed: $($_.Exception.Message)"; return $false }
+}
+
+$front = Join-Path $root 'Frontend'
+$dist = Join-Path $front 'dist-phone'
+$stampFile = Join-Path $root '.local\phone-build.txt'
+function Source-Stamp {
+  $files = @(Get-ChildItem (Join-Path $front 'src'), (Join-Path $front 'public') -Recurse -File -ErrorAction SilentlyContinue) + @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'vite.config.ts'))
+  "$(($files | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)-$($files.Count)"
+}
+function Build-App {
+  $stamp = Source-Stamp
+  if ((Test-Path (Join-Path $dist 'index.html')) -and (Get-Content $stampFile -ErrorAction SilentlyContinue) -eq $stamp) { return $false }
+  Log 'Building the app for phones...'
+  Push-Location $front
+  & cmd.exe /c "npx vite build --outDir dist-phone --emptyOutDir > ""$logs\phone-build.log"" 2>&1"
+  $ok = $LASTEXITCODE -eq 0
+  Pop-Location
+  if ($ok) { Set-Content -Path $stampFile -Value $stamp; Log 'Build done.' } else { Log "Build failed (see phone-build.log)." }
+  return $ok
+}
+
+function Test-Port([int]$p) { try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', $p); $c.Close(); return $true } catch { return $false } }
+$preview = $null
+function Start-Preview {
+  if ($script:preview -and -not $script:preview.HasExited) { try { Stop-Process -Id $script:preview.Id -Force } catch { } }
+  Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+  $script:preview = Start-Process cmd.exe -WorkingDirectory $front -WindowStyle Hidden -PassThru -ArgumentList '/c', "npx vite preview --outDir dist-phone --host 127.0.0.1 --port $Port --strictPort > ""$logs\phone-preview.log"" 2>&1"
+  for ($i = 0; $i -lt 60 -and -not (Test-Port $Port); $i++) { Start-Sleep -Seconds 1 }
+}
+
+$tunnel = $null
+$url = $null
+function Start-Tunnel {
+  if ($script:tunnel -and -not $script:tunnel.HasExited) { try { Stop-Process -Id $script:tunnel.Id -Force } catch { } }
+  $tlog = Join-Path $logs 'phone-tunnel.log'
+  Remove-Item $tlog -ErrorAction SilentlyContinue
+  $script:tunnel = Start-Process $cf -WindowStyle Hidden -PassThru -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port", '--logfile', """$tlog"""
+  $script:url = $null
+  for ($i = 0; $i -lt 60 -and -not $script:url; $i++) {
+    Start-Sleep -Seconds 1
+    $m = Select-String -Path $tlog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($m) { $script:url = $m.Matches[0].Value }
+  }
+  if ($script:url) { Log "Phone address: $($script:url)"; Announce } else { Log 'The tunnel did not give an address (see phone-tunnel.log).' }
+}
+$announced = [datetime]::MinValue
+function Announce {
+  if (-not $script:url) { return }
+  try {
+    Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$channel" -Body $script:url -Headers @{ 'Cache' = 'yes'; 'Title' = 'AgroSyntra' } | Out-Null
+    $script:announced = Get-Date
+    Set-Content -Path (Join-Path $root '.local\phone-address.txt') -Value "Phone app address: $($script:url)"
+  } catch { Log "Could not announce the address: $($_.Exception.Message)" }
+}
+
+if (-not (Ensure-Cloudflared)) { exit 0 }
+Build-App | Out-Null
+if (-not (Test-Path (Join-Path $dist 'index.html'))) { Log 'No phone build: phone link off.'; exit 0 }
+Start-Preview
+Start-Tunnel
+Log 'Phone link running.'
+
+while ($true) {
+  Start-Sleep -Seconds 30
+  try {
+    # an update changed the app: build again, serve the new build (same tunnel, same address)
+    if (Build-App) { Start-Preview }
+    if (-not $preview -or $preview.HasExited -or -not (Test-Port $Port)) { Log 'Restarting the phone server.'; Start-Preview }
+    if (-not $tunnel -or $tunnel.HasExited -or -not $url) { Log 'Restarting the tunnel.'; Start-Tunnel }
+    # ntfy keeps a message for 12 hours: say it again well before that
+    if (((Get-Date) - $announced).TotalHours -gt 4) { Announce }
+  } catch { Log "Phone link: $($_.Exception.Message)" }
+}

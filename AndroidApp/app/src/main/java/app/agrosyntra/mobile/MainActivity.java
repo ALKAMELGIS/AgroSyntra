@@ -99,8 +99,58 @@ public class MainActivity extends Activity {
         setContentView(root);
         askPermissions();
         server = prefs().getString(KEY_SERVER, null);
-        if (server == null) showSetup(null);
-        else checkAndOpen(server);
+        connect(null);
+    }
+
+    /** Where AgroSyntra is now: the address the computer announced (works on mobile data and any Wi-Fi), else the
+     *  last address that worked (same Wi-Fi). */
+    private void connect(String typed) {
+        showBusy(typed != null ? "Connecting to " + Uri.parse(typed).getHost() + "…" : "Connecting to AgroSyntra…");
+        new Thread(() -> {
+            String found = null;
+            if (typed != null) { if (answers(typed)) found = typed; }
+            else {
+                String announced = announced();
+                if (announced != null && answers(announced)) found = announced;
+                else if (server != null && answers(server)) found = server;
+            }
+            final String url = found;
+            main.post(() -> {
+                if (url != null) {
+                    server = url;
+                    prefs().edit().putString(KEY_SERVER, url).apply();
+                    openApp();
+                } else {
+                    showSetup(typed != null
+                            ? "Could not reach AgroSyntra at " + Uri.parse(typed).getHost() + "."
+                            : "AgroSyntra is not reachable right now. Open AgroSyntra on the computer (start.cmd or the desktop icon) and keep it connected to the internet; the app finds it by itself. Try again in a minute.");
+                }
+            });
+        }).start();
+    }
+
+    /** The latest address the computer announced on the app's channel (ntfy.sh keeps it for 12 hours). */
+    private static String announced() {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("https://ntfy.sh/" + BuildConfig.CHANNEL + "/json?poll=1&since=12h").openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line, last = null;
+            while ((line = r.readLine()) != null) {
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject(line);
+                    String m = o.optString("message", "").trim();
+                    if ("message".equals(o.optString("event")) && m.startsWith("https://")) last = m;
+                } catch (Exception ignored) { }
+            }
+            return last;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private SharedPreferences prefs() { return getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -120,9 +170,9 @@ public class MainActivity extends Activity {
             if (web.canGoBack()) { web.goBack(); return; }
             new AlertDialog.Builder(this)
                     .setTitle("AgroSyntra")
-                    .setItems(new CharSequence[]{"Reload", "Change computer", "Close the app"}, (d, which) -> {
+                    .setItems(new CharSequence[]{"Reload", "Connect again", "Close the app"}, (d, which) -> {
                         if (which == 0) web.reload();
-                        else if (which == 1) showSetup(null);
+                        else if (which == 1) connect(null);
                         else finish();
                     })
                     .show();
@@ -179,22 +229,26 @@ public class MainActivity extends Activity {
         scroll.addView(col);
 
         col.addView(text("AgroSyntra", 28, INK, true));
-        col.addView(text("Connect to the computer that runs AgroSyntra. The phone and the computer must be on the same Wi-Fi, and AgroSyntra must be open on the computer.", 15, INK2, false), full(12));
+        col.addView(text("The app opens AgroSyntra from your computer, over mobile data or any Wi-Fi. AgroSyntra must be open on the computer.", 15, INK2, false), full(12));
 
         TextView status = text(error == null ? "" : error, 14, error == null ? INK2 : Color.parseColor("#DC2626"), false);
 
-        Button find = button("Find my computer", true);
-        col.addView(find, full(28));
+        Button retry = button("Try again", true);
+        col.addView(retry, full(28));
+        retry.setOnClickListener(v -> connect(null));
 
-        col.addView(text("Or type the address the computer shows (start.cmd prints it), for example 192.168.1.20", 14, INK2, false), full(24));
+        Button find = button("Find my computer on this Wi-Fi", false);
+        col.addView(find, full(12));
+
+        col.addView(text("Or type the address from .local\\phone-address.txt on the computer", 14, INK2, false), full(24));
         EditText input = new EditText(this);
-        input.setHint("192.168.1.20");
+        input.setHint("https://….trycloudflare.com");
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         input.setImeOptions(EditorInfo.IME_ACTION_GO);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         String saved = prefs().getString(KEY_SERVER, null);
-        if (saved != null) input.setText(Uri.parse(saved).getHost());
+        if (saved != null) input.setText(saved);
         col.addView(input, full(8));
 
         Button connect = button("Connect", false);
@@ -208,12 +262,13 @@ public class MainActivity extends Activity {
         Runnable go = () -> {
             String url = normalize(input.getText().toString());
             if (url == null) { status.setTextColor(Color.parseColor("#DC2626")); status.setText("Type the computer's address."); return; }
-            checkAndOpen(url);
+            connect(url);
         };
         connect.setOnClickListener(v -> go.run());
         input.setOnEditorActionListener((v, id, e) -> { go.run(); return true; });
         find.setOnClickListener(v -> {
             find.setEnabled(false);
+            retry.setEnabled(false);
             connect.setEnabled(false);
             spin.setVisibility(View.VISIBLE);
             status.setTextColor(INK2);
@@ -223,11 +278,12 @@ public class MainActivity extends Activity {
                 main.post(() -> {
                     spin.setVisibility(View.GONE);
                     find.setEnabled(true);
+                    retry.setEnabled(true);
                     connect.setEnabled(true);
-                    if (found != null) { input.setText(Uri.parse(found).getHost()); checkAndOpen(found); }
+                    if (found != null) { input.setText(found); connect(found); }
                     else {
                         status.setTextColor(Color.parseColor("#DC2626"));
-                        status.setText("No computer with AgroSyntra found. Check that the phone is on the same Wi-Fi, that AgroSyntra is open on the computer, and that Windows allowed Node.js on private networks. Then try again or type the address.");
+                        status.setText("No computer with AgroSyntra on this Wi-Fi. Use Try again (works on mobile data too), or type the address.");
                     }
                 });
             }).start();
@@ -243,8 +299,8 @@ public class MainActivity extends Activity {
         if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://" + s;
         Uri u = Uri.parse(s);
         if (u.getHost() == null || u.getHost().isEmpty()) return null;
-        int port = u.getPort() > 0 ? u.getPort() : APP_PORT;
-        return u.getScheme() + "://" + u.getHost() + ":" + port;
+        if (u.getPort() > 0) return u.getScheme() + "://" + u.getHost() + ":" + u.getPort();
+        return "https".equals(u.getScheme()) ? "https://" + u.getHost() : "http://" + u.getHost() + ":" + APP_PORT;
     }
 
     /** Every address on this phone's Wi-Fi (/24) with the app's port open; the first that answers like AgroSyntra wins. */
@@ -287,8 +343,8 @@ public class MainActivity extends Activity {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url + "/").openConnection();
-            c.setConnectTimeout(2500);
-            c.setReadTimeout(4000);
+            c.setConnectTimeout(url.startsWith("https") ? 10000 : 2500);
+            c.setReadTimeout(url.startsWith("https") ? 15000 : 4000);
             if (c.getResponseCode() >= 500) return false;
             byte[] buf = new byte[4096];
             int n = c.getInputStream().read(buf);
@@ -300,28 +356,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void checkAndOpen(String url) {
+    private void showBusy(String message) {
+        if (web != null) root.removeView(web);
         root.removeAllViews();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.addView(new ProgressBar(this));
-        TextView t = text("Connecting to " + Uri.parse(url).getHost() + "…", 15, INK2, false);
+        TextView t = text(message, 15, INK2, false);
         t.setGravity(Gravity.CENTER);
         box.addView(t, full(16));
         root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        new Thread(() -> {
-            boolean ok = answers(url);
-            main.post(() -> {
-                if (ok) {
-                    server = url;
-                    prefs().edit().putString(KEY_SERVER, url).apply();
-                    openApp();
-                } else {
-                    showSetup("Could not reach AgroSyntra at " + Uri.parse(url).getHost() + ". Is AgroSyntra open on the computer, and is the phone on the same Wi-Fi?");
-                }
-            });
-        }).start();
     }
 
     // ---------------------------------------------------------------- the app
@@ -378,7 +423,7 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                    if (req.isForMainFrame()) showSetup("The computer stopped answering (" + err.getDescription() + "). Is AgroSyntra still open on it?");
+                    if (req.isForMainFrame()) connect(null); // the computer restarted (new address) or went offline: look again
                 }
             });
             web.setWebChromeClient(new WebChromeClient() {

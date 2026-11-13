@@ -52,3 +52,4 @@ AndroidApp/build/
 AndroidApp/app/build/
 AndroidApp/local.properties
 *.apk
+Frontend/dist-phone/

@@ -12,6 +12,8 @@ android {
         targetSdk 34
         versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
         versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // the channel the computer announces its address on (scripts/phone-link.ps1 reads the same file)
+        buildConfigField "String", "CHANNEL", "\"" + file("../channel.txt").text.trim() + "\""
     }
 
     signingConfigs {
@@ -33,6 +35,10 @@ android {
         debug {
             signingConfig signingConfigs.sideload
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {
