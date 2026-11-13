@@ -1200,7 +1200,7 @@ export function GisMap(p: Props) {
               <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
               <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
-                aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D view: terrain and tilt — right-drag to turn"}><Box size={16} /></button>
+                aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D globe: the Earth, terrain and tilt — right-drag to turn"}><Box size={16} /></button>
               <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
               <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
               <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}

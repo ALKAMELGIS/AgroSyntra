@@ -115,7 +115,7 @@ export function keepToolsOnTop(map: MlMap): void {
 const DEM_TILES = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
 const DEM_ATTR = 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">AWS Terrain Tiles</a>';
 
-/** 3D on: terrain from the elevation tiles, soft relief shading under the fields, tilted camera, rotation by right-drag. */
+/** 3D on: the globe projection with its atmosphere, terrain from the elevation tiles, soft relief shading under the fields, tilted camera, rotation by right-drag. */
 export function setThreeD(map: MlMap, on: boolean, animate = true): void {
   if (on) {
     if (!map.getSource("ags-dem")) map.addSource("ags-dem", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: DEM_ATTR });
@@ -124,6 +124,10 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
       const firstField = map.getLayersOrder().find((id) => id.startsWith("fields"));
       map.addLayer({ id: "ags-hillshade", type: "hillshade", source: "ags-dem-hs", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#1d2a22" } }, firstField);
     }
+    // the whole Earth as a globe: zoomed out it is a sphere in space, zoomed in it flattens into the field view
+    map.setProjection({ type: "globe" });
+    map.setSky({ "sky-color": "#0b1f3a", "horizon-color": "#9fc4e8", "fog-color": "#d8e6f2", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.4,
+      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 6, 0.6, 10, 0] });
     map.setTerrain({ source: "ags-dem", exaggeration: 1.6 });
     map.setMaxPitch(78);
     map.dragRotate.enable();
@@ -131,6 +135,8 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
     map.easeTo({ pitch: 62, bearing: map.getBearing() || -18, duration: animate ? 900 : 0 });
   } else {
     map.setTerrain(null);
+    map.setProjection({ type: "mercator" });
+    map.setSky({ "atmosphere-blend": 0 });
     if (map.getLayer("ags-hillshade")) map.removeLayer("ags-hillshade");
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
