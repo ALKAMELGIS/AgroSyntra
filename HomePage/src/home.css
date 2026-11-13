@@ -20,7 +20,7 @@
   --serif: 'Instrument Serif', 'IBM Plex Sans Arabic', Georgia, serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --pad: clamp(20px, 4.4vw, 64px);
-  --frame: max(var(--pad), calc((100vw - 1440px) / 2 + var(--pad))); /* the page gutter, wider on very large screens */
+  --frame: max(var(--pad), calc((100vw - 1880px) / 2 + var(--pad))); /* the page gutter: the page uses the full width up to 1880px of content */
   --sec-gap: clamp(96px, 11vw, 160px); /* between the four sections */
   color-scheme: light;
 }
@@ -96,7 +96,7 @@ em { font-style: normal; color: var(--ink-3); }
 /* hero */
 .hero { position: relative; min-height: max(720px, 100svh); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--frame) clamp(32px, 5vh, 56px); }
 .moon { position: absolute; inset: 0; }
-.tree { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(820px, 64vw); height: min(84svh, 860px); }
+.tree { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(1040px, 60vw); height: min(86svh, 960px); }
 .chip { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; font-size: 13px; color: var(--ink-2); }
 .chip b { color: var(--ink); font-weight: 600; font-size: 14px; }
 .chip .up { font-style: normal; font-size: 9px; color: var(--green); }
@@ -106,8 +106,8 @@ em { font-style: normal; color: var(--ink-3); }
 .hero h1 { font-size: clamp(44px, 6.4vw, 104px); line-height: .98; }
 .hero h1 em { display: inline-block; padding-top: .06em; }
 [dir="rtl"] .hero h1 { line-height: 1.2; }
-.hero-side { max-width: 340px; display: grid; gap: 26px; padding-bottom: 8px; }
-.hero-side p { color: var(--ink-2); font-size: 16px; }
+.hero-side { max-width: clamp(340px, 24vw, 440px); display: grid; gap: 24px; padding-bottom: 8px; }
+.hero-side p { color: var(--ink-2); font-size: clamp(16px, 1vw, 18px); line-height: 1.6; }
 .cta { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 
 /* marquee of real screens */
@@ -118,7 +118,7 @@ em { font-style: normal; color: var(--ink-3); }
 
 /* sections */
 .sec { padding: var(--sec-gap) var(--frame) 0; }
-.sec-head { max-width: 760px; margin-bottom: clamp(40px, 5vw, 64px); }
+.sec-head { max-width: 880px; margin-bottom: clamp(40px, 5vw, 64px); }
 .sec-head.row-head { max-width: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .sec h2 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.06; text-wrap: balance; }
 [dir="rtl"] .sec h2 { line-height: 1.3; }
@@ -356,7 +356,7 @@ em { font-style: normal; color: var(--ink-3); }
 @media (max-width: 720px) { .who-grid, .how-steps { grid-template-columns: minmax(0, 1fr); } .who-card { padding: 24px; } .faq-item summary { font-size: 16px; } }
 
 /* ---- 3D devices (three.js): laptop + phone with screens captured from the app */
-.dv-stage { height: clamp(420px, 50vw, 760px); position: relative; isolation: isolate; margin-top: 8px; overflow: clip; }
+.dv-stage { height: clamp(420px, 46vw, 860px); position: relative; isolation: isolate; margin-top: 8px; overflow: clip; }
 .dv-3d { position: absolute; inset: 0; cursor: grab; opacity: 0; transition: opacity .8s var(--ease); }
 .dv-3d.ready { opacity: 1; }
 .dv-3d.dragging { cursor: grabbing; }
