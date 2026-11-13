@@ -876,7 +876,7 @@ export function GisMap(p: Props) {
   }, [drawing, tool]);
   // Draw mode: the mouse draws and never moves the map; Pan / Select, a finished or cancelled drawing: the map moves again
   useEffect(() => {
-    if (!ready) return;
+    if (!map.current) return; // as soon as the map exists — slow tiles must not leave the map draggable while drawing
     lockRef.current();
     return () => { map.current?.dragPan.enable(); };
   }, [ready, drawing, mode, tool]);
@@ -912,12 +912,12 @@ export function GisMap(p: Props) {
   // the SVG preview follows the map while it pans / zooms
   useEffect(() => {
     const m = map.current;
-    if (!ready || !m || !drawing) return;
+    if (!m || !drawing) return;
     let raf = 0;
     const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setViewTick((t) => t + 1); }); };
     m.on("move", on);
     return () => { m.off("move", on); if (raf) cancelAnimationFrame(raf); };
-  }, [ready, drawing]);
+  }, [drawing]);
   // the map's cursor says what a click will do
   useEffect(() => {
     const c = map.current?.getCanvas();
@@ -1208,7 +1208,7 @@ export function GisMap(p: Props) {
           </button>
         </div>
       )}
-      {drawing && ready && map.current && (() => {
+      {drawing && map.current && (() => { /* drawn as soon as the map exists — not held back until every tile has loaded */
         const m = map.current;
         const ring = preview.ring;
         const pts = (draft as LngLat[]).filter(() => shape === "polygon" || !drawingPolygon);
@@ -1285,7 +1285,9 @@ export function GisMap(p: Props) {
               <button type="submit" disabled={!xval.trim()}>{xform === "rotate" ? "Rotate" : "Scale"}</button>
             </form>
           ) : (
-            <span className={draftOver || (limitHit && !draft.length) ? "gis-drawbar-warn" : undefined}>{toolHint}</span>
+            // drawing shows its tools only; text appears there just for what blocks saving (the plan's area limit)
+            (!drawingPolygon || draftOver || (limitHit && !draft.length)) && toolHint
+              ? <span className={draftOver || (limitHit && !draft.length) ? "gis-drawbar-warn" : undefined}>{toolHint}</span> : null
           )}
           {drawingPolygon && draft.length === 0 && zoom < MIN_DRAW_ZOOM && "geolocation" in navigator && <button onClick={locate}><LocateFixed size={15} /> My location</button>}
           {tool?.kind !== "point" && (

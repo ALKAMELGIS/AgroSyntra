@@ -209,8 +209,8 @@ test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async (
     await page.getByRole("button", { name: "Add fields" }).click();
     await page.getByRole("menuitem", { name: "Draw fields" }).click();
     await expect(page.locator(".gis-drawbar")).toBeVisible();
-    // far out? one click flies in to drawing zoom
-    if (await page.locator(".gis-drawbar").getByText(/Zoom in to your farm/).count()) { const c = at(0.5, 0.5); await page.mouse.click(c.x, c.y); await page.waitForTimeout(1500); }
+    // far out? one click flies in to drawing zoom (the bar then offers "My location")
+    if (await page.locator(".gis-drawbar").getByRole("button", { name: "My location" }).count()) { const c = at(0.5, 0.5); await page.mouse.click(c.x, c.y); await page.waitForTimeout(1500); }
     await page.keyboard.press(key);
     await page.waitForTimeout(800); // let a running fly-in finish: clicks during a camera move land in the wrong place
   };
@@ -243,11 +243,11 @@ test("drawing tools: polygon, rectangle, circle, freehand, undo / redo", async (
   await page.keyboard.press("F9"); // snapping off: exact clicks
   await expect(page.getByRole("button", { name: "Snapping (F9)" })).toHaveAttribute("aria-pressed", "false");
   for (const [x, y] of [[0.6, 0.3], [0.7, 0.3]] as const) { const p = at(x, y); await page.mouse.click(p.x, p.y); }
-  await expect(page.locator(".gis-drawbar")).toContainText("2 points");
+  await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(2); // the corners drawn so far
   await page.keyboard.press("Control+z");
-  await expect(page.locator(".gis-drawbar")).toContainText("1 points");
+  await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(1); // the corners drawn so far
   await page.keyboard.press("Control+y");
-  await expect(page.locator(".gis-drawbar")).toContainText("2 points");
+  await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(2); // the corners drawn so far
   const c = at(0.7, 0.42);
   await page.mouse.click(c.x, c.y);
   const e = at(0.6, 0.42);
@@ -1090,13 +1090,14 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   await page.keyboard.press("Escape");
   await page.goto(`${APP}/fields?draw=1`);
   const bar = page.getByRole("toolbar", { name: "Map tool" });
-  await page.waitForFunction(() => { const m = (window as unknown as { __agsMap?: { isMoving: () => boolean; loaded: () => boolean } }).__agsMap; return !!m && m.loaded() && !m.isMoving(); });
+  await page.waitForFunction(() => { const m = (window as unknown as { __agsMap?: { isMoving: () => boolean } }).__agsMap; return !!m && !m.isMoving(); });
   // Pan: dragging moves the map, clicks add nothing, the points so far stay; a shape resumes drawing
   await bar.getByRole("radio", { name: /Polygon/ }).click();
   await page.mouse.click(cx - 100, cy - 60);
   await page.mouse.click(cx + 80, cy - 70);
   await bar.getByRole("radio", { name: "Pan (H)" }).click();
-  await expect(bar).toContainText("Pan: drag to move the map");
+  await expect(bar.getByRole("radio", { name: "Pan (H)" })).toHaveAttribute("aria-checked", "true");
+  await expect(bar).not.toContainText("Pan: drag"); // the bar shows its tools only
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 120, cy + 50, { steps: 8 }); await page.mouse.up();
   await page.mouse.click(cx + 150, cy + 90);
   await expect(page.getByTestId("draft-preview").locator("circle")).toHaveCount(2);
