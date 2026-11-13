@@ -1,7 +1,7 @@
 import maplibregl from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, Circle, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
+import { Box, Check, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
@@ -9,7 +9,7 @@ import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
   ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
 } from "./basemaps";
-import { applyBasemap, keepToolsOnTop, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
+import { applyBasemap, keepToolsOnTop, setThreeD, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import type { FieldWeather } from "@/lib/weather";
@@ -281,6 +281,8 @@ export function GisMap(p: Props) {
   const [editMode, setEditMode] = useState<"vertices" | "move" | "pan">("vertices");
   /** While drawing: Draw adds points, Pan only moves the map (the drawing so far is kept), Select picks a field to edit. */
   const [mode, setMode] = useState<"draw" | "pan" | "select">("draw");
+  /** 3D view (terrain + tilt), remembered per browser. */
+  const [threeD, setThreeDState] = useState(() => { try { return localStorage.getItem("ags.map.3d") === "1"; } catch { return false; } });
   const lockRef = useRef<() => void>(() => {});
   const shapeDrag = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
@@ -909,6 +911,15 @@ export function GisMap(p: Props) {
     if (drawing || tool) keepToolsOnTop(map.current!);
   }, [ready, draft, draftOver, drawingPolygon, cursor, shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 3D view on / off (also restored on load)
+  const firstThreeD = useRef(true);
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    try { localStorage.setItem("ags.map.3d", threeD ? "1" : "0"); } catch { /* storage blocked */ }
+    if (firstThreeD.current) { firstThreeD.current = false; if (!threeD) return; } // flat on load: nothing to undo
+    try { setThreeD(m, threeD); } catch { /* elevation unavailable: stays flat */ }
+  }, [ready, threeD]);
   // the SVG preview follows the map while it pans / zooms
   useEffect(() => {
     const m = map.current;
@@ -1188,7 +1199,9 @@ export function GisMap(p: Props) {
             <div className="gis-controls">
               <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
-              <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Box size={16} /></button>
+              <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
+                aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D view: terrain and tilt — right-drag to turn"}><Box size={16} /></button>
+              <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
               <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
               <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}
                 onClick={() => { setWeatherOpen(false); setLayersOpen((o) => !o); }}>

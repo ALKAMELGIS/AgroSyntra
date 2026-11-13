@@ -359,6 +359,20 @@ export default function FieldsWorkspace() {
   const zonesOnMap = layers.zones ?? layers.productivityZones;
   const vra = panelOpen && layout === "vra";
   const [farmOverlay, setFarmOverlay] = useState<import("@/gis/GisMap").Overlay>(null);
+  /** Fields saved a moment ago whose first satellite reading is still being computed. */
+  const [awaiting, setAwaiting] = useState<string[]>([]);
+  useEffect(() => { // a field whose reading arrived stops waiting
+    if (!awaiting.length) return;
+    const done = awaiting.filter((id) => (fields.data ?? []).some((f) => f.id === id && f.latest_ndvi_date));
+    if (done.length) setAwaiting((a) => a.filter((id) => !done.includes(id)));
+  }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = awaiting.length > 0;
+  useEffect(() => { // refresh the list every 5 s while any field waits, for two minutes at most
+    if (!waiting) return;
+    const until = Date.now() + 120_000;
+    const t = window.setInterval(() => { if (Date.now() > until) { window.clearInterval(t); setAwaiting([]); return; } void fields.reload(); }, 5000);
+    return () => window.clearInterval(t);
+  }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
@@ -474,7 +488,7 @@ export default function FieldsWorkspace() {
                 onClear={() => setBulkSelected([])}
                 onRefresh={() => { void fields.reload(); void groups.reload(); }}
                 onFieldsDeleted={(ids) => { void fields.reload(); setBulkSelected([]); if (fieldId && ids.includes(fieldId)) nav("/fields", { replace: true }); }}
-                onMerged={(f) => { setBulkSelected([]); void fields.reload(); openField(f.id); }}
+                onMerged={() => { setBulkSelected([]); void fields.reload(); }}
                 onCreateVra={(id) => { setBulkSelected([]); openField(id, "rx"); }}
               />
             )}
@@ -517,6 +531,8 @@ export default function FieldsWorkspace() {
             // the new field stays on the map; its page opens only when it is clicked
             setNewGeom(null); setLayers({ zones: null }); void fields.reload();
             if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
+            if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: true }); // the analysis is drawn on the new field
+            setAwaiting((a) => [...a, f.id]);
             toast(`Field “${f.name}” saved · ${ha(f.area_ha)} — click it on the map to open it`);
           }} />
       )}

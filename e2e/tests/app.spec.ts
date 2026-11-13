@@ -1179,3 +1179,24 @@ test("drawing owns the mouse: Draw never pans the map, Pan and a finished drawin
   expect(moved(before, await center()), "the map moves once drawing is over").toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("map: the cube switches the 3D view (terrain and tilt) on and off, and the choice is remembered", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "map controls");
+  test.setTimeout(150_000); // terrain in a software-rendered browser is slow
+  const errors = collectErrors(page);
+  await login(page);
+  await page.goto(`${APP}/fields`);
+  await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap), undefined, { timeout: 30_000 });
+  type M = { getPitch: () => number; getTerrain: () => unknown };
+  const state = () => page.evaluate(() => { const m = (window as unknown as { __agsMap: M }).__agsMap; return { tilted: m.getPitch() > 30, terrain: !!m.getTerrain() }; });
+  await page.getByRole("button", { name: "3D view" }).click();
+  await expect.poll(state, { timeout: 8000 }).toEqual({ tilted: true, terrain: true });
+  await expect(page.getByRole("button", { name: "2D view" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap), undefined, { timeout: 30_000 });
+  await expect.poll(state, { timeout: 25_000 }).toMatchObject({ terrain: true }); // restored once the map has loaded
+  await page.getByRole("button", { name: "2D view" }).click();
+  await expect.poll(state, { timeout: 8000 }).toEqual({ tilted: false, terrain: false });
+  await expect(page.getByRole("button", { name: "Show all fields" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

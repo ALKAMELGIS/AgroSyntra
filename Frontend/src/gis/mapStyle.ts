@@ -110,3 +110,30 @@ export function keepToolsOnTop(map: MlMap): void {
   if (tail.every((id, i) => id === present[i])) return;
   for (const id of present) map.moveLayer(id);
 }
+
+/** Elevation for the 3D view: the open AWS Terrain Tiles (Terrarium encoding), draped under the satellite image. */
+const DEM_TILES = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
+const DEM_ATTR = 'Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">AWS Terrain Tiles</a>';
+
+/** 3D on: terrain from the elevation tiles, soft relief shading under the fields, tilted camera, rotation by right-drag. */
+export function setThreeD(map: MlMap, on: boolean, animate = true): void {
+  if (on) {
+    if (!map.getSource("ags-dem")) map.addSource("ags-dem", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: DEM_ATTR });
+    if (!map.getSource("ags-dem-hs")) map.addSource("ags-dem-hs", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 15, encoding: "terrarium" });
+    if (!map.getLayer("ags-hillshade")) {
+      const firstField = map.getLayersOrder().find((id) => id.startsWith("fields"));
+      map.addLayer({ id: "ags-hillshade", type: "hillshade", source: "ags-dem-hs", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#1d2a22" } }, firstField);
+    }
+    map.setTerrain({ source: "ags-dem", exaggeration: 1.6 });
+    map.setMaxPitch(78);
+    map.dragRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.easeTo({ pitch: 62, bearing: map.getBearing() || -18, duration: animate ? 900 : 0 });
+  } else {
+    map.setTerrain(null);
+    if (map.getLayer("ags-hillshade")) map.removeLayer("ags-hillshade");
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    map.easeTo({ pitch: 0, bearing: 0, duration: animate ? 700 : 0 });
+  }
+}

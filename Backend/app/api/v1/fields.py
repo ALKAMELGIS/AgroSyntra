@@ -3,7 +3,7 @@ import re
 import uuid
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
 from fastapi.responses import Response
 from shapely.geometry import mapping
 from shapely.ops import unary_union
@@ -30,7 +30,7 @@ from app.schemas.common import (
     SeasonIn,
     SeasonOut,
 )
-from app.services import billing, exports, geo, storage
+from app.services import billing, exports, geo, monitoring, storage
 from app.services.audit import audit
 
 router = APIRouter(tags=["farms & fields"])
@@ -222,7 +222,7 @@ def detect_field(body: dict, ctx: OrgContext = Depends(require(Perm.fields_write
 
 
 @router.post("/fields", response_model=FieldOut, status_code=201)
-def create_field(body: FieldIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+def create_field(body: FieldIn, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.fields_write))):
     _check_farm(ctx, body.farm_id)
     _check_group(ctx, body.group_id)
     try:
@@ -236,6 +236,7 @@ def create_field(body: FieldIn, ctx: OrgContext = Depends(require(Perm.fields_wr
     audit(ctx.db, "field.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", data={"name": body.name, "ha": ha})
     ctx.db.commit()
     ctx.db.refresh(f)
+    bg.add_task(monitoring.first_scan, f.id)  # its analysis is on the map within moments, without opening the field
     return _out(ctx, f)
 
 
@@ -270,7 +271,7 @@ def _boundaries(filename: str, data: bytes) -> list[dict]:
 
 
 @router.post("/fields/import", response_model=list[FieldOut], status_code=201)
-async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None = None, ctx: OrgContext = Depends(require(Perm.fields_write))):
+async def import_fields(bg: BackgroundTasks, file: UploadFile = File(...), farm_id: uuid.UUID | None = None, ctx: OrgContext = Depends(require(Perm.fields_write))):
     data = await file.read()
     if len(data) > get_settings().max_upload_mb * 1024 * 1024:
         raise BadRequest("File too large")
@@ -290,6 +291,8 @@ async def import_fields(file: UploadFile = File(...), farm_id: uuid.UUID | None 
     ctx.db.commit()
     for f in created:
         ctx.db.refresh(f)
+    for f in created[:50]:  # imported boundaries get their first analysis too (a big file waits for the scheduled run)
+        bg.add_task(monitoring.first_scan, f.id)
     return [field_out(f) for f in created]
 
 

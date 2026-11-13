@@ -237,6 +237,27 @@ def _irrigation_alerts(db: Session, org_id, fields: list[Field], today: date) ->
     return n
 
 
+def first_scan(field_id: uuid.UUID) -> None:
+    """A field that was just drawn or imported: read its recent clear images now, so its satellite analysis shows on the map
+    right away instead of after the next scheduled run (or only once someone opens the field). Runs after the response."""
+    if not get_settings().monitoring_enabled:
+        return
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        f = db.get(Field, field_id)
+        if f is None or f.status != "active":
+            return
+        _field_scan(db, f, org_thresholds(db, f.org_id), datetime.now(UTC).date())
+        db.commit()
+    except Exception:  # noqa: BLE001 - the scheduled run picks it up later
+        log.exception("first scan of field %s failed", field_id)
+        db.rollback()
+    finally:
+        db.close()
+
+
 def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
     s = get_settings()
     today = today or datetime.now(UTC).date()
