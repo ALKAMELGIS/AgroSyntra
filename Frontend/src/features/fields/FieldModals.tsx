@@ -70,7 +70,7 @@ export function NewFieldModal({ geometry, farms, defaultFarmId, onClose, onCreat
     finally { setBusy(false); }
   };
   return (
-    <Modal title="New field" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save field</Button></>}>
+    <Modal title="New field" side onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save field</Button></>}>
       {err && <div className="alert alert-error">{err}</div>}
       <Field label="Field name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pivot 7" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); void save(); } }} /></Field>
       <div className="grid grid-2">

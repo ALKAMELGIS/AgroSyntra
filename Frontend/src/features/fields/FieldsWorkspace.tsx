@@ -86,6 +86,11 @@ export default function FieldsWorkspace() {
   const [tool, setToolState] = useState<MapTool | null>(null);
   const [drawing, setDrawing] = useState<{ farmId?: string } | null>(null);
   const [newGeom, setNewGeom] = useState<{ geometry: GeoJSON.Polygon; farmId?: string } | null>(null);
+  // the outline of a just-drawn AOI stays on the map from the end of drawing until the saved field is drawn in its place
+  const [savedAoi, setSavedAoi] = useState<{ id: string; geometry: GeoJSON.Polygon } | null>(null);
+  useEffect(() => {
+    if (savedAoi && (fields.data ?? []).some((f) => f.id === savedAoi.id)) { const t = window.setTimeout(() => setSavedAoi(null), 1500); return () => window.clearTimeout(t); }
+  }, [savedAoi, fields.data]);
   const [importing, setImporting] = useState(false);
   const [farmModal, setFarmModal] = useState<Farm | "new" | null>(null);
   const [deleteFarm, setDeleteFarm] = useState<Farm | null>(null);
@@ -456,6 +461,7 @@ export default function FieldsWorkspace() {
                 onDrawSelectField={(id) => { const f = (fields.data ?? []).find((x) => x.id === id); if (f) { setDrawing(null); editBoundary(f); } }}
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
+                aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
                 fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : fleetMode && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
                 fieldLabels={vra ? [] : mapFieldLabels}
@@ -532,6 +538,7 @@ export default function FieldsWorkspace() {
           onCreated={(f) => {
             // the new field stays on the map; its page opens only when it is clicked
             quietUntil.current = Date.now() + 800;
+            setSavedAoi({ id: f.id, geometry: newGeom.geometry });
             setNewGeom(null); setLayers({ zones: null }); void fields.reload();
             if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
             if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: true }); // the analysis is drawn on the new field

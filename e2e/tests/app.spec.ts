@@ -1161,6 +1161,10 @@ test("drawing owns the mouse: Draw never pans the map, Pan and a finished drawin
   const dialog = page.getByRole("dialog", { name: "New field" });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
 
+  // while it is being named, the drawn AOI's outer boundary is on the map above every layer, and the map is not blurred
+  type A = { querySourceFeatures: (id: string) => unknown[]; getLayersOrder: () => string[] };
+  await expect.poll(() => page.evaluate(() => { const m = (window as unknown as { __agsMap: A }).__agsMap; return m.querySourceFeatures("aoi").length > 0 && m.getLayersOrder().slice(-1)[0] === "aoi-line"; }), { timeout: 5_000 }).toBe(true);
+  expect(await page.locator(".modal-backdrop").evaluate((el) => getComputedStyle(el).backdropFilter)).toMatch(/none|^$/);
   // save with Enter: the field is saved and stays on the map; its page does not open
   await dialog.getByLabel("Field name").fill("Drawn block");
   await dialog.getByLabel("Field name").press("Enter");

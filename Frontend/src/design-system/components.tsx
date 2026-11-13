@@ -75,7 +75,9 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   );
 }
 
-export function Modal({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
+export function Modal({ title, onClose, children, wide, footer, side }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode;
+  /** keep what is behind visible: no blur or dim, the dialog sits at the top-right (e.g. naming a shape just drawn on the map) */
+  side?: boolean }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -83,7 +85,7 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
   }, [onClose]);
   // portal: a modal opened from inside a panel must not be trapped under the top bar by the panel's stacking context
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`modal-backdrop${side ? " modal-side" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="row between" style={{ marginBottom: 16 }}>
           <h2>{title}</h2>

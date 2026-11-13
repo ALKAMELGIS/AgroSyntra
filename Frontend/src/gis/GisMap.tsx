@@ -60,6 +60,8 @@ type Props = {
   fitKey?: string | null;
   /** Extra bottom padding (px) for fits — room for UI floating over the map bottom (date strip, phone sheet). */
   fitPaddingBottom?: number;
+  /** A just-drawn AOI: its outer boundary is drawn above every layer (white edge on a dark casing) until it is saved. */
+  aoi?: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
   showControls?: boolean;
   onReady?: (map: MlMap) => void;
   /** Hectares still allowed on the current plan (null/undefined = unlimited). Drives live red/normal feedback while drawing. */
@@ -406,6 +408,10 @@ export function GisMap(p: Props) {
       m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#6FD9A0", "line-width": 2 } });
       m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0E1210", "circle-opacity": 0.7, "circle-stroke-color": "#6FD9A0", "circle-stroke-width": 1.5 } });
       m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
+      m.addSource("aoi", { type: "geojson", data: EMPTY });
+      m.addLayer({ id: "aoi-fill", type: "fill", source: "aoi", paint: { "fill-color": "#6FD9A0", "fill-opacity": 0.12 } });
+      m.addLayer({ id: "aoi-casing", type: "line", source: "aoi", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0A0E0C", "line-width": 7, "line-opacity": 0.75 } });
+      m.addLayer({ id: "aoi-line", type: "line", source: "aoi", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 3 } });
       setReady(true);
       setMapObj(m);
       cbs.current.onReady?.(m);
@@ -824,6 +830,15 @@ export function GisMap(p: Props) {
     const fv = ls.fleet?.visible ?? true;
     ["fleet-coverage", "fleet-quality", "fleet-quality-line", "fleet-track-casing", "fleet-track", "fleet-halo", "fleet-dot", "fleet-arrow", "fleet-play", "fleet-play-arrow"].forEach((id) => vis(id, fv));
   }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
+
+  // the just-drawn AOI: exactly the drawn geometry, kept on top of every layer added later (imagery, GIS layers, fillings)
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const src = m.getSource("aoi") as GeoJSONSource | undefined;
+    src?.setData(p.aoi ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: p.aoi, properties: {} }] } : EMPTY);
+    if (p.aoi) ["aoi-fill", "aoi-casing", "aoi-line"].forEach((id) => { if (m.getLayer(id)) m.moveLayer(id); });
+  }, [ready, p.aoi]);
 
   /** Fit only when the requested target changes — not when fields are reloaded (preserves zoom). */
   const lastFit = useRef<string | null>(null);
