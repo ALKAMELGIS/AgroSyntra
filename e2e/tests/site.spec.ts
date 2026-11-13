@@ -8,7 +8,10 @@ test.describe("public site", () => {
     const errors = collectErrors(page);
     await page.goto(SITE);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Every field");
-    for (const id of ["devices", "orbit", "platform", "pricing"]) await expect(page.locator(`#${id}`)).toBeAttached();
+    // four parts only: the hero, the platform, the devices and pricing, in the navigation's order
+    const order = await page.locator("body section").evaluateAll((els) => els.map((e) => e.id || e.className));
+    expect(order).toEqual(["hero", "platform", "devices", "pricing"]);
+    await expect(page.locator("#orbit, .faq, .final")).toHaveCount(0);
     await expectNoHorizontalScroll(page);
     await expectNamedControls(page);
     await expectImageAlts(page);
@@ -34,13 +37,12 @@ test.describe("public site", () => {
     expect(errors).toEqual([]);
   });
 
-  test("FAQ answers open and close", async ({ page }) => {
+  test("navigation links reach their sections, all on one page frame", async ({ page }) => {
     await page.goto(SITE);
-    const first = page.locator(".faq-item").first();
-    await first.locator("summary").click();
-    await expect(first).toHaveAttribute("open", "");
-    await first.locator("summary").click();
-    await expect(first).not.toHaveAttribute("open", "");
+    const links = page.locator("header.nav nav a");
+    await expect(links).toHaveText(["Platform", "Devices", "Pricing"]);
+    const lefts = await page.locator("section.hero .hero-in, #platform .sec-head, #devices .sec-head, #pricing .sec-head").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `section edges ${lefts}`).toBe(1);
   });
 
   test("Arabic and black theme switch", async ({ page }) => {

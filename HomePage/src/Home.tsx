@@ -1,9 +1,8 @@
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
 import type { DevicesController } from "./scene/devicesScene";
 
-const CobeGlobe = lazy(() => import("./components/ui/cobe-globe").then((m) => ({ default: m.CobeGlobe })));
 
 const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
 const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
@@ -21,7 +20,7 @@ type ShotId = "home" | "map" | "report" | "rx" | "water" | "analytics";
 const PHONE_OF: Record<ShotId, string> = { home: "map", map: "home", report: "map", rx: "analytics", water: "home", analytics: "analytics" };
 
 const TX_EN = {
-  nav: ["Platform", "Satellites", "Devices", "Pricing"], signin: "Sign in", start: "Start free", lang: "العربية",
+  nav: ["Platform", "Devices", "Pricing"], stripLabel: "Indices, data and integrations", signin: "Sign in", start: "Start free", lang: "العربية",
   eyebrow: "Precision agriculture — from orbit to row",
   h1a: "Every field,", h1b: "seen from space.",
   lead: "Satellite intelligence, variable-rate maps and machinery on one calm map — for farms that run on data.",
@@ -67,7 +66,7 @@ const TX_EN = {
   foot: "Contains modified Copernicus Sentinel data. Weather by Open-Meteo.",
 };
 const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
-  nav: ["المنصة", "الأقمار", "الأجهزة", "الأسعار"], signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
+  nav: ["المنصة", "الأجهزة", "الأسعار"], stripLabel: "المؤشرات والبيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
   eyebrow: "الزراعة الدقيقة — من المدار إلى السطر",
   h1a: "كل حقل،", h1b: "تراه من الفضاء.",
   lead: "ذكاء الأقمار الصناعية وخرائط المعدل المتغير والآليات على خريطة واحدة هادئة — لمزارع تُدار بالبيانات.",
@@ -182,21 +181,6 @@ function useHold() {
   return [hold, interact] as const;
 }
 
-const PIN_LOC: [string, [number, number]][] = [
-  ["alain", [24.2, 55.75]], ["nile", [30.8, 31.0]], ["punjab", [30.9, 75.8]], ["cvalley", [36.7, -119.8]], ["pampas", [-34.6, -60.9]],
-];
-
-/** The WebGL Earth (drag to turn) with the satellites, orbits and scan beams drawn around it. */
-function Globe({ pins }: { pins: string[] }) {
-  const markers = useMemo(() => PIN_LOC.map(([id, location], i) => ({ id, location, label: pins[i] })), [pins]);
-  const arcs = useMemo(() => PIN_LOC.slice(1).map(([id, to]) => ({ id: `a-${id}`, from: PIN_LOC[0][1], to })), []);
-  return (
-    <div className="globe">
-      <Suspense fallback={null}><CobeGlobe markers={markers} arcs={arcs} className="globe-earth" /></Suspense>
-      <Canvas className="globe-orbits" load={() => import("./scene/orbitScene").then(({ mountOrbit }) => (el: HTMLElement) => mountOrbit(el, { bare: true, ratio: 0.34 }))} />
-    </div>
-  );
-}
 
 /** A thin aluminium laptop and a titanium phone in 3D, showing screens captured from the app, stepped by the tour. */
 function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
@@ -338,7 +322,6 @@ export function Home() {
   const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.home.theme") as Theme) || "light"; } catch { return "light"; } });
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [onDark, setOnDark] = useState(false);
   const t = TX[lang];
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -350,12 +333,7 @@ export function Home() {
     try { localStorage.setItem("ags.home.theme", theme); } catch { /* storage blocked */ }
   }, [theme]);
   useEffect(() => {
-    // the header turns to night glass while it sits over the night band (satellites)
-    const h = () => {
-      setScrolled(window.scrollY > 8);
-      const band = document.getElementById("orbit")?.getBoundingClientRect();
-      setOnDark(Boolean(band && band.top < 40 && band.bottom > 40));
-    };
+    const h = () => setScrolled(window.scrollY > 8);
     h();
     window.addEventListener("scroll", h, { passive: true });
     return () => window.removeEventListener("scroll", h);
@@ -365,11 +343,11 @@ export function Home() {
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [lang]);
-  const ids = ["platform", "orbit", "devices", "pricing"];
+  const ids = ["platform", "devices", "pricing"];
 
   return (
     <div id="top">
-      <header className={`nav ${scrolled ? "scrolled" : ""} ${onDark ? "on-dark" : ""}`}>
+      <header className={`nav ${scrolled ? "scrolled" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
           {t.nav.map((n, i) => <a key={n} href={`#${ids[i]}`}>{n}</a>)}
@@ -401,88 +379,13 @@ export function Home() {
           </div>
         </div>
       </section>
-
-      <div className="marquee" dir="ltr" aria-hidden="true">
-        <div className="track">{t.strip.map((x, i) => <span key={i} className="pill glass">{x}</span>)}</div>
-      </div>
-
-      <Devices t={t} theme={theme} lang={lang} />
-
-      <section id="orbit" className="sec orbit">
-        <div className="orbit-in">
-          <div className="orbit-copy reveal">
-            <p className="eyebrow"><i />{t.orbEy}</p>
-            <h2>{t.orbT} <em>{t.orbT2}</em></h2>
-            <p className="sec-lead">{t.orbP}</p>
-            <div className="facts">{t.orbF.map(([a, b]) => <div key={b} className="glass"><b>{a}</b><span>{b}</span></div>)}</div>
-          </div>
-          <Globe pins={t.pins} />
-        </div>
-      </section>
+      <ul className="hero-strip" aria-label={t.stripLabel}>{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
 
       <Chapters t={t} theme={theme} lang={lang} />
 
-      <section className="sec who">
-        <div className="sec-head reveal"><p className="eyebrow"><i />{t.forEy}</p><h2>{t.forT} <em>{t.forT2}</em></h2></div>
-        <div className="who-grid">
-          {t.forWho.map(([h, items]) => (
-            <div key={h} className="who-card glass">
-              <h3>{h}</h3>
-              <ul>{items.map((x) => <li key={x}><Check size={16} />{x}</li>)}</ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="sec how">
-        <div className="sec-head reveal"><p className="eyebrow"><i />{t.howEy}</p><h2>{t.howT} <em>{t.howT2}</em></h2></div>
-        <ol className="how-steps">
-          {t.how.map(([h, p], i) => (
-            <li key={h}><span className="how-n">{i + 1}</span><h3>{h}</h3><p>{p}</p></li>
-          ))}
-        </ol>
-      </section>
-
-
-
-      <section className="sec drone">
-        <div className="drone-in">
-          <Canvas key={theme} className="survey glass" deps={[theme]} load={() => import("./scene/droneScene").then(({ mountDrone }) => (el: HTMLElement) => mountDrone(el, theme))} />
-          <div className="drone-copy reveal">
-            <p className="eyebrow"><i />{t.drEy}</p>
-            <h2>{t.drT} <em>{t.drT2}</em></h2>
-            <p className="sec-lead">{t.drP}</p>
-            <div className="facts">{t.drF.map(([a, b]) => <div key={b} className="glass"><b>{a}</b><span>{b}</span></div>)}</div>
-          </div>
-        </div>
-      </section>
+      <Devices t={t} theme={theme} lang={lang} />
 
       <Pricing t={t} lang={lang} />
-
-      <section className="sec faq">
-        <div className="sec-head reveal"><p className="eyebrow"><i />{t.faqEy}</p><h2>{t.faqT}</h2></div>
-        <div className="faq-list">
-          {t.faq.map(([q, a]) => (
-            <details key={q} className="faq-item">
-              <summary>{q}<span className="faq-plus" aria-hidden="true" /></summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-
-
-      <section className="final">
-        <div className="reveal">
-          <h2>{t.ctaT}<br /><em>{t.ctaT2}</em></h2>
-          <p>{t.ctaP}</p>
-          <div className="cta center">
-            <a className="btn btn-pill" href={`${APP}/register`}>{t.start} <ArrowRight size={16} className="flip" /></a>
-            <a className="btn btn-glass" href={`${APP}/login`}>{t.signin} <ArrowUpRight size={15} /></a>
-          </div>
-        </div>
-      </section>
 
       <footer className="footer">
         <Logo />

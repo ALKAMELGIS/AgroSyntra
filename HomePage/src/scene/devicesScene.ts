@@ -299,7 +299,7 @@ export function mountDevices(host: HTMLElement, opts: { theme: "light" | "dark";
     camera.aspect = w / h;
     laptop.position.set(narrow ? -4 : -5.5, 0, 0);
     phone.position.set(narrow ? 11.5 : 17.5, PH / 2 + 0.6, narrow ? 9.5 : 6.5);
-    const spanW = narrow ? 33 : 58, spanH = narrow ? 26 : 33;
+    const spanW = narrow ? 39 : 58, spanH = narrow ? 28 : 33;
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = Math.max(spanW / (2 * t * camera.aspect), spanH / (2 * t)) * 1.04;
     const dir = new THREE.Vector3(0.1, 0.36, 1).normalize();
