@@ -130,16 +130,20 @@ function Publish-Pages {
     $ok = $LASTEXITCODE -eq 0
     Pop-Location
     if (-not $ok) { Log 'GitHub Pages build failed (see pages-build.log).'; return }
-    if (Test-Path (Join-Path $pagesDir '.git')) { Remove-Item $pagesDir -Recurse -Force }
+    # on top of the published branch (the repository's rules refuse a force push)
+    if (Test-Path $pagesDir) { Remove-Item $pagesDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $pagesDir | Out-Null
-    & git -C $pagesDir init -q -b gh-pages 2>&1 | Out-Null
+    & git -C $pagesDir init -q 2>&1 | Out-Null
     & git -C $pagesDir config core.autocrlf false 2>&1 | Out-Null
+    & git -C $pagesDir fetch -q --depth 1 $pagesRepo gh-pages 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { & git -C $pagesDir checkout -q -B gh-pages FETCH_HEAD 2>&1 | Out-Null } else { & git -C $pagesDir checkout -q -b gh-pages 2>&1 | Out-Null }
+    Get-ChildItem $pagesDir -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
     Copy-Item -Path (Join-Path $front 'dist-pages\*') -Destination $pagesDir -Recurse -Force
     Copy-Item (Join-Path $pagesDir 'index.html') (Join-Path $pagesDir '404.html') -Force  # every app address opens the app
     Set-Content -Path (Join-Path $pagesDir '.nojekyll') -Value ''
     & git -C $pagesDir add -A 2>&1 | Out-Null
     & git -C $pagesDir -c user.name='AgroSyntra' -c user.email='pages@agrosyntra.app' commit -q -m "AgroSyntra web app $stamp" 2>&1 | Out-Null
-    $out = & git -C $pagesDir push -q -f $pagesRepo gh-pages 2>&1
+    $out = & git -C $pagesDir push -q $pagesRepo gh-pages 2>&1
     if ($LASTEXITCODE -eq 0) { Set-Content -Path $pagesStamp -Value "$pagesBase $stamp"; Log 'Published the web app to GitHub Pages.' }
     else { Log "GitHub Pages publish failed: $((@($out) | Where-Object { $_ -notmatch '^warning:' }) -join ' ')" }
   } catch { Log "GitHub Pages publish failed: $($_.Exception.Message)" }
