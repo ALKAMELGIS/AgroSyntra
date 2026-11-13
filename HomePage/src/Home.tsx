@@ -66,33 +66,33 @@ const TX_EN = {
   foot: "Contains modified Copernicus Sentinel data. Weather by Open-Meteo.",
 };
 const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
-  nav: ["المنصة", "الأجهزة", "الأسعار"], stripLabel: "المؤشرات والبيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
-  eyebrow: "الزراعة الدقيقة — من المدار إلى السطر",
-  h1a: "كل حقل،", h1b: "تراه من الفضاء.",
-  lead: "ذكاء الأقمار الصناعية وخرائط المعدل المتغير والآليات على خريطة واحدة هادئة — لمزارع تُدار بالبيانات.",
-  seeAll: "استكشف المنصة",
+  nav: ["المنصة", "الأجهزة", "الأسعار"], stripLabel: "المؤشرات ومصادر البيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
+  eyebrow: "زراعة دقيقة، من المدار إلى الحقل",
+  h1a: "حقولك كلها،", h1b: "تراها من الفضاء.",
+  lead: "صور الأقمار الصناعية، وخرائط التسميد بالمعدل المتغير، ومتابعة الآليات — كلها على خريطة واحدة واضحة، لمزارع تتخذ قرارها بالأرقام.",
+  seeAll: "تعرّف على المنصة",
   chips: [["NDVI", "0.74"], ["Sentinel-2", "10 م"]],
-  devEy: "نظام واحد", devT: "كل شاشة،", devT2: "الحقل نفسه.",
+  devEy: "منصة واحدة", devT: "من المكتب إلى المحور،", devT2: "حقلك بين يديك.",
   liveTag: "عرض حي", liveHint: "هذا هو التطبيق الحقيقي على بيانات تجريبية. جرّبه.",
-  shotTag: "جولة في المنتج", shotHint: "شاشات ملتقطة من تطبيق AgroSyntra على بيانات تجريبية. اسحب لتدوير الأجهزة.", tryLive: "جرّب العرض الحي",
-  shots: [["home", "لوحة التحكم", "المزرعة بلمحة", "NDVI مباشر · Pivot 1"], ["map", "خريطة NDVI", "Sentinel-2 L2A · ‏10 م", "لوحة المزرعة"],
-    ["report", "المناطق الإنتاجية", "4 مواسم · 98% ثابتة", "NDVI 0.81 ▲ 0.07"], ["rx", "خرائط الوصفات", "معدل متغير · ISOXML", "تحليلات الموسم"],
-    ["water", "الري", "ماء منطقة الجذور 28%", "طقس اليوم"], ["analytics", "التحليلات", "تركيب المحاصيل · 444 هكتار", "آخر NDVI لكل حقل"]] as Shot[],
-  tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "خرائط الوصفات"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول مباشر"], ["analytics", "التحليلات"]] as [DemoStep, string][],
+  shotTag: "جولة في المنصة", shotHint: "شاشات حقيقية من AgroSyntra ببيانات تجريبية. اسحب لتدوير الأجهزة.", tryLive: "جرّب النسخة الحية",
+  shots: [["home", "لوحة التحكم", "المزرعة في لمحة", "NDVI لحظي · Pivot 1"], ["map", "خريطة NDVI", "Sentinel-2 · دقة 10 م", "ملخص المزرعة"],
+    ["report", "المناطق الإنتاجية", "4 مواسم · ثبات 98%", "NDVI 0.81 ▲ 0.07"], ["rx", "التسميد المتغير", "معدل متغير · ISOXML", "تحليلات الموسم"],
+    ["water", "الري", "رطوبة منطقة الجذور 28%", "طقس اليوم"], ["analytics", "التحليلات", "تركيبة المحاصيل · 444 هكتار", "آخر NDVI لكل حقل"]] as Shot[],
+  tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "التسميد المتغير"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول لحظياً"], ["analytics", "التحليلات"]] as [DemoStep, string][],
   strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
-  devP: "مساحة العمل في المكتب هي نفسها في جيبك عند المحور — ويب وتابلت وجوال.",
+  devP: "ما تراه على شاشة المكتب تجده في جيبك وأنت عند المحور — على الويب والتابلت والجوال.",
   orbEy: "ذكاء الأقمار الصناعية", orbT: "مراقبة من", orbT2: "سبعمئة كيلومتر.",
   orbP: "كل مرور صافٍ لـ Sentinel-2 يتحول إلى خرائط ومنحنيات وتنبيهات للحقل — تلقائياً.",
   orbF: [["10 م", "للبكسل"], ["5 أيام", "تكرار المرور"], ["22", "مؤشراً"], ["تلقائي", "تنقية السحب"]],
   pins: ["العين · NDMI", "دلتا النيل · NDWI", "البنجاب · EVI", "الوادي الأوسط · NDRE", "البامبا · SAVI"],
-  chEy: "المنصة", chT: "ستة تخصصات،", chT2: "خريطة واحدة.",
+  chEy: "المنصة", chT: "ست قدرات،", chT2: "على خريطة واحدة.",
   chapters: [
-    ["GIS", "كل مزرعة على خريطة واحدة", "الحقول والمناطق والآليات والملاحظات والصور كطبقات في مساحة عمل واحدة.", "map"],
-    ["ذكاء الأقمار الصناعية", "22 مؤشراً في كل مرور", "النمو والكلوروفيل والمياه والتربة — بعد تنقية السحب وعلى منحنى الموسم.", "status"],
-    ["الزراعة الدقيقة", "معدلات تتبع الحقل", "المناطق الإنتاجية تصبح خرائط معدل متغير لشاشات John Deere وISOXML وShapefile.", "rx"],
-    ["الذكاء الاصطناعي", "قرارات مع أسبابها", "حدود الحقول تلقائياً، وتقسيم مبني على البيانات، وتوصيات تشرح نفسها.", "report"],
-    ["إنترنت الأشياء", "آليات ترسل بياناتها", "أجهزة Traccar وOsmAnd وJohn Deere وTrimble مباشرة على الخريطة نفسها.", "fleet"],
-    ["ثلاثي الأبعاد والتوأم الرقمي", "نموذج حي لكل حقل", "المواسم والإنتاجية وميزان الماء والطبقات — ثنائي أو ثلاثي الأبعاد.", "yield"],
+    ["نظم المعلومات الجغرافية", "مزرعتك كاملة على خريطة واحدة", "الحقول والمناطق والآليات والملاحظات والصور، طبقات مرتبة في مساحة عمل واحدة.", "map"],
+    ["الاستشعار عن بُعد", "22 مؤشراً مع كل مرور للقمر", "النمو والكلوروفيل والمياه والتربة — بعد استبعاد الغيوم، ومرسومة على منحنى الموسم.", "status"],
+    ["الزراعة الدقيقة", "الكمية المناسبة لكل جزء من الحقل", "تتحول المناطق الإنتاجية إلى خرائط معدل متغير جاهزة لشاشات John Deere، وبصيغتي ISOXML وShapefile.", "rx"],
+    ["الذكاء الاصطناعي", "توصيات تشرح أسبابها", "رسم حدود الحقول تلقائياً، وتقسيم مبني على البيانات، وتوصيات تعرف دائماً لماذا صدرت.", "report"],
+    ["إنترنت الأشياء", "آلياتك تتحدث إليك", "أجهزة التتبع من Traccar وOsmAnd وJohn Deere وTrimble تظهر لحظياً على الخريطة نفسها.", "fleet"],
+    ["التوأم الرقمي", "نسخة حية من كل حقل", "المواسم والإنتاجية وميزان المياه والطبقات، بعرض ثنائي أو ثلاثي الأبعاد.", "yield"],
   ] as [string, string, string, string][],
   forEy: "لمن صُمم", forT: "صُمم لمن", forT2: "يدير الموسم.",
   forWho: [
@@ -106,20 +106,23 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   drEy: "في الجو", drT: "الدرونز والآليات،", drT2: "في سجل واحد.",
   drP: "درونز الرش والرشاشات والجرارات تُتابع مباشرة، وكل مرور فوق الحقل يصبح عملية مسجلة مع تغطيتها.",
   drF: [["مباشر", "المواقع"], ["تلقائي", "جلسات العمل"], ["التغطية", "لكل مرور"]],
-  priceEy: "الأسعار", priceT: "بسيطة، بالهكتار.", monthly: "شهري", yearly: "سنوي", popular: "الأكثر طلباً", free: "مجاني", perM: "/شهر", perY: "/سنة",
-  credits: "رصيد / شهر", unlimited: "مساحة غير محدودة", choose: "اختر", priceErr: "الأسعار غير متاحة الآن.",
+  priceEy: "الأسعار", priceT: "أسعار واضحة، حسب مساحتك.", monthly: "شهري", yearly: "سنوي", popular: "الأكثر اختياراً", free: "مجاناً", perM: "شهرياً", perY: "سنوياً",
+  credits: "رصيد شهرياً", unlimited: "مساحة غير محدودة", choose: "اشترك في", priceErr: "تعذّر عرض الأسعار حالياً.",
   ctaT: "حقولك تُصوَّر", ctaT2: "من الفضاء الآن.", ctaP: "ابدأ بقراءتها.",
-  foot: "يحتوي على بيانات Copernicus Sentinel معدّلة. الطقس من Open-Meteo.",
+  foot: "يتضمن بيانات معدّلة من Copernicus Sentinel، وبيانات الطقس من Open-Meteo.",
 } };
 
 const FEATURES: Record<string, [string, string]> = {
-  fields: ["Field management", "إدارة الحقول"], ndvi: ["NDVI monitoring", "مراقبة NDVI"], ndmi: ["Moisture (NDMI)", "الرطوبة (NDMI)"], ndwi: ["Water (NDWI)", "المياه (NDWI)"],
+  fields: ["Field management", "إدارة الحقول"], ndvi: ["NDVI monitoring", "متابعة NDVI"], ndmi: ["Moisture (NDMI)", "رطوبة النبات (NDMI)"], ndwi: ["Water (NDWI)", "المياه السطحية (NDWI)"],
   timeseries: ["Season curves", "منحنيات الموسم"], mapswipe: ["Map compare", "مقارنة الخرائط"], zones: ["Productivity zones", "المناطق الإنتاجية"],
-  prescriptions: ["Variable-rate maps", "خرائط المعدل المتغير"], sampling: ["Soil sampling", "عينات التربة"], trials: ["Field trials", "التجارب الحقلية"],
-  weather: ["Weather", "الطقس"], notes: ["Scouting notes", "ملاحظات ميدانية"], operations: ["Operations", "العمليات"], reports: ["Reports", "التقارير"],
-  advanced_indices: ["Advanced indices", "مؤشرات متقدمة"], insights: ["Decision support", "دعم القرار"], api: ["API access", "واجهة API"], priority_support: ["Priority support", "دعم مُقدَّم"],
+  prescriptions: ["Variable-rate maps", "خرائط المعدل المتغير"], sampling: ["Soil sampling", "تخطيط عينات التربة"], trials: ["Field trials", "التجارب الحقلية"],
+  weather: ["Weather", "توقعات الطقس"], notes: ["Scouting notes", "ملاحظات الكشف الميداني"], operations: ["Operations", "إدارة العمليات"], reports: ["Reports", "التقارير"],
+  advanced_indices: ["Advanced indices", "مؤشرات متقدمة"], insights: ["Decision support", "دعم القرار"], api: ["API access", "الربط عبر API"], priority_support: ["Priority support", "دعم فني بأولوية"],
 };
-const money = (c: number, cur: string, lang: Lang) => new Intl.NumberFormat(lang === "ar" ? "ar-AE" : "en", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
+/** Plan names as an Arabic reader expects them. */
+const PLAN_AR: Record<string, string> = { free: "المجانية", basic: "الأساسية", professional: "الاحترافية", enterprise: "المؤسسات" };
+const PLAN_AR_FULL: Record<string, string> = { free: "الباقة المجانية", basic: "الباقة الأساسية", professional: "الباقة الاحترافية", enterprise: "باقة المؤسسات" };
+const money = (c: number, cur: string, _lang: Lang) => new Intl.NumberFormat("en", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
 
 function Logo() {
   return (
@@ -301,12 +304,13 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
           {plans.map((p) => {
             const price = yearly ? p.price_yearly_cents : p.price_monthly_cents;
             const featured = p.code === "professional";
+            const name = lang === "ar" ? PLAN_AR[p.code] ?? p.name : p.name;
             return (
               <div key={p.id} className={`plan glass ${featured ? "featured" : ""}`}>
-                <div className="plan-top"><h3>{p.name}</h3>{featured && <span className="tag">{t.popular}</span>}</div>
-                <div className="price">{price === 0 ? t.free : money(price, p.currency, lang)}{price > 0 && <small>{yearly ? t.perY : t.perM}</small>}</div>
-                <p className="plan-meta">{p.monthly_credits.toLocaleString()} {t.credits} · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString()} ha` : t.unlimited}</p>
-                <a className={`btn ${featured ? "btn-pill" : "btn-glass"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? t.start : `${t.choose} ${p.name}`}</a>
+                <div className="plan-top"><h3>{name}</h3>{featured && <span className="tag">{t.popular}</span>}</div>
+                <div className="price">{price === 0 ? t.free : <bdi dir="ltr">{money(price, p.currency, lang)}</bdi>}{price > 0 && <small>{yearly ? t.perY : t.perM}</small>}</div>
+                <p className="plan-meta">{p.monthly_credits.toLocaleString("en")} {t.credits} · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString("en")} ${lang === "ar" ? "هكتار" : "ha"}` : t.unlimited}</p>
+                <a className={`btn ${featured ? "btn-pill" : "btn-glass"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? t.start : `${t.choose} ${lang === "ar" ? PLAN_AR_FULL[p.code] ?? name : name}`}</a>
                 <ul>{p.features.slice(0, 6).map((f) => <li key={f}><Check size={14} />{FEATURES[f]?.[lang === "ar" ? 1 : 0] ?? f.replace(/_/g, " ")}</li>)}</ul>
               </div>
             );
