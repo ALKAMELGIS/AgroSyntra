@@ -89,7 +89,8 @@ Start-Updater
 $apiStamp = Join-Path $root '.local\api-code.txt'
 $apiCode = "$((Get-ChildItem "$root\Backend\app" -Recurse -Filter *.py -ErrorAction SilentlyContinue | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)"
 $apiStale = -not (Test-Path $apiStamp) -or ((Get-Content $apiStamp -ErrorAction SilentlyContinue) -ne $apiCode)
-if ($Quiet -and -not $installs -and -not $apiStale -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+function Test-Lan([int]$port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' }) }
+if ($Quiet -and -not $installs -and -not $apiStale -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174) -and (Test-Lan 5173) -and (Test-Lan 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
 # 1) database: SQLite by default (one file, Backend\storage\agrosyntra.db - nothing to start).
 #    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local, a Windows service, or Docker
@@ -191,12 +192,26 @@ if (-not (Test-Port 8000)) { Set-Content -Path $apiStamp -Value $apiCode }
 if (-not (Test-Port 8000)) { Start-Server 'AgroSyntra API' "$root\Backend" '.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000' 'api.log' }
 # the web app must not start its own API (this script runs it): set here, inherited by both the PowerShell and the cmd window
 $env:AGS_NO_API_AUTOSTART = '1'
-if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 127.0.0.1 --port 5173' 'web.log' }
-if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 127.0.0.1' 'site.log' }
+# the web app and the site listen on the local network too, so the AgroSyntra phone app (same Wi-Fi) can open them; the
+# API stays on this computer only (the web app forwards /api to it). A server from before this change listened on
+# 127.0.0.1 only: restart it once.
+foreach ($port in 5173, 5174) {
+  $l = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+  if ($l -and -not ($l | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' })) { $l | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
+}
+if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 0.0.0.0 --port 5173' 'web.log' }
+if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\HomePage" 'npm run dev -- --host 0.0.0.0' 'site.log' }
+
+# the address to type in the phone app (it can also find it by itself)
+$lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.PrefixOrigin -in 'Dhcp', 'Manual' } |
+  Sort-Object { if ($_.InterfaceAlias -match 'Wi-?Fi|Wireless|WLAN') { 0 } else { 1 } } | Select-Object -First 1 -ExpandProperty IPAddress
+if ($lan) { Set-Content -Path (Join-Path $root '.local\phone-address.txt') -Value "Phone app address: $($lan):5173" }
 
 $ok = (Wait-Api 90) -and (Wait-Port 5173 90) -and (Wait-Port 5174 90)
 if ($ok) {
   Write-Host 'API http://127.0.0.1:8000  |  App http://127.0.0.1:5173  |  Site http://127.0.0.1:5174' -ForegroundColor Green
+  if ($lan) { Write-Host "Phone app (same Wi-Fi): $($lan)" -ForegroundColor Green }
   Open-App
 } else {
   $down = @(@{p=8000; n='API (api.log)'}, @{p=5173; n='web app (web.log)'}, @{p=5174; n='site (site.log)'} | Where-Object { if ($_.p -eq 8000) { -not (Test-Api) } else { -not (Test-Port $_.p) } } | ForEach-Object { $_.n }) -join ', '
