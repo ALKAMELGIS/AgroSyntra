@@ -125,8 +125,11 @@ function Publish-Pages {
   $script:pagesTried = Get-Date
   try {
     $env:GIT_TERMINAL_PROMPT = '0'
+    # the public copy carries no service keys: the Mapbox token stays out (GitHub's push protection refuses it, and a public
+    # token on a public site could be used by anyone); the map there falls back to the free imagery
+    Set-Content -Path (Join-Path $root '.env.pages') -Value "VITE_MAPBOX_ACCESS_TOKEN=" -Encoding ASCII
     Push-Location $front
-    & cmd.exe /c "npx vite build --base $pagesBase --outDir dist-pages --emptyOutDir > ""$logs\pages-build.log"" 2>&1"
+    & cmd.exe /c "npx vite build --mode pages --base $pagesBase --outDir dist-pages --emptyOutDir > ""$logs\pages-build.log"" 2>&1"
     $ok = $LASTEXITCODE -eq 0
     Pop-Location
     if (-not $ok) { Log 'GitHub Pages build failed (see pages-build.log).'; return }
