@@ -123,6 +123,25 @@ export default function FieldsWorkspace() {
   const overviewIx = farmFill.index ?? "ndvi";
   const overview = useApi<Record<string, { value: number; date: string; delta: number | null; scene_id?: string }>>(`/fields-overview?index=${overviewIx}`, [overviewIx]);
   const [mainMap, setMainMap] = useState<import("maplibre-gl").Map | null>(null);
+  // while a just-drawn field is being named, keep its whole outline in the part of the map the dialog does not cover
+  useEffect(() => {
+    if (!newGeom || !mainMap) return;
+    const t = window.setTimeout(() => {
+      const box = mainMap.getContainer().getBoundingClientRect();
+      const dlg = document.querySelector(".modal-side .modal")?.getBoundingClientRect();
+      const pad = { top: 48, bottom: 88, left: 48, right: 72 };
+      if (dlg && dlg.bottom > box.top && dlg.top < box.bottom) {
+        if (dlg.top - box.top > box.bottom - dlg.bottom) pad.bottom = Math.max(pad.bottom, box.bottom - dlg.top + 24); // dialog at the bottom (phone)
+        else pad.top = Math.max(pad.top, dlg.bottom - box.top + 24); // dialog at the top
+      }
+      if (pad.top + pad.bottom > box.height - 80 || pad.left + pad.right > box.width - 80) return;
+      const pts = newGeom.geometry.coordinates.flat();
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      mainMap.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+        { padding: pad, maxZoom: Math.max(mainMap.getZoom(), 3), duration: 450 });
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [newGeom, mainMap]);
   /** Split view (prescription | source data): on by default on wide screens. */
   const [splitOn, setSplitOn] = useLocalState("ags.ws.split", typeof window === "undefined" || !window.matchMedia("(max-width: 860px)").matches);
 
