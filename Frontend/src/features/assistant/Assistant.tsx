@@ -1,4 +1,4 @@
-import { Camera, CloudSun, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, CloudSun, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -11,8 +11,8 @@ const PlantCamera = lazy(() => import("./PlantCamera"));
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
-type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[] };
-type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[] };
+type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[] };
+type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[]; tools?: string[] };
 type Tab = "chat" | "files" | "plants" | "data";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
@@ -20,9 +20,21 @@ const KEY = "ags.assistant";
 const FKEY = "ags.assistant.files";
 const ACCEPT = ".xlsx,.xlsm,.csv,.tsv,.docx,.pdf,.txt,.md,.json,image/*";
 const START = {
-  en: ["What needs my attention today?", "Which fields need irrigation this week?", "Is the weather good for spraying?", "How is vegetation across my fields?"],
-  ar: ["ما الذي يحتاج انتباهي اليوم؟", "أي الحقول تحتاج ري هذا الأسبوع؟", "هل الطقس مناسب للرش؟", "كيف صحة الغطاء النباتي في حقولي؟"],
+  en: ["What needs my attention today?", "Which fields need irrigation this week?", "Is the weather good for spraying?", "Plan the next wheat season for my field"],
+  ar: ["ما الذي يحتاج انتباهي اليوم؟", "أي الحقول تحتاج ري هذا الأسبوع؟", "هل الطقس مناسب للرش؟", "اقترح خطة موسم القمح القادم لحقلي"],
 };
+
+/** What the Advisor looked at to answer (the tools it called), in plain words. */
+const TOOL_LABEL: Record<string, [string, string]> = {
+  farm_overview: ["farm overview", "نظرة على المزرعة"], field_details: ["field details", "بيانات الحقل"],
+  index_history: ["satellite history", "تاريخ صور الأقمار"], weather: ["weather", "الطقس"], climate_normals: ["climate", "المناخ"],
+  soil: ["soil", "التربة"], water_balance: ["water balance", "ميزان المياه"], field_records: ["field records", "سجلات الحقل"],
+  knowledge_search: ["agronomy library", "المكتبة الزراعية"],
+};
+const VOICE_LANGS: [string, string][] = [["ar", "العربية"], ["en-US", "English"], ["fr-FR", "Français"]];
+const VKEY = "ags.advisor.voice";
+type Native = { listen?: (lang: string) => void };
+const native = (): Native | undefined => (window as unknown as { AgsNative?: Native }).AgsNative;
 
 /** Direction of a line from its first strong letter: Arabic → rtl, Latin → ltr (each line on its own, so mixed answers read right). */
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
@@ -62,6 +74,7 @@ let aiCache: boolean | null = null;
 function FileIcon({ kind, size = 15 }: { kind: string; size?: number }) {
   if (kind === "xlsx" || kind === "csv") return <FileSpreadsheet size={size} aria-hidden />;
   if (kind === "pdf") return <FileType2 size={size} aria-hidden />;
+  if (kind === "image") return <ImageIcon size={size} aria-hidden />;
   return <FileText size={size} aria-hidden />;
 }
 
@@ -91,6 +104,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const [speaking, setSpeaking] = useState<number | null>(null);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null); // a picked photo waiting for the user's choice
+  const [sendPhotos, setSendPhotos] = useState(false); // the user agreed to send the attached photos to the AI service
+  const [voice, setVoice] = useState<string>(() => { try { return localStorage.getItem(VKEY) || (ar ? "ar" : "en-US"); } catch { return ar ? "ar" : "en-US"; } });
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -131,13 +147,14 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     setQ("");
     setBusy(true);
     try {
-      const r = await api<Reply>("/assistant/chat", { method: "POST", body: { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id) } });
+      const r = await api<Reply>("/assistant/chat", { method: "POST", body: { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos } });
       setMsgs((m) => {
-        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source }];
+        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined }];
         if (autoSpeak) setTimeout(() => speak(r.answer, next.length - 1), 0);
         return next;
       });
       if (r.suggestions?.length) setSugg(r.suggestions);
+      setSendPhotos(false);
     } catch (e) {
       setMsgs((m) => [...m, { role: "assistant", content: errorMessage(e), error: true }]);
     } finally {
@@ -148,10 +165,11 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   async function upload(list: FileList | null) {
     if (!list?.length) return;
     for (const f of Array.from(list).slice(0, 5)) {
-      if (f.type.startsWith("image/")) { // photos of plants go to the plant camera, which diagnoses them on this device
+      if (f.type.startsWith("image/")) {
         const url = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f); });
+        if (ai && setFiles) { setPhoto({ file: f, url }); return; } // the user chooses: this phone's model, or the Advisor (AI)
         onClose?.();
-        nav("/assistant/camera", { state: { image: url } });
+        nav("/assistant/camera", { state: { image: url } }); // diagnosed on this device
         return;
       }
       if (!setFiles) { nav("/assistant"); toast(ar ? "أرفق الملفات من صفحة المساعد" : "Attach files on the Assistant page"); return; }
@@ -170,11 +188,58 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     }
   }
 
+  function photoOnDevice() {
+    if (!photo) return;
+    const url = photo.url;
+    setPhoto(null);
+    onClose?.();
+    nav("/assistant/camera", { state: { image: url } });
+  }
+
+  async function photoToAdvisor() {
+    if (!photo || !setFiles) return;
+    const f = photo.file;
+    setPhoto(null);
+    setSendPhotos(true);
+    const key = `${f.name}-${Date.now()}`;
+    setUps((u) => [...u, { key, name: f.name, state: "up" }]);
+    try {
+      const form = new FormData();
+      form.append("file", f, f.name || "photo.jpg");
+      form.append("lang", lang);
+      const r = await api<AFile>("/assistant/files", { method: "POST", form });
+      setFiles((x) => [...x.filter((y) => y.id !== r.id), r].slice(-5));
+      setUps((u) => u.filter((x) => x.key !== key));
+      if (!q.trim()) setQ(ar ? "ما هذا؟ وما الذي أفعله؟" : "What is this, and what should I do?");
+      input.current?.focus();
+    } catch (e) {
+      setUps((u) => u.map((x) => (x.key === key ? { ...x, state: "err", error: errorMessage(e) } : x)));
+    }
+  }
+
+  function pickVoice(v: string) {
+    setVoice(v);
+    try { localStorage.setItem(VKEY, v); } catch { /* storage blocked */ }
+  }
+
   function dictate() {
+    // the Android app: the phone's own speech recognizer (dialects included); the page gets the text back
+    const nat = native();
+    if (nat?.listen) {
+      const base = q ? `${q.trimEnd()} ` : "";
+      (window as unknown as { __agsSpeech?: (t: string | null) => void }).__agsSpeech = (t) => {
+        setListening(false);
+        if (t) setQ(base + t);
+        input.current?.focus();
+      };
+      setListening(true);
+      nat.listen(voice);
+      return;
+    }
     if (!SRClass) return;
     if (listening) { rec.current?.stop(); return; }
     const r = new SRClass();
-    r.lang = ar ? "ar-AE" : "en-US";
+    r.lang = voice === "ar" ? "ar-AE" : voice;
     r.interimResults = true;
     r.continuous = false;
     const base = q ? `${q.trimEnd()} ` : "";
@@ -190,15 +255,15 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     r.start();
   }
 
-  const status = ai ? (ar ? "ذكاء اصطناعي · من بيانات مزرعتك" : "AI · from your farm's data") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
+  const status = ai ? (ar ? "من بيانات مزرعتك والمكتبة الزراعية" : "From your farm's data and the agronomy library") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
   const reset = () => { setMsgs([]); setSugg(START[lang]); window.speechSynthesis?.cancel(); };
   return (
-    <div className={`asst asst--${variant}`} role={variant === "pop" ? "dialog" : "region"} aria-label="Farm assistant"
+    <div className={`asst asst--${variant}`} role={variant === "pop" ? "dialog" : "region"} aria-label="Advisor"
       onDragOver={page ? (e) => e.preventDefault() : undefined} onDrop={page ? (e) => { e.preventDefault(); void upload(e.dataTransfer.files); } : undefined}>
       {variant === "pop" && (
         <header className="asst-head">
           <span className="asst-badge"><MessagesSquare size={14} aria-hidden /></span>
-          <div className="asst-title" data-no-i18n><b>{ar ? "مساعد AgroSyntra" : "AgroSyntra Assistant"}</b><span>{status}</span></div>
+          <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b><span>{status}</span></div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
           </button>
@@ -210,8 +275,13 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         <header className="asst-top">
           <div className="asst-top-row" data-no-i18n>
             <span className="asst-badge"><MessagesSquare size={16} aria-hidden /></span>
-            <span className="asst-top-title"><b>{ar ? "المساعد الزراعي" : "Farm assistant"}</b><small><i />{status}</small></span>
+            <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small><i />{status}</small></span>
             <span className="grow" />
+            {(SRClass || native()?.listen) && (
+              <select className="asst-voice" value={voice} onChange={(e) => pickVoice(e.target.value)} aria-label={ar ? "لغة الصوت" : "Voice language"} title={ar ? "لغة الإملاء الصوتي" : "Dictation language"}>
+                {VOICE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            )}
             {"speechSynthesis" in window && (
               <button type="button" className={`asst-icon ${autoSpeak ? "is-on" : ""}`} aria-pressed={autoSpeak} onClick={() => { setAutoSpeak((v) => !v); window.speechSynthesis.cancel(); }}
                 title={ar ? "قراءة الإجابات بصوت عالٍ" : "Read answers aloud"} aria-label={ar ? "الرد الصوتي" : "Voice replies"}>
@@ -242,9 +312,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         {msgs.length === 0 && (
           <div className="asst-hello" data-no-i18n>
             <span className="asst-hello-mark"><MessagesSquare size={page ? 22 : 18} aria-hidden /></span>
-            <h3>{ar ? "كيف أساعدك في مزرعتك اليوم؟" : "How can I help on your farm today?"}</h3>
-            <p>{ar ? "أجيب من بيانات حقولك: صور الأقمار الصناعية، والموازنة المائية، والطقس، والتربة، والحساسات، والعمليات — ومن الملفات التي ترفقها."
-              : "I answer from your own fields — satellite images, water balance, weather, soil, sensors and planned work — and from the files you attach."}</p>
+            <h3>{ar ? "اسأل عن حقولك ومحاصيلك" : "Ask about your fields and crops"}</h3>
+            <p>{ar ? "أجيب من بياناتك: تاريخ صور الأقمار، الطقس والمناخ، التربة، الري، العمليات والملاحظات — ومن مكتبة زراعية لمواعيد الزراعة والأمراض والآفات. اكتب أو تحدّث بأي لهجة، أو أرسل صورة."
+              : "I answer from your data — satellite history, weather and climate, soil, irrigation, operations and notes — and from an agronomy library of sowing dates, pests and diseases. Type or speak in any language, or send a photo."}</p>
             {page && (
               <div className="asst-starters">
                 {START[lang].map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
@@ -259,6 +329,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             <div className={`asst-msg ${m.role}${m.error ? " error" : ""}`} dir={dirOf(m.content, ar ? "rtl" : "ltr")} {...(m.role === "user" ? { "data-no-i18n": "" } : {})}>
               {m.files && <span className="asst-msg-files" data-no-i18n>{m.files.map((f) => <span key={f.id}><FileIcon kind={f.kind} size={13} />{f.name}</span>)}</span>}
               {m.role === "assistant" ? rich(m.content, ar ? "rtl" : "ltr") : m.content}
+              {m.tools && <p className="asst-tools" data-no-i18n>{ar ? "اطّلع على: " : "Looked at: "}{m.tools.map((t) => TOOL_LABEL[t]?.[ar ? 1 : 0] ?? t).join(" · ")}</p>}
             </div>
             {m.role === "assistant" && !m.error && "speechSynthesis" in window && (
               <button type="button" className={`asst-speak ${speaking === i ? "on" : ""}`} onClick={() => speak(m.content, i)} aria-label={speaking === i ? "Stop reading" : "Read aloud"} title={speaking === i ? "Stop reading" : "Read aloud"}>
@@ -291,6 +362,21 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           ))}
         </div>
       )}
+      {photo && (
+        <div className="asst-photo" role="group" aria-label={ar ? "صورة مختارة" : "Picked photo"} data-no-i18n>
+          <img src={photo.url} alt="" />
+          <div className="asst-photo-body">
+            <b>{ar ? "كيف أحلّل هذه الصورة؟" : "How should this photo be analysed?"}</b>
+            <span>{ar ? "على الهاتف: سريع ولا تخرج الصورة من جهازك (14 محصولاً). المستشار: يرسل الصورة إلى خدمة الذكاء الاصطناعي ليتعرّف على أي نبات أو شجرة أو آفة."
+              : "On this phone: fast, the photo stays on your device (14 crops). Advisor: sends the photo to the AI service to identify any plant, tree or pest."}</span>
+            <div className="asst-photo-actions">
+              <button type="button" className="asst-photo-btn" onClick={photoOnDevice}>{ar ? "على الهاتف" : "On this phone"}</button>
+              <button type="button" className="asst-photo-btn is-primary" onClick={() => void photoToAdvisor()}>{ar ? "أرسلها للمستشار" : "Send to the Advisor"}</button>
+            </div>
+          </div>
+          <button type="button" className="asst-icon" onClick={() => setPhoto(null)} aria-label={ar ? "إلغاء" : "Cancel"}><X size={16} /></button>
+        </div>
+      )}
       <form className="asst-compose" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
         <div className={`asst-input ${listening ? "is-listening" : ""}`}>
           <textarea ref={input} rows={1} value={q} dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} maxLength={2000}
@@ -300,7 +386,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           <button type="button" className="asst-tool" onClick={() => picker.current?.click()} aria-label="Attach a file" title={ar ? "إرفاق ملف: Excel، CSV، Word، PDF، نص أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={20} /></button>
           <button type="button" className="asst-tool" onClick={() => { onClose?.(); nav("/assistant/camera"); }} aria-label="Plant camera" title={ar ? "كاميرا النبات" : "Plant camera"}><Camera size={20} /></button>
         </div>
-        {q.trim() || !SRClass ? (
+        {q.trim() || !(SRClass || native()?.listen) ? (
           <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><SendHorizontal size={19} /></button>
         ) : (
           <button type="button" className={`asst-send asst-mic ${listening ? "is-rec" : ""}`} onClick={dictate} aria-pressed={listening}

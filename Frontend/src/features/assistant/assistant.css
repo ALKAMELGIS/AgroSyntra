@@ -279,3 +279,18 @@
   .asst-tabs button:not(.on) span { display: none; }
   .asst-tabs button { padding: 0 12px; }
 }
+
+/* what the Advisor looked at to answer */
+.asst-tools { margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--text-3); }
+/* a picked photo: analyse on this phone or send to the Advisor */
+.asst-photo { display: flex; gap: 12px; align-items: flex-start; margin: 0 12px 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.asst-photo img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 8px; }
+.asst-photo-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 20px; color: var(--text-2); }
+.asst-photo-body b { color: var(--text); font-weight: 500; font-size: 14px; }
+.asst-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.asst-photo-btn { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.asst-photo-btn.is-primary { background: var(--text); border-color: var(--text); color: var(--surface); }
+.asst-voice { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; }
+
+/* phone: the Advisor lives in the bottom tab bar; no floating button over the content */
+@media (max-width: 720px) { .asst-fab { display: none !important; } }

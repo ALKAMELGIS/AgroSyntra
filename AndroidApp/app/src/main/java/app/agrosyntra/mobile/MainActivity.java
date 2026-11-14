@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.speech.RecognizerIntent;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
     private static final int APP_PORT = 5173;
     private static final int REQ_PERMS = 1;
     private static final int REQ_FILE = 2;
+    private static final int REQ_SPEECH = 3;
     private static final String PREFS = "agrosyntra";
     private static final String KEY_SERVER = "server";
 
@@ -477,6 +479,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == REQ_SPEECH) {
+            String text = null;
+            if (result == RESULT_OK && data != null) {
+                java.util.ArrayList<String> heard = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (heard != null && !heard.isEmpty()) text = heard.get(0);
+            }
+            if (web != null) web.evaluateJavascript("window.__agsSpeech&&__agsSpeech(" + (text == null ? "null" : org.json.JSONObject.quote(text)) + ")", null);
+            return;
+        }
         if (request != REQ_FILE || fileCallback == null) { super.onActivityResult(request, result, data); return; }
         Uri[] uris = null;
         if (result == RESULT_OK) {
@@ -494,8 +505,29 @@ public class MainActivity extends Activity {
         fileCallback = null;
     }
 
-    /** window.AgsNative: the phone's GPS for the web app. */
+    /** window.AgsNative: the phone's GPS and speech recognizer for the web app. */
     private class NativeBridge {
+        /** Dictation with the phone's own speech recognizer (Arabic dialects, English, French…); the text goes to
+         *  window.__agsSpeech(text), or null when nothing was heard or no recognizer is installed. */
+        @JavascriptInterface
+        public void listen(String lang) {
+            main.post(() -> {
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                if (lang != null && !lang.isEmpty()) {
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+                }
+                i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                i.putExtra(RecognizerIntent.EXTRA_PROMPT, lang != null && lang.startsWith("ar") ? "تحدّث بسؤالك" : lang != null && lang.startsWith("fr") ? "Posez votre question" : "Ask your question");
+                try {
+                    startActivityForResult(i, REQ_SPEECH);
+                } catch (ActivityNotFoundException e) {
+                    if (web != null) web.evaluateJavascript("window.__agsSpeech&&__agsSpeech(null)", null);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void locate(int id) {
             main.post(() -> locateNow(id));

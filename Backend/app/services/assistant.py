@@ -237,8 +237,24 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
 
 
 def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
-           lang: str = "en", files: list | None = None) -> dict:
-    """``files``: AssistantFile rows attached to this question."""
+           lang: str = "en", files: list | None = None, images: list[tuple[str, bytes]] | None = None) -> dict:
+    """``files``: AssistantFile rows (documents) attached to this question; ``images``: photos the user agreed to send to
+    the AI service, as (media type, bytes). With the AI configured, the Advisor agent answers (it looks data up with tools);
+    otherwise, or when the AI service fails, the built-in advisor answers from the same data."""
+    files = [f for f in (files or []) if f.kind != "image"]
+    if configured(db):
+        from app.services import advisor_agent
+        c = _cfg(db)
+        key = (unseal(c["secret_enc"]) or {}).get("s")
+        if key:
+            try:
+                ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
+                out = advisor_agent.ask(db, org_id, key=key, model=c.get("model") or DEFAULT_MODEL, question=question, history=history or [],
+                                        focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT)
+                snap = snapshot(db, org_id, focus_id)
+                return {"answer": out["answer"], "source": "ai", "tools": out["tools"], "suggestions": suggestions(snap, question_lang(question, lang))}
+            except Exception:  # noqa: BLE001 - the farmer still gets an answer from the built-in advisor
+                db.rollback()
     lang = question_lang(question, lang)
     snap = snapshot(db, org_id, focus_id)
     # a question about a named field ("…spraying on Pivot 2?") is answered for that field: its own water balance and
@@ -249,12 +265,6 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
     files = files or []
     source = "builtin"
     text = None
-    if configured(db):
-        try:
-            ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
-            text, source = _llm(db, snap, question, history or [], lang, ctx), "ai"
-        except (AssistantError, httpx.HTTPError):
-            text = None  # fall back to the built-in advisor, the farmer still gets an answer
     if text is None and files:
         parts = []
         for f in files:
@@ -267,6 +277,9 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
 
 
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
+# words that mark a general agronomy question (answered from the knowledge base by the built-in advisor)
+_GENERAL = ("when to", "when should", "sow", "plant ", "how to", "symptom", "treat", "control", "what is", "calendar", "season plan",
+            "متى", "موعد", "أزرع", "ازرع", "زراعة", "كيف", "علاج", "مكافحة", "أعراض", "اعراض", "ما هو", "ما هي", "خطة")
 _LATIN = re.compile(r"[A-Za-z]{3,}")
 
 
@@ -333,6 +346,11 @@ class Advisor:
                           "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
         ql = q.lower()
         named = sorted([f for f in self.s["fields"] if f["name"].lower() in ql], key=lambda f: -len(f["name"]))
+        personal = any(k in f" {ql} " for k in (" my ", " our ", "حقل", "مزرع", "عندي", "لدي", "لدينا"))
+        if not named and not personal and any(k in ql for k in _GENERAL):
+            ref = self.reference(q)
+            if ref:
+                return ref
         if any(k in ql for k in ("disease", "pest", "camera", "diagnos", "infect", "مرض", "أمراض", "امراض", "آف", "افات", "كاميرا", "تشخيص", "إصابة", "اصابة")):
             return self.plants()
         if any(k in ql for k in ("soil", "ph", "salinity", "fertil", "nutrient", "تربة", "التربة", "ملوحة", "خصوبة", "تسميد", "عناصر")):
@@ -351,6 +369,16 @@ class Advisor:
         if focus and any(k in ql for k in ("this field", "how is", "حال", "هذا الحقل")):
             return self.field(focus)
         return self.today()
+
+    def reference(self, q: str) -> str | None:
+        """A general agronomy question (sowing dates, a pest, salinity…): the knowledge base entry that matches best."""
+        from app.services import knowledge
+        hits = knowledge.search(q, limit=2, min_score=3)
+        if not hits:
+            return None
+        h = hits[0]
+        head = self.t("**{t}** (general reference)", "**{t}** (مرجع عام — النص بالإنجليزية)").format(t=h["title"])
+        return f"{head}\n\n{h['text']}\n\n" + self.t("Source: ", "المصدر: ") + h["source"]
 
     def plants(self) -> str:
         ps = self.s.get("plant_findings") or []

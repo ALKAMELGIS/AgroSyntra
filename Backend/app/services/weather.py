@@ -200,3 +200,44 @@ def season_summary(db: Session, lat: float, lon: float, start: date, base_temp: 
         days.append({"date": day, "tmax": tmax, "tmin": tmin, "precipitation": p, "gdd_cum": round(gdd, 1), "rain_cum": round(rain, 1)})
     return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "precipitation_mm": round(rain, 1), "gdd": round(gdd, 1),
             "days": days, "provider": "open-meteo-archive"}
+
+
+# ------------------------------------------------------------------ climate normals (Open-Meteo archive)
+
+def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict:
+    """Month-by-month averages over the last ``years`` full years: max/min temperature, rainfall and reference
+    evapotranspiration (Hargreaves), the base for sowing dates and season water plans."""
+    lat, lon = round(lat, 2), round(lon, 2)
+    end = date(date.today().year - 1, 12, 31)
+    start = date(end.year - years + 1, 1, 1)
+    s = get_settings()
+
+    def fetch():
+        return _get(f"{s.open_meteo_archive_url}/archive", {
+            "latitude": lat, "longitude": lon, "timezone": "auto", "start_date": start.isoformat(), "end_date": end.isoformat(),
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+        }, "Open-Meteo archive")
+
+    data = _cached(db, f"normals:{lat}:{lon}:{start}:{end}", timedelta(days=30), fetch)
+    d = data.get("daily", {})
+    acc: dict[int, dict] = {m: {"tmax": [], "tmin": [], "rain": 0.0, "et0": 0.0, "days": 0} for m in range(1, 13)}
+    for i, day in enumerate(d.get("time", [])):
+        tmax, tmin, p = d["temperature_2m_max"][i], d["temperature_2m_min"][i], d["precipitation_sum"][i]
+        if tmax is None or tmin is None:
+            continue
+        dd = date.fromisoformat(day)
+        a = acc[dd.month]
+        a["tmax"].append(tmax)
+        a["tmin"].append(tmin)
+        a["rain"] += p or 0
+        a["et0"] += et0_hargreaves(tmin, tmax, lat, dd)
+        a["days"] += 1
+    months = []
+    for m, a in acc.items():
+        if not a["days"]:
+            continue
+        n_years = max(1, round(a["days"] / 30.4))
+        months.append({"month": m, "tmax_c": round(sum(a["tmax"]) / len(a["tmax"]), 1), "tmin_c": round(sum(a["tmin"]) / len(a["tmin"]), 1),
+                       "rain_mm": round(a["rain"] / n_years, 1), "et0_mm": round(a["et0"] / n_years, 0),
+                       "hot_days_over_40c": round(sum(1 for t in a["tmax"] if t >= 40) / n_years, 1)})
+    return {"years": f"{start.year}-{end.year}", "lat": lat, "lon": lon, "months": months, "provider": "open-meteo-archive (ERA5)"}

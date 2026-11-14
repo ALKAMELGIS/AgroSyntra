@@ -20,6 +20,7 @@ from app.services import assistant, docs_ai, plant_ai, storage
 from app.services.audit import audit
 
 router = APIRouter(tags=["assistant"])
+IMAGE_TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
 
 class Turn(BaseModel):
@@ -33,6 +34,7 @@ class AskIn(BaseModel):
     field_id: uuid.UUID | None = None
     files: list[uuid.UUID] = PField(default_factory=list, max_length=5)
     lang: str = "en"
+    send_photos: bool = False  # the user agreed to send attached photos to the AI service
 
 
 @router.post("/assistant/chat")
@@ -42,7 +44,10 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
         if f is None or f.org_id != ctx.org.id:
             raise NotFound("Field not found")
     files = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File") for fid in dict.fromkeys(body.files)]
-    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang, files)
+    images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files
+              if f.kind == "image" and body.send_photos][:3]
+    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang,
+                            files, images)
 
 
 @router.get("/assistant/status")
@@ -63,6 +68,18 @@ def _file_out(f: AssistantFile) -> dict:
 @router.post("/assistant/files", status_code=201)
 async def upload_file(file: UploadFile = File(...), lang: str = Form("en"), ctx: OrgContext = Depends(require(Perm.fields_read))):
     name = (file.filename or "file").replace("/", "_").replace("\\", "_")[:255]
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext in IMAGE_TYPES:  # a photo for the Advisor: kept as is, sent to the AI only when the user agrees
+        data = await file.read()
+        if not data:
+            raise BadRequest("The file is empty.")
+        if len(data) > 5 * 1024 * 1024:
+            raise BadRequest("The photo is larger than 5 MB.")
+        key = storage.put(f"orgs/{ctx.org.id}/assistant", data, ext)
+        f = AssistantFile(org_id=ctx.org.id, user_id=ctx.user.id, name=name, kind="image", size=len(data), storage_key=key, extract={}, analysis={})
+        ctx.db.add(f)
+        ctx.db.commit()
+        return _file_out(f)
     try:
         kind = docs_ai.kind_of(name)
     except docs_ai.FileError as e:

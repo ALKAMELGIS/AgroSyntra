@@ -130,16 +130,20 @@ test("Ctrl+K opens search and jumps to a field", async ({ page }) => {
   await expect(page).toHaveURL(/\/fields\/[0-9a-f-]+/, { timeout: 15000 });
 });
 
-test("the farm assistant answers from the farm's data", async ({ page }) => {
+test("the farm assistant answers from the farm's data", async ({ page }, info) => {
   await login(page);
-  await page.getByRole("button", { name: "Ask the farm assistant" }).click();
-  const panel = page.getByRole("dialog", { name: "Farm assistant" });
+  // phones: the Advisor is a tab in the bottom bar (no floating button); larger screens: the floating button's panel
+  const phone = info.project.name === "phone";
+  if (phone) await page.locator(".rail").getByRole("link", { name: "Advisor" }).click();
+  else await page.getByRole("button", { name: "Ask the farm assistant" }).click();
+  const panel = phone ? page.getByRole("region", { name: "Advisor" }) : page.getByRole("dialog", { name: "Advisor" });
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "What needs my attention today?" }).click();
   await expect(panel.locator(".asst-msg.assistant").last()).toContainText(/Today on your farm|Nothing urgent|no fields/i, { timeout: 20000 });
   await panel.getByLabel("Message").fill("Is the weather good for spraying?");
   await page.keyboard.press("Enter");
   await expect(panel.locator(".asst-msg.assistant")).toHaveCount(2, { timeout: 20000 });
+  if (phone) return; // a page, not a pop-over
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 });
@@ -723,7 +727,7 @@ test("side rail: every section visible, organization tools in the account menu, 
   // nothing in the rail is cut off
   const cut = await page.evaluate(() => { const r = document.querySelector(".rail")!; return r.scrollHeight - r.clientHeight; });
   expect(cut).toBeLessThanOrEqual(1);
-  for (const n of ["Fields", "Rotation", "Sensors", "Fleet", "Operations", "Trials", "Analytics", "Assistant"]) await expect(page.locator(".rail").getByRole("link", { name: n })).toBeVisible();
+  for (const n of ["Fields", "Rotation", "Sensors", "Fleet", "Operations", "Trials", "Analytics", "Advisor"]) await expect(page.locator(".rail").getByRole("link", { name: n })).toBeVisible();
   // organization tools live in one account menu
   await page.locator(".rail-acct").click();
   const menu = page.getByRole("menu", { name: "Account and organization" });
@@ -1265,4 +1269,21 @@ test("phone: menus and panels sit on top and inside the screen", async ({ page }
   await expect.poll(() => onTop(".ws-bulk-bar")).toBe("ok");
   const box = (await page.locator(".ws-bulk-bar").boundingBox()) as Box;
   expect(box.y + box.height).toBeLessThanOrEqual(844);
+});
+
+test("phone: the Advisor is a tab, Analytics moves to More, general questions come from the agronomy library", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "phone layout");
+  await login(page);
+  const bar = page.locator(".rail");
+  for (const n of ["Dashboard", "Fields", "Operations", "Advisor"]) await expect(bar.getByRole("link", { name: n })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Analytics" })).toBeHidden();
+  await expect(page.locator(".asst-fab")).toBeHidden();
+  // the tabs read in this order: Dashboard, Fields, Operations, Advisor, More
+  const xs = await Promise.all(["Dashboard", "Fields", "Operations", "Advisor"].map(async (n) => (await bar.getByRole("link", { name: n }).boundingBox())!.x));
+  expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+  await bar.getByRole("link", { name: "Advisor" }).click();
+  const box = page.getByRole("region", { name: "Advisor" });
+  await box.getByLabel("Message").fill("How to control red palm weevil?");
+  await box.getByLabel("Message").press("Enter");
+  await expect(box.locator(".asst-msg.assistant").last()).toContainText(/Red palm weevil[\s\S]*Source/, { timeout: 20_000 });
 });

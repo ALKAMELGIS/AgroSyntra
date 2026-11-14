@@ -54,7 +54,9 @@ def test_assistant_builtin_and_model(client, make_account, owner, monkeypatch):
     assert m["source"] == "ai" and m["answer"] == "Irrigate Pivot A tonight."
     sent = CALLS[-1]
     assert sent["key"] == "sk-ant-test" and sent["body"]["messages"][0]["role"] == "user"  # history never starts with the assistant
-    assert "<farm>" in sent["body"]["messages"][-1]["content"] and "Pivot A" in sent["body"]["messages"][-1]["content"]
+    last = sent["body"]["messages"][-1]["content"]
+    text = "".join(b.get("text", "") for b in last if b.get("type") == "text")
+    assert "Should I irrigate?" in text and {t["name"] for t in sent["body"]["tools"]} >= {"index_history", "knowledge_search", "climate_normals"}
     assert client.get("/api/v1/assistant/status", headers=a.h).json()["ai"] is True
 
     # the model failing falls back to the built-in advisor

@@ -105,7 +105,7 @@ def test_files_in_chat_builtin_and_model(client, make_account, owner, monkeypatc
     CALLS.clear()
     m = client.post(f"{B}/assistant/chat", headers=a.h, json={"message": "Which field is saline?", "files": [f["id"]]}).json()
     assert m["source"] == "ai"
-    sent = CALLS[-1]["body"]["messages"][-1]["content"]
+    sent = "".join(b.get("text", "") for b in CALLS[-1]["body"]["messages"][-1]["content"] if b.get("type") == "text")
     assert '<file name="lab.xlsx"' in sent and "Pivot A,8.6,5.2" in sent and "Soil pH" in sent
     assert client.delete(f"{B}/assistant/files/{f['id']}", headers=a.h).status_code == 204
     assert client.get(f"{B}/assistant/files", headers=a.h).json() == []
