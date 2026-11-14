@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import threading
 import time
@@ -31,7 +32,7 @@ def _image_current(o: IndexObservation) -> bool:
     treats it as not drawn yet (shows it live and analyses it again in the background)."""
     if not o.image_key:
         return False
-    if o.valid_fraction is None or o.valid_fraction >= 0.995 or o.index not in indices.INDEX_DEFS:
+    if o.index not in indices.INDEX_DEFS:
         return True
     return storage.png_tag(o.image_key, "ags-render") == indices.RENDER_VERSION
 
@@ -40,8 +41,7 @@ def _contrast_ok(o: IndexObservation) -> bool:
     """The stored contrast image exists and was not stretched over noise (only narrow fields need the tag check)."""
     if not o.image_key or not storage.exists(storage.sibling(o.image_key, "c")):
         return False
-    return not indices.contrast_is_narrow(o.index, o.p10, o.p90) or \
-        storage.png_tag(storage.sibling(o.image_key, "c"), "ags-contrast") == indices.CONTRAST_VERSION
+    return storage.png_tag(storage.sibling(o.image_key, "c"), "ags-contrast") == indices.CONTRAST_VERSION
 
 
 def obs_out(o: IndexObservation) -> dict:
@@ -115,7 +115,11 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)
-    with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}", platform=ctx.platform):
+    # an image already paid for and only drawn again (a new colour standard, clouds drawn as clouds) costs nothing
+    redraw = cached is not None and cached.image_key is not None and cached.mean is not None
+    meter = contextlib.nullcontext() if redraw else credits.metered(
+        ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}", platform=ctx.platform)
+    with meter:
         result = indices.analyze(scene, geo.from_db(f.geom), body.index, body.stretch)
         obs = jobs.save_observation(ctx.db, ctx.org.id, f.id, scene, body.index, result)
         ctx.db.commit()

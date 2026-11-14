@@ -1,0 +1,373 @@
+{
+ "about": "Index colour standard: four families of named classes (ColorBrewer RdYlGn, BrBG, Blues, YlOrBr). Breaks from Sentinel Hub NDVI/NDWI scripts, EOS NDMI table, Alabama Extension ANR-3180 and McFeeters (1996); SAVI/MSAVI and MNDWI scaled from NDVI and NDWI. Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical.",
+ "families": {
+  "vigour": {
+   "en": "Plant vigour",
+   "ar": "قوة النمو",
+   "classes": [
+    {
+     "en": "Water · no data",
+     "ar": "ماء · لا بيانات",
+     "color": "#6C8EAD"
+    },
+    {
+     "en": "Bare soil",
+     "ar": "تربة مكشوفة",
+     "color": "#A67C52"
+    },
+    {
+     "en": "Very sparse",
+     "ar": "متفرق جداً",
+     "color": "#D73027"
+    },
+    {
+     "en": "Sparse · stressed",
+     "ar": "ضعيف · إجهاد",
+     "color": "#FC8D59"
+    },
+    {
+     "en": "Moderate",
+     "ar": "متوسط",
+     "color": "#FEE08B"
+    },
+    {
+     "en": "Good",
+     "ar": "جيد",
+     "color": "#D9EF8B"
+    },
+    {
+     "en": "Healthy",
+     "ar": "سليم",
+     "color": "#91CF60"
+    },
+    {
+     "en": "Very healthy",
+     "ar": "سليم جداً",
+     "color": "#1A9850"
+    },
+    {
+     "en": "Dense canopy",
+     "ar": "غطاء كثيف",
+     "color": "#006837"
+    }
+   ],
+   "smooth": [
+    "#A67C52",
+    "#D73027",
+    "#FC8D59",
+    "#FEE08B",
+    "#D9EF8B",
+    "#91CF60",
+    "#1A9850",
+    "#006837"
+   ]
+  },
+  "moisture": {
+   "en": "Canopy moisture",
+   "ar": "رطوبة النبات",
+   "classes": [
+    {
+     "en": "Very dry · bare",
+     "ar": "جاف جداً · مكشوف",
+     "color": "#8C510A"
+    },
+    {
+     "en": "High water stress",
+     "ar": "إجهاد مائي شديد",
+     "color": "#D8B365"
+    },
+    {
+     "en": "Water stress",
+     "ar": "إجهاد مائي",
+     "color": "#F6E8C3"
+    },
+    {
+     "en": "Mild stress",
+     "ar": "إجهاد خفيف",
+     "color": "#C7EAE5"
+    },
+    {
+     "en": "Adequate",
+     "ar": "كافٍ",
+     "color": "#5AB4AC"
+    },
+    {
+     "en": "Good",
+     "ar": "جيد",
+     "color": "#01665E"
+    },
+    {
+     "en": "Very wet",
+     "ar": "رطب جداً",
+     "color": "#003C30"
+    }
+   ],
+   "smooth": [
+    "#8C510A",
+    "#D8B365",
+    "#F6E8C3",
+    "#C7EAE5",
+    "#5AB4AC",
+    "#01665E",
+    "#003C30"
+   ]
+  },
+  "water": {
+   "en": "Surface water",
+   "ar": "المياه السطحية",
+   "classes": [
+    {
+     "en": "Dry land · vegetation",
+     "ar": "أرض جافة · نبات",
+     "color": "#E8E4DA"
+    },
+    {
+     "en": "Moist soil",
+     "ar": "تربة رطبة",
+     "color": "#C9D7DE"
+    },
+    {
+     "en": "Wet · flood risk",
+     "ar": "مبتلة · خطر غمر",
+     "color": "#9ECAE1"
+    },
+    {
+     "en": "Shallow water",
+     "ar": "ماء ضحل",
+     "color": "#4292C6"
+    },
+    {
+     "en": "Open water",
+     "ar": "مياه مفتوحة",
+     "color": "#08519C"
+    }
+   ],
+   "smooth": [
+    "#E8E4DA",
+    "#C9D7DE",
+    "#9ECAE1",
+    "#4292C6",
+    "#08519C"
+   ]
+  },
+  "soil": {
+   "en": "Bare soil",
+   "ar": "التربة المكشوفة",
+   "classes": [
+    {
+     "en": "Covered",
+     "ar": "مغطاة",
+     "color": "#FFF7BC"
+    },
+    {
+     "en": "Partly bare",
+     "ar": "مكشوفة جزئياً",
+     "color": "#FEE391"
+    },
+    {
+     "en": "Bare",
+     "ar": "مكشوفة",
+     "color": "#FEC44F"
+    },
+    {
+     "en": "Very bare",
+     "ar": "مكشوفة جداً",
+     "color": "#EC7014"
+    },
+    {
+     "en": "Exposed · crusted",
+     "ar": "مكشوفة · متقشرة",
+     "color": "#993404"
+    }
+   ],
+   "smooth": [
+    "#FFF7BC",
+    "#FEE391",
+    "#FEC44F",
+    "#EC7014",
+    "#993404"
+   ]
+  }
+ },
+ "indices": {
+  "ndvi": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8
+   ]
+  },
+  "savi": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.08,
+    0.15,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7
+   ]
+  },
+  "msavi": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.08,
+    0.15,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7
+   ]
+  },
+  "evi": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.08,
+    0.15,
+    0.25,
+    0.35,
+    0.45,
+    0.55,
+    0.65
+   ]
+  },
+  "gndvi": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.15,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8
+   ]
+  },
+  "ndre": {
+   "family": "vigour",
+   "breaks": [
+    0,
+    0.05,
+    0.1,
+    0.2,
+    0.25,
+    0.3,
+    0.4,
+    0.5
+   ]
+  },
+  "vari": {
+   "family": "vigour"
+  },
+  "reci": {
+   "family": "vigour"
+  },
+  "cigreen": {
+   "family": "vigour"
+  },
+  "cire": {
+   "family": "vigour"
+  },
+  "nbr": {
+   "family": "vigour"
+  },
+  "psri": {
+   "family": "vigour",
+   "reverse": true
+  },
+  "ndmi": {
+   "family": "moisture",
+   "breaks": [
+    -0.2,
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.6
+   ]
+  },
+  "ndii": {
+   "family": "moisture",
+   "breaks": [
+    -0.2,
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.6
+   ]
+  },
+  "lswi": {
+   "family": "moisture",
+   "breaks": [
+    -0.2,
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.6
+   ]
+  },
+  "msi": {
+   "family": "moisture",
+   "breaks": [
+    0.4,
+    0.6,
+    0.8,
+    1.0,
+    1.2,
+    1.6
+   ],
+   "reverse": true
+  },
+  "ndwi": {
+   "family": "water",
+   "breaks": [
+    -0.3,
+    0,
+    0.2,
+    0.5
+   ]
+  },
+  "mndwi": {
+   "family": "water",
+   "breaks": [
+    -0.2,
+    0,
+    0.2,
+    0.4
+   ]
+  },
+  "bsi": {
+   "family": "soil",
+   "breaks": [
+    -0.2,
+    0,
+    0.1,
+    0.2
+   ]
+  },
+  "si": {
+   "family": "soil"
+  },
+  "cmr": {
+   "family": "soil"
+  },
+  "ndti": {
+   "family": "soil",
+   "reverse": true
+  }
+ }
+}

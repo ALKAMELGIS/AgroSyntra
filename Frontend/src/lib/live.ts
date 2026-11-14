@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE, api } from "./api";
-import { INDEX_INFO, type FieldIndex } from "@/features/fields/indices";
+import { COLOUR_STANDARD, INDEX_INFO, indexStops, type FieldIndex } from "@/features/fields/indices";
 import type { Composite } from "@/features/fields/workspace";
 
 /**
@@ -116,7 +116,7 @@ function inputBands(layer: FieldIndex | Composite): string[] {
   return [...new Set(SH_EXPR[layer].match(/B(?:8A|\d\d)/g) ?? []), "SCL", "dataMask"];
 }
 
-function evalscript(layer: FieldIndex | Composite, lo: number, hi: number): string {
+function evalscript(layer: FieldIndex | Composite, lo: number, hi: number, contrast = false): string {
   const head = `//VERSION=3
 function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],output:{bands:4}};}
 `;
@@ -125,9 +125,8 @@ function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],out
     const [r, g, b] = SH_RGB[layer], k = layer === "truecolor" ? 0.3 : 0.5;
     return `${head}function evaluatePixel(s){var g=function(v){return Math.pow(Math.min(Math.max(v/${k},0),1),1/1.6);};return[g(s.${r}),g(s.${g}),g(s.${b}),s.dataMask];}`;
   }
-  const cols = INDEX_INFO[layer].colors;
-  const stops = cols.map((_, i) => (lo + ((hi - lo) * i) / (cols.length - 1)).toFixed(4)).join(",");
-  return `${head}var S=[${stops}],C=[${cols.map(hexRgb).join(",")}];
+  const st = indexStops(layer, lo, hi, contrast);
+  return `${head}var S=[${st.map(([v]) => v.toFixed(6)).join(",")}],C=[${st.map(([, c]) => hexRgb(c)).join(",")}];
 function evaluatePixel(s){if(!s.dataMask)return[0,0,0,0];
 var c=s.SCL;if(c==3||c==8||c==9||c==10||c==11)return[0.816,0.835,0.867,0.92];
 var v=${SH_EXPR[layer]};if(!isFinite(v))return[0,0,0,0];var r=colorBlend(v,S,C);return[r[0],r[1],r[2],1];}`;
@@ -177,11 +176,11 @@ export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.
     const q = new URLSearchParams({
       SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857",
       WIDTH: "512", HEIGHT: "512", TIME: `${date}/${date}`, MAXCC: "100", PRIORITY: "leastCC", SHOWLOGO: "false",
-      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi)), GEOMETRY: aoiWkt(field.geometry),
+      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi, !isComposite(layer) && !!range)), GEOMETRY: aoiWkt(field.geometry),
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
-  const qs = !isComposite(layer) && range ? `?vmin=${lo}&vmax=${hi}` : "";
+  const qs = isComposite(layer) ? "" : range ? `?vmin=${lo}&vmax=${hi}&s=${COLOUR_STANDARD}` : `?s=${COLOUR_STANDARD}`;
   return { tiles: [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sceneId)}/${layer}/{z}/{x}/{y}.png${qs}`], bounds, tileSize: 256 };
 }
 
@@ -221,10 +220,10 @@ export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSO
     const q = new URLSearchParams({
       SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857", WIDTH: "512", HEIGHT: "512",
       TIME: `${from.toISOString().slice(0, 10)}/${today.toISOString().slice(0, 10)}`, MAXCC: "30", PRIORITY: "mostRecent", SHOWLOGO: "false",
-      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi)), GEOMETRY: wkt,
+      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi, contrast)), GEOMETRY: wkt,
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
-  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), v: fieldsVersion(fields) });
+  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
   return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
 }

@@ -159,7 +159,10 @@ def _t_index(ctx: dict, a: dict) -> dict:
     means = [p["mean"] for p in pts]
     last = pts[-1]
     prev = next((p for p in reversed(pts[:-1]) if (date.fromisoformat(last["date"]) - date.fromisoformat(p["date"])).days >= 10), None)
+    from app.services.index_classes import classify
+    cls = classify(idx, last["mean"])
     return {"field": f.name, "index": idx, "source": "Sentinel-2 L2A (field mean)", "images": len(pts), "latest": last,
+            "latest_class": {"en": cls["en"], "ar": cls["ar"]} if cls else None,
             "change_vs_10d_earlier": round(last["mean"] - prev["mean"], 3) if prev else None, "min": min(means), "max": max(means),
             "series": shown}
 

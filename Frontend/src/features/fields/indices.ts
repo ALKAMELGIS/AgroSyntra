@@ -1,4 +1,5 @@
 import type { Corners, Observation } from "@/lib/api";
+import STANDARD from "./index-classes.json";
 
 export type MapReadyObservation = Observation & { image_url: string; corners: Corners };
 
@@ -35,31 +36,30 @@ export type FieldIndex =
 export type IndexGroup = "vegetation" | "chlorophyll" | "water" | "soil";
 
 
-/** One colour scale per index (ColorBrewer / viridis), identical to the server's rendering. */
-const IX: Record<string, string[]> = {
-  ndvi: ["#A50026", "#D73027", "#F46D43", "#FDAE61", "#FEE08B", "#D9EF8B", "#A6D96A", "#66BD63", "#1A9850", "#006837"],
-  savi: ["#8C510A", "#C9A35A", "#EAD9A0", "#C8DD8A", "#86C06B", "#3E9B4F", "#0F6B36"],
-  msavi: ["#FFFFE5", "#F7FCB9", "#D9F0A3", "#ADDD8E", "#78C679", "#41AB5D", "#238443", "#005A32"],
-  evi: ["#440154", "#482878", "#3E4A89", "#31688E", "#26828E", "#1F9E89", "#35B779", "#6DCD59", "#B4DE2C", "#FDE725"],
-  vari: ["#9E0142", "#D53E4F", "#F46D43", "#FDAE61", "#FEE08B", "#E6F598", "#ABDDA4", "#66C2A5", "#3288BD", "#5E4FA2"],
-  gndvi: ["#FFFFD9", "#EDF8B1", "#C7E9B4", "#7FCDBB", "#41B6C4", "#1D91C0", "#225EA8", "#0C2C84"],
-  ndre: ["#8E0152", "#C51B7D", "#DE77AE", "#F1B6DA", "#E6F5D0", "#B8E186", "#7FBC41", "#4D9221", "#276419"],
-  reci: ["#0D0887", "#5B02A3", "#9A179B", "#CB4678", "#EB7852", "#FBB32F", "#F0F921"],
-  cigreen: ["#F7FCF5", "#E5F5E0", "#C7E9C0", "#A1D99B", "#74C476", "#41AB5D", "#238B45", "#005A32"],
-  cire: ["#F7FCFD", "#E0ECF4", "#BFD3E6", "#9EBCDA", "#8C96C6", "#8C6BB1", "#88419D", "#6E016B"],
-  psri: ["#01665E", "#35978F", "#80CDC1", "#F6E8C3", "#DFC27D", "#BF812D", "#8C510A"],
-  ndmi: ["#8C510A", "#BF812D", "#DFC27D", "#F6E8C3", "#C7EAE5", "#80CDC1", "#35978F", "#01665E"],
-  lswi: ["#7F3B08", "#B35806", "#E08214", "#FDB863", "#D8DAEB", "#B2ABD2", "#8073AC", "#542788", "#2D004B"],
-  ndii: ["#67001F", "#B2182B", "#D6604D", "#F4A582", "#FDDBC7", "#D1E5F0", "#92C5DE", "#4393C3", "#2166AC", "#053061"],
-  msi: ["#FFF7EC", "#FEE8C8", "#FDD49E", "#FDBB84", "#FC8D59", "#EF6548", "#D7301F", "#990000"],
-  ndwi: ["#F7FBFF", "#DEEBF7", "#C6DBEF", "#9ECAE1", "#6BAED6", "#4292C6", "#2171B5", "#08519C", "#08306B"],
-  mndwi: ["#F7FCF0", "#E0F3DB", "#CCEBC5", "#A8DDB5", "#7BCCC4", "#4EB3D3", "#2B8CBE", "#0868AC", "#084081"],
-  bsi: ["#1A9850", "#A6D96A", "#F6E8C3", "#DFC27D", "#BF812D", "#8C510A", "#543005"],
-  nbr: ["#7F2704", "#D94801", "#FD8D3C", "#FDD0A2", "#C7E9C0", "#74C476", "#238B45", "#00441B"],
-  ndti: ["#8C510A", "#D8B365", "#F6E8C3", "#C7EAE5", "#5AB4AC", "#01665E"],
-  si: ["#FFFFE5", "#FEE391", "#FEC44F", "#FE9929", "#EC7014", "#CC4C02", "#8C2D04"],
-  cmr: ["#FDE0DD", "#FCC5C0", "#FA9FB5", "#F768A1", "#DD3497", "#AE017E", "#7A0177"],
-};
+/** The index colour standard (mirror of Backend/app/data/index_classes.json, which the server renders with): four
+ *  families of named classes. "Classes" (absolute) colours each pixel by its class; "Contrast" stretches the family's
+ *  colours over the field. Indices without published breaks use their family's smooth ramp in both. */
+
+export type IndexClass = { en: string; ar: string; color: string; lo: number | null; hi: number | null };
+type Scheme = { family: string; familyEn: string; familyAr: string; smooth: string[]; classes: IndexClass[] | null; range: [number, number] | null };
+type Std = { families: Record<string, { en: string; ar: string; classes: { en: string; ar: string; color: string }[]; smooth: string[] }>;
+  indices: Record<string, { family: string; breaks?: number[]; reverse?: boolean }> };
+
+const SCHEMES: Record<string, Scheme> = Object.fromEntries(Object.entries((STANDARD as Std).indices).map(([k, spec]) => {
+  const fam = (STANDARD as Std).families[spec.family];
+  const smooth = spec.reverse ? [...fam.smooth].reverse() : fam.smooth;
+  let classes: IndexClass[] | null = null, range: [number, number] | null = null;
+  const b = spec.breaks;
+  if (b?.length) {
+    const cl = spec.reverse ? [...fam.classes].reverse() : fam.classes;
+    const edges = [null, ...b, null];
+    classes = cl.map((c, i) => ({ ...c, lo: edges[i], hi: edges[i + 1] }));
+    range = [+(b[0] - (b[1] - b[0])).toFixed(4), +(b[b.length - 1] + (b[b.length - 1] - b[b.length - 2])).toFixed(4)];
+  }
+  return [k, { family: spec.family, familyEn: fam.en, familyAr: fam.ar, smooth, classes, range }];
+}));
+
+const IX: Record<string, string[]> = Object.fromEntries(Object.entries(SCHEMES).map(([k, v]) => [k, v.smooth]));
 
 type Info = { label: string; desc: string; formula: string; range: [string, string]; colors: string[]; group: IndexGroup; basic?: boolean };
 export const INDEX_INFO: Record<FieldIndex, Info> = {
@@ -87,6 +87,11 @@ export const INDEX_INFO: Record<FieldIndex, Info> = {
   cmr: { label: "Clay", desc: "Clay minerals", formula: "B11 / B12", range: ["1.0", "2.0"], colors: IX.cmr, group: "soil" },
 };
 
+for (const [k, sc] of Object.entries(SCHEMES)) {
+  const info = INDEX_INFO[k as FieldIndex];
+  if (info && sc.range) info.range = [String(sc.range[0]), String(sc.range[1])];
+}
+
 export const ALL_INDICES = Object.keys(INDEX_INFO) as FieldIndex[];
 const GROUP_LABEL: Record<IndexGroup, string> = { vegetation: "Vegetation", chlorophyll: "Chlorophyll & nitrogen", water: "Water & moisture", soil: "Soil & burn" };
 export const INDEX_GROUPS: { id: IndexGroup; label: string; indices: FieldIndex[] }[] = (Object.keys(GROUP_LABEL) as IndexGroup[])
@@ -96,14 +101,56 @@ export const BASIC_INDICES = ALL_INDICES.filter((k) => INDEX_INFO[k].basic);
 /** The plan feature that unlocks an index (same rule as the API's indices.feature_for). */
 export const featureOf = (k: FieldIndex): string => (k === "ndvi" || k === "ndmi" || k === "ndwi" ? k : "advanced_indices");
 
-export function indexRampCss(ix: FieldIndex): string {
-  return `linear-gradient(90deg, ${INDEX_INFO[ix].colors.join(", ")})`;
+/** The index's named classes, low to high values (null: no published breaks, a smooth scale). */
+export function indexClasses(ix: FieldIndex): IndexClass[] | null {
+  return SCHEMES[ix]?.classes ?? null;
 }
 
+/** The colour family of an index ("Plant vigour"…), in English and Arabic. */
+export function indexFamily(ix: FieldIndex): { en: string; ar: string } {
+  const sc = SCHEMES[ix];
+  return { en: sc?.familyEn ?? "", ar: sc?.familyAr ?? "" };
+}
+
+/** The class a value falls in. */
+export function classOf(ix: FieldIndex, v: number | null | undefined): IndexClass | null {
+  const cl = indexClasses(ix);
+  if (v == null || !cl) return null;
+  return cl.find((c) => c.hi == null || v < c.hi) ?? cl[cl.length - 1];
+}
+
+/** CSS gradient of the scale: hard-edged class bands (each as wide as its share of the display range) or, for Contrast
+ *  and indices without classes, the family's smooth ramp. */
+export function indexRampCss(ix: FieldIndex, contrast = false, dir = "90deg"): string {
+  const cl = indexClasses(ix);
+  if (contrast || !cl) return `linear-gradient(${dir}, ${INDEX_INFO[ix].colors.join(", ")})`;
+  const [lo, hi] = INDEX_INFO[ix].range.map(Number);
+  const pct = (v: number | null, end: number) => (v == null ? end : Math.round(((v - lo) / (hi - lo)) * 1000) / 10);
+  return `linear-gradient(${dir}, ${cl.map((c) => `${c.color} ${pct(c.lo, 0)}% ${pct(c.hi, 100)}%`).join(", ")})`;
+}
+
+/** Colour of one value: its class colour, else its place on the smooth ramp. */
 export function indexColor(ix: FieldIndex, v: number | null | undefined): string {
   if (v == null) return "#C3CAD4";
+  const c = classOf(ix, v);
+  if (c) return c.color;
   const info = INDEX_INFO[ix];
   const lo = Number(info.range[0]), hi = Number(info.range[1]);
   const t = Math.max(0, Math.min(0.999, (v - lo) / (hi - lo || 1)));
   return info.colors[Math.floor(t * info.colors.length)];
 }
+
+/** Value → colour stops for a renderer that blends between stops: classes as flat bands (two stops per class),
+ *  else the smooth ramp spread over [lo, hi]. */
+export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boolean): [number, string][] {
+  const cl = indexClasses(ix);
+  if (contrast || !cl) {
+    const cols = INDEX_INFO[ix].colors;
+    return cols.map((c, i) => [lo + ((hi - lo) * i) / (cols.length - 1), c]);
+  }
+  const [rlo, rhi] = INDEX_INFO[ix].range.map(Number);
+  return cl.flatMap((c) => [[c.lo ?? rlo, c.color], [(c.hi ?? rhi) - 1e-6, c.color]] as [number, string][]);
+}
+
+/** Part of every index tile address: a new colour standard must never be served from tiles the browser kept. */
+export const COLOUR_STANDARD = "c1";

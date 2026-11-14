@@ -218,7 +218,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${cur ? `, ${date(cur.date)}` : ""}`}
           topLeft={<IndexPicker variant="dark" up={false} />} overlayUrl={idxSrc} corners={cur?.corners ?? null}
-          ramp={indexRampCss(ix)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
+          ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
           placeholder={cur && !idxSrc ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />
       </div>

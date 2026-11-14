@@ -72,6 +72,13 @@ COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "bl
                                                "agriculture": ("swir16", "nir", "blue"), "swir": ("swir22", "nir08", "red")}
 
 INDEX_BANDS = {k: v["bands"] for k, v in INDEX_DEFS.items()}
+# the colour standard: class breaks set each index's display range (app/services/index_classes.py)
+from app.services import index_classes as _ic  # noqa: E402
+
+for _k, _d in INDEX_DEFS.items():
+    _s = _ic.scheme(_k)
+    if _s and _s["range"]:
+        _d["range"] = _s["range"]
 ABS_RANGE = {k: v["range"] for k, v in INDEX_DEFS.items()}
 LAYERS = [*INDEX_DEFS, *COMPOSITES]
 
@@ -118,6 +125,23 @@ RAMPS = {
     "ix_si": ["#FFFFE5", "#FEE391", "#FEC44F", "#FE9929", "#EC7014", "#CC4C02", "#8C2D04"],
     "ix_cmr": ["#FDE0DD", "#FCC5C0", "#FA9FB5", "#F768A1", "#DD3497", "#AE017E", "#7A0177"],
 }
+
+# every index in its family's colours: "ix_<k>" is the smooth ramp (Contrast), "ixc_<k>" the classes (absolute view)
+for _k, _d in INDEX_DEFS.items():
+    _s = _ic.scheme(_k)
+    if _s:
+        RAMPS[_d["ramp"]] = _s["smooth"]
+        _st = _ic.stepped(_k)
+        if _st:
+            RAMPS[f"ixc_{_k}"] = _st
+            _d["ramp_abs"] = f"ixc_{_k}"
+
+
+def abs_ramp(index: str) -> list[str]:
+    """The colours of the absolute view: the index's classes, or its smooth ramp when it has none."""
+    d = INDEX_DEFS[index]
+    return RAMPS[d.get("ramp_abs") or d["ramp"]]
+
 
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
@@ -438,7 +462,7 @@ def colorize(values: np.ndarray, valid: np.ndarray, ramp: list[str], vmin: float
     if upscale > 1:
         img = img.resize((img.width * upscale, img.height * upscale), Image.NEAREST)
     buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
+    img.save(buf, "PNG", optimize=True, pnginfo=_tag())
     return buf.getvalue()
 
 
@@ -462,7 +486,7 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-RENDER_VERSION = "2"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes)
+RENDER_VERSION = "3"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes
 
 
 def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:
@@ -538,6 +562,15 @@ def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin:
     return _png(rgba)
 
 
+def _tag():
+    """The render-version stamp of a stored index image: an image drawn with today's colours is not drawn again."""
+    from PIL import PngImagePlugin
+
+    info = PngImagePlugin.PngInfo()
+    info.add_text("ags-render", RENDER_VERSION)
+    return info
+
+
 def _png(rgba: np.ndarray) -> bytes:
     from PIL import PngImagePlugin
 
@@ -565,7 +598,7 @@ def corners(transform: Affine, shape: tuple[int, int], crs) -> list[list[float]]
 # "Contrasted" stretches the colours over the field's own values (like the productivity map): a field whose NDVI only
 # runs 0.06–0.14 still shows its weak and strong parts from red to green. The floor only keeps a truly uniform field
 # (sensor noise) from being blown up into false patterns. v2 used a 20 % floor, which left low-vegetation fields pale.
-CONTRAST_VERSION = "3"
+CONTRAST_VERSION = "4"  # 4: the colour standard's family ramps
 MIN_CONTRAST_SHARE = 0.05
 _OLD_MIN_CONTRAST_SHARE = 0.2
 
@@ -624,7 +657,7 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
     return {
         "stats": stats,
         # both renderings are made from the one read: switching "Contrasted" <-> absolute on the map is free
-        "png": render_smooth(values, stack, ramp, *ABS_RANGE[index], clouds=True),
+        "png": render_smooth(values, stack, abs_ramp(index), *ABS_RANGE[index], clouds=True),
         "png_contrast": render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
         "corners": corners(stack.transform, values.shape, stack.crs),
         "range": [round(vmin, 4), round(vmax, 4)],

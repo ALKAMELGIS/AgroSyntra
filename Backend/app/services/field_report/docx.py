@@ -6,7 +6,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Mm
 
-from app.services import indices
+from app.services import index_classes
 from app.services.field_report.view import build
 from app.services.season_report import texts as tx
 from app.services.season_report.docx import PAGE_W, STATUS_HEX, TILE_BG, Doc, _borders, _cell_margins, _footer, _shade, band, picture
@@ -49,7 +49,7 @@ def render(d: dict, lang: str = "en") -> bytes:
             picture(target, v["latest_image"], img_w, 60)
             lp = doc.para(target, "", before=2)
             doc.run(lp, v["legend"]["weak"] + "  ", 8, False, tx.MUTED)
-            for c_ in indices.RAMPS["ndvi"]:
+            for c_ in index_classes.legend_colors("ndvi"):
                 doc.run(lp, "█", 8, False, c_)
             doc.run(lp, "  " + v["legend"]["strong"], 8, False, tx.MUTED)
         if v["chart"]:

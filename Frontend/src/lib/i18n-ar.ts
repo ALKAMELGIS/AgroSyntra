@@ -1,6 +1,8 @@
 /* Arabic interface dictionary — keys are the exact English interface strings. Agronomy terms follow common Gulf usage;
  * index names (NDVI, NDRE …) and units stay in Latin script as farmers and agronomists use them. */
 
+import STANDARD from "@/features/fields/index-classes.json";
+
 const W: Record<string, string> = {
   // ---------------------------------------------------------------- shell, navigation, account
   "Fields": "الحقول", "Field": "الحقل", "Operations": "العمليات", "Trials": "التجارب", "Analytics": "التحليلات", "Team": "الفريق", "Billing": "الفوترة",
@@ -1378,7 +1380,11 @@ const ROT: Record<string, string> = {
   "Potatoes leave loose, clean soil for cereals": "تترك البطاطس تربة مفككة ونظيفة للحبوب",
   "Fallow restores soil water and breaks disease cycles": "يعيد التبوير ماء التربة ويقطع دورات الأمراض",
 };
-export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...ROT, ...CROPS_AR };
+// the index colour standard: class and family names (Backend/app/data/index_classes.json)
+const IX_CLASSES: Record<string, string> = Object.fromEntries(Object.values((STANDARD as { families: Record<string, { en: string; ar: string; classes: { en: string; ar: string }[] }> }).families)
+  .flatMap((f) => [[f.en, f.ar], ...f.classes.map((c) => [c.en, c.ar])]));
+export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...ROT, ...CROPS_AR, ...IX_CLASSES,
+  Classes: "الفئات", Contrast: "تباين", "Values on fields": "القيم على الحقول", "Show values on fields": "إظهار القيم على الحقول" };
 
 /** "5 min ago" → Arabic, for "Updated …" */
 function trRel(s: string): string {

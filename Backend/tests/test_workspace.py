@@ -283,11 +283,17 @@ def test_index_image_is_smooth_clipped_and_has_contrast_variant(client, pro, fak
     assert absolute.shape == contrast.shape and not np.array_equal(absolute[..., :3], contrast[..., :3])
     alpha = absolute[..., 3]
     assert alpha[0, 0] == 0 and alpha.max() == 255  # bbox corner is outside the polygon
-    row = absolute[absolute.shape[0] // 2]
+    row = contrast[contrast.shape[0] // 2]
     row = row[row[:, 3] == 255][:, :3]
     # bilinear: neighbouring output pixels inside one 10 m pixel differ (nearest-neighbour ×4 would repeat each colour 4×)
     runs = np.count_nonzero(np.any(np.diff(row.astype(int), axis=0) != 0, axis=1))
     assert runs > len(row) * 0.4
+    # the absolute image is drawn in the colour standard's classes: a handful of flat class colours
+    from app.services import index_classes
+    inside = absolute[absolute[..., 3] == 255][:, :3]
+    palette = {tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in index_classes.legend_colors("ndvi")}
+    share = np.mean([tuple(p) in palette for p in inside[:: max(1, len(inside) // 2000)]])
+    assert share > 0.8
     # cached path: no second charge and the contrast image is served
     bal = client.get("/api/v1/billing", headers=a.h).json()["wallet"]["balance"]
     again = client.post(f"/api/v1/fields/{fid}/analysis", headers=a.h, json={"scene_id": sc["id"], "index": "ndvi", "stretch": "relative"})

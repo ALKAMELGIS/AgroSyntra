@@ -7,7 +7,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Image, KeepTogether, Spacer, Table, TableStyle
 
-from app.services import indices
+from app.services import index_classes
 from app.services.field_report.view import build
 from app.services.season_report.pdf import (
     CW,
@@ -82,7 +82,7 @@ def render(d: dict, lang: str = "en") -> bytes:
                      r.P(v["chart_key"], st["small"], chart_w)]
         left: list = []
         if v["latest_image"]:
-            lgd = Table([r.row([r.P(v["legend"]["weak"], st["small"], 12 * mm), _ramp(30 * mm, reverse=r.rtl, ramp=indices.RAMPS["ndvi"]),
+            lgd = Table([r.row([r.P(v["legend"]["weak"], st["small"], 12 * mm), _ramp(30 * mm, reverse=r.rtl, ramp=index_classes.legend_colors("ndvi")),
                                 r.P(v["legend"]["strong"], st["small"], 12 * mm)])], colWidths=r.row([13 * mm, 32 * mm, 13 * mm]), hAlign=r.start)
             lgd.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
             left = [r.P(v["latest_caption"], st["th"], img_w), Spacer(1, 2), _image(v["latest_image"], img_w, 62 * mm), Spacer(1, 3), lgd]

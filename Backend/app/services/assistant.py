@@ -486,15 +486,12 @@ class Advisor:
 
     # -- pieces
     def _ndvi_word(self, v: float | None) -> str:
+        """The NDVI class name of the colour standard (the same words as the map legend)."""
         if v is None:
             return self.t("no clear image yet", "لا توجد صورة واضحة بعد")
-        if v < 0.2:
-            return self.t("bare or stressed", "تربة مكشوفة أو إجهاد")
-        if v < 0.4:
-            return self.t("low", "منخفض")
-        if v < 0.6:
-            return self.t("moderate", "متوسط")
-        return self.t("dense", "كثيف")
+        from app.services.index_classes import classify
+        c = classify("ndvi", v)
+        return (c["ar"] if self.ar else c["en"].lower()) if c else ""
 
     def _drops(self) -> list[dict]:
         return sorted([f for f in self.s["fields"] if (f["ndvi_change"] or 0) <= -0.05], key=lambda f: f["ndvi_change"])

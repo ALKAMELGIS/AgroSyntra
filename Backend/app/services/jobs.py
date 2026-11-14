@@ -109,11 +109,10 @@ def _timeseries(db, job: Job) -> dict:
     rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction,
                              IndexObservation.p10, IndexObservation.p90)
                       .where(IndexObservation.field_id == field.id))
-    for sid, ix, key, vf, p10, p90 in rows:
+    for sid, ix, key, vf, _p10, _p90 in rows:
         if ix in with_images and vf and vf >= 0.05 and (not key or not storage.complete_png(key) or (
-                vf < 0.995 and ix in indices.INDEX_DEFS and storage.png_tag(key, "ags-render") != indices.RENDER_VERSION) or (
-                indices.contrast_is_narrow(ix, p10, p90)
-                and storage.png_tag(storage.sibling(key, "c"), "ags-contrast") != indices.CONTRAST_VERSION)):
+                ix in indices.INDEX_DEFS and storage.png_tag(key, "ags-render") != indices.RENDER_VERSION) or (
+                storage.png_tag(storage.sibling(key, "c"), "ags-contrast") != indices.CONTRAST_VERSION)):
             continue  # stats only so far, image cut off, clouds drawn the old way or noise stretched: redo its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
@@ -138,7 +137,7 @@ def _timeseries(db, job: Job) -> dict:
                 # the default layer gets map/thumbnail images straight away (the timeline cards show the real raster)
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, values, stack.valid, "relative")
-                r |= {"png": indices.render_smooth(values, stack, ramp, *indices.ABS_RANGE[ix], clouds=True),
+                r |= {"png": indices.render_smooth(values, stack, indices.abs_ramp(ix), *indices.ABS_RANGE[ix], clouds=True),
                       "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
                       "corners": indices.corners(stack.transform, values.shape, stack.crs)}
             out[ix] = r

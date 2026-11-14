@@ -185,7 +185,7 @@ export const Workspace = createContext<WorkspaceCtx>({
   zoomTo: () => {},
   statusOpen: false,
   setStatusOpen: () => {},
-  contrast: true,
+  contrast: false,
   setContrast: () => {},
 });
 export const useWorkspace = () => useContext(Workspace);

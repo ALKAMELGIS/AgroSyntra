@@ -23,6 +23,7 @@ import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldMod
 import { FieldOptions, type FieldMenuReq } from "./FieldOptions";
 import { ValueProbe, type ProbeTarget } from "@/gis/ValueProbe";
 import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
+import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
@@ -107,7 +108,7 @@ export default function FieldsWorkspace() {
   const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>();
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [contrast, setContrast] = useLocalState("ags.ix.contrast", true);
+  const [contrast, setContrast] = useLocalState("ags.ix.contrast.v2", false);
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
@@ -117,7 +118,7 @@ export default function FieldsWorkspace() {
   const rotation = false;
 
   // farm map (OneSoil "Filling" / "Value")
-  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill", { index: "ndvi", contrast: true });
+  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v2", { index: "ndvi", contrast: false });
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
   const liveCfg = useLiveConfig();
   const overviewIx = farmFill.index ?? "ndvi";
@@ -505,6 +506,7 @@ export default function FieldsWorkspace() {
                 <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
               <div className="wx-legends">
+                {farmFill.index && !fieldId && !layers.legend && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} />}
                 <Legend spec={layers.legend} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>
@@ -560,7 +562,7 @@ export default function FieldsWorkspace() {
             setSavedAoi({ id: f.id, geometry: newGeom.geometry });
             setNewGeom(null); setLayers({ zones: null }); void fields.reload();
             if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
-            if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: true }); // the analysis is drawn on the new field
+            if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: false }); // the analysis is drawn on the new field
             setAwaiting((a) => [...a, f.id]);
             toast(`Field “${f.name}” saved · ${ha(f.area_ha)} — click it on the map to open it`);
           }} />

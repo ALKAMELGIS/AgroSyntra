@@ -1,46 +1,67 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Hash } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { INDEX_GROUPS, INDEX_INFO, indexRampCss, type FieldIndex } from "./indices";
+import { IndexScale } from "@/gis/IndexScale";
+import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, type FieldIndex } from "./indices";
 
 export type FarmFill = { index: FieldIndex | null; contrast: boolean };
 export type FarmValue = "none" | "index" | "area" | "crop";
 
-function Chip({ label, value, children }: { label: string; value: ReactNode; children: (close: () => void) => ReactNode }) {
+/** A map pill with its menu: closes on a click elsewhere or Escape. */
+function Pill({ button, label, pressed, children }: { button: ReactNode; label: string; pressed?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
   }, [open]);
   return (
     <div className="fmc-chip" ref={ref}>
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="fmc-k">{label}:</span> <b>{value}</b> <ChevronDown size={13} />
-      </button>
-      {open && <div className="ixd-menu ixd-menu--down fmc-menu" role="menu">{children(() => setOpen(false))}</div>}
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label} aria-pressed={pressed} title={label}
+        className={pressed ? "is-on" : undefined} onClick={() => setOpen((o) => !o)}>{button}</button>
+      {open && <div className="ixd-menu ixd-menu--down fmc-menu" role="menu" aria-label={label}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }
 
-/** OneSoil farm-map controls: "Filling" (live index for every field) and "Value" (number written on each field). */
+/** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
+ *  and the number written on each field. */
 export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
   fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void;
   counts?: { filled: number; total: number; dropped: number };
 }) {
   const ix = fill.index;
-  const fillLabel = ix ? `${fill.contrast ? "Contrasted " : ""}${INDEX_INFO[ix].label}` : "Field boundaries";
-  const valueLabel = value === "none" ? "Without values" : value === "index" ? (ix ? INDEX_INFO[ix].label : "NDVI") : value === "area" ? "Area" : "Crop";
+  const classes = ix && !fill.contrast ? indexClasses(ix) : null;
   return (
     <div className="fmc" role="toolbar" aria-label="Farm map">
-      <Chip label="Filling" value={fillLabel}>
+      <Pill label="Filling" button={<>
+        {ix ? <span className="fmc-swatch" style={{ background: indexRampCss(ix, fill.contrast) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
+        <b>{ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
+        <ChevronDown size={14} aria-hidden />
+      </>}>
         {(close) => (
           <>
-            <div className="ixd-mode" role="group" aria-label="Colour scale">
-              <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrasted</button>
-              <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Absolute</button>
-            </div>
+            {ix && (
+              <div className="fmc-scale">
+                <div className="ixd-mode" role="group" aria-label="Colour scale">
+                  <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
+                  <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
+                </div>
+                {classes ? (
+                  <ul className="fmc-classes" aria-label={indexFamily(ix).en}>
+                    {[...classes].reverse().map((c) => (
+                      <li key={c.en}><i style={{ background: c.color }} /><span>{c.en}</span>
+                        <span className="num">{c.lo == null ? `< ${c.hi}` : c.hi == null ? `> ${c.lo}` : `${c.lo}–${c.hi}`}</span></li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="fmc-smooth"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
+                )}
+              </div>
+            )}
             <div className="ixd-menu-group">
               <button type="button" role="menuitemradio" aria-checked={!ix} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
                 <span className="ixd-menu-ramp" style={{ background: "transparent", boxShadow: "inset 0 0 0 1.5px var(--text-3)" }} />
@@ -61,8 +82,8 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
             ))}
           </>
         )}
-      </Chip>
-      <Chip label="Value" value={valueLabel}>
+      </Pill>
+      <Pill label="Values on fields" pressed={value !== "none"} button={<Hash size={15} aria-hidden />}>
         {(close) => (
           <div className="ixd-menu-group">
             {([["none", "Without values"], ["index", ix ? `${INDEX_INFO[ix].label} · latest clear image` : "NDVI · latest clear image"], ["area", "Area (ha)"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
@@ -72,7 +93,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
             ))}
           </div>
         )}
-      </Chip>
+      </Pill>
       {counts && ix && counts.dropped > 0 && <span className="fmc-alert">▼ {counts.dropped} field{counts.dropped > 1 ? "s" : ""} dropped</span>}
     </div>
   );

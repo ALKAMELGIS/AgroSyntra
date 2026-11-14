@@ -5,6 +5,7 @@ import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation
 import { useAuth } from "@/lib/auth";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
+import { IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
@@ -196,7 +197,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
         ) : (
           <div className="ixd-legend" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
             <span className="num">{legendLabels[0]}</span>
-            <span className="ixd-ramp" style={{ background: indexRampCss(ix) }} />
+            <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" />
             <span className="num">{legendLabels[1]}</span>
           </div>
         )}
@@ -239,7 +240,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
     <div className={`ixd-pick ixd-pick--${variant}`} ref={ref}>
       <button type="button" className="ixd-pick-btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
         {compInfo ? <b>{compInfo.label}</b> : <>
-          {variant === "dark" ? <span className="ixd-pick-mode">{group.label}</span> : contrast && <span className="ixd-pick-mode">Contrasted</span>}
+          {variant === "dark" ? <span className="ixd-pick-mode">{group.label}</span> : contrast && <span className="ixd-pick-mode">Contrast</span>}
           <b>{INDEX_INFO[ix].label}</b>
         </>}
         <ChevronDown size={14} />
@@ -248,8 +249,8 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
         <div className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} role="menu" aria-label="Indices and band combinations">
           <p className="ixd-menu-title">Indices and band combinations</p>
           <div className="ixd-mode" role="group" aria-label="Colour scale">
-            <button type="button" aria-pressed={contrast} disabled={!!comp} onClick={() => setContrast(true)}>Contrasted</button>
-            <button type="button" aria-pressed={!contrast} disabled={!!comp} onClick={() => setContrast(false)}>Absolute</button>
+            <button type="button" aria-pressed={!contrast} disabled={!!comp} onClick={() => setContrast(false)}>Classes</button>
+            <button type="button" aria-pressed={contrast} disabled={!!comp} onClick={() => setContrast(true)}>Contrast</button>
           </div>
           {INDEX_GROUPS.map((g) => (
             <div key={g.id} className="ixd-menu-group">
