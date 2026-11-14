@@ -163,6 +163,11 @@ def answer(crop_key: str, region: str | None, lang: str, wants: set[str]) -> str
             lines.append(note)
     if "yield" in show:
         lines.append(f"{'الإنتاجية المعتادة' if ar else 'Typical yield'}: {_yield(r, c, lang)}")
+        nat = r.get("national")
+        if nat:
+            names = table().get("country_ar", {})
+            vals = ("، " if ar else ", ").join(f"{names.get(k, k) if ar else k} {_num(v)}" for k, v in nat.items())
+            lines.append(f"المتوسط الوطني 2022–24 (FAOSTAT): {vals}" if ar else f"National average 2022–24 (FAOSTAT): {vals}")
     if "water" in show:
         lo, hi = c["water_mm"]
         lines.append((f"الماء: {lo}–{hi} مم للموسم ({lo * 10:,}–{hi * 10:,} م³/هكتار)، معامل المحصول Kc في الذروة {c['kc'][1]}" if ar else

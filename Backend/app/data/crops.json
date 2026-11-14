@@ -46,7 +46,10 @@
      },
      "note_en": "best 15-30 Nov in the Delta",
      "note_ar": "الأفضل 15–30 نوفمبر في الدلتا",
-     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)",
+     "national": {
+      "Egypt": 6.8
+     }
     },
     "sudan": {
      "sow": [
@@ -65,7 +68,10 @@
      },
      "note_en": "sow by early Dec; later sowing meets March heat at grain fill",
      "note_ar": "ازرع قبل أوائل ديسمبر؛ التأخير يعرّض امتلاء الحبوب لحر مارس",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages; sowing date: Hudeiba station"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages; sowing date: Hudeiba station",
+     "national": {
+      "Sudan": 2.7
+     }
     },
     "gulf": {
      "sow": [
@@ -82,7 +88,11 @@
        6.5
       ]
      },
-     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)"
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)",
+     "national": {
+      "Saudi Arabia": 6.5,
+      "Oman": 2.6
+     }
     },
     "north_africa": {
      "sow": [
@@ -102,6 +112,11 @@
        4.0,
        6.0
       ]
+     },
+     "national": {
+      "Morocco": 1.4,
+      "Algeria": 1.6,
+      "Tunisia": 1.9
      }
     }
    }
@@ -147,6 +162,9 @@
        3.0,
        5.0
       ]
+     },
+     "national": {
+      "Saudi Arabia": 6.0
      }
     },
     "egypt": {
@@ -163,6 +181,9 @@
        2.5,
        3.5
       ]
+     },
+     "national": {
+      "Egypt": 4.1
      }
     },
     "north_africa": {
@@ -179,6 +200,11 @@
        0.8,
        1.8
       ]
+     },
+     "national": {
+      "Morocco": 0.9,
+      "Algeria": 1.2,
+      "Tunisia": 1.1
      }
     }
    }
@@ -234,7 +260,10 @@
      },
      "note_en": "sow with the first effective rains",
      "note_ar": "ازرع مع أول أمطار فعّالة",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages",
+     "national": {
+      "Sudan": 0.6
+     }
     },
     "egypt": {
      "sow": [
@@ -250,6 +279,9 @@
        4.0,
        6.0
       ]
+     },
+     "national": {
+      "Egypt": 5.1
      }
     },
     "gulf": {
@@ -269,7 +301,10 @@
      },
      "note_en": "mostly grown for fodder",
      "note_ar": "يُزرع غالباً كعلف",
-     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)"
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)",
+     "national": {
+      "Saudi Arabia": 2.5
+     }
     }
    }
   },
@@ -321,7 +356,10 @@
      },
      "note_en": "sandy rainfed west (Kordofan, Darfur)",
      "note_ar": "المناطق الرملية المطرية في الغرب (كردفان ودارفور)",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages",
+     "national": {
+      "Sudan": 0.3
+     }
     }
    }
   },
@@ -370,7 +408,10 @@
        8.2
       ]
      },
-     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)",
+     "national": {
+      "Egypt": 7.6
+     }
     },
     "sudan": {
      "sow": [
@@ -386,6 +427,9 @@
        2.0,
        4.0
       ]
+     },
+     "national": {
+      "Sudan": 1.0
      }
     },
     "gulf": {
@@ -405,7 +449,10 @@
      },
      "unit": "t/ha green fodder",
      "note_en": "fodder or silage in the cool months",
-     "note_ar": "علف أو سيلاج في الأشهر الباردة"
+     "note_ar": "علف أو سيلاج في الأشهر الباردة",
+     "national": {
+      "Saudi Arabia": 6.5
+     }
     }
    }
   },
@@ -456,7 +503,10 @@
       ]
      },
      "unit": "t/ha seed cotton",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages",
+     "national": {
+      "Sudan": 1.1
+     }
     },
     "egypt": {
      "sow": [
@@ -474,7 +524,10 @@
       ]
      },
      "unit": "t/ha seed cotton",
-     "source": "ICAC Egypt report (Jan 2026): lint 0.69 t/ha ≈ 1.9 t/ha seed cotton"
+     "source": "ICAC Egypt report (Jan 2026): lint 0.69 t/ha ≈ 1.9 t/ha seed cotton",
+     "national": {
+      "Egypt": 3.0
+     }
     }
    }
   },
@@ -524,7 +577,10 @@
       ]
      },
      "unit": "t/ha pods",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages",
+     "national": {
+      "Sudan": 0.7
+     }
     },
     "egypt": {
      "sow": [
@@ -541,7 +597,10 @@
        4.0
       ]
      },
-     "unit": "t/ha pods"
+     "unit": "t/ha pods",
+     "national": {
+      "Egypt": 3.7
+     }
     }
    }
   },
@@ -661,7 +720,12 @@
      },
      "note_en": "open field Sep-Oct transplant; summer only in cooled greenhouses",
      "note_ar": "الحقل المكشوف يُشتل سبتمبر–أكتوبر؛ الصيف في البيوت المحمية المبرّدة فقط",
-     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): greenhouse national average about 112 t/ha"
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): greenhouse national average about 112 t/ha",
+     "national": {
+      "Saudi Arabia": 43.8,
+      "United Arab Emirates": 88.8,
+      "Oman": 82.3
+     }
     },
     "egypt": {
      "sow": [
@@ -679,7 +743,10 @@
       ]
      },
      "note_en": "three seasons: winter, summer, nili",
-     "note_ar": "ثلاث عروات: شتوية وصيفية ونيلية"
+     "note_ar": "ثلاث عروات: شتوية وصيفية ونيلية",
+     "national": {
+      "Egypt": 42.1
+     }
     },
     "sudan": {
      "sow": [
@@ -695,6 +762,9 @@
        15.0,
        30.0
       ]
+     },
+     "national": {
+      "Sudan": 13.6
      }
     },
     "north_africa": {
@@ -711,6 +781,11 @@
        40.0,
        80.0
       ]
+     },
+     "national": {
+      "Morocco": 98.2,
+      "Algeria": 69.4,
+      "Tunisia": 62.2
      }
     }
    }
@@ -829,7 +904,10 @@
       ]
      },
      "note_en": "winter crop; a summer crop is planted Jan-Feb",
-     "note_ar": "عروة شتوية؛ والعروة الصيفية تُزرع يناير–فبراير"
+     "note_ar": "عروة شتوية؛ والعروة الصيفية تُزرع يناير–فبراير",
+     "national": {
+      "Egypt": 30.3
+     }
     },
     "gulf": {
      "sow": [
@@ -846,7 +924,12 @@
        37.0
       ]
      },
-     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area); MEWA calendar: plant Sep or Dec–Jan"
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area); MEWA calendar: plant Sep or Dec–Jan",
+     "national": {
+      "Saudi Arabia": 33.3,
+      "United Arab Emirates": 23.0,
+      "Oman": 30.3
+     }
     },
     "sudan": {
      "sow": [
@@ -862,6 +945,9 @@
        15.0,
        25.0
       ]
+     },
+     "national": {
+      "Sudan": 12.2
      }
     },
     "north_africa": {
@@ -878,6 +964,11 @@
        25.0,
        35.0
       ]
+     },
+     "national": {
+      "Morocco": 32.4,
+      "Algeria": 33.5,
+      "Tunisia": 17.6
      }
     }
    }
@@ -1413,7 +1504,10 @@
      "unit": "t/ha paddy",
      "note_en": "area set by government quota",
      "note_ar": "المساحة محددة بحصص حكومية",
-     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)",
+     "national": {
+      "Egypt": 9.1
+     }
     }
    }
   },
@@ -1458,7 +1552,10 @@
        120.0
       ]
      },
-     "unit": "t/ha cane"
+     "unit": "t/ha cane",
+     "national": {
+      "Egypt": 108.5
+     }
     },
     "sudan": {
      "sow": [
@@ -1475,7 +1572,10 @@
        110.0
       ]
      },
-     "unit": "t/ha cane"
+     "unit": "t/ha cane",
+     "national": {
+      "Sudan": 69.6
+     }
     }
    }
   },
@@ -1527,7 +1627,10 @@
       ]
      },
      "sow_label_en": "flowering",
-     "sow_label_ar": "التزهير"
+     "sow_label_ar": "التزهير",
+     "national": {
+      "Egypt": 23.2
+     }
     },
     "north_africa": {
      "sow": [
@@ -1545,7 +1648,12 @@
       ]
      },
      "sow_label_en": "flowering",
-     "sow_label_ar": "التزهير"
+     "sow_label_ar": "التزهير",
+     "national": {
+      "Morocco": 17.3,
+      "Algeria": 25.8,
+      "Tunisia": 38.4
+     }
     },
     "gulf": {
      "sow": [
@@ -1706,5 +1814,16 @@
     }
    }
   }
+ },
+ "national_about": "national: FAOSTAT average yield 2022-2024 per country (t/ha; cotton = seed cotton), via Our World in Data",
+ "country_ar": {
+  "Egypt": "مصر",
+  "Sudan": "السودان",
+  "Saudi Arabia": "السعودية",
+  "United Arab Emirates": "الإمارات",
+  "Oman": "عُمان",
+  "Morocco": "المغرب",
+  "Algeria": "الجزائر",
+  "Tunisia": "تونس"
  }
 }
