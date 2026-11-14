@@ -18,7 +18,7 @@ const PART_LOOK: Record<PartId, { label: string; color: string; hint: string }> 
   high: { label: "Strong every year", color: "#1A9850", hint: "Yields well in every season: the place for the higher rate." },
   mid: { label: "Average every year", color: "#E9C46A", hint: "Steady, near the field average: keep the standard rate." },
   low: { label: "Weak every year", color: "#FC8D59", hint: "Low in every season: check soil, water and drainage before adding inputs." },
-  varies: { label: "Changes between seasons", color: "#56625B", hint: "Strong some years, weak in others: use the normal rate and watch the season." },
+  varies: { label: "Changes yearly", color: "#56625B", hint: "Strong some years, weak in others: use the normal rate and watch the season." },
 };
 
 function useParts(zm: ZoneMapT): { parts: Part[]; stable: number | null } {
@@ -128,7 +128,6 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
         <span className="ps-big"><b className="num">{cur ? num(cur.pct, 0) : stable != null ? num(stable, 0) : "—"}%</b>
           <small className="num">{cur ? `${L(cur.label, AR_PART[cur.id])} · ${num(cur.ha, 1)} ${L("ha", "هكتار")}` : stable != null ? `${num((stable / 100) * fieldHa, 1)} ${L("ha", "هكتار")}` : ""}</small></span>
         {parts.length ? <PivotField parts={parts} sel={sel} onPick={(p) => setSel(sel === p ? null : p)} /> : null}
-        <p className="ps-text">{cur ? cur.hint : "Parts that stayed strong or stayed weak in every season. The rest changes from year to year. Tap a part."}</p>
         {parts.length > 0 && (
           <div className="ps-list">
             {parts.map((p) => (
@@ -138,6 +137,7 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
             ))}
           </div>
         )}
+        <p className="ps-text">{cur ? cur.hint : "Parts that stayed strong or stayed weak in every season. The rest changes from year to year. Tap a part."}</p>
       </section>
       <section className="ps-card" aria-label="Seasons used">
         <span className="ps-k">Seasons used</span>
