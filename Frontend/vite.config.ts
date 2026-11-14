@@ -51,11 +51,32 @@ function agrosyntraApi(): Plugin {
   };
 }
 
+/** MapLibre's web worker served byte for byte. Through Vite's dev transform it gains an `import "/@vite/client"` line that
+ *  some browsers refuse inside a worker, and then no GeoJSON layer (fields, the drawn AOI, notes, fleet) ever draws.
+ *  The build copies the same file next to the app. */
+function maplibreWorker(): Plugin {
+  const file = join(fileURLToPath(new URL(".", import.meta.url)), "node_modules", "maplibre-gl", "dist", "maplibre-gl-worker.mjs");
+  return {
+    name: "maplibre-worker",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.split("?")[0].endsWith("/maplibre-gl-worker.js")) return next();
+        res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache");
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "maplibre-gl-worker.js", source: readFileSync(file) });
+    },
+  };
+}
+
 export default defineConfig({
   envDir: repoRoot,
   /** MAPBOX_ACCESS_TOKEN in root .env works alongside VITE_MAPBOX_ACCESS_TOKEN */
   envPrefix: ["VITE_", "MAPBOX_"],
-  plugins: [react(), agrosyntraApi()],
+  plugins: [react(), agrosyntraApi(), maplibreWorker()],
   // the app's announcement channel (AndroidApp/channel.txt): the GitHub Pages copy finds the server through it
   define: { __AGS_CHANNEL__: JSON.stringify(existsSync(join(repoRoot, "AndroidApp", "channel.txt")) ? readFileSync(join(repoRoot, "AndroidApp", "channel.txt"), "utf8").trim() : "") },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
