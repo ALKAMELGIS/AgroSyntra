@@ -1,5 +1,5 @@
 // Typed REST client with token refresh, tenant header and platform tagging.
-export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || (window as { __AGS_API__?: string }).__AGS_API__ || "").replace(/\/$/, "");
+export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || (typeof window !== "undefined" ? (window as { __AGS_API__?: string }).__AGS_API__ : undefined) || "").replace(/\/$/, "");
 const KEY = "ags.session";
 
 export type Session = { access_token: string; refresh_token: string; org_id?: string };
