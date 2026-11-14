@@ -937,6 +937,10 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .src-tip { min-width: 140px; font-size: 11px; }
 }
 .ws-map-canvas.is-split .gis-hover { display: none; }
+/* Arabic: the prescription stays next to the side panel (right) and the source data takes the left half */
+[dir="rtl"] .src-pane { right: auto; left: 0; border-left: 0; border-right: 2px solid #0E1210; }
+[dir="rtl"] .src-main-ov { left: auto; right: 0; }
+[dir="rtl"] .src-legend { left: auto; right: 14px; }
 @media (max-width: 860px) { .ws-map-canvas.is-split .gis-map-tools { display: none; } }
 
 /* =====================================================================

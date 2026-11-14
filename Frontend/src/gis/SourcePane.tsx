@@ -77,9 +77,11 @@ export function SourcePane({ main, spec, onClose }: { main: MlMap; spec: NonNull
       setReady(true);
     };
     if (m.isStyleLoaded()) init(); else { m.once("style.load", init); m.once("load", init); }
-    const raf = requestAnimationFrame(() => main.resize());
+    const raf = requestAnimationFrame(() => { main.resize(); m.resize(); });
+    const settle = window.setTimeout(() => { main.resize(); m.resize(); }, 400); // the pane settles after the panel opens (and in Arabic, after it moves to the left)
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(settle);
       main.off("move", fromMain); main.off("mousemove", mainMove); main.off("mouseout", clear);
       unfollow(); m.remove(); sm.current = null; setReady(false);
       requestAnimationFrame(() => { try { main.resize(); } catch { /* map gone */ } });
