@@ -1,9 +1,10 @@
 /* ---------- data layers in the map's Layers panel (dark, like the panel) */
-.gl-panel { padding-bottom: 4px; }
+.gl-panel { margin-top: 6px; padding: 4px 0 2px; border-top: 1px solid rgba(255,255,255,.08); }
 .gl-head { display: flex; align-items: center; justify-content: space-between; padding-inline-end: 10px; }
-.gl-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
-  background: rgba(255,255,255,.06); color: #e8eef8; font: 600 11.5px/1 var(--font-body); cursor: pointer; }
-.gl-add:hover { background: rgba(255,255,255,.12); }
+.gl-add { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: #a9b8d0; cursor: pointer; }
+.gl-add:hover { background: rgba(255,255,255,.08); color: #fff; }
+.gl-add:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
 .gl-empty { margin: 0; padding: 2px 14px 8px; font-size: 11.5px; line-height: 1.45; color: #7f92b0; }
 .gl-list { list-style: none; margin: 0; padding: 0 8px; }
 .gl-row { display: grid; grid-template-columns: 28px 16px minmax(0, 1fr) 28px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 8px; }

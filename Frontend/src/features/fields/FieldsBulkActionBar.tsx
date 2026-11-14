@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Combine, Download, FolderInput, Grid3x3, Trash2, X } from "lucide-react";
+import { Combine, Download, FolderInput, Grid3x3, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
@@ -66,53 +66,48 @@ export function FieldsBulkActionBar({ fields, seasons, farms, groups, onClear, o
     return () => mq.removeEventListener("change", on);
   }, []);
 
+  // one compact row of icons: the count and area, then the actions; each icon's name shows on hover and to screen readers,
+  // and Delete stands apart at the end
   const bar = (
-      <div className={`ws-bulk-bar fd-chart-toolbar${phone ? " ws-bulk-bar--phone" : ""}`} role="toolbar" aria-label="Selected fields">
-        <button type="button" className="ws-bulk-icon fd-chart-period" onClick={onClear} aria-label="Clear selection">
-          <X size={14} strokeWidth={2} />
+      <div className={`ws-bulk-bar${phone ? " ws-bulk-bar--phone" : ""}`} role="toolbar" aria-label="Selected fields">
+        <button type="button" className="ws-bulk-btn" onClick={onClear} aria-label="Clear selection">
+          <X size={16} strokeWidth={2} />
         </button>
-        <div className="ws-bulk-summary fd-chart-period fd-chart-period-active" aria-live="polite">
-          <span className="ws-bulk-title">Selected</span>
-          <span className="ws-bulk-ha num">{ha(totalHa)}</span>
+        <div className="ws-bulk-summary" aria-live="polite">
+          <b className="num">{fields.length}</b><span aria-hidden>·</span><span className="num">{ha(totalHa)}</span>
         </div>
+        <span className="ws-bulk-sep" aria-hidden />
         {can("fields:write") && (
-          <>
-            <button type="button" className="ws-bulk-action fd-chart-period" onClick={() => setMoveOpen(true)}>
-              <FolderInput size={14} strokeWidth={2} />
-              <span>Assign</span>
-            </button>
-            {fields.length >= 2 && (
-              <button type="button" className="ws-bulk-action fd-chart-period" onClick={() => setMergeOpen(true)}>
-                <Combine size={14} strokeWidth={2} />
-                <span>Merge</span>
-              </button>
-            )}
-            <button type="button" className="ws-bulk-action fd-chart-period ws-bulk-danger" onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={14} strokeWidth={2} />
-              <span>Delete</span>
-            </button>
-          </>
+          <button type="button" className="ws-bulk-btn" onClick={() => setMoveOpen(true)} aria-label="Assign">
+            <FolderInput size={16} strokeWidth={2} />
+          </button>
+        )}
+        {can("fields:write") && fields.length >= 2 && (
+          <button type="button" className="ws-bulk-btn" onClick={() => setMergeOpen(true)} aria-label="Merge">
+            <Combine size={16} strokeWidth={2} />
+          </button>
         )}
         <div className="ws-bulk-export" ref={exportRef}>
           {exportOpen && (
             <FieldExportLayersMenu fields={fields} onDone={() => setExportOpen(false)} />
           )}
-          <button
-            type="button"
-            className={`ws-bulk-action fd-chart-period ws-bulk-export-btn ${exportOpen ? "fd-chart-period-active is-open" : ""}`}
-            aria-expanded={exportOpen}
-            onClick={() => setExportOpen((o) => !o)}
-          >
-            <Download size={14} strokeWidth={2} />
-            <span>Export data</span>
-            <ChevronsUpDown size={12} className="ws-bulk-chev" aria-hidden />
+          <button type="button" className={`ws-bulk-btn${exportOpen ? " is-open" : ""}`} aria-expanded={exportOpen}
+            onClick={() => setExportOpen((o) => !o)} aria-label="Export data">
+            <Download size={16} strokeWidth={2} />
           </button>
         </div>
         {can("analysis:run") && (
-          <button type="button" className="ws-bulk-action fd-chart-period ws-bulk-vra" onClick={vra}>
-            <Grid3x3 size={14} strokeWidth={2} />
-            <span>Create VRA map</span>
+          <button type="button" className="ws-bulk-btn" onClick={vra} aria-label="Create VRA map">
+            <Grid3x3 size={16} strokeWidth={2} />
           </button>
+        )}
+        {can("fields:write") && (
+          <>
+            <span className="ws-bulk-sep" aria-hidden />
+            <button type="button" className="ws-bulk-btn ws-bulk-danger" onClick={() => setConfirmDelete(true)} aria-label="Delete">
+              <Trash2 size={16} strokeWidth={2} />
+            </button>
+          </>
         )}
       </div>
   );

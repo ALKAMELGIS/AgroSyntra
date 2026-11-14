@@ -570,7 +570,7 @@ const FLEET: Record<string, string> = {
   "GeoJSON or zipped Shapefile": "GeoJSON أو Shapefile مضغوط",
   "A farm that groups fields": "مزرعة تجمع الحقول",
   "Data layers": "طبقات البيانات",
-  "Add data": "إضافة بيانات",
+  "Add data": "إضافة بيانات", "Your data": "بياناتك", "Satellite / index imagery": "صور الأقمار والمؤشرات", "Zones & prescriptions": "المناطق والوصفات", "Trial strips": "شرائط التجارب", "Soil samples": "عينات التربة", "Basemap": "الخريطة الأساسية", "Add data: KML, Shapefile, File Geodatabase, Excel, ArcGIS, WFS / WMS / WMTS": "إضافة بيانات: KML أو Shapefile أو File Geodatabase أو Excel أو ArcGIS أو WFS / WMS / WMTS",
   "Add GIS data": "إضافة بيانات GIS",
   "Rename": "إعادة التسمية",
   "Change color": "تغيير اللون",

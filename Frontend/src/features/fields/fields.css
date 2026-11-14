@@ -97,49 +97,31 @@
 }
 .map-layer-flyout button:hover { background: #f4f6f9; }
 .map-layer-flyout button.selected { background: #eef2ff; }
-/* Map bulk toolbar — same chip language as .fd-chart-period */
+/* Map bulk toolbar: one compact row of 32 px icon buttons on a white pill; names show on hover (from aria-label, translated) */
 .ws-bulk-bar {
-  position: absolute; z-index: 27;
-  left: 50%; bottom: 12px;
-  transform: translateX(-50%);
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: 6px;
-  width: max-content;
-  max-width: min(calc(100% - 20px), 720px);
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  overflow: visible;
+  position: absolute; z-index: 27; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 2px; width: max-content; max-width: calc(100% - 20px);
+  height: 40px; box-sizing: border-box; padding: 4px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(10, 14, 12, .18);
 }
-.ws-bulk-icon {
-  flex: none; display: grid; place-items: center;
-  width: 31px; height: 31px; padding: 0;
-  font-size: 12px; font-weight: 600;
-  border-radius: var(--r-md); border: 1px solid var(--border);
-  background: var(--surface); color: var(--text-2); cursor: pointer;
+.ws-bulk-btn {
+  position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer;
 }
-.ws-bulk-icon:hover { border-color: var(--text-3); color: var(--text); }
-.ws-bulk-summary {
-  flex: none; display: inline-flex; align-items: center; gap: 6px;
-  height: 31px; padding: 6px 12px; white-space: nowrap;
-  font-size: 12px; font-weight: 600;
-  border-radius: var(--r-md); border: 1px solid var(--accent);
-  background: var(--accent-soft); color: var(--text);
+.ws-bulk-btn:hover, .ws-bulk-btn.is-open { background: var(--surface-sunken, #eef1ee); color: var(--text); }
+.ws-bulk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ws-bulk-btn[aria-label]:hover::after, .ws-bulk-btn[aria-label]:focus-visible::after {
+  content: attr(aria-label); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  padding: 5px 9px; border-radius: 6px; background: #141a16; color: #fff; font-size: 12px; font-weight: 500; line-height: 1.2;
+  white-space: nowrap; pointer-events: none; z-index: 2;
 }
-.ws-bulk-title { font-weight: 600; }
-.ws-bulk-ha { font-weight: 600; color: var(--text-2); }
-.ws-bulk-action {
-  flex: none; white-space: nowrap;
-}
-.ws-bulk-action svg { flex: none; opacity: .75; }
-.ws-bulk-action.fd-chart-period-active,
-.ws-bulk-export-btn.is-open {
-  border-color: var(--accent); color: var(--text); background: var(--accent-soft);
-}
-.ws-bulk-danger:hover { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
-.ws-bulk-vra:hover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
-.ws-bulk-chev { opacity: .5; margin-left: -2px; }
+.ws-bulk-btn.is-open::after { display: none; }
+.ws-bulk-danger { color: #b42318; }
+.ws-bulk-danger:hover { background: #fef3f2; color: #b42318; }
+.ws-bulk-summary { flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 0 8px 0 2px; font-size: 13px; white-space: nowrap; color: var(--text-2); }
+.ws-bulk-summary b { color: var(--text); font-weight: 600; }
+.ws-bulk-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
 .ws-bulk-export { position: relative; flex: none; display: flex; align-items: center; }
 .ws-export-layers-menu {
   position: absolute; bottom: calc(100% + 10px); right: 0;
@@ -343,11 +325,6 @@
 
 }
 @media (max-width: 720px) {
-  .ws-bulk-bar { max-width: calc(100% - 12px); bottom: 10px; gap: 5px; }
-  .ws-bulk-action { padding: 5px 10px; font-size: 11px; height: 29px; }
-  .ws-bulk-action.ws-bulk-vra span { display: none; }
-  .ws-bulk-summary { height: 29px; padding: 5px 10px; font-size: 11px; }
-  .ws-bulk-icon { width: 29px; height: 29px; }
   .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 }
@@ -358,9 +335,10 @@
 
 /* phone: above the field list and the bottom tabs; the round add / assistant buttons step aside meanwhile */
 .ws-bulk-bar.ws-bulk-bar--phone {
-  position: fixed; z-index: 85; left: 8px; right: 8px; top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-  transform: none; width: auto; max-width: none; flex-wrap: wrap; justify-content: center;
-  padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+  position: fixed; z-index: 85; left: 50%; right: auto; top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); height: 48px; padding: 4px 6px; border-radius: 14px; box-shadow: var(--shadow-lg);
 }
+.ws-bulk-bar--phone .ws-bulk-btn { width: 38px; height: 38px; }
+.ws-bulk-bar--phone .ws-bulk-btn::after { display: none; }
 .ws-bulk-bar--phone > * { flex: none; }
 body:has(.ws-bulk-bar--phone) .wx-fab-wrap, body:has(.ws-bulk-bar--phone) .asst-fab { visibility: hidden; }

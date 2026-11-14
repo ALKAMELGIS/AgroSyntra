@@ -7,7 +7,7 @@ import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
-  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, mapboxAccessToken, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
+  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
 } from "./basemaps";
 import { applyBasemap, keepToolsOnTop, setThreeD, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
@@ -1175,20 +1175,20 @@ export function GisMap(p: Props) {
           <div className="gis-tools-col" ref={panelRef}>
             {layersOpen && (
               <div className="gis-layer-panel" role="dialog" aria-label="Layers">
-                {p.layersPanelTop}
+                {/* what is on the map first, the organisation's own data next, the basemap last */}
                 {p.onLayerStateChange && (
                   <>
                     <p className="gis-basemap-heading">Layers</p>
                     <ul className="gis-layer-list">
                       {(Object.keys(LAYER_LABELS) as LayerKey[]).map((k) => (
-                        <li key={k}>
+                        <li key={k} className={ls[k].visible ? undefined : "is-off"}>
                           <button type="button" className="gis-layer-eye" aria-pressed={ls[k].visible} aria-label={`${ls[k].visible ? "Hide" : "Show"} ${LAYER_LABELS[k]}`}
                             onClick={() => setLayer(k, { visible: !ls[k].visible })}>
                             {ls[k].visible ? <Eye size={15} /> : <EyeOff size={15} />}
                           </button>
                           <span className="gis-layer-name">{LAYER_LABELS[k]}</span>
-                          {k !== "labels" && (
-                            <input type="range" min={0.1} max={1} step={0.05} value={ls[k].opacity} disabled={!ls[k].visible}
+                          {k !== "labels" && ls[k].visible && (
+                            <input type="range" min={0.1} max={1} step={0.05} value={ls[k].opacity}
                               aria-label={`${LAYER_LABELS[k]} opacity`} onChange={(e) => setLayer(k, { opacity: Number(e.target.value) })} />
                           )}
                         </li>
@@ -1196,21 +1196,14 @@ export function GisMap(p: Props) {
                     </ul>
                   </>
                 )}
-                <p className="gis-basemap-heading">Basemap · Mapbox (recommended)</p>
-                {!mapboxAccessToken() && <p className="gis-basemap-hint">Add <code>VITE_MAPBOX_ACCESS_TOKEN=pk…</code> to the project root <code>.env</code> to enable these.</p>}
+                {p.layersPanelTop}
+                <p className="gis-basemap-heading">Basemap</p>
                 {basemapTileError && <p className="gis-basemap-hint gis-basemap-hint-error">{basemapTileError}</p>}
                 <ul className="gis-basemap-grid">
-                  {MAPBOX_BASEMAPS.map((b) => (
+                  {[...MAPBOX_BASEMAPS.filter(isBasemapAvailable), ...ESRI_BASEMAPS].map((b) => (
                     <li key={b.id}>
-                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined} disabled={!isBasemapAvailable(b)} onClick={() => pickBasemap(b.id)}>{b.label}</button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="gis-basemap-heading">Basemap · Esri</p>
-                <ul className="gis-basemap-grid">
-                  {ESRI_BASEMAPS.map((b) => (
-                    <li key={b.id}>
-                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined} onClick={() => pickBasemap(b.id)}>{b.label}</button>
+                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined}
+                        title={b.group === "mapbox" ? `${b.label} · Mapbox` : `${b.label} · Esri`} onClick={() => pickBasemap(b.id)}>{b.label}</button>
                     </li>
                   ))}
                 </ul>

@@ -32,12 +32,12 @@ export function GisLayersPanel({ onZoom }: { onZoom: (bbox: [number, number, num
   return (
     <div className="gl-panel">
       <div className="gl-head">
-        <p className="gis-basemap-heading">Data layers</p>
-        {write && <button type="button" className="gl-add" onClick={() => setDialog({ kind: "add" })}><Plus size={14} /> Add data</button>}
+        <p className="gis-basemap-heading">Your data</p>
+        {write && <button type="button" className="gl-add" onClick={() => setDialog({ kind: "add" })} aria-label="Add data"
+          title="Add data: KML, Shapefile, File Geodatabase, Excel, ArcGIS, WFS / WMS / WMTS"><Plus size={15} /></button>}
       </div>
       {error && <p className="gl-empty">{error}</p>}
       {!layers && loading && <p className="gl-empty"><span className="spinner" /></p>}
-      {layers && !layers.length && <p className="gl-empty">KML, Shapefile, File Geodatabase, Excel, ArcGIS, WFS / WMS / WMTS…</p>}
       <ul className="gl-list">
         {(layers ?? []).map((l, i) => (
           <li key={l.id} className={`gl-row${l.visible ? "" : " is-off"}`}>
