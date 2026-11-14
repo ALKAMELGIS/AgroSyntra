@@ -4,12 +4,12 @@ import { api } from "@/lib/api";
 
 /** What can be read under the pointer on one field: the date (scene) and the index shown there. */
 export type ProbeTarget = { sceneId: string; index: string; label: string } | null;
-type Grid = { w: number; h: number; scale: number; nodata: number; to_px: number[]; values: Int16Array };
+export type Grid = { w: number; h: number; scale: number; nodata: number; to_px: number[]; values: Int16Array };
 
 const grids = new Map<string, Promise<Grid | null>>();
 
 /** The field's index grid (fetched once per field / date / index, then every pointer move is answered locally). */
-function grid(fieldId: string, sceneId: string, index: string): Promise<Grid | null> {
+export function grid(fieldId: string, sceneId: string, index: string): Promise<Grid | null> {
   const key = `${fieldId}:${sceneId}:${index}`;
   let p = grids.get(key);
   if (!p) {

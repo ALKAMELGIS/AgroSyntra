@@ -77,3 +77,21 @@ def test_monitoring_new_image_drop_and_weather_alerts(client, make_account, scen
     # other organisations see nothing
     b = make_account()
     assert client.get(f"{BASE}/alerts", headers=b.h).json()["items"] == []
+
+
+def test_opening_a_field_checks_for_new_images_at_most_hourly(client, make_account, scenes, monkeypatch):
+    from app.api.v1 import imagery
+    from app.services import monitoring
+
+    calls = []
+    monkeypatch.setattr(monitoring, "first_scan", lambda fid: calls.append(fid))
+    a = make_account()
+    fid = client.post(f"{BASE}/fields", headers=a.h, json={"name": "Pivot N", "geometry": FIELD}).json()["id"]
+    calls.clear()  # creating the field scans it once by itself
+    imagery._NEW_IMAGE_CHECKS.pop(fid, None)
+    r = client.post(f"{BASE}/fields/{fid}/check-new-images", headers=a.h).json()
+    assert r["started"] is True and len(calls) == 1
+    again = client.post(f"{BASE}/fields/{fid}/check-new-images", headers=a.h).json()
+    assert again["started"] is False and 0 < again["next_in_s"] <= 3600 and len(calls) == 1
+    # another organisation cannot trigger it
+    assert client.post(f"{BASE}/fields/{fid}/check-new-images", headers=make_account().h).status_code == 404

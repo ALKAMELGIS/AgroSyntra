@@ -24,9 +24,11 @@ type View = "days" | "months" | "years";
  * Calendar grid with day / month / year navigation. `mode="range"` picks a start and an end with two clicks.
  * `marks` are days that have data (a dot under the number). Nothing is restricted unless `min` / `max` are given.
  */
-function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max }: {
+function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max, soft }: {
   mode?: "single" | "range"; value?: string | null; range?: [string, string] | null; onPick?: (d: string) => void;
   onRange?: (r: [string, string]) => void; marks?: Set<string>; min?: string; max?: string;
+  /** days with an acquisition too cloudy to use (a hollow dot; the reason on hover) */
+  soft?: Map<string, string>;
 }) {
   const anchor = value || range?.[1] || todayYmd();
   const [cursor, setCursor] = useState(() => { const d = parse(anchor); return { y: d.getFullYear(), m: d.getMonth() }; });
@@ -84,8 +86,8 @@ function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, 
             const inRange = mode === "range" && lo && hi && d > lo && d < hi;
             return (
               <button key={d} type="button" role="gridcell" aria-selected={sel} disabled={off(d)} onClick={() => pick(d)} onMouseEnter={() => setHover(d)}
-                className={["cal-day", inMonth ? "" : "out", sel ? "sel" : "", inRange ? "in" : "", d === today ? "today" : "", marks?.has(d) ? "mark" : ""].filter(Boolean).join(" ")}
-                aria-label={fmtDay(d)}>
+                className={["cal-day", inMonth ? "" : "out", sel ? "sel" : "", inRange ? "in" : "", d === today ? "today" : "", marks?.has(d) ? "mark" : soft?.has(d) ? "mark mark--soft" : ""].filter(Boolean).join(" ")}
+                aria-label={fmtDay(d)} title={!marks?.has(d) ? soft?.get(d) : undefined}>
                 {Number(d.slice(8))}
               </button>
             );
@@ -111,30 +113,55 @@ function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, 
   );
 }
 
-/** A trigger with a calendar under it (a bottom sheet on phones). Closes on outside click and Esc. */
+/** A trigger with a calendar under it (a bottom sheet on phones). The calendar is drawn above the page (a portal at a fixed
+ *  place next to the trigger, kept inside the window, flipped above when there is no room below), so no panel or map can
+ *  cut it or sit over it. Closes on outside click and Esc; follows the trigger when the page scrolls. */
 function Popover({ trigger, open, setOpen, children, align = "start", className }: {
   trigger: ReactNode; open: boolean; setOpen: (o: boolean) => void; children: ReactNode; align?: "start" | "end"; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const [up, setUp] = useState(false);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || pop.current?.contains(t)) return;
+      setOpen(false);
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", close);
     window.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
   }, [open, setOpen]);
-  useLayoutEffect(() => { // open upwards when there is no room below
-    if (!open || !ref.current || !pop.current) return;
-    const r = ref.current.getBoundingClientRect();
-    setUp(r.bottom + pop.current.offsetHeight + 12 > window.innerHeight && r.top > pop.current.offsetHeight + 12);
-  }, [open]);
+  useLayoutEffect(() => {
+    if (!open) { setAt(null); return; }
+    const place = () => {
+      if (!ref.current || !pop.current) return;
+      if (window.matchMedia("(max-width: 640px)").matches) { setAt(null); return; } // phones: CSS bottom sheet
+      const r = ref.current.getBoundingClientRect(), w = pop.current.offsetWidth, h = pop.current.offsetHeight;
+      const vw = window.innerWidth, vh = window.innerHeight, m = 8;
+      const rtl = getComputedStyle(ref.current).direction === "rtl";
+      const fromLeft = (align === "start") !== rtl;
+      let left = fromLeft ? r.left : r.right - w;
+      left = Math.max(m, Math.min(left, vw - w - m));
+      let top = r.bottom + 6;
+      if (top + h > vh - m && r.top - 6 - h >= m) top = r.top - 6 - h;
+      top = Math.max(m, Math.min(top, vh - h - m));
+      setAt({ left, top });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open, align]);
   return (
     <div className={`dp${className ? ` ${className}` : ""}`} ref={ref}>
       {trigger}
-      {open && <div ref={pop} className={`dp-pop dp-pop--${align}${up ? " dp-pop--up" : ""}`} role="dialog" aria-label="Choose a date">{children}</div>}
+      {open && createPortal(
+        <div ref={pop} className="dp-pop dp-pop--float" role="dialog" aria-label="Choose a date"
+          style={at ? { left: at.left, top: at.top } : undefined}>{children}</div>,
+        document.body)}
     </div>
   );
 }
@@ -304,37 +331,59 @@ function RangeMonth({ title, anchor, start, end, active, min, max, onPick }: {
   );
 }
 
+/** Sentinel-2 revisits a place about every 5 days (two satellites): the next expected pass after the newest image. */
+function nextPass(latest: string | null): string | null {
+  if (!latest) return null;
+  const today = todayYmd();
+  let d = parse(latest);
+  while (ymd(d) <= today) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 5);
+  return ymd(d);
+}
+
 /**
  * The date of satellite data on screen. "Latest" follows the newest acquisition by itself (and moves on when a new one
- * arrives); any other day of the calendar is historical: the nearest acquisition on or before it is shown.
- * Days with an acquisition carry a dot.
+ * arrives); any other day of the calendar is historical: the nearest acquisition on or before it is shown, and a
+ * button brings the newest back. Days with a clear acquisition carry a dot, cloudy ones a hollow dot; the footer says
+ * today, the newest image and when the next pass is expected.
  */
-export function DataDatePicker({ dates, value, latest, live, onPick, onLatest, onPrev, onNext, canPrev, canNext }: {
-  dates: string[]; value: string | null; latest: string | null; live: boolean; onPick: (d: string) => void; onLatest: () => void;
+export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onLatest, onPrev, onNext, canPrev, canNext }: {
+  dates: string[]; cloudy?: { date: string; clear: number }[]; value: string | null; latest: string | null; live: boolean; onPick: (d: string) => void; onLatest: () => void;
   onPrev?: () => void; onNext?: () => void; canPrev?: boolean; canNext?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const marks = useMemo(() => new Set(dates), [dates]);
+  const ar = currentLang() === "ar";
+  const soft = useMemo(() => new Map((cloudy ?? []).map((c) => [c.date, ar ? `غائمة · ${Math.round(c.clear * 100)}% من الحقل صافٍ` : `Cloudy · ${Math.round(c.clear * 100)}% of the field clear`])), [cloudy, ar]);
+  const next = nextPass(latest);
   return (
-    <Popover open={open} setOpen={setOpen} align="end"
-      trigger={
-        <div className="dd-pill">
-          <button type="button" aria-label="Previous date" disabled={!canPrev} onClick={onPrev}><ChevronLeft size={16} /></button>
-          <button type="button" className="dd-date" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {live && <i className="dd-live" aria-hidden />}<span className="num" data-no-i18n>{value ? fmtDay(value) : "—"}</span>
-          </button>
-          <button type="button" aria-label="Next date" disabled={!canNext} onClick={onNext}><ChevronRight size={16} /></button>
+    <div className="dd">
+      <Popover open={open} setOpen={setOpen} align="end"
+        trigger={
+          <div className="dd-pill">
+            <button type="button" aria-label="Previous date" disabled={!canPrev} onClick={onPrev}><ChevronLeft size={16} /></button>
+            <button type="button" className="dd-date" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {live && <i className="dd-live" aria-hidden />}<span className="num" data-no-i18n>{value ? fmtDay(value) : "—"}</span>
+            </button>
+            <button type="button" aria-label="Next date" disabled={!canNext} onClick={onNext}><ChevronRight size={16} /></button>
+          </div>
+        }>
+        <div className="dd-modes" role="radiogroup" aria-label="Data">
+          <button type="button" role="radio" aria-checked={live} onClick={() => { onLatest(); setOpen(false); }}><Radio size={13} aria-hidden /> Latest</button>
+          <button type="button" role="radio" aria-checked={!live} onClick={() => undefined}>Historical</button>
         </div>
-      }>
-      <div className="dd-modes" role="radiogroup" aria-label="Data">
-        <button type="button" role="radio" aria-checked={live} onClick={() => { onLatest(); setOpen(false); }}><Radio size={13} aria-hidden /> Latest</button>
-        <button type="button" role="radio" aria-checked={!live} onClick={() => undefined}>Historical</button>
-      </div>
-      <Calendar value={value} marks={marks} onPick={(d) => { onPick(d); setOpen(false); }} />
-      <div className="dp-foot">
-        <span className="dp-legend"><i aria-hidden /> Satellite data</span>
-        {latest && <button type="button" onClick={() => { onLatest(); setOpen(false); }}><span>Latest</span> · <span className="num" data-no-i18n>{fmtDay(latest)}</span></button>}
-      </div>
-    </Popover>
+        <Calendar value={value} marks={marks} soft={soft} onPick={(d) => { onPick(d); setOpen(false); }} />
+        <div className="dp-foot dd-foot">
+          <span className="dp-legend"><i aria-hidden /> Clear image <i className="dp-legend-soft" aria-hidden /> Cloudy</span>
+          <span className="dd-facts" data-no-i18n>
+            <span>{ar ? "اليوم" : "Today"} <b className="num">{fmtDay(todayYmd())}</b></span>
+            {latest && <span>{ar ? "آخر صورة" : "Latest image"} <b className="num">{fmtDay(latest)}</b></span>}
+            {next && <span>{ar ? "المرور القادم المتوقع" : "Next pass expected"} <b className="num">~{fmtDay(next)}</b></span>}
+          </span>
+        </div>
+      </Popover>
+      {!live && latest && (
+        <button type="button" className="dd-back" onClick={onLatest} title={fmtDay(latest)}><Radio size={13} aria-hidden /> Back to latest</button>
+      )}
+    </div>
   );
 }

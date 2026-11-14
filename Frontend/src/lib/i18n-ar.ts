@@ -38,7 +38,7 @@ const W: Record<string, string> = {
   "Export data": "تصدير البيانات", "More actions": "إجراءات أخرى", "More options": "خيارات أخرى", "Show on map": "عرض على الخريطة", "Show the field on the map": "عرض الحقل على الخريطة",
   "Open details": "فتح التفاصيل", "Open field": "فتح الحقل", "Edit details": "تعديل التفاصيل", "Not set": "غير محدد", "no limit": "بدون حد", "Card": "بطاقة",
   "Bank transfer": "تحويل بنكي", "Copy previous season": "نسخ الموسم السابق", "Previous date": "التاريخ السابق", "Next date": "التاريخ التالي",
-  "Previous scene": "الصورة السابقة", "Next scene": "الصورة التالية", "Swipe position": "موضع التمرير",
+  "Previous scene": "الصورة السابقة", "Next scene": "الصورة التالية",
   // ---------------------------------------------------------------- workspace / fields list / top bar
   "All farms": "كل المزارع", "All seasons": "كل المواسم", "All crops": "كل المحاصيل", "All groups": "كل المجموعات", "Farm": "المزرعة", "Season": "الموسم", "Crop": "المحصول",
   "Group": "المجموعة", "Find a field": "ابحث عن حقل", "Find a field…": "ابحث عن حقل…", "Search fields": "البحث في الحقول", "Search fields or crops": "ابحث في الحقول أو المحاصيل",
@@ -101,7 +101,7 @@ const W: Record<string, string> = {
   "The field boundary changed after these zones were built.": "تغيرت حدود الحقل بعد إنشاء هذه المناطق.", "The boundary changed after this map was built — rebuild it.": "تغيرت الحدود بعد إنشاء هذه الخريطة — أعد إنشاءها.",
   "The field boundary changed after this analysis. Rebuild it for the new shape.": "تغيرت حدود الحقل بعد هذا التحليل. أعد إنشاءه للشكل الجديد.",
   "This map was imported or drawn — no satellite images were used.": "هذه الخريطة مستوردة أو مرسومة — لم تُستخدم صور أقمار صناعية.",
-  "Crop structure": "تركيب المحاصيل", "Crop history": "سجل المحاصيل", "History & comparison": "السجل والمقارنة", "Compare dates": "مقارنة التواريخ",
+  "Crop structure": "تركيب المحاصيل", "Crop history": "سجل المحاصيل", "History & comparison": "السجل والمقارنة", "Compare dates": "مقارنة التواريخ", "No satellite images yet": "لا توجد صور فضائية بعد", "No Sentinel-2 images of this field in the last year with less than 60 % cloud.": "لا توجد صور Sentinel-2 لهذا الحقل خلال السنة الماضية بغيوم أقل من 60٪.",
   "Index trends": "اتجاهات المؤشرات", "Compare with": "قارن مع", "Compare with another analysis…": "قارن مع تحليل آخر…", "Need two analyses": "يلزم تحليلان",
   "Compute at least two index maps (Status or Time series) to compare dates or indices side by side.": "احسب خريطتي مؤشر على الأقل (الحالة أو السلسلة الزمنية) لمقارنة التواريخ أو المؤشرات جنباً إلى جنب.",
   "Drag the divider (or use ← →) to reveal changes between dates — e.g. before/after a hail event, or NDVI vs. NDMI on the same day.":
@@ -302,7 +302,7 @@ const W: Record<string, string> = {
   "Press and drag around the field; release to finish": "اضغط واسحب حول الحقل، ثم أفلت للإنهاء",
   "Draw": "ارسم", "Ask the assistant": "اسأل المساعد", "Import GeoJSON / Shapefile": "استيراد GeoJSON / Shapefile",
   // date pickers
-  "Latest": "الأحدث", "Historical": "تاريخي", "Clear": "مسح", "Pick a date": "اختر تاريخاً", "Pick the end date": "اختر تاريخ النهاية",
+  "Latest": "الأحدث", "Historical": "تاريخي", "Clear image": "صورة صافية", "Cloudy": "غائمة", "Back to latest": "العودة إلى الأحدث", "Clear": "مسح", "Pick a date": "اختر تاريخاً", "Pick the end date": "اختر تاريخ النهاية",
   "Last 30 days": "آخر 30 يوماً", "Last 90 days": "آخر 90 يوماً", "This year": "هذا العام", "Last year": "العام الماضي", "Choose a date": "اختر تاريخاً",
   "Your role can't analyse new dates": "دورك لا يسمح بتحليل تواريخ جديدة",
 };

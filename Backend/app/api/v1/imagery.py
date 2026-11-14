@@ -77,6 +77,30 @@ def scenes(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_re
     return [{k: s[k] for k in ("id", "date", "datetime", "cloud_cover", "mgrs_tile", "thumbnail")} for s in found]
 
 
+# field id → monotonic time of its last on-open check (one catalogue search per field per hour, whoever opens it)
+_NEW_IMAGE_CHECKS: OrderedDict[str, float] = OrderedDict()
+NEW_IMAGE_CHECK_SECONDS = 3600
+
+
+@router.post("/fields/{field_id}/check-new-images")
+def check_new_images(field_id: uuid.UUID, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Opening a field asks for its newest Sentinel-2 images now instead of waiting for the scheduled run: the same scan
+    (no credits), in the background, at most once an hour per field. The page then sees the new date in its observations."""
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    key, now = str(f.id), time.monotonic()
+    last = _NEW_IMAGE_CHECKS.get(key)
+    if last is not None and now - last < NEW_IMAGE_CHECK_SECONDS:
+        return {"started": False, "next_in_s": int(NEW_IMAGE_CHECK_SECONDS - (now - last))}
+    _NEW_IMAGE_CHECKS[key] = now
+    _NEW_IMAGE_CHECKS.move_to_end(key)
+    while len(_NEW_IMAGE_CHECKS) > 5000:
+        _NEW_IMAGE_CHECKS.popitem(last=False)
+    from app.services import monitoring
+
+    bg.add_task(monitoring.first_scan, f.id)
+    return {"started": True, "next_in_s": NEW_IMAGE_CHECK_SECONDS}
+
+
 @router.post("/fields/{field_id}/analysis")
 def analyze(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")

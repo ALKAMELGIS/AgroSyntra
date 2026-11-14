@@ -5,12 +5,13 @@ import { currentCrop } from "../crops";
 import { analyse } from "../analyse";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
-import { DataDatePicker, DateRangePicker, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
+import { DataDatePicker, DateRangePicker, fmtDay, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { FieldVerdict } from "../summary/FieldVerdict";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
 import { API_BASE, api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { currentLang } from "@/lib/i18n";
 import { date, iso, num } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { formatTemp, formatWindMs, windArrow, type FieldWeather } from "@/lib/weather";
@@ -120,8 +121,30 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   useEffect(() => {
     const was = prevNewest.current;
     prevNewest.current = newest?.scene_id ?? null;
-    if (was && newest && was !== newest.scene_id && activeObservation?.scene_id === was) setActiveObservation(newest);
+    if (!was || !newest || was === newest.scene_id || newest.date <= (list.find((o) => o.scene_id === was)?.date ?? "")) return;
+    if (activeObservation?.scene_id === was) setActiveObservation(newest);
+    toast(currentLang() === "ar" ? `صورة جديدة · ${fmtDay(newest.date)}` : `New image · ${fmtDay(newest.date)}`);
   }, [newest?.scene_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // new acquisitions without reloading: ask for the field's newest images when it opens (the server searches at most once
+  // an hour per field), read the observations again as that scan lands, then every 15 minutes and whenever the window
+  // comes back into view
+  useEffect(() => {
+    let stop = false;
+    const timers: number[] = [];
+    const reread = () => { if (!stop) void obs.all.reloadSilent(); };
+    void api<{ started: boolean }>(`/fields/${field.id}/check-new-images`, { method: "POST" }).then((r) => {
+      if (r.started && !stop) for (const t of [30, 90, 180]) timers.push(window.setTimeout(reread, t * 1000));
+    }).catch(() => undefined);
+    const every = window.setInterval(reread, 15 * 60 * 1000);
+    const back = () => { if (document.visibilityState === "visible") reread(); };
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      stop = true; timers.forEach((t) => window.clearTimeout(t)); window.clearInterval(every);
+      window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back);
+    };
+  }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cloudyDays = useMemo(() => (obs.pick(ix).data ?? []).filter((o) => o.valid_fraction < CLEAR).map((o) => ({ date: o.date, clear: o.valid_fraction })), [obs, ix]);
   /** Any day of the calendar: the nearest clear acquisition already analysed, else the catalogue is asked for that
    *  day (± 15 days) and the closest scene is analysed on the spot. */
   const pickDay = async (d: string) => {
@@ -211,7 +234,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>
-        <DataDatePicker dates={list.map((o) => o.date)} value={cur?.date ?? null} latest={list[list.length - 1]?.date ?? null} live={live}
+        <DataDatePicker dates={list.map((o) => o.date)} cloudy={cloudyDays} value={cur?.date ?? null} latest={list[list.length - 1]?.date ?? null} live={live}
           onPick={(d) => void pickDay(d)} onLatest={() => { setIndexLayerVisible(true); setActiveObservation(newest); }}
           onPrev={() => go(-1)} onNext={() => go(1)} canPrev={at > 0} canNext={at >= 0 && at < list.length - 1} />
       </div>

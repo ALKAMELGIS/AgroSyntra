@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # Automatic monitoring: new Sentinel-2 images → stats + alerts, weather alerts. Runs inside the API process every
     # `monitoring_interval_hours` (one worker wins a database lock); or run `python -m app.cli monitor` from cron.
     monitoring_enabled: bool = True
-    monitoring_interval_hours: float = 6.0
+    monitoring_interval_hours: float = 3.0
     monitoring_max_fields_per_org: int = 300
     # Alert e-mails (optional): leave SMTP_HOST empty to keep alerts in the app only.
     smtp_host: str | None = None
