@@ -1,5 +1,5 @@
 {
- "about": "Typical values per region for quick answers: sowing and harvest months, yield ranges (t/ha unless noted; national averages and good irrigated practice), crop water coefficient (FAO-56 Kc initial/mid/end), salt tolerance (soil ECe threshold dS/m and % yield loss per dS/m above it, FAO 29 / Maas-Hoffman), optimum temperature. Local varieties and extension advice take precedence.",
+ "about": "Typical values per region for quick answers: sowing and harvest months, yield ranges (t/ha unless noted; national averages and good irrigated practice), crop water coefficient (FAO-56 Kc initial/mid/end), salt tolerance (soil ECe threshold dS/m and % yield loss per dS/m above it, FAO 29 / Maas-Hoffman), optimum temperature. Local varieties and extension advice take precedence. Regions with a 'source' field carry figures checked against that source; the rest are expert estimates.",
  "crops": {
   "wheat": {
    "ar": "القمح",
@@ -36,16 +36,17 @@
      ],
      "harvest": [
       4,
-      5
+      6
      ],
      "yield": {
       "irrigated": [
-       6.0,
-       7.5
+       6.5,
+       7.0
       ]
      },
      "note_en": "best 15-30 Nov in the Delta",
-     "note_ar": "الأفضل 15–30 نوفمبر في الدلتا"
+     "note_ar": "الأفضل 15–30 نوفمبر في الدلتا",
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
     },
     "sudan": {
      "sow": [
@@ -59,11 +60,12 @@
      "yield": {
       "irrigated": [
        2.0,
-       3.5
+       3.0
       ]
      },
      "note_en": "sow by early Dec; later sowing meets March heat at grain fill",
-     "note_ar": "ازرع قبل أوائل ديسمبر؛ التأخير يعرّض امتلاء الحبوب لحر مارس"
+     "note_ar": "ازرع قبل أوائل ديسمبر؛ التأخير يعرّض امتلاء الحبوب لحر مارس",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages; sowing date: Hudeiba station"
     },
     "gulf": {
      "sow": [
@@ -76,10 +78,11 @@
      ],
      "yield": {
       "irrigated": [
-       5.5,
-       7.0
+       6.0,
+       6.5
       ]
-     }
+     },
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)"
     },
     "north_africa": {
      "sow": [
@@ -221,16 +224,17 @@
      ],
      "yield": {
       "rainfed": [
-       0.5,
-       1.0
+       0.4,
+       0.8
       ],
       "irrigated": [
-       1.5,
-       3.0
+       1.9,
+       2.4
       ]
      },
      "note_en": "sow with the first effective rains",
-     "note_ar": "ازرع مع أول أمطار فعّالة"
+     "note_ar": "ازرع مع أول أمطار فعّالة",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
     },
     "egypt": {
      "sow": [
@@ -259,12 +263,13 @@
      ],
      "yield": {
       "irrigated": [
-       3.0,
-       5.0
+       2.5,
+       3.5
       ]
      },
      "note_en": "mostly grown for fodder",
-     "note_ar": "يُزرع غالباً كعلف"
+     "note_ar": "يُزرع غالباً كعلف",
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area)"
     }
    }
   },
@@ -306,12 +311,17 @@
      ],
      "yield": {
       "rainfed": [
-       0.3,
-       0.7
+       0.2,
+       0.5
+      ],
+      "irrigated": [
+       1.5,
+       1.8
       ]
      },
      "note_en": "sandy rainfed west (Kordofan, Darfur)",
-     "note_ar": "المناطق الرملية المطرية في الغرب (كردفان ودارفور)"
+     "note_ar": "المناطق الرملية المطرية في الغرب (كردفان ودارفور)",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
     }
    }
   },
@@ -356,10 +366,11 @@
      ],
      "yield": {
       "irrigated": [
-       7.0,
-       8.5
+       7.6,
+       8.2
       ]
-     }
+     },
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
     },
     "sudan": {
      "sow": [
@@ -435,12 +446,17 @@
       3
      ],
      "yield": {
+      "rainfed": [
+       0.5,
+       0.8
+      ],
       "irrigated": [
-       1.5,
+       2.5,
        3.0
       ]
      },
-     "unit": "t/ha seed cotton"
+     "unit": "t/ha seed cotton",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
     },
     "egypt": {
      "sow": [
@@ -453,11 +469,12 @@
      ],
      "yield": {
       "irrigated": [
-       2.5,
-       3.5
+       1.8,
+       2.5
       ]
      },
-     "unit": "t/ha seed cotton"
+     "unit": "t/ha seed cotton",
+     "source": "ICAC Egypt report (Jan 2026): lint 0.69 t/ha ≈ 1.9 t/ha seed cotton"
     }
    }
   },
@@ -498,15 +515,16 @@
      ],
      "yield": {
       "rainfed": [
-       0.6,
-       1.2
+       0.4,
+       1.0
       ],
       "irrigated": [
        2.5,
-       3.5
+       3.0
       ]
      },
-     "unit": "t/ha pods"
+     "unit": "t/ha pods",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
     },
     "egypt": {
      "sow": [
@@ -564,11 +582,12 @@
      "yield": {
       "rainfed": [
        0.2,
-       0.5
+       0.4
       ]
      },
      "note_en": "harvest when lower capsules turn yellow; very sensitive to waterlogging",
-     "note_ar": "احصد عند اصفرار الكبسولات السفلى؛ حساس جداً لتجمّع الماء"
+     "note_ar": "احصد عند اصفرار الكبسولات السفلى؛ حساس جداً لتجمّع الماء",
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
     },
     "egypt": {
      "sow": [
@@ -637,11 +656,12 @@
       ],
       "greenhouse": [
        100.0,
-       250.0
+       150.0
       ]
      },
      "note_en": "open field Sep-Oct transplant; summer only in cooled greenhouses",
-     "note_ar": "الحقل المكشوف يُشتل سبتمبر–أكتوبر؛ الصيف في البيوت المحمية المبرّدة فقط"
+     "note_ar": "الحقل المكشوف يُشتل سبتمبر–أكتوبر؛ الصيف في البيوت المحمية المبرّدة فقط",
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): greenhouse national average about 112 t/ha"
     },
     "egypt": {
      "sow": [
@@ -822,10 +842,11 @@
      ],
      "yield": {
       "irrigated": [
-       20.0,
-       30.0
+       25.0,
+       37.0
       ]
-     }
+     },
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area); MEWA calendar: plant Sep or Dec–Jan"
     },
     "sudan": {
      "sow": [
@@ -1006,14 +1027,15 @@
      ],
      "yield": {
       "kg_per_palm": [
-       60.0,
-       100.0
+       50.0,
+       70.0
       ]
      },
      "sow_label_en": "pollination",
      "sow_label_ar": "التلقيح",
      "note_en": "early varieties (Khalas, Lulu) Jul-Aug, late Sep-Oct",
-     "note_ar": "الأصناف المبكرة (الخلاص، اللولو) يوليو–أغسطس والمتأخرة سبتمبر–أكتوبر"
+     "note_ar": "الأصناف المبكرة (الخلاص، اللولو) يوليو–أغسطس والمتأخرة سبتمبر–أكتوبر",
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): about 57 kg/palm national, Khalas about 63"
     },
     "egypt": {
      "sow": [
@@ -1384,13 +1406,14 @@
      ],
      "yield": {
       "irrigated": [
-       9.0,
-       10.0
+       8.0,
+       9.0
       ]
      },
      "unit": "t/ha paddy",
      "note_en": "area set by government quota",
-     "note_ar": "المساحة محددة بحصص حكومية"
+     "note_ar": "المساحة محددة بحصص حكومية",
+     "source": "USDA FAS GAIN EG2026-0002 (Mar 2026)"
     }
    }
   },
