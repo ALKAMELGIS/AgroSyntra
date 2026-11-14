@@ -1,4 +1,4 @@
-import maplibregl from "@/gis/maplibre";
+import maplibregl, { foldAttribution } from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
@@ -319,6 +319,7 @@ export function GisMap(p: Props) {
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
         ? { url, headers: authHeaders() } : { url }) });
     map.current = m;
+    foldAttribution(m);
     m.on("load", () => {
       m.addSource("fields", { type: "geojson", data: EMPTY, promoteId: "id" });
       m.addSource("field-points", { type: "geojson", data: EMPTY });

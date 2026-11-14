@@ -7,4 +7,13 @@ import * as maplibregl from "maplibre-gl";
 
 maplibregl.setWorkerUrl(new URL(`${import.meta.env.BASE_URL}maplibre-gl-worker.js`, window.location.href).href);
 
+/** The imagery credit (Esri, Mapbox…) folded to a small ⓘ that opens it on click: the providers' terms ask for the credit to be
+ *  reachable on the map, not spread across it. MapLibre opens it on load and on resize; this closes it again. */
+export function foldAttribution(m: maplibregl.Map) {
+  const fold = () => m.getContainer().querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show").forEach((n) => n.classList.remove("maplibregl-compact-show"));
+  m.on("load", fold);
+  m.on("resize", fold);
+  m.once("idle", fold);
+}
+
 export default maplibregl;
