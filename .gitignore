@@ -54,3 +54,4 @@ AndroidApp/local.properties
 *.apk
 Frontend/dist-phone/
 Frontend/dist-pages/
+.backup-ssh/

@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # `monitoring_interval_hours` (one worker wins a database lock); or run `python -m app.cli monitor` from cron.
     monitoring_enabled: bool = True
     monitoring_interval_hours: float = 3.0
+    # error reporting: Sentry for the API and the forwarded browser errors (optional; Admin → Errors works without it)
+    sentry_dsn: str = ""
+    release: str = ""
     monitoring_max_fields_per_org: int = 300
     # Alert e-mails (optional): leave SMTP_HOST empty to keep alerts in the app only.
     smtp_host: str | None = None

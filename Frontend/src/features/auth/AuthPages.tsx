@@ -112,6 +112,11 @@ export function RegisterPage() {
         <Field label="Email"><Input type="email" autoComplete="email" required value={f.email} onChange={set("email")} /></Field>
         <Field label="Password" hint="At least 10 characters"><Input type="password" autoComplete="new-password" required value={f.password} onChange={set("password")} /></Field>
         <Button variant="primary" size="lg" loading={busy} type="submit">Create account</Button>
+        {HAS_SITE && (
+          <p className="muted auth-legal" data-no-i18n>{getLang() === "ar"
+            ? <>بإنشاء الحساب فإنك توافق على <a href={`${SITE_URL}terms`} target="_blank" rel="noopener">شروط الخدمة</a> و<a href={`${SITE_URL}privacy`} target="_blank" rel="noopener">سياسة الخصوصية</a>.</>
+            : <>By creating an account you agree to the <a href={`${SITE_URL}terms`} target="_blank" rel="noopener">Terms of service</a> and the <a href={`${SITE_URL}privacy`} target="_blank" rel="noopener">Privacy policy</a>.</>}</p>
+        )}
         <p className="muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/login">Sign in</Link></p>
       </form>
     </Frame>

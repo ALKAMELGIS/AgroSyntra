@@ -1,6 +1,6 @@
 import { askConfirm } from "@/design-system/confirm";
 import { RefreshCw, Search } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, Donut, grid, line } from "@/design-system/charts";
 import { Alert, Badge, Button, Field, Input, Modal, Select, Skeleton, Spinner, Stat, Switch, useToast } from "@/design-system/components";
@@ -716,6 +716,47 @@ export function AuditPage() {
           <tbody>{list.data?.items.map((a) => (
             <tr key={a.id}><td className="subtle">{new Date(a.created_at).toLocaleString()}</td><td className="mono">{a.action}</td><td>{a.actor ?? "system"}</td><td className="subtle">{a.target_type ? `${a.target_type}:${a.target_id?.slice(0, 8)}` : "—"}</td>
               <td className="mono subtle" style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{JSON.stringify(a.data)}</td><td className="subtle">{a.ip ?? ""}</td></tr>))}</tbody>
+        </table></div>
+      )}
+      {list.pager}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ errors
+type ErrorRow = { id: string; source: "server" | "browser"; kind: string; message: string; detail: string | null; where: string | null; ref: string | null;
+  release: string | null; count: number; first_at: string; last_at: string };
+
+/** Unexpected errors of the last 30 days, from the API and from users' browsers; the same error within a day is one row. */
+export function ErrorsPage() {
+  const [source, setSource] = useState<"" | "server" | "browser">("");
+  const [open, setOpen] = useState<string | null>(null);
+  const list = usePaged<ErrorRow>("/admin/errors", source ? `&source=${source}` : "");
+  return (
+    <div className="page">
+      <Header title="Errors">
+        <div className="row">
+          {(["", "server", "browser"] as const).map((s) => (
+            <Button key={s || "all"} variant={source === s ? "primary" : "secondary"} onClick={() => { setSource(s); list.setPage(1); }}>{s === "" ? "All" : s === "server" ? "API" : "Browsers"}</Button>
+          ))}
+        </div>
+      </Header>
+      <p className="subtle" style={{ margin: "0 0 12px" }}>Unexpected errors of the last 30 days. Set SENTRY_DSN to also receive them in Sentry with alerts.</p>
+      {list.loading ? <Skeleton /> : !list.data?.items.length ? <p className="subtle">No errors recorded.</p> : (
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Last seen</th><th>Where</th><th>Error</th><th>Times</th><th>Ref</th></tr></thead>
+          <tbody>{list.data.items.map((e) => (
+            <Fragment key={e.id}>
+              <tr onClick={() => setOpen(open === e.id ? null : e.id)} style={{ cursor: "pointer" }} aria-expanded={open === e.id}>
+                <td className="subtle">{new Date(e.last_at).toLocaleString()}</td>
+                <td><span className={`badge ${e.source === "server" ? "badge-danger" : "badge-warn"}`}>{e.source === "server" ? "API" : "Browser"}</span> <span className="mono subtle">{e.where ?? ""}</span></td>
+                <td style={{ maxWidth: 420 }}><b className="mono">{e.kind}</b> <span className="subtle">{e.message.slice(0, 160)}</span></td>
+                <td className="mono">{e.count}</td>
+                <td className="mono subtle">{e.ref ?? ""}</td>
+              </tr>
+              {open === e.id && e.detail && <tr><td colSpan={5}><pre className="mono" style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 360, overflow: "auto", margin: 0 }}>{e.detail}</pre></td></tr>}
+            </Fragment>
+          ))}</tbody>
         </table></div>
       )}
       {list.pager}

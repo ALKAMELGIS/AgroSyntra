@@ -38,7 +38,7 @@ from app.models.identity import (
     User,
 )
 from app.models.imagery import IndexObservation, Job
-from app.models.platform import AuditLog, PlatformSetting
+from app.models.platform import AuditLog, ErrorReport, PlatformSetting
 from app.models.precision import (
     FieldLayer,
     Prescription,
@@ -62,7 +62,7 @@ __all__ = [
     "AssistantFile", "PlantDetection", "FieldEnvProfile",
     "Alert", "AlertPreference", "MonitoringState", "AuditLog", "CreditPack", "CreditTransaction", "CreditWallet", "Farm", "Field", "FieldFavorite", "FieldGroup", "FieldSeason", "IndexObservation",
     "Invitation", "Invoice", "Job", "Membership", "Note", "Operation", "Organization", "Payment", "Plan",
-    "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
+    "ErrorReport", "PlatformSetting", "Prescription", "RefreshToken", "Refund", "SamplePoint", "SamplingPlan", "Season",
     "Subscription", "Trial", "TrialObservation", "TrialPlot", "TrialTreatment", "UsageEvent", "User",
     "FieldLayer", "GisFeature", "GisLayer", "WeatherCache", "YieldMap", "Zone", "ZoneMap",
 ]

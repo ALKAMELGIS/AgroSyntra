@@ -4,9 +4,12 @@ import { useEffect } from "react";
 import { BrowserRouter, MemoryRouter, useNavigate } from "react-router-dom";
 import { App } from "./App";
 import { ToastProvider } from "./design-system/components";
+import { ErrorBoundary } from "./design-system/ErrorBoundary";
 import { AuthProvider } from "./lib/auth";
+import { installErrorReporting } from "./lib/errorReport";
 import { initI18n } from "./lib/i18n";
 
+installErrorReporting();
 initI18n();
 
 try {
@@ -35,7 +38,7 @@ createRoot(document.getElementById("root")!).render(
       {isDemo && <DemoBridge />}
       <AuthProvider>
         <ToastProvider>
-          <App />
+          <ErrorBoundary><App /></ErrorBoundary>
         </ToastProvider>
       </AuthProvider>
     </Router>

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.db.session import engine
+from app.services import error_reports
 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -280,6 +281,7 @@ def _error_log_handler() -> None:
 
 
 _error_log_handler()
+error_reports.init_sentry()
 
 
 @app.exception_handler(Exception)
@@ -293,7 +295,10 @@ async def unexpected_handler(request: Request, exc: Exception):
         return JSONResponse(status_code=507, content={"detail": {"code": "disk_full",
             "message": "The computer's disk is full, so new images can't be saved. Free some space on the drive that holds AgroSyntra, then try again."}})
     ref = _uuid.uuid4().hex[:8]
-    _errlog.error("ref=%s %s %s\n%s", ref, request.method, request.url.path, "".join(traceback.format_exception(exc)))
+    tb = "".join(traceback.format_exception(exc))
+    _errlog.error("ref=%s %s %s\n%s", ref, request.method, request.url.path, tb)
+    error_reports.record("server", type(exc).__name__, str(exc) or type(exc).__name__, detail=tb, where=f"{request.method} {request.url.path}",
+                         ref=ref, release=settings.release, user_agent=request.headers.get("user-agent"))
     return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "ref": ref,
                                                              "message": f"Something went wrong on our side (reference {ref}). Please try again; if it keeps happening, send us this reference."}})
 

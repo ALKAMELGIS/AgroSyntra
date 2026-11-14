@@ -1,5 +1,5 @@
 import { liveMaxZoom } from "@/lib/live";
-import maplibregl from "@/gis/maplibre";
+import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
@@ -80,7 +80,7 @@ export function FieldScenePreview({
       style: satelliteStyle(),
       bounds: [[w, s], [e, n]] as LngLatBoundsLike,
       fitBoundsOptions: FIT,
-      attributionControl: false,
+      attributionControl: ATTRIBUTION,
       interactive: !expanded,
       dragRotate: false,
       pitchWithRotate: false,
@@ -90,6 +90,7 @@ export function FieldScenePreview({
       transformRequest: (url) => (url.includes("/api/v1/") ? { url, headers: authHeaders() } : { url }),
     });
     mapRef.current = m;
+    foldAttribution(m);
     const unfollow = followBasemap(m);
     // when the basemap can't load, show a calm neutral ground and a lightly filled field rather than a black void
     m.on("error", (e) => {

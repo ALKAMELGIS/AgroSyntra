@@ -1,4 +1,4 @@
-import maplibregl, { foldAttribution } from "@/gis/maplibre";
+import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
@@ -314,7 +314,7 @@ export function GisMap(p: Props) {
 
   // init
   useEffect(() => {
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: { compact: true }, dragRotate: false,
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: false,
       // live Sentinel-2 tiles from our API need the session headers
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
         ? { url, headers: authHeaders() } : { url }) });

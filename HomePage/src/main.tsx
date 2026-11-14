@@ -9,5 +9,7 @@ import "./home.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Home } from "./Home";
+import { LEGAL_PATHS, Legal } from "./legal/Legal";
 
-createRoot(document.getElementById("root")!).render(<StrictMode><Home /></StrictMode>);
+const legal = LEGAL_PATHS[window.location.pathname.replace(/\/+$/, "")];
+createRoot(document.getElementById("root")!).render(<StrictMode>{legal ? <Legal id={legal} /> : <Home />}</StrictMode>);

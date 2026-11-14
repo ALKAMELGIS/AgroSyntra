@@ -76,4 +76,24 @@ See [`Mobile/README.md`](../Mobile/README.md). Build with `--dart-define=API_URL
 then `flutter build appbundle` (Play) / `flutter build ipa` (App Store).
 
 ## 8. Backups
-`pg_dump -Fc agrosyntra > agrosyntra.dump` nightly + snapshot the storage volume.
+The `backup` service (part of `docker-compose.yml`) dumps the database (`pg_dump -Fc`, checked with `pg_restore --list`
+before it replaces anything) and archives the stored files every day at `BACKUP_HOUR` (UTC, default 2), keeping
+`BACKUP_KEEP_DAYS` days (default 14) in the `backups` volume. `docker compose ps` shows it unhealthy when the last good
+backup is more than 26 hours old.
+
+- **Run one now:** `docker compose run --rm backup now`
+- **List / restore:** `bash deploy/backup/restore.sh` lists the backups; `bash deploy/backup/restore.sh 20261115-0200`
+  stops the API, replaces the database and files with that backup and starts it again (asks for `yes` first). On the
+  cloud server add `COMPOSE_EXTRA="-f deploy/cloud/compose.yml"`.
+- **Off the server:** backups on the same disk die with the server. Set `BACKUP_RSYNC_TARGET` (for example a Hetzner
+  Storage Box, `u123456@u123456.your-storagebox.de:agrosyntra/`, `BACKUP_RSYNC_PORT=23`) and put a private key allowed
+  there in `.backup-ssh/id_ed25519` next to `docker-compose.yml`; every backup is then copied there. Or turn on the
+  provider's volume snapshots.
+- **Test a restore** on a spare server at least once before launch and after big migrations.
+
+## 9. Errors
+Every unexpected API error (with its traceback and the reference shown to the user) and every error in users'
+browsers (window errors, unhandled promises, screens that failed to draw) is listed in **Admin → Errors** for 30 days;
+the same error within a day is one row with a count. Browser reports carry the error, the page path without its query
+string and the build, nothing about the user. For alerts, set `SENTRY_DSN` (and `RELEASE`): both kinds are then also
+sent to Sentry. The API's traceback log is also kept in `storage/logs/api-errors.log`.

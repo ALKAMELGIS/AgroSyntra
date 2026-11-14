@@ -1,5 +1,5 @@
 import { askConfirm } from "@/design-system/confirm";
-import maplibregl, { foldAttribution } from "@/gis/maplibre";
+import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { ArrowLeft, ExternalLink, Eye, EyeOff, KeyRound, MapPin, MoreVertical, RadioTower, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -117,7 +117,7 @@ function StationsMap({ stations, fields, selected, onSelect }: { stations: Stati
   const markers = useRef<maplibregl.Marker[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(), center: [54, 24.4], zoom: 5.5, attributionControl: { compact: true }, dragRotate: false });
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(), center: [54, 24.4], zoom: 5.5, attributionControl: ATTRIBUTION, dragRotate: false });
     foldAttribution(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     const unfollow = followBasemap(m);

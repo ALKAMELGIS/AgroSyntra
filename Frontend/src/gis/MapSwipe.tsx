@@ -1,4 +1,4 @@
-import maplibregl from "@/gis/maplibre";
+import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type Map as MlMap } from "maplibre-gl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Corners } from "@/lib/api";
@@ -28,9 +28,10 @@ export function MapSwipe({ left, right, bbox, outline, mode = "swipe" }: {
   const [loaded, setLoaded] = useState(0);
 
   useEffect(() => {
-    const opts = { style: satelliteStyle(), bounds: [[bbox[0], bbox[1]], [bbox[2], bbox[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 40 }, attributionControl: false as const, dragRotate: false, pitchWithRotate: false };
+    const opts = { style: satelliteStyle(), bounds: [[bbox[0], bbox[1]], [bbox[2], bbox[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 40 }, attributionControl: ATTRIBUTION, dragRotate: false, pitchWithRotate: false };
     const a = new maplibregl.Map({ container: aEl.current!, ...opts });
     const b = new maplibregl.Map({ container: bEl.current!, ...opts });
+    foldAttribution(a); foldAttribution(b);
     a.on("error", () => undefined); b.on("error", () => undefined); // offline basemap tiles: keep the comparison usable
     maps.current = [a, b];
     let busy = false;

@@ -1,7 +1,7 @@
-import { Activity, ArrowLeft, Building2, CreditCard, FileText, Gauge, Receipt, ScrollText, Settings2, Tags, Users } from "lucide-react";
+import { Activity, ArrowLeft, Bug, Building2, CreditCard, FileText, Gauge, Receipt, ScrollText, Settings2, Tags, Users } from "lucide-react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Logo } from "@/design-system/components";
-import { AuditPage, InvoicesPage, OrgsPage, OverviewPage, PaymentsPage, PlansPage, PlatformSettingsPage, SubscriptionsPage, UsagePage, UsersPage } from "./AdminPages";
+import { AuditPage, ErrorsPage, InvoicesPage, OrgsPage, OverviewPage, PaymentsPage, PlansPage, PlatformSettingsPage, SubscriptionsPage, UsagePage, UsersPage } from "./AdminPages";
 import "./admin.css";
 
 const NAV = [
@@ -15,6 +15,7 @@ const NAV = [
   { to: "usage", label: "Usage analytics", icon: Activity },
   { to: "settings", label: "Platform settings", icon: Settings2 },
   { to: "audit", label: "Audit log", icon: ScrollText },
+  { to: "errors", label: "Errors", icon: Bug },
 ];
 
 export default function AdminApp() {
@@ -38,6 +39,7 @@ export default function AdminApp() {
           <Route path="usage" element={<UsagePage />} />
           <Route path="settings" element={<PlatformSettingsPage />} />
           <Route path="audit" element={<AuditPage />} />
+          <Route path="errors" element={<ErrorsPage />} />
         </Routes>
       </main>
     </div>

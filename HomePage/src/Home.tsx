@@ -1,3 +1,5 @@
+import { LEGAL_LINKS } from "./legal/docs";
+import "./legal/legal.css";
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
@@ -393,6 +395,9 @@ export function Home() {
 
       <footer className="footer">
         <Logo />
+        <nav className="footer-legal" aria-label={lang === "ar" ? "الصفحات القانونية" : "Legal pages"}>
+          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`/${k}`}>{label}</a>)}
+        </nav>
         <p>© {new Date().getFullYear()} AgroSyntra · {t.foot}</p>
       </footer>
     </div>

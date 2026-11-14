@@ -16,6 +16,7 @@ from app.models import (
     AuditLog,
     CreditPack,
     CreditTransaction,
+    ErrorReport,
     Field,
     Invoice,
     Membership,
@@ -613,3 +614,16 @@ def audit_log(admin: User = Depends(require_superadmin), db: Session = Depends(g
     return {"total": total, "items": [{"id": str(a.id), "action": a.action, "actor": email, "org_id": str(a.org_id) if a.org_id else None,
                                        "target_type": a.target_type, "target_id": a.target_id, "data": a.data, "ip": a.ip,
                                        "created_at": a.created_at} for a, email in rows]}
+
+
+@router.get("/errors")
+def error_list(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), source: str | None = None,
+               page: int = Query(default=1, ge=1), size: int = Query(default=50, le=200)):
+    """Unexpected errors of the last 30 days (API and browsers), most recent first; the same error within a day is one row."""
+    stmt = select(ErrorReport).order_by(ErrorReport.last_at.desc())
+    if source in ("server", "browser"):
+        stmt = stmt.where(ErrorReport.source == source)
+    total, rows = _page(stmt, db, page, size)
+    return {"total": total, "items": [{"id": str(e.id), "source": e.source, "kind": e.kind, "message": e.message, "detail": e.detail,
+                                       "where": e.where, "ref": e.ref, "release": e.release, "count": e.count,
+                                       "first_at": e.created_at, "last_at": e.last_at} for (e,) in rows]}

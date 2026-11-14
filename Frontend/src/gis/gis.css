@@ -278,6 +278,9 @@
 .swipe-divider span { display: grid; place-items: center; color: #121714; }
 .swipe-label, .swipe-legend { position: absolute; z-index: 2; max-width: calc(50% - 24px); background: rgba(14, 18, 16,.86); color: #E8ECE9; border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.35; }
 .swipe-label { top: 10px; }
+/* one imagery credit (ⓘ) per view, at the bottom right; the legend there sits above it */
+.swipe--swipe .swipe-pane--a .maplibregl-ctrl-attrib, .swipe--side .swipe-pane--a .maplibregl-ctrl-attrib { display: none; }
+.swipe-legend--b, [dir="rtl"] .swipe--single .swipe-legend--a { bottom: 38px; }
 .swipe-legend { bottom: 10px; }
 .swipe-label--a, .swipe-legend--a { left: 10px; }
 .swipe-label--b, .swipe-legend--b { right: 10px; }

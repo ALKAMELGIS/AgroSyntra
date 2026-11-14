@@ -71,3 +71,4 @@
 [dir="rtl"] .auth-flip { transform: scaleX(-1); }
 .auth-logo { display: inline-flex; text-decoration: none; }
 @media (pointer: coarse) { .auth-remember { min-height: 44px; } .auth-home { min-height: 44px; } }
+.auth-legal { text-align: center; font-size: 13px; line-height: 1.5; margin: 0; }

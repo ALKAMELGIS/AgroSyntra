@@ -430,3 +430,9 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .ix-scale-band { flex-basis: 0; min-width: 2px; height: 100%; }
 .ix-scale--v { flex-direction: column-reverse; width: 10px; height: 80px; min-width: 0; flex: none; }
 [dir="rtl"] .ix-scale--smooth:not(.ix-scale--v) { transform: scaleX(-1); } /* low values start on the right, like the bands */
+
+/* a screen that failed to draw (ErrorBoundary) */
+.crash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 20px; text-align: center; }
+.crash h1 { margin: 0; font-size: 22px; font-weight: 600; color: var(--text); }
+.crash p { margin: 0; max-width: 460px; color: var(--text-2); line-height: 1.6; }
+.crash-actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }

@@ -67,6 +67,27 @@ services:
       interval: 30s
       start_period: 60s
 
+  # Nightly database + file backups into the `backups` volume (deploy/backup/backup.sh); restore: deploy/backup/restore.sh
+  backup:
+    image: postgis/postgis:16-3.4
+    environment:
+      PGHOST: db
+      PGUSER: agrosyntra
+      PGDATABASE: agrosyntra
+      PGPASSWORD: ${POSTGRES_PASSWORD:-agrosyntra}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_RSYNC_TARGET: ${BACKUP_RSYNC_TARGET:-}
+      BACKUP_RSYNC_PORT: ${BACKUP_RSYNC_PORT:-22}
+    volumes: [backups:/backups, storage:/data/storage, ./deploy/backup:/opt/backup:ro, ./.backup-ssh:/root/.ssh:ro]
+    entrypoint: ["sh", "/opt/backup/backup.sh"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+    healthcheck:  # unhealthy when the last good backup is more than 26 h old
+      test: ["CMD-SHELL", "test ! -f /backups/last-ok -a -z \"$$(find /backups/db -name '*.dump' 2>/dev/null)\" || test -n \"$$(find /backups/last-ok -mmin -1560 2>/dev/null)\""]
+      interval: 10m
+      start_period: 30s
+
   web:
     build:
       context: ./Frontend
@@ -89,3 +110,4 @@ services:
 volumes:
   dbdata:
   storage:
+  backups:
