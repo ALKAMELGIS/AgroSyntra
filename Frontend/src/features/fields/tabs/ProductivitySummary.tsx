@@ -127,7 +127,7 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
 
   const defaultText = L("Areas of low and high productivity persisting from year to year.", "مناطق الإنتاج المرتفع والمنخفض الثابتة من سنة لأخرى.");
   return (
-    <div className="ps">
+    <div className="ps ps-grid">
       <section className="ps-card" aria-label="Field stable area">
         <div className="ps-top">
           <b className="ps-big num">{cur ? num(cur.pct, 0) : stable != null ? num(stable, 0) : "—"}%</b>

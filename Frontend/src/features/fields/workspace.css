@@ -640,8 +640,10 @@
 .fp-box { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
 .fp-box h4 { margin: 0; font-family: var(--font-display); font-size: 14px; }
 .fp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.fp-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-3); padding: 6px 0; border-bottom: 1px solid var(--border); }
-.fp-table td { padding: 11px 0; border-bottom: 1px solid var(--border); }
+.fp-table th { text-align: start; font-size: 11.5px; font-weight: 600; color: var(--text-3); padding: 6px 0; padding-inline-end: 12px; border-bottom: 1px solid var(--border); }
+.fp-table td { padding: 11px 0; padding-inline-end: 12px; border-bottom: 1px solid var(--border); }
+.fp-table th:last-child, .fp-table td:last-child { padding-inline-end: 0; }
+.fp-table .ta-r { text-align: end; }
 .fp-table tr:last-child td { border-bottom: none; }
 .ta-r { text-align: right !important; }
 .fp-dev { display: inline-block; min-width: 64px; text-align: center; padding: 4px 8px; border-radius: 7px; font-weight: 600; font-size: 12px; background: var(--surface-sunken); }
@@ -1451,29 +1453,33 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 
 [dir="rtl"] .wx-legends { left: auto; right: 12px; align-items: flex-end; } /* the Advisor button sits bottom-left in Arabic */
 
-/* ---------- productivity map at a glance (tabs/ProductivitySummary.tsx): two small cards in the place of the old ones,
-   each a big number, a title and one line, with a small drawing (a centre-pivot field, wheat stalks) that can be tapped */
-.ps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.ps-card { display: flex; flex-direction: column; gap: 3px; min-height: 150px; box-sizing: border-box; padding: 14px 16px; border-radius: 14px;
-  background: #121714; color: #E8ECE9; min-width: 0; }
-.ps-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
-.ps-big { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.05; color: #3FD27F; font-variant-numeric: tabular-nums; }
-.ps-big em { font-style: normal; font-size: 20px; color: #6B776F; }
+/* ---------- productivity map at a glance (tabs/ProductivitySummary.tsx), in the place of the old cards: each card is the
+   big number, a title and one line, with a small drawing (a centre-pivot field, wheat stalks) on the side that can be tapped.
+   One card per row in the narrow side column; side by side when the column is wide. */
+.ps { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container (min-width: 560px) { .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ps-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; align-content: start; align-items: start;
+  box-sizing: border-box; padding: 14px 16px; border-radius: 14px; background: #121714; color: #E8ECE9; min-width: 0; }
+.ps-top { display: contents; }
+.ps-card > *, .ps-top > .ps-big { grid-column: 1; }
+.ps-pivot, .ps-stalks { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+.ps-big { font-family: var(--font-display); font-size: 28px; font-weight: 600; line-height: 1.05; color: #3FD27F; font-variant-numeric: tabular-nums; }
+.ps-big em { font-style: normal; font-size: 18px; color: #6B776F; }
 .ps-title { font-size: 13.5px; font-weight: 600; color: #fff; }
 .ps-text { margin: 0; font-size: 12px; line-height: 1.45; color: #9AA59E; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ps-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
-.ps-chips button { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px;
+.ps-chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; }
+.ps-chips button { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px;
   background: transparent; color: #E8ECE9; font: inherit; font-size: 11.5px; cursor: pointer; }
+.ps-chips button:hover { background: #1A211D; }
 .ps-chips button[aria-pressed="true"] { background: #24302A; border-color: rgba(111, 217, 160, .7); }
 .ps-chips i { width: 8px; height: 8px; border-radius: 2px; }
-.ps-pivot { flex: none; width: 64px; height: 64px; margin: -4px -4px -8px 0; }
+.ps-pivot { width: 84px; height: 84px; }
 .ps-hit { cursor: pointer; transition: opacity 160ms; }
-.ps-stalks { flex: none; display: flex; align-items: flex-end; gap: 1px; margin: -6px -6px -6px 0; }
-.ps-stalks button { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 1px 3px; border: 1px solid transparent; border-radius: 8px;
+.ps-stalks { display: flex; align-items: flex-end; gap: 2px; }
+.ps-stalks button { display: flex; flex-direction: column; align-items: center; padding: 2px 2px 3px; border: 1px solid transparent; border-radius: 8px;
   background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ps-stalks button:hover { background: #1A211D; }
 .ps-stalks button[aria-pressed="true"] { background: #24302A; border-color: rgba(111, 217, 160, .6); }
-.ps-stalks span { font-size: 10px; color: #9AA59E; }
-.ps-stalk { width: 16px; height: 46px; }
+.ps-stalks span { font-size: 10.5px; color: #9AA59E; font-variant-numeric: tabular-nums; }
+.ps-stalk { width: 20px; height: 60px; }
 .ps-chips button:focus-visible, .ps-stalks button:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
-@media (max-width: 420px) { .ps { grid-template-columns: minmax(0, 1fr); } }
