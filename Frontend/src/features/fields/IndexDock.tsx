@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
+import { Floating } from "@/design-system/Floating";
 import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type Scene } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
@@ -219,12 +220,6 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
   const { activeIndex: ix, setActiveIndex, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setContrast } = useWorkspace();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [menu]);
   const comp = compositeOf(mapLayer);
   const compInfo = comp ? COMPOSITES.find((c) => c.id === comp)! : null;
   const { has } = useAuth();
@@ -245,8 +240,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
         </>}
         <ChevronDown size={14} />
       </button>
-      {menu && (
-        <div className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} role="menu" aria-label="Indices and band combinations">
+      <Floating anchor={ref} open={menu} onClose={() => setMenu(false)} className={`ixd-menu ${up ? "" : "ixd-menu--down"}`} label="Indices and band combinations">
           <p className="ixd-menu-title">Indices and band combinations</p>
           <div className="ixd-mode" role="group" aria-label="Colour scale">
             <button type="button" aria-pressed={!contrast} disabled={!!comp} onClick={() => setContrast(false)}>Classes</button>
@@ -274,8 +268,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
               </button>
             ))}
           </div>
-        </div>
-      )}
+      </Floating>
     </div>
   );
 }

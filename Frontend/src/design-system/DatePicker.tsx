@@ -1,7 +1,8 @@
 import { CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Radio, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentLang } from "@/lib/i18n";
+import { Floating } from "./Floating";
 import "./datepicker.css";
 
 /** Calendar date as "YYYY-MM-DD" in local time (never shifted by the time zone). */
@@ -113,55 +114,16 @@ function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, 
   );
 }
 
-/** A trigger with a calendar under it (a bottom sheet on phones). The calendar is drawn above the page (a portal at a fixed
- *  place next to the trigger, kept inside the window, flipped above when there is no room below), so no panel or map can
- *  cut it or sit over it. Closes on outside click and Esc; follows the trigger when the page scrolls. */
+/** A trigger with a calendar next to it, drawn above the page so no panel or map cuts or covers it (see Floating);
+ *  a bottom sheet on phones. Closes on outside click and Esc. */
 function Popover({ trigger, open, setOpen, children, align = "start", className }: {
   trigger: ReactNode; open: boolean; setOpen: (o: boolean) => void; children: ReactNode; align?: "start" | "end"; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (ref.current?.contains(t) || pop.current?.contains(t)) return;
-      setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
-  }, [open, setOpen]);
-  useLayoutEffect(() => {
-    if (!open) { setAt(null); return; }
-    const place = () => {
-      if (!ref.current || !pop.current) return;
-      if (window.matchMedia("(max-width: 640px)").matches) { setAt(null); return; } // phones: CSS bottom sheet
-      const r = ref.current.getBoundingClientRect(), w = pop.current.offsetWidth, h = pop.current.offsetHeight;
-      const vw = window.innerWidth, vh = window.innerHeight, m = 8;
-      const rtl = getComputedStyle(ref.current).direction === "rtl";
-      const fromLeft = (align === "start") !== rtl;
-      let left = fromLeft ? r.left : r.right - w;
-      left = Math.max(m, Math.min(left, vw - w - m));
-      let top = r.bottom + 6;
-      if (top + h > vh - m && r.top - 6 - h >= m) top = r.top - 6 - h;
-      top = Math.max(m, Math.min(top, vh - h - m));
-      setAt({ left, top });
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [open, align]);
   return (
     <div className={`dp${className ? ` ${className}` : ""}`} ref={ref}>
       {trigger}
-      {open && createPortal(
-        <div ref={pop} className="dp-pop dp-pop--float" role="dialog" aria-label="Choose a date"
-          style={at ? { left: at.left, top: at.top } : undefined}>{children}</div>,
-        document.body)}
+      <Floating anchor={ref} open={open} onClose={() => setOpen(false)} align={align} className="dp-pop" role="dialog" label="Choose a date">{children}</Floating>
     </div>
   );
 }
@@ -356,7 +318,7 @@ export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onL
   const soft = useMemo(() => new Map((cloudy ?? []).map((c) => [c.date, ar ? `غائمة · ${Math.round(c.clear * 100)}% من الحقل صافٍ` : `Cloudy · ${Math.round(c.clear * 100)}% of the field clear`])), [cloudy, ar]);
   const next = nextPass(latest);
   return (
-    <div className="dd">
+    <div className="ddp">
       <Popover open={open} setOpen={setOpen} align="end"
         trigger={
           <div className="dd-pill">

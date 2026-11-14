@@ -1,3 +1,4 @@
+import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -103,7 +104,6 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
   const [page, setPage] = useState<Page>(init.page);
   const [tool, setToolMode] = useState<Tool | null>(init.tool);
   const [menu, setMenu] = useState(false);
-  const [menuUp, setMenuUp] = useState(false);
   const [modal, setModal] = useState<"attrs" | "crop" | "delete" | "vra" | null>(null);
   const { can, has } = useAuth();
   const toast = useToast();
@@ -125,12 +125,6 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
   const pageTool = tool != null && (tool.kind === "zones" || tool.kind === "sampling" || tool.kind === "notes");
   const side = tool != null && !pageTool;
   useEffect(() => { onLayout?.(!side ? "wide" : tool!.kind === "rx" ? "vra" : "side"); }, [side, tool, onLayout]);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [menu]);
 
   const openTool = (t: Tool) => { setToolMode(t); if (sheet === "peek") onSheet?.("half"); };
   const run = async (fn: () => Promise<void>) => { setMenu(false); try { await fn(); } catch (e) { toast(errorMessage(e), true); } };
@@ -199,10 +193,9 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={gated("sampling", "Professional", "Soil sampling", () => { setPage("data"); openTool({ kind: "sampling" }); })}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
               {!side && write && <button type="button" className="fdx-act" onClick={gated("zones", "Professional", "Productivity zones", () => { setPage("report"); openTool({ kind: "zones" }); })}><Upload size={18} /><span>Upload data</span></button>}
               <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
-              <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenuUp(innerHeight - r.bottom < 380 && r.top > innerHeight - r.bottom); setMenu((m) => !m); }}><MoreHorizontal size={18} /></button>
+              <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
-              {menu && (
-                <div className={`wx-pop fdx-menu${menuUp ? " fdx-menu--up" : ""}`} role="menu">
+              <Floating anchor={menuRef} open={menu} onClose={() => setMenu(false)} align="end" className="wx-pop fdx-menu" label="Field actions">
                   {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } }); }}><Pencil size={14} /> Field settings</button>}
                   {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
                   {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
@@ -213,8 +206,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
                     ? <button type="button" role="menuitem" onClick={() => setStatus("active")}><ArchiveRestore size={14} /> Restore from archive</button>
                     : <button type="button" role="menuitem" onClick={() => setStatus("archived")}><Archive size={14} /> Archive</button>)}
                   {write && <><hr /><button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); setModal("delete"); }}><Trash2 size={14} /> Delete field</button></>}
-                </div>
-              )}
+              </Floating>
             </div>
           </div>
         </header>

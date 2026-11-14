@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Hash } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, type FieldIndex } from "./indices";
 
@@ -10,19 +11,11 @@ export type FarmValue = "none" | "index" | "area" | "crop";
 function Pill({ button, label, pressed, children }: { button: ReactNode; label: string; pressed?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", h);
-    document.addEventListener("keydown", k);
-    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
-  }, [open]);
   return (
     <div className="fmc-chip" ref={ref}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label} aria-pressed={pressed} title={label}
         className={pressed ? "is-on" : undefined} onClick={() => setOpen((o) => !o)}>{button}</button>
-      {open && <div className="ixd-menu ixd-menu--down fmc-menu" role="menu" aria-label={label}>{children(() => setOpen(false))}</div>}
+      <Floating anchor={ref} open={open} onClose={() => setOpen(false)} className="ixd-menu fmc-menu" label={label}>{children(() => setOpen(false))}</Floating>
     </div>
   );
 }

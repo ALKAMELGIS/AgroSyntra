@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Floating } from "@/design-system/Floating";
 
 export type DropdownOption = { value: string; label: string; hint?: string };
 
@@ -23,9 +24,6 @@ export function Dropdown({ icon, value, options, onChange, label, allLabel, clas
   useEffect(() => {
     if (!open) return;
     setHi(Math.max(0, list.findIndex((o) => o.value === value)));
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (v: string) => { onChange(v); setOpen(false); setQ(""); };
   const onKey = (e: React.KeyboardEvent) => {
@@ -43,8 +41,7 @@ export function Dropdown({ icon, value, options, onChange, label, allLabel, clas
         <span className="dd-value truncate">{current}</span>
         <ChevronDown size={14} className="dd-chev" />
       </button>
-      {open && (
-        <div className="dd-pop" role="listbox" aria-label={label}>
+      <Floating anchor={ref} open={open} onClose={() => setOpen(false)} className="dd-pop" role="listbox" label={label} fit={!!className?.includes("dd--block")}>
           <p className="dd-head">{label}</p>
           {searchable && (
             <label className="dd-search"><Search size={14} /><input autoFocus value={q} placeholder="Search…" onChange={(e) => { setQ(e.target.value); setHi(0); }} /></label>
@@ -59,8 +56,7 @@ export function Dropdown({ icon, value, options, onChange, label, allLabel, clas
             ))}
             {!list.length && <p className="dd-empty">Nothing found</p>}
           </div>
-        </div>
-      )}
+      </Floating>
     </div>
   );
 }

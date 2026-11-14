@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronDown, Columns2, Link2, Lock, Unlink2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Floating } from "@/design-system/Floating";
 import { Empty, Spinner, useToast } from "@/design-system/components";
 import { fmtDay } from "@/design-system/DatePicker";
 import { IndexScale } from "@/gis/IndexScale";
@@ -65,28 +66,13 @@ function diffImage(ix: FieldIndex, newer: Grid, older: Grid): { url: string; cor
   return { url: cv.toDataURL("image/png"), corners: gridCorners(newer), up: (up / n) * 100, down: (down / n) * 100 };
 }
 
-/** A menu under its trigger: opens upwards when there is no room below, a bottom sheet on phones; Esc / outside click close it. */
+/** A menu under its trigger, drawn above the page (never cut or covered); a bottom sheet on phones. */
 function Menu({ open, setOpen, trigger, label, children }: { open: boolean; setOpen: (o: boolean) => void; trigger: ReactNode; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const [up, setUp] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
-  }, [open, setOpen]);
-  useLayoutEffect(() => {
-    if (!open || !ref.current || !pop.current) return;
-    const r = ref.current.getBoundingClientRect();
-    setUp(r.bottom + pop.current.offsetHeight + 12 > window.innerHeight && r.top > pop.current.offsetHeight + 12);
-  }, [open]);
   return (
     <div className="cmp-menu" ref={ref}>
       {trigger}
-      {open && <div ref={pop} className={`cmp-pop${up ? " cmp-pop--up" : ""}`} role="menu" aria-label={label}>{children}</div>}
+      <Floating anchor={ref} open={open} onClose={() => setOpen(false)} className="cmp-pop" label={label}>{children}</Floating>
     </div>
   );
 }

@@ -322,7 +322,7 @@ test("date pickers: satellite date (latest / any day), period range kept between
   await pill.click();
   await expect(page.locator(".cal-day.mark").first()).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dp-data.png` });
-  await page.locator(".dp-foot button", { hasText: "Latest" }).click();
+  await page.locator(".dd-modes [role=radio]", { hasText: "Latest" }).click();
   await expect(pill).toHaveText(latest);
   await expect(page.locator(".dd-live")).toBeVisible();
   // the period: a preset, then a custom range on the calendar
@@ -1017,7 +1017,7 @@ test("free plan: indices and tools outside the plan are shown locked and explain
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/fields/${f.id}`);
   await page.locator(".wx-detail .ixd-pick-btn").first().click();
-  const ndmi = page.locator(".wx-detail [role=menu]").getByRole("menuitemradio", { name: "NDMI" });
+  const ndmi = page.locator(".ixd-menu").getByRole("menuitemradio", { name: "NDMI" });
   await expect(ndmi).toHaveAttribute("aria-disabled", "true");
   await ndmi.click({ force: true });
   await expect(page.getByText("NDMI is included in the Basic plan and above — see Billing to upgrade")).toBeVisible();
