@@ -1384,7 +1384,7 @@ const ROT: Record<string, string> = {
 const IX_CLASSES: Record<string, string> = Object.fromEntries(Object.values((STANDARD as { families: Record<string, { en: string; ar: string; classes: { en: string; ar: string }[] }> }).families)
   .flatMap((f) => [[f.en, f.ar], ...f.classes.map((c) => [c.en, c.ar])]));
 export const AR: Record<string, string> = { ...FLEET, ...DEERE, ...W, ...ROT, ...CROPS_AR, ...IX_CLASSES,
-  Classes: "الفئات", Contrast: "تباين", "Values on fields": "القيم على الحقول", "Show values on fields": "إظهار القيم على الحقول" };
+  Classes: "الفئات", Class: "الفئة", Contrast: "تباين", "Values on fields": "القيم على الحقول", "Show values on fields": "إظهار القيم على الحقول" };
 
 /** "5 min ago" → Arabic, for "Updated …" */
 function trRel(s: string): string {

@@ -4,7 +4,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, 
 import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
-import { INDEX_INFO, indexColor, type FieldIndex } from "../indices";
+import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
 
 /* Field analytics cards (Status tab): one card per subject — a header with the title and a one-line explanation, a
    row of headline figures, the chart, and a centred legend. One y axis per chart, quiet grid, text in text colours. */
@@ -130,10 +130,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
   const peak = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? -9) > (a.mean ?? -9) ? r : a), null);
   const avg = withMean.length ? withMean.reduce((s, r) => s + (r.mean ?? 0), 0) / withMean.length : null;
   const gid = `fc-ix-${ix}`;
-  const stops = info.colors.map((col, k) => {
-    const v = lo + ((hi - lo) * k) / (info.colors.length - 1);
-    return { col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) };
-  });
+  // the line takes the colour standard's class colours at each height (the same as the map and its legend)
+  const stops = indexStops(ix, lo, hi, false).map(([v, col]) => ({ col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) }));
 
   return (
     <ChartCard icon={<Sprout size={17} />} title={`${info.label} over time`}
@@ -171,6 +169,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
                 if (!active || !r || r.mean == null) return null;
                 return <Tip title={date(r.date)} hint="Click to show this date on the map" rows={[
                   { color: indexColor(ix, r.mean), label: "Field average", value: num(r.mean) },
+                  ...(classOf(ix, r.mean) ? [{ color: "transparent", label: "Class", value: classOf(ix, r.mean)!.en }] : []),
                   { color: "color-mix(in srgb, var(--text-3) 35%, transparent)", label: "Most of the field", value: `${num(r.band[0])} – ${num(r.band[1])}` },
                   { color: "transparent", label: "Cloud-free", value: `${Math.round(r.o.valid_fraction * 100)} %` },
                 ]} />;
