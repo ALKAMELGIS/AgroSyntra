@@ -142,7 +142,8 @@ def _open_meteo(lat: float, lon: float) -> dict:
         "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
         "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover",
         "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m,cloud_cover,wind_direction_10m",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,"
+                 "relative_humidity_2m_mean,shortwave_radiation_sum,sunshine_duration,uv_index_max",
     }, "Open-Meteo")
     return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in ("current", "current_units", "hourly", "daily", "daily_units")}}
 
@@ -241,3 +242,25 @@ def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict
                        "rain_mm": round(a["rain"] / n_years, 1), "et0_mm": round(a["et0"] / n_years, 0),
                        "hot_days_over_40c": round(sum(1 for t in a["tmax"] if t >= 40) / n_years, 1)})
     return {"years": f"{start.year}-{end.year}", "lat": lat, "lon": lon, "months": months, "provider": "open-meteo-archive (ERA5)"}
+
+
+def day_conditions(fc: dict, i: int) -> dict:
+    """Day ``i`` of a forecast in plain numbers: temperature, humidity, wind, sun, rain, ET0 (whatever the provider gives)."""
+    d = fc.get("daily") or {}
+
+    def at(k):
+        v = d.get(k) or []
+        return v[i] if i < len(v) else None
+
+    day = (d.get("time") or [None] * (i + 1))[i]
+    hum = at("relative_humidity_2m_mean")
+    if hum is None and day:  # from the hourly values of that day
+        h = fc.get("hourly") or {}
+        vals = [v for t, v in zip(h.get("time") or [], h.get("relative_humidity_2m") or [], strict=False) if t and t.startswith(day) and v is not None]
+        hum = round(sum(vals) / len(vals)) if vals else None
+    rad = at("shortwave_radiation_sum")  # MJ/m2
+    sun = at("sunshine_duration")  # seconds
+    return {"date": day, "tmax": at("temperature_2m_max"), "tmin": at("temperature_2m_min"), "humidity_pct": round(hum) if hum is not None else None,
+            "wind_max_kmh": at("wind_speed_10m_max"), "rain_mm": at("precipitation_sum"), "rain_prob": at("precipitation_probability_max"),
+            "sun_kwh_m2": round(rad / 3.6, 1) if rad is not None else None, "sunshine_h": round(sun / 3600, 1) if sun is not None else None,
+            "uv_max": at("uv_index_max"), "et0_mm": at("et0_fao_evapotranspiration")}

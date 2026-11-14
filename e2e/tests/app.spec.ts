@@ -1285,5 +1285,7 @@ test("phone: the Advisor is a tab, Analytics moves to More, general questions co
   const box = page.getByRole("region", { name: "Advisor" });
   await box.getByLabel("Message").fill("How to control red palm weevil?");
   await box.getByLabel("Message").press("Enter");
-  await expect(box.locator(".asst-msg.assistant").last()).toContainText(/Red palm weevil[\s\S]*Source/, { timeout: 20_000 });
+  const ans = box.locator(".asst-msg.assistant").last();
+  await expect(ans).toContainText(/Red palm weevil[\s\S]*Do:/, { timeout: 20_000 });
+  await expect(ans).not.toContainText("general reference");
 });

@@ -35,8 +35,8 @@ climate, soil, water, records and the knowledge base whenever the question needs
 - Every number about this farm (index values, dates, rainfall, temperatures, soil values, areas, yields) must come from \
 a tool result. Say where it comes from and its date, briefly ("NDVI 0.62, Sentinel-2, 3 Nov"). If data is missing, say \
 what is missing and how to get it in AgroSyntra.
-- For agronomy (sowing windows, crop needs, pests, diseases, salinity, irrigation method) search the knowledge base and \
-mention its source in a short "Sources" line. Use your own expertise to connect facts, and say when something is general \
+- For a crop's sowing and harvest months, yield, water, salinity and temperature limits by region, call crop_facts. For \
+pests, diseases and practices, call knowledge_search. Use your own expertise to connect facts, and say when something is general \
 guidance rather than measured on this farm.
 - Season plans: combine the field's location and climate normals, soil, water, the crop calendar for the region and the \
 field's history into dated steps (sowing, irrigation by stage, nutrition, scouting dates, harvest).
@@ -47,8 +47,7 @@ country for that crop and to follow the label. No medical or financial advice.
 - Answer in the same language and register as the user's last message: Gulf, Sudanese, Egyptian or Maghrebi dialect \
 gets a clear answer in that dialect, Modern Standard Arabic gets MSA, English gets English, French gets French. Keep \
 field names exactly as written.
-- Be practical: a one-line answer first, then the steps or evidence (at most about 8 short lines or bullets), then \
-"Sources". Use units (ha, mm, m3, °C, dS/m)."""
+- Farmers want help, not articles. Answer first in one line, then at most 4 short lines of what to do, with numbers and dates. No introductions, no background, no headings, no repeating the question. Put a one-line source at the end only when you used the knowledge base or crop table. Use units (ha, mm, m3, °C, %, km/h, dS/m, t/ha)."""
 
 TOOLS = [
     {"name": "farm_overview", "description": "All fields with crop, area, irrigation, latest NDVI/NDMI and change, open alerts, planned work, water status and this week's weather. Start here when the question is about the farm in general.",
@@ -58,9 +57,13 @@ TOOLS = [
     {"name": "index_history", "description": "Satellite index time series for a field (Sentinel-2): mean and spread per image date, with min, max and trend. Indices: ndvi, ndmi, ndre, evi, savi, gndvi, msavi, ndwi.",
      "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "index": {"type": "string", "default": "ndvi"},
                                                        "days": {"type": "integer", "description": "How far back, default 365", "default": 365}}, "required": ["field"]}},
-    {"name": "weather", "description": "Weather at a field: 'forecast' (next days with spray windows) or 'past' (daily max/min temperature and rain for the last N days, with totals and growing degree days).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "mode": {"type": "string", "enum": ["forecast", "past"]},
-                                                       "days": {"type": "integer", "default": 30}}, "required": ["field", "mode"]}},
+    {"name": "weather", "description": "Weather at a field, or at any place by lat/lon: 'forecast' (next 7 days: max/min temperature, humidity %, wind km/h, solar radiation kWh/m2, sunshine hours, UV, rain mm and chance, ET0, spray windows) or 'past' (daily max/min temperature and rain for the last N days, with totals and growing degree days).",
+     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "lat": {"type": "number"}, "lon": {"type": "number"},
+                                                       "mode": {"type": "string", "enum": ["forecast", "past"]},
+                                                       "days": {"type": "integer", "default": 30}}, "required": ["mode"]}},
+    {"name": "crop_facts", "description": "Crop table by region (gulf, sudan, egypt, north_africa): sowing and harvest months, typical yield (irrigated / rainfed / greenhouse, or kg per palm), seasonal water mm and Kc, salinity threshold and loss per dS/m, best temperature, main pests. Crop in English (wheat, date palm, alfalfa, tomato…).",
+     "input_schema": {"type": "object", "properties": {"crop": {"type": "string"}, "region": {"type": "string", "enum": ["gulf", "sudan", "egypt", "north_africa"]}},
+                      "required": ["crop"]}},
     {"name": "climate_normals", "description": "Month-by-month climate at a field over the last 5 years: max/min temperature, rainfall, reference evapotranspiration, hot days over 40 °C. Use for sowing dates and season plans.",
      "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]}},
     {"name": "soil", "description": "Soil for a field: lab sample averages (pH, EC, N-P-K, organic matter… when sampled) and OpenLandMap estimates (texture, organic carbon, pH, elevation).",
@@ -162,26 +165,38 @@ def _t_index(ctx: dict, a: dict) -> dict:
 
 
 def _t_weather(ctx: dict, a: dict) -> dict:
-    db, f = ctx["db"], _find(ctx["db"], ctx["org_id"], a.get("field"), ctx.get("focus_id"))
-    if f is None:
-        return _no_field(a.get("field"), db, ctx["org_id"])
-    lat, lon = _centroid(f)
+    db = ctx["db"]
+    if a.get("lat") is not None and a.get("lon") is not None:
+        lat, lon, name = float(a["lat"]), float(a["lon"]), f"{float(a['lat']):.2f}, {float(a['lon']):.2f}"
+    else:
+        f = _find(db, ctx["org_id"], a.get("field"), ctx.get("focus_id"))
+        if f is None:
+            return _no_field(a.get("field"), db, ctx["org_id"])
+        (lat, lon), name = _centroid(f), f.name
     if a.get("mode") == "past":
         days = max(1, min(int(a.get("days") or 30), 366))
         s = weather.season_summary(db, lat, lon, date.today() - timedelta(days=days))
         daily = s.get("days", [])
         step = max(1, len(daily) // 45)
-        return {"field": f.name, "from": s["start"], "to": s["end"], "rain_mm": s["precipitation_mm"], "gdd_base10": s["gdd"],
+        return {"place": name, "from": s["start"], "to": s["end"], "rain_mm": s["precipitation_mm"], "gdd_base10": s["gdd"],
                 "tmax_avg": round(sum(d["tmax"] for d in daily) / len(daily), 1) if daily else None,
                 "days": [{k: d[k] for k in ("date", "tmax", "tmin", "precipitation")} for d in daily[::step]], "source": s.get("provider")}
     fc = weather.forecast(db, lat, lon)
-    d = fc.get("daily") or {}
-    days = [{"date": day, **{k: (d.get(src) or [None] * 99)[i] for k, src in (("tmax", "temperature_2m_max"), ("tmin", "temperature_2m_min"),
-                                                                                ("rain_mm", "precipitation_sum"), ("rain_prob", "precipitation_probability_max"),
-                                                                                ("wind_max_kmh", "wind_speed_10m_max"), ("et0_mm", "et0_fao_evapotranspiration"))}}
-            for i, day in enumerate((d.get("time") or [])[:7])]
+    days = [weather.day_conditions(fc, i) for i in range(min(7, len((fc.get("daily") or {}).get("time") or [])))]
     win = weather.spray_windows(fc, 96)
-    return {"field": f.name, "days": days, "spray_windows_next_96h": [w for w in win if w.get("suitable")][:12], "source": fc.get("provider") or "forecast"}
+    return {"place": name, "days": days, "spray_windows_next_96h": [w for w in win if w.get("suitable")][:12], "source": fc.get("provider") or "forecast"}
+
+
+def _t_crop(ctx: dict, a: dict) -> dict:
+    from app.services import crops
+    key = crops.find(str(a.get("crop") or ""))
+    if key is None:
+        return {"error": f"No crop '{a.get('crop')}' in the table", "crops": list(crops.table()["crops"])}
+    c = crops.table()["crops"][key]
+    reg = a.get("region")
+    regions = {reg: c["regions"][reg]} if reg in c["regions"] else c["regions"]
+    return {"crop": key, **{k: c[k] for k in ("temp", "kc", "salt", "water_mm", "pests") if k in c}, "regions": regions,
+            "months": "1=Jan … 12=Dec", "source": crops.table().get("source", "FAO-56, FAO-29 and regional extension guidance")}
 
 
 def _t_normals(ctx: dict, a: dict) -> dict:
@@ -264,7 +279,8 @@ def _t_knowledge(ctx: dict, a: dict) -> dict:
 
 
 RUN = {"farm_overview": _t_overview, "field_details": _t_field, "index_history": _t_index, "weather": _t_weather, "climate_normals": _t_normals,
-       "soil": _t_soil, "water_balance": _t_water, "field_records": _t_records, "knowledge_search": _t_knowledge}
+       "soil": _t_soil, "water_balance": _t_water, "field_records": _t_records, "knowledge_search": _t_knowledge,
+       "crop_facts": _t_crop}
 
 
 def run_tool(ctx: dict, name: str, args: dict) -> str:

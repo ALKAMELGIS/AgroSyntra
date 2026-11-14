@@ -1,0 +1,1687 @@
+{
+ "about": "Typical values per region for quick answers: sowing and harvest months, yield ranges (t/ha unless noted; national averages and good irrigated practice), crop water coefficient (FAO-56 Kc initial/mid/end), salt tolerance (soil ECe threshold dS/m and % yield loss per dS/m above it, FAO 29 / Maas-Hoffman), optimum temperature. Local varieties and extension advice take precedence.",
+ "crops": {
+  "wheat": {
+   "ar": "القمح",
+   "aliases": [
+    "wheat",
+    "قمح",
+    "حنطة"
+   ],
+   "temp": [
+    15,
+    24
+   ],
+   "kc": [
+    0.3,
+    1.15,
+    0.3
+   ],
+   "salt": [
+    6.0,
+    7.1
+   ],
+   "water_mm": [
+    450,
+    650
+   ],
+   "pests": [
+    "dis-wheat-rusts"
+   ],
+   "regions": {
+    "egypt": {
+     "sow": [
+      11,
+      11
+     ],
+     "harvest": [
+      4,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       6.0,
+       7.5
+      ]
+     },
+     "note_en": "best 15-30 Nov in the Delta",
+     "note_ar": "الأفضل 15–30 نوفمبر في الدلتا"
+    },
+    "sudan": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      3,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       2.0,
+       3.5
+      ]
+     },
+     "note_en": "sow by early Dec; later sowing meets March heat at grain fill",
+     "note_ar": "ازرع قبل أوائل ديسمبر؛ التأخير يعرّض امتلاء الحبوب لحر مارس"
+    },
+    "gulf": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      3,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       5.5,
+       7.0
+      ]
+     }
+    },
+    "north_africa": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      5,
+      6
+     ],
+     "yield": {
+      "rainfed": [
+       1.0,
+       2.5
+      ],
+      "irrigated": [
+       4.0,
+       6.0
+      ]
+     }
+    }
+   }
+  },
+  "barley": {
+   "ar": "الشعير",
+   "aliases": [
+    "barley",
+    "شعير"
+   ],
+   "temp": [
+    12,
+    22
+   ],
+   "kc": [
+    0.3,
+    1.15,
+    0.25
+   ],
+   "salt": [
+    8.0,
+    5.0
+   ],
+   "water_mm": [
+    350,
+    500
+   ],
+   "pests": [
+    "dis-wheat-rusts"
+   ],
+   "regions": {
+    "gulf": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      3,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       3.0,
+       5.0
+      ]
+     }
+    },
+    "egypt": {
+     "sow": [
+      11,
+      11
+     ],
+     "harvest": [
+      4,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       2.5,
+       3.5
+      ]
+     }
+    },
+    "north_africa": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      5,
+      6
+     ],
+     "yield": {
+      "rainfed": [
+       0.8,
+       1.8
+      ]
+     }
+    }
+   }
+  },
+  "sorghum": {
+   "ar": "الذرة الرفيعة",
+   "aliases": [
+    "sorghum",
+    "ذرة رفيعة",
+    "فتريتة",
+    "عيش"
+   ],
+   "temp": [
+    25,
+    32
+   ],
+   "kc": [
+    0.3,
+    1.0,
+    0.55
+   ],
+   "salt": [
+    6.8,
+    16.0
+   ],
+   "water_mm": [
+    450,
+    650
+   ],
+   "pests": [
+    "pest-striga",
+    "pest-fall-armyworm"
+   ],
+   "regions": {
+    "sudan": {
+     "sow": [
+      6,
+      7
+     ],
+     "harvest": [
+      11,
+      12
+     ],
+     "yield": {
+      "rainfed": [
+       0.5,
+       1.0
+      ],
+      "irrigated": [
+       1.5,
+       3.0
+      ]
+     },
+     "note_en": "sow with the first effective rains",
+     "note_ar": "ازرع مع أول أمطار فعّالة"
+    },
+    "egypt": {
+     "sow": [
+      5,
+      6
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       4.0,
+       6.0
+      ]
+     }
+    },
+    "gulf": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      6,
+      7
+     ],
+     "yield": {
+      "irrigated": [
+       3.0,
+       5.0
+      ]
+     },
+     "note_en": "mostly grown for fodder",
+     "note_ar": "يُزرع غالباً كعلف"
+    }
+   }
+  },
+  "millet": {
+   "ar": "الدخن",
+   "aliases": [
+    "millet",
+    "دخن"
+   ],
+   "temp": [
+    25,
+    35
+   ],
+   "kc": [
+    0.3,
+    1.0,
+    0.3
+   ],
+   "salt": [
+    6.0,
+    10.0
+   ],
+   "water_mm": [
+    300,
+    450
+   ],
+   "pests": [
+    "pest-striga"
+   ],
+   "regions": {
+    "sudan": {
+     "sow": [
+      6,
+      7
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "rainfed": [
+       0.3,
+       0.7
+      ]
+     },
+     "note_en": "sandy rainfed west (Kordofan, Darfur)",
+     "note_ar": "المناطق الرملية المطرية في الغرب (كردفان ودارفور)"
+    }
+   }
+  },
+  "maize": {
+   "ar": "الذرة الشامية",
+   "aliases": [
+    "maize",
+    "corn",
+    "ذرة شامية",
+    "ذرة صفراء",
+    "ذرة"
+   ],
+   "temp": [
+    20,
+    30
+   ],
+   "kc": [
+    0.3,
+    1.2,
+    0.35
+   ],
+   "salt": [
+    1.7,
+    12.0
+   ],
+   "water_mm": [
+    500,
+    800
+   ],
+   "pests": [
+    "pest-fall-armyworm"
+   ],
+   "regions": {
+    "egypt": {
+     "sow": [
+      5,
+      6
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       7.0,
+       8.5
+      ]
+     }
+    },
+    "sudan": {
+     "sow": [
+      7,
+      8
+     ],
+     "harvest": [
+      11,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       2.0,
+       4.0
+      ]
+     }
+    },
+    "gulf": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      1,
+      2
+     ],
+     "yield": {
+      "irrigated": [
+       40.0,
+       60.0
+      ]
+     },
+     "unit": "t/ha green fodder",
+     "note_en": "fodder or silage in the cool months",
+     "note_ar": "علف أو سيلاج في الأشهر الباردة"
+    }
+   }
+  },
+  "cotton": {
+   "ar": "القطن",
+   "aliases": [
+    "cotton",
+    "قطن"
+   ],
+   "temp": [
+    22,
+    32
+   ],
+   "kc": [
+    0.35,
+    1.15,
+    0.6
+   ],
+   "salt": [
+    7.7,
+    5.2
+   ],
+   "water_mm": [
+    700,
+    1200
+   ],
+   "pests": [
+    "pest-whitefly-cotton"
+   ],
+   "regions": {
+    "sudan": {
+     "sow": [
+      7,
+      8
+     ],
+     "harvest": [
+      1,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       1.5,
+       3.0
+      ]
+     },
+     "unit": "t/ha seed cotton"
+    },
+    "egypt": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       2.5,
+       3.5
+      ]
+     },
+     "unit": "t/ha seed cotton"
+    }
+   }
+  },
+  "groundnut": {
+   "ar": "الفول السوداني",
+   "aliases": [
+    "groundnut",
+    "peanut",
+    "فول سوداني"
+   ],
+   "temp": [
+    25,
+    30
+   ],
+   "kc": [
+    0.4,
+    1.15,
+    0.6
+   ],
+   "salt": [
+    3.2,
+    29.0
+   ],
+   "water_mm": [
+    500,
+    700
+   ],
+   "pests": [],
+   "regions": {
+    "sudan": {
+     "sow": [
+      6,
+      7
+     ],
+     "harvest": [
+      10,
+      11
+     ],
+     "yield": {
+      "rainfed": [
+       0.6,
+       1.2
+      ],
+      "irrigated": [
+       2.5,
+       3.5
+      ]
+     },
+     "unit": "t/ha pods"
+    },
+    "egypt": {
+     "sow": [
+      4,
+      5
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       3.0,
+       4.0
+      ]
+     },
+     "unit": "t/ha pods"
+    }
+   }
+  },
+  "sesame": {
+   "ar": "السمسم",
+   "aliases": [
+    "sesame",
+    "سمسم"
+   ],
+   "temp": [
+    25,
+    32
+   ],
+   "kc": [
+    0.35,
+    1.1,
+    0.25
+   ],
+   "salt": [
+    3.0,
+    10.0
+   ],
+   "water_mm": [
+    400,
+    550
+   ],
+   "pests": [],
+   "regions": {
+    "sudan": {
+     "sow": [
+      7,
+      7
+     ],
+     "harvest": [
+      10,
+      11
+     ],
+     "yield": {
+      "rainfed": [
+       0.2,
+       0.5
+      ]
+     },
+     "note_en": "harvest when lower capsules turn yellow; very sensitive to waterlogging",
+     "note_ar": "احصد عند اصفرار الكبسولات السفلى؛ حساس جداً لتجمّع الماء"
+    },
+    "egypt": {
+     "sow": [
+      5,
+      6
+     ],
+     "harvest": [
+      9,
+      9
+     ],
+     "yield": {
+      "irrigated": [
+       1.0,
+       1.5
+      ]
+     }
+    }
+   }
+  },
+  "tomato": {
+   "ar": "الطماطم",
+   "aliases": [
+    "tomato",
+    "طماطم",
+    "بندورة",
+    "tomatoes"
+   ],
+   "temp": [
+    18,
+    29
+   ],
+   "kc": [
+    0.6,
+    1.15,
+    0.8
+   ],
+   "salt": [
+    2.5,
+    9.9
+   ],
+   "water_mm": [
+    400,
+    600
+   ],
+   "pests": [
+    "pest-tuta",
+    "dis-tylcv",
+    "dis-late-blight",
+    "dis-early-blight",
+    "pest-nematodes"
+   ],
+   "regions": {
+    "gulf": {
+     "sow": [
+      9,
+      10
+     ],
+     "harvest": [
+      12,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       30.0,
+       60.0
+      ],
+      "greenhouse": [
+       100.0,
+       250.0
+      ]
+     },
+     "note_en": "open field Sep-Oct transplant; summer only in cooled greenhouses",
+     "note_ar": "الحقل المكشوف يُشتل سبتمبر–أكتوبر؛ الصيف في البيوت المحمية المبرّدة فقط"
+    },
+    "egypt": {
+     "sow": [
+      8,
+      9
+     ],
+     "harvest": [
+      11,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       35.0,
+       50.0
+      ]
+     },
+     "note_en": "three seasons: winter, summer, nili",
+     "note_ar": "ثلاث عروات: شتوية وصيفية ونيلية"
+    },
+    "sudan": {
+     "sow": [
+      9,
+      10
+     ],
+     "harvest": [
+      12,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       30.0
+      ]
+     }
+    },
+    "north_africa": {
+     "sow": [
+      2,
+      4
+     ],
+     "harvest": [
+      6,
+      9
+     ],
+     "yield": {
+      "irrigated": [
+       40.0,
+       80.0
+      ]
+     }
+    }
+   }
+  },
+  "cucumber": {
+   "ar": "الخيار",
+   "aliases": [
+    "cucumber",
+    "خيار",
+    "cucumbers"
+   ],
+   "temp": [
+    20,
+    30
+   ],
+   "kc": [
+    0.6,
+    1.0,
+    0.75
+   ],
+   "salt": [
+    2.5,
+    13.0
+   ],
+   "water_mm": [
+    300,
+    500
+   ],
+   "pests": [
+    "dis-powdery-mildew",
+    "dis-downy-mildew",
+    "pest-spider-mites"
+   ],
+   "regions": {
+    "gulf": {
+     "sow": [
+      9,
+      10
+     ],
+     "harvest": [
+      11,
+      4
+     ],
+     "yield": {
+      "greenhouse": [
+       100.0,
+       200.0
+      ],
+      "irrigated": [
+       20.0,
+       35.0
+      ]
+     }
+    },
+    "egypt": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      4,
+      6
+     ],
+     "yield": {
+      "irrigated": [
+       20.0,
+       30.0
+      ]
+     }
+    }
+   }
+  },
+  "potato": {
+   "ar": "البطاطس",
+   "aliases": [
+    "potato",
+    "بطاطس",
+    "بطاطا",
+    "potatoes"
+   ],
+   "temp": [
+    15,
+    22
+   ],
+   "kc": [
+    0.5,
+    1.15,
+    0.75
+   ],
+   "salt": [
+    1.7,
+    12.0
+   ],
+   "water_mm": [
+    450,
+    650
+   ],
+   "pests": [
+    "dis-late-blight",
+    "dis-early-blight"
+   ],
+   "regions": {
+    "egypt": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      1,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       25.0,
+       30.0
+      ]
+     },
+     "note_en": "winter crop; a summer crop is planted Jan-Feb",
+     "note_ar": "عروة شتوية؛ والعروة الصيفية تُزرع يناير–فبراير"
+    },
+    "gulf": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      2,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       20.0,
+       30.0
+      ]
+     }
+    },
+    "sudan": {
+     "sow": [
+      11,
+      11
+     ],
+     "harvest": [
+      2,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       25.0
+      ]
+     }
+    },
+    "north_africa": {
+     "sow": [
+      1,
+      3
+     ],
+     "harvest": [
+      5,
+      7
+     ],
+     "yield": {
+      "irrigated": [
+       25.0,
+       35.0
+      ]
+     }
+    }
+   }
+  },
+  "onion": {
+   "ar": "البصل",
+   "aliases": [
+    "onion",
+    "بصل",
+    "onions"
+   ],
+   "temp": [
+    13,
+    24
+   ],
+   "kc": [
+    0.7,
+    1.05,
+    0.75
+   ],
+   "salt": [
+    1.2,
+    16.0
+   ],
+   "water_mm": [
+    350,
+    550
+   ],
+   "pests": [
+    "pest-thrips"
+   ],
+   "regions": {
+    "sudan": {
+     "sow": [
+      10,
+      12
+     ],
+     "harvest": [
+      3,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       25.0
+      ]
+     },
+     "note_en": "nursery Sep-Oct, transplant Oct-Dec",
+     "note_ar": "المشتل سبتمبر–أكتوبر والشتل أكتوبر–ديسمبر"
+    },
+    "egypt": {
+     "sow": [
+      10,
+      12
+     ],
+     "harvest": [
+      3,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       30.0,
+       40.0
+      ]
+     }
+    },
+    "gulf": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      3,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       20.0,
+       30.0
+      ]
+     }
+    },
+    "north_africa": {
+     "sow": [
+      10,
+      12
+     ],
+     "harvest": [
+      5,
+      6
+     ],
+     "yield": {
+      "irrigated": [
+       25.0,
+       35.0
+      ]
+     }
+    }
+   }
+  },
+  "date palm": {
+   "ar": "النخيل",
+   "aliases": [
+    "date palm",
+    "date",
+    "palm",
+    "نخيل",
+    "نخل",
+    "نخلة",
+    "تمر",
+    "تمور",
+    "dates",
+    "palms"
+   ],
+   "temp": [
+    25,
+    40
+   ],
+   "kc": [
+    0.9,
+    0.95,
+    0.95
+   ],
+   "salt": [
+    4.0,
+    3.6
+   ],
+   "water_mm": [
+    1500,
+    2500
+   ],
+   "pests": [
+    "pest-red-palm-weevil",
+    "pest-dubas-bug",
+    "pest-date-mite",
+    "dis-black-scorch"
+   ],
+   "regions": {
+    "gulf": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      7,
+      10
+     ],
+     "yield": {
+      "kg_per_palm": [
+       60.0,
+       100.0
+      ]
+     },
+     "sow_label_en": "pollination",
+     "sow_label_ar": "التلقيح",
+     "note_en": "early varieties (Khalas, Lulu) Jul-Aug, late Sep-Oct",
+     "note_ar": "الأصناف المبكرة (الخلاص، اللولو) يوليو–أغسطس والمتأخرة سبتمبر–أكتوبر"
+    },
+    "egypt": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      8,
+      11
+     ],
+     "yield": {
+      "kg_per_palm": [
+       80.0,
+       120.0
+      ]
+     },
+     "sow_label_en": "pollination",
+     "sow_label_ar": "التلقيح"
+    },
+    "sudan": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      7,
+      9
+     ],
+     "yield": {
+      "kg_per_palm": [
+       20.0,
+       40.0
+      ]
+     },
+     "sow_label_en": "pollination",
+     "sow_label_ar": "التلقيح"
+    },
+    "north_africa": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      9,
+      11
+     ],
+     "yield": {
+      "kg_per_palm": [
+       40.0,
+       60.0
+      ]
+     },
+     "sow_label_en": "pollination",
+     "sow_label_ar": "التلقيح"
+    }
+   }
+  },
+  "alfalfa": {
+   "ar": "البرسيم الحجازي",
+   "aliases": [
+    "alfalfa",
+    "lucerne",
+    "برسيم حجازي",
+    "جت",
+    "فصة"
+   ],
+   "temp": [
+    18,
+    30
+   ],
+   "kc": [
+    0.4,
+    1.15,
+    1.1
+   ],
+   "salt": [
+    2.0,
+    7.3
+   ],
+   "water_mm": [
+    1500,
+    2200
+   ],
+   "pests": [],
+   "regions": {
+    "gulf": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      1,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       25.0
+      ]
+     },
+     "unit": "t/ha/year dry matter",
+     "note_en": "cut every 25-35 days; growth slows in Jul-Aug heat",
+     "note_ar": "حشّة كل 25–35 يوماً؛ يضعف النمو في حر يوليو–أغسطس"
+    },
+    "egypt": {
+     "sow": [
+      9,
+      11
+     ],
+     "harvest": [
+      1,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       12.0,
+       18.0
+      ]
+     },
+     "unit": "t/ha/year dry matter"
+    },
+    "sudan": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      1,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       25.0
+      ]
+     },
+     "unit": "t/ha/year dry matter"
+    },
+    "north_africa": {
+     "sow": [
+      9,
+      10
+     ],
+     "harvest": [
+      3,
+      11
+     ],
+     "yield": {
+      "irrigated": [
+       10.0,
+       15.0
+      ]
+     },
+     "unit": "t/ha/year dry matter"
+    }
+   }
+  },
+  "rhodes grass": {
+   "ar": "حشيشة الرودس",
+   "aliases": [
+    "rhodes",
+    "rhodes grass",
+    "رودس"
+   ],
+   "temp": [
+    22,
+    35
+   ],
+   "kc": [
+    0.5,
+    1.0,
+    0.95
+   ],
+   "salt": [
+    7.0,
+    4.0
+   ],
+   "water_mm": [
+    1500,
+    2200
+   ],
+   "pests": [],
+   "regions": {
+    "gulf": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      1,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       20.0,
+       30.0
+      ]
+     },
+     "unit": "t/ha/year dry matter",
+     "note_en": "also sown Sep-Oct; cut every 30-40 days",
+     "note_ar": "يُزرع أيضاً سبتمبر–أكتوبر؛ حشّة كل 30–40 يوماً"
+    }
+   }
+  },
+  "berseem": {
+   "ar": "البرسيم المصري",
+   "aliases": [
+    "berseem",
+    "egyptian clover",
+    "برسيم مصري",
+    "برسيم"
+   ],
+   "temp": [
+    12,
+    25
+   ],
+   "kc": [
+    0.4,
+    1.0,
+    0.9
+   ],
+   "salt": [
+    4.0,
+    6.0
+   ],
+   "water_mm": [
+    500,
+    700
+   ],
+   "pests": [],
+   "regions": {
+    "egypt": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      12,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       60.0,
+       90.0
+      ]
+     },
+     "unit": "t/ha fresh (4-6 cuts)"
+    }
+   }
+  },
+  "faba bean": {
+   "ar": "الفول البلدي",
+   "aliases": [
+    "faba",
+    "faba bean",
+    "broad bean",
+    "فول بلدي",
+    "فول مصري",
+    "فول"
+   ],
+   "temp": [
+    12,
+    22
+   ],
+   "kc": [
+    0.5,
+    1.15,
+    0.3
+   ],
+   "salt": [
+    1.6,
+    9.6
+   ],
+   "water_mm": [
+    350,
+    500
+   ],
+   "pests": [
+    "pest-orobanche"
+   ],
+   "regions": {
+    "egypt": {
+     "sow": [
+      10,
+      11
+     ],
+     "harvest": [
+      3,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       3.0,
+       4.0
+      ]
+     }
+    },
+    "sudan": {
+     "sow": [
+      11,
+      11
+     ],
+     "harvest": [
+      3,
+      3
+     ],
+     "yield": {
+      "irrigated": [
+       2.0,
+       3.0
+      ]
+     },
+     "note_en": "Northern State",
+     "note_ar": "الولاية الشمالية"
+    },
+    "north_africa": {
+     "sow": [
+      11,
+      12
+     ],
+     "harvest": [
+      5,
+      6
+     ],
+     "yield": {
+      "rainfed": [
+       0.8,
+       1.5
+      ]
+     }
+    }
+   }
+  },
+  "rice": {
+   "ar": "الأرز",
+   "aliases": [
+    "rice",
+    "أرز",
+    "رز"
+   ],
+   "temp": [
+    22,
+    32
+   ],
+   "kc": [
+    1.05,
+    1.2,
+    0.75
+   ],
+   "salt": [
+    3.0,
+    12.0
+   ],
+   "water_mm": [
+    1200,
+    1800
+   ],
+   "pests": [],
+   "regions": {
+    "egypt": {
+     "sow": [
+      5,
+      6
+     ],
+     "harvest": [
+      9,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       9.0,
+       10.0
+      ]
+     },
+     "unit": "t/ha paddy",
+     "note_en": "area set by government quota",
+     "note_ar": "المساحة محددة بحصص حكومية"
+    }
+   }
+  },
+  "sugarcane": {
+   "ar": "قصب السكر",
+   "aliases": [
+    "sugarcane",
+    "قصب السكر",
+    "قصب"
+   ],
+   "temp": [
+    24,
+    34
+   ],
+   "kc": [
+    0.4,
+    1.25,
+    0.75
+   ],
+   "salt": [
+    1.7,
+    5.9
+   ],
+   "water_mm": [
+    1800,
+    2500
+   ],
+   "pests": [],
+   "regions": {
+    "egypt": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      1,
+      5
+     ],
+     "yield": {
+      "irrigated": [
+       100.0,
+       120.0
+      ]
+     },
+     "unit": "t/ha cane"
+    },
+    "sudan": {
+     "sow": [
+      9,
+      11
+     ],
+     "harvest": [
+      11,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       80.0,
+       110.0
+      ]
+     },
+     "unit": "t/ha cane"
+    }
+   }
+  },
+  "citrus": {
+   "ar": "الحمضيات",
+   "aliases": [
+    "citrus",
+    "orange",
+    "lime",
+    "lemon",
+    "mandarin",
+    "حمضيات",
+    "برتقال",
+    "ليمون",
+    "يوسفي"
+   ],
+   "temp": [
+    13,
+    30
+   ],
+   "kc": [
+    0.7,
+    0.65,
+    0.7
+   ],
+   "salt": [
+    1.7,
+    16.0
+   ],
+   "water_mm": [
+    900,
+    1200
+   ],
+   "pests": [],
+   "regions": {
+    "egypt": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      11,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       20.0,
+       30.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير"
+    },
+    "north_africa": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      11,
+      4
+     ],
+     "yield": {
+      "irrigated": [
+       15.0,
+       30.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير"
+    },
+    "gulf": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      1,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       10.0,
+       20.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير",
+     "note_en": "limes fruit most of the year",
+     "note_ar": "الليمون يثمر معظم السنة"
+    }
+   }
+  },
+  "olive": {
+   "ar": "الزيتون",
+   "aliases": [
+    "olive",
+    "زيتون",
+    "olives"
+   ],
+   "temp": [
+    15,
+    30
+   ],
+   "kc": [
+    0.65,
+    0.7,
+    0.7
+   ],
+   "salt": [
+    4.0,
+    10.0
+   ],
+   "water_mm": [
+    500,
+    800
+   ],
+   "pests": [],
+   "regions": {
+    "north_africa": {
+     "sow": [
+      4,
+      5
+     ],
+     "harvest": [
+      10,
+      1
+     ],
+     "yield": {
+      "rainfed": [
+       1.0,
+       3.0
+      ],
+      "irrigated": [
+       5.0,
+       10.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير",
+     "note_en": "alternate bearing: big and small years",
+     "note_ar": "معاومة: سنة حمل غزير وسنة خفيف"
+    },
+    "egypt": {
+     "sow": [
+      3,
+      4
+     ],
+     "harvest": [
+      9,
+      12
+     ],
+     "yield": {
+      "irrigated": [
+       5.0,
+       10.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير"
+    }
+   }
+  },
+  "mango": {
+   "ar": "المانجو",
+   "aliases": [
+    "mango",
+    "مانجو",
+    "منجا",
+    "mangoes"
+   ],
+   "temp": [
+    24,
+    32
+   ],
+   "kc": [
+    0.6,
+    0.8,
+    0.8
+   ],
+   "salt": [
+    1.0,
+    15.0
+   ],
+   "water_mm": [
+    900,
+    1300
+   ],
+   "pests": [
+    "dis-powdery-mildew"
+   ],
+   "regions": {
+    "egypt": {
+     "sow": [
+      2,
+      3
+     ],
+     "harvest": [
+      7,
+      10
+     ],
+     "yield": {
+      "irrigated": [
+       8.0,
+       12.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير"
+    },
+    "sudan": {
+     "sow": [
+      12,
+      2
+     ],
+     "harvest": [
+      4,
+      7
+     ],
+     "yield": {
+      "irrigated": [
+       10.0,
+       15.0
+      ]
+     },
+     "sow_label_en": "flowering",
+     "sow_label_ar": "التزهير"
+    }
+   }
+  }
+ }
+}

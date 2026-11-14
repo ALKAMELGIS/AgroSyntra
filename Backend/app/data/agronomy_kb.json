@@ -1,167 +1,841 @@
 {
-  "about": "AgroSyntra agronomic knowledge base: general reference for the Advisor. Typical values for the regions named; local varieties, soils and extension advice take precedence. Pesticide products and doses always follow the label and national registration.",
-  "regions": {
-    "gulf": "UAE, Saudi Arabia, Oman, Qatar, Bahrain, Kuwait: hot arid, irrigated, sandy soils, saline water common",
-    "sudan": "Sudan: Gezira/Rahad/New Halfa irrigated schemes, rainfed clay plains (east, centre), sandy rainfed west (Kordofan, Darfur)",
-    "egypt": "Egypt: irrigated Nile valley and Delta, new lands on sandy desert soils",
-    "north_africa": "Morocco, Algeria, Tunisia, Libya: Mediterranean rainfed cereals and olives, irrigated perimeters",
-    "global": "general guidance"
+ "about": "AgroSyntra agronomic knowledge base: general reference for the Advisor. Typical values for the regions named; local varieties, soils and extension advice take precedence. Pesticide products and doses always follow the label and national registration.",
+ "regions": {
+  "gulf": "UAE, Saudi Arabia, Oman, Qatar, Bahrain, Kuwait: hot arid, irrigated, sandy soils, saline water common",
+  "sudan": "Sudan: Gezira/Rahad/New Halfa irrigated schemes, rainfed clay plains (east, centre), sandy rainfed west (Kordofan, Darfur)",
+  "egypt": "Egypt: irrigated Nile valley and Delta, new lands on sandy desert soils",
+  "north_africa": "Morocco, Algeria, Tunisia, Libya: Mediterranean rainfed cereals and olives, irrigated perimeters",
+  "global": "general guidance"
+ },
+ "entries": [
+  {
+   "id": "crop-date-palm",
+   "kind": "crop",
+   "title": "Date palm (Phoenix dactylifera)",
+   "ar": "نخيل نخلة تمر تمور",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "gulf",
+    "sudan",
+    "egypt",
+    "north_africa"
+   ],
+   "text": "Calendar (Gulf): pollination Feb-Mar as spathes open; fruit thinning and bunch bending Apr-May; bunch bagging against birds and rain Jun; harvest Jul-Oct depending on variety (early: Khalas, Lulu; late: Khenaizi, Fard). Water: one of the most drought-tolerant fruit crops but yields fall without irrigation; mature palms in the UAE commonly need roughly 150-250 m3 per palm per year with bubbler/drip, highest Jun-Aug. FAO-56 Kc about 0.9-0.95. Salinity: tolerant, yield starts to fall above soil ECe ~4 dS/m (about 3.6% per dS/m), established palms survive much higher. Nutrition: N split in spring and after harvest; K for fruit quality; manure in winter. Main threats: red palm weevil, dubas bug, Old World date mite, black scorch, Bayoud (North Africa). NDVI of palm groves is moderate (0.3-0.5) because the canopy is open; compare a field with its own history rather than with grain crops.",
+   "source": "FAO Date palm cultivation (Plant Production and Protection Paper 156, rev.1); FAO-56; Ayers & Westcot FAO 29; MOCCAE (UAE) guidance"
   },
-  "entries": [
-    {"id": "crop-date-palm", "kind": "crop", "title": "Date palm (Phoenix dactylifera)", "ar": "نخيل نخلة تمر تمور", "crops": ["date palm"], "regions": ["gulf", "sudan", "egypt", "north_africa"],
-     "text": "Calendar (Gulf): pollination Feb-Mar as spathes open; fruit thinning and bunch bending Apr-May; bunch bagging against birds and rain Jun; harvest Jul-Oct depending on variety (early: Khalas, Lulu; late: Khenaizi, Fard). Water: one of the most drought-tolerant fruit crops but yields fall without irrigation; mature palms in the UAE commonly need roughly 150-250 m3 per palm per year with bubbler/drip, highest Jun-Aug. FAO-56 Kc about 0.9-0.95. Salinity: tolerant, yield starts to fall above soil ECe ~4 dS/m (about 3.6% per dS/m), established palms survive much higher. Nutrition: N split in spring and after harvest; K for fruit quality; manure in winter. Main threats: red palm weevil, dubas bug, Old World date mite, black scorch, Bayoud (North Africa). NDVI of palm groves is moderate (0.3-0.5) because the canopy is open; compare a field with its own history rather than with grain crops.",
-     "source": "FAO Date palm cultivation (Plant Production and Protection Paper 156, rev.1); FAO-56; Ayers & Westcot FAO 29; MOCCAE (UAE) guidance"},
-    {"id": "crop-alfalfa", "kind": "crop", "title": "Alfalfa / lucerne", "ar": "برسيم حجازي جت فصة رودس علف", "crops": ["alfalfa"], "regions": ["gulf", "sudan", "egypt", "north_africa"],
-     "text": "Sowing: Oct-Nov in the Gulf and Sudan (cool season establishment), Sep-Nov in Egypt and North Africa; seed ~25-30 kg/ha. Cutting every 25-35 days at early bloom (10% flowers); growth slows and stands thin in Jul-Aug heat in the Gulf. Water: very high use (FAO-56 average Kc ~0.95 over cutting cycles, ~1.15-1.2 at full cover); in the UAE seasonal demand can exceed 20,000 m3/ha, which is why fodder area is restricted in several Gulf countries. Salinity: moderately sensitive, threshold ECe ~2 dS/m, ~7% yield loss per dS/m. Fixes its own N; needs P and K, sulphur and boron on sandy soils. Watch: aphids, alfalfa weevil, leaf spots, root rot under waterlogging. NDVI drops sharply after each cut; read recovery 10-15 days after cutting, not the drop itself.",
-     "source": "FAO-56 (Allen et al. 1998); FAO 29 (Ayers & Westcot 1985); FAO Grassland Index"},
-    {"id": "crop-rhodes-grass", "kind": "crop", "title": "Rhodes grass (Chloris gayana)", "ar": "حشيشة رودس رودس علف", "crops": ["rhodes grass"], "regions": ["gulf", "sudan"],
-     "text": "Perennial warm-season fodder grass widely grown in the Gulf. Planting Mar-Apr or Sep-Oct; cut every 30-40 days in summer, slower in winter. Tolerates salinity better than alfalfa (moderately tolerant), which is why it is common on saline Gulf farms, but still uses a lot of water. Nitrogen after each cut (split doses) drives yield. NDVI falls after each cut and recovers in 2-3 weeks.",
-     "source": "FAO Grassland Index: Chloris gayana; ICBA (Dubai) forage research"},
-    {"id": "crop-wheat", "kind": "crop", "title": "Wheat", "ar": "قمح حنطة", "crops": ["wheat"], "regions": ["gulf", "sudan", "egypt", "north_africa"],
-     "text": "Sowing windows: Egypt 15-30 Nov in the Delta and early-mid Nov in Upper Egypt, harvest Apr-May; Sudan (Gezira, northern irrigated areas) mid-Nov to early Dec - later sowing loses yield because of March heat at grain fill, harvest Mar; North Africa rainfed Nov-Dec, harvest May-Jun; Gulf (Saudi Arabia, irrigated) Nov-Dec, harvest Mar-Apr. Heat above ~30-32 C at flowering and grain fill cuts yield. FAO-56 Kc 0.3 initial, 1.15 mid, 0.25-0.4 late. Salinity: tolerant, threshold ECe ~6 dS/m, ~7% loss per dS/m. N in 2-3 splits (sowing, tillering, booting). Diseases: yellow (stripe) rust in cool humid spells, leaf and stem rust, septoria; pests: aphids. Peak NDVI usually at heading (~0.7-0.85 in good irrigated crops).",
-     "source": "FAO-56; FAO 29; ARC Egypt wheat recommendations; ARC Sudan; CIMMYT"},
-    {"id": "crop-barley", "kind": "crop", "title": "Barley", "ar": "شعير", "crops": ["barley"], "regions": ["gulf", "north_africa", "egypt"],
-     "text": "Winter cereal, sown Nov-Dec; the most salt-tolerant common cereal (threshold ECe ~8 dS/m, ~5% loss per dS/m), used on saline and marginal land and as fodder. FAO-56 Kc 0.3 / 1.15 / 0.25. Rainfed in North Africa with 250-400 mm.",
-     "source": "FAO-56; FAO 29; ICARDA"},
-    {"id": "crop-sorghum", "kind": "crop", "title": "Sorghum", "ar": "ذرة رفيعة فتريتة ذرة سودانية دخن", "crops": ["sorghum"], "regions": ["sudan", "gulf", "egypt"],
-     "text": "Sudan's main staple. Rainfed sowing with the onset of rains, usually late Jun to mid Jul in the central and eastern clay plains; irrigated Gezira sowing Jul; harvest Nov-Dec. Grown as summer fodder in the Gulf. Drought and heat tolerant; salinity tolerant (threshold ECe ~6.8 dS/m). FAO-56 Kc 0.3 / 1.0-1.1 / 0.55. Threats: Striga (witchweed) on poor sandy soils, stem borers, fall armyworm, sorghum midge, grain mould when rain falls at maturity, birds (quelea). Rainfed yields follow the rainy season closely: compare NDVI with rainfall from the same weeks.",
-     "source": "FAO GIEWS Sudan crop calendar; FAO-56; FAO 29; ARC Sudan"},
-    {"id": "crop-millet", "kind": "crop", "title": "Pearl millet", "ar": "دخن", "crops": ["millet"], "regions": ["sudan"],
-     "text": "Staple of the sandy rainfed west of Sudan (Kordofan, Darfur). Sown Jun-Jul with the first effective rains (about 20-25 mm), harvest Sep-Oct. Very drought tolerant; short season (75-100 days). Threats: Striga, downy mildew, millet head miner, birds.",
-     "source": "FAO GIEWS Sudan crop calendar; ICRISAT"},
-    {"id": "crop-maize", "kind": "crop", "title": "Maize", "ar": "ذرة شامية ذرة صفراء", "crops": ["maize"], "regions": ["egypt", "sudan", "gulf"],
-     "text": "Egypt: summer crop sown May-Jun (after wheat or berseem), harvest Sep-Oct; nili (late) sowing Jul-Aug. Sudan: irrigated summer and winter plantings. Gulf: fodder maize in the cooler months. FAO-56 Kc 0.3 / 1.2 / 0.35-0.6. Salinity: moderately sensitive, threshold ECe ~1.7 dS/m, ~12% loss per dS/m. Water stress at tasselling-silking costs most yield. Pests: fall armyworm (present in Egypt and Sudan since ~2018-2019), stem borers; disease: late wilt in Egypt.",
-     "source": "FAO-56; FAO 29; ARC Egypt maize program; FAO Fall Armyworm guidance"},
-    {"id": "crop-cotton", "kind": "crop", "title": "Cotton", "ar": "قطن", "crops": ["cotton"], "regions": ["sudan", "egypt"],
-     "text": "Sudan (Gezira, Rahad): sowing Jul-Aug, picking Jan-Mar. Egypt: sowing Mar-Apr, harvest Sep-Oct. FAO-56 Kc 0.35 / 1.15-1.2 / 0.5-0.7. Salinity: tolerant, threshold ECe ~7.7 dS/m. Pests: whitefly (honeydew makes 'sticky cotton'), jassids, aphids, pink and American bollworm; IPM thresholds and resistance management matter because of heavy spraying history.",
-     "source": "FAO-56; FAO 29; ARC Sudan cotton research; ARC Egypt cotton research institute"},
-    {"id": "crop-groundnut", "kind": "crop", "title": "Groundnut (peanut)", "ar": "فول سوداني", "crops": ["groundnut"], "regions": ["sudan", "egypt"],
-     "text": "Sudan: rainfed and irrigated, sown Jun-Jul, harvest Oct-Nov. Egypt: sandy new lands, sown Apr-May. Needs light, well-drained soil and calcium at pegging (gypsum). FAO-56 Kc 0.4 / 1.15 / 0.6. Aflatoxin risk when pods dry slowly or are damaged: harvest on time, dry fast, store dry.",
-     "source": "FAO-56; ICRISAT; ARC Sudan"},
-    {"id": "crop-sesame", "kind": "crop", "title": "Sesame", "ar": "سمسم", "crops": ["sesame"], "regions": ["sudan", "egypt"],
-     "text": "Major Sudanese export crop on the rainfed clay plains (Gedaref, Blue Nile). Sown Jul with the rains, harvest Oct-Nov; capsules shatter, so cut when lower capsules turn yellow and dry in stooks. Very sensitive to waterlogging.",
-     "source": "FAO GIEWS Sudan crop calendar; ARC Sudan"},
-    {"id": "crop-tomato", "kind": "crop", "title": "Tomato", "ar": "طماطم بندورة", "crops": ["tomato"], "regions": ["gulf", "sudan", "egypt", "north_africa"],
-     "text": "Gulf open field: transplant Sep-Oct, harvest Dec-Apr; summer only in cooled greenhouses. Sudan: winter season Sep-Oct transplanting. Egypt: three seasons (winter, summer, nili). Fruit set fails above ~35 C day or ~22 C night. FAO-56 Kc 0.6 / 1.15 / 0.7-0.9. Salinity: moderately sensitive, threshold ECe ~2.5 dS/m, ~10% loss per dS/m. Threats: Tuta absoluta, whitefly and TYLCV, early and late blight, root-knot nematodes, spider mites.",
-     "source": "FAO-56; FAO 29; CABI Crop Protection Compendium"},
-    {"id": "crop-cucumber", "kind": "crop", "title": "Cucumber and cucurbits", "ar": "خيار كوسة شمام بطيخ قرعيات", "crops": ["cucumber", "melon", "watermelon", "squash"], "regions": ["gulf", "egypt", "sudan"],
-     "text": "Gulf: mostly greenhouse, open field Oct-Mar. FAO-56 Kc cucumber 0.6 / 1.0 / 0.75. Salinity: moderately sensitive (cucumber threshold ECe ~2.5 dS/m). Threats: powdery and downy mildew, whitefly-borne viruses, aphids, spider mites, fruit flies, root-knot nematodes.",
-     "source": "FAO-56; FAO 29; CABI"},
-    {"id": "crop-potato", "kind": "crop", "title": "Potato", "ar": "بطاطس بطاطا", "crops": ["potato"], "regions": ["egypt", "gulf", "north_africa", "sudan"],
-     "text": "Egypt: winter (nili) crop planted Oct-Nov and summer crop planted Jan-Feb; Gulf (Saudi Arabia, UAE) planted Oct-Nov, harvest Feb-Mar. Needs cool nights for tuber bulking. FAO-56 Kc 0.5 / 1.15 / 0.75. Salinity: moderately sensitive, threshold ECe ~1.7 dS/m, ~12% loss per dS/m. Threats: late blight in cool humid spells (Egypt winter), early blight, potato tuber moth, brown rot (quarantine for EU exports from Egypt).",
-     "source": "FAO-56; FAO 29; ARC Egypt potato program"},
-    {"id": "crop-onion", "kind": "crop", "title": "Onion", "ar": "بصل", "crops": ["onion"], "regions": ["sudan", "egypt", "gulf"],
-     "text": "Sudan and Egypt: nursery Sep-Oct, transplant Oct-Dec, harvest Mar-May. Gulf: transplant Oct-Nov. Shallow roots: frequent light irrigation, stop 2-3 weeks before harvest for curing. FAO-56 Kc 0.7 / 1.05 / 0.75. Salinity: sensitive, threshold ECe ~1.2 dS/m, ~16% loss per dS/m. Threats: thrips (onion thrips), purple blotch, downy mildew, white rot.",
-     "source": "FAO-56; FAO 29; CABI"},
-    {"id": "crop-citrus", "kind": "crop", "title": "Citrus", "ar": "حمضيات برتقال ليمون يوسفي", "crops": ["citrus"], "regions": ["egypt", "north_africa", "gulf"],
-     "text": "Flowering Feb-Apr, harvest Nov-Apr (oranges, mandarins), limes in the Gulf through the year. FAO-56 Kc ~0.65-0.75 depending on ground cover. Salinity: sensitive, threshold ECe ~1.7 dS/m (orange), ~16% loss per dS/m; boron and chloride toxicity on saline water. Threats: citrus mealybug and scales, Mediterranean fruit fly, Asian citrus psyllid and huanglongbing (HLB) reported in parts of the Arabian Peninsula, witches' broom of lime in Oman and the UAE.",
-     "source": "FAO-56; FAO 29; CABI"},
-    {"id": "crop-olive", "kind": "crop", "title": "Olive", "ar": "زيتون", "crops": ["olive"], "regions": ["north_africa", "egypt", "gulf"],
-     "text": "Flowering Apr-May, harvest Oct-Jan (table olives earlier, oil later). Rainfed in North Africa with 300-600 mm, irrigated in intensive orchards and in Egypt/Saudi Arabia. FAO-56 Kc ~0.65-0.7. Moderately salt tolerant. Threats: olive fly, olive moth, peacock spot, verticillium wilt; Xylella fastidiosa is a quarantine threat around the Mediterranean.",
-     "source": "FAO-56; International Olive Council; CABI"},
-    {"id": "crop-faba-bean", "kind": "crop", "title": "Faba bean", "ar": "فول بلدي فول مصري", "crops": ["faba bean"], "regions": ["egypt", "sudan", "north_africa"],
-     "text": "Egypt: sown Oct-Nov, harvest Mar-Apr; Sudan: northern state winter crop. FAO-56 Kc 0.5 / 1.15 / 0.3 (dry seed). Threats: chocolate spot and rust in humid winters, broomrape (Orobanche) - rotate and avoid infested fields; aphids.",
-     "source": "FAO-56; ICARDA; ARC Egypt"},
-    {"id": "crop-rice", "kind": "crop", "title": "Rice", "ar": "أرز رز", "crops": ["rice"], "regions": ["egypt"],
-     "text": "Egypt (northern Delta): nursery Apr-May, transplanting May-Jun, harvest Sep-Oct; area is restricted by government quotas to save water. FAO-56 Kc 1.05 / 1.2 / 0.9-0.6. Salinity: threshold ECe ~3 dS/m. Threats: blast, stem borer.",
-     "source": "FAO-56; FAO 29; ARC Egypt Rice Research"},
-    {"id": "crop-sugarcane", "kind": "crop", "title": "Sugarcane", "ar": "قصب سكر", "crops": ["sugarcane"], "regions": ["sudan", "egypt"],
-     "text": "Sudan (Kenana, White Nile, Guneid) and Upper Egypt. Planting Sep-Nov (also spring in Egypt), 12-month plant crop then ratoons; harvest Nov-Apr. FAO-56 Kc 0.4 / 1.25 / 0.75. Salinity: moderately sensitive (threshold ECe ~1.7 dS/m). Very high water use; withhold irrigation before harvest to raise sucrose.",
-     "source": "FAO-56; FAO 29"},
-    {"id": "crop-berseem", "kind": "crop", "title": "Egyptian clover (berseem)", "ar": "برسيم مصري برسيم", "crops": ["berseem"], "regions": ["egypt", "sudan"],
-     "text": "Main winter fodder of Egypt: sown Oct-Nov, 4-6 cuts until Apr-May, then followed by maize or cotton. Fixes nitrogen and improves the following crop. Moderately salt tolerant.",
-     "source": "FAO Grassland Index: Trifolium alexandrinum"},
-    {"id": "crop-mango", "kind": "crop", "title": "Mango", "ar": "مانجو منجا", "crops": ["mango"], "regions": ["sudan", "egypt", "gulf"],
-     "text": "Flowering Dec-Feb, harvest Jun-Sep (Sudan and Egypt), earlier in the Gulf. Sensitive to salinity and cold. Threats: mango malformation, powdery mildew at flowering, fruit flies, mango scale, anthracnose in humid spells.",
-     "source": "CABI; FAO"},
-
-    {"id": "pest-red-palm-weevil", "kind": "pest", "title": "Red palm weevil (Rhynchophorus ferrugineus)", "ar": "سوسة النخيل الحمراء سوسة", "crops": ["date palm"], "regions": ["gulf", "egypt", "north_africa"],
-     "text": "The most destructive date palm pest in the Gulf and Egypt. Larvae tunnel inside the trunk, often unseen until the palm is badly damaged. Signs: holes in the trunk or at the base of fronds with brown oozing liquid and chewed fibre (frass), fermented smell, crunching sounds, drying of the youngest fronds, crown toppling. Do: monitor with pheromone-food traps, inspect palms monthly especially young ones and offshoots, treat or remove infested palms promptly (chopping and destroying infested tissue), avoid wounds and seal pruning cuts, never move offshoots from infested areas. National programmes (e.g. MOCCAE in the UAE) run trapping and injection campaigns - report suspected cases.",
-     "source": "FAO Red Palm Weevil: guidelines and scientific consultation (2017-2019); MOCCAE (UAE)"},
-    {"id": "pest-dubas-bug", "kind": "pest", "title": "Dubas bug (Ommatissus lybicus)", "ar": "دوباس النخيل حشرة الدوباس", "crops": ["date palm"], "regions": ["gulf"],
-     "text": "Sap-sucking bug of date palm, serious in Oman, UAE, Saudi Arabia. Two generations a year: spring (roughly Mar-May) and autumn (Sep-Nov). Signs: sticky honeydew on fronds and below the palm, black sooty mould, yellowing, weak fruit. Do: monitor nymph numbers on leaflets, avoid dense plantings, treat at nymph stage when counts exceed the local threshold using products registered for dates, respecting pre-harvest intervals.",
-     "source": "FAO; Oman Ministry of Agriculture dubas programme; CABI"},
-    {"id": "pest-date-mite", "kind": "pest", "title": "Old World date mite (Oligonychus afrasiaticus)", "ar": "عنكبوت الغبار بو فروة حلم النخيل", "crops": ["date palm"], "regions": ["gulf", "north_africa"],
-     "text": "Spins dusty webs over green fruit in hot, dry, dusty conditions (late spring-summer); fruit scars and shrivels. Do: inspect bunches from fruit set, wash dust off bunches, sulfur dusting or registered acaricides early in an outbreak.",
-     "source": "CABI; FAO date palm manual"},
-    {"id": "dis-black-scorch", "kind": "disease", "title": "Black scorch of date palm (Thielaviopsis / Ceratocystis paradoxa)", "ar": "اللفحة السوداء النخيل", "crops": ["date palm"], "regions": ["gulf", "north_africa"],
-     "text": "Fungal disease: black, charred-looking lesions on fronds, inflorescence and heart rot, bent or 'drooping' growing point. Favoured by wounds and stress. Do: remove and burn infected tissue, disinfect tools, protect pruning wounds, improve drainage and nutrition.",
-     "source": "CABI; FAO date palm manual"},
-    {"id": "dis-bayoud", "kind": "disease", "title": "Bayoud disease of date palm (Fusarium oxysporum f.sp. albedinis)", "ar": "مرض البيوض النخيل", "crops": ["date palm"], "regions": ["north_africa"],
-     "text": "Lethal vascular wilt that has killed millions of palms in Morocco and Algeria. Fronds whiten and die on one side first. No cure: prevention by quarantine (never move palm material or soil from infected areas), resistant cultivars, destroying infected palms. Any suspected case outside the infested areas must be reported to the plant protection authority.",
-     "source": "FAO; EPPO datasheet"},
-    {"id": "dis-wheat-rusts", "kind": "disease", "title": "Wheat rusts (yellow, leaf, stem)", "ar": "صدأ القمح الصدأ الأصفر الصدأ البرتقالي صدأ الساق", "crops": ["wheat", "barley"], "regions": ["egypt", "north_africa", "sudan", "gulf"],
-     "text": "Yellow (stripe) rust: yellow-orange pustules in stripes, cool (10-15 C) humid weather, can spread fast in Jan-Mar in Egypt and North Africa. Leaf rust: scattered orange-brown pustules, warmer. Stem rust: dark red-brown pustules on stems (Ug99 race group is a regional risk). Do: grow resistant varieties recommended locally, scout from tillering, spray a registered fungicide at first pustules when the variety is susceptible and weather favours spread, follow national rust alerts.",
-     "source": "CIMMYT; FAO wheat rust programme; ICARDA"},
-    {"id": "pest-fall-armyworm", "kind": "pest", "title": "Fall armyworm (Spodoptera frugiperda)", "ar": "دودة الحشد الخريفية دودة الحشد", "crops": ["maize", "sorghum"], "regions": ["sudan", "egypt", "gulf"],
-     "text": "Invasive caterpillar spread across Africa since 2016, reported in Sudan and Egypt. Signs: window-pane feeding then ragged holes in leaves, sawdust-like frass in the whorl, larvae with an inverted Y on the head. Do: scout 50 plants in a W pattern weekly in the first 6 weeks; act when roughly 10-20% of young plants show fresh damage; early whorl application of a registered product, biological options (Bt, natural enemies), push-pull and early uniform planting.",
-     "source": "FAO Fall Armyworm Global Action; FAO FAMEWS guidance"},
-    {"id": "pest-desert-locust", "kind": "pest", "title": "Desert locust (Schistocerca gregaria)", "ar": "الجراد الصحراوي جراد", "crops": [], "regions": ["sudan", "egypt", "gulf", "north_africa"],
-     "text": "Breeds after good rains in the deserts of Sudan, the Red Sea coast, the Arabian Peninsula and North Africa; swarms can devastate any green crop. Report sightings (hoppers or swarms, with location) to the national locust unit, which carries out control. FAO Locust Watch publishes monthly bulletins and forecasts.",
-     "source": "FAO Locust Watch (Desert Locust Information Service)"},
-    {"id": "pest-tuta", "kind": "pest", "title": "Tomato leafminer (Tuta absoluta)", "ar": "توتا أبسلوتا حافرة أوراق الطماطم", "crops": ["tomato", "potato"], "regions": ["gulf", "egypt", "sudan", "north_africa"],
-     "text": "Moth larvae mine leaves (blotch mines), stems and fruit; can destroy a crop. Do: pheromone traps for monitoring and mass trapping, insect-proof nets in greenhouses, remove and destroy infested leaves and crop residues, rotate products from different mode-of-action groups, biological control (Nesidiocoris, Bt).",
-     "source": "CABI; EPPO; FAO"},
-    {"id": "dis-tylcv", "kind": "disease", "title": "Tomato yellow leaf curl virus (TYLCV) and whitefly", "ar": "تجعد واصفرار أوراق الطماطم فيروس الذبابة البيضاء", "crops": ["tomato"], "regions": ["gulf", "egypt", "sudan", "north_africa"],
-     "text": "Spread by whitefly (Bemisia tabaci). Signs: upward curling, yellow leaf margins, small leaves, stunting, flower drop. No cure for infected plants. Do: resistant/tolerant varieties, virus-free seedlings raised under nets, yellow sticky traps, remove infected plants early, avoid planting next to old infected crops, manage whitefly with rotation of registered products and biological control.",
-     "source": "CABI; FAO"},
-    {"id": "dis-late-blight", "kind": "disease", "title": "Late blight (Phytophthora infestans)", "ar": "اللفحة المتأخرة الندوة المتأخرة", "crops": ["potato", "tomato"], "regions": ["egypt", "north_africa", "gulf"],
-     "text": "Water-soaked dark lesions with white mould on leaf undersides in humid mornings; spreads in days at 10-25 C with leaf wetness (fog, dew, sprinklers). A main risk for Egypt's winter potato and tomato. Do: certified seed, preventive registered fungicides when forecasts favour blight, avoid overhead irrigation late in the day, destroy infected volunteers and cull piles.",
-     "source": "CABI; International Potato Center (CIP)"},
-    {"id": "dis-early-blight", "kind": "disease", "title": "Early blight (Alternaria solani)", "ar": "اللفحة المبكرة الندوة المبكرة", "crops": ["tomato", "potato"], "regions": ["global"],
-     "text": "Brown spots with concentric rings ('target' spots) on older leaves first. Worse on stressed, nitrogen-poor plants. Do: balanced nutrition, remove lower infected leaves, rotation, registered fungicides when spreading.",
-     "source": "CABI"},
-    {"id": "dis-powdery-mildew", "kind": "disease", "title": "Powdery mildew", "ar": "البياض الدقيقي", "crops": ["cucumber", "melon", "squash", "mango", "wheat"], "regions": ["global"],
-     "text": "White powdery patches on leaves; favoured by warm days, cool nights and shade, does not need free water - common in Gulf greenhouses. Do: resistant varieties, ventilation, sulfur or registered fungicides at first spots.",
-     "source": "CABI"},
-    {"id": "dis-downy-mildew", "kind": "disease", "title": "Downy mildew of cucurbits (Pseudoperonospora cubensis)", "ar": "البياض الزغبي القرعيات", "crops": ["cucumber", "melon"], "regions": ["global"],
-     "text": "Angular yellow spots limited by veins on the upper leaf, grey-purple growth underneath; needs humid nights and leaf wetness. Do: reduce humidity and leaf wetness, drip instead of overhead, registered fungicides preventively in risky weather.",
-     "source": "CABI"},
-    {"id": "pest-nematodes", "kind": "pest", "title": "Root-knot nematodes (Meloidogyne spp.)", "ar": "نيماتودا تعقد الجذور نيماتود", "crops": ["tomato", "cucumber", "potato", "date palm"], "regions": ["gulf", "egypt", "sudan"],
-     "text": "Common in warm sandy soils. Signs: patches of stunted, wilting plants; galls (knots) on roots. Do: soil test before planting, resistant rootstocks/varieties, rotation with non-hosts, solarisation in summer, organic matter, clean seedlings.",
-     "source": "CABI"},
-    {"id": "pest-striga", "kind": "pest", "title": "Striga (witchweed)", "ar": "البودا العدار سترايجا", "crops": ["sorghum", "millet", "maize"], "regions": ["sudan"],
-     "text": "Parasitic weed attached to cereal roots; damage is done before it emerges. Worst on poor sandy soils with low nitrogen. Do: Striga-tolerant varieties, rotation with legumes (trap crops), nitrogen and organic matter, hand-pull before seed set, avoid moving soil/seed from infested fields.",
-     "source": "ICRISAT; FAO"},
-    {"id": "pest-spider-mites", "kind": "pest", "title": "Spider mites (Tetranychus spp.)", "ar": "العنكبوت الأحمر حلم", "crops": ["cucumber", "tomato", "cotton", "date palm"], "regions": ["global"],
-     "text": "Hot, dry, dusty conditions: fine stippling, bronzing, webbing. Do: keep plants unstressed, reduce dust, conserve predatory mites, rotate registered acaricides.",
-     "source": "CABI"},
-    {"id": "pest-thrips", "kind": "pest", "title": "Onion thrips (Thrips tabaci)", "ar": "تربس البصل", "crops": ["onion"], "regions": ["egypt", "sudan", "gulf"],
-     "text": "Silvery streaks on leaves, worst in hot dry weather; also spreads viruses. Do: monitor with blue sticky traps and leaf counts, overhead irrigation can reduce numbers, rotate registered products.",
-     "source": "CABI"},
-    {"id": "pest-whitefly-cotton", "kind": "pest", "title": "Cotton whitefly and sticky cotton", "ar": "الذبابة البيضاء القطن", "crops": ["cotton"], "regions": ["sudan", "egypt"],
-     "text": "Honeydew from whitefly and aphids makes lint sticky and lowers its price. Do: avoid excess nitrogen and late irrigation, threshold-based spraying with rotation of modes of action, conserve natural enemies, timely defoliation and picking.",
-     "source": "ARC Sudan; ICAC"},
-    {"id": "pest-orobanche", "kind": "pest", "title": "Broomrape (Orobanche)", "ar": "الهالوك الجعفيل", "crops": ["faba bean", "tomato"], "regions": ["egypt", "north_africa"],
-     "text": "Root parasite of legumes, tomato and others; seed survives many years in soil. Do: rotation, tolerant varieties, delayed sowing, clean equipment, hand removal before seed set.",
-     "source": "ICARDA; FAO"},
-
-    {"id": "practice-salinity", "kind": "practice", "title": "Salinity: water and soil", "ar": "ملوحة الملوحة ملوحة التربة ماء مالح EC", "crops": [], "regions": ["gulf", "egypt", "sudan", "north_africa"],
-     "text": "Salinity is measured as EC (dS/m). Irrigation water EC < 0.7 is no restriction, 0.7-3.0 slight to moderate, > 3.0 severe (FAO 29). Crop thresholds (soil ECe where yield starts to fall, then % loss per dS/m): onion 1.2 (16%), potato and maize 1.7 (12%), citrus 1.7 (16%), alfalfa 2.0 (7%), tomato and cucumber 2.5, rice 3.0, date palm 4.0 (3.6%), wheat 6.0 (7%), sorghum 6.8, cotton 7.7, barley 8.0 (5%). Do: apply a leaching fraction (extra 10-30% water) and leach before planting, use drip close to roots, keep the soil moist (salts concentrate as soil dries), gypsum for sodic soils (high SAR), choose tolerant crops, test water and soil at least yearly. Satellite moisture indices cannot see salinity directly; use lab EC.",
-     "source": "FAO Irrigation and Drainage Paper 29 Rev.1 (Ayers & Westcot 1985); Maas & Hoffman salt tolerance data"},
-    {"id": "practice-irrigation-et", "kind": "practice", "title": "Irrigation scheduling with ET (FAO-56)", "ar": "جدولة الري التبخر نتح احتياج مائي كمية الري", "crops": [], "regions": ["global"],
-     "text": "Crop water use ETc = Kc x ET0. ET0 in the Gulf summer is often 8-12 mm/day, winter 3-5 mm/day. Gross irrigation = ETc / application efficiency (drip ~0.9, sprinkler/pivot ~0.75-0.85, surface ~0.6) plus a leaching fraction on saline water. 1 mm over 1 ha = 10 m3. Irrigate before the readily available water is used up: sandy soils hold little water (about 50-100 mm per metre of soil), so they need short, frequent irrigations. AgroSyntra's water balance for a field uses this method with the local forecast.",
-     "source": "FAO Irrigation and Drainage Paper 56 (Allen et al. 1998)"},
-    {"id": "practice-ndvi", "kind": "practice", "title": "Reading NDVI and NDMI from satellites", "ar": "مؤشر الغطاء النباتي NDVI NDMI صور الأقمار الصناعية سنتينل", "crops": [], "regions": ["global"],
-     "text": "Sentinel-2 gives a new image every ~5 days at 10 m when there are no clouds. NDVI: < 0.2 bare soil or very sparse, 0.2-0.4 low cover or stress, 0.4-0.6 moderate, > 0.6 dense healthy canopy; the right value depends on crop and stage (orchards and palms stay moderate). A drop of 0.05 or more within 10-20 days without a cut or harvest deserves a field visit. NDMI (moisture): below ~0 suggests water stress in a full canopy. Compare a field with its own history and with similar fields, look at zones inside the field (uneven patches point to irrigation, soil or pest problems), and always confirm on the ground before acting.",
-     "source": "ESA Sentinel-2 documentation; standard remote-sensing agronomy practice"},
-    {"id": "practice-spray", "kind": "practice", "title": "When to spray", "ar": "الرش وقت الرش رياح مبيد", "crops": [], "regions": ["global"],
-     "text": "Spray when wind is about 3-15 km/h (not calm with inversions, not gusty), temperature below ~30 C, humidity not very low, no rain expected for several hours (product dependent), and not on stressed plants at midday. In the Gulf summer spray early morning or evening. Always use a product registered for the crop and pest, follow the label rate, re-entry and pre-harvest intervals, and wear protective equipment. Rotate modes of action to avoid resistance.",
-     "source": "FAO International Code of Conduct on Pesticide Management; label practice"},
-    {"id": "practice-fertility", "kind": "practice", "title": "Soil fertility on sandy and calcareous soils", "ar": "تسميد سماد نيتروجين فوسفور بوتاسيوم تربة رملية تربة جيرية", "crops": [], "regions": ["gulf", "egypt", "north_africa", "sudan"],
-     "text": "Sandy desert soils hold few nutrients: split nitrogen and potassium into small frequent doses (fertigation is ideal), add organic matter (compost, manure) to raise water and nutrient holding. Calcareous soils (high pH ~7.8-8.5) lock up phosphorus, iron, zinc and manganese: band P near roots, use acidifying fertilizers and chelated micronutrients (Fe-EDDHA for iron chlorosis). Base rates on a soil test (pH, EC, organic matter, N-P-K, micronutrients) and the expected yield.",
-     "source": "FAO Plant Nutrition for Food Security (FAO Fertilizer and Plant Nutrition Bulletin 16); FAO soils portal"},
-    {"id": "practice-heat", "kind": "practice", "title": "Heat stress", "ar": "إجهاد حراري حرارة موجة حر", "crops": [], "regions": ["gulf", "sudan", "egypt"],
-     "text": "Above ~35 C many vegetables drop flowers and fail to set fruit; cereals suffer at flowering above ~30-32 C. Do: sow so that flowering avoids the hottest weeks, irrigate in the early morning or at night, shade nets for vegetables and nurseries, keep soil moist (mulch), avoid spraying and fertilizing at midday.",
-     "source": "FAO; CIMMYT heat stress research"},
-    {"id": "practice-ipm", "kind": "practice", "title": "Integrated pest management (IPM)", "ar": "مكافحة متكاملة للآفات", "crops": [], "regions": ["global"],
-     "text": "Prevent first (clean seed and seedlings, rotation, resistant varieties, field hygiene), monitor regularly (traps, scouting), act when an economic threshold is reached, prefer targeted and biological options, rotate chemical modes of action, record what was done. AgroSyntra scouting notes and plant camera findings are the monitoring record.",
-     "source": "FAO IPM programme"},
-    {"id": "practice-soil-sampling", "kind": "practice", "title": "Soil sampling", "ar": "أخذ عينات التربة تحليل التربة", "crops": [], "regions": ["global"],
-     "text": "Take 15-20 cores per uniform zone (0-30 cm for most crops, also 30-60 cm for orchards and palms), mix into one sample, avoid edges, paths and fertilizer bands. Sample at the same time each year, before planting or fertilizing. AgroSyntra can build a sampling plan from field zones.",
-     "source": "FAO soil testing methods manual"},
-    {"id": "practice-season-plan", "kind": "practice", "title": "Building a season plan", "ar": "خطة موسم خطة زراعية موعد الزراعة", "crops": [], "regions": ["global"],
-     "text": "A season plan for a crop in a field: 1) check the field's soil (texture, EC, pH) and water quality against the crop's tolerance; 2) pick the sowing date from the regional calendar and the local climate (frost, heat at flowering, rainy season onset for rainfed crops); 3) estimate water need from ET0 x Kc per stage and check the water available; 4) plan nutrition from a soil test and target yield, split on sandy soils; 5) list the pests and diseases that are likely in that region and season with scouting dates; 6) set monitoring points: satellite index checks every image, field visits at key stages; 7) plan harvest timing and storage.",
-     "source": "FAO crop calendars; FAO-56"}
-  ]
+  {
+   "id": "crop-alfalfa",
+   "kind": "crop",
+   "title": "Alfalfa / lucerne",
+   "ar": "برسيم حجازي جت فصة رودس علف",
+   "crops": [
+    "alfalfa"
+   ],
+   "regions": [
+    "gulf",
+    "sudan",
+    "egypt",
+    "north_africa"
+   ],
+   "text": "Sowing: Oct-Nov in the Gulf and Sudan (cool season establishment), Sep-Nov in Egypt and North Africa; seed ~25-30 kg/ha. Cutting every 25-35 days at early bloom (10% flowers); growth slows and stands thin in Jul-Aug heat in the Gulf. Water: very high use (FAO-56 average Kc ~0.95 over cutting cycles, ~1.15-1.2 at full cover); in the UAE seasonal demand can exceed 20,000 m3/ha, which is why fodder area is restricted in several Gulf countries. Salinity: moderately sensitive, threshold ECe ~2 dS/m, ~7% yield loss per dS/m. Fixes its own N; needs P and K, sulphur and boron on sandy soils. Watch: aphids, alfalfa weevil, leaf spots, root rot under waterlogging. NDVI drops sharply after each cut; read recovery 10-15 days after cutting, not the drop itself.",
+   "source": "FAO-56 (Allen et al. 1998); FAO 29 (Ayers & Westcot 1985); FAO Grassland Index"
+  },
+  {
+   "id": "crop-rhodes-grass",
+   "kind": "crop",
+   "title": "Rhodes grass (Chloris gayana)",
+   "ar": "حشيشة رودس رودس علف",
+   "crops": [
+    "rhodes grass"
+   ],
+   "regions": [
+    "gulf",
+    "sudan"
+   ],
+   "text": "Perennial warm-season fodder grass widely grown in the Gulf. Planting Mar-Apr or Sep-Oct; cut every 30-40 days in summer, slower in winter. Tolerates salinity better than alfalfa (moderately tolerant), which is why it is common on saline Gulf farms, but still uses a lot of water. Nitrogen after each cut (split doses) drives yield. NDVI falls after each cut and recovers in 2-3 weeks.",
+   "source": "FAO Grassland Index: Chloris gayana; ICBA (Dubai) forage research"
+  },
+  {
+   "id": "crop-wheat",
+   "kind": "crop",
+   "title": "Wheat",
+   "ar": "قمح حنطة",
+   "crops": [
+    "wheat"
+   ],
+   "regions": [
+    "gulf",
+    "sudan",
+    "egypt",
+    "north_africa"
+   ],
+   "text": "Sowing windows: Egypt 15-30 Nov in the Delta and early-mid Nov in Upper Egypt, harvest Apr-May; Sudan (Gezira, northern irrigated areas) mid-Nov to early Dec - later sowing loses yield because of March heat at grain fill, harvest Mar; North Africa rainfed Nov-Dec, harvest May-Jun; Gulf (Saudi Arabia, irrigated) Nov-Dec, harvest Mar-Apr. Heat above ~30-32 C at flowering and grain fill cuts yield. FAO-56 Kc 0.3 initial, 1.15 mid, 0.25-0.4 late. Salinity: tolerant, threshold ECe ~6 dS/m, ~7% loss per dS/m. N in 2-3 splits (sowing, tillering, booting). Diseases: yellow (stripe) rust in cool humid spells, leaf and stem rust, septoria; pests: aphids. Peak NDVI usually at heading (~0.7-0.85 in good irrigated crops).",
+   "source": "FAO-56; FAO 29; ARC Egypt wheat recommendations; ARC Sudan; CIMMYT"
+  },
+  {
+   "id": "crop-barley",
+   "kind": "crop",
+   "title": "Barley",
+   "ar": "شعير",
+   "crops": [
+    "barley"
+   ],
+   "regions": [
+    "gulf",
+    "north_africa",
+    "egypt"
+   ],
+   "text": "Winter cereal, sown Nov-Dec; the most salt-tolerant common cereal (threshold ECe ~8 dS/m, ~5% loss per dS/m), used on saline and marginal land and as fodder. FAO-56 Kc 0.3 / 1.15 / 0.25. Rainfed in North Africa with 250-400 mm.",
+   "source": "FAO-56; FAO 29; ICARDA"
+  },
+  {
+   "id": "crop-sorghum",
+   "kind": "crop",
+   "title": "Sorghum",
+   "ar": "ذرة رفيعة فتريتة ذرة سودانية دخن",
+   "crops": [
+    "sorghum"
+   ],
+   "regions": [
+    "sudan",
+    "gulf",
+    "egypt"
+   ],
+   "text": "Sudan's main staple. Rainfed sowing with the onset of rains, usually late Jun to mid Jul in the central and eastern clay plains; irrigated Gezira sowing Jul; harvest Nov-Dec. Grown as summer fodder in the Gulf. Drought and heat tolerant; salinity tolerant (threshold ECe ~6.8 dS/m). FAO-56 Kc 0.3 / 1.0-1.1 / 0.55. Threats: Striga (witchweed) on poor sandy soils, stem borers, fall armyworm, sorghum midge, grain mould when rain falls at maturity, birds (quelea). Rainfed yields follow the rainy season closely: compare NDVI with rainfall from the same weeks.",
+   "source": "FAO GIEWS Sudan crop calendar; FAO-56; FAO 29; ARC Sudan"
+  },
+  {
+   "id": "crop-millet",
+   "kind": "crop",
+   "title": "Pearl millet",
+   "ar": "دخن",
+   "crops": [
+    "millet"
+   ],
+   "regions": [
+    "sudan"
+   ],
+   "text": "Staple of the sandy rainfed west of Sudan (Kordofan, Darfur). Sown Jun-Jul with the first effective rains (about 20-25 mm), harvest Sep-Oct. Very drought tolerant; short season (75-100 days). Threats: Striga, downy mildew, millet head miner, birds.",
+   "source": "FAO GIEWS Sudan crop calendar; ICRISAT"
+  },
+  {
+   "id": "crop-maize",
+   "kind": "crop",
+   "title": "Maize",
+   "ar": "ذرة شامية ذرة صفراء",
+   "crops": [
+    "maize"
+   ],
+   "regions": [
+    "egypt",
+    "sudan",
+    "gulf"
+   ],
+   "text": "Egypt: summer crop sown May-Jun (after wheat or berseem), harvest Sep-Oct; nili (late) sowing Jul-Aug. Sudan: irrigated summer and winter plantings. Gulf: fodder maize in the cooler months. FAO-56 Kc 0.3 / 1.2 / 0.35-0.6. Salinity: moderately sensitive, threshold ECe ~1.7 dS/m, ~12% loss per dS/m. Water stress at tasselling-silking costs most yield. Pests: fall armyworm (present in Egypt and Sudan since ~2018-2019), stem borers; disease: late wilt in Egypt.",
+   "source": "FAO-56; FAO 29; ARC Egypt maize program; FAO Fall Armyworm guidance"
+  },
+  {
+   "id": "crop-cotton",
+   "kind": "crop",
+   "title": "Cotton",
+   "ar": "قطن",
+   "crops": [
+    "cotton"
+   ],
+   "regions": [
+    "sudan",
+    "egypt"
+   ],
+   "text": "Sudan (Gezira, Rahad): sowing Jul-Aug, picking Jan-Mar. Egypt: sowing Mar-Apr, harvest Sep-Oct. FAO-56 Kc 0.35 / 1.15-1.2 / 0.5-0.7. Salinity: tolerant, threshold ECe ~7.7 dS/m. Pests: whitefly (honeydew makes 'sticky cotton'), jassids, aphids, pink and American bollworm; IPM thresholds and resistance management matter because of heavy spraying history.",
+   "source": "FAO-56; FAO 29; ARC Sudan cotton research; ARC Egypt cotton research institute"
+  },
+  {
+   "id": "crop-groundnut",
+   "kind": "crop",
+   "title": "Groundnut (peanut)",
+   "ar": "فول سوداني",
+   "crops": [
+    "groundnut"
+   ],
+   "regions": [
+    "sudan",
+    "egypt"
+   ],
+   "text": "Sudan: rainfed and irrigated, sown Jun-Jul, harvest Oct-Nov. Egypt: sandy new lands, sown Apr-May. Needs light, well-drained soil and calcium at pegging (gypsum). FAO-56 Kc 0.4 / 1.15 / 0.6. Aflatoxin risk when pods dry slowly or are damaged: harvest on time, dry fast, store dry.",
+   "source": "FAO-56; ICRISAT; ARC Sudan"
+  },
+  {
+   "id": "crop-sesame",
+   "kind": "crop",
+   "title": "Sesame",
+   "ar": "سمسم",
+   "crops": [
+    "sesame"
+   ],
+   "regions": [
+    "sudan",
+    "egypt"
+   ],
+   "text": "Major Sudanese export crop on the rainfed clay plains (Gedaref, Blue Nile). Sown Jul with the rains, harvest Oct-Nov; capsules shatter, so cut when lower capsules turn yellow and dry in stooks. Very sensitive to waterlogging.",
+   "source": "FAO GIEWS Sudan crop calendar; ARC Sudan"
+  },
+  {
+   "id": "crop-tomato",
+   "kind": "crop",
+   "title": "Tomato",
+   "ar": "طماطم بندورة",
+   "crops": [
+    "tomato"
+   ],
+   "regions": [
+    "gulf",
+    "sudan",
+    "egypt",
+    "north_africa"
+   ],
+   "text": "Gulf open field: transplant Sep-Oct, harvest Dec-Apr; summer only in cooled greenhouses. Sudan: winter season Sep-Oct transplanting. Egypt: three seasons (winter, summer, nili). Fruit set fails above ~35 C day or ~22 C night. FAO-56 Kc 0.6 / 1.15 / 0.7-0.9. Salinity: moderately sensitive, threshold ECe ~2.5 dS/m, ~10% loss per dS/m. Threats: Tuta absoluta, whitefly and TYLCV, early and late blight, root-knot nematodes, spider mites.",
+   "source": "FAO-56; FAO 29; CABI Crop Protection Compendium"
+  },
+  {
+   "id": "crop-cucumber",
+   "kind": "crop",
+   "title": "Cucumber and cucurbits",
+   "ar": "خيار كوسة شمام بطيخ قرعيات",
+   "crops": [
+    "cucumber",
+    "melon",
+    "watermelon",
+    "squash"
+   ],
+   "regions": [
+    "gulf",
+    "egypt",
+    "sudan"
+   ],
+   "text": "Gulf: mostly greenhouse, open field Oct-Mar. FAO-56 Kc cucumber 0.6 / 1.0 / 0.75. Salinity: moderately sensitive (cucumber threshold ECe ~2.5 dS/m). Threats: powdery and downy mildew, whitefly-borne viruses, aphids, spider mites, fruit flies, root-knot nematodes.",
+   "source": "FAO-56; FAO 29; CABI"
+  },
+  {
+   "id": "crop-potato",
+   "kind": "crop",
+   "title": "Potato",
+   "ar": "بطاطس بطاطا",
+   "crops": [
+    "potato"
+   ],
+   "regions": [
+    "egypt",
+    "gulf",
+    "north_africa",
+    "sudan"
+   ],
+   "text": "Egypt: winter (nili) crop planted Oct-Nov and summer crop planted Jan-Feb; Gulf (Saudi Arabia, UAE) planted Oct-Nov, harvest Feb-Mar. Needs cool nights for tuber bulking. FAO-56 Kc 0.5 / 1.15 / 0.75. Salinity: moderately sensitive, threshold ECe ~1.7 dS/m, ~12% loss per dS/m. Threats: late blight in cool humid spells (Egypt winter), early blight, potato tuber moth, brown rot (quarantine for EU exports from Egypt).",
+   "source": "FAO-56; FAO 29; ARC Egypt potato program"
+  },
+  {
+   "id": "crop-onion",
+   "kind": "crop",
+   "title": "Onion",
+   "ar": "بصل",
+   "crops": [
+    "onion"
+   ],
+   "regions": [
+    "sudan",
+    "egypt",
+    "gulf"
+   ],
+   "text": "Sudan and Egypt: nursery Sep-Oct, transplant Oct-Dec, harvest Mar-May. Gulf: transplant Oct-Nov. Shallow roots: frequent light irrigation, stop 2-3 weeks before harvest for curing. FAO-56 Kc 0.7 / 1.05 / 0.75. Salinity: sensitive, threshold ECe ~1.2 dS/m, ~16% loss per dS/m. Threats: thrips (onion thrips), purple blotch, downy mildew, white rot.",
+   "source": "FAO-56; FAO 29; CABI"
+  },
+  {
+   "id": "crop-citrus",
+   "kind": "crop",
+   "title": "Citrus",
+   "ar": "حمضيات برتقال ليمون يوسفي",
+   "crops": [
+    "citrus"
+   ],
+   "regions": [
+    "egypt",
+    "north_africa",
+    "gulf"
+   ],
+   "text": "Flowering Feb-Apr, harvest Nov-Apr (oranges, mandarins), limes in the Gulf through the year. FAO-56 Kc ~0.65-0.75 depending on ground cover. Salinity: sensitive, threshold ECe ~1.7 dS/m (orange), ~16% loss per dS/m; boron and chloride toxicity on saline water. Threats: citrus mealybug and scales, Mediterranean fruit fly, Asian citrus psyllid and huanglongbing (HLB) reported in parts of the Arabian Peninsula, witches' broom of lime in Oman and the UAE.",
+   "source": "FAO-56; FAO 29; CABI"
+  },
+  {
+   "id": "crop-olive",
+   "kind": "crop",
+   "title": "Olive",
+   "ar": "زيتون",
+   "crops": [
+    "olive"
+   ],
+   "regions": [
+    "north_africa",
+    "egypt",
+    "gulf"
+   ],
+   "text": "Flowering Apr-May, harvest Oct-Jan (table olives earlier, oil later). Rainfed in North Africa with 300-600 mm, irrigated in intensive orchards and in Egypt/Saudi Arabia. FAO-56 Kc ~0.65-0.7. Moderately salt tolerant. Threats: olive fly, olive moth, peacock spot, verticillium wilt; Xylella fastidiosa is a quarantine threat around the Mediterranean.",
+   "source": "FAO-56; International Olive Council; CABI"
+  },
+  {
+   "id": "crop-faba-bean",
+   "kind": "crop",
+   "title": "Faba bean",
+   "ar": "فول بلدي فول مصري",
+   "crops": [
+    "faba bean"
+   ],
+   "regions": [
+    "egypt",
+    "sudan",
+    "north_africa"
+   ],
+   "text": "Egypt: sown Oct-Nov, harvest Mar-Apr; Sudan: northern state winter crop. FAO-56 Kc 0.5 / 1.15 / 0.3 (dry seed). Threats: chocolate spot and rust in humid winters, broomrape (Orobanche) - rotate and avoid infested fields; aphids.",
+   "source": "FAO-56; ICARDA; ARC Egypt"
+  },
+  {
+   "id": "crop-rice",
+   "kind": "crop",
+   "title": "Rice",
+   "ar": "أرز رز",
+   "crops": [
+    "rice"
+   ],
+   "regions": [
+    "egypt"
+   ],
+   "text": "Egypt (northern Delta): nursery Apr-May, transplanting May-Jun, harvest Sep-Oct; area is restricted by government quotas to save water. FAO-56 Kc 1.05 / 1.2 / 0.9-0.6. Salinity: threshold ECe ~3 dS/m. Threats: blast, stem borer.",
+   "source": "FAO-56; FAO 29; ARC Egypt Rice Research"
+  },
+  {
+   "id": "crop-sugarcane",
+   "kind": "crop",
+   "title": "Sugarcane",
+   "ar": "قصب سكر",
+   "crops": [
+    "sugarcane"
+   ],
+   "regions": [
+    "sudan",
+    "egypt"
+   ],
+   "text": "Sudan (Kenana, White Nile, Guneid) and Upper Egypt. Planting Sep-Nov (also spring in Egypt), 12-month plant crop then ratoons; harvest Nov-Apr. FAO-56 Kc 0.4 / 1.25 / 0.75. Salinity: moderately sensitive (threshold ECe ~1.7 dS/m). Very high water use; withhold irrigation before harvest to raise sucrose.",
+   "source": "FAO-56; FAO 29"
+  },
+  {
+   "id": "crop-berseem",
+   "kind": "crop",
+   "title": "Egyptian clover (berseem)",
+   "ar": "برسيم مصري برسيم",
+   "crops": [
+    "berseem"
+   ],
+   "regions": [
+    "egypt",
+    "sudan"
+   ],
+   "text": "Main winter fodder of Egypt: sown Oct-Nov, 4-6 cuts until Apr-May, then followed by maize or cotton. Fixes nitrogen and improves the following crop. Moderately salt tolerant.",
+   "source": "FAO Grassland Index: Trifolium alexandrinum"
+  },
+  {
+   "id": "crop-mango",
+   "kind": "crop",
+   "title": "Mango",
+   "ar": "مانجو منجا",
+   "crops": [
+    "mango"
+   ],
+   "regions": [
+    "sudan",
+    "egypt",
+    "gulf"
+   ],
+   "text": "Flowering Dec-Feb, harvest Jun-Sep (Sudan and Egypt), earlier in the Gulf. Sensitive to salinity and cold. Threats: mango malformation, powdery mildew at flowering, fruit flies, mango scale, anthracnose in humid spells.",
+   "source": "CABI; FAO"
+  },
+  {
+   "id": "pest-red-palm-weevil",
+   "kind": "pest",
+   "title": "Red palm weevil (Rhynchophorus ferrugineus)",
+   "ar": "سوسة النخيل الحمراء سوسة",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "gulf",
+    "egypt",
+    "north_africa"
+   ],
+   "text": "The most destructive date palm pest in the Gulf and Egypt. Larvae tunnel inside the trunk, often unseen until the palm is badly damaged. Signs: holes in the trunk or at the base of fronds with brown oozing liquid and chewed fibre (frass), fermented smell, crunching sounds, drying of the youngest fronds, crown toppling. Do: monitor with pheromone-food traps, inspect palms monthly especially young ones and offshoots, treat or remove infested palms promptly (chopping and destroying infested tissue), avoid wounds and seal pruning cuts, never move offshoots from infested areas. National programmes (e.g. MOCCAE in the UAE) run trapping and injection campaigns - report suspected cases.",
+   "source": "FAO Red Palm Weevil: guidelines and scientific consultation (2017-2019); MOCCAE (UAE)",
+   "short_en": "Signs: holes with brown ooze and chewed fibre on the trunk, dry heart leaves.\nDo: inspect monthly, pheromone traps, treat or remove infested palms fast, report to the plant protection office.",
+   "short_ar": "العلامات: ثقوب في الجذع يخرج منها سائل بني وألياف ممضوغة، وجفاف القلب.\nافعل: افحص شهرياً، ضع مصائد فرمونية، عالج أو أزل النخلة المصابة بسرعة، وبلّغ وقاية النبات."
+  },
+  {
+   "id": "pest-dubas-bug",
+   "kind": "pest",
+   "title": "Dubas bug (Ommatissus lybicus)",
+   "ar": "دوباس النخيل حشرة الدوباس",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "gulf"
+   ],
+   "text": "Sap-sucking bug of date palm, serious in Oman, UAE, Saudi Arabia. Two generations a year: spring (roughly Mar-May) and autumn (Sep-Nov). Signs: sticky honeydew on fronds and below the palm, black sooty mould, yellowing, weak fruit. Do: monitor nymph numbers on leaflets, avoid dense plantings, treat at nymph stage when counts exceed the local threshold using products registered for dates, respecting pre-harvest intervals.",
+   "source": "FAO; Oman Ministry of Agriculture dubas programme; CABI",
+   "short_en": "Signs: sticky honeydew and black mould on fronds (spring Mar-May, autumn Sep-Nov).\nDo: count nymphs on leaflets; spray a registered product at the nymph stage only above the local threshold.",
+   "short_ar": "العلامات: ندوة عسلية لزجة وعفن أسود على السعف (ربيع مارس–مايو، خريف سبتمبر–نوفمبر).\nافعل: عُدّ الحوريات على الخوص، ورُشّ مبيداً مسجلاً في طور الحورية فقط عند تجاوز الحد المحلي."
+  },
+  {
+   "id": "pest-date-mite",
+   "kind": "pest",
+   "title": "Old World date mite (Oligonychus afrasiaticus)",
+   "ar": "عنكبوت الغبار بو فروة حلم النخيل",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "gulf",
+    "north_africa"
+   ],
+   "text": "Spins dusty webs over green fruit in hot, dry, dusty conditions (late spring-summer); fruit scars and shrivels. Do: inspect bunches from fruit set, wash dust off bunches, sulfur dusting or registered acaricides early in an outbreak.",
+   "source": "CABI; FAO date palm manual",
+   "short_en": "Signs: dusty webs over green fruit in hot dusty weather.\nDo: check bunches from fruit set, wash dust off, sulfur or a registered acaricide at the start.",
+   "short_ar": "العلامات: نسيج غباري على الثمار الخضراء في الجو الحار المغبر.\nافعل: افحص العذوق من العقد، اغسل الغبار، واستخدم الكبريت أو مبيداً أكاروسياً مسجلاً مبكراً."
+  },
+  {
+   "id": "dis-black-scorch",
+   "kind": "disease",
+   "title": "Black scorch of date palm (Thielaviopsis / Ceratocystis paradoxa)",
+   "ar": "اللفحة السوداء النخيل",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "gulf",
+    "north_africa"
+   ],
+   "text": "Fungal disease: black, charred-looking lesions on fronds, inflorescence and heart rot, bent or 'drooping' growing point. Favoured by wounds and stress. Do: remove and burn infected tissue, disinfect tools, protect pruning wounds, improve drainage and nutrition.",
+   "source": "CABI; FAO date palm manual",
+   "short_en": "Signs: black burnt-looking lesions on fronds, bent heart.\nDo: cut and burn infected parts, disinfect tools, protect pruning cuts.",
+   "short_ar": "العلامات: بقع سوداء كأنها محروقة على السعف، وانحناء القلب.\nافعل: اقطع الأجزاء المصابة واحرقها، عقّم الأدوات، واحمِ جروح التقليم."
+  },
+  {
+   "id": "dis-bayoud",
+   "kind": "disease",
+   "title": "Bayoud disease of date palm (Fusarium oxysporum f.sp. albedinis)",
+   "ar": "مرض البيوض النخيل",
+   "crops": [
+    "date palm"
+   ],
+   "regions": [
+    "north_africa"
+   ],
+   "text": "Lethal vascular wilt that has killed millions of palms in Morocco and Algeria. Fronds whiten and die on one side first. No cure: prevention by quarantine (never move palm material or soil from infected areas), resistant cultivars, destroying infected palms. Any suspected case outside the infested areas must be reported to the plant protection authority.",
+   "source": "FAO; EPPO datasheet",
+   "short_en": "Signs: fronds whiten and die from one side.\nDo: no cure - report it, destroy the palm, never move palms or soil from infected areas.",
+   "short_ar": "العلامات: السعف يبيضّ ويموت من جهة واحدة.\nافعل: لا علاج — بلّغ فوراً، أتلف النخلة، ولا تنقل فسائل أو تربة من المناطق المصابة."
+  },
+  {
+   "id": "dis-wheat-rusts",
+   "kind": "disease",
+   "title": "Wheat rusts (yellow, leaf, stem)",
+   "ar": "صدأ القمح الصدأ الأصفر الصدأ البرتقالي صدأ الساق",
+   "crops": [
+    "wheat",
+    "barley"
+   ],
+   "regions": [
+    "egypt",
+    "north_africa",
+    "sudan",
+    "gulf"
+   ],
+   "text": "Yellow (stripe) rust: yellow-orange pustules in stripes, cool (10-15 C) humid weather, can spread fast in Jan-Mar in Egypt and North Africa. Leaf rust: scattered orange-brown pustules, warmer. Stem rust: dark red-brown pustules on stems (Ug99 race group is a regional risk). Do: grow resistant varieties recommended locally, scout from tillering, spray a registered fungicide at first pustules when the variety is susceptible and weather favours spread, follow national rust alerts.",
+   "source": "CIMMYT; FAO wheat rust programme; ICARDA",
+   "short_en": "Signs: yellow-orange pustules in stripes (yellow rust) or scattered brown ones (leaf rust).\nDo: resistant variety; spray a registered fungicide at the first pustules if cool humid weather continues.",
+   "short_ar": "العلامات: بثرات صفراء برتقالية في خطوط (الصدأ الأصفر) أو بنية متفرقة (صدأ الأوراق).\nافعل: صنف مقاوم؛ رُشّ مبيداً فطرياً مسجلاً عند أول بثرات إذا استمر الجو البارد الرطب."
+  },
+  {
+   "id": "pest-fall-armyworm",
+   "kind": "pest",
+   "title": "Fall armyworm (Spodoptera frugiperda)",
+   "ar": "دودة الحشد الخريفية دودة الحشد",
+   "crops": [
+    "maize",
+    "sorghum"
+   ],
+   "regions": [
+    "sudan",
+    "egypt",
+    "gulf"
+   ],
+   "text": "Invasive caterpillar spread across Africa since 2016, reported in Sudan and Egypt. Signs: window-pane feeding then ragged holes in leaves, sawdust-like frass in the whorl, larvae with an inverted Y on the head. Do: scout 50 plants in a W pattern weekly in the first 6 weeks; act when roughly 10-20% of young plants show fresh damage; early whorl application of a registered product, biological options (Bt, natural enemies), push-pull and early uniform planting.",
+   "source": "FAO Fall Armyworm Global Action; FAO FAMEWS guidance",
+   "short_en": "Signs: ragged holes and sawdust-like frass in the whorl of young maize/sorghum.\nDo: check 50 plants weekly; act at 10-20% fresh damage with a registered product or Bt in the whorl.",
+   "short_ar": "العلامات: ثقوب ممزقة ونشارة في قلب نباتات الذرة الصغيرة.\nافعل: افحص 50 نبتة أسبوعياً؛ تدخّل عند 10–20% إصابة حديثة بمبيد مسجل أو Bt في القلب."
+  },
+  {
+   "id": "pest-desert-locust",
+   "kind": "pest",
+   "title": "Desert locust (Schistocerca gregaria)",
+   "ar": "الجراد الصحراوي جراد",
+   "crops": [],
+   "regions": [
+    "sudan",
+    "egypt",
+    "gulf",
+    "north_africa"
+   ],
+   "text": "Breeds after good rains in the deserts of Sudan, the Red Sea coast, the Arabian Peninsula and North Africa; swarms can devastate any green crop. Report sightings (hoppers or swarms, with location) to the national locust unit, which carries out control. FAO Locust Watch publishes monthly bulletins and forecasts.",
+   "source": "FAO Locust Watch (Desert Locust Information Service)",
+   "short_en": "Signs: hoppers or swarms after good rains.\nDo: report location to the national locust unit; they run control.",
+   "short_ar": "العلامات: حوريات أو أسراب بعد الأمطار الجيدة.\nافعل: بلّغ وحدة مكافحة الجراد بالموقع فوراً؛ هي من تنفّذ المكافحة."
+  },
+  {
+   "id": "pest-tuta",
+   "kind": "pest",
+   "title": "Tomato leafminer (Tuta absoluta)",
+   "ar": "توتا أبسلوتا حافرة أوراق الطماطم",
+   "crops": [
+    "tomato",
+    "potato"
+   ],
+   "regions": [
+    "gulf",
+    "egypt",
+    "sudan",
+    "north_africa"
+   ],
+   "text": "Moth larvae mine leaves (blotch mines), stems and fruit; can destroy a crop. Do: pheromone traps for monitoring and mass trapping, insect-proof nets in greenhouses, remove and destroy infested leaves and crop residues, rotate products from different mode-of-action groups, biological control (Nesidiocoris, Bt).",
+   "source": "CABI; EPPO; FAO",
+   "short_en": "Signs: blotch mines in leaves, holes in fruit and stems.\nDo: pheromone traps, nets in greenhouses, remove infested leaves, rotate registered products.",
+   "short_ar": "العلامات: أنفاق في الأوراق وثقوب في الثمار والسيقان.\nافعل: مصائد فرمونية، شباك في البيوت المحمية، أزل الأوراق المصابة، وبدّل المبيدات المسجلة."
+  },
+  {
+   "id": "dis-tylcv",
+   "kind": "disease",
+   "title": "Tomato yellow leaf curl virus (TYLCV) and whitefly",
+   "ar": "تجعد واصفرار أوراق الطماطم فيروس الذبابة البيضاء",
+   "crops": [
+    "tomato"
+   ],
+   "regions": [
+    "gulf",
+    "egypt",
+    "sudan",
+    "north_africa"
+   ],
+   "text": "Spread by whitefly (Bemisia tabaci). Signs: upward curling, yellow leaf margins, small leaves, stunting, flower drop. No cure for infected plants. Do: resistant/tolerant varieties, virus-free seedlings raised under nets, yellow sticky traps, remove infected plants early, avoid planting next to old infected crops, manage whitefly with rotation of registered products and biological control.",
+   "source": "CABI; FAO",
+   "short_en": "Signs: upward curling yellow leaves, stunting, flower drop (spread by whitefly).\nDo: resistant variety, net-raised seedlings, yellow traps, pull infected plants early.",
+   "short_ar": "العلامات: تجعّد الأوراق للأعلى واصفرار حوافها وتقزّم وتساقط الأزهار (تنقله الذبابة البيضاء).\nافعل: صنف مقاوم، شتلات تحت الشباك، مصائد صفراء، واقلع النباتات المصابة مبكراً."
+  },
+  {
+   "id": "dis-late-blight",
+   "kind": "disease",
+   "title": "Late blight (Phytophthora infestans)",
+   "ar": "اللفحة المتأخرة الندوة المتأخرة",
+   "crops": [
+    "potato",
+    "tomato"
+   ],
+   "regions": [
+    "egypt",
+    "north_africa",
+    "gulf"
+   ],
+   "text": "Water-soaked dark lesions with white mould on leaf undersides in humid mornings; spreads in days at 10-25 C with leaf wetness (fog, dew, sprinklers). A main risk for Egypt's winter potato and tomato. Do: certified seed, preventive registered fungicides when forecasts favour blight, avoid overhead irrigation late in the day, destroy infected volunteers and cull piles.",
+   "source": "CABI; International Potato Center (CIP)",
+   "short_en": "Signs: dark water-soaked patches with white mould underneath in humid mornings.\nDo: preventive registered fungicide when cool humid weather is forecast; avoid evening overhead irrigation.",
+   "short_ar": "العلامات: بقع داكنة مشبعة بالماء مع عفن أبيض على الوجه السفلي في الصباح الرطب.\nافعل: مبيد فطري وقائي مسجل عند توقع جو بارد رطب؛ تجنّب الري بالرش مساءً."
+  },
+  {
+   "id": "dis-early-blight",
+   "kind": "disease",
+   "title": "Early blight (Alternaria solani)",
+   "ar": "اللفحة المبكرة الندوة المبكرة",
+   "crops": [
+    "tomato",
+    "potato"
+   ],
+   "regions": [
+    "global"
+   ],
+   "text": "Brown spots with concentric rings ('target' spots) on older leaves first. Worse on stressed, nitrogen-poor plants. Do: balanced nutrition, remove lower infected leaves, rotation, registered fungicides when spreading.",
+   "source": "CABI",
+   "short_en": "Signs: brown target-like rings on older leaves.\nDo: balanced fertilizer, remove lower leaves, registered fungicide if spreading.",
+   "short_ar": "العلامات: بقع بنية بحلقات دائرية على الأوراق السفلى.\nافعل: تسميد متوازن، أزل الأوراق السفلى المصابة، ومبيد فطري مسجل إذا انتشرت."
+  },
+  {
+   "id": "dis-powdery-mildew",
+   "kind": "disease",
+   "title": "Powdery mildew",
+   "ar": "البياض الدقيقي",
+   "crops": [
+    "cucumber",
+    "melon",
+    "squash",
+    "mango",
+    "wheat"
+   ],
+   "regions": [
+    "global"
+   ],
+   "text": "White powdery patches on leaves; favoured by warm days, cool nights and shade, does not need free water - common in Gulf greenhouses. Do: resistant varieties, ventilation, sulfur or registered fungicides at first spots.",
+   "source": "CABI",
+   "short_en": "Signs: white powder on leaves.\nDo: ventilation, sulfur or a registered fungicide at the first spots.",
+   "short_ar": "العلامات: مسحوق أبيض على الأوراق.\nافعل: تهوية، وكبريت أو مبيد فطري مسجل عند أول البقع."
+  },
+  {
+   "id": "dis-downy-mildew",
+   "kind": "disease",
+   "title": "Downy mildew of cucurbits (Pseudoperonospora cubensis)",
+   "ar": "البياض الزغبي القرعيات",
+   "crops": [
+    "cucumber",
+    "melon"
+   ],
+   "regions": [
+    "global"
+   ],
+   "text": "Angular yellow spots limited by veins on the upper leaf, grey-purple growth underneath; needs humid nights and leaf wetness. Do: reduce humidity and leaf wetness, drip instead of overhead, registered fungicides preventively in risky weather.",
+   "source": "CABI",
+   "short_en": "Signs: angular yellow spots on top, grey-purple growth underneath.\nDo: lower humidity, drip instead of sprinklers, preventive registered fungicide in humid spells.",
+   "short_ar": "العلامات: بقع صفراء زاوية على السطح ونمو رمادي بنفسجي تحت الورقة.\nافعل: خفّض الرطوبة، الري بالتنقيط بدل الرش، ومبيد وقائي مسجل في الأجواء الرطبة."
+  },
+  {
+   "id": "pest-nematodes",
+   "kind": "pest",
+   "title": "Root-knot nematodes (Meloidogyne spp.)",
+   "ar": "نيماتودا تعقد الجذور نيماتود",
+   "crops": [
+    "tomato",
+    "cucumber",
+    "potato",
+    "date palm"
+   ],
+   "regions": [
+    "gulf",
+    "egypt",
+    "sudan"
+   ],
+   "text": "Common in warm sandy soils. Signs: patches of stunted, wilting plants; galls (knots) on roots. Do: soil test before planting, resistant rootstocks/varieties, rotation with non-hosts, solarisation in summer, organic matter, clean seedlings.",
+   "source": "CABI",
+   "short_en": "Signs: patches of stunted wilting plants, knots on roots.\nDo: soil test, resistant rootstocks, rotation, summer solarisation, compost.",
+   "short_ar": "العلامات: بقع من نباتات متقزمة ذابلة وعُقد على الجذور.\nافعل: حلّل التربة، أصول مقاومة، دورة زراعية، تشميس التربة صيفاً، وأضف سماداً عضوياً."
+  },
+  {
+   "id": "pest-striga",
+   "kind": "pest",
+   "title": "Striga (witchweed)",
+   "ar": "البودا العدار سترايجا",
+   "crops": [
+    "sorghum",
+    "millet",
+    "maize"
+   ],
+   "regions": [
+    "sudan"
+   ],
+   "text": "Parasitic weed attached to cereal roots; damage is done before it emerges. Worst on poor sandy soils with low nitrogen. Do: Striga-tolerant varieties, rotation with legumes (trap crops), nitrogen and organic matter, hand-pull before seed set, avoid moving soil/seed from infested fields.",
+   "source": "ICRISAT; FAO",
+   "short_en": "Signs: small pink-purple flowered weeds attached to cereal roots; crop yellows.\nDo: tolerant variety, rotate with legumes, add nitrogen and manure, pull before seeding.",
+   "short_ar": "العلامات: حشائش صغيرة بأزهار وردية بنفسجية ملتصقة بجذور الذرة واصفرار المحصول.\nافعل: صنف متحمل، دورة مع البقوليات، أضف نيتروجين وسماداً عضوياً، واقلعها قبل البذور."
+  },
+  {
+   "id": "pest-spider-mites",
+   "kind": "pest",
+   "title": "Spider mites (Tetranychus spp.)",
+   "ar": "العنكبوت الأحمر حلم",
+   "crops": [
+    "cucumber",
+    "tomato",
+    "cotton",
+    "date palm"
+   ],
+   "regions": [
+    "global"
+   ],
+   "text": "Hot, dry, dusty conditions: fine stippling, bronzing, webbing. Do: keep plants unstressed, reduce dust, conserve predatory mites, rotate registered acaricides.",
+   "source": "CABI",
+   "short_en": "Signs: fine yellow speckles, bronzing and webs in hot dry weather.\nDo: reduce dust and stress, keep predatory mites, rotate registered acaricides.",
+   "short_ar": "العلامات: نقط صفراء دقيقة وتبرنز ونسيج في الجو الحار الجاف.\nافعل: قلّل الغبار والإجهاد، حافظ على المفترسات، وبدّل المبيدات الأكاروسية المسجلة."
+  },
+  {
+   "id": "pest-thrips",
+   "kind": "pest",
+   "title": "Onion thrips (Thrips tabaci)",
+   "ar": "تربس البصل",
+   "crops": [
+    "onion"
+   ],
+   "regions": [
+    "egypt",
+    "sudan",
+    "gulf"
+   ],
+   "text": "Silvery streaks on leaves, worst in hot dry weather; also spreads viruses. Do: monitor with blue sticky traps and leaf counts, overhead irrigation can reduce numbers, rotate registered products.",
+   "source": "CABI",
+   "short_en": "Signs: silver streaks on onion leaves in hot dry weather.\nDo: blue sticky traps, count per plant, rotate registered products.",
+   "short_ar": "العلامات: خطوط فضية على أوراق البصل في الجو الحار الجاف.\nافعل: مصائد زرقاء لاصقة، عُدّ لكل نبات، وبدّل المبيدات المسجلة."
+  },
+  {
+   "id": "pest-whitefly-cotton",
+   "kind": "pest",
+   "title": "Cotton whitefly and sticky cotton",
+   "ar": "الذبابة البيضاء القطن",
+   "crops": [
+    "cotton"
+   ],
+   "regions": [
+    "sudan",
+    "egypt"
+   ],
+   "text": "Honeydew from whitefly and aphids makes lint sticky and lowers its price. Do: avoid excess nitrogen and late irrigation, threshold-based spraying with rotation of modes of action, conserve natural enemies, timely defoliation and picking.",
+   "source": "ARC Sudan; ICAC",
+   "short_en": "Signs: sticky leaves and lint from honeydew.\nDo: avoid excess nitrogen, spray only above the threshold and rotate modes of action, pick on time.",
+   "short_ar": "العلامات: أوراق وتيلة لزجة من الندوة العسلية.\nافعل: تجنّب زيادة النيتروجين، رُشّ فقط عند تجاوز الحد مع تبديل المبيدات، واجنِ في الموعد."
+  },
+  {
+   "id": "pest-orobanche",
+   "kind": "pest",
+   "title": "Broomrape (Orobanche)",
+   "ar": "الهالوك الجعفيل",
+   "crops": [
+    "faba bean",
+    "tomato"
+   ],
+   "regions": [
+    "egypt",
+    "north_africa"
+   ],
+   "text": "Root parasite of legumes, tomato and others; seed survives many years in soil. Do: rotation, tolerant varieties, delayed sowing, clean equipment, hand removal before seed set.",
+   "source": "ICARDA; FAO",
+   "short_en": "Signs: pale fleshy shoots around faba bean or tomato roots.\nDo: rotation, tolerant variety, later sowing, pull before seeding.",
+   "short_ar": "العلامات: سيقان شاحبة لحمية حول جذور الفول أو الطماطم.\nافعل: دورة زراعية، صنف متحمل، تأخير الزراعة، واقلعه قبل تكوين البذور."
+  },
+  {
+   "id": "practice-salinity",
+   "kind": "practice",
+   "title": "Salinity: water and soil",
+   "ar": "ملوحة الملوحة ملوحة التربة ماء مالح EC",
+   "crops": [],
+   "regions": [
+    "gulf",
+    "egypt",
+    "sudan",
+    "north_africa"
+   ],
+   "text": "Salinity is measured as EC (dS/m). Irrigation water EC < 0.7 is no restriction, 0.7-3.0 slight to moderate, > 3.0 severe (FAO 29). Crop thresholds (soil ECe where yield starts to fall, then % loss per dS/m): onion 1.2 (16%), potato and maize 1.7 (12%), citrus 1.7 (16%), alfalfa 2.0 (7%), tomato and cucumber 2.5, rice 3.0, date palm 4.0 (3.6%), wheat 6.0 (7%), sorghum 6.8, cotton 7.7, barley 8.0 (5%). Do: apply a leaching fraction (extra 10-30% water) and leach before planting, use drip close to roots, keep the soil moist (salts concentrate as soil dries), gypsum for sodic soils (high SAR), choose tolerant crops, test water and soil at least yearly. Satellite moisture indices cannot see salinity directly; use lab EC.",
+   "source": "FAO Irrigation and Drainage Paper 29 Rev.1 (Ayers & Westcot 1985); Maas & Hoffman salt tolerance data"
+  },
+  {
+   "id": "practice-irrigation-et",
+   "kind": "practice",
+   "title": "Irrigation scheduling with ET (FAO-56)",
+   "ar": "جدولة الري التبخر نتح احتياج مائي كمية الري",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "Crop water use ETc = Kc x ET0. ET0 in the Gulf summer is often 8-12 mm/day, winter 3-5 mm/day. Gross irrigation = ETc / application efficiency (drip ~0.9, sprinkler/pivot ~0.75-0.85, surface ~0.6) plus a leaching fraction on saline water. 1 mm over 1 ha = 10 m3. Irrigate before the readily available water is used up: sandy soils hold little water (about 50-100 mm per metre of soil), so they need short, frequent irrigations. AgroSyntra's water balance for a field uses this method with the local forecast.",
+   "source": "FAO Irrigation and Drainage Paper 56 (Allen et al. 1998)"
+  },
+  {
+   "id": "practice-ndvi",
+   "kind": "practice",
+   "title": "Reading NDVI and NDMI from satellites",
+   "ar": "مؤشر الغطاء النباتي NDVI NDMI صور الأقمار الصناعية سنتينل",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "Sentinel-2 gives a new image every ~5 days at 10 m when there are no clouds. NDVI: < 0.2 bare soil or very sparse, 0.2-0.4 low cover or stress, 0.4-0.6 moderate, > 0.6 dense healthy canopy; the right value depends on crop and stage (orchards and palms stay moderate). A drop of 0.05 or more within 10-20 days without a cut or harvest deserves a field visit. NDMI (moisture): below ~0 suggests water stress in a full canopy. Compare a field with its own history and with similar fields, look at zones inside the field (uneven patches point to irrigation, soil or pest problems), and always confirm on the ground before acting.",
+   "source": "ESA Sentinel-2 documentation; standard remote-sensing agronomy practice"
+  },
+  {
+   "id": "practice-spray",
+   "kind": "practice",
+   "title": "When to spray",
+   "ar": "الرش وقت الرش رياح مبيد",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "Spray when wind is about 3-15 km/h (not calm with inversions, not gusty), temperature below ~30 C, humidity not very low, no rain expected for several hours (product dependent), and not on stressed plants at midday. In the Gulf summer spray early morning or evening. Always use a product registered for the crop and pest, follow the label rate, re-entry and pre-harvest intervals, and wear protective equipment. Rotate modes of action to avoid resistance.",
+   "source": "FAO International Code of Conduct on Pesticide Management; label practice"
+  },
+  {
+   "id": "practice-fertility",
+   "kind": "practice",
+   "title": "Soil fertility on sandy and calcareous soils",
+   "ar": "تسميد سماد نيتروجين فوسفور بوتاسيوم تربة رملية تربة جيرية",
+   "crops": [],
+   "regions": [
+    "gulf",
+    "egypt",
+    "north_africa",
+    "sudan"
+   ],
+   "text": "Sandy desert soils hold few nutrients: split nitrogen and potassium into small frequent doses (fertigation is ideal), add organic matter (compost, manure) to raise water and nutrient holding. Calcareous soils (high pH ~7.8-8.5) lock up phosphorus, iron, zinc and manganese: band P near roots, use acidifying fertilizers and chelated micronutrients (Fe-EDDHA for iron chlorosis). Base rates on a soil test (pH, EC, organic matter, N-P-K, micronutrients) and the expected yield.",
+   "source": "FAO Plant Nutrition for Food Security (FAO Fertilizer and Plant Nutrition Bulletin 16); FAO soils portal"
+  },
+  {
+   "id": "practice-heat",
+   "kind": "practice",
+   "title": "Heat stress",
+   "ar": "إجهاد حراري حرارة موجة حر",
+   "crops": [],
+   "regions": [
+    "gulf",
+    "sudan",
+    "egypt"
+   ],
+   "text": "Above ~35 C many vegetables drop flowers and fail to set fruit; cereals suffer at flowering above ~30-32 C. Do: sow so that flowering avoids the hottest weeks, irrigate in the early morning or at night, shade nets for vegetables and nurseries, keep soil moist (mulch), avoid spraying and fertilizing at midday.",
+   "source": "FAO; CIMMYT heat stress research"
+  },
+  {
+   "id": "practice-ipm",
+   "kind": "practice",
+   "title": "Integrated pest management (IPM)",
+   "ar": "مكافحة متكاملة للآفات",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "Prevent first (clean seed and seedlings, rotation, resistant varieties, field hygiene), monitor regularly (traps, scouting), act when an economic threshold is reached, prefer targeted and biological options, rotate chemical modes of action, record what was done. AgroSyntra scouting notes and plant camera findings are the monitoring record.",
+   "source": "FAO IPM programme"
+  },
+  {
+   "id": "practice-soil-sampling",
+   "kind": "practice",
+   "title": "Soil sampling",
+   "ar": "أخذ عينات التربة تحليل التربة",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "Take 15-20 cores per uniform zone (0-30 cm for most crops, also 30-60 cm for orchards and palms), mix into one sample, avoid edges, paths and fertilizer bands. Sample at the same time each year, before planting or fertilizing. AgroSyntra can build a sampling plan from field zones.",
+   "source": "FAO soil testing methods manual"
+  },
+  {
+   "id": "practice-season-plan",
+   "kind": "practice",
+   "title": "Building a season plan",
+   "ar": "خطة موسم خطة زراعية موعد الزراعة",
+   "crops": [],
+   "regions": [
+    "global"
+   ],
+   "text": "A season plan for a crop in a field: 1) check the field's soil (texture, EC, pH) and water quality against the crop's tolerance; 2) pick the sowing date from the regional calendar and the local climate (frost, heat at flowering, rainy season onset for rainfed crops); 3) estimate water need from ET0 x Kc per stage and check the water available; 4) plan nutrition from a soil test and target yield, split on sandy soils; 5) list the pests and diseases that are likely in that region and season with scouting dates; 6) set monitoring points: satellite index checks every image, field visits at key stages; 7) plan harvest timing and storage.",
+   "source": "FAO crop calendars; FAO-56"
+  }
+ ]
 }

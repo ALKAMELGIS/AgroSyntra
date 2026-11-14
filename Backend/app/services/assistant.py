@@ -126,16 +126,18 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
         except Exception:  # noqa: BLE001 - weather unreachable: the rest of the snapshot still helps
             continue
     ref = next((f for f in fields if f.id == focus_id), fields[0] if fields else None)
+    snap["region"] = None
     if ref is not None:
         try:
             c = geo.from_db(ref.geom).centroid
+            from app.services.advisor_agent import region_of
+            snap["region"] = region_of(c.y, c.x)
             fc = weather.forecast(db, c.y, c.x)
             d = fc.get("daily") or {}
             days = []
-            for i, day in enumerate((d.get("time") or [])[:5]):
-                days.append({"date": day, "tmax": _at(d, "temperature_2m_max", i), "tmin": _at(d, "temperature_2m_min", i),
-                             "rain_mm": _at(d, "precipitation_sum", i), "rain_prob": _at(d, "precipitation_probability_max", i),
-                             "wind_max": _at(d, "wind_speed_10m_max", i)})
+            for i, _day in enumerate((d.get("time") or [])[:5]):
+                x = weather.day_conditions(fc, i)
+                days.append({**x, "wind_max": x["wind_max_kmh"]})
             # local "now" at the field (forecast hours are local): a window that has already started counts, past hours don't
             now_local = (datetime.now(UTC) + timedelta(seconds=int(fc.get("utc_offset_seconds") or 0))).strftime("%Y-%m-%dT%H")
             win = [w for w in weather.spray_windows(fc, 96) if w["time"][:13] >= now_local][:72]
@@ -341,6 +343,9 @@ class Advisor:
         return ar if self.ar else en
 
     def reply(self, q: str) -> str:
+        quick = self.quick(q)
+        if quick:
+            return quick
         if not self.s["fields"]:
             return self.t("You have no fields yet. Draw or import a field on the map, then I can follow its vegetation, water and weather.",
                           "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
@@ -370,6 +375,30 @@ class Advisor:
             return self.field(focus)
         return self.today()
 
+    def quick(self, q: str) -> str | None:
+        """A question about a crop (sowing, harvest, yield, water, salinity, temperature, pests, a season plan) or a named pest:
+        a few lines from the crop table and the pest library, for the region asked about or the farm's own region."""
+        from app.services import crops, knowledge
+        lang = "ar" if self.ar else "en"
+        crop = crops.find(q)
+        wants = crops.intents(q)
+        ql = q.lower()
+        if any(w in ql for w in ("my field", "my farm", "حقلي", "مزرعتي", "حقولي")):
+            return None
+        region = crops.region_in(q) or self.s.get("region")
+        region = None if region == "global" else region
+        if crop and wants & {"sow", "harvest", "yield", "water", "salt", "temp", "plan"}:
+            return crops.answer(crop, region, lang, wants)
+        pid = crops.find_pest(q)
+        e = knowledge.get(pid) if pid else None
+        short = e and e.get("short_ar" if self.ar else "short_en")
+        if short:
+            head = crops.PEST_AR.get(e["id"]) if self.ar else None
+            return f"**{head or e['title'].split(' (')[0]}**\n{short}"
+        if crop and (wants or len(ql.split()) <= 4):
+            return crops.answer(crop, region, lang, wants)
+        return None
+
     def reference(self, q: str) -> str | None:
         """A general agronomy question (sowing dates, a pest, salinity…): the knowledge base entry that matches best."""
         from app.services import knowledge
@@ -377,8 +406,15 @@ class Advisor:
         if not hits:
             return None
         h = hits[0]
-        head = self.t("**{t}** (general reference)", "**{t}** (مرجع عام — النص بالإنجليزية)").format(t=h["title"])
-        return f"{head}\n\n{h['text']}\n\n" + self.t("Source: ", "المصدر: ") + h["source"]
+        e = knowledge.get(h["id"]) or {}
+        short = e.get("short_ar" if self.ar else "short_en")
+        if short:
+            from app.services.crops import PEST_AR
+            return f"**{(PEST_AR.get(h['id']) if self.ar else None) or h['title'].split(' (')[0]}**\n{short}"
+        if self.ar:
+            return None  # no Arabic text for this entry: the farm answers below are better than English paragraphs
+        first = " ".join(h["text"].split(". ")[:2]).strip()
+        return f"**{h['title'].split(' (')[0]}**\n{first}."
 
     def plants(self) -> str:
         ps = self.s.get("plant_findings") or []
@@ -533,19 +569,20 @@ class Advisor:
         w = self.s["weather"]
         if not w:
             return self.t("The forecast isn't available right now. Try again in a moment.", "توقعات الطقس غير متاحة الآن. حاول بعد قليل.")
-        lines = [self.t(f"**Weather near {w['place']}**", f"**الطقس قرب {w['place']}**")]
-        for d in w["days"]:
-            lines.append(self.t(f"- {self.day(d['date'], True)}: {d['tmin']:.0f}–{d['tmax']:.0f} °C, rain {d['rain_mm'] or 0:.1f} mm, wind up to {d['wind_max'] or 0:.0f} km/h",
-                                f"- {self.day(d['date'], True)}: {d['tmin']:.0f}–{d['tmax']:.0f} °م، مطر {d['rain_mm'] or 0:.1f} مم، رياح حتى {d['wind_max'] or 0:.0f} كم/س"))
-        hot = [d for d in w["days"] if (d["tmax"] or 0) >= 42]
-        if hot:
-            lines.append(self.t("- Heat ≥42 °C: irrigate early morning or at night and avoid spraying.",
-                                "- حرارة ≥42 °م: اسقِ في الصباح الباكر أو ليلاً وتجنّب الرش."))
-        if w["next_spray_window"]:
-            lines.append(self.t(f"\n**Spraying**: next suitable window starts {self.day(w['next_spray_window'], True)} ({w['spray_hours_72h']} good hours in 72 h; wind <15 km/h, no rain, 8–28 °C).",
-                                f"\n**الرش**: أول فترة مناسبة تبدأ {self.day(w['next_spray_window'], True)} ({w['spray_hours_72h']} ساعة مناسبة خلال 72 ساعة؛ رياح أقل من 15 كم/س، بدون مطر، 8–28 °م)."))
-        else:
-            lines.append(self.t("\n**Spraying**: no suitable window in the next 72 h.", "\n**الرش**: لا توجد فترة مناسبة خلال 72 ساعة القادمة."))
+        lines = [self.t(f"**Weather · {w['place']}**", f"**الطقس · {w['place']}**")]
+        for d in w["days"][:3]:
+            bits = [f"{(d['tmin'] or 0):.0f}–{(d['tmax'] or 0):.0f}°"]
+            if d.get("humidity_pct") is not None:
+                bits.append(self.t(f"humidity {d['humidity_pct']}%", f"رطوبة {d['humidity_pct']}%"))
+            bits.append(self.t(f"wind {d['wind_max'] or 0:.0f} km/h", f"رياح {d['wind_max'] or 0:.0f} كم/س"))
+            if d.get("sun_kwh_m2") is not None:
+                bits.append(self.t(f"sun {d['sun_kwh_m2']} kWh/m²", f"إشعاع {d['sun_kwh_m2']} ك.و.س/م²"))
+            bits.append(self.t(f"rain {d['rain_mm'] or 0:.1f} mm", f"مطر {d['rain_mm'] or 0:.1f} مم"))
+            lines.append(f"{self.day(d['date'], True)}: " + " · ".join(bits))
+        if any((d["tmax"] or 0) >= 42 for d in w["days"][:3]):
+            lines.append(self.t("Heat ≥42°: irrigate at dawn or night, no spraying at midday.", "حر ≥42°: اسقِ فجراً أو ليلاً، ولا رش وقت الظهر."))
+        lines.append(self.t(f"Spray: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "Spray: no good window in 72 h",
+                            f"الرش: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "الرش: لا وقت مناسب خلال 72 ساعة"))
         return "\n".join(lines)
 
     def field(self, f: dict) -> str:

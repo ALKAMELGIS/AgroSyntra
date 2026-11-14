@@ -80,9 +80,13 @@ def test_builtin_answers_general_questions_from_the_knowledge_base(client, make_
     a = make_account()
     client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot A", "geometry": FIELD})
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How to control red palm weevil?"}).json()
-    assert r["source"] == "builtin" and "Red palm weevil" in r["answer"] and "Source" in r["answer"]
-    ar = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "متى موعد زراعة القمح في السودان؟", "lang": "ar"}).json()
-    assert "Wheat" in ar["answer"] and "المصدر" in ar["answer"]
+    assert r["source"] == "builtin" and "Red palm weevil" in r["answer"] and "Do:" in r["answer"] and len(r["answer"].splitlines()) <= 4
+    ar = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "متى موعد زراعة القمح في السودان؟", "lang": "ar"}).json()["answer"]
+    assert "القمح · السودان" in ar and "نوفمبر" in ar and "مرجع عام" not in ar and "Wheat" not in ar and len(ar.splitlines()) <= 4
+    y = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "كم إنتاجية الطماطم في الإمارات", "lang": "ar"}).json()["answer"]
+    assert "طن/هكتار" in y and "الخليج" in y
+    pest = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "علاج سوسة النخيل", "lang": "ar"}).json()["answer"]
+    assert "سوسة" in pest and "افعل" in pest and not any(c.isascii() and c.isalpha() for c in pest.replace("DDVP", ""))
     # Arabic words find English entries; every entry names a source
     assert knowledge.search("سوسة النخيل")[0]["id"] == "pest-red-palm-weevil"
     assert knowledge.search("ملوحة التربة")[0]["id"] == "practice-salinity"
