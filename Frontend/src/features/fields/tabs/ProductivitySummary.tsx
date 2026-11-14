@@ -127,7 +127,7 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
 
   const defaultText = L("Areas of low and high productivity persisting from year to year.", "مناطق الإنتاج المرتفع والمنخفض الثابتة من سنة لأخرى.");
   return (
-    <div className="ps ps-grid">
+    <div className="ps-wrap"><div className="ps ps-grid">
       <section className="ps-card" aria-label="Field stable area">
         <div className="ps-top">
           <b className="ps-big num">{cur ? num(cur.pct, 0) : stable != null ? num(stable, 0) : "—"}%</b>
@@ -166,6 +166,6 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
             ? L(`${curS.used} of ${curS.total} clear images used`, `استُخدمت ${curS.used} من ${curS.total} صور صافية`)
             : totalAll ? L(`${usedAll} of ${totalAll} clear images, by season. Tap a stalk.`, `${usedAll} من ${totalAll} صورة صافية حسب الموسم. اضغط على سنبلة.`) : "Number of seasons used in the calculation of the productivity map."}</p>
       </section>
-    </div>
+    </div></div>
   );
 }

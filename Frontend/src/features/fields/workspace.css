@@ -1456,8 +1456,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 /* ---------- productivity map at a glance (tabs/ProductivitySummary.tsx), in the place of the old cards: each card is the
    big number, a title and one line, with a small drawing (a centre-pivot field, wheat stalks) on the side that can be tapped.
    One card per row in the narrow side column; side by side when the column is wide. */
-.ps { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-@container (min-width: 560px) { .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ps-wrap { container-type: inline-size; }
+.ps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ps-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; align-content: start; align-items: start;
   box-sizing: border-box; padding: 14px 16px; border-radius: 14px; background: #121714; color: #E8ECE9; min-width: 0; }
 .ps-top { display: contents; }
@@ -1483,3 +1483,16 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ps-stalks span { font-size: 10.5px; color: #9AA59E; font-variant-numeric: tabular-nums; }
 .ps-stalk { width: 20px; height: 60px; }
 .ps-chips button:focus-visible, .ps-stalks button:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
+/* room for two: one card on each side; the drawing sits in the top corner beside the number, the text runs the full width
+   underneath, and the part buttons line up along the bottom so both cards end level */
+@container (min-width: 460px) {
+  .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-card { grid-template-rows: auto auto auto 1fr; row-gap: 4px; }
+  .ps-card > .ps-title, .ps-card > .ps-text, .ps-card > .ps-chips { grid-column: 1 / -1; }
+  .ps-pivot, .ps-stalks { grid-row: 1; align-self: start; }
+  .ps-pivot { width: 64px; height: 64px; margin: -4px -6px -10px 0; }
+  .ps-stalk { width: 16px; height: 46px; }
+  .ps-stalks { margin: -6px -8px -8px 0; }
+  .ps-chips { align-self: end; }
+  .ps-text { -webkit-line-clamp: 2; min-height: 2.9em; }
+}
