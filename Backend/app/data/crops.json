@@ -646,7 +646,10 @@
      },
      "note_en": "harvest when lower capsules turn yellow; very sensitive to waterlogging",
      "note_ar": "احصد عند اصفرار الكبسولات السفلى؛ حساس جداً لتجمّع الماء",
-     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages"
+     "source": "FAO CFSAM Sudan 2023 (Mar 2024), conflict-year averages",
+     "national": {
+      "Sudan": 0.3
+     }
     },
     "egypt": {
      "sow": [
@@ -662,6 +665,9 @@
        1.0,
        1.5
       ]
+     },
+     "national": {
+      "Egypt": 1.1
      }
     }
    }
@@ -838,6 +844,10 @@
        20.0,
        35.0
       ]
+     },
+     "national": {
+      "Saudi Arabia": 80.1,
+      "United Arab Emirates": 132.7
      }
     },
     "egypt": {
@@ -854,6 +864,9 @@
        20.0,
        30.0
       ]
+     },
+     "national": {
+      "Egypt": 24.8
      }
     }
    }
@@ -1017,7 +1030,10 @@
       ]
      },
      "note_en": "nursery Sep-Oct, transplant Oct-Dec",
-     "note_ar": "المشتل سبتمبر–أكتوبر والشتل أكتوبر–ديسمبر"
+     "note_ar": "المشتل سبتمبر–أكتوبر والشتل أكتوبر–ديسمبر",
+     "national": {
+      "Sudan": 18.1
+     }
     },
     "egypt": {
      "sow": [
@@ -1033,6 +1049,9 @@
        30.0,
        40.0
       ]
+     },
+     "national": {
+      "Egypt": 35.7
      }
     },
     "gulf": {
@@ -1049,6 +1068,10 @@
        20.0,
        30.0
       ]
+     },
+     "national": {
+      "Oman": 33.5,
+      "Saudi Arabia": 36.0
      }
     },
     "north_africa": {
@@ -1065,6 +1088,11 @@
        25.0,
        35.0
       ]
+     },
+     "national": {
+      "Algeria": 36.2,
+      "Morocco": 32.4,
+      "Tunisia": 31.5
      }
     }
    }
@@ -1126,7 +1154,12 @@
      "sow_label_ar": "التلقيح",
      "note_en": "early varieties (Khalas, Lulu) Jul-Aug, late Sep-Oct",
      "note_ar": "الأصناف المبكرة (الخلاص، اللولو) يوليو–أغسطس والمتأخرة سبتمبر–أكتوبر",
-     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): about 57 kg/palm national, Khalas about 63"
+     "source": "Saudi GASTAT 2021/2023, MEWA 2025 (production ÷ area): about 57 kg/palm national, Khalas about 63",
+     "national": {
+      "Oman": 14.5,
+      "Saudi Arabia": 8.6,
+      "United Arab Emirates": 8.6
+     }
     },
     "egypt": {
      "sow": [
@@ -1144,7 +1177,10 @@
       ]
      },
      "sow_label_en": "pollination",
-     "sow_label_ar": "التلقيح"
+     "sow_label_ar": "التلقيح",
+     "national": {
+      "Egypt": 22.3
+     }
     },
     "sudan": {
      "sow": [
@@ -1162,7 +1198,10 @@
       ]
      },
      "sow_label_en": "pollination",
-     "sow_label_ar": "التلقيح"
+     "sow_label_ar": "التلقيح",
+     "national": {
+      "Sudan": 12.0
+     }
     },
     "north_africa": {
      "sow": [
@@ -1180,7 +1219,12 @@
       ]
      },
      "sow_label_en": "pollination",
-     "sow_label_ar": "التلقيح"
+     "sow_label_ar": "التلقيح",
+     "national": {
+      "Algeria": 7.4,
+      "Morocco": 1.8,
+      "Tunisia": 4.8
+     }
     }
    }
   },
@@ -1422,6 +1466,9 @@
        3.0,
        4.0
       ]
+     },
+     "national": {
+      "Egypt": 3.6
      }
     },
     "sudan": {
@@ -1456,6 +1503,11 @@
        0.8,
        1.5
       ]
+     },
+     "national": {
+      "Algeria": 1.3,
+      "Morocco": 0.6,
+      "Tunisia": 1.3
      }
     }
    }
@@ -1673,7 +1725,12 @@
      "sow_label_en": "flowering",
      "sow_label_ar": "التزهير",
      "note_en": "limes fruit most of the year",
-     "note_ar": "الليمون يثمر معظم السنة"
+     "note_ar": "الليمون يثمر معظم السنة",
+     "national": {
+      "Oman": 4.8,
+      "Saudi Arabia": 22.1,
+      "United Arab Emirates": 43.6
+     }
     }
    }
   },
@@ -1725,7 +1782,12 @@
      "sow_label_en": "flowering",
      "sow_label_ar": "التزهير",
      "note_en": "alternate bearing: big and small years",
-     "note_ar": "معاومة: سنة حمل غزير وسنة خفيف"
+     "note_ar": "معاومة: سنة حمل غزير وسنة خفيف",
+     "national": {
+      "Algeria": 1.9,
+      "Morocco": 1.1,
+      "Tunisia": 0.6
+     }
     },
     "egypt": {
      "sow": [
@@ -1743,7 +1805,10 @@
       ]
      },
      "sow_label_en": "flowering",
-     "sow_label_ar": "التزهير"
+     "sow_label_ar": "التزهير",
+     "national": {
+      "Egypt": 10.0
+     }
     }
    }
   },
@@ -1792,7 +1857,10 @@
       ]
      },
      "sow_label_en": "flowering",
-     "sow_label_ar": "التزهير"
+     "sow_label_ar": "التزهير",
+     "national": {
+      "Egypt": 11.1
+     }
     },
     "sudan": {
      "sow": [
@@ -1810,12 +1878,15 @@
       ]
      },
      "sow_label_en": "flowering",
-     "sow_label_ar": "التزهير"
+     "sow_label_ar": "التزهير",
+     "national": {
+      "Sudan": 20.6
+     }
     }
    }
   }
  },
- "national_about": "national: FAOSTAT average yield 2022-2024 per country (t/ha; cotton = seed cotton), via Our World in Data",
+ "national_about": "national: FAOSTAT average yield 2022-2024 per country in t/ha (cotton = seed cotton; date palm in t/ha, not per palm; Gulf citrus = lemons and limes), via Our World in Data. Implausible series left out (Oman cucumber, Sudan broad bean).",
  "country_ar": {
   "Egypt": "مصر",
   "Sudan": "السودان",
