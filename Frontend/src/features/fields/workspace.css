@@ -1448,3 +1448,5 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 }
 .ix-legend .ix-scale { box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
 .ix-legend-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 10.5px; color: #a9b4ac; }
+
+[dir="rtl"] .wx-legends { left: auto; right: 12px; align-items: flex-end; } /* the Advisor button sits bottom-left in Arabic */
