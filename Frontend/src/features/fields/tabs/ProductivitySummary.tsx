@@ -14,6 +14,11 @@ type Part = { id: PartId; label: string; color: string; pct: number; ha: number;
 
 const AR_PART: Record<PartId, string> = { high: "قوي كل سنة", mid: "متوسط كل سنة", low: "ضعيف كل سنة", varies: "يتغير بين المواسم" };
 
+const AR_HINT: Record<PartId, string> = {
+  high: "إنتاج جيد في كل موسم: هنا المعدل الأعلى.", mid: "ثابت وقريب من متوسط الحقل: أبقِ المعدل العادي.",
+  low: "ضعيف في كل موسم: افحص التربة والماء والصرف قبل زيادة المدخلات.", varies: "قوي في سنوات وضعيف في أخرى: استخدم المعدل العادي وراقب الموسم.",
+};
+
 const PART_LOOK: Record<PartId, { label: string; color: string; hint: string }> = {
   high: { label: "Strong every year", color: "#1A9850", hint: "Yields well in every season: the place for the higher rate." },
   mid: { label: "Average every year", color: "#E9C46A", hint: "Steady, near the field average: keep the standard rate." },
@@ -119,45 +124,47 @@ export function ProductivitySummary({ zm, scenes }: { zm: ZoneMapT; scenes: Scen
   const cur = sel ? parts.find((p) => p.id === sel) ?? null : null;
   const usedAll = seasons.reduce((s, x) => s + x.used, 0), totalAll = seasons.reduce((s, x) => s + x.total, 0);
   const curS = season != null ? seasons[season] : null;
-  const fieldHa = zm.zones.reduce((s, z) => s + z.area_ha, 0);
 
+  const defaultText = L("Areas of low and high productivity persisting from year to year.", "مناطق الإنتاج المرتفع والمنخفض الثابتة من سنة لأخرى.");
   return (
     <div className="ps">
       <section className="ps-card" aria-label="Field stable area">
-        <span className="ps-k">Field stable area</span>
-        <span className="ps-big"><b className="num">{cur ? num(cur.pct, 0) : stable != null ? num(stable, 0) : "—"}%</b>
-          <small className="num">{cur ? `${L(cur.label, AR_PART[cur.id])} · ${num(cur.ha, 1)} ${L("ha", "هكتار")}` : stable != null ? `${num((stable / 100) * fieldHa, 1)} ${L("ha", "هكتار")}` : ""}</small></span>
-        {parts.length ? <PivotField parts={parts} sel={sel} onPick={(p) => setSel(sel === p ? null : p)} /> : null}
-        {parts.length > 0 && (
-          <div className="ps-list">
-            {parts.map((p) => (
-              <button key={p.id} type="button" aria-pressed={sel === p.id} onClick={() => setSel(sel === p.id ? null : p.id)}>
-                <i style={{ background: p.color }} /><span>{p.label}</span><b className="num">{num(p.pct, 0)}%</b><small className="num">{num(p.ha, 1)} {L("ha", "هكتار")}</small>
-              </button>
-            ))}
-          </div>
-        )}
-        <p className="ps-text">{cur ? cur.hint : "Parts that stayed strong or stayed weak in every season. The rest changes from year to year. Tap a part."}</p>
+        <div className="ps-top">
+          <b className="ps-big num">{cur ? num(cur.pct, 0) : stable != null ? num(stable, 0) : "—"}%</b>
+          {parts.length ? <PivotField parts={parts} sel={sel} onPick={(p) => setSel(sel === p ? null : p)} /> : null}
+        </div>
+          <strong className="ps-title">{cur ? L(cur.label, AR_PART[cur.id]) : "Field stable area"}</strong>
+          <p className="ps-text">{cur ? `${num(cur.ha, 1)} ${L("ha", "هكتار")} · ${L(cur.hint, AR_HINT[cur.id])}` : defaultText}</p>
+          {parts.length > 0 && (
+            <div className="ps-chips" role="group" aria-label="Field parts">
+              {parts.map((p) => (
+                <button key={p.id} type="button" aria-pressed={sel === p.id} title={`${L(p.label, AR_PART[p.id])} · ${num(p.ha, 1)} ${L("ha", "هكتار")}`}
+                  onClick={() => setSel(sel === p.id ? null : p.id)}>
+                  <i style={{ background: p.color }} /><span className="num">{num(p.pct, 0)}%</span>
+                </button>
+              ))}
+            </div>
+          )}
       </section>
       <section className="ps-card" aria-label="Seasons used">
-        <span className="ps-k">Seasons used</span>
-        <span className="ps-big"><b className="num">{zm.stats.seasons_used ?? seasons.length}<em>/{zm.stats.seasons_available ?? seasons.length}</em></b>
-          <small className="num">{curS ? L(`${curS.label} · ${curS.used} of ${curS.total} images`, `${curS.label} · ${curS.used} من ${curS.total} صور`) : totalAll ? L(`${usedAll} of ${totalAll} clear images`, `${usedAll} من ${totalAll} صورة صافية`) : ""}</small></span>
+        <div className="ps-top">
+          <b className="ps-big num">{curS ? `${num(curS.pct, 0)}%` : <>{zm.stats.seasons_used ?? seasons.length}<em>/{zm.stats.seasons_available ?? seasons.length}</em></>}</b>
         {seasons.length > 0 && (
           <div className="ps-stalks">
             {seasons.map((s, i) => (
-              <button key={s.label} type="button" aria-pressed={season === i} aria-label={L(`${s.label}: ${s.used} of ${s.total} images`, `${s.label}: ${s.used} من ${s.total} صور`)}
-                onClick={() => setSeason(season === i ? null : i)}>
-                <b className="num">{num(s.pct, 0)}%</b>
+              <button key={s.label} type="button" aria-pressed={season === i} title={L(`${s.label}: ${s.used} of ${s.total} images`, `${s.label}: ${s.used} من ${s.total} صور`)}
+                aria-label={L(`${s.label}: ${s.used} of ${s.total} images`, `${s.label}: ${s.used} من ${s.total} صور`)} onClick={() => setSeason(season === i ? null : i)}>
                 <Stalk pct={s.pct} on={season == null || season === i} />
-                <span className="num">{s.label}</span>
+                <span className="num">{s.label.slice(2)}</span>
               </button>
             ))}
           </div>
         )}
-        <p className="ps-text">{curS
-          ? (curS.used < curS.total ? L(`${curS.total - curS.used} image(s) of this season were left out (clouds or haze).`, `استُبعدت ${curS.total - curS.used} من صور هذا الموسم (غيوم أو غبار).`) : "Every clear image of this season was used.")
-          : "Each stalk is one season; its height is the share of that season's clear images used in the map. Tap a stalk."}</p>
+        </div>
+          <strong className="ps-title">{curS ? L(`Season ${curS.label}`, `موسم ${curS.label}`) : "Seasons used"}</strong>
+          <p className="ps-text">{curS
+            ? L(`${curS.used} of ${curS.total} clear images used`, `استُخدمت ${curS.used} من ${curS.total} صور صافية`)
+            : totalAll ? L(`${usedAll} of ${totalAll} clear images, by season. Tap a stalk.`, `${usedAll} من ${totalAll} صورة صافية حسب الموسم. اضغط على سنبلة.`) : "Number of seasons used in the calculation of the productivity map."}</p>
       </section>
     </div>
   );

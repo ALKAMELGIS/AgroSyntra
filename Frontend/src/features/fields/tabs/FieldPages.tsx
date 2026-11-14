@@ -176,12 +176,12 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   const ix: FieldIndex = zm.params?.index && zm.params.index in INDEX_INFO ? zm.params.index : "ndvi";
   return (
     <div className="fp">
-      <ProductivitySummary zm={zm} scenes={scenes} />
       <div className="fp-report">
         <FieldScenePreview field={field} neighbours={neighbours} label={zm.source === "productivity" ? "Productivity map" : zm.name}
           overlayUrl={src} corners={zm.corners} ramp={PRODUCTIVITY_RAMP} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1}
           placeholder={zm.image_url && !src ? <span className="spinner" /> : undefined} />
         <div className="fp-report-side">
+          <ProductivitySummary zm={zm} scenes={scenes} />
           <div className="fp-box">
             <h4>Distribution of productivity zones</h4>
             <table className="fp-table">
