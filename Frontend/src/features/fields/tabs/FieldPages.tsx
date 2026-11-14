@@ -12,6 +12,7 @@ import { useApi } from "@/lib/hooks";
 import { INDEX_INFO, indexColor, indexRampCss, type FieldIndex } from "../indices";
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
+import { ProductivitySummary } from "./ProductivitySummary";
 import { ReportsTab } from "./ReportsTab";
 import { KINDS, rateColorFor, rxColor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
@@ -180,19 +181,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
           overlayUrl={src} corners={zm.corners} ramp={PRODUCTIVITY_RAMP} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1}
           placeholder={zm.image_url && !src ? <span className="spinner" /> : undefined} />
         <div className="fp-report-side">
-          <div className="zt-kpis">
-            <div className="zt-kpi zt-kpi--dark">
-              <span className="zt-kpi-val num">{s.stable_pct != null ? `${num(s.stable_pct, 0)}%` : "—"}</span>
-              <span className="zt-kpi-label">Field stable area</span>
-              <span className="zt-kpi-hint">Areas of low and high productivity persisting from year to year.</span>
-              <span className="zt-kpi-meter"><span style={{ height: `${s.stable_pct ?? 0}%` }} /></span>
-            </div>
-            <div className="zt-kpi zt-kpi--dark">
-              <span className="zt-kpi-val num">{s.seasons_used ?? "—"}<small>/{s.seasons_available ?? "—"}</small></span>
-              <span className="zt-kpi-label">Seasons used</span>
-              <span className="zt-kpi-hint">Number of seasons used in the calculation of the productivity map.</span>
-            </div>
-          </div>
+          <ProductivitySummary zm={zm} scenes={scenes} />
           <div className="fp-box">
             <h4>Distribution of productivity zones</h4>
             <table className="fp-table">

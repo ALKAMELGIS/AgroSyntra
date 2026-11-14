@@ -1450,3 +1450,41 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ix-legend-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 10.5px; color: #a9b4ac; }
 
 [dir="rtl"] .wx-legends { left: auto; right: 12px; align-items: flex-end; } /* the Advisor button sits bottom-left in Arabic */
+
+/* ---------- productivity map at a glance (tabs/ProductivitySummary.tsx): a centre-pivot field and wheat stalks */
+.ps { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* each card: the drawing beside its numbers when there is room, stacked when narrow */
+.ps-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; border-radius: var(--r-lg); background: #121714; color: #E8ECE9; min-width: 0; }
+@container (min-width: 340px) {
+  .ps-card { grid-template-columns: 170px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  .ps-card > .ps-k, .ps-card > .ps-big, .ps-card > .ps-stalks { grid-column: 1 / -1; }
+  .ps-card > .ps-pivot { grid-column: 1; width: 170px; }
+  .ps-card > .ps-pivot ~ .ps-text { grid-column: 1; } /* the explanation stays under the drawing */
+  .ps-card > .ps-list { grid-column: 2; grid-row: 3 / span 2; align-self: center; }
+  .ps-card > .ps-stalks ~ .ps-text { grid-column: 1 / -1; }
+}
+.ps-k { font-size: 12.5px; color: #9AA59E; }
+.ps-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.ps-big b { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.05; color: #fff; }
+.ps-big em { font-style: normal; font-size: 20px; color: #6B776F; }
+.ps-big small { font-size: 12px; color: #9AA59E; }
+.ps-pivot { width: min(170px, 100%); align-self: center; }
+.ps-hit { cursor: pointer; transition: opacity 160ms; }
+.ps-text { margin: 0; font-size: 12.5px; line-height: 1.55; color: #C9D2CB; min-height: 3.1em; }
+.ps-list { display: flex; flex-direction: column; gap: 2px; }
+.ps-list button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; row-gap: 0; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
+.ps-list button:hover { background: #1A211D; }
+.ps-list button[aria-pressed="true"] { background: #24302A; border-color: rgba(111, 217, 160, .6); }
+.ps-list i { width: 10px; height: 10px; border-radius: 3px; }
+.ps-list small { grid-column: 2 / -1; color: #9AA59E; font-size: 11.5px; line-height: 1.2; padding-bottom: 4px; }
+.ps-list span { line-height: 1.3; padding-top: 4px; }
+.ps-stalks { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; align-items: end; }
+.ps-stalks button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 8px; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ps-stalks button:hover { background: #1A211D; }
+.ps-stalks button[aria-pressed="true"] { background: #24302A; border-color: rgba(111, 217, 160, .6); }
+.ps-stalks b { font-size: 12px; font-weight: 600; }
+.ps-stalks span { font-size: 11.5px; color: #C9D2CB; }
+.ps-stalk { width: 100%; max-width: 48px; height: 110px; }
+.ps-list button:focus-visible, .ps-stalks button:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
