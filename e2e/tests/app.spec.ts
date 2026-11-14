@@ -1160,8 +1160,9 @@ test("drawing owns the mouse: Draw never pans the map, Pan and a finished drawin
   // Rectangle: press, drag, release draws it in one gesture — and the map stays put
   await bar.getByRole("radio", { name: /Rectangle/ }).click();
   before = await center();
-  await page.mouse.move(cx - 120, cy - 80); await page.mouse.down(); await page.mouse.move(cx + 80, cy + 60, { steps: 10 }); await page.mouse.up();
-  expect(moved(before, await center())).toBe(false);
+  await page.mouse.move(cx - 120, cy - 80); await page.mouse.down(); await page.mouse.move(cx + 80, cy + 60, { steps: 10 });
+  expect(moved(before, await center()), "the map stays put while the rectangle is dragged").toBe(false);
+  await page.mouse.up();
   const dialog = page.getByRole("dialog", { name: "New field" });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
 
