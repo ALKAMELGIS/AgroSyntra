@@ -6,7 +6,7 @@ import { imageUrl, releaseImageUrl, type FieldT, type Observation, type ZoneMapT
 import { date, dateShort, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
-import { formatTemp, formatWindMs, type FieldWeather } from "@/lib/weather";
+import { formatTemp, type FieldWeather } from "@/lib/weather";
 import { currentCrop } from "../crops";
 import { VraModal, vraPotential } from "../tabs/Vra";
 import { DEFAULT_VIEW, renderView, useZoneGrid } from "../tabs/zoneView";
@@ -23,12 +23,15 @@ type Plan = { status: "ok" | "irrigate_soon" | "irrigate_now" | "stress"; next_i
 
 const C = { orange: "#B54708", orangeArc: "#E07B12", amber: "#E0A100", green: "#1E6B47", red: "#B42318", blue: "#3F7FBF", grey: "#9AA59E" };
 
+/** Wind of the weather API (km/h) in m/s. */
+const ms = (kmh: number) => kmh / 3.6;
+
 /** Spraying: wind 0.8–4.5 m/s, no rain falling, not in the heat of the day (evaporation and drift). */
 function sprayVerdict(c: NonNullable<FieldWeather["current"]>): { ok: boolean; why: string } {
   if ((c.precipitation ?? 0) > 0.1) return { ok: false, why: L("No spraying · rain", "لا رش · مطر") };
-  if (c.wind_speed_10m > 4.5) return { ok: false, why: L("No spraying · wind", "لا رش · رياح") };
+  if (ms(c.wind_speed_10m) > 4.5) return { ok: false, why: L("No spraying · wind", "لا رش · رياح") };
   if (c.temperature_2m > 30) return { ok: false, why: L("No spraying · heat", "لا رش · حرارة") };
-  if (c.wind_speed_10m < 0.8) return { ok: false, why: L("No spraying · still air", "لا رش · هواء ساكن") };
+  if (ms(c.wind_speed_10m) < 0.8) return { ok: false, why: L("No spraying · still air", "لا رش · هواء ساكن") };
   return { ok: true, why: L("Spray OK", "الرش مناسب") };
 }
 
@@ -102,7 +105,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
   const drop = change != null && change <= -0.05;
   const c = wx?.current ?? null;
   const spray = c ? sprayVerdict(c) : null;
-  const sky: Sky = !c ? "sun" : (c.precipitation ?? 0) > 0.1 ? "rain" : c.wind_speed_10m > 8 ? "wind" : (c.cloud_cover ?? 0) > 50 ? "cloud" : "sun";
+  const sky: Sky = !c ? "sun" : (c.precipitation ?? 0) > 0.1 ? "rain" : ms(c.wind_speed_10m) > 8 ? "wind" : (c.cloud_cover ?? 0) > 50 ? "cloud" : "sun";
   const year = new Date().getFullYear();
   const days = crop?.sowing_date ? Math.floor((Date.now() - Date.parse(crop.sowing_date)) / 864e5) : null;
 
@@ -146,7 +149,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
 
         <Gauge label={L("Weather now", "الطقس الآن")} tag={spray ? spray.why : undefined} tagColor={spray?.ok ? C.green : C.orange}
           value={c ? formatTemp(c.temperature_2m) : "—"}
-          note={c ? `${num(c.precipitation, 0)} ${L("mm", "مم")} · ${L("wind", "رياح")} ${formatWindMs(c.wind_speed_10m)}` : L("weather unavailable", "الطقس غير متاح")}
+          note={c ? `${num(c.precipitation, 0)} ${L("mm", "مم")} · ${L("wind", "رياح")} ${num(ms(c.wind_speed_10m), 1)} ${L("m/s", "م/ث")}` : L("weather unavailable", "الطقس غير متاح")}
           t={c ? Math.max(0, Math.min(1, (c.temperature_2m + 5) / 50)) : 0} arcColor={!c ? C.grey : c.temperature_2m >= 35 ? "#D92D20" : c.temperature_2m >= 25 ? C.amber : C.blue}
           art={<Parts parts={skyArt(sky)} />} onClick={c ? onOpenWeather : undefined} />
       </div>
