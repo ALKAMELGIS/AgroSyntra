@@ -90,7 +90,7 @@ export default function HomePage() {
   }
   for (const f of list) {
     const w = waterBy.get(f.id);
-    if (w?.status === "irrigate_soon") todo.push({ key: `s${f.id}`, tone: "plain", title: L(`Irrigation soon on ${f.name}`, `ري قريب لـ ${f.name}`),
+    if (w?.status === "irrigate_soon") todo.push({ key: `s${f.id}`, tone: "plain", title: L(`Irrigation soon on ${f.name}`, `ري قريب: ${f.name}`),
       why: w.soil_water_pct != null ? L(`Root zone at ${num(w.soil_water_pct, 0)}%`, `المنطقة الجذرية ${num(w.soil_water_pct, 0)}%`) : "", action: L("See the plan", "عرض الخطة"), to: `/fields/${f.id}` });
   }
   if (weakest && (weakest.latest_ndvi as number) < 0.4) todo.push({ key: `n${weakest.id}`, tone: "plain", title: L(`Visit ${weakest.name}`, `زُر ${weakest.name}`),
@@ -144,7 +144,7 @@ export default function HomePage() {
             <div className="hm-wx-now">
               {c ? <WeatherIcon cloud={c.cloud_cover ?? 0} rain={c.precipitation} night={night} /> : <Sun size={36} className="hm-wx-ic is-sun" aria-hidden />}
               <b className="num">{c ? `${Math.round(c.temperature_2m)}°` : "—"}</b>
-              <span className="num">{d ? `H ${Math.round(d.temperature_2m_max[0])}° · L ${Math.round(d.temperature_2m_min[0])}°` : ""}<small>{first.name}</small></span>
+              <span className="num">{d ? L(`H ${Math.round(d.temperature_2m_max[0])}° · L ${Math.round(d.temperature_2m_min[0])}°`, `العظمى ${Math.round(d.temperature_2m_max[0])}° · الصغرى ${Math.round(d.temperature_2m_min[0])}°`) : ""}<small>{first.name}</small></span>
             </div>
             <dl className="hm-wx-stats">
               <div><dt>Humidity</dt><dd className="num">{c ? `${Math.round(c.relative_humidity_2m)}%` : "—"}</dd></div>
