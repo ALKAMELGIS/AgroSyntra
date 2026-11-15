@@ -1,9 +1,11 @@
 import { PlanGate } from "@/features/billing/PlanGate";
-import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, Shapes, Sprout, TestTubes, Tractor, X } from "lucide-react";
+import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, RotateCcw, Shapes, Sprout, TestTubes, Tractor, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { StaticBasemap } from "@/gis/StaticBasemap";
+import { zoneColor, zonePalette } from "@/gis/mapStyle";
+import { currentLang, t } from "@/lib/i18n";
 import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
 import { API_BASE, authHeaders, imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -12,10 +14,62 @@ import { useApi } from "@/lib/hooks";
 import { INDEX_INFO, indexColor, indexRampCss, type FieldIndex } from "../indices";
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
-import { ProductivitySummary } from "./ProductivitySummary";
+import { partName, ProductivitySummary } from "./ProductivitySummary";
+import { chosenMask, renderView, sharesOf, useZoneGrid, useZoneView, whereFromShapes, whereOf, zoneShapes, type Where, type ZoneViewState } from "./zoneView";
 import { ReportsTab } from "./ReportsTab";
 import { KINDS, rateColorFor, rxColor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
+
+const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
+
+/** The decoded image behind a blob URL (the smooth productivity map), to dim it pixel by pixel. */
+function useLoadedImage(src: string | null): HTMLImageElement | null {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) { setImg(null); return; }
+    const i = new Image();
+    i.onload = () => setImg(i);
+    i.src = src;
+    return () => { i.onload = null; };
+  }, [src]);
+  return img;
+}
+
+const zoneRampCss = (n: number) => {
+  const pal = zonePalette(n), w = 100 / pal.length;
+  return `linear-gradient(90deg, ${pal.map((c, i) => `${c} ${(i * w).toFixed(1)}% ${((i + 1) * w).toFixed(1)}%`).join(", ")})`;
+};
+
+function selName(zm: ZoneMapT, v: ZoneViewState): string | null {
+  if (!v.sel) return null;
+  return v.sel.type === "zone" ? zm.class_names?.[v.sel.k - 1] || t(zoneName(v.sel.k, zm.n_zones)) : partName(v.sel.id);
+}
+
+/** One line saying what the map shows now, next to Undo and Default. */
+function viewText(zm: ZoneMapT, v: ZoneViewState, where: Where | null, season: string | null): string {
+  const name = selName(zm, v);
+  const what = name ? `${name}${where ? ` · ${num(where.ha, 1)} ${L("ha", "هكتار")}` : ""}` : L("Whole field", "الحقل كاملاً");
+  const when = season ? L(`season ${season}`, `موسم ${season}`) : L("all seasons", "كل المواسم");
+  return `${L("Showing", "المعروض")}: ${what} · ${when}${v.mode === "smooth" && v.season < 0 ? ` · ${L("gradient", "تدرج")}` : ""}`;
+}
+
+/** The map's caption, and when something is chosen: how much, where and in how many patches. */
+function ZoneViewCaption({ zm, view, where, season }: { zm: ZoneMapT; view: ZoneViewState; where: Where | null; season: string | null }) {
+  const name = selName(zm, view);
+  const title = season ? L(`Season ${season}`, `موسم ${season}`) : zm.source === "productivity" ? L("Productivity map", "خريطة الإنتاجية") : zm.name;
+  return (
+    <div className="zv-cap">
+      <span className="fd-preview-cap zv-cap-title">{title}</span>
+      {name && where && (
+        <div className="zv-info" role="status">
+          <b>{name}</b>
+          <span className="num">{num(where.ha, 1)} {L("ha", "هكتار")} · {num(where.pct, 0)}%</span>
+          <span>{where.side} · {where.patches <= 1 ? L("one patch", "بقعة واحدة") : L(`${where.patches} patches, largest ${num(where.largestHa, 1)} ha`, `${where.patches} بقع، أكبرها ${num(where.largestHa, 1)} هكتار`)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function usePath(path: string | null | undefined) {
   const [src, setSrc] = useState<string | null>(null);
@@ -144,6 +198,22 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   const zm = zoneMaps?.find((z) => z.source === "productivity") ?? zoneMaps?.find((z) => z.source !== "sampling");
   const src = usePath(zm?.image_url);
   const [viewing, setViewing] = useState<number | null>(null);
+  const zv = useZoneView(zm?.id);
+  const grid = useZoneGrid(zm);
+  // older or edited maps have no pixel grid: their zones are drawn as shapes, which needs the map with its geometry
+  const full = useApi<ZoneMapT>(zm && grid === null ? `/zone-maps/${zm.id}` : null, [zm?.id, grid === null]);
+  const smoothImg = useLoadedImage(src);
+  const overlay = useMemo(() => (grid && (zv.view.mode === "classes" || zv.view.sel || zv.view.season >= 0) ? renderView(grid, zv.view, smoothImg) : null),
+    [grid, zv.view, smoothImg]);
+  const shapes = useMemo(() => (grid === null && full.data ? zoneShapes(full.data, zv.view) : null), [grid, full.data, zv.view]);
+  const where = useMemo<Where | null>(() => {
+    if (!zm || !zv.view.sel) return null;
+    if (grid) return whereOf(grid, chosenMask(grid, zv.view).on);
+    if (!full.data) return null;
+    const sel = zv.view.sel, mid = (zm.n_zones + 1) / 2;
+    return whereFromShapes(full.data, field, (k) => (sel.type === "zone" ? k === sel.k
+      : sel.id === "high" ? k > mid : sel.id === "low" ? k < mid : sel.id === "mid" ? k === mid : true));
+  }, [zm, grid, full.data, zv.view, field]);
   const neighbours = useMemo<GeoJSON.FeatureCollection>(() => ({ type: "FeatureCollection",
     features: fields.filter((f) => f.id !== field.id).map((f) => ({ type: "Feature", geometry: f.geometry, properties: {} })) }), [fields, field.id]);
   const classes = useMemo(() => {
@@ -160,6 +230,18 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
       cls: c, name: zm.class_names?.[c - 1] || zoneName(c, zm.n_zones), area: v.area, pct: (v.area / total) * 100, rel: v.w ? v.rel / v.w : null,
     }));
   }, [zm]);
+  // where each zone lies (its side of the field), for the table
+  const zoneSides = useMemo(() => {
+    const out: Record<number, string> = {};
+    if (!zm) return out;
+    for (let k = 1; k <= zm.n_zones; k++) {
+      const sel = { ...zv.view, sel: { type: "zone" as const, k } };
+      const w = grid ? whereOf(grid, chosenMask(grid, sel).on) : full.data ? whereFromShapes(full.data, field, (c) => c === k) : null;
+      if (w) out[k] = w.side;
+    }
+    return out;
+  }, [zm, grid, full.data, field, zv.view]);
+  const seasonShares = useMemo(() => (grid && zv.view.season >= 0 ? sharesOf(grid, zv.view.season) : null), [grid, zv.view.season]);
   if (zoneMaps === undefined) return <Spinner />;
   if (!zm) {
     return (
@@ -177,25 +259,56 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   return (
     <div className="fp">
       <div className="fp-report">
-        <FieldScenePreview field={field} neighbours={neighbours} label={zm.source === "productivity" ? "Productivity map" : zm.name}
-          overlayUrl={src} corners={zm.corners} ramp={PRODUCTIVITY_RAMP} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1}
-          placeholder={zm.image_url && !src ? <span className="spinner" /> : undefined} />
+        <div className="fp-report-map">
+          <FieldScenePreview field={field} neighbours={neighbours} label={zm.source === "productivity" ? "Productivity map" : zm.name}
+            overlayUrl={shapes ? null : overlay ?? src} corners={zm.corners} zones={shapes}
+            ramp={zv.view.mode === "classes" || zv.view.season >= 0 || shapes ? zoneRampCss(zm.n_zones) : PRODUCTIVITY_RAMP} rampLabels={["Low", "High"]} showLegend overlayOpacity={1}
+            placeholder={zm.image_url && !src && !overlay ? <span className="spinner" /> : undefined}
+            topLeft={<ZoneViewCaption zm={zm} view={zv.view} where={where} season={grid?.seasons[zv.view.season]?.label ?? null} />} />
+          <div className="zvb" role="toolbar" aria-label={L("Map view", "عرض الخريطة")}>
+            <div className="zvb-modes" role="group" aria-label={L("Colours", "الألوان")}>
+              <button type="button" aria-pressed={zv.view.mode === "classes"} onClick={() => zv.set({ mode: "classes" })}>{L("Zones", "المناطق")}</button>
+              <button type="button" aria-pressed={zv.view.mode === "smooth"} onClick={() => zv.set({ mode: "smooth" })} disabled={!!shapes}>{L("Gradient", "التدرج")}</button>
+            </div>
+            <span className="zvb-now" aria-live="polite"><i className={zv.isDefault ? "" : "on"} aria-hidden />{viewText(zm, zv.view, where, grid?.seasons[zv.view.season]?.label ?? null)}</span>
+            <button type="button" className="zvb-btn" onClick={zv.undo} disabled={!zv.canUndo}
+              title={zv.canUndo ? L(`Back to the previous view (${zv.steps} kept)`, `رجوع إلى العرض السابق (${zv.steps} خطوات محفوظة)`) : L("Nothing to undo", "لا يوجد تغيير للتراجع عنه")}>
+              <Undo2 size={15} aria-hidden /> {L("Undo", "تراجع")}
+            </button>
+            <button type="button" className="zvb-btn zvb-btn--main" onClick={zv.reset} disabled={zv.isDefault}
+              title={L("Everything back to default: the whole field, all seasons, zone colours", "كل شيء إلى الافتراضي: الحقل كاملاً، كل المواسم، ألوان المناطق")}>
+              <RotateCcw size={15} aria-hidden /> {L("Default", "الافتراضي")}
+            </button>
+          </div>
+        </div>
         <div className="fp-report-side">
-          <ProductivitySummary zm={zm} scenes={scenes} />
+          <ProductivitySummary zm={zm} scenes={scenes} grid={grid} zv={zv} where={zv.view.sel?.type === "part" ? where : null} />
           <div className="fp-box">
-            <h4>Distribution of productivity zones</h4>
-            <table className="fp-table">
-              <thead><tr><th>Productivity zone</th><th>Area</th><th className="ta-r">Yield deviation</th></tr></thead>
+            <div className="fp-box-head">
+              <h4>Distribution of productivity zones</h4>
+              {zv.view.sel?.type === "zone" && (
+                <button type="button" className="zvb-btn zvb-btn--sm" onClick={() => zv.set({ sel: null })}><RotateCcw size={13} aria-hidden /> {L("All zones", "كل المناطق")}</button>
+              )}
+            </div>
+            <table className="fp-table fp-table--pick">
+              <thead><tr><th>Productivity zone</th><th>Area</th><th>{L("Where", "أين")}</th><th className="ta-r">Yield deviation</th></tr></thead>
               <tbody>
-                {classes.map((c) => (
-                  <tr key={c.cls}>
-                    <td><b>{c.name}</b></td>
-                    <td className="num">{ha(c.area, 2)}, {num(c.pct, 1)}%</td>
-                    <td className="ta-r"><span className={`fp-dev ${c.rel == null ? "" : c.rel > 1 ? "is-up" : c.rel < -1 ? "is-down" : "is-mid"}`}>{c.rel == null ? "—" : `${c.rel > 0 ? "+" : ""}${num(c.rel, 0)}%`}</span></td>
-                  </tr>
-                ))}
+                {classes.map((c) => {
+                  const on = zv.view.sel?.type === "zone" && zv.view.sel.k === c.cls;
+                  const share = grid && zv.view.season >= 0 ? seasonShares?.[c.cls - 1] : null;
+                  return (
+                    <tr key={c.cls} className={on ? "is-on" : ""} aria-selected={on} tabIndex={0} onClick={() => zv.toggle({ type: "zone", k: c.cls })}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zv.toggle({ type: "zone", k: c.cls }); } }}>
+                      <td><span className="fp-zone"><i style={{ background: zoneColor(c.cls, zm.n_zones) }} aria-hidden /><b>{c.name}</b></span></td>
+                      <td className="num">{share ? `${ha(share.ha, 2)}, ${num(share.pct, 1)}%` : `${ha(c.area, 2)}, ${num(c.pct, 1)}%`}</td>
+                      <td className="subtle">{zoneSides[c.cls] ?? "—"}</td>
+                      <td className="ta-r"><span className={`fp-dev ${c.rel == null ? "" : c.rel > 1 ? "is-up" : c.rel < -1 ? "is-down" : "is-mid"}`}>{c.rel == null ? "—" : `${c.rel > 0 ? "+" : ""}${num(c.rel, 0)}%`}</span></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            {grid && zv.view.season >= 0 && <p className="subtle fp-note">{L("Areas are for the season shown; yield deviation is for all seasons.", "المساحات للموسم المعروض، وانحراف الإنتاج لكل المواسم.")}</p>}
             {zm.stale && <p className="alert alert-warning">The boundary changed after this map was built — rebuild it.</p>}
           </div>
         </div>

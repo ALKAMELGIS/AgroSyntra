@@ -128,6 +128,17 @@ def test_zone_job_builds_zones_then_sampling_and_prescription(client, make_accou
     assert img.status_code == 200 and img.content[:4] == b"\x89PNG"
     assert len(client.get(f"/api/v1/fields/{fid}/zone-maps", headers=a.h).json()) == 1
 
+    # where each zone, stable part and season lies, pixel by pixel: the same field the zones cover
+    import base64
+    g = client.get(zm["grid_url"], headers=a.h).json()
+    cls = np.frombuffer(base64.b64decode(g["classes"]), dtype=np.uint8).reshape(g["h"], g["w"])
+    assert set(np.unique(cls)) <= {0, 1, 2, 3} and {1, 2, 3} <= set(np.unique(cls))
+    assert (cls > 0).sum() * g["pixel_ha"] == pytest.approx(total, rel=0.08)
+    parts = np.frombuffer(base64.b64decode(g["parts"]), dtype=np.uint8).reshape(g["h"], g["w"])
+    assert ((parts > 0) == (cls > 0)).all() and set(np.unique(parts)) <= {0, 1, 2, 3, 4}
+    assert len(g["seasons"]) == zm["stats"]["seasons_used"] and all(s["label"] for s in g["seasons"])
+    assert client.get(zm["grid_url"], headers=make_account().h).status_code == 404
+
     plan = client.post(f"/api/v1/fields/{fid}/sampling-plans", headers=a.h,
                        json={"strategy": "zones", "zone_map_id": zm["id"], "points_per_zone": 2, "buffer_m": 5}).json()
     assert plan["point_count"] >= 6 and {p["zone_class"] for p in plan["points"]} == {1, 2, 3}

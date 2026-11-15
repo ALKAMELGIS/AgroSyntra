@@ -12,7 +12,7 @@ from pydantic import Field as PField
 from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_owned, require
-from app.core.errors import BadRequest, Conflict
+from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.permissions import Perm
 from app.models import Field, Job, Prescription, SamplePoint, SamplingPlan, Trial, TrialObservation, TrialPlot, TrialTreatment, Zone, ZoneMap
 from app.schemas.common import (
@@ -66,6 +66,8 @@ def zone_map_out(zm: ZoneMap, with_geometry: bool = True, field: Field | None = 
     d = {"id": str(zm.id), "field_id": str(zm.field_id), "name": zm.name, "source": zm.source, "method": zm.method,
          "n_zones": zm.n_zones, "scenes": zm.scenes, "corners": zm.corners, "created_at": zm.created_at.isoformat(),
          "image_url": f"/api/v1/zone-maps/{zm.id}/image.png" if zm.image_key else None,
+         # pixel grid of zones / stable parts / seasons; an edited version's zones no longer match it
+         "grid_url": f"/api/v1/zone-maps/{zm.id}/grid" if zm.image_key and (zm.stats or {}).get("grid") and not zm.parent_id else None,
          "params": zm.params or {}, "stats": zm.stats or {}, "algorithm_version": zm.algorithm_version,
          "class_names": names, "parent_id": str(zm.parent_id) if zm.parent_id else None, "version": zm.version,
          "total_area_ha": round(total, 4),
@@ -229,6 +231,18 @@ def zone_map_image(zm_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fiel
     if not zm.image_key:
         raise BadRequest("No image")
     return Response(storage.get(zm.image_key), media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/zone-maps/{zm_id}/grid")
+def zone_map_grid(zm_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Where each zone, stable part and season's zone lies, pixel by pixel over the map's corners (see zoning.zone_grid)."""
+    zm = get_owned(ctx.db, ZoneMap, zm_id, ctx.org.id, "Zone map")
+    if not zm.image_key or zm.parent_id or not (zm.stats or {}).get("grid"):
+        raise NotFound("This map has no pixel grid; rebuild it to see stable parts and seasons on the map")
+    key = jobs.zone_grid_key(zm.image_key)
+    if not storage.exists(key):
+        raise NotFound("Grid not found")
+    return Response(storage.get(key), media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=86400"})
 
 
 def _rows(zm: ZoneMap) -> list[dict]:

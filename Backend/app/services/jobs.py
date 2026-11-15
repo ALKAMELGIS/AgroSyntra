@@ -1,4 +1,6 @@
 """In-process background jobs with persisted state and automatic credit refunds on failure."""
+import gzip
+import json
 import logging
 import traceback
 import uuid
@@ -74,12 +76,20 @@ def zone_config(params: dict, windows: list[tuple[date, date]]) -> zoning.ZoneCo
     )
 
 
+def zone_grid_key(image_key: str) -> str:
+    return image_key.rsplit(".", 1)[0] + ".grid.json.gz"
+
+
 def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method: str, n_zones: int, params: dict,
                   class_names: list[str] | None = None) -> ZoneMap:
+    image_key = storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png")
+    stats = dict(out.get("stats", {}))
+    if out.get("grid"):  # where each zone, stable part and season lies, for the report's map (precision.zone_map_grid)
+        storage.put_at(zone_grid_key(image_key), gzip.compress(json.dumps(out["grid"], separators=(",", ":")).encode()))
+        stats["grid"] = True
     zm = ZoneMap(org_id=job.org_id, field_id=field.id, name=params["name"], source=source, method=method,
-                 n_zones=n_zones, scenes=out["scenes"], corners=out["corners"], params=params, stats=out.get("stats", {}),
-                 algorithm_version=zoning.ALGORITHM_VERSION, class_names=class_names,
-                 image_key=storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png"))
+                 n_zones=n_zones, scenes=out["scenes"], corners=out["corners"], params=params, stats=stats,
+                 algorithm_version=zoning.ALGORITHM_VERSION, class_names=class_names, image_key=image_key)
     db.add(zm)
     db.flush()
     for z in out["zones"]:

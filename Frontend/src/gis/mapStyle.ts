@@ -39,13 +39,21 @@ export function applyBasemap(map: MlMap, basemapId: string): boolean {
   return true;
 }
 
-/** Productivity palette: low → high reads red → amber → green (the convention agronomists expect). */
-const ZONE_RAMP = ["#D92D20", "#F97066", "#FDB022", "#FEE08B", "#A6D96A", "#32D583", "#079455"];
+/** Zone palette, low → high: the same ColorBrewer RdYlGn steps as the index colour standard (red weak, green strong), so a
+ *  zone, its row in a table, its legend chip and the report cards always share one colour. */
+const ZONE_PALETTES: Record<number, string[]> = {
+  2: ["#D73027", "#1A9850"],
+  3: ["#D73027", "#FEE08B", "#1A9850"],
+  4: ["#D73027", "#FC8D59", "#91CF60", "#1A9850"],
+  5: ["#D73027", "#FC8D59", "#FEE08B", "#91CF60", "#1A9850"],
+  6: ["#D73027", "#FC8D59", "#FEE08B", "#D9EF8B", "#91CF60", "#1A9850"],
+  7: ["#D73027", "#FC8D59", "#FEE08B", "#D9EF8B", "#91CF60", "#1A9850", "#006837"],
+};
 
-function zonePalette(n: number): string[] {
-  if (n <= 1) return [ZONE_RAMP[6]];
-  if (n >= ZONE_RAMP.length) return ZONE_RAMP.concat(Array(n - ZONE_RAMP.length).fill("#079455"));
-  return Array.from({ length: n }, (_, i) => ZONE_RAMP[Math.round((i * (ZONE_RAMP.length - 1)) / (n - 1))]);
+export function zonePalette(n: number): string[] {
+  if (n <= 1) return ["#1A9850"];
+  if (n > 7) return ZONE_PALETTES[7].concat(Array(n - 7).fill("#006837"));
+  return ZONE_PALETTES[n];
 }
 
 export function zoneColorExpr(n: number): any {

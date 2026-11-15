@@ -1265,7 +1265,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .yu-grid small { font-size: 10.5px; color: var(--text-3); }
 @media (max-width: 560px) { .yu-grid { grid-template-columns: 1fr; } .yl-trial-grid strong { font-size: 15px; } .yl-clean li { grid-template-columns: 110px 1fr 44px; } }
 .yl-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
-.yl-split > :first-child { min-height: 300px; border-radius: 12px; overflow: hidden; }
+.yl-split > :first-child { min-height: 300px; border-radius: 12px; overflow: hidden; aspect-ratio: auto; width: 100%; min-width: 0; }
 .yl-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .yl-side .yl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .yl-side .yl-kpi:last-child:nth-child(even) { grid-column: auto; }
@@ -1487,6 +1487,16 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ps-stalks span { font-size: 10.5px; color: #9AA59E; font-variant-numeric: tabular-nums; }
 .ps-stalk { width: 20px; height: 60px; }
 .ps-chips button:focus-visible, .ps-stalks button:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
+.ps-stalks button:disabled { cursor: default; opacity: .7; }
+.ps-stalks button:disabled:hover { background: transparent; }
+/* each card's own way back to its default; dim until something in the card is chosen */
+.ps-chips .ps-reset { margin-inline-start: auto; min-width: 26px; height: 26px; aspect-ratio: 1; padding: 0; justify-content: center; border-radius: 999px; color: #E8ECE9; }
+.ps-chips .ps-reset:not(:disabled) { border-color: rgba(111, 217, 160, .7); }
+.ps-chips .ps-reset:disabled { opacity: .35; cursor: default; }
+.ps-chips .ps-reset:disabled:hover { background: transparent; }
+.ps-seasonbar { align-items: center; flex-wrap: nowrap; }
+.ps-bar { flex: 1 1 auto; display: flex; gap: 1px; height: 8px; border-radius: 4px; overflow: hidden; min-width: 0; }
+.ps-bar i { flex: 1 1 0; min-width: 2px; }
 /* room for two: one card on each side; the drawing sits in the top corner beside the number, the text runs the full width
    underneath, and the part buttons line up along the bottom so both cards end level */
 @container (min-width: 460px) {
@@ -1561,3 +1571,43 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .cmp-legend { min-width: 0; }
   .swipe-label, .swipe-legend { padding: 5px 8px; font-size: 11.5px; }
 }
+
+/* ---------- productivity report: one shared view (tabs/zoneView.ts). The map shows zones in the zone colours; a choice in
+   the cards or the table stays bright and the rest fades; a box on the map says how much and where. Under the map:
+   colours (zones / gradient), what is shown, Undo and Default. */
+.fp-report-map { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fp-report-map .fd-preview { flex: 1 1 auto; }
+.zv-cap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(320px, 70vw); }
+.zv-cap .fd-preview-cap { position: static; }
+.zv-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.96); color: #141A16;
+  box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 12.5px; line-height: 1.4; }
+.zv-info b { font-weight: 600; font-size: 13px; }
+.zv-info span { color: #3D4A41; }
+.zvb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.zvb-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--surface-sunken); }
+.zvb-modes button { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.zvb-modes button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.zvb-modes button:disabled { opacity: .45; cursor: default; }
+.zvb-now { flex: 1 1 180px; min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.zvb-now i { width: 7px; height: 7px; border-radius: 999px; background: var(--text-3); flex: none; }
+.zvb-now i.on { background: #1A9850; }
+.zvb-btn { height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.zvb-btn:hover:not(:disabled) { background: var(--action-hover, var(--surface-2)); }
+.zvb-btn:disabled { opacity: .4; cursor: default; }
+.zvb-btn--main:not(:disabled) { background: var(--brand, #1E6B47); border-color: var(--brand, #1E6B47); color: #fff; font-weight: 600; }
+.zvb-btn--main:hover:not(:disabled) { filter: brightness(1.08); background: var(--brand, #1E6B47); }
+.zvb-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; color: var(--accent-strong, var(--brand)); }
+.fp-box-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.fp-table--pick tbody tr { cursor: pointer; }
+.fp-table--pick tbody tr:hover td { background: var(--surface-2); }
+.fp-table--pick tbody tr.is-on td { background: var(--accent-soft, #EEF6F0); }
+.fp-table--pick tbody tr:focus-visible { outline: 2px solid var(--accent, #1A9850); outline-offset: -2px; }
+.fp-zone { display: inline-flex; align-items: center; gap: 8px; }
+.fp-zone i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.fp-note { margin: 0; font-size: 12px; }
+@media (max-width: 640px) {
+  .zvb-now { order: 3; flex-basis: 100%; }
+  .zvb-btn { flex: 1 1 0; justify-content: center; }
+}
+.zv-cap .fd-preview-cap { position: static; background: rgba(14, 18, 16, .8); border-radius: 8px; padding: 6px 10px; }

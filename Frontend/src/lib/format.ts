@@ -1,4 +1,6 @@
-export const ha = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d })} ha`);
+import { currentLang } from "./i18n";
+
+export const ha = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d })} ${currentLang() === "ar" ? "هكتار" : "ha"}`);
 export const num = (v: number | null | undefined, d = 2) => (v == null ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }));
 export const money = (cents: number, currency = "USD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
 export const date = (s: string | null | undefined) => (s ? new Date(s.length === 10 ? `${s}T00:00:00` : s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");

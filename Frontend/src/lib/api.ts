@@ -196,6 +196,8 @@ export type ZoneMapT = {
   id: string; field_id: string; name: string; source: "productivity" | "vegetation" | "sampling" | "custom" | "manual" | string;
   method: string; n_zones: number; scenes: SceneCandidate[]; corners: Corners | null; image_url: string | null; created_at: string;
   zones: ZoneRow[]; params: Record<string, any>; algorithm_version: string; class_names: string[] | null;
+  /** pixel grid of zones, stable parts and seasons (newer, unedited maps) */
+  grid_url?: string | null;
   parent_id: string | null; version: number; total_area_ha: number; stale?: boolean;
   stats: {
     count?: number; avg_ha?: number; min_ha?: number; max_ha?: number; field_area_ha?: number; valid_pct?: number;

@@ -321,6 +321,7 @@ class Composite:
     candidates: list[dict]
     season_stacks: list[tuple[np.ndarray, np.ndarray]]
     seasons_available: int
+    season_labels: list[str] = field(default_factory=list)
 
 
 def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_fraction: float = 0.5,
@@ -425,12 +426,56 @@ def build_composite(geom4326, cfg: ZoneConfig, today: date, report: "Callable[[f
     group_ids = {g: i for i, g in enumerate(dict.fromkeys(map(str, groups)))}
     pi, valid, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [group_ids[str(g)] for g in groups])
     valid &= ref.inside
+    season_keys = list(group_ids)
     if cfg.weighting != "season":  # stability is always judged per season
         seasons = [str(s["season"]) for s in scenes if any(u["id"] == s["id"] for u in used)]
         sid = {g: i for i, g in enumerate(dict.fromkeys(seasons))}
         _, _, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [sid[s] for s in seasons])
+        season_keys = list(sid)
+    season_of = {sc["id"]: str(sc["season"]) for sc in scenes}
+    labels = [season_label([u["date"] for u in used if season_of.get(u["id"]) == k]) for k in season_keys]
     report(0.85)
-    return Composite(pi, valid, ref, used, candidates, season_stacks, available)
+    return Composite(pi, valid, ref, used, candidates, season_stacks, available, labels)
+
+
+def season_label(dates: list[str]) -> str:
+    """"2025" for a season inside one year, "2024/25" across a new year."""
+    ys = sorted({str(d)[:4] for d in dates})
+    if not ys:
+        return ""
+    return ys[0] if len(ys) == 1 else f"{ys[0]}/{ys[-1][2:]}"
+
+
+PART_CODE = {"high": 1, "mid": 2, "low": 3, "varies": 4}
+
+
+def zone_grid(classes: np.ndarray, valid: np.ndarray, n_zones: int, transform, stable: np.ndarray | None = None,
+              season_stacks=None, breaks: np.ndarray | None = None, season_labels: list[str] | None = None) -> dict[str, Any]:
+    """What the report needs to show *where* on the map, pixel by pixel (drawn in the browser over the map's corners):
+    the zone of each pixel (0 = outside), its stability part (1 strong every season, 2 average every season, 3 weak every
+    season, 4 changes between seasons) and its zone in each season. uint8 rows, base64."""
+    import base64
+
+    def b64(a: np.ndarray) -> str:
+        return base64.b64encode(np.ascontiguousarray(a, dtype=np.uint8).tobytes()).decode()
+
+    cls = np.where(valid, classes, 0).astype(np.uint8)
+    out: dict[str, Any] = {"w": int(cls.shape[1]), "h": int(cls.shape[0]), "n_zones": int(n_zones),
+                           "pixel_ha": round(abs(transform.a * transform.e) / 10_000, 6), "classes": b64(cls)}
+    if stable is not None:
+        mid = (n_zones + 1) / 2
+        part = np.zeros(cls.shape, dtype=np.uint8)
+        part[valid & stable & (classes > mid)] = PART_CODE["high"]
+        part[valid & stable & (classes == mid)] = PART_CODE["mid"]
+        part[valid & stable & (classes < mid)] = PART_CODE["low"]
+        part[valid & ~stable] = PART_CODE["varies"]
+        out["parts"] = b64(part)
+    if season_stacks and breaks is not None:
+        out["seasons"] = []
+        for i, (comp, v) in enumerate(season_stacks):
+            sc = np.where(v & valid, np.digitize(comp, breaks) + 1, 0)
+            out["seasons"].append({"label": (season_labels or [])[i] if i < len(season_labels or []) else str(i + 1), "classes": b64(sc)})
+    return out
 
 
 def stability(classes: np.ndarray, valid: np.ndarray, season_stacks, breaks: np.ndarray) -> np.ndarray | None:
@@ -476,6 +521,7 @@ def build(geom4326, n_zones: int = 3, method: str = "quantile", years: int = 4, 
         "stats": stats,
         "png": indices.colorize(c.pi, c.valid, indices.RAMPS["productivity"], float(lo), float(hi)),
         "corners": indices.corners(c.ref.transform, c.pi.shape, c.ref.crs),
+        "grid": zone_grid(classes, c.valid, cfg.n_zones, c.ref.transform, stable, c.season_stacks, brk, c.season_labels),
     }
 
 
@@ -499,6 +545,7 @@ def build_single(geom4326, scene: dict, index: str, n_zones: int, method: str,
                   "breaks": [round(float(b), 4) for b in brk], "seasons_used": 1, "scenes_used": 1},
         "png": indices.colorize(vals, stack.valid, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi),
         "corners": indices.corners(stack.transform, vals.shape, stack.crs),
+        "grid": zone_grid(classes, stack.valid, n_zones, stack.transform),
     }
 
 
