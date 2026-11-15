@@ -24,14 +24,14 @@ export const HALF = "M26 90 A54 54 0 0 1 134 90 Z";
 const SOIL = "#8C6B47";
 
 /** Soil profile, three horizons, the water table at the share of water; dry soil turns pale and the seedling droops. */
-export function soilArt(v: number): Part[] {
+export function soilArt(v: number, dry = v < 0.2): Part[] {
   const wl = 92 - 32 * Math.max(0, Math.min(1, v));
   const out = [P("M0 58 H160 V100 H0 Z", "#E2CFB3"), P("M0 72 H160 V100 H0 Z", "#D3BA97"), P("M0 86 H160 V100 H0 Z", "#C3A47D"),
     P(`M0 ${f(wl)} H160 V100 H0 Z`, "#4A90D9", "none", 0, 0.5), P(`M0 ${f(wl)} H160`, "none", "#3F7FBF", 1, 0.7)];
-  if (v < 0.2) out.push(P(circ(38, 63, 0.9) + circ(52, 66, 0.8) + circ(66, 62, 0.9) + circ(98, 64, 0.8) + circ(112, 62, 0.9) + circ(124, 67, 0.8), "#A88760"));
+  if (dry) out.push(P(circ(38, 63, 0.9) + circ(52, 66, 0.8) + circ(66, 62, 0.9) + circ(98, 64, 0.8) + circ(112, 62, 0.9) + circ(124, 67, 0.8), "#A88760"));
   out.push(P("M0 58 H160", "none", SOIL, 1));
   out.push(P("M80 58 V76 M80 63 L73 70 M80 66 L87 73 M80 70 L75 77", "none", SOIL, 0.9, 0.9));
-  if (v < 0.2) out.push(P("M80 58 V46", "none", "#9C9360", 1.5),
+  if (dry) out.push(P("M80 58 V46", "none", "#9C9360", 1.5),
     P("M80 47 C75 48 71 52 70 57 C75 55 79 51 80 48 Z M80 46 C85 47 89 51 90 56 C85 54 81 50 80 47 Z", "#D6CB94", "#9C9360", 0.8));
   else out.push(P("M80 58 V42", "none", "#3F7A34", 1.5),
     P("M80 48 C74 46 70 41 69 35 C75 36 79 41 80 47 Z M80 45 C86 42 90 37 91 31 C85 32 81 37 80 44 Z", "#7DB46A", "#3F7A34", 0.8));

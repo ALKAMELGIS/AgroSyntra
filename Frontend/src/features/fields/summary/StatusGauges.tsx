@@ -119,7 +119,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
           note={water != null ? (p?.next_irrigation && !thirsty ? `${L("next", "القادمة")} ${date(p.next_irrigation)}` : L("root zone", "المنطقة الجذرية")) : plan.loading ? "…" : L("no water balance yet", "لا توجد موازنة بعد")}
           noteColor={thirsty ? C.orange : undefined}
           t={(water ?? 0) / 100} arcColor={thirsty ? C.orangeArc : soon ? C.amber : C.blue}
-          art={<Parts parts={soilArt((water ?? 50) / 100)} />} onClick={onOpenIrrigation} />
+          art={<Parts parts={soilArt((water ?? 50) / 100, thirsty)} />} onClick={onOpenIrrigation} />
 
         <Gauge label="NDVI"
           tip={<InfoTip label={L("What is NDVI?", "ما NDVI؟")}>{L("How green and dense the crop is, from the satellite: about 0.2 bare soil, 0.4 low, 0.6 and above dense growth. A fall of 0.05 in two weeks deserves a look.",
