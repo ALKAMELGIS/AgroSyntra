@@ -147,7 +147,7 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
 type CardProps = { rows: YClass[]; pal: string[]; kind: LoadKind; stats: Stats; cur: YClass | null; selK: number; pick: (k: number) => void };
 
 function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick }: CardProps & { expected: number | null; where: Where | null }) {
-  const W = 420, H = 156;
+  const W = 420, H = 172; // ground at 142–152, the class means written under it
   const means = rows.map((c) => c.mean_t_ha ?? 0);
   const hiV = Math.max(...means, expected ?? 0, stats.mean_t_ha), loM = Math.min(...means);
   const lo = loM - (hiV - loM) * 0.6, span = hiV - lo || 1;
@@ -191,7 +191,7 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
         <span className="ylo-line ylo-line--mean num" style={{ top: `${(Y(meanV) / H) * 100}%` }}>{cur ? L("class", "الفئة") : L("field average", "متوسط الحقل")} {num(meanV, 2)}</span>
         {plots.map((p) => (
           <button key={p.c.k} type="button" className="ylo-hit" aria-pressed={selK === p.c.k} onClick={() => pick(p.c.k)}
-            style={{ left: `${(p.x / W) * 100}%`, width: `${(p.w / W) * 100}%`, opacity: selK < 0 || selK === p.c.k ? 1 : 0.55 }}
+            style={{ left: `${(p.x / W) * 100}%`, width: `${(p.w / W) * 100}%`, paddingBottom: 0, opacity: selK < 0 || selK === p.c.k ? 1 : 0.55 }}
             aria-label={`${rangeOf(p.c)} ${L("t/ha", "طن/هكتار")}: ${num(p.c.mean_t_ha, 2)}`}>
             <span className="num">{num(p.c.mean_t_ha, 1)}</span>
           </button>

@@ -1642,7 +1642,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ylo-hit:hover { background: rgba(255,255,255,.04); }
 .ylo-hit[aria-pressed="true"] { border-color: rgba(111,217,160,.6); background: rgba(111,217,160,.06); }
 .ylo-hit:focus-visible, .ylo-tons button:focus-visible, .ylo-unit:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
-.ylo-hit span { line-height: 1; padding-bottom: 1px; }
+.ylo-hit span { line-height: 1; padding-bottom: 3px; }
 .ylo-text { margin: 0; font-size: 12px; line-height: 1.5; color: #A9B4AC; }
 .ylo-unit { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 0; border: 0; background: transparent; color: #C9D2CB;
   font: inherit; font-size: 12.5px; cursor: pointer; }
@@ -1669,7 +1669,8 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ylo-facts .ylo-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ylo-cv { margin-inline-start: 6px; font-style: normal; font-size: 11.5px; font-weight: 500; color: #8A5A0B; }
 @media (max-width: 560px) {
-  .ylo-facts .ylo-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ylo-facts .ylo-kpis .yl-kpi { padding: 8px; }
+  .ylo-facts .ylo-kpis .yl-kpi strong { font-size: 14px; white-space: normal; }
   .ylo-big b { font-size: 26px; }
   .ylo-art { flex-basis: 100%; }
 }
