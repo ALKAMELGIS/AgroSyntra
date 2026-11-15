@@ -18,9 +18,10 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
 .sg-art { width: 100%; max-width: 190px; height: auto; display: block; }
 .sg-value { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; }
 .sg-note { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.sg-side { display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
-.sg-side > button { min-height: 44px; border-radius: 14px; font: inherit; cursor: pointer; }
-.sg-add { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--border-strong); background: var(--surface);
+.sg-side { display: flex; flex-direction: column; gap: 8px; justify-content: center; align-content: flex-start; align-items: stretch; min-width: 0; }
+.sg-side > button { flex: none; height: 44px; border-radius: 999px; font: inherit; cursor: pointer; }
+.sg-side > .sg-crop { height: auto; min-height: 56px; border-radius: 14px; }
+.sg-add { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--border-strong); background: transparent;
   color: var(--accent-strong, #1E6B47); font-size: 13.5px !important; font-weight: 600; }
 .sg-crop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); text-align: start; }
@@ -40,6 +41,7 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
   .sg { grid-template-columns: minmax(0, 1fr); }
   .sg-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sg-side { flex-direction: row; flex-wrap: wrap; }
+  .sg-side { align-items: center; }
   .sg-side > button { flex: 1 1 180px; }
 }
 @container (max-width: 380px) {

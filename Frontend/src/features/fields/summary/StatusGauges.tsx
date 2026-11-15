@@ -152,6 +152,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
       </div>
 
       <div className="sg-side">
+        {thirsty && onOpenIrrigation && <button type="button" className="sg-go" onClick={onOpenIrrigation}>{L("Plan irrigation", "خطّط للري")}</button>}
         {crop ? (
           <button type="button" className="sg-crop" onClick={onEditCrop}>
             <Sprout size={18} aria-hidden />
@@ -162,7 +163,6 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
         ) : (
           <button type="button" className="sg-add" onClick={onEditCrop}><Sprout size={16} aria-hidden /> {L(`Add the ${year} crop`, `أضف محصول ${year}`)}</button>
         )}
-        {thirsty && onOpenIrrigation && <button type="button" className="sg-go" onClick={onOpenIrrigation}>{L("Plan irrigation", "خطّط للري")}</button>}
         <button type="button" className="sg-ask" onClick={() => openAssistant(L(`How is ${field.name} doing?`, `كيف حال ${field.name}؟`))}>
           <MessageCircleQuestion size={15} aria-hidden /> {L("Ask about this field", "اسأل عن هذا الحقل")}
         </button>
