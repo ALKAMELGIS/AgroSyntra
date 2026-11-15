@@ -43,7 +43,7 @@ function WeatherIcon({ cloud, rain, night, size = 36 }: { cloud: number; rain: n
   return <Sun size={size} strokeWidth={1.5} className="hm-wx-ic is-sun" aria-hidden />;
 }
 
-type Water = { field_id: string; status?: "ok" | "irrigate_soon" | "irrigate_now" | "stress"; soil_water_pct?: number | null; error?: string };
+type Water = { field_id: string; name?: string; status?: "ok" | "irrigate_soon" | "irrigate_now" | "stress"; soil_water_pct?: number | null; net_mm?: number; gross_mm?: number; volume_m3?: number; pump_hours?: number | null; error?: string };
 type Status = { key: "irrigate" | "soon" | "look" | "ok" | "none"; label: string };
 type Todo = { key: string; tone: "act" | "plain"; title: string; why: string; action: string; to?: string; onClick?: () => void };
 
@@ -213,6 +213,7 @@ export default function HomePage() {
               </section>
             </div>
 
+            <div className="hm-col hm-col--r">
             <section className="hm-card hm-mine" aria-labelledby="hm-mine-t">
               <div className="hm-sec-head">
                 <h2 id="hm-mine-t">{L("Fields", "الحقول")}</h2>
@@ -239,9 +240,63 @@ export default function HomePage() {
                 {list.length > 12 && <Link to="/manage" className="hm-fmore">{`All ${list.length} fields`} <ArrowRight size={14} /></Link>}
               </div>
             </section>
+            <div className="hm-pair">
+              <WaterWeek rows={(water.data ?? []).filter((w) => !w.error)} loading={water.loading && !water.data} />
+              <CropArea list={list} />
+            </div>
+            </div>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** The water the irrigated fields need over the next seven days (FAO-56 balance): volume, pump time and per field. */
+function WaterWeek({ rows, loading }: { rows: Water[]; loading: boolean }) {
+  const vol = rows.reduce((a, w) => a + (w.volume_m3 ?? 0), 0);
+  const hours = rows.reduce((a, w) => a + (w.pump_hours ?? 0), 0);
+  const max = Math.max(1, ...rows.map((w) => w.gross_mm ?? 0));
+  return (
+    <section className="hm-card hm-water" aria-labelledby="hm-water-t">
+      <div className="hm-sec-head"><h2 id="hm-water-t">{L("Water this week", "ماء هذا الأسبوع")}</h2><span className="hm-sub">{L("next 7 days", "الأيام السبعة القادمة")}</span></div>
+      {loading ? <div className="hm-loading" aria-busy="true"><span className="spinner" /></div> : rows.length ? (
+        <>
+          <div className="hm-water-tot">
+            <span><b className="num">{num(vol, 0)}</b> {L("m³", "م³")}</span>
+            {hours > 0 && <span><b className="num">{num(hours, 1)}</b> {L("pump hours", "ساعة ضخ")}</span>}
+          </div>
+          <ul className="hm-bars">
+            {rows.map((w) => (
+              <li key={w.field_id}>
+                <span className="truncate">{w.name}</span>
+                <i className="hm-fbar"><i style={{ width: `${Math.max(3, ((w.gross_mm ?? 0) / max) * 100)}%`, background: "#3F7FBF" }} /></i>
+                <b className="num">{num(w.gross_mm ?? 0, 0)} {L("mm", "مم")}</b>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <p className="hm-calm">{L("No irrigated fields yet.", "لا توجد حقول مروية بعد.")}</p>}
+    </section>
+  );
+}
+
+/** How the farm's area splits between crops (this season's crop of each field). */
+function CropArea({ list }: { list: FieldT[] }) {
+  const by = new globalThis.Map<string, number>();
+  for (const f of list) { const k = f.crops[0]?.crop ?? L("No crop", "بلا محصول"); by.set(k, (by.get(k) ?? 0) + f.area_ha); }
+  const rows = [...by.entries()].sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((a, [, v]) => a + v, 0) || 1;
+  const pal = ["#1E6B47", "#5FA552", "#A6C98C", "#C9B458", "#8A958D", "#D3BA97"];
+  return (
+    <section className="hm-card hm-crops" aria-labelledby="hm-crops-t">
+      <div className="hm-sec-head"><h2 id="hm-crops-t">{L("Area by crop", "المساحة حسب المحصول")}</h2><span className="hm-sub num">{ha(total, 0)}</span></div>
+      <span className="hm-stack" aria-hidden>{rows.map(([k, v], i) => <i key={k} style={{ flex: v, background: pal[i % pal.length] }} />)}</span>
+      <ul className="hm-legend">
+        {rows.map(([k, v], i) => (
+          <li key={k}><i style={{ background: pal[i % pal.length] }} /><span className="truncate">{k}</span><b className="num">{ha(v, 1)}</b><small className="num">{Math.round((v / total) * 100)}%</small></li>
+        ))}
+      </ul>
+    </section>
   );
 }
