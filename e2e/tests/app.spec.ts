@@ -936,7 +936,8 @@ test("home: farm title, weather, shortcuts, fields and alerts fit the screen; ph
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/dashboard`);
   await expect(page.locator(".hm-hello h1")).toBeVisible(); // the page title: the farm's name
-  await expect(page.getByText("My fields")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What to do" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fields", exact: true })).toBeVisible();
   await expect(page.getByText("Latest alerts")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByRole("link", { name: "Field map" }).first().click();
