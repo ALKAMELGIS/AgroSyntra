@@ -252,3 +252,52 @@
   .rail-item[href$="/assistant"] { order: 1; }
   .rail-more { order: 2; }
 }
+
+/* ── sidebar, light theme: a quiet paper column; the map and the data carry the colour. The active page is the one
+   solid green pill. (Dark theme keeps the dark rail.) Phones keep the bottom bar styled above. ── */
+@media (min-width: 721px) {
+  :root:not([data-theme="dark"]) .rail { background: #FBFBF9; border-right: 1px solid #E3E7E3; }
+  :root:not([data-theme="dark"]) [dir="rtl"] .rail, [dir="rtl"]:root:not([data-theme="dark"]) .rail { border-right: 0; border-left: 1px solid #E3E7E3; }
+  :root:not([data-theme="dark"]) .rail-item { color: #3D4A41; }
+  :root:not([data-theme="dark"]) .rail-item:hover { background: #EEF1EE; color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-item:focus-visible { outline: 2px solid #1E6B47; outline-offset: -2px; }
+  :root:not([data-theme="dark"]) .rail-item.active, :root:not([data-theme="dark"]) .rail--wide .rail-item.active { background: #1E6B47; color: #fff; }
+  :root:not([data-theme="dark"]) .rail-item.active svg { color: #fff; }
+  :root:not([data-theme="dark"]) .rail-collapse { color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail-collapse:hover, :root:not([data-theme="dark"]) .rail-collapse:focus-visible { background: #EEF1EE; color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-sep { background: #E3E7E3; }
+  :root:not([data-theme="dark"]) .rail--wide .rail-heading { color: #6B766E; font-weight: 500; font-size: 11.5px; }
+  :root:not([data-theme="dark"]) .rail-org { color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-org:hover, :root:not([data-theme="dark"]) .rail-org[aria-expanded="true"] { background: #EEF1EE; }
+  :root:not([data-theme="dark"]) .rail-org-mark { background: #1E6B47; color: #fff; }
+  :root:not([data-theme="dark"]) .rail-org-text small, :root:not([data-theme="dark"]) .rail-org-chev { color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail-search { border-color: #E3E7E3; background: #fff; color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail-search:hover { background: #F3F5F3; color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-search kbd { border-color: #E3E7E3; color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail--wide .rail-bottom { border-top-color: #E3E7E3; }
+  :root:not([data-theme="dark"]) .rail-user b { color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-user small { color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail-avatar { background: #E3E7E3; color: #1D2420; box-shadow: none; }
+  :root:not([data-theme="dark"]) .rail-acct.active .rail-avatar, :root:not([data-theme="dark"]) .rail-acct:hover .rail-avatar { background: #1E6B47; color: #fff; }
+  :root:not([data-theme="dark"]) .rail-acct.active { background: #EEF1EE; color: #141A16; }
+  :root:not([data-theme="dark"]) .rail-acct.active .rail-user b { color: #141A16; }
+}
+/* the farm at a glance under the search (wide only): fields and hectares, opens the field list */
+.rail-farm { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05); color: #fff; text-decoration: none !important; }
+.rail-farm-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rail-farm-text small { font-size: 11px; color: rgba(255, 255, 255, .6); }
+.rail-farm-text b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-farm-chev { flex: none; opacity: .6; }
+[dir="rtl"] .rail-farm-chev { transform: scaleX(-1); }
+:root:not([data-theme="dark"]) .rail-farm { border-color: #E3E7E3; background: #fff; color: #141A16; }
+:root:not([data-theme="dark"]) .rail-farm:hover { background: #F3F5F3; }
+:root:not([data-theme="dark"]) .rail-farm small { color: #6B766E; }
+:root:not([data-theme="dark"]) .rail-farm.active { border-color: #1E6B47; }
+/* recent fields: a dot in the NDVI colour, the name and the value (wide) or the value under the dot (rail) */
+.rail-field-dot { width: 14px; height: 14px; flex: none; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .12); }
+.rail-item.rail-field { min-height: 44px; }
+.rail--wide .rail-item.rail-field { min-height: 34px; }
+.rail-field-ndvi { margin-inline-start: auto; font-size: 12px; opacity: .7; }
+.rail--wide .rail-field .rail-label { flex: 1; font-weight: 400; }
+.rail-item.rail-field .rail-label { font-weight: 500; }

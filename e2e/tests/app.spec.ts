@@ -744,6 +744,17 @@ test("side rail: every section visible, organization tools in the account menu, 
   await expect(page.locator(".rail.rail--wide")).toBeVisible();
   for (const n of ["Planning", "Monitoring"]) await expect(page.locator(".rail-heading", { hasText: n })).toBeVisible();
   await expect(page.locator(".rail").getByRole("link", { name: "Crop rotation" })).toBeVisible();
+  // organization tools are not in the sidebar; the farm at a glance and the recent fields are
+  await expect(page.locator(".rail").getByRole("link", { name: "Integrations" })).toHaveCount(0);
+  await expect(page.locator(".rail-farm")).toContainText(/fields? · /);
+  await expect(page.locator(".rail-field")).toHaveCount(3);
+  // Ctrl+B folds and opens it
+  await page.locator(".shell-main").click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press("Control+b");
+  await expect(page.locator(".rail.rail--wide")).toHaveCount(0);
+  await expect(page.locator(".rail-field")).toHaveCount(3);
+  await page.keyboard.press("Control+b");
+  await expect(page.locator(".rail.rail--wide")).toBeVisible();
   await page.reload();
   await expect(page.locator(".rail.rail--wide")).toBeVisible({ timeout: 20000 });
   expect(await page.evaluate(() => { const r = document.querySelector(".rail")!; return r.scrollHeight - r.clientHeight; })).toBeLessThanOrEqual(1);
@@ -788,7 +799,7 @@ test("field management: its own page in the rail, every drawn field with farm, c
   await login(page);
   await page.goto(`${APP}/manage`);
   await expect(page.getByRole("heading", { name: "Field", exact: true })).toBeVisible({ timeout: 20000 });
-  if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: "Field", exact: true })).toHaveClass(/active/);
+  if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: /^(List|Field list)$/ })).toHaveClass(/active/);
   const rows = page.locator("button.fm-tr");
   await expect(rows.first()).toBeAttached({ timeout: 15000 });
   expect(await rows.count()).toBeGreaterThan(1);

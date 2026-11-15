@@ -1,5 +1,9 @@
 import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { useApi } from "@/lib/hooks";
+import { num } from "@/lib/format";
+import { currentLang } from "@/lib/i18n";
+import type { FieldT } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { preloadAllPages, preloadPage } from "@/lib/pages";
@@ -15,7 +19,7 @@ import "./shell.css";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", long: "Dashboard", icon: House, primary: true, group: "" },
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
-  { to: "/manage", label: "Field", long: "Field", icon: Layers, primary: false, group: "" },
+  { to: "/manage", label: "List", long: "Field list", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Advisor", long: "Advisor", icon: MessagesSquare, primary: true, group: "" },
   { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
   { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
@@ -27,17 +31,47 @@ const NAV = [
   { to: "/team", label: "Team", long: "Team", icon: Users, primary: false, rail: false, group: "Organization" },
   { to: "/billing", label: "Billing", long: "Billing", icon: CreditCard, primary: false, rail: false, group: "Organization" },
 ] as const;
-const GROUPS = ["", "Planning", "Monitoring", "Organization"] as const;
-/** wide sidebar (labels, groups) or the compact icon rail; remembered per browser, wide by default on large screens */
+// Organization tools (integrations, team, billing) live in the account menu and Settings, not in the sidebar
+const GROUPS = ["", "Planning", "Monitoring"] as const;
+/** wide sidebar (labels, groups) or the compact icon rail; remembered per browser, wide by default from 1280 px */
 function useWideRail(): [boolean, () => void] {
   const [wide, setWide] = useState(() => {
     try { const v = localStorage.getItem("ags.rail.wide"); if (v != null) return v === "1"; } catch { /* private mode */ }
-    return typeof window !== "undefined" && window.innerWidth >= 1440;
+    return typeof window !== "undefined" && window.innerWidth >= 1280;
   });
   const toggle = useCallback(() => setWide((w) => { try { localStorage.setItem("ags.rail.wide", w ? "0" : "1"); } catch { /* ignore */ } return !w; }), []);
   return [wide, toggle];
 }
 const inRail = (n: (typeof NAV)[number]) => !("rail" in n) || n.rail !== false;
+
+/** The fields opened last (this browser), for the sidebar; the first three by name until any is opened. */
+const RECENT_KEY = "ags.recentFields";
+function useRecentFields(orgId: string | undefined): FieldT[] {
+  const loc = useLocation();
+  const fields = useApi<FieldT[]>(orgId ? "/fields" : null, [orgId]);
+  const [ids, setIds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; } });
+  useEffect(() => {
+    const m = loc.pathname.match(/^\/(?:fields|manage)\/([0-9a-f-]{36})/);
+    if (!m) return;
+    setIds((old) => {
+      const next = [m[1], ...old.filter((x) => x !== m[1])].slice(0, 6);
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  }, [loc.pathname]);
+  const list = fields.data ?? [];
+  const byId = new globalThis.Map(list.map((f) => [f.id, f]));
+  const recent = ids.map((id) => byId.get(id)).filter((f): f is FieldT => !!f);
+  const rest = [...list].sort((a, b) => a.name.localeCompare(b.name)).filter((f) => !recent.includes(f));
+  return [...recent, ...rest].slice(0, 3);
+}
+const ndviColor = (v: number | null) => (v == null ? "#9AA59E" : v >= 0.6 ? "#1A9850" : v >= 0.4 ? "#91CF60" : v >= 0.25 ? "#E0C04A" : "#FC8D59");
+
+function useFarmSummary(orgId: string | undefined) {
+  const fields = useApi<FieldT[]>(orgId ? "/fields" : null, [orgId]);
+  const list = fields.data ?? [];
+  return list.length ? { n: list.length, ha: list.reduce((a, f) => a + (f.area_ha || 0), 0) } : null;
+}
 
 export function AppShell() {
   const { me, org, switchOrg, logout: endSession } = useAuth();
@@ -49,7 +83,9 @@ export function AppShell() {
   const [theme, toggleTheme] = useTheme();
   const [acct, setAcct] = useState(false);
   const [wide, toggleWide] = useWideRail();
-  const [orgOpen, setOrgOpen] = useState(() => { try { return localStorage.getItem("ags.rail.org") !== "0"; } catch { return true; } });
+  const recent = useRecentFields(org?.org_id);
+  const farm = useFarmSummary(org?.org_id);
+  const ar = currentLang() === "ar";
   const [orgMenu, setOrgMenu] = useState(false);
   const orgName = me?.memberships.find((m) => m.org_id === org?.org_id)?.org_name ?? "";
   const orgRole = me?.memberships.find((m) => m.org_id === org?.org_id)?.role ?? "";
@@ -67,10 +103,15 @@ export function AppShell() {
   const [cmdk, setCmdk] = useState(false);
   const closeCmdk = useCallback(() => setCmdk(false), []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk((o) => !o); } };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk((o) => !o); }
+      // Ctrl+B folds or opens the sidebar (not while typing)
+      const el = e.target as HTMLElement | null;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b" && !(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) { e.preventDefault(); toggleWide(); }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggleWide]);
   const secondaryActive = NAV.some((n) => !n.primary && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
   return (
     <div className="shell">
@@ -99,8 +140,8 @@ export function AppShell() {
                 </>
               )}
             </div>
-          ) : <div className="rail-logo"><Logo size={40} withText={false} light /></div>}
-          <button type="button" className="rail-collapse" onClick={toggleWide} aria-label={wide ? "Collapse sidebar" : "Expand sidebar"} title={wide ? "Collapse sidebar" : "Expand sidebar"}>
+          ) : <div className="rail-logo"><Logo size={40} withText={false} light={theme === "dark"} /></div>}
+          <button type="button" className="rail-collapse" onClick={toggleWide} aria-label={wide ? "Collapse sidebar" : "Expand sidebar"} title={`${wide ? "Collapse sidebar" : "Expand sidebar"} (Ctrl+B)`} aria-keyshortcuts="Control+B">
             {wide ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
           </button>
         </div>
@@ -109,24 +150,24 @@ export function AppShell() {
             <Search size={16} aria-hidden /><span>Search</span><kbd>Ctrl K</kbd>
           </button>
         )}
+        {wide && farm && (
+          <NavLink to="/manage" end className="rail-farm" onPointerEnter={() => preloadPage("/manage")}>
+            <span className="rail-farm-text"><small>{ar ? "المزرعة" : "Farm"}</small>
+              <b className="num">{ar ? `${farm.n} ${farm.n === 1 ? "حقل" : "حقول"} · ${num(farm.ha, 0)} هكتار` : `${farm.n} field${farm.n === 1 ? "" : "s"} · ${num(farm.ha, 0)} ha`}</b></span>
+            <ChevronRight size={15} aria-hidden className="rail-farm-chev" />
+          </NavLink>
+        )}
         <div className="rail-items">
           {GROUPS.map((g) => {
-            const items = NAV.filter((n) => n.group === g && (wide || inRail(n)));
+            const items = NAV.filter((n) => n.group === g && inRail(n));
             if (!items.length) return null;
-            const collapsible = g === "Organization";
-            const shown = !collapsible || orgOpen;
             return (
               <div key={g || "main"} className="rail-group">
-                {g && wide && (collapsible ? (
-                  <button type="button" className="rail-heading rail-heading--btn" aria-expanded={orgOpen}
-                    onClick={() => setOrgOpen((o) => { try { localStorage.setItem("ags.rail.org", o ? "0" : "1"); } catch { /* ignore */ } return !o; })}>
-                    <span>{g}</span><ChevronRight size={13} className={orgOpen ? "is-open" : ""} aria-hidden />
-                  </button>
-                ) : <span className="rail-heading">{g}</span>)}
+                {g && wide && <span className="rail-heading">{g}</span>}
                 {g && !wide && <span className="rail-sep" aria-hidden />}
-                <div className={`rail-group-items ${shown ? "" : "is-closed"}`}>
+                <div className="rail-group-items">
                   {items.map(({ to, label, long, icon: Icon, primary }) => (
-                    <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={wide ? undefined : long} tabIndex={shown ? undefined : -1}
+                    <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={wide ? undefined : long}
                       onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
                       <Icon size={22} strokeWidth={1.75} aria-hidden />
                       <span className="rail-label">{wide ? long : label}</span>
@@ -136,6 +177,21 @@ export function AppShell() {
               </div>
             );
           })}
+          {recent.length > 0 && (
+            <div className="rail-group rail-recent rail-secondary-group">
+              {wide ? <span className="rail-heading">Recent fields</span> : <span className="rail-sep" aria-hidden />}
+              <div className="rail-group-items">
+                {recent.map((f) => (
+                  <NavLink key={f.id} to={`/fields/${f.id}`} className="rail-item rail-secondary rail-field" title={`${f.name}${f.latest_ndvi != null ? ` · NDVI ${f.latest_ndvi.toFixed(2)}` : ""}`}
+                    aria-label={`${f.name}${f.latest_ndvi != null ? `, NDVI ${f.latest_ndvi.toFixed(2)}` : ""}`}>
+                    <i className="rail-field-dot" style={{ background: ndviColor(f.latest_ndvi) }} aria-hidden />
+                    {wide ? <><span className="rail-label truncate">{f.name}</span><span className="rail-field-ndvi num">{f.latest_ndvi != null ? f.latest_ndvi.toFixed(2) : "—"}</span></>
+                      : <span className="rail-label num">{f.latest_ndvi != null ? f.latest_ndvi.toFixed(2) : "—"}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          )}
           <button type="button" className={`rail-item rail-more ${secondaryActive || more ? "active" : ""}`} aria-expanded={more} aria-controls="rail-sheet" onClick={() => setMore((m) => !m)}>
             {more ? <X size={22} strokeWidth={1.75} aria-hidden /> : <Menu size={22} strokeWidth={1.75} aria-hidden />}
             <span className="rail-label">More</span>
