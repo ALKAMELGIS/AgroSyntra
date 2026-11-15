@@ -301,3 +301,10 @@
 .rail-field-ndvi { margin-inline-start: auto; font-size: 12px; opacity: .7; }
 .rail--wide .rail-field .rail-label { flex: 1; font-weight: 400; }
 .rail-item.rail-field .rail-label { font-weight: 500; }
+/* keep the wide sidebar inside a 900 px tall window: rows a touch tighter */
+.rail--wide .rail-item { min-height: 34px; }
+.rail--wide .rail-items { gap: 8px; }
+.rail--wide .rail-item.rail-field { min-height: 32px; }
+@media (max-height: 820px) { .rail--wide .rail-recent { display: none; } }
+/* the account row is not a page: no green pill */
+:root:not([data-theme="dark"]) .rail .rail-item.rail-acct.active { background: #EEF1EE; color: #141A16; }

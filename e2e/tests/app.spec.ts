@@ -727,7 +727,7 @@ test("side rail: every section visible, organization tools in the account menu, 
   // nothing in the rail is cut off
   const cut = await page.evaluate(() => { const r = document.querySelector(".rail")!; return r.scrollHeight - r.clientHeight; });
   expect(cut).toBeLessThanOrEqual(1);
-  for (const n of ["Fields", "Rotation", "Sensors", "Fleet", "Operations", "Trials", "Analytics", "Advisor"]) await expect(page.locator(".rail").getByRole("link", { name: n })).toBeVisible();
+  for (const n of ["Fields", "Rotation", "Sensors", "Fleet", "Operations", "Trials", "Analytics", "Advisor"]) await expect(page.locator(".rail").getByRole("link", { name: new RegExp(`^(crop )?${n}$`, "i") })).toBeVisible();
   // organization tools live in one account menu
   await page.locator(".rail-acct").click();
   const menu = page.getByRole("menu", { name: "Account and organization" });
