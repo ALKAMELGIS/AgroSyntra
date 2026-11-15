@@ -442,3 +442,55 @@ def report(grid: np.ndarray, transform: Affine, crs, field_mean: float, zones: l
                                     "diff_pct": round((tm / cm - 1) * 100, 1) if cm else None, "control_ha": round(cha, 2), "vra_ha": round(tha, 2),
                                     "reliable": ck >= 30 and tk >= 30, "per_zone": per_zone}
     return out
+
+
+# How a crop's harvest is carried, for the yield card: grain in sacks, grass hay and legume hay in small square bales
+# (golden / green), vegetables and fruit in crates, dates in cartons. Unknown crops: sacks.
+LOAD_KIND = {"rhodes grass": "grass", "alfalfa": "legume", "berseem": "legume", "tomato": "veg", "cucumber": "veg", "potato": "veg",
+             "onion": "veg", "citrus": "veg", "mango": "veg", "olive": "veg", "date palm": "dates"}
+_LOAD_WORDS = (("grass", ("rhodes", "sudan grass", "sudangrass", "grass hay", "رودس", "حشيشة", "ثمام")),
+               ("legume", ("alfalfa", "lucerne", "berseem", "clover", "برسيم", "فصة", "جت")),
+               ("dates", ("date", "palm", "تمر", "نخيل", "نخل")),
+               ("veg", ("tomato", "cucumber", "pepper", "potato", "onion", "vegetable", "طماطم", "بندورة", "خيار", "فلفل", "بطاطس", "بصل", "خضار")))
+
+
+def load_kind(crop: str) -> str:
+    from app.services import crops as crop_facts
+
+    key = crop_facts.find(crop or "") if crop else None
+    if key:
+        return LOAD_KIND.get(key, "grain")
+    low = (crop or "").lower()
+    return next((k for k, words in _LOAD_WORDS if any(w in low for w in words)), "grain")
+
+
+def yield_classes(grid: np.ndarray, transform: Affine, n: int = 5) -> dict:
+    """The yield map in n classes (quintiles, rounded to 0.1 t/ha) for the card: per class its range, area, share, mean and
+    tonnes, plus the class of every 10 m cell (uint8 rows, base64; 0 = outside) to highlight a class on the map."""
+    import base64
+
+    valid = np.isfinite(grid)
+    vals = grid[valid].astype(np.float64)
+    if vals.size == 0:
+        raise BadRequest("Empty yield map")
+    qs = np.percentile(vals, np.linspace(0, 100, n + 1)[1:-1])
+    breaks: list[float] = []
+    for q in qs:
+        b = round(float(q), 1)
+        if (not breaks or b > breaks[-1]) and vals.min() < b <= vals.max():
+            breaks.append(b)
+    cls = np.zeros(grid.shape, np.uint8)
+    cls[valid] = (np.digitize(grid[valid], breaks) + 1).astype(np.uint8)
+    k = len(breaks) + 1
+    cell_ha = abs(transform.a * transform.e) / 10_000
+    total = int(valid.sum())
+    rows = []
+    for c in range(1, k + 1):
+        m = cls == c
+        cnt = int(m.sum())
+        mean = float(grid[m].mean()) if cnt else None
+        rows.append({"k": c, "lo": breaks[c - 2] if c > 1 else None, "hi": breaks[c - 1] if c <= len(breaks) else None,
+                     "area_ha": round(cnt * cell_ha, 3), "pct": round(100 * cnt / total, 2), "mean_t_ha": round(mean, 3) if mean is not None else None,
+                     "total_t": round(mean * cnt * cell_ha, 2) if mean is not None else 0.0})
+    return {"n": k, "breaks": breaks, "classes": rows, "w": int(grid.shape[1]), "h": int(grid.shape[0]), "pixel_ha": round(cell_ha, 6),
+            "grid": base64.b64encode(np.ascontiguousarray(cls).tobytes()).decode()}

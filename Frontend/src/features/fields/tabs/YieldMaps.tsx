@@ -7,10 +7,10 @@ import { api, API_BASE, authHeaders, imageUrl, releaseImageUrl, type Corners, ty
 import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
-import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { Dropdown } from "../Dropdown";
 import { useWorkspace } from "../workspace";
 import { Profitability } from "./Profitability";
+import { YieldOverview } from "./YieldOverview";
 
 export type YieldStats = {
   mean_t_ha: number; median_t_ha: number; p10_t_ha: number; p90_t_ha: number; min_t_ha: number; max_t_ha: number; cv_pct: number | null;
@@ -141,28 +141,9 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
                 {can("fields:write") && <button type="button" title="Delete" aria-label="Delete yield map" onClick={() => del(cur)}><Trash2 size={15} /></button>}
               </div>
             </div>
-            <div className="yl-split">
-            <FieldScenePreview field={field} label="Yield map, t/ha" overlayUrl={src} corners={cur.corners} ramp={RAMP} overlayOpacity={1} showLegend
-              rampLabels={[num(cur.range?.[0] ?? cur.stats.p10_t_ha, 1), num(cur.range?.[1] ?? cur.stats.p90_t_ha, 1)]}
-              placeholder={cur.image_url && !src ? <span className="spinner" /> : undefined} />
-            <div className="yl-side">
-            <div className="yl-kpis">
-              <div className="yl-kpi yl-kpi--main">
-                <small>Average yield</small>
-                <strong className="num">{num(cur.stats.mean_t_ha, 2)} <span>t/ha</span></strong>
-                {report.data?.expected_t_ha ? (
-                  <em className={`num ${cur.stats.mean_t_ha >= report.data.expected_t_ha ? "is-up" : "is-down"}`}>
-                    {pct((cur.stats.mean_t_ha / report.data.expected_t_ha - 1) * 100)} vs expected {num(report.data.expected_t_ha, 1)} t/ha
-                  </em>
-                ) : null}
-              </div>
-              <div className="yl-kpi"><small>Total harvest</small><strong className="num">{num(cur.stats.total_t, 0)} <span>t</span></strong></div>
-              <div className="yl-kpi"><small>Range (P10–P90)</small><strong className="num">{num(cur.stats.p10_t_ha, 1)}–{num(cur.stats.p90_t_ha, 1)}</strong></div>
-              <div className="yl-kpi"><small>Variability</small><strong className="num">{cur.stats.cv_pct != null ? `${num(cur.stats.cv_pct, 0)}%` : "—"}</strong></div>
-            </div>
-            <Cleaning s={cur.stats} />
-            </div>
-            </div>
+            <YieldOverview field={field} id={cur.id} stats={cur.stats} corners={cur.corners} src={src} expected={report.data?.expected_t_ha ?? null}>
+              <Cleaning s={cur.stats} />
+            </YieldOverview>
           </div>
 
           <div className="yl-card">

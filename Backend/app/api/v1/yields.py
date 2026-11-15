@@ -126,6 +126,18 @@ def yield_report(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields
     return rep
 
 
+@router.get("/yield-maps/{ym_id}/classes")
+def yield_classes(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The map in five yield classes (where and how much of each) and how the crop's harvest is carried (sacks, bales, crates, cartons)."""
+    y = get_owned(ctx.db, YieldMap, ym_id, ctx.org.id, "Yield map")
+    grid, t, _ = ym.unpack_grid(storage.get(y.grid_key))
+    crop = y.crop
+    if not crop and y.season_id:
+        fs = ctx.db.scalar(select(FieldSeason).where(FieldSeason.field_id == y.field_id, FieldSeason.season_id == y.season_id))
+        crop = fs.crop if fs and fs.crop else ""
+    return {**ym.yield_classes(grid, t), "crop": crop, "load": ym.load_kind(crop)}
+
+
 @router.get("/yield-maps/{ym_id}/economics")
 def yield_economics(ym_id: uuid.UUID, prescription_id: uuid.UUID, crop_price: float = Query(gt=0, le=1_000_000),
                     product: int = Query(default=0, ge=0, le=7), ctx: OrgContext = Depends(require(Perm.fields_read))):

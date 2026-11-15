@@ -129,10 +129,16 @@ export function renderView(g: ZoneGrid, v: ZoneViewState, smooth: HTMLImageEleme
   const { zone, on } = chosenMask(g, v);
   const dimmed = !!v.sel;
   let img: ImageData;
-  if (v.mode === "smooth" && v.season < 0 && smooth && smooth.naturalWidth === g.w && smooth.naturalHeight === g.h) {
+  // the smooth map may be drawn finer than the grid (a whole number of image pixels per grid cell)
+  const up = smooth && smooth.naturalWidth % g.w === 0 ? smooth.naturalWidth / g.w : 0;
+  if (v.mode === "smooth" && v.season < 0 && smooth && up >= 1 && smooth.naturalHeight === g.h * up) {
+    const W = g.w * up, H = g.h * up;
+    cv.width = W; cv.height = H;
     ctx.drawImage(smooth, 0, 0);
-    img = ctx.getImageData(0, 0, g.w, g.h);
-    if (dimmed) for (let i = 0; i < g.w * g.h; i++) if (!on(i)) img.data[i * 4 + 3] = Math.round(img.data[i * 4 + 3] * 0.22);
+    img = ctx.getImageData(0, 0, W, H);
+    if (dimmed) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!on(Math.floor(y / up) * g.w + Math.floor(x / up))) img.data[(y * W + x) * 4 + 3] = Math.round(img.data[(y * W + x) * 4 + 3] * 0.22);
+    }
   } else {
     img = ctx.createImageData(g.w, g.h);
     const pal = zonePalette(g.n).map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));

@@ -499,6 +499,18 @@ def test_yield_map_upload_cleaning_report_and_exports(client, pro, fake_sentinel
     tif = client.get(f"{BASE}/yield-maps/{y['id']}/export.tif", headers=pro.h)
     assert tif.status_code == 200 and tif.content[:2] in (b"II", b"MM")
     assert len(client.get(f"{BASE}/fields/{fid}/yield-maps", headers=pro.h).json()) == 1
+    # five yield classes: where and how much, adding up to the field; wheat travels in sacks
+    yc = client.get(f"{BASE}/yield-maps/{y['id']}/classes", headers=pro.h).json()
+    assert yc["n"] == 5 and yc["load"] == "grain" and yc["breaks"] == sorted(yc["breaks"])
+    assert abs(sum(c["pct"] for c in yc["classes"]) - 100) < 0.1 and all(c["area_ha"] > 0 for c in yc["classes"])
+    assert abs(sum(c["total_t"] for c in yc["classes"]) - st["total_t"]) / st["total_t"] < 0.02
+    means = [c["mean_t_ha"] for c in yc["classes"]]
+    assert means == sorted(means) and yc["classes"][0]["lo"] is None and yc["classes"][-1]["hi"] is None
+    import base64 as _b64
+
+    import numpy as np
+    cells = np.frombuffer(_b64.b64decode(yc["grid"]), np.uint8)
+    assert cells.size == yc["w"] * yc["h"] and set(np.unique(cells)) == {0, 1, 2, 3, 4, 5}
     # report by zones + prescription rates + trial strips
     zm = _zones(client, pro, fid)
     prod = {"name": "Seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 60000, "2": 70000, "3": 80000}}
@@ -909,3 +921,12 @@ def test_point_values_grid_and_saved_satellite_layer(client, pro, fake_sentinel,
     assert t.status_code == 200 and t.content[:4] == b"\x89PNG" and len(t.content) > 200
     tc = client.post("/api/v1/gis/layers/satellite", headers=pro.h, json={"field_id": fid, "scene_id": sid, "layer": "agriculture"}).json()
     assert tc["meta"]["legend"] is None and tc["name"].startswith("Agriculture")
+
+
+def test_yield_load_kind_follows_the_crop():
+    from app.services.yield_maps import load_kind
+    assert load_kind("Wheat") == "grain" and load_kind("قمح") == "grain" and load_kind("") == "grain" and load_kind("Quinoa") == "grain"
+    assert load_kind("Rhodes grass") == "grass" and load_kind("رودس") == "grass"
+    assert load_kind("Alfalfa") == "legume" and load_kind("برسيم حجازي") == "legume" and load_kind("فصة") == "legume" and load_kind("Berseem") == "legume"
+    assert load_kind("Tomato") == "veg" and load_kind("طماطم") == "veg" and load_kind("Onion") == "veg"
+    assert load_kind("Date palm") == "dates" and load_kind("تمر") == "dates" and load_kind("نخيل") == "dates"
