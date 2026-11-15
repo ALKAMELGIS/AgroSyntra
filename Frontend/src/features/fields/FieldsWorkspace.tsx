@@ -105,7 +105,8 @@ export default function FieldsWorkspace() {
   const [mapLayer, setMapLayer] = useState<MapLayerSelection>({ kind: "crop" });
   const [fieldMapLabel, setFieldMapLabel] = useLocalState<FieldMapLabel>("ags.ws.labels", "name_area");
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
-  const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>();
+  // a page of the field can be opened from a link: /fields/:id?tab=irrigation (Home's "Plan irrigation")
+  const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>(() => (new URLSearchParams(window.location.search).get("tab") as FieldDetailTab | null) ?? undefined);
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [contrast, setContrast] = useLocalState("ags.ix.contrast.v2", false);
@@ -254,7 +255,7 @@ export default function FieldsWorkspace() {
     setMapLayer(mapLayerForIndex("ndvi"));
     setIndexLayerVisible(true);
     setLayersState(emptyLayers);
-    setSheet("peek");
+    setSheet(detailTab ? "full" : "peek"); // opened on a given page (a link like ?tab=irrigation): show that page, not the peek
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openField = useCallback((id: string, tab?: FieldDetailTab) => {

@@ -26,7 +26,7 @@ import { SpectralLab } from "./tabs/SpectralLab";
 export type SheetSize = "peek" | "half" | "full";
 
 /** Deep-link targets (bulk bar, explorer, notifications…). */
-export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports";
+export type FieldDetailTab = "overview" | "status" | "zones" | "rx" | "sampling" | "notes" | "operations" | "yield" | "reports" | "irrigation";
 
 /** OneSoil-style field page tabs (wide panel). */
 type Page = "status" | "report" | "rx" | "water" | "machinery" | "spectral" | "data" | "yield";
@@ -54,6 +54,7 @@ function fromDeepLink(t: FieldDetailTab | undefined): { page: Page; tool: Tool |
     case "notes": return { page: "data", tool: { kind: "notes" } };
     case "operations": case "reports": return { page: "data", tool: null };
     case "yield": return { page: "yield", tool: null };
+    case "irrigation": return { page: "water", tool: null };
     default: return { page: "status", tool: null };
   }
 }

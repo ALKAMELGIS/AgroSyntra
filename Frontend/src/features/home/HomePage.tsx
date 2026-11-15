@@ -86,12 +86,12 @@ export default function HomePage() {
     const w = waterBy.get(f.id);
     if (w && (w.status === "irrigate_now" || w.status === "stress")) todo.push({ key: `w${f.id}`, tone: "act", title: L(`Irrigate ${f.name}`, `اسقِ ${f.name}`),
       why: w.soil_water_pct != null ? L(`The root zone is at ${num(w.soil_water_pct, 0)}% of its water`, `المنطقة الجذرية عند ${num(w.soil_water_pct, 0)}% من مائها`) : L("The water balance asks for water", "موازنة الماء تطلب الري"),
-      action: L("Plan irrigation", "خطّط للري"), to: `/fields/${f.id}` });
+      action: L("Plan irrigation", "خطّط للري"), to: `/fields/${f.id}?tab=irrigation` });
   }
   for (const f of list) {
     const w = waterBy.get(f.id);
     if (w?.status === "irrigate_soon") todo.push({ key: `s${f.id}`, tone: "plain", title: L(`Irrigation soon on ${f.name}`, `ري قريب: ${f.name}`),
-      why: w.soil_water_pct != null ? L(`Root zone at ${num(w.soil_water_pct, 0)}%`, `المنطقة الجذرية ${num(w.soil_water_pct, 0)}%`) : "", action: L("See the plan", "عرض الخطة"), to: `/fields/${f.id}` });
+      why: w.soil_water_pct != null ? L(`Root zone at ${num(w.soil_water_pct, 0)}%`, `المنطقة الجذرية ${num(w.soil_water_pct, 0)}%`) : "", action: L("See the plan", "عرض الخطة"), to: `/fields/${f.id}?tab=irrigation` });
   }
   if (weakest && (weakest.latest_ndvi as number) < 0.4) todo.push({ key: `n${weakest.id}`, tone: "plain", title: L(`Visit ${weakest.name}`, `زُر ${weakest.name}`),
     why: L(`NDVI ${num(weakest.latest_ndvi, 2)}, the lowest on the farm`, `NDVI ${num(weakest.latest_ndvi, 2)}، الأدنى في المزرعة`), action: L("Plant check", "فحص النبات"), to: "/assistant/camera" });

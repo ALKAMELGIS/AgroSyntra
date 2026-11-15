@@ -29,7 +29,17 @@ for (const ar of [false, true]) {
     await apart(page, ".hm-task");
     await expectNoHorizontalScroll(page);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${info.project.name}-${ar ? "ar" : "en"}.png`, fullPage: true });
-    await page.locator(".hm-frow:not(.hm-frow--head)").first().click();
-    await expect(page).toHaveURL(/\/fields\/[0-9a-f-]{36}/);
+    // an irrigation task opens that field straight on its Irrigation page
+    const plan = page.locator(".hm-task.is-act .hm-task-btn").first();
+    if (await plan.count()) {
+      await plan.click();
+      await expect(page).toHaveURL(/\/fields\/[0-9a-f-]{36}/);
+      const handle = page.locator(".fdx-handle");
+      for (let i = 0; i < 2 && await handle.isVisible() && (await handle.getAttribute("aria-label")) === "Expand details"; i++) { await handle.click(); await page.waitForTimeout(400); }
+      await expect(page.getByRole("tab", { name: ar ? /^الري$/ : /^Irrigation$/ })).toHaveAttribute("aria-selected", "true", { timeout: 20_000 });
+    } else {
+      await page.locator(".hm-frow:not(.hm-frow--head)").first().click();
+      await expect(page).toHaveURL(/\/fields\/[0-9a-f-]{36}/);
+    }
   });
 }
