@@ -1,5 +1,5 @@
-import { ArrowUpRight, Shield, Sprout, FlaskRound, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Shield, Sprout, FlaskRound, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/design-system/components";
 import type { FieldT, Observation, ZoneMapT } from "@/lib/api";
 import { ha, num } from "@/lib/format";
@@ -16,7 +16,7 @@ export type VraInfo = {
  * (spread between zone means + area that deviates > 5 % from the field mean); otherwise from the spread of the
  * latest clear NDVI image (P10–P90 relative to the mean), with three equal-area zones as OneSoil does.
  */
-function vraPotential(field: FieldT, zm: ZoneMapT | undefined, latest: Observation | null): VraInfo | null {
+export function vraPotential(field: FieldT, zm: ZoneMapT | undefined, latest: Observation | null): VraInfo | null {
   const potential = (diff: number) => Math.max(0, Math.min(100, Math.round((diff / 15) * 100)));
   const label = (p: number) => (p >= 70 ? "Excellent VRA potential" : p >= 40 ? "Good VRA potential" : "Low VRA potential");
   if (zm && zm.zones.some((z) => z.mean_value != null)) {
@@ -61,28 +61,6 @@ function Ring({ pct, size = 20 }: { pct: number; size?: number }) {
   );
 }
 
-export function VraCard({ field, zoneMaps, latest, onCreateRx }: { field: FieldT; zoneMaps: ZoneMapT[] | undefined; latest: Observation | null; onCreateRx: (kind: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const zm = zoneMaps?.find((z) => z.source === "productivity" && !z.stale) ?? zoneMaps?.find((z) => z.source !== "sampling" && !z.stale);
-  const v = useMemo(() => vraPotential(field, zm, latest), [field, zm, latest]);
-  return (
-    <>
-      <button type="button" className="fp-card fp-card--vra" onClick={() => setOpen(true)} disabled={!v}>
-        {v ? (
-          <>
-            <span className="fp-card-main">
-              <b className="fp-vra-pct num"><Ring pct={v.pct} /> {v.pct}%</b>
-              <small>{v.label}</small>
-            </span>
-            <ArrowUpRight size={16} className="fp-card-go" />
-          </>
-        ) : <span className="subtle">VRA potential — needs a clear NDVI image</span>}
-      </button>
-      {open && v && <VraModal field={field} v={v} onClose={() => setOpen(false)} onCreateRx={(k) => { setOpen(false); onCreateRx(k); }} />}
-    </>
-  );
-}
-
 type Kind = "seeding" | "fertilization" | "spraying";
 const KIND_UI: { id: Kind; label: string; icon: typeof Sprout }[] = [
   { id: "seeding", label: "Planting", icon: Sprout },
@@ -96,7 +74,7 @@ const PRESET = {
   yield: { rate: [-15, 0, 15], yield: [0, 0, 3] },
 } as const;
 
-function VraModal({ field, v, onClose, onCreateRx }: { field: FieldT; v: VraInfo; onClose: () => void; onCreateRx: (kind: string) => void }) {
+export function VraModal({ field, v, onClose, onCreateRx }: { field: FieldT; v: VraInfo; onClose: () => void; onCreateRx: (kind: string) => void }) {
   const [kind, setKind] = useState<Kind>("fertilization");
   const [name, setName] = useState(field.crops[0]?.crop ?? "");
   const [rate, setRate] = useState("");

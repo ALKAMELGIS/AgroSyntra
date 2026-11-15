@@ -1,4 +1,4 @@
-import { ChevronRight, CloudRain, CloudSun, Download, RefreshCw, Sprout, Sun, Wind } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { currentCrop } from "../crops";
@@ -7,19 +7,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { DataDatePicker, DateRangePicker, fmtDay, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
-import { FieldVerdict } from "../summary/FieldVerdict";
+import { StatusGauges } from "../summary/StatusGauges";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
 import { API_BASE, api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { currentLang } from "@/lib/i18n";
-import { date, iso, num } from "@/lib/format";
+import { date, iso } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
-import { formatTemp, formatWindMs, windArrow, type FieldWeather } from "@/lib/weather";
+import type { FieldWeather } from "@/lib/weather";
 import { IndexPicker } from "../IndexDock";
 import { INDEX_INFO, indexRampCss, observationImage, observationMapReady } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
-import { VraCard } from "./Vra";
 import { HeatCard, IndexTrendCard, RainCard, type IxRow, type WxDay } from "./FieldCharts";
 
 type SeasonWx = {
@@ -73,8 +72,9 @@ function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Obse
 }
 
 /** OneSoil-style field Status page: crop · VRA potential · weather, satellite data for a date, season charts. */
-export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, onShowMap }: {
+export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, onShowMap, onOpenIrrigation }: {
   field: FieldT; fields: FieldT[]; zoneMaps: ZoneMapT[] | undefined; onEditCrop: () => void; onCreateRx: (kind: string) => void; onShowMap: () => void;
+  onOpenIrrigation?: () => void;
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
@@ -200,35 +200,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const crop = currentCrop(field);
-  const c = wx.data?.current;
-  const sownDays = crop?.sowing_date ? Math.floor((Date.now() - Date.parse(crop.sowing_date)) / DAY) : null;
 
   return (
     <div className="fp">
-      <FieldVerdict field={field} ndvi={obs.pick("ndvi").data} />
-      <div className="fp-cards">
-        {crop ? (
-          <button type="button" className="fp-card fp-card--crop" onClick={onEditCrop}>
-            <Sprout size={18} />
-            <span className="fp-card-main"><b>{crop.crop}{crop.variety ? ` · ${crop.variety}` : ""}</b>
-              <small>{crop.sowing_date ? `Sown ${date(crop.sowing_date)}${running && sownDays != null ? ` · day ${sownDays}` : ""}` : "Add sowing date"}{crop.harvest_date ? ` · harvest ${date(crop.harvest_date)}` : ""}</small></span>
-          </button>
-        ) : (
-          <button type="button" className="fp-card fp-card--add" onClick={onEditCrop}><Sprout size={16} /> Add crop</button>
-        )}
-        <VraCard field={field} zoneMaps={zoneMaps} latest={(obs.pick("ndvi").data ?? []).filter((o) => o.valid_fraction >= 0.6).pop() ?? null} onCreateRx={onCreateRx} />
-        <button type="button" className="fp-card fp-card--wx" onClick={() => setWxOpen(true)} disabled={!c}>
-          {wx.loading ? <span className="spinner" /> : c ? (
-            <>
-              {(c.cloud_cover ?? 0) > 40 ? <CloudSun size={30} className="fp-wx-ico" /> : <Sun size={30} className="fp-wx-ico fp-wx-sun" />}
-              <b className="fp-wx-temp num">{formatTemp(c.temperature_2m)}</b>
-              <span className="fp-wx-side num"><span><CloudRain size={13} /> {num(c.precipitation, 0)} mm</span><span><Wind size={13} /> {formatWindMs(c.wind_speed_10m)} {windArrow(c.wind_direction_10m)}</span></span>
-              <ChevronRight size={16} className="fp-card-go" />
-            </>
-          ) : <span className="subtle">Weather unavailable{wx.error ? ` · ${wx.error.message}` : ""}</span>}
-        </button>
-      </div>
+      <StatusGauges field={field} ndvi={obs.pick("ndvi").data} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
+        onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
       <CropTimeline field={field} onOpen={onEditCrop} />
       <FieldSensors fieldId={field.id} />
 

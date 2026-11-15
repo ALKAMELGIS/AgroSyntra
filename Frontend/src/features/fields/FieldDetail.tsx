@@ -230,7 +230,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {tool?.kind === "notes" && <NotesTab field={field} />}
           {!tool && page === "status" && (
             <StatusPage field={field} fields={fields} zoneMaps={zms.data} onEditCrop={() => nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } })}
-              onCreateRx={() => { setPage("rx"); newRx(); }} onShowMap={onClose} />
+              onCreateRx={() => { setPage("rx"); newRx(); }} onShowMap={onClose} onOpenIrrigation={() => setPage("water")} />
           )}
           {!tool && page === "report" && <ReportPage field={field} fields={fields} zoneMaps={zms.data} onOpenZones={() => openTool({ kind: "zones" })} />}
           {!tool && page === "rx" && <RxGallery field={field} zoneMaps={zms.data} onOpen={(id) => openTool({ kind: "rx", selId: id })} onNew={newRx} />}
