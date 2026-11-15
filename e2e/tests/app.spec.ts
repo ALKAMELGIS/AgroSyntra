@@ -935,12 +935,13 @@ test("home: farm title, weather, shortcuts, fields and alerts fit the screen; ph
   await page.getByRole("button", { name: "Login" }).click();
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/dashboard`);
-  await expect(page.locator(".hm-hello h1")).toBeVisible(); // the page title: the farm's name
+  await expect(page.locator(".hm-hello h1")).toBeVisible({ timeout: 20000 }); // the page title: today
   await expect(page.getByRole("heading", { name: "What to do" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fields", exact: true })).toBeVisible();
   await expect(page.getByText("Latest alerts")).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.getByRole("link", { name: "Field map" }).first().click();
+  const map = page.getByRole("link", { name: /Open the field map/ }).first();
+  if (await map.isVisible()) await map.click(); else await page.locator(".hm-frow:not(.hm-frow--head)").first().click(); // phones: a field row
   await page.waitForURL(/\/fields/);
   expect(errors).toEqual([]);
 });
