@@ -1,5 +1,5 @@
 import { Shield, Sprout, FlaskRound, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/design-system/components";
 import type { FieldT, Observation, ZoneMapT } from "@/lib/api";
 import { ha, num } from "@/lib/format";
@@ -80,6 +80,12 @@ export function VraModal({ field, v, onClose, onCreateRx }: { field: FieldT; v: 
   const [rate, setRate] = useState("");
   const [unit, setUnit] = useState(UNITS.fertilization[0]);
   const [price, setPrice] = useState("");
+  // Esc closes this window only, not the field panel underneath
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
   const [yieldT, setYieldT] = useState(field.crops[0]?.expected_yield_t_ha ? String(field.crops[0].expected_yield_t_ha) : "");
   const [revenue, setRevenue] = useState("");
   const [mode, setMode] = useState<"saving" | "yield">("saving");
