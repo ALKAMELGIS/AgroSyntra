@@ -99,3 +99,86 @@ def test_region_of():
     assert region_of(14.4, 33.5) == "sudan"  # Gezira
     assert region_of(30.8, 31.0) == "egypt"  # Delta
     assert region_of(33.9, -6.8) == "north_africa"  # Rabat
+
+
+CARD_SENT: list = []
+
+
+def _card_script(request: httpx.Request) -> httpx.Response:
+    """A fake model that reads the new data tools, then answers with a card: first with a made-up number (rejected),
+    then with the tools' own numbers."""
+    body = json.loads(request.content)
+    CARD_SENT.append(body)
+    last = body["messages"][-1]["content"]
+    results = [b for b in last if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(last, list) else []
+    if not results:
+        return httpx.Response(200, json={"stop_reason": "tool_use", "content": [
+            {"type": "tool_use", "id": name, "name": name, "input": inp} for name, inp in (
+                ("compare_fields", {"metric": "ndvi"}), ("zones", {"field": "Pivot A"}), ("yield_classes", {"field": "Pivot A"}),
+                ("layers", {"field": "Pivot A"}), ("sensors", {}), ("machinery", {}), ("trials", {}))]})
+    answer = {"headline": "Pivot B is the weakest: NDVI 0.31 vs 0.74 on Pivot A",
+              "facts": [{"label": "NDVI", "value": "0.31", "note": "6 days ago", "tone": "bad"}, {"label": "Loss", "value": "17.3", "unit": "t"}],
+              "actions": [{"text": "Scout Pivot B this week", "field": "pivot b", "kind": "task", "op": "scouting"},
+                          {"text": "Open the zones", "field": "Pivot A", "kind": "zones"}],
+              "missing": ["No soil analysis for Pivot B"], "sources": [{"label": "Sentinel-2", "kind": "farm"}, {"label": "FAO", "kind": "general"}],
+              "follow_ups": ["Why is Pivot B weak?"]}
+    errs = [r for r in results if r.get("is_error")]
+    if errs:  # the check named the made-up number: answer again without it
+        assert "17.3" in errs[0]["content"]
+        answer["facts"] = answer["facts"][:1]
+    if not errs and not any(r["tool_use_id"].startswith("answer") for r in results):
+        return httpx.Response(200, json={"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "answer-1", "name": "answer", "input": answer}]})
+    return httpx.Response(200, json={"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "answer-2", "name": "answer", "input": answer}]})
+
+
+def test_agent_answers_with_a_checked_card(client, make_account, owner, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models import IndexObservation
+    from app.services import assistant, weather
+
+    monkeypatch.setattr(weather, "forecast", _forecast)
+    a = make_account()
+    fa = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot A", "geometry": FIELD}).json()["id"]
+    fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
+    with SessionLocal() as db:
+        for fid, v in ((fa, 0.74), (fb, 0.31)):
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
+                                    index="ndvi", mean=v, valid_fraction=0.9))
+        db.commit()
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_card_script)})
+    CARD_SENT.clear()
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "Which field is weakest?"}).json()
+    assert r["source"] == "ai"
+    card = r["card"]
+    # the made-up 17.3 t was sent back once and left out; the tools' numbers stay
+    assert card["checked"] is True and [f["value"] for f in card["facts"]] == ["0.31"]
+    assert card["headline"].startswith("Pivot B is the weakest")
+    task, zones = card["actions"]
+    assert task["field_id"] == fb and task["kind"] == "task" and task["op"] == "scouting" and task["date"] == date.today().isoformat()
+    assert zones["field_id"] == fa and zones["kind"] == "zones"
+    assert card["missing"] == ["No soil analysis for Pivot B"] and r["suggestions"] == ["Why is Pivot B weak?"]
+    assert "0.31" in r["answer"] and "Missing:" in r["answer"]
+    # what the answer was built on: the compare tool ranked B last, empty sources are marked
+    used = {u["tool"]: u for u in r["used"]}
+    assert set(used) == {"compare_fields", "zones", "yield_classes", "layers", "sensors", "machinery", "trials"}
+    assert used["zones"]["empty"] and used["sensors"]["empty"] and not used["compare_fields"]["empty"]
+    cmp = next(json.loads(b["content"]) for b in CARD_SENT[1]["messages"][-1]["content"] if b.get("tool_use_id") == "compare_fields")
+    assert [x["field"] for x in cmp["ranked_high_to_low"]] == ["Pivot A", "Pivot B"]
+    assert len(CARD_SENT) == 3 and "answer" in {t["name"] for t in CARD_SENT[0]["tools"]}
+
+    # coverage: images yes, soil lab and yield no; another org's field is refused
+    cov = {c["key"]: c for c in client.get(f"/api/v1/assistant/coverage?field_id={fb}", headers=a.h).json()}
+    assert cov["images"]["have"] and cov["images"]["date"] == (date.today() - timedelta(days=6)).isoformat()
+    assert not cov["soil_lab"]["have"] and not cov["yield"]["have"]
+    assert client.get(f"/api/v1/assistant/coverage?field_id={fb}", headers=make_account().h).status_code == 404
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})
+
+
+def test_number_check():
+    from app.services.advisor_agent import _pool, check_card, numbers_in, supported
+    pool = _pool(['{"ndvi":0.281,"m3":1138.6,"sw":0.32,"chg":-0.092}'])
+    assert all(supported(t, pool) for t in ("0.28", "1,140", "32", "0.09", "-0.09", "2026", "3"))
+    assert not supported("6.2", pool) and not supported("45.4", pool)
+    assert numbers_in("NDVI ٠٫٢٨ و −0.09") == ["0.28", "-0.09"]
+    assert check_card({"headline": "NDVI 0.28, EC 6.2 dS/m", "facts": [{"value": "45.4"}]}, pool) == ["6.2", "45.4"]

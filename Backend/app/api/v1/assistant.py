@@ -50,6 +50,13 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
                             files, images)
 
 
+@router.get("/assistant/coverage")
+def coverage(field_id: uuid.UUID | None = None, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    if field_id is not None:
+        get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    return assistant.coverage(ctx.db, ctx.org.id, field_id)
+
+
 @router.get("/assistant/status")
 def status(ctx: OrgContext = Depends(require(Perm.fields_read))):
     return {"ai": assistant.configured(ctx.db)}

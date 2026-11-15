@@ -1,18 +1,19 @@
-import { Camera, CloudSun, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
+import { AnswerCard, ContextPanel, ConvList, ScopePicker, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import "./assistant.css";
 
 const PlantCamera = lazy(() => import("./PlantCamera"));
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
-type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[] };
-type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[]; tools?: string[] };
+type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[] };
+type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
 type Tab = "chat" | "files" | "plants" | "data";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
@@ -25,12 +26,7 @@ const START = {
 };
 
 /** What the Advisor looked at to answer (the tools it called), in plain words. */
-const TOOL_LABEL: Record<string, [string, string]> = {
-  farm_overview: ["farm overview", "نظرة على المزرعة"], field_details: ["field details", "بيانات الحقل"],
-  index_history: ["satellite history", "تاريخ صور الأقمار"], weather: ["weather", "الطقس"], climate_normals: ["climate", "المناخ"],
-  soil: ["soil", "التربة"], water_balance: ["water balance", "ميزان المياه"], field_records: ["field records", "سجلات الحقل"],
-  knowledge_search: ["agronomy library", "المكتبة الزراعية"],
-};
+const TOOL_LABEL = TOOL_TEXT;
 const VOICE_LANGS: [string, string][] = [["ar", "العربية"], ["en-US", "English"], ["fr-FR", "Français"]];
 const VKEY = "ags.advisor.voice";
 type Native = { listen?: (lang: string) => void };
@@ -93,8 +89,17 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const loc = useLocation();
   const nav = useNavigate();
   const toast = useToast();
-  const fieldId = loc.pathname.match(/^\/fields\/([0-9a-f-]{36})/)?.[1] ?? null;
-  const [msgs, setMsgs] = useState<Msg[]>(() => load<Msg>(KEY));
+  const routeField = loc.pathname.match(/^\/fields\/([0-9a-f-]{36})/)?.[1] ?? null;
+  const [convs, setConvs] = useState<Conv<Msg>[]>(() => {
+    const c = loadConvs<Msg>();
+    const old = load<Msg>(KEY); // the single conversation kept before conversations were saved
+    if (!c.length && old.length) return [{ id: newId(), title: old.find((m) => m.role === "user")?.content.slice(0, 60) ?? "", at: Date.now(), msgs: old }];
+    return c;
+  });
+  const [convId, setConvId] = useState<string>(() => { const cur = currentConv(); return cur && loadConvs<Msg>().some((c) => c.id === cur) ? cur : (loadConvs<Msg>()[0]?.id ?? newId()); });
+  const [msgs, setMsgs] = useState<Msg[]>(() => convs.find((c) => c.id === convId)?.msgs ?? []);
+  const [scope, setScope] = useState<{ id: string | null; name: string | null }>(() => { try { return JSON.parse(localStorage.getItem("ags.advisor.scope") || "null") ?? { id: null, name: null }; } catch { return { id: null, name: null }; } });
+  const [histOpen, setHistOpen] = useState(false);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [sugg, setSugg] = useState<string[]>(START[lang]);
@@ -113,8 +118,24 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const rec = useRef<SR | null>(null);
   const page = variant === "page";
   const attached = files ?? [];
+  const fieldId = page ? scope.id : routeField;
+  const routeFieldInfo = useApi<{ id: string; name: string; area_ha: number }>(!page && routeField ? `/fields/${routeField}` : null, [routeField, page]);
+  const fieldName = page ? scope.name : routeFieldInfo.data?.name ?? null;
+  const lastUsed = [...msgs].reverse().find((m) => m.role === "assistant" && m.used?.length)?.used;
+  const starters = fieldName ? (ar ? [`كيف حال ${fieldName}؟`, `لماذا جزء من ${fieldName} أضعف؟`, `متى الري القادم لـ ${fieldName} وكم؟`, `قارن ${fieldName} مع الموسم الماضي`]
+    : [`How is ${fieldName} doing?`, `Why is part of ${fieldName} weaker?`, `When and how much to irrigate ${fieldName}?`, `Compare ${fieldName} with last season`]) : START[lang];
 
-  useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(msgs.slice(-30))); } catch { /* storage blocked */ } }, [msgs]);
+  useEffect(() => {
+    setCurrentConv(convId);
+    setConvs((cs) => {
+      const rest = cs.filter((c) => c.id !== convId);
+      const next = msgs.length ? [{ id: convId, title: msgs.find((m) => m.role === "user")?.content.slice(0, 60) ?? "", at: Date.now(), msgs: msgs.slice(-30) }, ...rest] : rest;
+      saveConvs(next);
+      return next;
+    });
+  }, [msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { try { localStorage.setItem("ags.advisor.scope", JSON.stringify(scope)); } catch { /* storage blocked */ } }, [scope]);
+  useEffect(() => { if (!msgs.length) setSugg(starters); }, [fieldName]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy]);
   useEffect(() => {
     requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
@@ -149,7 +170,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     try {
       const r = await api<Reply>("/assistant/chat", { method: "POST", body: { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos } });
       setMsgs((m) => {
-        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined }];
+        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined, card: r.card, used: r.used }];
         if (autoSpeak) setTimeout(() => speak(r.answer, next.length - 1), 0);
         return next;
       });
@@ -256,14 +277,18 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   }
 
   const status = ai ? (ar ? "من بيانات مزرعتك والمكتبة الزراعية" : "From your farm's data and the agronomy library") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
-  const reset = () => { setMsgs([]); setSugg(START[lang]); window.speechSynthesis?.cancel(); };
-  return (
+  const reset = () => { setConvId(newId()); setMsgs([]); setSugg(starters); setHistOpen(false); window.speechSynthesis?.cancel(); };
+  const pick = (id: string) => { const c = convs.find((x) => x.id === id); if (!c) return; setConvId(id); setMsgs(c.msgs); setSugg(starters); setHistOpen(false); setTab("chat"); };
+  const drop = (id: string) => { setConvs((cs) => { const n = cs.filter((c) => c.id !== id); saveConvs(n); return n; }); if (id === convId) { setConvId(newId()); setMsgs([]); } };
+  const convList = <ConvList convs={convs} current={convId} onPick={pick} onNew={() => { reset(); setTab("chat"); }} onDelete={drop} />;
+  const chat = (
     <div className={`asst asst--${variant}`} role={variant === "pop" ? "dialog" : "region"} aria-label="Advisor"
       onDragOver={page ? (e) => e.preventDefault() : undefined} onDrop={page ? (e) => { e.preventDefault(); void upload(e.dataTransfer.files); } : undefined}>
       {variant === "pop" && (
         <header className="asst-head">
           <span className="asst-badge"><MessagesSquare size={14} aria-hidden /></span>
-          <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b><span>{status}</span></div>
+          <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b>
+            {fieldName ? <span className="adv-fchip"><i />{fieldName}{routeFieldInfo.data ? ` · ${routeFieldInfo.data.area_ha.toFixed(1)} ${ar ? "هـ" : "ha"}` : ""}</span> : <span>{status}</span>}</div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
           </button>
@@ -277,6 +302,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             <span className="asst-badge"><MessagesSquare size={16} aria-hidden /></span>
             <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small><i />{status}</small></span>
             <span className="grow" />
+            <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
+            <button type="button" className={`asst-icon adv-hist-btn${histOpen ? " is-on" : ""}`} aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)}
+              title={ar ? "المحادثات" : "Conversations"} aria-label={ar ? "المحادثات" : "Conversations"}><History size={18} aria-hidden /></button>
             {(SRClass || native()?.listen) && (
               <select className="asst-voice" value={voice} onChange={(e) => pickVoice(e.target.value)} aria-label={ar ? "لغة الصوت" : "Voice language"} title={ar ? "لغة الإملاء الصوتي" : "Dictation language"}>
                 {VOICE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -290,6 +318,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             )}
             {msgs.length > 0 && <button type="button" className="asst-icon" onClick={() => { reset(); setTab("chat"); }} title={ar ? "محادثة جديدة" : "New conversation"} aria-label={ar ? "محادثة جديدة" : "New conversation"}><SquarePen size={18} aria-hidden /></button>}
           </div>
+          {histOpen && <div className="adv-hist-pop">{convList}</div>}
           <div className="asst-tabs" role="tablist" aria-label={ar ? "أقسام المساعد" : "Assistant sections"}>
             {([["chat", <MessageSquare key="c" size={16} />, ar ? "المحادثة" : "Chat", 0],
               ["files", <Paperclip key="f" size={16} />, ar ? "الملفات" : "Files", attached.length],
@@ -317,7 +346,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
               : "I answer from your data — satellite history, weather and climate, soil, irrigation, operations and notes — and from an agronomy library of sowing dates, pests and diseases. Type or speak in any language, or send a photo."}</p>
             {page && (
               <div className="asst-starters">
-                {START[lang].map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
+                {starters.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
                 <button type="button" onClick={() => picker.current?.click()}><Paperclip size={14} aria-hidden />{ar ? "حلّل ملفاً (Excel أو Word أو PDF)" : "Analyse a file (Excel, Word, PDF)"}</button>
                 <button type="button" onClick={() => nav("/assistant/camera")}><ScanLine size={14} aria-hidden />{ar ? "شخّص ورقة نبات بالكاميرا" : "Diagnose a leaf with the camera"}</button>
               </div>
@@ -326,11 +355,12 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`asst-row ${m.role}`}>
+            {m.card ? <AnswerCard card={m.card} dir={dirOf(m.card.headline, ar ? "rtl" : "ltr")} onNavigate={onClose} /> :
             <div className={`asst-msg ${m.role}${m.error ? " error" : ""}`} dir={dirOf(m.content, ar ? "rtl" : "ltr")} {...(m.role === "user" ? { "data-no-i18n": "" } : {})}>
               {m.files && <span className="asst-msg-files" data-no-i18n>{m.files.map((f) => <span key={f.id}><FileIcon kind={f.kind} size={13} />{f.name}</span>)}</span>}
               {m.role === "assistant" ? rich(m.content, ar ? "rtl" : "ltr") : m.content}
               {m.tools && <p className="asst-tools" data-no-i18n>{ar ? "اطّلع على: " : "Looked at: "}{m.tools.map((t) => TOOL_LABEL[t]?.[ar ? 1 : 0] ?? t).join(" · ")}</p>}
-            </div>
+            </div>}
             {m.role === "assistant" && !m.error && "speechSynthesis" in window && (
               <button type="button" className={`asst-speak ${speaking === i ? "on" : ""}`} onClick={() => speak(m.content, i)} aria-label={speaking === i ? "Stop reading" : "Read aloud"} title={speaking === i ? "Stop reading" : "Read aloud"}>
                 {speaking === i ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -398,6 +428,14 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       </>}
       <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
       {(!page || tab === "chat") && <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>}
+    </div>
+  );
+  if (!page) return chat;
+  return (
+    <div className="adv-shell">
+      <div className="adv-side">{convList}</div>
+      {chat}
+      <ContextPanel fieldId={fieldId} fieldName={fieldName} used={lastUsed} />
     </div>
   );
 }

@@ -254,7 +254,13 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
                 out = advisor_agent.ask(db, org_id, key=key, model=c.get("model") or DEFAULT_MODEL, question=question, history=history or [],
                                         focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT)
                 snap = snapshot(db, org_id, focus_id)
-                return {"answer": out["answer"], "source": "ai", "tools": out["tools"], "suggestions": suggestions(snap, question_lang(question, lang))}
+                res = {"answer": out["answer"], "source": "ai", "tools": out["tools"], "used": out.get("used", []),
+                       "suggestions": suggestions(snap, question_lang(question, lang))}
+                if out.get("card"):
+                    res["card"] = out["card"]
+                    if out["card"].get("follow_ups"):
+                        res["suggestions"] = out["card"]["follow_ups"]
+                return res
             except Exception:  # noqa: BLE001 - the farmer still gets an answer from the built-in advisor
                 db.rollback()
     lang = question_lang(question, lang)
@@ -601,3 +607,26 @@ class Advisor:
             lines.append(self.t("\n**Do next**: visit the weakest zones (open the map in NDVI), check emitters/pivot nozzles and look for pests.",
                                 "\n**الخطوة التالية**: زر أضعف المناطق (افتح الخريطة على NDVI)، وافحص النقاطات أو فوهات الرشاش المحوري، وابحث عن الآفات."))
         return "\n".join(lines)
+
+
+def coverage(db: Session, org_id: uuid.UUID, field_id: uuid.UUID | None) -> list[dict]:
+    """What data the Advisor has for a field (or the farm): each source, whether it exists and how recent it is — the
+    panel next to the answers, and the honest list of what is missing."""
+    from app.models import FieldLayer, Note, Operation, YieldMap, ZoneMap
+    def last(q):
+        v = db.scalar(q)
+        return v.isoformat()[:10] if v is not None else None
+    fq = (lambda col: col == field_id) if field_id else (lambda col: col.is_not(None))
+    from sqlalchemy import func
+    out = [
+        ("images", last(select(func.max(IndexObservation.acquired_on)).where(IndexObservation.org_id == org_id, fq(IndexObservation.field_id), IndexObservation.mean.is_not(None)))),
+        ("soil_lab", last(select(func.max(SamplingPlan.created_at)).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id)
+                          .where(SamplingPlan.org_id == org_id, fq(SamplingPlan.field_id), SamplePoint.results != {}))),
+        ("zones", last(select(func.max(ZoneMap.created_at)).where(ZoneMap.org_id == org_id, fq(ZoneMap.field_id)))),
+        ("yield", last(select(func.max(func.coalesce(YieldMap.harvested_on, func.date(YieldMap.created_at)))).where(YieldMap.org_id == org_id, fq(YieldMap.field_id)))),
+        ("layers", last(select(func.max(FieldLayer.created_at)).where(FieldLayer.org_id == org_id, fq(FieldLayer.field_id)))),
+        ("sensors", last(select(func.max(SensorStation.last_communication)).where(SensorStation.org_id == org_id, fq(SensorStation.field_id)))),
+        ("operations", last(select(func.max(func.coalesce(Operation.completed_date, Operation.planned_date))).where(Operation.org_id == org_id, fq(Operation.field_id)))),
+        ("notes", last(select(func.max(Note.created_at)).where(Note.org_id == org_id, fq(Note.field_id)))),
+    ]
+    return [{"key": k, "have": v is not None, "date": v} for k, v in out]
