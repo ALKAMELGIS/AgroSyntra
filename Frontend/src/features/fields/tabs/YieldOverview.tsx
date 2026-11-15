@@ -122,10 +122,10 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
       <div className="yl-side">
         {yc.loading && !yc.data && <Spinner />}
         {yc.data && (
-          <>
+          <div className="ylo-cards">
             <AverageCard rows={rows} pal={pal} kind={kind} stats={stats} expected={expected} cur={cur} where={where} selK={selK} pick={pick} />
             <HarvestCard rows={rows} pal={pal} kind={kind} kg={kg} setKg={setKg} stats={stats} cur={cur} selK={selK} pick={pick} />
-          </>
+          </div>
         )}
         <div className="ylo-facts">
           <div className="yl-kpis ylo-kpis">

@@ -1674,3 +1674,10 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .ylo-art { flex-basis: 100%; }
 }
 .yl-split > .ylo-map { overflow: visible; border-radius: 0; min-height: 0; }
+/* tablet and wide single-column layouts: the two drawn cards side by side, the facts underneath, so the plants keep a sane height */
+.yl-split > .yl-side { container-type: inline-size; }
+.ylo-cards { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@container (min-width: 620px) {
+  .ylo-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .ylo-cards .ylo-art { flex-basis: 100%; }
+}

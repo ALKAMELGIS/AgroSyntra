@@ -6,6 +6,7 @@ import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api, API_BASE, authHeaders, imageUrl, releaseImageUrl, type Corners, type FieldT, type Prescription, type Season } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
+import { currentLang } from "@/lib/i18n";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { Dropdown } from "../Dropdown";
 import { useWorkspace } from "../workspace";
@@ -135,7 +136,7 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
 
           <div className="yl-card">
             <div className="yl-title">
-              <div><b>{cur.name}</b><small>{[cur.crop, cur.harvested_on && `harvested ${date(cur.harvested_on)}`, cur.source_file].filter(Boolean).join(" · ")}</small></div>
+              <div><b>{cur.name}</b><small>{[cur.crop, cur.harvested_on && (currentLang() === "ar" ? `حُصد ${date(cur.harvested_on)}` : `harvested ${date(cur.harvested_on)}`), cur.source_file].filter(Boolean).join(" · ")}</small></div>
               <div className="yl-actions">
                 <button type="button" title="Download GeoTIFF (t/ha)" aria-label="Download GeoTIFF" onClick={() => exportTif(cur)}><Download size={15} /></button>
                 {can("fields:write") && <button type="button" title="Delete" aria-label="Delete yield map" onClick={() => del(cur)}><Trash2 size={15} /></button>}
