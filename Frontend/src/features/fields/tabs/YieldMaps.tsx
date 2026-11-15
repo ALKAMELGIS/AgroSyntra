@@ -180,22 +180,29 @@ export function YieldMaps({ field, seasons, onOpenRx }: { field: FieldT; seasons
   );
 }
 
+const REMOVED_LABEL_AR: Record<string, string> = {
+  invalid: "قيم فارغة أو صفرية", outside_field: "خارج الحقل", speed: "توقف ودوران (السرعة)", global_outlier: "قيم متطرفة", local_outlier: "قفزات مفاجئة",
+};
+
 function Cleaning({ s }: { s: YieldStats }) {
+  const ar = currentLang() === "ar";
   const removed = Object.entries(s.removed).filter(([, v]) => v > 0);
   const total = s.points_raw - s.points_clean;
   return (
     <details className="yl-clean">
       <summary>
         <CheckCircle2 size={14} />
-        <span><b className="num">{s.points_clean.toLocaleString()}</b> of {s.points_raw.toLocaleString()} points used · {num(s.coverage_pct, 0)}% of the field covered</span>
+        {ar ? <span><b className="num">{s.points_clean.toLocaleString("en-US")}</b> من {s.points_raw.toLocaleString("en-US")} قراءة استُخدمت · تغطية {num(s.coverage_pct, 0)}% من الحقل</span>
+          : <span><b className="num">{s.points_clean.toLocaleString()}</b> of {s.points_raw.toLocaleString()} points used · {num(s.coverage_pct, 0)}% of the field covered</span>}
       </summary>
       <ul>
         {removed.map(([k, v]) => (
-          <li key={k}><span>{REMOVED_LABEL[k] ?? k}</span><i style={{ width: `${Math.max(3, (v / Math.max(total, 1)) * 100)}%` }} /><b className="num">{v.toLocaleString()}</b></li>
+          <li key={k}><span>{(ar ? REMOVED_LABEL_AR[k] : REMOVED_LABEL[k]) ?? k}</span><i style={{ width: `${Math.max(3, (v / Math.max(total, 1)) * 100)}%` }} /><b className="num">{v.toLocaleString()}</b></li>
         ))}
-        {!removed.length && <li><span>No points removed</span></li>}
+        {!removed.length && <li><span>{ar ? "لم تُحذف أي قراءة" : "No points removed"}</span></li>}
       </ul>
-      <p>Cleaning: values ≤ 0 · points within 3 m of the edge or outside · speed outliers (stops, turns) · Tukey 3×IQR · spikes vs. the 30 m neighbourhood. Gridded at 10 m.</p>
+      {ar ? <p>التنظيف: القيم ≤ 0 · القراءات على بعد 3 م من الحافة أو خارجها · السرعات الشاذة (التوقف والدوران) · قيم متطرفة (3×IQR) · قفزات مقارنة بمحيط 30 م. الشبكة 10 م.</p>
+        : <p>Cleaning: values ≤ 0 · points within 3 m of the edge or outside · speed outliers (stops, turns) · Tukey 3×IQR · spikes vs. the 30 m neighbourhood. Gridded at 10 m.</p>}
     </details>
   );
 }
