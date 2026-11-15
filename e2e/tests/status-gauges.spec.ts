@@ -33,8 +33,8 @@ for (const ar of [false, true]) {
     await openStatus(page, ar);
     const cards = page.locator(".sg-card");
     await expect(cards).toHaveCount(4);
-    for (const label of ar ? ["ماء التربة", "NDVI", "فرص المعدل المتغير", "الطقس الآن"] : ["Soil water", "NDVI", "VRA potential", "Weather now"]) {
-      await expect(page.locator(".sg-label").filter({ hasText: label })).toHaveCount(1);
+    for (const label of ar ? ["ماء التربة", "NDVI", "المعدل المتغير", "الطقس الآن"] : ["Soil water", "NDVI", "VRA potential", "Weather now"]) {
+      await expect(page.locator(".sg-label", { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
     }
     // every gauge draws its arc, its end dot and a picture of its state
     for (const card of await cards.all()) expect(await card.locator(".sg-art path").count()).toBeGreaterThan(5);

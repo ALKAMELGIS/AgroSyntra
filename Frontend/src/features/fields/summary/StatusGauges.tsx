@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { InfoTip } from "@/design-system/components";
 import { openAssistant } from "@/features/assistant/Assistant";
 import { imageUrl, releaseImageUrl, type FieldT, type Observation, type ZoneMapT } from "@/lib/api";
-import { date, num } from "@/lib/format";
+import { date, dateShort, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { formatTemp, formatWindMs, type FieldWeather } from "@/lib/weather";
@@ -25,11 +25,11 @@ const C = { orange: "#B54708", orangeArc: "#E07B12", amber: "#E0A100", green: "#
 
 /** Spraying: wind 0.8–4.5 m/s, no rain falling, not in the heat of the day (evaporation and drift). */
 function sprayVerdict(c: NonNullable<FieldWeather["current"]>): { ok: boolean; why: string } {
-  if ((c.precipitation ?? 0) > 0.1) return { ok: false, why: L("no spraying: rain", "لا رش: مطر") };
-  if (c.wind_speed_10m > 4.5) return { ok: false, why: L("no spraying: wind", "لا رش: رياح") };
-  if (c.temperature_2m > 30) return { ok: false, why: L("no spraying: heat", "لا رش: حرارة") };
-  if (c.wind_speed_10m < 0.8) return { ok: false, why: L("no spraying: still air", "لا رش: هواء ساكن") };
-  return { ok: true, why: L("spray OK", "الرش مناسب") };
+  if ((c.precipitation ?? 0) > 0.1) return { ok: false, why: L("No spraying · rain", "لا رش · مطر") };
+  if (c.wind_speed_10m > 4.5) return { ok: false, why: L("No spraying · wind", "لا رش · رياح") };
+  if (c.temperature_2m > 30) return { ok: false, why: L("No spraying · heat", "لا رش · حرارة") };
+  if (c.wind_speed_10m < 0.8) return { ok: false, why: L("No spraying · still air", "لا رش · هواء ساكن") };
+  return { ok: true, why: L("Spray OK", "الرش مناسب") };
 }
 
 function Gauge({ label, tip, tag, tagColor, value, valueColor, note, noteColor, t, arcColor, art, onClick, warn, children }: {
@@ -39,7 +39,7 @@ function Gauge({ label, tip, tag, tagColor, value, valueColor, note, noteColor, 
   const id = useId().replace(/:/g, "");
   const body = (
     <>
-      <span className="sg-head"><span className="sg-label">{label}{tip}</span>{tag && <b style={{ color: tagColor }}>{tag}</b>}</span>
+      <span className="sg-head"><span className="sg-label">{label}</span>{tip}</span>
       <svg className="sg-art" viewBox="0 0 160 100" role="img" aria-label={`${label}: ${value}`}>
         <defs><clipPath id={`sg-${id}`}><path d={HALF} /></clipPath></defs>
         <path d={HALF} fill="#F7F8F6" />
@@ -50,6 +50,7 @@ function Gauge({ label, tip, tag, tagColor, value, valueColor, note, noteColor, 
         <path d={arcDot(t)} fill="#FFFFFF" stroke={arcColor} strokeWidth="2.5" />
       </svg>
       <b className="sg-value num" style={{ color: valueColor }}>{value}</b>
+      {tag && <span className="sg-tag" style={{ color: tagColor, background: `color-mix(in srgb, ${tagColor} 10%, transparent)` }}>{tag}</span>}
       <span className="sg-note num" style={{ color: noteColor }}>{note}</span>
       {children}
     </>
@@ -121,14 +122,14 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
             "مدى خضرة المحصول وكثافته من القمر الصناعي: نحو 0.2 تربة عارية، 0.4 منخفض، 0.6 فأكثر نمو كثيف. انخفاض 0.05 خلال أسبوعين يستحق زيارة.")}</InfoTip>}
           tag={drop ? L("Check", "افحص") : undefined} tagColor={C.red}
           value={last ? (last.mean as number).toFixed(2) : "—"}
-          note={change != null && Math.abs(change) >= 0.01 ? `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} ${L("since", "منذ")} ${date(prev!.date)}` : last ? date(last.date) : L("waiting for a clear image", "بانتظار صورة صافية")}
+          note={change != null && Math.abs(change) >= 0.01 ? `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} ${L("vs", "عن")} ${dateShort(prev!.date)}` : last ? date(last.date) : L("waiting for a clear image", "بانتظار صورة صافية")}
           noteColor={change != null && change <= -0.01 ? C.red : undefined}
           t={last ? Math.max(0, Math.min(1, (last.mean as number) / 0.9)) : 0} arcColor={last ? ((last.mean as number) >= 0.6 ? "#1A9850" : (last.mean as number) >= 0.4 ? "#91CF60" : "#FC8D59") : C.grey}
           art={<Parts parts={vigourArt(last ? (last.mean as number) : 0.4)} />} onClick={onShowMap} warn={drop} />
 
-        <Gauge label={L("VRA potential", "فرص المعدل المتغير")} tag={vra ? (vra.pct >= 70 ? L("Excellent", "ممتاز") : vra.pct >= 40 ? L("Good", "جيد") : L("Low", "منخفض")) : undefined}
+        <Gauge label={L("VRA potential", "المعدل المتغير")} tag={vra ? (vra.pct >= 70 ? L("Excellent", "ممتاز") : vra.pct >= 40 ? L("Good", "جيد") : L("Low", "منخفض")) : undefined}
           tagColor={vra && vra.pct >= 40 ? C.green : "#5E6B62"}
-          value={vra ? `${vra.pct}%` : "—"} note={vra ? (vra.source === "zones" ? L("from the productivity map", "من خريطة الإنتاجية") : L("from the latest NDVI", "من آخر NDVI")) : L("needs a clear image", "يحتاج صورة صافية")}
+          value={vra ? `${vra.pct}%` : "—"} note={vra ? (vra.source === "zones" ? L("productivity map", "خريطة الإنتاجية") : L("latest NDVI", "آخر NDVI")) : L("needs a clear image", "يحتاج صورة صافية")}
           t={(vra?.pct ?? 0) / 100} arcColor={vra && vra.pct >= 40 ? C.green : C.grey}
           art={<>
             <circle cx="80" cy="64" r="27" fill="#E8ECE8" />
