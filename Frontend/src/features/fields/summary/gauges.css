@@ -1,11 +1,16 @@
 /* ---------- field Status: four gauges with a drawing of their state, the crop and the one action beside them */
-.sg { --sg-track: #EDF0ED; display: grid; grid-template-columns: minmax(0, 4fr) minmax(200px, 1fr); gap: 10px; container-type: inline-size; }
+.sg-wrap { container-type: inline-size; }
+.sg { --sg-track: #EDF0ED; display: grid; grid-template-columns: minmax(0, 4fr) minmax(200px, 1fr); gap: 10px; }
 .sg-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
-.sg-card { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 12px 12px 14px; border-radius: 16px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: center; }
-button.sg-card { cursor: pointer; }
-button.sg-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06)); }
-button.sg-card:focus-visible, .sg-side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sg-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 12px 12px 14px; border-radius: 16px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.sg-card.is-link:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06)); }
+.sg-main { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; }
+button.sg-main { cursor: pointer; }
+/* the whole card answers the click, except its "?" */
+button.sg-main::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.sg-head .infotip { position: relative; z-index: 1; }
+button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sg-card.is-warn { border-color: #F9DBAF; }
 .sg-head { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 22px; font-size: 12.5px; color: var(--text-3); }
 .sg-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }

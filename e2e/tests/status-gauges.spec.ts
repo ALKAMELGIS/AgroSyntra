@@ -44,15 +44,15 @@ for (const ar of [false, true]) {
     await expect(page.locator(".fv")).toHaveCount(0); // the old sentence banner is gone
     await expectApart(page, ".sg-card");
     await expectApart(page, ".sg-side > button");
-    for (const card of await cards.all()) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "gauge spills").toBeLessThanOrEqual(1);
+    for (const card of await page.locator(".sg-main").all()) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "gauge spills").toBeLessThanOrEqual(1);
     await expectNoHorizontalScroll(page);
     if (process.env.SHOT) await page.locator(".sg").screenshot({ path: `${process.env.SHOT}/${test.info().project.name}-${ar ? "ar" : "en"}.png` });
     // VRA opens its explanation; soil water opens the Irrigation page
-    await page.locator(".sg-card").nth(2).click();
+    await page.locator(".sg-main").nth(2).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.locator(".sg-card").first().click();
+    await page.locator(".sg-main").first().click();
     await expect(page.getByRole("tab", { name: ar ? /^الري$/ : /^Irrigation$/ })).toHaveAttribute("aria-selected", "true");
   });
 }

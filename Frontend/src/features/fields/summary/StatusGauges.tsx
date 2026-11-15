@@ -37,9 +37,8 @@ function Gauge({ label, tip, tag, tagColor, value, valueColor, note, noteColor, 
   t: number; arcColor: string; art: ReactNode; onClick?: () => void; warn?: boolean; children?: ReactNode;
 }) {
   const id = useId().replace(/:/g, "");
-  const body = (
+  const main = (
     <>
-      <span className="sg-head"><span className="sg-label">{label}</span>{tip}</span>
       <svg className="sg-art" viewBox="0 0 160 100" role="img" aria-label={`${label}: ${value}`}>
         <defs><clipPath id={`sg-${id}`}><path d={HALF} /></clipPath></defs>
         <path d={HALF} fill="#F7F8F6" />
@@ -55,9 +54,13 @@ function Gauge({ label, tip, tag, tagColor, value, valueColor, note, noteColor, 
       {children}
     </>
   );
-  return onClick
-    ? <button type="button" className={`sg-card${warn ? " is-warn" : ""}`} onClick={onClick}>{body}</button>
-    : <div className={`sg-card${warn ? " is-warn" : ""}`}>{body}</div>;
+  // the term's "?" stays outside the card's button: a button never holds another
+  return (
+    <div className={`sg-card${warn ? " is-warn" : ""}${onClick ? " is-link" : ""}`}>
+      <span className="sg-head"><span className="sg-label">{label}</span>{tip}</span>
+      {onClick ? <button type="button" className="sg-main" onClick={onClick} aria-label={`${label}: ${value}${tag ? ` · ${tag}` : ""}`}>{main}</button> : <div className="sg-main">{main}</div>}
+    </div>
+  );
 }
 
 const Parts = ({ parts }: { parts: Part[] }) => <>{parts.map((p, i) => <path key={i} d={p.d} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} strokeLinecap="round" strokeLinejoin="round" opacity={p.op} />)}</>;
@@ -104,6 +107,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
   const days = crop?.sowing_date ? Math.floor((Date.now() - Date.parse(crop.sowing_date)) / 864e5) : null;
 
   return (
+    <div className="sg-wrap">
     <section className="sg" aria-label={L("Field now", "الحقل الآن")}>
       <div className="sg-gauges">
         <Gauge label={L("Soil water", "ماء التربة")} warn={thirsty}
@@ -165,5 +169,6 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
       </div>
       {vraOpen && vra && <VraModal field={field} v={vra} onClose={() => setVraOpen(false)} onCreateRx={(k) => { setVraOpen(false); onCreateRx(k); }} />}
     </section>
+    </div>
   );
 }
