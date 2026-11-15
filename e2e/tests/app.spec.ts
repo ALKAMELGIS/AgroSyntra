@@ -1287,11 +1287,11 @@ test("phone: the Advisor is a tab, Analytics moves to More, general questions co
   test.skip(info.project.name !== "phone", "phone layout");
   await login(page);
   const bar = page.locator(".rail");
-  for (const n of ["Dashboard", "Fields", "Operations", "Advisor"]) await expect(bar.getByRole("link", { name: n })).toBeVisible();
+  for (const n of ["Home", "Fields", "Operations", "Advisor"]) await expect(bar.getByRole("link", { name: n })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Analytics" })).toBeHidden();
   await expect(page.locator(".asst-fab")).toBeHidden();
   // the tabs read in this order: Dashboard, Fields, Operations, Advisor, More
-  const xs = await Promise.all(["Dashboard", "Fields", "Operations", "Advisor"].map(async (n) => (await bar.getByRole("link", { name: n }).boundingBox())!.x));
+  const xs = await Promise.all(["Home", "Fields", "Operations", "Advisor"].map(async (n) => (await bar.getByRole("link", { name: n }).boundingBox())!.x));
   expect([...xs].sort((a, b) => a - b)).toEqual(xs);
   await bar.getByRole("link", { name: "Advisor" }).click();
   const box = page.getByRole("region", { name: "Advisor" });

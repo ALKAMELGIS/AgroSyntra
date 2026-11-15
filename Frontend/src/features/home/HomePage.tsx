@@ -75,7 +75,7 @@ export default function HomePage() {
           <div className="hm-hello">
             <div>
               {/* the page names its context: the farm, then the day */}
-              <h1>{org?.org_name ? <bdi data-no-i18n>{org.org_name}</bdi> : "Dashboard"}</h1>
+              <h1>{org?.org_name ? <bdi data-no-i18n>{org.org_name}</bdi> : "Home"}</h1>
               <p className="num">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
             <div className="hm-head-acts">

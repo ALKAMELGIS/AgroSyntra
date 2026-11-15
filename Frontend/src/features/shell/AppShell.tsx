@@ -17,7 +17,7 @@ import "./shell.css";
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
-  { to: "/dashboard", label: "Dashboard", long: "Dashboard", icon: House, primary: true, group: "" },
+  { to: "/dashboard", label: "Home", long: "Home", icon: House, primary: true, group: "" },
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
   { to: "/manage", label: "List", long: "Field list", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Advisor", long: "Advisor", icon: MessagesSquare, primary: true, group: "" },
