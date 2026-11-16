@@ -11,5 +11,8 @@ import { createRoot } from "react-dom/client";
 import { Home } from "./Home";
 import { LEGAL_PATHS, Legal } from "./legal/Legal";
 
-const legal = LEGAL_PATHS[window.location.pathname.replace(/\/+$/, "")];
+// the site can be served under a path (/site/ beside the app on the online link): its pages are found below it
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const path = window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : window.location.pathname;
+const legal = LEGAL_PATHS[path.replace(/\/+$/, "")];
 createRoot(document.getElementById("root")!).render(<StrictMode>{legal ? <Legal id={legal} /> : <Home />}</StrictMode>);

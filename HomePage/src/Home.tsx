@@ -396,7 +396,7 @@ export function Home() {
       <footer className="footer">
         <Logo />
         <nav className="footer-legal" aria-label={lang === "ar" ? "الصفحات القانونية" : "Legal pages"}>
-          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`/${k}`}>{label}</a>)}
+          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`${import.meta.env.BASE_URL}${k}`}>{label}</a>)}
         </nav>
         <p>© {new Date().getFullYear()} AgroSyntra · {t.foot}</p>
       </footer>

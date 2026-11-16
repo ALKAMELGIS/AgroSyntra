@@ -52,7 +52,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then((r) => { caches.open(SHELL).then((c) => c.put("/index.html", r.clone())); return r; })
+    // the landing page (/, /site/…) is not the app: only the app's own pages become its offline shell
+    const app = url.pathname !== "/" && !url.pathname.startsWith("/site");
+    e.respondWith(fetch(req).then((r) => { if (app && r.ok) caches.open(SHELL).then((c) => c.put("/index.html", r.clone())); return r; })
       .catch(async () => (await caches.match("/index.html")) || Response.error()));
     return;
   }

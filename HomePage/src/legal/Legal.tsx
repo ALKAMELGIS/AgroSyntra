@@ -19,7 +19,7 @@ export function Legal({ id }: { id: DocId }) {
   return (
     <div className="legal">
       <header className="legal-top">
-        <a href="/" className="legal-home"><ArrowLeft size={16} className="flip" aria-hidden /> AgroSyntra</a>
+        <a href={import.meta.env.BASE_URL} className="legal-home"><ArrowLeft size={16} className="flip" aria-hidden /> AgroSyntra</a>
         <button type="button" className="lang" onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button>
       </header>
       <main className="legal-doc">
@@ -41,7 +41,7 @@ export function Legal({ id }: { id: DocId }) {
       </main>
       <footer className="legal-foot">
         <nav aria-label={ar ? "الصفحات القانونية" : "Legal pages"}>
-          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`/${k}`} aria-current={k === id ? "page" : undefined}>{label}</a>)}
+          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`${import.meta.env.BASE_URL}${k}`} aria-current={k === id ? "page" : undefined}>{label}</a>)}
         </nav>
         <span>© {new Date().getFullYear()} AgroSyntra</span>
       </footer>

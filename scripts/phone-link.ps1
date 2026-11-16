@@ -1,6 +1,7 @@
 # Makes AgroSyntra reachable from the AgroSyntra phone app anywhere (mobile data or any Wi-Fi), with nothing to set up:
 #  1. builds the web app for phones (fast to load over mobile data) into Frontend\dist-phone, again after every update;
-#  2. serves it on 127.0.0.1:5180 (vite preview; /api is forwarded to the API on this computer);
+#  2. serves it on 127.0.0.1:5180 with the public site (landing page) at / (scripts/online-server.mjs; /api is
+#     forwarded to the API on this computer);
 #  3. opens a Cloudflare quick tunnel to it (cloudflared, downloaded once into .local\bin) - a private https address;
 #  4. announces that address on the app's own channel (ntfy.sh topic from AndroidApp\channel.txt), so the phone app
 #     finds it by itself, also after the computer restarts and the address changes.
@@ -43,16 +44,24 @@ $front = Join-Path $root 'Frontend'
 $dist = Join-Path $front 'dist-phone'
 $stampFile = Join-Path $root '.local\phone-build.txt'
 function Source-Stamp {
-  $files = @(Get-ChildItem (Join-Path $front 'src'), (Join-Path $front 'public') -Recurse -File -ErrorAction SilentlyContinue) + @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'vite.config.ts'))
+  $site = Join-Path $root 'HomePage'
+  $files = @(Get-ChildItem (Join-Path $front 'src'), (Join-Path $front 'public'), (Join-Path $site 'src'), (Join-Path $site 'public') -Recurse -File -ErrorAction SilentlyContinue) +
+    @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'vite.config.ts'), (Join-Path $site 'package.json'), (Join-Path $site 'vite.config.ts'), (Join-Path $root 'scripts\online-server.mjs') -ErrorAction SilentlyContinue)
   "$(($files | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)-$($files.Count)"
 }
 function Build-App {
   $stamp = Source-Stamp
-  if ((Test-Path (Join-Path $dist 'index.html')) -and (Get-Content $stampFile -ErrorAction SilentlyContinue) -eq $stamp) { return $false }
-  Log 'Building the app for phones...'
+  $siteDist = Join-Path $root 'HomePage\dist-online'
+  if ((Test-Path (Join-Path $dist 'index.html')) -and (Test-Path (Join-Path $siteDist 'index.html')) -and (Get-Content $stampFile -ErrorAction SilentlyContinue) -eq $stamp) { return $false }
+  Log 'Building the app and the site for the online link...'
+  # the app's home links lead to the site at /site/ on the same address; the site's Sign in leads to the app's /login
   Push-Location $front
-  & cmd.exe /c "npx vite build --outDir dist-phone --emptyOutDir > ""$logs\phone-build.log"" 2>&1"
+  & cmd.exe /c "set VITE_SITE_URL=/site&& npx vite build --outDir dist-phone --emptyOutDir > ""$logs\phone-build.log"" 2>&1"
   $ok = $LASTEXITCODE -eq 0
+  Pop-Location
+  Push-Location (Join-Path $root 'HomePage')
+  & cmd.exe /c "set VITE_APP_URL=/&& set VITE_API_URL=&& npx vite build --base /site/ --outDir dist-online --emptyOutDir > ""$logs\site-build.log"" 2>&1"
+  if ($LASTEXITCODE -ne 0) { Log 'Site build failed (see site-build.log): the link opens the sign-in page.' }
   Pop-Location
   if ($ok) { Set-Content -Path $stampFile -Value $stamp; Log 'Build done.' } else { Log "Build failed (see phone-build.log)." }
   return $ok
@@ -63,7 +72,7 @@ $preview = $null
 function Start-Preview {
   if ($script:preview -and -not $script:preview.HasExited) { try { Stop-Process -Id $script:preview.Id -Force } catch { } }
   Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-  $script:preview = Start-Process cmd.exe -WorkingDirectory $front -WindowStyle Hidden -PassThru -ArgumentList '/c', "npx vite preview --outDir dist-phone --host 127.0.0.1 --port $Port --strictPort > ""$logs\phone-preview.log"" 2>&1"
+  $script:preview = Start-Process cmd.exe -WorkingDirectory $root -WindowStyle Hidden -PassThru -ArgumentList '/c', "node scripts\online-server.mjs $Port > ""$logs\phone-preview.log"" 2>&1"
   for ($i = 0; $i -lt 60 -and -not (Test-Port $Port); $i++) { Start-Sleep -Seconds 1 }
 }
 
