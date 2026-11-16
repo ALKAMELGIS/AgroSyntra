@@ -75,12 +75,28 @@ function Start-Tunnel {
   Remove-Item $tlog -ErrorAction SilentlyContinue
   $script:tunnel = Start-Process $cf -WindowStyle Hidden -PassThru -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port", '--logfile', """$tlog"""
   $script:url = $null
+  $script:tunnelFails = 0
   for ($i = 0; $i -lt 60 -and -not $script:url; $i++) {
     Start-Sleep -Seconds 1
     $m = Select-String -Path $tlog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($m) { $script:url = $m.Matches[0].Value }
   }
   if ($script:url) { Log "Phone address: $($script:url)"; Announce } else { Log 'The tunnel did not give an address (see phone-tunnel.log).' }
+}
+# a quick tunnel can be dropped by Cloudflare while cloudflared keeps running ("Tunnel not found"): the process looks
+# alive but the address is dead. Seen in its log, or three failed visits in a row (about 90 s), it is replaced.
+$tunnelFails = 0
+function Tunnel-Alive {
+  $tlog = Join-Path $logs 'phone-tunnel.log'
+  $tail = Get-Content $tlog -Tail 6 -ErrorAction SilentlyContinue
+  if ($tail -match 'Tunnel not found') { return $false }
+  try { Invoke-WebRequest -UseBasicParsing -Method Head -Uri $script:url -TimeoutSec 15 | Out-Null; $script:tunnelFails = 0; return $true }
+  catch {
+    # an answer from our own server (even an error page) means the tunnel works
+    if ($_.Exception.Response) { $script:tunnelFails = 0; return $true }
+    $script:tunnelFails++
+    return $script:tunnelFails -lt 3
+  }
 }
 $announced = [datetime]::MinValue
 function Announce {
@@ -181,6 +197,7 @@ while ($true) {
     if (-not $preview -or $preview.HasExited -or -not (Test-Port $Port)) { Log 'Restarting the phone server.'; Start-Preview }
     if (-not (Test-Path $cf)) { Ensure-Cloudflared | Out-Null }
     if (-not $tunnel -or $tunnel.HasExited -or -not $url) { Log 'Restarting the tunnel.'; Start-Tunnel }
+    elseif (-not (Tunnel-Alive)) { Log "The tunnel address stopped working ($url): opening a new one."; Start-Tunnel }
     # ntfy keeps a message for 12 hours: say it again well before that
     if (((Get-Date) - $announced).TotalHours -gt 4) { Announce }
   } catch { Log "Phone link: $($_.Exception.Message)" }
