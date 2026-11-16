@@ -5,14 +5,14 @@ import { Button, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
-import { AnswerCard, ContextPanel, ConvList, ScopePicker, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
+import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import "./assistant.css";
 
 const PlantCamera = lazy(() => import("./PlantCamera"));
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
-type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[] };
+type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[]; trace?: Trace; fresh?: boolean };
 type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
 type Tab = "chat" | "files" | "plants" | "data";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
@@ -102,6 +102,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const [histOpen, setHistOpen] = useState(false);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<Live | null>(null);
+  const stopper = useRef<AbortController | null>(null);
   const [sugg, setSugg] = useState<string[]>(START[lang]);
   const [ai, setAi] = useState<boolean | null>(aiCache);
   const [ups, setUps] = useState<Up[]>([]);
@@ -129,7 +131,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     setCurrentConv(convId);
     setConvs((cs) => {
       const rest = cs.filter((c) => c.id !== convId);
-      const next = msgs.length ? [{ id: convId, title: msgs.find((m) => m.role === "user")?.content.slice(0, 60) ?? "", at: Date.now(), msgs: msgs.slice(-30) }, ...rest] : rest;
+      const next = msgs.length ? [{ id: convId, title: msgs.find((m) => m.role === "user")?.content.slice(0, 60) ?? "", at: Date.now(), msgs: msgs.slice(-30).map(({ fresh: _f, ...x }) => x) }, ...rest] : rest;
       saveConvs(next);
       return next;
     });
@@ -168,18 +170,33 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     setQ("");
     setBusy(true);
     try {
-      const r = await api<Reply>("/assistant/chat", { method: "POST", body: { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos } });
+      const body = { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos };
+      const t0 = Date.now();
+      let state: Live = { phase: "think", turn: 0, steps: [], t0 };
+      let checked: boolean | undefined;
+      setLive(state);
+      stopper.current = new AbortController();
+      const streamed = await streamChat<Reply>(body, (e) => {
+        if (e.type === "checked") checked = e.ok;
+        state = foldLive(state, e);
+        setLive(state);
+      }, stopper.current.signal);
+      const r = streamed ?? await api<Reply>("/assistant/chat", { method: "POST", body });
+      const steps = state.steps.filter((x) => x.state === "done");
+      const trace: Trace | undefined = steps.length ? { secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), steps, checked: r.card ? (checked ?? r.card.checked) : undefined } : undefined;
       setMsgs((m) => {
-        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined, card: r.card, used: r.used }];
+        const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined, card: r.card, used: r.used, trace, fresh: true }];
         if (autoSpeak) setTimeout(() => speak(r.answer, next.length - 1), 0);
         return next;
       });
       if (r.suggestions?.length) setSugg(r.suggestions);
       setSendPhotos(false);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "assistant", content: errorMessage(e), error: true }]);
+      if ((e as Error).name !== "AbortError") setMsgs((m) => [...m, { role: "assistant", content: errorMessage(e), error: true }]);
     } finally {
       setBusy(false);
+      setLive(null);
+      stopper.current = null;
     }
   }
 
@@ -355,7 +372,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`asst-row ${m.role}`}>
-            {m.card ? <AnswerCard card={m.card} dir={dirOf(m.card.headline, ar ? "rtl" : "ltr")} onNavigate={onClose} /> :
+            {m.card ? <div className={`adv-answer${m.fresh ? " is-fresh" : ""}`}>{m.trace && <TraceLine trace={m.trace} />}<AnswerCard card={m.card} dir={dirOf(m.card.headline, ar ? "rtl" : "ltr")} onNavigate={onClose} /></div> :
             <div className={`asst-msg ${m.role}${m.error ? " error" : ""}`} dir={dirOf(m.content, ar ? "rtl" : "ltr")} {...(m.role === "user" ? { "data-no-i18n": "" } : {})}>
               {m.files && <span className="asst-msg-files" data-no-i18n>{m.files.map((f) => <span key={f.id}><FileIcon kind={f.kind} size={13} />{f.name}</span>)}</span>}
               {m.role === "assistant" ? rich(m.content, ar ? "rtl" : "ltr") : m.content}
@@ -368,7 +385,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             )}
           </div>
         ))}
-        {busy && <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>}
+        {busy && (live ? <LiveProgress live={live} /> : <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>)}
       </div>
       {!busy && (variant === "pop" || msgs.length > 0) && (
         <div className="asst-sugg" data-no-i18n>
@@ -416,7 +433,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           <button type="button" className="asst-tool" onClick={() => picker.current?.click()} aria-label="Attach a file" title={ar ? "إرفاق ملف: Excel، CSV، Word، PDF، نص أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={20} /></button>
           <button type="button" className="asst-tool" onClick={() => { onClose?.(); nav("/assistant/camera"); }} aria-label="Plant camera" title={ar ? "كاميرا النبات" : "Plant camera"}><Camera size={20} /></button>
         </div>
-        {q.trim() || !(SRClass || native()?.listen) ? (
+        {busy && live ? (
+          <button type="button" className="asst-send adv-stop" onClick={() => stopper.current?.abort()} aria-label={ar ? "إيقاف" : "Stop"} title={ar ? "إيقاف" : "Stop"}><i /></button>
+        ) : q.trim() || !(SRClass || native()?.listen) ? (
           <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><SendHorizontal size={19} /></button>
         ) : (
           <button type="button" className={`asst-send asst-mic ${listening ? "is-rec" : ""}`} onClick={dictate} aria-pressed={listening}

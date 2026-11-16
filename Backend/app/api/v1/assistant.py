@@ -1,12 +1,15 @@
 """AgroSyntra Assistant: questions about the farm, answered from the organization's own data, attached files and the
 plant camera's findings."""
 import json
+import logging
+import queue
+import threading
 import uuid
 from datetime import datetime
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from pydantic import Field as PField
 from sqlalchemy import select
@@ -15,6 +18,7 @@ from app.api.deps import OrgContext, get_owned, require
 from app.core.config import get_settings
 from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
+from app.db.session import SessionLocal
 from app.models import AssistantFile, Field, Note, PlantDetection
 from app.services import assistant, docs_ai, plant_ai, storage
 from app.services.audit import audit
@@ -48,6 +52,51 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
               if f.kind == "image" and body.send_photos][:3]
     return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang,
                             files, images)
+
+
+@router.post("/assistant/chat/stream")
+def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The same answer as /assistant/chat, streamed as server-sent events while the Advisor works: ``think`` before each
+    model turn, ``step`` (run / done, with what it found and the data's date) for each data look-up, ``check`` and
+    ``checked`` for the number check, then ``answer`` (the /assistant/chat body) and ``end``."""
+    if body.field_id is not None:
+        f = ctx.db.get(Field, body.field_id)
+        if f is None or f.org_id != ctx.org.id:
+            raise NotFound("Field not found")
+    file_ids = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File").id for fid in dict.fromkeys(body.files)]
+    org_id, msg, hist = ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history]
+    q: queue.Queue = queue.Queue()
+
+    def work() -> None:
+        # its own session: the request's session closes when this endpoint returns, the answer takes longer
+        with SessionLocal() as db:
+            try:
+                files = [db.get(AssistantFile, i) for i in file_ids]
+                images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files
+                          if f.kind == "image" and body.send_photos][:3]
+                q.put({"type": "answer", **assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)})
+            except Exception:  # noqa: BLE001 - the client shows an error line instead of hanging
+                logging.getLogger(__name__).exception("assistant stream failed")
+                q.put({"type": "error"})
+            finally:
+                q.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def events():
+        yield ": open\n\n"
+        while True:
+            try:
+                ev = q.get(timeout=15)
+            except queue.Empty:
+                yield ": ping\n\n"  # keeps proxies from closing a quiet connection
+                continue
+            if ev is None:
+                yield "data: {\"type\": \"end\"}\n\n"
+                return
+            yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/assistant/coverage")

@@ -182,3 +182,47 @@ def test_number_check():
     assert not supported("6.2", pool) and not supported("45.4", pool)
     assert numbers_in("NDVI ٠٫٢٨ و −0.09") == ["0.28", "-0.09"]
     assert check_card({"headline": "NDVI 0.28, EC 6.2 dS/m", "facts": [{"value": "45.4"}]}, pool) == ["6.2", "45.4"]
+
+
+def _events(text: str) -> list[dict]:
+    return [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]
+
+
+def test_stream_shows_each_step_then_the_checked_answer(client, make_account, owner, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models import IndexObservation
+    from app.services import assistant, weather
+
+    monkeypatch.setattr(weather, "forecast", _forecast)
+    a = make_account()
+    # without the AI the built-in advisor still answers through the stream
+    ev = _events(client.post("/api/v1/assistant/chat/stream", headers=a.h, json={"message": "How are my fields?"}).text)
+    assert [e["type"] for e in ev] == ["answer", "end"] and ev[0]["source"] == "builtin" and ev[0]["answer"]
+
+    fa = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot A", "geometry": FIELD}).json()["id"]
+    fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
+    with SessionLocal() as db:
+        for fid, v in ((fa, 0.74), (fb, 0.31)):
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
+                                    index="ndvi", mean=v, valid_fraction=0.9))
+        db.commit()
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_card_script)})
+    r = client.post("/api/v1/assistant/chat/stream", headers=a.h, json={"message": "Which field is weakest?"})
+    assert r.headers["content-type"].startswith("text/event-stream")
+    ev = _events(r.text)
+    kinds = [e["type"] for e in ev]
+    assert kinds[0] == "think" and kinds[-2:] == ["answer", "end"]
+    runs = [e for e in ev if e["type"] == "step" and e["state"] == "run"]
+    done = {e["tool"]: e for e in ev if e["type"] == "step" and e["state"] == "done"}
+    assert len(runs) == 7 and set(done) == {e["tool"] for e in runs}
+    # each finished step says what it found: the comparison names the weakest field with its value
+    assert done["compare_fields"]["finding"] == "lowest: Pivot B · NDVI 0.31"
+    assert done["zones"]["empty"] and done["compare_fields"]["as_of"] == date.today().isoformat()
+    # the number check ran twice: the made-up figure was sent back, the second card passed
+    checks = [e for e in ev if e["type"] == "checked"]
+    assert [(c["ok"], c["retry"]) for c in checks] == [(False, True), (True, False)]
+    assert ev[-2]["card"]["checked"] is True and ev[-2]["source"] == "ai"
+    # another organization's field is refused before anything streams
+    assert client.post("/api/v1/assistant/chat/stream", headers=make_account().h, json={"message": "x", "field_id": fa}).status_code == 404
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})

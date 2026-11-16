@@ -11,7 +11,20 @@ async function apart(page: Page, sel: string) {
 
 /** The model is not reachable from the test server: the answer card it would return is played back here, pointing at a real field. */
 async function fakeAdvisor(page: Page, ar: boolean) {
+  // the live stream: the steps the Advisor took, without the answer — the page then asks the plain endpoint, which is
+  // held back a moment so the live progress can be seen and checked
+  await page.route("**/api/v1/assistant/chat/stream", async (route) => {
+    const ev = [{ type: "think", turn: 0 },
+      { type: "step", id: "1", tool: "compare_fields", field: null, state: "run" },
+      { type: "step", id: "1", tool: "compare_fields", field: null, state: "done", finding: ar ? "الأضعف: Olive block A · NDVI 0.28" : "lowest: Olive block A · NDVI 0.28", as_of: "2026-11-16", kind: "farm", empty: false },
+      { type: "step", id: "2", tool: "soil", field: "Olive block A", state: "run" },
+      { type: "step", id: "2", tool: "soil", field: "Olive block A", state: "done", finding: "", as_of: "2026-10-12", kind: "farm", empty: false },
+      { type: "step", id: "3", tool: "yield_classes", field: "Olive block A", state: "done", finding: "", as_of: null, kind: "farm", empty: true },
+      { type: "step", id: "4", tool: "water_balance", field: "Olive block A", state: "run" }];
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body: ev.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
+  });
   await page.route("**/api/v1/assistant/chat", async (route) => {
+    await new Promise((r) => setTimeout(r, 6000));
     // the same request's credentials read the account's fields
     const res = await route.fetch({ url: route.request().url().replace("/assistant/chat", "/fields"), method: "GET", postData: undefined });
     const f = (await res.json())[0];
@@ -43,6 +56,16 @@ for (const ar of [false, true]) {
     await expect(input).toBeVisible({ timeout: 20_000 });
     await input.fill(ar ? "أي حقل أضعف ولماذا؟" : "Which field is weakest and why?");
     await input.press("Enter");
+    // while it works: one live line, the sources it read lighting up (the empty one struck through), a stop button
+    const live = page.locator(".adv-live");
+    await expect(live).toBeVisible({ timeout: 10_000 });
+    await expect(live.locator(".adv-lchip")).toHaveCount(5);
+    await expect(live.locator(".adv-lchip.is-done")).toHaveCount(2);
+    await expect(live.locator(".adv-lchip.is-empty")).toHaveCount(1);
+    await expect(live.locator(".adv-live-t")).toContainText(ar ? "ميزان المياه" : "Water balance");
+    await expect(page.locator(".adv-stop")).toBeVisible();
+    await apart(page, ".adv-live .adv-lchip");
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/advisor-live-${info.project.name}-${ar ? "ar" : "en"}.png` });
     const card = page.locator(".adv-card").last();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(card.locator(".adv-head")).toContainText("0.28");
@@ -50,6 +73,13 @@ for (const ar of [false, true]) {
     await expect(card.locator(".adv-acts li")).toHaveCount(3);
     await expect(card.locator(".adv-miss")).toContainText(ar ? "ينقص" : "Missing");
     await expect(card.locator(".adv-chip.is-general")).toHaveCount(1);
+    await expect(live).toHaveCount(0);
+    // afterwards the steps fold to one line that opens to what each step found
+    const trace = page.locator(".adv-trace-b").last();
+    await expect(trace).toContainText(ar ? "3 مصادر" : "3 sources");
+    await trace.click();
+    await expect(page.locator(".adv-trace-list li")).toHaveCount(3);
+    await expect(page.locator(".adv-trace-list")).toContainText("NDVI 0.28");
     await apart(page, ".adv-card .adv-fact");
     await apart(page, ".adv-card .adv-acts li > *");
     const wide = info.project.name === "desktop";

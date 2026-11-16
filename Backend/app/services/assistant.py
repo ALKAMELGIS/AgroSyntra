@@ -239,7 +239,7 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
 
 
 def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
-           lang: str = "en", files: list | None = None, images: list[tuple[str, bytes]] | None = None) -> dict:
+           lang: str = "en", files: list | None = None, images: list[tuple[str, bytes]] | None = None, on_event=None) -> dict:
     """``files``: AssistantFile rows (documents) attached to this question; ``images``: photos the user agreed to send to
     the AI service, as (media type, bytes). With the AI configured, the Advisor agent answers (it looks data up with tools);
     otherwise, or when the AI service fails, the built-in advisor answers from the same data."""
@@ -252,7 +252,8 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
             try:
                 ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
                 out = advisor_agent.ask(db, org_id, key=key, model=c.get("model") or DEFAULT_MODEL, question=question, history=history or [],
-                                        focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT)
+                                        focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT,
+                                        on_event=on_event)
                 snap = snapshot(db, org_id, focus_id)
                 res = {"answer": out["answer"], "source": "ai", "tools": out["tools"], "used": out.get("used", []),
                        "suggestions": suggestions(snap, question_lang(question, lang))}
@@ -263,6 +264,8 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
                 return res
             except Exception:  # noqa: BLE001 - the farmer still gets an answer from the built-in advisor
                 db.rollback()
+                if on_event:
+                    on_event({"type": "fallback"})
     lang = question_lang(question, lang)
     snap = snapshot(db, org_id, focus_id)
     # a question about a named field ("…spraying on Pivot 2?") is answered for that field: its own water balance and

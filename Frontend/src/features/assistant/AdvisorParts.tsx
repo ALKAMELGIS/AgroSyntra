@@ -1,8 +1,8 @@
 import { Check, ChevronDown, ClipboardPlus, Droplets, FlaskConical, LayoutGrid, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
-import { api } from "@/lib/api";
+import { API_BASE, api, authHeaders } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 
@@ -197,5 +197,128 @@ export function ScopePicker({ value, onChange }: { value: string | null; onChang
       </select>
       <ChevronDown size={14} aria-hidden />
     </label>
+  );
+}
+
+/* ---------- live progress while the Advisor works (style 2: one live line, sources lighting up, a thin bar) */
+export type LiveStep = { id: string; tool: string; field?: string | null; state: "run" | "done"; finding?: string; as_of?: string | null; empty?: boolean };
+export type Live = { phase: "think" | "read" | "check" | "fix"; turn: number; steps: LiveStep[]; t0: number };
+export type Trace = { secs: number; steps: LiveStep[]; checked?: boolean };
+export type StreamEvent =
+  | { type: "think"; turn: number } | ({ type: "step" } & LiveStep) | { type: "check" } | { type: "checked"; ok: boolean; retry: boolean }
+  | { type: "fallback" } | { type: "error" } | { type: "end" } | ({ type: "answer" } & Record<string, unknown>);
+
+const toolName = (t: string) => TOOL_TEXT[t]?.[currentLang() === "ar" ? 1 : 0] ?? t;
+
+/** Folds one streamed event into the live state. */
+export function foldLive(l: Live, e: StreamEvent): Live {
+  if (e.type === "think") return { ...l, phase: l.phase === "fix" ? "fix" : "think", turn: e.turn };
+  if (e.type === "step") {
+    const i = l.steps.findIndex((s) => s.id === e.id);
+    const s: LiveStep = { ...(i >= 0 ? l.steps[i] : {}), ...e };
+    const steps = i >= 0 ? l.steps.map((x, j) => (j === i ? s : x)) : [...l.steps, s];
+    return { ...l, phase: "read", steps };
+  }
+  if (e.type === "check") return { ...l, phase: "check" };
+  if (e.type === "checked" && e.retry) return { ...l, phase: "fix" };
+  return l;
+}
+
+/** Streams /assistant/chat/stream; resolves with the answer body, or null when streaming is not available here. */
+export async function streamChat<R>(body: unknown, onEvent: (e: StreamEvent) => void, signal?: AbortSignal): Promise<R | null> {
+  let r: Response;
+  try {
+    r = await fetch(`${API_BASE}/api/v1/assistant/chat/stream`, {
+      method: "POST", signal, body: JSON.stringify(body),
+      headers: { ...authHeaders(), "Content-Type": "application/json", Accept: "text/event-stream" },
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    return null;
+  }
+  if (!r.ok || !r.body) return null; // an expired session or an old server: the plain request refreshes and answers
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let answer: R | null = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      const line = chunk.split("\n").find((x) => x.startsWith("data: "));
+      if (!line) continue;
+      const e = JSON.parse(line.slice(6)) as StreamEvent;
+      if (e.type === "answer") answer = e as unknown as R;
+      else if (e.type === "error") throw new Error(currentLang() === "ar" ? "تعذّر الحصول على إجابة. حاول مرة أخرى." : "The Advisor could not answer. Try again.");
+      else onEvent(e);
+    }
+  }
+  return answer;
+}
+
+function useSeconds(t0: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(id); }, []);
+  return Math.max(0, Math.floor((now - t0) / 1000));
+}
+
+export function LiveProgress({ live }: { live: Live }) {
+  const secs = useSeconds(live.t0);
+  const run = [...live.steps].reverse().find((s) => s.state === "run");
+  const lastDone = [...live.steps].reverse().find((s) => s.state === "done" && s.finding);
+  const line = live.phase === "check" ? L("Checking every number against your data…", "يتحقق من كل رقم مقابل بياناتك…")
+    : live.phase === "fix" ? L("Fixing a number it could not find in your data…", "يصحّح رقماً لم يجده في بياناتك…")
+    : run ? L(`Reading ${toolName(run.tool)}${run.field ? ` · ${run.field}` : ""}…`, `يقرأ ${toolName(run.tool)}${run.field ? ` · ${run.field}` : ""}…`)
+    : live.steps.length === 0 ? L("Understanding the question…", "يفهم السؤال…")
+    : L("Putting the findings together…", "يربط النتائج…");
+  const done = live.steps.filter((s) => s.state === "done").length;
+  const pct = live.phase === "check" || live.phase === "fix" ? 90 : Math.min(85, 12 + done * 12 + (run ? 6 : 0));
+  const uniq = [...new Map(live.steps.map((s) => [s.tool + (s.field ?? ""), s])).values()];
+  return (
+    <div className="adv-live" role="status" aria-live="polite" data-no-i18n>
+      <span className="adv-live-line"><i className="adv-spin" aria-hidden /><span className="adv-live-t">{line}</span><small>{secs} {L("s", "ث")}</small></span>
+      {lastDone && live.phase === "read" && <span className="adv-live-found" dir="auto">{toolName(lastDone.tool)}: {lastDone.finding}</span>}
+      {uniq.length > 0 && (
+        <span className="adv-live-chips">
+          {uniq.map((s) => (
+            <span key={s.id} className={`adv-lchip ${s.state === "run" ? "is-now" : s.empty ? "is-empty" : "is-done"}`}>
+              {s.state === "done" && !s.empty && <Check size={12} aria-hidden />}{toolName(s.tool)}
+            </span>
+          ))}
+          <span className={`adv-lchip ${live.phase === "check" || live.phase === "fix" ? "is-now" : "is-off"}`}>{L("Number check", "التحقق من الأرقام")}</span>
+        </span>
+      )}
+      <span className="adv-live-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
+    </div>
+  );
+}
+
+/** After the answer: one line that says how it was reached; opens to the steps and what each found. */
+export function TraceLine({ trace }: { trace: Trace }) {
+  const [open, setOpen] = useState(false);
+  const n = new Set(trace.steps.map((s) => s.tool + (s.field ?? ""))).size;
+  return (
+    <div className="adv-trace" data-no-i18n>
+      <button type="button" className="adv-trace-b" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Check size={14} aria-hidden />
+        {L(`Thought ${trace.secs} s · ${n} sources`, `فكّر ${trace.secs} ث · ${n} مصادر`)}
+        {trace.checked && <span>{L(" · numbers matched", " · الأرقام مطابقة")}</span>}
+        <ChevronDown size={14} aria-hidden className={open ? "is-open" : ""} />
+      </button>
+      {open && (
+        <ol className="adv-trace-list">
+          {trace.steps.map((s) => (
+            <li key={s.id} className={s.empty ? "is-empty" : ""}>
+              <span>{toolName(s.tool)}{s.field ? ` · ${s.field}` : ""}{s.finding ? <small dir="auto">{s.finding}</small> : s.empty ? <small>{L("no data", "لا بيانات")}</small> : null}</span>
+              {s.as_of && <small>{shortDate(s.as_of)}</small>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }

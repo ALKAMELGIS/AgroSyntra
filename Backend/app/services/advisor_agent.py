@@ -611,6 +611,33 @@ LIVE = {"farm_overview", "weather", "water_balance", "compare_fields", "sensors"
 GENERAL = {"knowledge_search", "crop_facts"}
 
 
+def finding(name: str, r: dict, ar: bool) -> str:
+    """What one data step found, in a few words with its key number: the live line under the Advisor's progress."""
+    try:
+        if r.get("error"):
+            return "لا يوجد" if ar else "not found"
+        if name == "compare_fields":
+            ranked = [x for x in r.get("ranked_high_to_low") or [] if x.get(r.get("metric")) is not None]
+            if ranked:
+                lo = ranked[-1]
+                return f"{'الأضعف' if ar else 'lowest'}: {lo['field']} · {r['metric'].upper() if r['metric'] in ('ndvi', 'ndmi') else r['metric']} {lo[r['metric']]}"
+        if name == "index_history" and r.get("latest"):
+            return f"{str(r.get('index', '')).upper()} {round(r['latest']['mean'], 2)}"
+        if name == "water_balance" and isinstance(r.get("soil"), dict) and r["soil"].get("soil_water_pct") is not None:
+            return f"{'ماء التربة' if ar else 'soil water'} {round(r['soil']['soil_water_pct'])}%"
+        if name == "zones" and r.get("zone_map"):
+            return f"{len(r['zone_map']['zones'])} {'مناطق' if ar else 'zones'}"
+        if name == "yield_classes" and isinstance(r.get("stats_t_ha"), dict) and r["stats_t_ha"].get("mean") is not None:
+            return f"{'متوسط' if ar else 'mean'} {round(r['stats_t_ha']['mean'], 1)} t/ha"
+        for key, en, arw in (("stations", "stations", "محطات"), ("machines", "machines", "معدات"), ("trials", "trials", "تجارب"),
+                             ("gis_layers", "layers", "طبقات"), ("matches", "references", "مراجع")):
+            if isinstance(r.get(key), list) and r[key]:
+                return f"{len(r[key])} {arw if ar else en}"
+    except (KeyError, TypeError, ValueError):
+        pass
+    return ""
+
+
 def used_entry(name: str, args: dict, result: dict) -> dict:
     empty = bool(result.get("error")) or (bool(result.get("note")) and len([k for k in result if k not in ("field", "note", "source")]) <= 1)
     as_of = AS_OF[name](result) if name in AS_OF else (date.today().isoformat() if name in LIVE else None)
@@ -666,8 +693,11 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
 # ------------------------------------------------------------------ the loop
 
 def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, history: list[dict], focus_id: uuid.UUID | None,
-        files_ctx: str = "", images: list[tuple[str, bytes]] | None = None, transport: dict | None = None) -> dict:
-    """Run the agent. ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources."""
+        files_ctx: str = "", images: list[tuple[str, bytes]] | None = None, transport: dict | None = None,
+        on_event=None) -> dict:
+    """Run the agent. ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
+    ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check."""
+    emit = on_event or (lambda _e: None)
     ctx = {"db": db, "org_id": org_id, "focus_id": focus_id}
     focus = _find(db, org_id, None, focus_id)
     msgs = [{"role": m["role"], "content": m["content"][:4000]} for m in history[-10:]
@@ -699,7 +729,8 @@ def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, 
     ar = bool(re.search(r"[\u0600-\u06FF]", question))
     retried = False
     with httpx.Client(timeout=60, **(transport or {})) as cli:
-        for _ in range(MAX_STEPS + 1):
+        for turn in range(MAX_STEPS + 1):
+            emit({"type": "think", "turn": turn})
             r = cli.post("https://api.anthropic.com/v1/messages",
                          headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                          json={"model": model, "max_tokens": 1500, "system": SYSTEM, "tools": TOOLS, "messages": clean})
@@ -720,18 +751,25 @@ def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, 
                 if name == "answer":
                     continue
                 used.append(name)
+                emit({"type": "step", "id": c.get("id"), "tool": name, "field": args.get("field") or (focus.name if focus else None), "state": "run"})
                 out = run_tool(ctx, name, args)
                 pool_texts.append(out)
                 try:
-                    data.append(used_entry(name, args, json.loads(out.split("…(truncated)")[0])))
+                    res = json.loads(out.split("…(truncated)")[0])
+                    entry = used_entry(name, args, res)
+                    found = finding(name, res, ar)
                 except (ValueError, KeyError, TypeError):
-                    data.append({"tool": name, "field": args.get("field"), "as_of": None, "kind": "farm", "empty": False})
+                    entry, found = {"tool": name, "field": args.get("field"), "as_of": None, "kind": "farm", "empty": False}, ""
+                data.append(entry)
+                emit({"type": "step", "id": c.get("id"), "state": "done", "finding": found, **entry})
                 results.append({"type": "tool_result", "tool_use_id": c.get("id"), "content": out})
             fin = next((c for c in calls if c.get("name") == "answer"), None)
             if fin is not None:
+                emit({"type": "check"})
                 card = _finish(db, org_id, focus_id, fin.get("input") or {})
                 pool = _pool(pool_texts)
                 bad = check_card(card, pool) if card["headline"] else ["(empty headline)"]
+                emit({"type": "checked", "ok": not bad, "retry": bool(bad) and not retried})
                 if not bad or retried:
                     if bad:
                         card = _clean(card, pool)

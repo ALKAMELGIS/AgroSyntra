@@ -407,3 +407,58 @@
   .asst-top-title small { display: none; }
   .asst-top .asst-icon { width: 34px; height: 34px; }
 }
+
+/* ---------- live progress: one line that changes, the sources lighting up, a thin bar */
+.adv-live { align-self: flex-start; width: min(100%, 560px); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.adv-live-line { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text); }
+.adv-live-t { flex: 1; min-width: 0; unicode-bidi: plaintext; text-align: start; }
+.adv-live-line small { flex: none; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.adv-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--brand, #17824B) 22%, transparent);
+  border-top-color: var(--brand, #17824B); animation: adv-spin .8s linear infinite; }
+@keyframes adv-spin { to { transform: rotate(360deg); } }
+.adv-live-found { font-size: 12.5px; color: var(--text-2); padding-inline-start: 24px; animation: adv-in .25s ease-out; }
+.adv-live-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adv-lchip { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px;
+  border: 1px solid transparent; transition: background .2s, color .2s, border-color .2s; }
+.adv-lchip.is-done { background: var(--accent-soft, #E9F1EB); color: var(--accent-strong, #1E6B47); }
+.adv-lchip.is-now { background: var(--surface); border-color: var(--brand, #17824B); color: var(--accent-strong, #1E6B47); }
+.adv-lchip.is-off { background: var(--surface-2, var(--surface-sunken)); color: var(--text-3); }
+.adv-lchip.is-empty { background: var(--surface-2, var(--surface-sunken)); color: var(--text-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 50%, transparent); }
+.adv-live-bar { height: 3px; border-radius: 2px; background: var(--surface-2, var(--surface-sunken)); overflow: hidden; }
+.adv-live-bar i { display: block; height: 100%; border-radius: 2px; background: var(--brand, #17824B); transition: width .4s ease; }
+.adv-stop i { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.asst-compose .adv-stop { background: var(--text, #141A16); }
+
+/* ---------- after the answer: how it was reached, folded to one line */
+.adv-answer { align-self: flex-start; width: min(100%, 720px); display: flex; flex-direction: column; gap: 8px; }
+.adv-answer > .adv-card { width: 100%; }
+.adv-trace { display: flex; flex-direction: column; gap: 6px; }
+.adv-trace-b { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: 12.5px var(--font-body); cursor: pointer; }
+.adv-trace-b > svg:first-child { color: var(--brand, #17824B); }
+.adv-trace-b:hover { background: var(--action-hover); }
+.adv-trace-b:focus-visible { outline: 2px solid var(--focus, #2E90FA); outline-offset: 2px; }
+.adv-trace-b .is-open { transform: rotate(180deg); }
+.adv-trace-list { list-style: none; margin: 0 0 0 0; padding: 4px 0; border-inline-start: 1px solid var(--border); margin-inline-start: 12px; }
+.adv-trace-list li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 5px 0 5px 0; padding-inline-start: 16px; font-size: 13px; }
+.adv-trace-list li::before { content: ""; position: absolute; inset-inline-start: -4px; top: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--brand, #17824B); }
+.adv-trace-list li.is-empty::before { background: var(--surface); border: 1.5px solid var(--text-3); width: 4px; height: 4px; }
+.adv-trace-list li span small { display: block; color: var(--text-2); font-size: 12px; }
+.adv-trace-list li > small { flex: none; color: var(--text-3); font-size: 12px; }
+.adv-trace-list li.is-empty { color: var(--text-3); }
+
+/* the card arrives in order: the line that answers, the numbers, what to do, the rest */
+@keyframes adv-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.adv-answer.is-fresh .adv-card > * { animation: adv-in .32s ease-out both; }
+.adv-answer.is-fresh .adv-card > *:nth-child(2) { animation-delay: .12s; }
+.adv-answer.is-fresh .adv-card > *:nth-child(3) { animation-delay: .24s; }
+.adv-answer.is-fresh .adv-card > *:nth-child(4) { animation-delay: .36s; }
+.adv-answer.is-fresh .adv-card > *:nth-child(n+5) { animation-delay: .46s; }
+.adv-answer.is-fresh .adv-fact { animation: adv-in .3s ease-out both; }
+.adv-answer.is-fresh .adv-fact:nth-child(2) { animation-delay: .2s; } .adv-answer.is-fresh .adv-fact:nth-child(3) { animation-delay: .28s; }
+@media (prefers-reduced-motion: reduce) {
+  .adv-spin { animation-duration: 2.4s; }
+  .adv-answer.is-fresh .adv-card > *, .adv-answer.is-fresh .adv-fact, .adv-live-found { animation: none; }
+  .adv-live-bar i, .adv-lchip { transition: none; }
+}
