@@ -3,10 +3,19 @@ import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
-import { ChevronLeft, ChevronRight, ImageOff, Maximize2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, ImageOff, Maximize2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
+import { currentLang } from "@/lib/i18n";
+
+/** Zone boundaries by how many classes apart the two neighbours are: one violet (the opposite of the zones' green,
+ *  yellow and red, so it shows over all of them), lighter and thinner for a small step, darker and thicker for a big one. */
+export const EDGE_STEPS = [
+  { step: 1, color: "#EFE7FF", width: 0.8, en: "1 class apart", ar: "فرق درجة" },
+  { step: 2, color: "#B286FF", width: 1.2, en: "2 classes", ar: "فرق درجتين" },
+  { step: 3, color: "#4A1A9E", width: 1.8, en: "3 or more", ar: "فرق كبير" },
+] as const;
 
 const FIT = { padding: { top: 52, bottom: 68, left: 58, right: 48 }, maxZoom: 16.5, duration: 0 };
 
@@ -40,6 +49,8 @@ type Props = {
   tiles?: string[] | null;
   /** Vector zones drawn over the field: each feature carries its own `color` property. */
   zones?: GeoJSON.FeatureCollection | null;
+  /** Zone boundaries with a `step` property (classes apart, 1–3), drawn in EDGE_STEPS colours with a small key. */
+  edges?: GeoJSON.FeatureCollection | null;
 };
 
 export function FieldScenePreview({
@@ -65,12 +76,15 @@ export function FieldScenePreview({
   neighbours,
   emptyText,
   zones,
+  edges,
   tiles,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
   const [baseOff, setBaseOff] = useState(false); // basemap tiles unreachable (offline, blocked network)
+  const [edgesOn, setEdgesOn] = useState(true);
+  const ar = currentLang() === "ar";
 
   useEffect(() => {
     if (!el.current) return;
@@ -182,6 +196,27 @@ export function FieldScenePreview({
     m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#ffffff", "line-width": 1.2, "line-opacity": 0.9 } }, "field-line");
   }, [ready, zones]);
 
+  const hasEdges = !!edges?.features.length;
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    if (m.getLayer("zones-line")) m.setLayoutProperty("zones-line", "visibility", hasEdges ? "none" : "visible"); // the graded lines replace the white ones
+    const src = m.getSource("edges") as maplibregl.GeoJSONSource | undefined;
+    if (!edges) {
+      if (m.getLayer("zone-edges")) m.removeLayer("zone-edges");
+      if (src) m.removeSource("edges");
+      return;
+    }
+    if (src) src.setData(edges);
+    else {
+      m.addSource("edges", { type: "geojson", data: edges });
+      const by = (k: "color" | "width") => ["match", ["get", "step"], ...EDGE_STEPS.flatMap((e) => [e.step, e[k]]), EDGE_STEPS[0][k]];
+      m.addLayer({ id: "zone-edges", type: "line", source: "edges", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": by("color") as never, "line-width": by("width") as never, "line-opacity": 0.95 } }, "field-line");
+    }
+    m.setLayoutProperty("zone-edges", "visibility", edgesOn ? "visible" : "none");
+  }, [ready, edges, edgesOn, hasEdges, zones]);
+
   useEffect(() => {
     if (!ready || !mapRef.current || !el.current) return;
     const m = mapRef.current;
@@ -227,6 +262,18 @@ export function FieldScenePreview({
           </button>
         )}
       </div>
+      {hasEdges && (
+        <div className={`fd-edges-key${showLegend && ramp && (overlayUrl || tiles?.length) ? " fd-edges-key--up" : ""}${edgesOn ? "" : " is-off"}`}>
+          <span className="fd-edges-title">{ar ? "حدود المناطق" : "Zone borders"}</span>
+          {edgesOn && EDGE_STEPS.map((e) => (
+            <span key={e.step} className="fd-edges-item"><i style={{ background: e.color, height: Math.max(2, e.width * 1.8) }} aria-hidden />{ar ? e.ar : e.en}</span>
+          ))}
+          <button type="button" onClick={() => setEdgesOn((v) => !v)} aria-pressed={edgesOn}
+            aria-label={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}>
+            {edgesOn ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
+          </button>
+        </div>
+      )}
       {showLegend && ramp && (overlayUrl || tiles?.length) && (
         <div className="fd-preview-legend" title={legendTitle ?? label}>
           <span className="num">{rampLabels[0]}</span><i style={{ background: ramp }} /><span className="num">{rampLabels[1]}</span>

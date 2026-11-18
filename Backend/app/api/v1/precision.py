@@ -29,7 +29,7 @@ from app.schemas.common import (
     ZoneEditIn,
     ZoneMapIn,
 )
-from app.services import billing, credits, exports, geo, indices, jobs, sampling, sentinel, storage, zone_edit, zoning
+from app.services import billing, credits, exports, geo, indices, jobs, sampling, sentinel, storage, zone_edges, zone_edit, zoning
 from app.services.audit import audit
 
 router = APIRouter(tags=["precision agriculture"])
@@ -306,6 +306,14 @@ def zone_map_grid(zm_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.field
     if not storage.exists(key):
         raise NotFound("Grid not found")
     return Response(storage.get(key), media_type="application/json", headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/zone-maps/{zm_id}/edges")
+def zone_map_edges(zm_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Where zones of different classes meet, grouped by how many classes apart they are (see zone_edges)."""
+    zm = get_owned(ctx.db, ZoneMap, zm_id, ctx.org.id, "Zone map")
+    out = zone_edges.cached(f"{zm.id}:{zm.version}", lambda: [(z.zone_class, geo.from_db(z.geom)) for z in zm.zones])
+    return Response(json.dumps(out, separators=(",", ":")), media_type="application/json", headers={"Cache-Control": "private, max-age=3600"})
 
 
 def _rows(zm: ZoneMap) -> list[dict]:

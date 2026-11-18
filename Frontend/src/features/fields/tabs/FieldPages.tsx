@@ -205,6 +205,9 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
   const smoothImg = useLoadedImage(src);
   const overlay = useMemo(() => (grid && (zv.view.mode === "classes" || zv.view.sel || zv.view.season >= 0) ? renderView(grid, zv.view, smoothImg) : null),
     [grid, zv.view, smoothImg]);
+  // zone borders graded by how many classes apart the neighbours are; for the all-seasons zones only
+  const edgesApi = useApi<GeoJSON.FeatureCollection>(zm ? `/zone-maps/${zm.id}/edges` : null, [zm?.id]);
+  const edges = zv.view.season < 0 && (zv.view.mode === "classes" || grid === null) ? edgesApi.data ?? null : null;
   const shapes = useMemo(() => (grid === null && full.data ? zoneShapes(full.data, zv.view) : null), [grid, full.data, zv.view]);
   const where = useMemo<Where | null>(() => {
     if (!zm || !zv.view.sel) return null;
@@ -261,7 +264,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
       <div className="fp-report">
         <div className="fp-report-map">
           <FieldScenePreview field={field} neighbours={neighbours} label={zm.source === "productivity" ? "Productivity map" : zm.name}
-            overlayUrl={shapes ? null : overlay ?? src} corners={zm.corners} zones={shapes}
+            overlayUrl={shapes ? null : overlay ?? src} corners={zm.corners} zones={shapes} edges={edges}
             ramp={zv.view.mode === "classes" || zv.view.season >= 0 || shapes ? zoneRampCss(zm.n_zones) : PRODUCTIVITY_RAMP} rampLabels={["Low", "High"]} showLegend overlayOpacity={1}
             placeholder={zm.image_url && !src && !overlay ? <span className="spinner" /> : undefined}
             topLeft={<ZoneViewCaption zm={zm} view={zv.view} where={where} season={grid?.seasons[zv.view.season]?.label ?? null} />} />

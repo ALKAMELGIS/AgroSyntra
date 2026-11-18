@@ -602,6 +602,20 @@
   background: rgba(14, 18, 16, .78); color: #fff; font-size: 10.5px; font-weight: 600; backdrop-filter: blur(6px);
 }
 .fd-preview-legend i { width: 90px; height: 7px; border-radius: 99px; }
+/* the zone borders' key: which violet means how many classes apart (gis/FieldScenePreview EDGE_STEPS) */
+.fd-edges-key {
+  position: absolute; left: 10px; bottom: 10px; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+  max-width: calc(100% - 56px); padding-block: 4px; padding-inline: 10px 4px; border-radius: 10px; background: rgba(14, 18, 16, .78); color: #fff;
+  font-size: 11px; font-weight: 500; backdrop-filter: blur(6px);
+}
+.fd-edges-key--up { bottom: 44px; }
+.fd-edges-title { font-weight: 600; opacity: .8; }
+.fd-edges-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fd-edges-item i { display: block; width: 18px; border-radius: 2px; }
+.fd-edges-key button { width: 24px; height: 24px; display: grid; place-items: center; border: none; border-radius: 7px; background: none; color: inherit; cursor: pointer; opacity: .75; }
+.fd-edges-key button:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.fd-edges-key button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (max-width: 520px) { .fd-edges-title { display: none; } .fd-edges-key { font-size: 10.5px; gap: 3px 8px; } }
 .ixd-pick--dark .ixd-pick-btn { background: rgba(15, 18, 22, .9); color: #fff; height: 30px; font-size: 12.5px; backdrop-filter: blur(6px); }
 .ixd-pick--dark .ixd-pick-mode { font-weight: 600; }
 .ixd-pick--dark .ixd-pick-btn b { background: rgba(255,255,255,.16); padding: 1px 6px; border-radius: 5px; }
