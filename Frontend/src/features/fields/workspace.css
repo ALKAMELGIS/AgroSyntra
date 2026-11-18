@@ -113,7 +113,7 @@
 .wx-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; animation: rise var(--motion-base) var(--motion-ease); }
 .wx-filters label span { display: block; font-size: 11px; font-weight: 600; color: var(--text-3); margin-bottom: 3px; }
 .wx-filters .select { height: 32px; font-size: 12.5px; padding: 0 8px; }
-.wx-explorer-body { flex: 1; overflow-y: auto; padding: 6px 6px 18px; scrollbar-width: thin; }
+.wx-explorer-body { flex: 1; overflow-y: auto; padding: 6px 6px 18px; }
 .wx-group + .wx-group { margin-top: 4px; }
 .wx-group-head { display: flex; align-items: center; position: sticky; top: -6px; z-index: 2; background: var(--surface); padding: 2px 0; }
 .wx-group-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 7px 6px; border: none; background: none; cursor: pointer; text-align: left; font-weight: 600; font-size: 12.5px; color: var(--text); border-radius: 7px; }
@@ -177,7 +177,7 @@
 .wx-bottom-bar b { color: var(--text); }
 .wx-bottom-bar:hover { background: var(--surface-2); }
 .wx-bottom-body { padding: 4px 14px 12px; display: flex; flex-direction: column; gap: 10px; animation: rise var(--motion-base) var(--motion-ease); }
-.wx-timeline { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: thin; }
+.wx-timeline { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; }
 .wx-tl-dot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 6px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
 .wx-tl-dot:hover { background: var(--surface-sunken); }
 .wx-tl-dot.is-on { border-color: var(--accent); background: var(--accent-soft); }
@@ -214,7 +214,7 @@
 .fdx-tabs { flex: none; padding: 0 6px; }
 .fdx-tabs .tabs { min-height: 42px; }
 .fdx-tabs .tab { padding: 10px 10px; min-height: 42px; font-size: 12.5px; }
-.fdx-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; animation: fade var(--motion-base) var(--motion-ease); }
+.fdx-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; animation: fade var(--motion-base) var(--motion-ease); }
 
 /* overview */
 .ov { display: flex; flex-direction: column; gap: 12px; }
@@ -803,7 +803,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .crop-select-search { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--text-3); }
 .crop-select-search:focus-within { border-color: var(--accent); }
 .crop-select-search input { flex: 1; min-width: 0; border: none; outline: none; background: none; font-size: 13.5px; color: var(--text); }
-.crop-select-list { max-height: 260px; overflow-y: auto; margin-top: 6px; scrollbar-width: thin; }
+.crop-select-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
 .crop-select-head { margin: 8px 8px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .crop-select-opt { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border: none; border-radius: 7px; background: none; text-align: left; font-size: 13.5px; color: var(--text); cursor: pointer; }
 .crop-select-opt:hover, .crop-select-opt.is-hi { background: var(--surface-sunken); }
@@ -881,7 +881,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .dd-search { display: flex; align-items: center; gap: 6px; height: 30px; margin: 0 2px 4px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--text-3); }
 .dd-search:focus-within { border-color: var(--border-strong); }
 .dd-search input { flex: 1; min-width: 0; border: none; outline: none; background: none; font-size: 12.5px; color: var(--text); }
-.dd-list { max-height: min(280px, 50vh); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 1px; }
+.dd-list { max-height: min(280px, 50vh); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
 .dd-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px; border: none; border-radius: 6px; background: none; text-align: left; color: var(--text); cursor: pointer; }
 .dd-opt.is-hi { background: var(--surface-sunken); }
 .dd-opt[aria-selected="true"] { color: var(--accent-strong); font-weight: 600; }
@@ -959,7 +959,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .vra-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; margin-bottom: 6px; border: none; background: none; color: var(--accent-strong); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .vra-top h2 { font-size: 17px; letter-spacing: -.02em; }
 .vra-top small { font-size: 11.5px; color: var(--text-3); }
-.vra-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 16px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.vra-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .vra-sec { border-bottom: 1px solid var(--border); padding: 6px 0 14px; display: flex; flex-direction: column; gap: 8px; }
 .vra-sec > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 8px 0 2px; font-size: 13.5px; font-weight: 650; cursor: pointer; }
 .vra-sec > summary::-webkit-details-marker { display: none; }
@@ -1394,7 +1394,7 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 
 /* calendar of days (weeks as columns) */
 .fc-cal { position: relative; --fc-cell: 12px; }
-.fc-cal-scroll { overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.fc-cal-scroll { overflow-x: auto; padding-bottom: 2px; }
 .fc-cal-grid { display: grid; grid-template-rows: 16px; grid-auto-rows: auto; gap: 3px; min-width: max-content; width: 100%; }
 .fc-cal-wd { align-self: center; padding-inline-end: 6px; font-size: 10.5px; color: var(--text-3); line-height: 1; }
 .fc-cal-month { grid-row: 1; font-size: 10.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; overflow: hidden; }

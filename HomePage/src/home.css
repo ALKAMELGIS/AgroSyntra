@@ -385,3 +385,21 @@ em { font-style: normal; color: var(--ink-3); }
   display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14.5px; font-weight: 500; color: var(--ink-3); }
 .hero-strip li { white-space: nowrap; }
 @media (max-width: 720px) { .hero-strip { gap: 6px 18px; font-size: 13px; } }
+
+/* ---------- scrollbars: one thin glass bar everywhere (no arrows, no track). Chromium/Safari draw it with
+   ::-webkit-scrollbar; Firefox gets the thin standard bar in the same colours. An element that sets scrollbar-width
+   itself (none, to hide a strip) keeps it. */
+:root { --sb-thumb: rgba(14, 18, 16, .3); --sb-thumb-hover: rgba(14, 18, 16, .48); --sb-rim: rgba(255, 255, 255, .6); --sb-shine: rgba(255, 255, 255, .28); }
+:root[data-theme="dark"] { --sb-thumb: rgba(255, 255, 255, .16); --sb-thumb-hover: rgba(255, 255, 255, .3); --sb-rim: rgba(255, 255, 255, .14); --sb-shine: rgba(255, 255, 255, .12); }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent; border-radius: 999px; background-clip: padding-box;
+  background-color: var(--sb-thumb); background-image: linear-gradient(90deg, var(--sb-shine), transparent 70%);
+  box-shadow: inset 0 0 0 1px var(--sb-rim);
+}
+::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, var(--sb-shine), transparent 70%); }
+::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--sb-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background-color: var(--sb-thumb-hover); }
+@supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--sb-thumb) transparent; } }
