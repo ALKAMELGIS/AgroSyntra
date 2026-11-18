@@ -15,7 +15,7 @@ import httpx
 
 PROVIDERS = ("anthropic", "gemini")
 LABEL = {"anthropic": "Claude", "gemini": "Gemini"}
-DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-latest"}
+DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-lite-latest"}
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 # the JSON-schema keys Gemini's function declarations accept (it rejects others, such as "default")
@@ -26,15 +26,18 @@ class LLMError(RuntimeError):
     pass
 
 
-def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int = 1500) -> dict:
+def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int = 1500, timeout: float | None = None) -> dict:
     """One model turn. Returns {"stop": "tool_use" | "end", "content": [blocks in the Advisor's shape]}; the content
-    goes back into ``messages`` as the assistant's message (with its provider's raw reply where one is needed)."""
+    goes back into ``messages`` as the assistant's message (with its provider's raw reply where one is needed).
+    ``timeout``: seconds this call may take (the rest of the Advisor's time budget)."""
+    to = httpx.Timeout(max(1.0, timeout), connect=min(5.0, max(1.0, timeout))) if timeout is not None else httpx.USE_CLIENT_DEFAULT
     if provider == "gemini":
-        return _gemini_turn(cli, key, model, system, tools, messages, max_tokens)
+        return _gemini_turn(cli, key, model, system, tools, messages, max_tokens, to)
     r = cli.post(
         f"{ANTHROPIC_URL}/messages",
         headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
         json={"model": model, "max_tokens": max_tokens, "system": system, "tools": tools, "messages": _plain(messages)},
+        timeout=to,
     )
     if r.status_code >= 400:
         raise LLMError(f"AI service error {r.status_code}")
@@ -119,15 +122,33 @@ def gemini_contents(messages: list[dict]) -> list[dict]:
     return out
 
 
-def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int) -> dict:
+# models that refused a thinking setting: asked again without it, and not sent it again
+_NO_THINKING_CFG: set[str] = set()
+
+
+def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int, to=httpx.USE_CLIENT_DEFAULT) -> dict:
+    gen: dict = {"maxOutputTokens": max(max_tokens, 2048), "temperature": 0.3}
+    # speed: the numbers come from the tools, the model only has to pick and phrase them, so no long reasoning
+    if model not in _NO_THINKING_CFG:
+        gen["thinkingConfig"] = {"thinkingLevel": "low"} if model.startswith("gemini-3") else {"thinkingBudget": 0}
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": gemini_contents(messages),
         "tools": gemini_tools(tools),
         "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-        "generationConfig": {"maxOutputTokens": max(max_tokens, 4096)},
+        "generationConfig": gen,
     }
-    r = cli.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body)
+    url = f"{GEMINI_URL}/models/{model}:generateContent"
+    headers = {"x-goog-api-key": key, "content-type": "application/json"}
+    r = cli.post(url, headers=headers, json=body, timeout=to)
+    if r.status_code == 404 and model == DEFAULT_MODEL["gemini"]:  # a key without the Lite model: the regular Flash
+        model = "gemini-flash-latest"
+        url = f"{GEMINI_URL}/models/{model}:generateContent"
+        r = cli.post(url, headers=headers, json=body, timeout=to)
+    if r.status_code == 400 and "thinking" in r.text.lower() and "thinkingConfig" in gen:
+        _NO_THINKING_CFG.add(model)
+        gen.pop("thinkingConfig")
+        r = cli.post(url, headers=headers, json=body, timeout=to)
     if r.status_code >= 400:
         raise LLMError(f"AI service error {r.status_code}")
     cands = r.json().get("candidates") or []

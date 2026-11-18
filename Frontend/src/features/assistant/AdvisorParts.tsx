@@ -202,11 +202,11 @@ export function ScopePicker({ value, onChange }: { value: string | null; onChang
 
 /* ---------- live progress while the Advisor works (style 2: one live line, sources lighting up, a thin bar) */
 export type LiveStep = { id: string; tool: string; field?: string | null; state: "run" | "done"; finding?: string; as_of?: string | null; empty?: boolean };
-export type Live = { phase: "think" | "read" | "check" | "fix"; turn: number; steps: LiveStep[]; t0: number };
+export type Live = { phase: "think" | "read" | "check" | "fix"; turn: number; steps: LiveStep[]; t0: number; draft?: string };
 export type Trace = { secs: number; steps: LiveStep[]; checked?: boolean };
 export type StreamEvent =
   | { type: "think"; turn: number } | ({ type: "step" } & LiveStep) | { type: "check" } | { type: "checked"; ok: boolean; retry: boolean }
-  | { type: "fallback" } | { type: "error" } | { type: "end" } | ({ type: "answer" } & Record<string, unknown>);
+  | { type: "fallback" } | { type: "error" } | { type: "end" } | { type: "draft"; answer: string } | ({ type: "answer" } & Record<string, unknown>);
 
 const toolName = (t: string) => TOOL_TEXT[t]?.[currentLang() === "ar" ? 1 : 0] ?? t;
 
@@ -220,6 +220,7 @@ export function foldLive(l: Live, e: StreamEvent): Live {
     return { ...l, phase: "read", steps };
   }
   if (e.type === "check") return { ...l, phase: "check" };
+  if (e.type === "draft") return { ...l, draft: e.answer };
   if (e.type === "checked" && e.retry) return { ...l, phase: "fix" };
   return l;
 }
@@ -293,6 +294,12 @@ export function LiveProgress({ live }: { live: Live }) {
         </span>
       )}
       <span className="adv-live-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
+      {live.draft && (
+        <div className="adv-draft">
+          <small>{L("Quick answer from your data · the AI is still checking", "إجابة سريعة من بياناتك · الذكاء الاصطناعي ما زال يتحقق")}</small>
+          <p dir="auto">{live.draft}</p>
+        </div>
+      )}
     </div>
   );
 }

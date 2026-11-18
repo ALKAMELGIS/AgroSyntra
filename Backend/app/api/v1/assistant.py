@@ -5,6 +5,7 @@ import json
 import logging
 import queue
 import threading
+import time
 import uuid
 from datetime import datetime
 from urllib.parse import quote
@@ -53,6 +54,10 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
     return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
 
 
+# with the AI on, an answer not ready after this many seconds is shown first as the built-in advisor's draft
+DRAFT_AFTER = 2.0
+
+
 @router.post("/assistant/chat/stream")
 def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
     """The same answer as /assistant/chat, streamed as server-sent events while the Advisor works: ``think`` before each
@@ -81,14 +86,39 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
 
     threading.Thread(target=work, daemon=True).start()
 
+    draft_due = time.monotonic() + DRAFT_AFTER if assistant.configured(ctx.db) else None
+
+    def draft() -> dict | None:
+        # the AI is still working: the built-in advisor's answer from the same data, shown until the AI's replaces it
+        try:
+            with SessionLocal() as db:
+                d = assistant.builtin_answer(db, org_id, msg, body.field_id, body.lang)
+            return {"type": "draft", "answer": d["answer"]}
+        except Exception:  # noqa: BLE001 - a draft is optional
+            return None
+
     def events():
+        nonlocal draft_due
         yield ": open\n\n"
+        quiet = 0.0
         while True:
+            wait = 0.25 if draft_due is not None else 15
             try:
-                ev = q.get(timeout=15)
+                ev = q.get(timeout=wait)
             except queue.Empty:
-                yield ": ping\n\n"  # keeps proxies from closing a quiet connection
+                if draft_due is not None and time.monotonic() >= draft_due:
+                    draft_due = None
+                    d = draft()
+                    if d:
+                        yield f"data: {json.dumps(d, ensure_ascii=False, default=str)}\n\n"
+                quiet += wait
+                if quiet >= 15:
+                    quiet = 0.0
+                    yield ": ping\n\n"  # keeps proxies from closing a quiet connection
                 continue
+            quiet = 0.0
+            if isinstance(ev, dict) and ev.get("type") == "answer":
+                draft_due = None
             if ev is None:
                 yield 'data: {"type": "end"}\n\n'
                 return

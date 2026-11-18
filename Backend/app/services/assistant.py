@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
@@ -365,16 +366,32 @@ def answer(
     from app.services import advisor_agent
 
     c = _cfg(db)
-    for prov in chain(db):  # the primary model, then the other provider, then the built-in advisor below
+    providers = chain(db)
+    # one time budget for every provider together: past it, the built-in advisor answers (it takes well under a second)
+    deadline = time.monotonic() + max(3.0, float(get_settings().ai_time_budget or 10))
+    snap = snapshot(db, org_id, focus_id) if providers else None
+    for prov in providers:  # the primary model, then the other provider, then the built-in advisor below
         key = key_of(db, prov)
         if not key:
             continue
         try:
             ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
             out = advisor_agent.ask(
-                db, org_id, key=key, model=_model(c, prov), question=question, history=history or [], focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT, on_event=on_event, provider=prov
+                db,
+                org_id,
+                key=key,
+                model=_model(c, prov),
+                question=question,
+                history=history or [],
+                focus_id=focus_id,
+                files_ctx=ctx,
+                images=images,
+                transport=_TRANSPORT,
+                on_event=on_event,
+                provider=prov,
+                farm=snap,
+                deadline=deadline,
             )
-            snap = snapshot(db, org_id, focus_id)
             res = {
                 "answer": out["answer"],
                 "source": "ai",
@@ -394,6 +411,11 @@ def answer(
             db.rollback()
             if on_event:
                 on_event({"type": "fallback", "provider": prov})
+    return builtin_answer(db, org_id, question, focus_id, lang, files)
+
+
+def builtin_answer(db: Session, org_id: uuid.UUID, question: str, focus_id: uuid.UUID | None = None, lang: str = "en", files: list | None = None) -> dict:
+    """The built-in advisor: rules over the same farm data, no AI service, well under a second."""
     lang = question_lang(question, lang)
     snap = snapshot(db, org_id, focus_id)
     # a question about a named field ("…spraying on Pivot 2?") is answered for that field: its own water balance and

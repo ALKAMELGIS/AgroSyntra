@@ -462,3 +462,7 @@
   .adv-answer.is-fresh .adv-card > *, .adv-answer.is-fresh .adv-fact, .adv-live-found { animation: none; }
   .adv-live-bar i, .adv-lchip { transition: none; }
 }
+/* the built-in advisor's quick answer, shown while the AI is still working */
+.adv-draft { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--border); animation: adv-in .25s ease-out; }
+.adv-draft small { font-size: 12px; color: var(--text-3); }
+.adv-draft p { margin: 0; font-size: 13.5px; line-height: 1.6; white-space: pre-line; unicode-bidi: plaintext; text-align: start; max-height: 220px; overflow-y: auto; }

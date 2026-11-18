@@ -331,7 +331,7 @@ def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owne
     assert client.post("/api/v1/admin/assistant/test", headers=a.h, json={"provider": "gemini"}).status_code in (401, 403)
 
     cfg = client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "gemini", "secret": "gem-key"}).json()
-    assert cfg["configured"] and cfg["chain"] == ["gemini"] and cfg["model"] == "gemini-flash-latest"
+    assert cfg["configured"] and cfg["chain"] == ["gemini"] and cfg["model"] == "gemini-flash-lite-latest"
     assert cfg["providers"]["gemini"]["has_secret"] and not cfg["providers"]["anthropic"]["has_secret"]
     assert "gem-key" not in json.dumps(cfg)
 
@@ -341,6 +341,9 @@ def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owne
     assert r["tools"] == ["compare_fields"]
     first, second = GEM_SENT
     # the tools went over in Gemini's schema: upper-case types, no keys it refuses
+    # fast: no long reasoning, and the farm summary goes with the question (most answers need no look-up)
+    assert first["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    assert "<farm>" in first["contents"][-1]["parts"][-1]["text"] and "Pivot B" in first["contents"][-1]["parts"][-1]["text"]
     decl = {d["name"]: d for d in first["tools"][0]["functionDeclarations"]}
     assert decl["compare_fields"]["parameters"]["properties"]["metric"] == {"type": "STRING"}
     assert '"default":' not in json.dumps(first["tools"]) and decl["answer"]["parameters"]["type"] == "OBJECT"
@@ -375,7 +378,7 @@ def test_keys_in_env_take_over_and_the_app_cannot_change_them(client, make_accou
     monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_gemini_script)})
     cfg = client.get("/api/v1/admin/assistant", headers=owner.h).json()
     # Gemini first by default, Claude behind it; no key ever leaves the server
-    assert cfg["source"] == "env" and cfg["chain"] == ["gemini", "anthropic"] and cfg["model"] == "gemini-flash-latest"
+    assert cfg["source"] == "env" and cfg["chain"] == ["gemini", "anthropic"] and cfg["model"] == "gemini-flash-lite-latest"
     assert "gem-key" not in json.dumps(cfg) and "sk-ant" not in json.dumps(cfg)
     monkeypatch.setattr(s, "ai_provider", "anthropic")
     assert client.get("/api/v1/admin/assistant", headers=owner.h).json()["chain"] == ["anthropic", "gemini"]
@@ -390,3 +393,49 @@ def test_keys_in_env_take_over_and_the_app_cannot_change_them(client, make_accou
     monkeypatch.setattr(s, "gemini_model", "gemini-fail-test")  # Gemini down: Claude answers
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
     assert r["provider"] == "anthropic" and r["answer"] == "Claude answered."
+
+
+def test_slow_ai_gives_way_to_the_built_in_advisor(client, make_account, owner, monkeypatch):
+    """Past the time budget the farmer gets the built-in answer instead of waiting."""
+    import time as _t
+
+    from app.core.config import get_settings
+    from app.services import assistant
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        _t.sleep(1.5)
+        raise httpx.ReadTimeout("slow", request=request)
+
+    s = get_settings()
+    monkeypatch.setattr(s, "gemini_api_key", "gem-key")
+    monkeypatch.setattr(s, "anthropic_api_key", "")
+    monkeypatch.setattr(s, "ai_time_budget", 3.0)
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(slow)})
+    a = make_account()
+    client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD})
+    t0 = _t.monotonic()
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
+    assert r["source"] == "builtin" and r["answer"] and _t.monotonic() - t0 < 6
+
+
+def test_stream_shows_the_built_in_draft_when_the_ai_is_slow(client, make_account, monkeypatch):
+    import time as _t
+
+    from app.api.v1 import assistant as api
+    from app.core.config import get_settings
+    from app.services import assistant
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        _t.sleep(1.2)
+        raise httpx.ReadTimeout("slow", request=request)
+
+    s = get_settings()
+    monkeypatch.setattr(s, "gemini_api_key", "gem-key")
+    monkeypatch.setattr(s, "anthropic_api_key", "")
+    monkeypatch.setattr(api, "DRAFT_AFTER", 0.3)
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(slow)})
+    a = make_account()
+    client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD})
+    ev = _events(client.post("/api/v1/assistant/chat/stream", headers=a.h, json={"message": "How are my fields?"}).text)
+    kinds = [e["type"] for e in ev]
+    assert "draft" in kinds and kinds.index("draft") < kinds.index("answer") and ev[kinds.index("draft")]["answer"]

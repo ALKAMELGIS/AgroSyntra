@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -26,6 +27,11 @@ from app.models import Field, FieldEnvProfile, IndexObservation, Note, Operation
 from app.services import geo, irrigation, knowledge, llm, weather
 
 MAX_STEPS = 8
+FARM_NOTE = """
+- <farm> already holds every field's crop, area, latest NDVI/NDMI and their change, recent history, the water balance of \
+the open field, weather and open alerts. When it answers the question, call `answer` straight away, with no look-ups; \
+call a data tool only for what <farm> does not hold (zones, yield classes, layers, sensors, machinery, trials, soil \
+analyses, past weather)."""
 MAX_TOOL_CHARS = 12_000
 
 SYSTEM = """You are AgroSyntra Advisor, an experienced agronomist and remote-sensing specialist serving farms in the Gulf, \
@@ -968,9 +974,13 @@ def ask(
     transport: dict | None = None,
     on_event=None,
     provider: str = "anthropic",
+    farm: dict | None = None,
+    deadline: float | None = None,
 ) -> dict:
     """Run the agent with ``provider``'s model (anthropic or gemini: app.services.llm speaks to either). ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
-    ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check."""
+    ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check.
+    ``farm``: the farm summary, sent with the question so most answers take one model call (no look-ups).
+    ``deadline``: time.monotonic() after which the agent gives up (the caller answers with the built-in advisor)."""
     emit = on_event or (lambda _e: None)
     ctx = {"db": db, "org_id": org_id, "focus_id": focus_id}
     focus = _find(db, org_id, None, focus_id)
@@ -991,20 +1001,26 @@ def ask(
     content: list[dict] = []
     for media, data in (images or [])[:3]:
         content.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": base64.b64encode(data).decode()}})
-    content.append({"type": "text", "text": f"<context>{head}</context>\n{files_ctx}\n\n{question[:3000]}"})
+    farm_json = json.dumps(farm, ensure_ascii=False, separators=(",", ":"), default=str)[:24_000] if farm else ""
+    farm_block = f"<farm>{farm_json}</farm>\n" if farm_json else ""
+    content.append({"type": "text", "text": f"<context>{head}</context>\n{farm_block}{files_ctx}\n\n{question[:3000]}"})
     if clean and clean[-1]["role"] == "user":
         clean.append({"role": "assistant", "content": "…"})
     clean.append({"role": "user", "content": content})
 
     used: list[str] = []
     data: list[dict] = []
-    pool_texts = [question] + [m["content"] for m in clean if isinstance(m.get("content"), str)]
+    pool_texts = [question, farm_json] + [m["content"] for m in clean if isinstance(m.get("content"), str)]
     ar = bool(re.search(r"[\u0600-\u06FF]", question))
     retried = False
+    system = SYSTEM + (FARM_NOTE if farm_json else "")
     with httpx.Client(timeout=60, **(transport or {})) as cli:
         for turn in range(MAX_STEPS + 1):
             emit({"type": "think", "turn": turn})
-            reply = llm.turn(cli, provider, key, model, SYSTEM, TOOLS, clean)
+            left = None if deadline is None else deadline - time.monotonic()
+            if left is not None and left < 1:
+                raise TimeoutError("The advisor ran out of time")
+            reply = llm.turn(cli, provider, key, model, system, TOOLS, clean, timeout=left)
             blocks = reply["content"]
             calls = [b for b in blocks if b.get("type") == "tool_use"]
             if reply["stop"] != "tool_use" or not calls:
