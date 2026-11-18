@@ -89,7 +89,7 @@ function Move-Layout {
     Start-Sleep -Seconds 2
   }
   $old = Join-Path $root '.local\old-folders'
-  foreach ($d in 'HomePage', 'AndroidApp', 'DesignSystem', 'ML', 'e2e', 'docs', 'deploy', 'AgroSyntra-update', 'Mobile\build', 'Mobile\.dart_tool') {
+  foreach ($d in 'HomePage', 'AndroidApp', 'DesignSystem', 'ML', 'e2e', 'docs', 'deploy', 'scripts', 'AgroSyntra-update', 'Mobile\build', 'Mobile\.dart_tool') {
     $p = Join-Path $root $d
     if (-not (Test-Path $p)) { continue }
     if (& git -C $root ls-files -- ($d -replace '\\', '/') 2>$null) { continue }  # still holds tracked files: not a leftover
