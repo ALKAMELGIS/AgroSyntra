@@ -83,6 +83,11 @@ function Move-Layout {
     $from = Join-Path $root $k; $to = Join-Path $root $carry[$k]
     if ((Test-Path $from) -and -not (Test-Path $to)) { try { Move-Item $from $to -ErrorAction Stop; Write-Host "Moved $k to $($carry[$k])" } catch { } }
   }
+  # the site's dev server was started inside HomePage: it keeps that folder open (and serves files that are gone)
+  if (Test-Path (Join-Path $root 'HomePage')) {
+    Get-NetTCPConnection -LocalPort 5174 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+  }
   $old = Join-Path $root '.local\old-folders'
   foreach ($d in 'HomePage', 'AndroidApp', 'DesignSystem', 'ML', 'e2e', 'docs', 'deploy', 'AgroSyntra-update', 'Mobile\build', 'Mobile\.dart_tool') {
     $p = Join-Path $root $d
