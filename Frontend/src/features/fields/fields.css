@@ -276,6 +276,18 @@
   backdrop-filter: blur(6px);
 }
 .fd-preview-expand:hover { background: rgba(22, 41, 74, .95); }
+/* zoom in / out, bottom right above the attribution button */
+.fd-preview-zoom {
+  position: absolute; right: 8px; bottom: 36px; z-index: 5; display: flex; flex-direction: column;
+  border-radius: 8px; overflow: hidden; background: rgba(14, 18, 16, .88);
+  border: 1px solid rgba(255, 255, 255, .12); backdrop-filter: blur(6px);
+}
+.fd-preview-zoom button {
+  width: 28px; height: 28px; border: none; padding: 0; background: transparent; color: #fff; cursor: pointer; display: grid; place-items: center;
+}
+.fd-preview-zoom button + button { border-top: 1px solid rgba(255, 255, 255, .12); }
+.fd-preview-zoom button:hover { background: rgba(255, 255, 255, .1); }
+.fd-preview-zoom button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .fd-preview-placeholder {
   display: grid; place-items: center; height: 100%; color: var(--text-3); font-size: 12px;
 }

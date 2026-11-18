@@ -3,7 +3,7 @@ import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./gis.css";
-import { ChevronLeft, ChevronRight, Eye, EyeOff, ImageOff, Maximize2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, ImageOff, Maximize2, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
@@ -262,6 +262,16 @@ export function FieldScenePreview({
           </button>
         )}
       </div>
+      {ready && (
+        <div className="fd-preview-zoom" role="group" aria-label={ar ? "التكبير" : "Zoom"}>
+          <button type="button" onClick={() => mapRef.current?.zoomIn({ duration: 250 })} aria-label={ar ? "تكبير" : "Zoom in"} title={ar ? "تكبير" : "Zoom in"}>
+            <Plus size={15} strokeWidth={2.2} aria-hidden />
+          </button>
+          <button type="button" onClick={() => mapRef.current?.zoomOut({ duration: 250 })} aria-label={ar ? "تصغير" : "Zoom out"} title={ar ? "تصغير" : "Zoom out"}>
+            <Minus size={15} strokeWidth={2.2} aria-hidden />
+          </button>
+        </div>
+      )}
       {hasEdges && (
         <div className={`fd-edges-key${showLegend && ramp && (overlayUrl || tiles?.length) ? " fd-edges-key--up" : ""}${edgesOn ? "" : " is-off"}`}>
           <span className="fd-edges-title">{ar ? "حدود المناطق" : "Zone borders"}</span>
