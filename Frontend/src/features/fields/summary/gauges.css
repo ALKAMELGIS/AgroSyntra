@@ -1,26 +1,26 @@
 /* ---------- field Status: four gauges with a drawing of their state, the crop and the one action beside them */
 .sg-wrap { container-type: inline-size; }
-.sg { --sg-track: #EDF0ED; display: grid; grid-template-columns: minmax(0, 4fr) minmax(200px, 1fr); gap: 10px; }
-.sg-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
-.sg-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 12px 12px 14px; border-radius: 16px;
+.sg { --sg-track: #EDF0ED; display: grid; grid-template-columns: minmax(0, 4fr) minmax(180px, 1fr); gap: 8px; }
+.sg-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.sg-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 0; padding: 8px 10px 10px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .sg-card.is-link:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06)); }
 .sg-main { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; }
 button.sg-main { cursor: pointer; }
 /* the whole card answers the click, except its "?" */
-button.sg-main::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+button.sg-main::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
 .sg-head .infotip { position: relative; z-index: 1; }
 button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sg-card.is-warn { border-color: #F9DBAF; }
-.sg-head { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 22px; font-size: 12.5px; color: var(--text-3); }
+.sg-head { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 20px; font-size: 12px; color: var(--text-3); }
 .sg-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }
-.sg-tag { margin-top: 2px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.sg-art { width: 100%; max-width: 190px; height: auto; display: block; }
-.sg-value { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; }
-.sg-note { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sg-tag { margin-top: 3px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.sg-art { width: 100%; max-width: 132px; height: auto; display: block; margin-top: -2px; }
+.sg-value { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.1; margin-top: 2px; }
+.sg-note { margin-top: 2px; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sg-side { display: flex; flex-direction: column; gap: 8px; justify-content: center; align-content: flex-start; align-items: stretch; min-width: 0; }
-.sg-side > button { flex: none; height: 44px; border-radius: 999px; font: inherit; cursor: pointer; }
-.sg-side > .sg-crop { height: auto; min-height: 56px; border-radius: 14px; }
+.sg-side > button { flex: none; height: 40px; border-radius: 999px; font: inherit; cursor: pointer; }
+.sg-side > .sg-crop { height: auto; min-height: 50px; border-radius: 12px; }
 .sg-add { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--border-strong); background: transparent;
   color: var(--accent-strong, #1E6B47); font-size: 13.5px !important; font-weight: 600; }
 .sg-crop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
@@ -42,10 +42,23 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
   .sg-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sg-side { flex-direction: row; flex-wrap: wrap; }
   .sg-side { align-items: center; }
-  .sg-side > button { flex: 1 1 180px; }
+  .sg-side > button { flex: 1 1 180px; height: 38px; }
+  /* two by two, each gauge on its side: the drawing at the start, the number and its words beside it */
+  .sg-card { padding: 8px 10px; }
+  .sg-main { display: grid; grid-template-columns: minmax(64px, 100px) auto; column-gap: 14px; align-items: center; align-content: center;
+    justify-content: center; justify-items: start; text-align: start; }
+  .sg-main > .sg-art { grid-column: 1; grid-row: 1 / span 4; max-width: 100px; margin: 0; }
+  .sg-main > :not(.sg-art) { grid-column: 2; }
+  .sg-value { margin-top: 0; }
+  .sg-side > .sg-crop { min-height: 44px; }
 }
 @container (max-width: 380px) {
   .sg-gauges { gap: 8px; }
-  .sg-card { padding: 10px 8px 12px; }
-  .sg-value { font-size: 21px; }
+  .sg-card { padding: 8px 6px; }
+  .sg-main { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .sg-main > .sg-art { grid-row: auto; max-width: 84px; margin: 0 auto; }
+  .sg-main > :not(.sg-art) { grid-column: 1; }
+  .sg-value { font-size: 17px; }
+  .sg-head { min-height: 18px; font-size: 11.5px; }
+  .sg-note { font-size: 11px; }
 }
