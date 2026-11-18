@@ -1,0 +1,168 @@
+"""One call to a language model with tools, for either provider the platform supports.
+
+The Advisor keeps its conversation in one shape (Anthropic's: user/assistant messages whose content is text or blocks:
+text, image, tool_use, tool_result) and calls ``turn``; for Gemini the shape is translated both ways here. A Gemini
+reply's own content is kept on the assistant message (``_gemini``) and sent back unchanged on the next turn, because
+Gemini 3 models refuse a conversation whose function calls lost their thought signatures.
+"""
+from __future__ import annotations
+
+import json
+import time
+
+import httpx
+
+PROVIDERS = ("anthropic", "gemini")
+LABEL = {"anthropic": "Claude", "gemini": "Gemini"}
+DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-latest"}
+ANTHROPIC_URL = "https://api.anthropic.com/v1"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
+# the JSON-schema keys Gemini's function declarations accept (it rejects others, such as "default")
+_GEMINI_SCHEMA_KEYS = {"type", "description", "properties", "required", "items", "enum", "minItems", "maxItems", "format",
+                       "nullable", "minimum", "maximum"}
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, tools: list[dict], messages: list[dict],
+         max_tokens: int = 1500) -> dict:
+    """One model turn. Returns {"stop": "tool_use" | "end", "content": [blocks in the Advisor's shape]}; the content
+    goes back into ``messages`` as the assistant's message (with its provider's raw reply where one is needed)."""
+    if provider == "gemini":
+        return _gemini_turn(cli, key, model, system, tools, messages, max_tokens)
+    r = cli.post(f"{ANTHROPIC_URL}/messages", headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                 json={"model": model, "max_tokens": max_tokens, "system": system, "tools": tools, "messages": _plain(messages)})
+    if r.status_code >= 400:
+        raise LLMError(f"AI service error {r.status_code}")
+    body = r.json()
+    blocks = body.get("content") or []
+    return {"stop": "tool_use" if body.get("stop_reason") == "tool_use" else "end", "content": blocks}
+
+
+def _plain(messages: list[dict]) -> list[dict]:
+    """The messages without our private keys (Anthropic rejects unknown fields)."""
+    return [{"role": m["role"], "content": m["content"]} for m in messages]
+
+
+# ------------------------------------------------------------------ Gemini
+
+def gemini_schema(s: dict) -> dict:
+    out = {k: v for k, v in s.items() if k in _GEMINI_SCHEMA_KEYS}
+    if "properties" in out:
+        out["properties"] = {k: gemini_schema(v) for k, v in out["properties"].items()}
+    if "items" in out:
+        out["items"] = gemini_schema(out["items"])
+    if isinstance(out.get("type"), str):
+        out["type"] = out["type"].upper()
+    return out
+
+
+def gemini_tools(tools: list[dict]) -> list[dict]:
+    decl = []
+    for t in tools:
+        d = {"name": t["name"], "description": t.get("description", "")}
+        params = gemini_schema(t.get("input_schema") or {})
+        if params.get("properties"):
+            d["parameters"] = params
+        decl.append(d)
+    return [{"functionDeclarations": decl}]
+
+
+def gemini_contents(messages: list[dict]) -> list[dict]:
+    """The conversation in Gemini's shape. Tool results are matched to their calls by id (Gemini answers by name)."""
+    names: dict[str, str] = {}
+    out: list[dict] = []
+    for m in messages:
+        if m.get("_gemini"):  # Gemini's own reply, untouched (thought signatures included)
+            out.append(m["_gemini"])
+            for b in m["content"] if isinstance(m["content"], list) else []:
+                if b.get("type") == "tool_use":
+                    names[b["id"]] = b["name"]
+            continue
+        role = "model" if m["role"] == "assistant" else "user"
+        content = m["content"]
+        if isinstance(content, str):
+            out.append({"role": role, "parts": [{"text": content}]})
+            continue
+        parts: list[dict] = []
+        for b in content:
+            t = b.get("type")
+            if t == "text" and b.get("text"):
+                parts.append({"text": b["text"]})
+            elif t == "image":
+                src = b.get("source") or {}
+                parts.append({"inlineData": {"mimeType": src.get("media_type"), "data": src.get("data")}})
+            elif t == "tool_use":
+                names[b["id"]] = b["name"]
+                parts.append({"functionCall": {"name": b["name"], "args": b.get("input") or {}}})
+            elif t == "tool_result":
+                raw = b.get("content")
+                try:
+                    res = json.loads(raw) if isinstance(raw, str) else raw
+                except ValueError:
+                    res = raw
+                if not isinstance(res, dict):
+                    res = {"result": res}
+                if b.get("is_error"):
+                    res = {"error": raw}
+                fr = {"name": names.get(b.get("tool_use_id"), b.get("tool_use_id")), "response": res}
+                if not str(b.get("tool_use_id", "")).startswith("g:"):
+                    fr["id"] = b.get("tool_use_id")
+                parts.append({"functionResponse": fr})
+        if parts:
+            out.append({"role": role, "parts": parts})
+    return out
+
+
+def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int) -> dict:
+    body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": gemini_contents(messages),
+            "tools": gemini_tools(tools), "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+            "generationConfig": {"maxOutputTokens": max(max_tokens, 4096)}}
+    r = cli.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body)
+    if r.status_code >= 400:
+        raise LLMError(f"AI service error {r.status_code}")
+    cands = r.json().get("candidates") or []
+    if not cands or not (cands[0].get("content") or {}).get("parts"):
+        raise LLMError("Empty answer")
+    raw = cands[0]["content"]
+    raw.setdefault("role", "model")
+    blocks: list[dict] = []
+    for i, p in enumerate(raw["parts"]):
+        if p.get("functionCall"):
+            fc = p["functionCall"]
+            blocks.append({"type": "tool_use", "id": fc.get("id") or f"g:{time.time_ns()}:{i}", "name": fc.get("name", ""), "input": fc.get("args") or {}})
+        elif p.get("text") and not p.get("thought"):
+            blocks.append({"type": "text", "text": p["text"]})
+    stop = "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end"
+    return {"stop": stop, "content": blocks, "_gemini": raw}
+
+
+# ------------------------------------------------------------------ the admin's key check
+
+def list_models(provider: str, key: str, transport: dict | None = None) -> dict:
+    """Checks a key and lists the models it can use for the Advisor (text generation with tools)."""
+    t0 = time.monotonic()
+    with httpx.Client(timeout=20, **(transport or {})) as cli:
+        if provider == "gemini":
+            r = cli.get(f"{GEMINI_URL}/models", params={"pageSize": 200}, headers={"x-goog-api-key": key})
+            if r.status_code >= 400:
+                raise LLMError(_why(r))
+            models = [m["name"].removeprefix("models/") for m in r.json().get("models", [])
+                      if "generateContent" in (m.get("supportedGenerationMethods") or [])
+                      and not any(w in m["name"] for w in ("embedding", "tts", "image", "aqa", "imagen", "veo", "live", "audio"))]
+        else:
+            r = cli.get(f"{ANTHROPIC_URL}/models", params={"limit": 100}, headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+            if r.status_code >= 400:
+                raise LLMError(_why(r))
+            models = [m["id"] for m in r.json().get("data", [])]
+    return {"ok": True, "ms": round((time.monotonic() - t0) * 1000), "models": models}
+
+
+def _why(r: httpx.Response) -> str:
+    if r.status_code in (400, 401, 403):
+        return "The key was refused: check that it is right and that the API is enabled for its project"
+    if r.status_code == 429:
+        return "The key works but its quota is used up for now"
+    return f"The AI service answered {r.status_code}"

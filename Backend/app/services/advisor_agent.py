@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Field, FieldEnvProfile, IndexObservation, Note, Operation, PlantDetection, SamplePoint, SamplingPlan, YieldMap
-from app.services import geo, irrigation, knowledge, weather
+from app.services import geo, irrigation, knowledge, llm, weather
 
 MAX_STEPS = 8
 MAX_TOOL_CHARS = 12_000
@@ -694,8 +694,8 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
 
 def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, history: list[dict], focus_id: uuid.UUID | None,
         files_ctx: str = "", images: list[tuple[str, bytes]] | None = None, transport: dict | None = None,
-        on_event=None) -> dict:
-    """Run the agent. ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
+        on_event=None, provider: str = "anthropic") -> dict:
+    """Run the agent with ``provider``'s model (anthropic or gemini: app.services.llm speaks to either). ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
     ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check."""
     emit = on_event or (lambda _e: None)
     ctx = {"db": db, "org_id": org_id, "focus_id": focus_id}
@@ -731,20 +731,15 @@ def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, 
     with httpx.Client(timeout=60, **(transport or {})) as cli:
         for turn in range(MAX_STEPS + 1):
             emit({"type": "think", "turn": turn})
-            r = cli.post("https://api.anthropic.com/v1/messages",
-                         headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                         json={"model": model, "max_tokens": 1500, "system": SYSTEM, "tools": TOOLS, "messages": clean})
-            if r.status_code >= 400:
-                raise RuntimeError(f"AI service error {r.status_code}")
-            body = r.json()
-            blocks = body.get("content") or []
+            reply = llm.turn(cli, provider, key, model, SYSTEM, TOOLS, clean)
+            blocks = reply["content"]
             calls = [b for b in blocks if b.get("type") == "tool_use"]
-            if body.get("stop_reason") != "tool_use" or not calls:
+            if reply["stop"] != "tool_use" or not calls:
                 text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
                 if not text:
                     raise RuntimeError("Empty answer")
                 return {"answer": text, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
-            clean.append({"role": "assistant", "content": blocks})
+            clean.append({"role": "assistant", "content": blocks, **({"_gemini": reply["_gemini"]} if reply.get("_gemini") else {})})
             results = []
             for c in calls:
                 name, args = c.get("name", ""), c.get("input") or {}

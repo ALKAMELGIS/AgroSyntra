@@ -226,3 +226,89 @@ def test_stream_shows_each_step_then_the_checked_answer(client, make_account, ow
     # another organization's field is refused before anything streams
     assert client.post("/api/v1/assistant/chat/stream", headers=make_account().h, json={"message": "x", "field_id": fa}).status_code == 404
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})
+
+
+GEM_SENT: list = []
+
+
+def _gemini_script(request: httpx.Request) -> httpx.Response:
+    """Gemini: reads the comparison (a call with a thought signature and no id), then answers with a card. Claude is the
+    fallback; listing models checks the key."""
+    url = str(request.url)
+    if request.method == "GET" and "generativelanguage" in url:
+        assert request.headers["x-goog-api-key"] == "gem-key"
+        return httpx.Response(200, json={"models": [
+            {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+            {"name": "models/gemini-pro-latest", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+            {"name": "models/gemini-embedding-001", "supportedGenerationMethods": ["embedContent", "generateContent"]}]})
+    if "anthropic.com" in url:
+        return httpx.Response(200, json={"stop_reason": "end_turn", "content": [{"type": "text", "text": "Claude answered."}]})
+    body = json.loads(request.content)
+    GEM_SENT.append(body)
+    if "fail" in url:
+        return httpx.Response(500, json={"error": {"message": "boom"}})
+    assert request.headers["x-goog-api-key"] == "gem-key" and ":generateContent" in url
+    last = body["contents"][-1]
+    if not any("functionResponse" in p for p in last["parts"]):
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
+            {"text": "thinking", "thought": True},
+            {"functionCall": {"name": "compare_fields", "args": {"metric": "ndvi"}}, "thoughtSignature": "sig-1"}]}}]})
+    return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
+        {"functionCall": {"name": "answer", "args": {"headline": "Pivot B is the weakest: NDVI 0.31",
+                                                      "facts": [{"label": "NDVI", "value": "0.31"}], "sources": [{"label": "Sentinel-2", "kind": "farm"}]}},
+         "thoughtSignature": "sig-2"}]}}]})
+
+
+def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owner, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models import IndexObservation
+    from app.services import assistant, llm, weather
+
+    monkeypatch.setattr(weather, "forecast", _forecast)
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_gemini_script)})
+    a = make_account()
+    fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
+    with SessionLocal() as db:
+        db.add(IndexObservation(org_id=a.org_id, field_id=fb, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
+                                index="ndvi", mean=0.31, valid_fraction=0.9))
+        db.commit()
+    for p in ("anthropic", "gemini"):  # no keys left by other tests
+        client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "", "remove_key": p})
+    # the key check lists the models that generate text (embeddings left out); the key is not saved by the check
+    t = client.post("/api/v1/admin/assistant/test", headers=owner.h, json={"provider": "gemini", "secret": "gem-key"}).json()
+    assert t["ok"] and t["models"] == ["gemini-flash-latest", "gemini-pro-latest"]
+    assert client.post("/api/v1/admin/assistant/test", headers=owner.h, json={"provider": "gemini"}).status_code == 400
+    assert client.post("/api/v1/admin/assistant/test", headers=a.h, json={"provider": "gemini"}).status_code in (401, 403)
+
+    cfg = client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "gemini", "secret": "gem-key"}).json()
+    assert cfg["configured"] and cfg["chain"] == ["gemini"] and cfg["model"] == "gemini-flash-latest"
+    assert cfg["providers"]["gemini"]["has_secret"] and not cfg["providers"]["anthropic"]["has_secret"]
+    assert "gem-key" not in json.dumps(cfg)
+
+    GEM_SENT.clear()
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "Which field is weakest?"}).json()
+    assert r["source"] == "ai" and r["provider"] == "gemini" and r["card"]["checked"] is True
+    assert r["tools"] == ["compare_fields"]
+    first, second = GEM_SENT
+    # the tools went over in Gemini's schema: upper-case types, no keys it refuses
+    decl = {d["name"]: d for d in first["tools"][0]["functionDeclarations"]}
+    assert decl["compare_fields"]["parameters"]["properties"]["metric"] == {"type": "STRING"}
+    assert '"default":' not in json.dumps(first["tools"]) and decl["answer"]["parameters"]["type"] == "OBJECT"
+    # Gemini's own turn went back untouched (thought signature kept), then the result, matched to the call by name
+    model_turn = second["contents"][-2]
+    assert model_turn["role"] == "model" and model_turn["parts"][1]["thoughtSignature"] == "sig-1"
+    resp = second["contents"][-1]["parts"][0]["functionResponse"]
+    assert resp["name"] == "compare_fields" and "id" not in resp and resp["response"]["metric"] == "ndvi"
+
+    # with Claude's key saved too, a Gemini failure falls to Claude, then to the built-in advisor
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
+    cfg = client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "gemini", "model": "gemini-fail-test"}).json()
+    assert cfg["chain"] == ["gemini", "anthropic"] and cfg["providers"]["anthropic"]["model"] == llm.DEFAULT_MODEL["anthropic"]
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
+    assert r["provider"] == "anthropic" and r["answer"] == "Claude answered."
+    cfg = client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "gemini", "remove_key": "anthropic"}).json()
+    assert cfg["chain"] == ["gemini"]
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
+    assert r["source"] == "builtin"
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})

@@ -10,6 +10,7 @@ never invents numbers.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -19,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Alert, Field, FieldEnvProfile, IndexObservation, Operation, PlantDetection, SamplePoint, SamplingPlan, SensorStation
-from app.services import docs_ai, geo, irrigation, weather
+from app.services import docs_ai, geo, irrigation, llm, weather
 from app.services.fleet.secrets import seal, unseal
 from app.services.settings_store import get_setting, set_setting
 
@@ -39,29 +40,82 @@ def _cfg(db: Session) -> dict:
     return get_setting(db, "assistant") or {}
 
 
-def configured(db: Session) -> bool:
+# Stored as {"provider": the primary ("" = built-in only), "keys": {provider: sealed key}, "models": {provider: model}}.
+# Settings saved before Gemini came (one Anthropic key in "secret_enc", its model in "model") are read the same way.
+
+def _sealed(c: dict, prov: str) -> str | None:
+    return (c.get("keys") or {}).get(prov) or (c.get("secret_enc") if prov == "anthropic" else None)
+
+
+def _model(c: dict, prov: str) -> str:
+    m = (c.get("models") or {}).get(prov)
+    if not m and prov == "anthropic" and (c.get("provider") in ("anthropic", "") or not c.get("models")):
+        m = c.get("model")
+    return m or llm.DEFAULT_MODEL[prov]
+
+
+def key_of(db: Session, prov: str) -> str | None:
+    s = _sealed(_cfg(db), prov)
+    return (unseal(s) or {}).get("s") if s else None
+
+
+def chain(db: Session) -> list[str]:
+    """The providers to ask, in order: the primary, then the other one when it has a key (the built-in advisor after)."""
     c = _cfg(db)
-    return c.get("provider") == "anthropic" and bool(c.get("secret_enc"))
+    first = c.get("provider") or ""
+    if first not in llm.PROVIDERS or not _sealed(c, first):
+        return []
+    return [first] + [p for p in llm.PROVIDERS if p != first and _sealed(c, p)]
+
+
+def configured(db: Session) -> bool:
+    return bool(chain(db))
 
 
 def public_config(db: Session) -> dict:
     c = _cfg(db)
-    return {"provider": c.get("provider") or "", "model": c.get("model") or DEFAULT_MODEL, "has_secret": bool(c.get("secret_enc")),
-            "configured": configured(db)}
+    prov = c.get("provider") or ""
+    return {"provider": prov, "model": _model(c, prov) if prov in llm.PROVIDERS else DEFAULT_MODEL,
+            "has_secret": bool(prov in llm.PROVIDERS and _sealed(c, prov)), "configured": configured(db),
+            "providers": {p: {"has_secret": bool(_sealed(c, p)), "model": _model(c, p), "label": llm.LABEL[p]} for p in llm.PROVIDERS},
+            "chain": chain(db)}
 
 
 def save_config(db: Session, body: dict) -> None:
+    """``provider``: the primary ("" = the built-in advisor only); ``secret`` and ``model`` are that provider's (a key is
+    kept until replaced or removed with ``remove_key``)."""
     cur = _cfg(db)
     prov = body.get("provider") or ""
-    if prov not in ("", "anthropic"):
-        raise AssistantError("Provider must be anthropic (or empty for the built-in advisor)")
-    model = str(body.get("model") or DEFAULT_MODEL).strip()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.\-]{2,80}", model):
-        raise AssistantError("Model name looks wrong")
-    new = {"provider": prov, "model": model, "secret_enc": cur.get("secret_enc") if prov else None}
-    if body.get("secret"):
-        new["secret_enc"] = seal({"s": str(body["secret"]).strip()})
-    set_setting(db, "assistant", new)
+    if prov not in ("", *llm.PROVIDERS):
+        raise AssistantError("Provider must be anthropic or gemini (or empty for the built-in advisor)")
+    keys = {p: _sealed(cur, p) for p in llm.PROVIDERS if _sealed(cur, p)}
+    models = {p: _model(cur, p) for p in llm.PROVIDERS}
+    if prov:
+        model = str(body.get("model") or _model(cur, prov)).strip()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.\-]{2,80}", model):
+            raise AssistantError("Model name looks wrong")
+        models[prov] = model
+        if body.get("secret"):
+            keys[prov] = seal({"s": str(body["secret"]).strip()})
+    gone = body.get("remove_key")
+    if gone in keys:
+        keys.pop(gone)
+    set_setting(db, "assistant", {"provider": prov, "keys": keys, "models": models})
+
+
+def test_key(db: Session, prov: str, secret: str | None = None) -> dict:
+    """Checks a key (the one given, or the saved one) and lists the models it can use."""
+    if prov not in llm.PROVIDERS:
+        raise AssistantError("Unknown provider")
+    key = (secret or "").strip() or key_of(db, prov)
+    if not key:
+        raise AssistantError("No key saved for this provider")
+    try:
+        return llm.list_models(prov, key, _TRANSPORT)
+    except llm.LLMError as e:
+        raise AssistantError(str(e)) from e
+    except httpx.HTTPError as e:
+        raise AssistantError("The AI service could not be reached from this server") from e
 
 
 # ------------------------------------------------------------------ the farm snapshot
@@ -216,7 +270,7 @@ farm's fields, and say what is missing. Never claim to have read something that 
 
 def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str, files: str = "") -> str:
     c = _cfg(db)
-    key = (unseal(c["secret_enc"]) or {}).get("s")
+    key = key_of(db, "anthropic")
     if not key:
         raise AssistantError("The AI key is missing")
     msgs = [m for m in history[-8:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
@@ -244,28 +298,30 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
     the AI service, as (media type, bytes). With the AI configured, the Advisor agent answers (it looks data up with tools);
     otherwise, or when the AI service fails, the built-in advisor answers from the same data."""
     files = [f for f in (files or []) if f.kind != "image"]
-    if configured(db):
-        from app.services import advisor_agent
-        c = _cfg(db)
-        key = (unseal(c["secret_enc"]) or {}).get("s")
-        if key:
-            try:
-                ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
-                out = advisor_agent.ask(db, org_id, key=key, model=c.get("model") or DEFAULT_MODEL, question=question, history=history or [],
-                                        focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT,
-                                        on_event=on_event)
-                snap = snapshot(db, org_id, focus_id)
-                res = {"answer": out["answer"], "source": "ai", "tools": out["tools"], "used": out.get("used", []),
-                       "suggestions": suggestions(snap, question_lang(question, lang))}
-                if out.get("card"):
-                    res["card"] = out["card"]
-                    if out["card"].get("follow_ups"):
-                        res["suggestions"] = out["card"]["follow_ups"]
-                return res
-            except Exception:  # noqa: BLE001 - the farmer still gets an answer from the built-in advisor
-                db.rollback()
-                if on_event:
-                    on_event({"type": "fallback"})
+    from app.services import advisor_agent
+    c = _cfg(db)
+    for prov in chain(db):  # the primary model, then the other provider, then the built-in advisor below
+        key = key_of(db, prov)
+        if not key:
+            continue
+        try:
+            ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
+            out = advisor_agent.ask(db, org_id, key=key, model=_model(c, prov), question=question, history=history or [],
+                                    focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT,
+                                    on_event=on_event, provider=prov)
+            snap = snapshot(db, org_id, focus_id)
+            res = {"answer": out["answer"], "source": "ai", "provider": prov, "model": _model(c, prov), "tools": out["tools"],
+                   "used": out.get("used", []), "suggestions": suggestions(snap, question_lang(question, lang))}
+            if out.get("card"):
+                res["card"] = out["card"]
+                if out["card"].get("follow_ups"):
+                    res["suggestions"] = out["card"]["follow_ups"]
+            return res
+        except Exception:  # noqa: BLE001 - the farmer still gets an answer from the next provider or the built-in advisor
+            logging.getLogger(__name__).warning("assistant provider %s failed", prov, exc_info=True)
+            db.rollback()
+            if on_event:
+                on_event({"type": "fallback", "provider": prov})
     lang = question_lang(question, lang)
     snap = snapshot(db, org_id, focus_id)
     # a question about a named field ("…spraying on Pivot 2?") is answered for that field: its own water balance and

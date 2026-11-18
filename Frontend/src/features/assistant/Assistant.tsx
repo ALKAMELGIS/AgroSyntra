@@ -13,7 +13,7 @@ const PlantCamera = lazy(() => import("./PlantCamera"));
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
 type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[]; trace?: Trace; fresh?: boolean };
-type Reply = { answer: string; source: "ai" | "builtin"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
+type Reply = { answer: string; source: "ai" | "builtin"; provider?: "anthropic" | "gemini"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
 type Tab = "chat" | "files" | "plants" | "data";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
@@ -183,7 +183,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       }, stopper.current.signal);
       const r = streamed ?? await api<Reply>("/assistant/chat", { method: "POST", body });
       const steps = state.steps.filter((x) => x.state === "done");
-      const trace: Trace | undefined = steps.length ? { secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), steps, checked: r.card ? (checked ?? r.card.checked) : undefined } : undefined;
+      const trace: Trace | undefined = steps.length ? { secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), steps, checked: r.card ? (checked ?? r.card.checked) : undefined, via: r.provider === "gemini" ? "Gemini" : r.provider === "anthropic" ? "Claude" : undefined } : undefined;
       setMsgs((m) => {
         const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined, card: r.card, used: r.used, trace, fresh: true }];
         if (autoSpeak) setTimeout(() => speak(r.answer, next.length - 1), 0);

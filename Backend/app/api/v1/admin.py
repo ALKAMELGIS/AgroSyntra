@@ -532,10 +532,22 @@ def save_assistant_settings(request: Request, body: dict = Body(...), admin: Use
         assistant.save_config(db, body)
     except assistant.AssistantError as e:
         raise BadRequest(str(e)) from e
-    audit(db, "admin.assistant_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret"))},
+    audit(db, "admin.assistant_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret")),
+                                                                   "removed_key": body.get("remove_key")},
           ip=client_ip(request))
     db.commit()
     return assistant.public_config(db)
+
+
+@router.post("/assistant/test")
+def test_assistant_key(body: dict = Body(...), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    """Checks a provider's key (typed, or the saved one) and lists the models it can use. The key is not saved here."""
+    from app.services import assistant
+
+    try:
+        return assistant.test_key(db, str(body.get("provider") or ""), body.get("secret"))
+    except assistant.AssistantError as e:
+        raise BadRequest(str(e)) from e
 
 
 # ------------------------------------------------------------------ John Deere Operations Center application (used by every organisation)
