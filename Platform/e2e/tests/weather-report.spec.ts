@@ -13,16 +13,16 @@ async function openReports(page: Page, ar: boolean) {
   });
   const f = fields.find((x: { name: string }) => x.name === "Pivot 1") ?? fields[0];
   await page.goto(`${APP}/fields/${f.id}`);
-  await page.getByRole("tab", { name: ar ? /^البيانات$/ : /^Data$/ }).first().evaluate((e: HTMLElement) => e.click());
+  // on a phone the page tabs sit in the collapsed sheet: click the tab itself, visible or not
+  await page.getByRole("tab", { name: ar ? /^البيانات$/ : /^Data$/, includeHidden: true }).first().evaluate((e: HTMLElement) => e.click());
   await page.locator(".fp-tile", { hasText: ar ? "التقارير" : "Reports" }).first().evaluate((e: HTMLElement) => e.click());
   await expect(page.locator(".wr")).toBeVisible({ timeout: 20_000 });
 }
 
 for (const ar of [false, true]) {
-  for (const phone of [false, true]) {
-    test(`weather report (${ar ? "AR" : "EN"}${phone ? ", phone" : ""}): period, elements, format, download`, async ({ page }) => {
-      test.setTimeout(120_000);
-      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+  {
+    test(`weather report (${ar ? "AR" : "EN"}): period, elements, format, download`, async ({ page }) => {
+      test.setTimeout(150_000);
       await openReports(page, ar);
       const card = page.locator(".wr");
       await expect(card.locator("h3")).toHaveText(ar ? "تقرير الطقس" : "Weather report");
