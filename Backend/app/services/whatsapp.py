@@ -4,6 +4,7 @@ Messages a business starts must use a template approved by Meta. AgroSyntra need
 body variables — {{1}} a short heading, {{2}} the details — e.g. "*{{1}}*\\n{{2}}". "Text" mode sends free text instead, which
 only works inside the 24-hour window after the farmer wrote to the number (handy for testing and the Twilio sandbox).
 """
+
 from __future__ import annotations
 
 import json
@@ -54,8 +55,7 @@ def configured(db: Session) -> bool:
 
 def public_config(db: Session) -> dict:
     c = _cfg(db)
-    return {**{k: c.get(k) or "" for k in PUBLIC_KEYS}, "mode": c.get("mode") or "template", "has_secret": bool(c.get("secret_enc")),
-            "configured": configured(db)}
+    return {**{k: c.get(k) or "" for k in PUBLIC_KEYS}, "mode": c.get("mode") or "template", "has_secret": bool(c.get("secret_enc")), "configured": configured(db)}
 
 
 def save_config(db: Session, body: dict) -> None:
@@ -96,8 +96,14 @@ def send(db: Session, to: str, heading: str, details: str, lang: str = "ar") -> 
                 body |= {"type": "text", "text": {"body": f"*{heading}*\n{details}"[:4000], "preview_url": False}}
             else:
                 code = c.get(f"lang_code_{lang}") or ("ar" if lang == "ar" else "en")
-                body |= {"type": "template", "template": {"name": tpl, "language": {"code": code}, "components": [
-                    {"type": "body", "parameters": [{"type": "text", "text": _clean(heading, 120)}, {"type": "text", "text": _clean(details, 900)}]}]}}
+                body |= {
+                    "type": "template",
+                    "template": {
+                        "name": tpl,
+                        "language": {"code": code},
+                        "components": [{"type": "body", "parameters": [{"type": "text", "text": _clean(heading, 120)}, {"type": "text", "text": _clean(details, 900)}]}],
+                    },
+                }
             with httpx.Client(timeout=httpx.Timeout(20, connect=10), transport=_TRANSPORT.get("meta")) as h:
                 r = h.post(f"{GRAPH}/{c['meta_phone_number_id']}/messages", json=body, headers={"Authorization": f"Bearer {secret}"})
             if r.status_code >= 400:

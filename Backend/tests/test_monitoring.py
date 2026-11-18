@@ -1,4 +1,5 @@
 """Automatic monitoring: new images → observations + alerts, vegetation drop located on the field, weather alerts."""
+
 from datetime import date, timedelta
 
 import numpy as np
@@ -15,8 +16,7 @@ BASE = "/api/v1"
 def scenes(monkeypatch):
     today = date.today()
     d1, d2 = today - timedelta(days=9), today - timedelta(days=2)
-    sc = [{"id": f"S2X_MON_{d:%Y%m%d}_{i}", "date": d.isoformat(), "datetime": f"{d}T09:00:00Z", "cloud_cover": 1.0, "assets": {}}
-          for i, d in enumerate((d1, d2))]
+    sc = [{"id": f"S2X_MON_{d:%Y%m%d}_{i}", "date": d.isoformat(), "datetime": f"{d}T09:00:00Z", "cloud_cover": 1.0, "assets": {}} for i, d in enumerate((d1, d2))]
     monkeypatch.setattr(sentinel, "search_scenes", lambda g, s, e, max_cloud=40, limit=50: [x for x in sc if s.isoformat() <= x["date"] <= e.isoformat()])
     monkeypatch.setattr(sentinel, "get_scene", lambda sid: next(x for x in sc if x["id"] == sid))
 
@@ -29,11 +29,15 @@ def scenes(monkeypatch):
             st.bands["nir"] = nir
             st.bands["swir16"] = (nir * 0.95).astype(np.float32)
         return st
+
     monkeypatch.setattr(indices, "read_bands", read)
     indices._BAND_STACK_CACHE.clear()
     days = [(today + timedelta(days=i)).isoformat() for i in range(4)]
-    monkeypatch.setattr(weather, "forecast", lambda db, lat, lon: {"daily": {"time": days, "temperature_2m_max": [38, 47, 39, 40],
-                        "temperature_2m_min": [26, 30, 27, 27], "wind_speed_10m_max": [15, 18, 45, 12], "precipitation_sum": [0, 0, 0, 0]}})
+    monkeypatch.setattr(
+        weather,
+        "forecast",
+        lambda db, lat, lon: {"daily": {"time": days, "temperature_2m_max": [38, 47, 39, 40], "temperature_2m_min": [26, 30, 27, 27], "wind_speed_10m_max": [15, 18, 45, 12], "precipitation_sum": [0, 0, 0, 0]}},
+    )
     return sc
 
 
@@ -59,6 +63,7 @@ def test_monitoring_new_image_drop_and_weather_alerts(client, make_account, scen
 
     from app.db.session import SessionLocal
     from app.models import MonitoringState
+
     db = SessionLocal()
     db.query(MonitoringState).update({"last_run_at": datetime.now(UTC) - td(hours=1)})
     db.commit()

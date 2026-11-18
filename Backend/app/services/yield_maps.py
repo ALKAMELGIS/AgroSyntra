@@ -8,6 +8,7 @@ yield-monitor practice (Sudduth & Drummond 2007; Lyle et al. 2014), in this orde
 The clean points are gridded at 10 m (median per cell), small gaps are filled from neighbours and the grid is lightly
 smoothed. Everything is reported in t/ha.
 """
+
 from __future__ import annotations
 
 import csv
@@ -35,8 +36,7 @@ MAX_POINTS = 1_500_000
 
 # Column-name hints used by John Deere, Case IH / New Holland, Trimble, Ag Leader, Climate exports.
 # (Shapefile truncates names to 10 characters: "Yld_Mass_Dry" → "Yld_Mass_D"; mass is preferred over volume.)
-_YIELD_HINTS = [r"^yld_?mass_?d", r"^dry_?yield", r"^yield_?dry", r"dry.*yield", r"^yld_?mass", r"^yld_?vol_?d", r"^yld_?vol",
-                r"^yield$", r"^yld$", r"yield", r"^yld", r"ertrag", r"rendimiento", r"rendement"]
+_YIELD_HINTS = [r"^yld_?mass_?d", r"^dry_?yield", r"^yield_?dry", r"dry.*yield", r"^yld_?mass", r"^yld_?vol_?d", r"^yld_?vol", r"^yield$", r"^yld$", r"yield", r"^yld", r"ertrag", r"rendimiento", r"rendement"]
 _SPEED_HINTS = [r"^speed", r"^spd", r"velocity", r"ground_?speed", r"^vel"]
 _MOIST_HINTS = [r"moist", r"humid", r"^h2o"]
 _LON_HINTS = [r"^lon", r"^lng", r"^long", r"^x$", r"easting", r"longitude"]
@@ -196,13 +196,18 @@ def describe(p: Points, field_geom) -> dict:
     cols = []
     for n, a in p.cols.items():
         f = a[np.isfinite(a)]
-        cols.append({"name": n, "min": float(f.min()) if f.size else None, "max": float(f.max()) if f.size else None,
-                     "median": float(np.median(f)) if f.size else None, "valid": int(f.size)})
+        cols.append({"name": n, "min": float(f.min()) if f.size else None, "max": float(f.max()) if f.size else None, "median": float(np.median(f)) if f.size else None, "valid": int(f.size)})
     gp, crs = geo.to_utm(field_geom)
     inside = _inside_mask(p, gp, crs, buffer_m=0)
-    return {"n_points": int(p.lon.size), "columns": cols, "yield_column": ycol, "unit": guess_unit(p.cols.get(ycol), ycol) if ycol else "t/ha",
-            "speed_column": _match(names, _SPEED_HINTS), "moisture_column": _match(names, _MOIST_HINTS),
-            "inside_pct": round(100 * float(inside.mean()), 1)}
+    return {
+        "n_points": int(p.lon.size),
+        "columns": cols,
+        "yield_column": ycol,
+        "unit": guess_unit(p.cols.get(ycol), ycol) if ycol else "t/ha",
+        "speed_column": _match(names, _SPEED_HINTS),
+        "moisture_column": _match(names, _MOIST_HINTS),
+        "inside_pct": round(100 * float(inside.mean()), 1),
+    }
 
 
 def guess_unit(values: np.ndarray | None, colname: str | None) -> str:
@@ -311,7 +316,7 @@ def clean_and_grid(p: Points, field_geom, yield_column: str, unit: str, crop: st
     # local outliers: compare each point with the 3×3-cell (≈30 m) neighbourhood median
     g0 = cell_median(keep)
     pad = np.pad(g0, 1, constant_values=np.nan)
-    stack = np.stack([pad[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+    stack = np.stack([pad[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         local = np.nanmedian(stack, axis=0)
@@ -340,7 +345,7 @@ def clean_and_grid(p: Points, field_geom, yield_column: str, unit: str, crop: st
             m = np.nanmean(nb, axis=0)
         filled = np.where(gap & (cnt >= 2), m, filled)
     pd = np.pad(filled, 1, constant_values=np.nan)
-    nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+    nb = np.stack([pd[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         smooth = np.where(np.isfinite(filled), np.nanmean(nb, axis=0), np.nan).astype(np.float32)
@@ -353,21 +358,25 @@ def clean_and_grid(p: Points, field_geom, yield_column: str, unit: str, crop: st
     cell_ha = CELL * CELL / 10_000
     field_ha = float(inside.sum()) * cell_ha
     stats = {
-        "mean_t_ha": round(float(vals.mean()), 3), "median_t_ha": round(float(np.median(vals)), 3),
-        "p10_t_ha": round(float(np.percentile(vals, 10)), 3), "p90_t_ha": round(float(np.percentile(vals, 90)), 3),
-        "min_t_ha": round(float(vals.min()), 3), "max_t_ha": round(float(vals.max()), 3),
+        "mean_t_ha": round(float(vals.mean()), 3),
+        "median_t_ha": round(float(np.median(vals)), 3),
+        "p10_t_ha": round(float(np.percentile(vals, 10)), 3),
+        "p90_t_ha": round(float(np.percentile(vals, 90)), 3),
+        "min_t_ha": round(float(vals.min()), 3),
+        "max_t_ha": round(float(vals.max()), 3),
         "cv_pct": round(float(vals.std() / vals.mean() * 100), 1) if vals.mean() else None,
         "coverage_pct": round(100 * float(valid.sum()) / max(int(inside.sum()), 1), 1),
         "measured_cells_pct": round(100 * float((measured & inside).sum()) / max(int(inside.sum()), 1), 1),
         "area_ha": round(field_ha, 2),
         "total_t": round(float(vals.mean()) * field_ha, 1),
-        "points_raw": int(n), "points_clean": int(keep.sum()), "removed": removed,
+        "points_raw": int(n),
+        "points_clean": int(keep.sum()),
+        "removed": removed,
     }
     vmin, vmax = float(np.percentile(vals, 3)), float(np.percentile(vals, 97))
     st = SimpleNamespace(valid=valid, inside=inside, transform=transform, geom_proj=gp)
     png = indices.render_smooth(np.where(valid, smooth, 0).astype(np.float32), st, YIELD_RAMP, vmin, vmax, upscale=4)
-    return {"grid": smooth, "transform": transform, "crs": crs, "stats": stats, "png": png, "range": [round(vmin, 3), round(vmax, 3)],
-            "corners": indices.corners(transform, smooth.shape, crs)}
+    return {"grid": smooth, "transform": transform, "crs": crs, "stats": stats, "png": png, "range": [round(vmin, 3), round(vmax, 3)], "corners": indices.corners(transform, smooth.shape, crs)}
 
 
 def pack_grid(grid: np.ndarray, transform: Affine, crs) -> bytes:
@@ -385,8 +394,7 @@ def geotiff(grid: np.ndarray, transform: Affine, crs, units: str = "t/ha", sourc
     import rasterio
 
     with rasterio.MemoryFile() as mf:
-        with mf.open(driver="GTiff", width=grid.shape[1], height=grid.shape[0], count=1, dtype="float32", crs=crs, transform=transform,
-                     nodata=-9999, compress="deflate") as ds:
+        with mf.open(driver="GTiff", width=grid.shape[1], height=grid.shape[0], count=1, dtype="float32", crs=crs, transform=transform, nodata=-9999, compress="deflate") as ds:
             ds.write(np.where(np.isfinite(grid), grid, -9999).astype(np.float32), 1)
             ds.update_tags(units=units, source=source)
         return mf.read()
@@ -405,18 +413,23 @@ def report(grid: np.ndarray, transform: Affine, crs, field_mean: float, zones: l
     if zones:
         for z in zones:
             mean, ha, _ = _mean_in(grid, transform, crs, z["geom"])
-            out["zones"].append({"zone_class": z["zone_class"], "name": z.get("name") or f"Zone {z['zone_class']}", "area_ha": round(ha, 2),
-                                 "mean_t_ha": round(mean, 3) if mean is not None else None,
-                                 "vs_field_pct": round((mean / field_mean - 1) * 100, 1) if mean and field_mean else None,
-                                 "total_t": round(mean * ha, 1) if mean is not None else None})
+            out["zones"].append(
+                {
+                    "zone_class": z["zone_class"],
+                    "name": z.get("name") or f"Zone {z['zone_class']}",
+                    "area_ha": round(ha, 2),
+                    "mean_t_ha": round(mean, 3) if mean is not None else None,
+                    "vs_field_pct": round((mean / field_mean - 1) * 100, 1) if mean and field_mean else None,
+                    "total_t": round(mean * ha, 1) if mean is not None else None,
+                }
+            )
     if rx and zones:
         prod = (rx.get("products") or [{}])[0]
         rates = prod.get("rates") or {}
         for zrow in out["zones"]:
             r = rates.get(str(zrow["zone_class"]))
             if r is not None and zrow["mean_t_ha"] is not None:
-                out["rates"].append({"zone_class": zrow["zone_class"], "rate": float(r), "unit": prod.get("unit", ""), "mean_t_ha": zrow["mean_t_ha"],
-                                     "area_ha": zrow["area_ha"]})
+                out["rates"].append({"zone_class": zrow["zone_class"], "rate": float(r), "unit": prod.get("unit", ""), "mean_t_ha": zrow["mean_t_ha"], "area_ha": zrow["area_ha"]})
         out["product"] = {"name": prod.get("name", ""), "unit": prod.get("unit", ""), "standard_rate": prod.get("standard_rate")}
         trial = rx.get("trial_geojson")
         if trial and trial.get("features"):
@@ -435,23 +448,44 @@ def report(grid: np.ndarray, transform: Affine, crs, field_mean: float, zones: l
                     zc, _, nc = _mean_in(grid, transform, crs, zg.intersection(cu)) if zg.intersects(cu) else (None, 0, 0)
                     zt, _, nt = _mean_in(grid, transform, crs, zg.intersection(tu)) if zg.intersects(tu) else (None, 0, 0)
                     if zc is not None and zt is not None and nc >= 3 and nt >= 3:
-                        per_zone.append({"zone_class": z["zone_class"], "control_t_ha": round(zc, 3), "vra_t_ha": round(zt, 3),
-                                         "diff_t_ha": round(zt - zc, 3), "diff_pct": round((zt / zc - 1) * 100, 1) if zc else None})
+                        per_zone.append(
+                            {"zone_class": z["zone_class"], "control_t_ha": round(zc, 3), "vra_t_ha": round(zt, 3), "diff_t_ha": round(zt - zc, 3), "diff_pct": round((zt / zc - 1) * 100, 1) if zc else None}
+                        )
                 if cm is not None and tm is not None:
-                    out["trial"] = {"control_t_ha": round(cm, 3), "vra_t_ha": round(tm, 3), "diff_t_ha": round(tm - cm, 3),
-                                    "diff_pct": round((tm / cm - 1) * 100, 1) if cm else None, "control_ha": round(cha, 2), "vra_ha": round(tha, 2),
-                                    "reliable": ck >= 30 and tk >= 30, "per_zone": per_zone}
+                    out["trial"] = {
+                        "control_t_ha": round(cm, 3),
+                        "vra_t_ha": round(tm, 3),
+                        "diff_t_ha": round(tm - cm, 3),
+                        "diff_pct": round((tm / cm - 1) * 100, 1) if cm else None,
+                        "control_ha": round(cha, 2),
+                        "vra_ha": round(tha, 2),
+                        "reliable": ck >= 30 and tk >= 30,
+                        "per_zone": per_zone,
+                    }
     return out
 
 
 # How a crop's harvest is carried, for the yield card: grain in sacks, grass hay and legume hay in small square bales
 # (golden / green), vegetables and fruit in crates, dates in cartons. Unknown crops: sacks.
-LOAD_KIND = {"rhodes grass": "grass", "alfalfa": "legume", "berseem": "legume", "tomato": "veg", "cucumber": "veg", "potato": "veg",
-             "onion": "veg", "citrus": "veg", "mango": "veg", "olive": "veg", "date palm": "dates"}
-_LOAD_WORDS = (("grass", ("rhodes", "sudan grass", "sudangrass", "grass hay", "رودس", "حشيشة", "ثمام")),
-               ("legume", ("alfalfa", "lucerne", "berseem", "clover", "برسيم", "فصة", "جت")),
-               ("dates", ("date", "palm", "تمر", "نخيل", "نخل")),
-               ("veg", ("tomato", "cucumber", "pepper", "potato", "onion", "vegetable", "طماطم", "بندورة", "خيار", "فلفل", "بطاطس", "بصل", "خضار")))
+LOAD_KIND = {
+    "rhodes grass": "grass",
+    "alfalfa": "legume",
+    "berseem": "legume",
+    "tomato": "veg",
+    "cucumber": "veg",
+    "potato": "veg",
+    "onion": "veg",
+    "citrus": "veg",
+    "mango": "veg",
+    "olive": "veg",
+    "date palm": "dates",
+}
+_LOAD_WORDS = (
+    ("grass", ("rhodes", "sudan grass", "sudangrass", "grass hay", "رودس", "حشيشة", "ثمام")),
+    ("legume", ("alfalfa", "lucerne", "berseem", "clover", "برسيم", "فصة", "جت")),
+    ("dates", ("date", "palm", "تمر", "نخيل", "نخل")),
+    ("veg", ("tomato", "cucumber", "pepper", "potato", "onion", "vegetable", "طماطم", "بندورة", "خيار", "فلفل", "بطاطس", "بصل", "خضار")),
+)
 
 
 def load_kind(crop: str) -> str:
@@ -489,8 +523,15 @@ def yield_classes(grid: np.ndarray, transform: Affine, n: int = 5) -> dict:
         m = cls == c
         cnt = int(m.sum())
         mean = float(grid[m].mean()) if cnt else None
-        rows.append({"k": c, "lo": breaks[c - 2] if c > 1 else None, "hi": breaks[c - 1] if c <= len(breaks) else None,
-                     "area_ha": round(cnt * cell_ha, 3), "pct": round(100 * cnt / total, 2), "mean_t_ha": round(mean, 3) if mean is not None else None,
-                     "total_t": round(mean * cnt * cell_ha, 2) if mean is not None else 0.0})
-    return {"n": k, "breaks": breaks, "classes": rows, "w": int(grid.shape[1]), "h": int(grid.shape[0]), "pixel_ha": round(cell_ha, 6),
-            "grid": base64.b64encode(np.ascontiguousarray(cls).tobytes()).decode()}
+        rows.append(
+            {
+                "k": c,
+                "lo": breaks[c - 2] if c > 1 else None,
+                "hi": breaks[c - 1] if c <= len(breaks) else None,
+                "area_ha": round(cnt * cell_ha, 3),
+                "pct": round(100 * cnt / total, 2),
+                "mean_t_ha": round(mean, 3) if mean is not None else None,
+                "total_t": round(mean * cnt * cell_ha, 2) if mean is not None else 0.0,
+            }
+        )
+    return {"n": k, "breaks": breaks, "classes": rows, "w": int(grid.shape[1]), "h": int(grid.shape[0]), "pixel_ha": round(cell_ha, 6), "grid": base64.b64encode(np.ascontiguousarray(cls).tobytes()).decode()}

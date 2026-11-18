@@ -1,5 +1,6 @@
 """Earth Search engine: real windowed COG reads (local Cloud-Optimized GeoTIFFs stand in for the AWS archive), exact
 reflectance scaling and cloud masking, any-formula time series as a job, GeoTIFF export in the scene's CRS, disk cache."""
+
 import time
 
 import numpy as np
@@ -17,8 +18,21 @@ ORIGIN = (250000.0, 2700600.0)
 
 def _cog(path, arr, res):
     h, w = arr.shape
-    with rasterio.open(path, "w", driver="GTiff", height=h, width=w, count=1, dtype=arr.dtype, crs="EPSG:32640",
-                       transform=from_origin(ORIGIN[0], ORIGIN[1], res, res), tiled=True, blockxsize=256, blockysize=256, compress="deflate") as dst:
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=h,
+        width=w,
+        count=1,
+        dtype=arr.dtype,
+        crs="EPSG:32640",
+        transform=from_origin(ORIGIN[0], ORIGIN[1], res, res),
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        compress="deflate",
+    ) as dst:
         dst.write(arr, 1)
 
 
@@ -40,8 +54,7 @@ def local_scene(tmp_path):
     scl[:5, :] = 9  # cloud (high probability) over the top 100 m
     _cog(tmp_path / "scl.tif", scl, 20)
     assets["scl"] = {"href": str(tmp_path / "scl.tif"), "scale": None, "offset": None}
-    return {"id": "S2A_40RBN_20260901_0_L2A", "date": "2026-09-01", "cloud_cover": 8.0, "mgrs_tile": "40RBN",
-            "processing_baseline": "05.11", "boa_offset_applied": True, "assets": assets}
+    return {"id": "S2A_40RBN_20260901_0_L2A", "date": "2026-09-01", "cloud_cover": 8.0, "mgrs_tile": "40RBN", "processing_baseline": "05.11", "boa_offset_applied": True, "assets": assets}
 
 
 def _field_4326():
@@ -101,8 +114,7 @@ def test_series_job_geotiff_api_and_disk_cache(client, make_account, local_scene
     monkeypatch.setattr(sentinel, "search_scenes", lambda *a_, **k: scenes)
     monkeypatch.setattr(sentinel, "get_scene", lambda sid: next(s for s in scenes if s["id"] == sid))
 
-    r = client.post(f"/api/v1/fields/{fid}/spectral/series", headers=a.h,
-                    json={"preset": "ndvi", "start": "2026-06-01", "end": "2026-09-30"})
+    r = client.post(f"/api/v1/fields/{fid}/spectral/series", headers=a.h, json={"preset": "ndvi", "start": "2026-06-01", "end": "2026-09-30"})
     assert r.status_code == 202, r.text
     job = r.json()
     for _ in range(100):

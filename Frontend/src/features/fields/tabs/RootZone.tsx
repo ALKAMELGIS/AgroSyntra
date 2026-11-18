@@ -39,7 +39,7 @@ function layerWater(depl: number, taw: number): number[] {
   return d.map((x) => (cap > 0 ? 1 - x / cap : 0));
 }
 /** Water-stress coefficient Ks (FAO-56): 1 while depletion ≤ RAW, falls linearly to 0 at TAW. */
-export function ks(depl: number, taw: number, raw: number): number {
+function ks(depl: number, taw: number, raw: number): number {
   return depl <= raw ? 1 : Math.max(0, Math.min(1, (taw - depl) / Math.max(1e-6, taw - raw)));
 }
 

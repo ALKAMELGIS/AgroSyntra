@@ -13,6 +13,7 @@ Rates are written as ISO 11783-11 setpoint DDIs:
     0x000B Setpoint Count Per Area Application Rate  (1/m²,   resolution 0.001)   seeds/ha, plants/ha, units/ha
 and every product gets a value presentation (VPN) so the terminal shows the familiar unit.
 """
+
 from __future__ import annotations
 
 import io
@@ -31,9 +32,15 @@ from app.services.exports import rate_for
 
 # unit -> (DDI, factor: integer value = rate × factor, decimals shown)
 UNITS: dict[str, tuple[str, float, int]] = {
-    "kg/ha": ("0006", 100.0, 1), "t/ha": ("0006", 100_000.0, 3), "g/ha": ("0006", 0.1, 0),
-    "l/ha": ("0001", 10_000.0, 2), "ml/ha": ("0001", 10.0, 0), "m3/ha": ("0001", 10_000_000.0, 3),
-    "seeds/ha": ("000B", 0.1, 0), "plants/ha": ("000B", 0.1, 0), "units/ha": ("000B", 0.1, 0),
+    "kg/ha": ("0006", 100.0, 1),
+    "t/ha": ("0006", 100_000.0, 3),
+    "g/ha": ("0006", 0.1, 0),
+    "l/ha": ("0001", 10_000.0, 2),
+    "ml/ha": ("0001", 10.0, 0),
+    "m3/ha": ("0001", 10_000_000.0, 3),
+    "seeds/ha": ("000B", 0.1, 0),
+    "plants/ha": ("000B", 0.1, 0),
+    "units/ha": ("000B", 0.1, 0),
 }
 INT32_MAX = 2_147_483_647
 ZONE_COLOURS = [0, 2, 4, 6, 8, 10, 12, 14]  # ISO 11783 colour palette indices
@@ -73,16 +80,16 @@ def _pln(parent: ET.Element, poly: Polygon, ptype: str, name: str = "") -> None:
             ET.SubElement(lsg, "PNT", {"A": "2", "C": f"{y:.9f}", "D": f"{x:.9f}"})
 
 
-def task_zip(parts: list[dict], products: list[dict], *, task_name: str, field_name: str, field_geom, field_area_ha: float,
-             farm_name: str = "", customer: str = "", mode: str = "grid", cell_m: float = 5.0) -> bytes:
+def task_zip(
+    parts: list[dict], products: list[dict], *, task_name: str, field_name: str, field_geom, field_area_ha: float, farm_name: str = "", customer: str = "", mode: str = "grid", cell_m: float = 5.0
+) -> bytes:
     """parts: task-map parts [{zone_class, geom (WGS84), role}] as produced by exports.task_features."""
     if not parts:
         raise IsoxmlError("Nothing to export")
     check_products(products)
     if mode not in ("grid", "zones"):
         raise IsoxmlError("mode must be grid or zones")
-    root = ET.Element("ISO11783_TaskData", {"VersionMajor": "4", "VersionMinor": "2", "ManagementSoftwareManufacturer": "AgroSyntra",
-                                            "ManagementSoftwareVersion": "1.0", "DataTransferOrigin": "1"})
+    root = ET.Element("ISO11783_TaskData", {"VersionMajor": "4", "VersionMinor": "2", "ManagementSoftwareManufacturer": "AgroSyntra", "ManagementSoftwareVersion": "1.0", "DataTransferOrigin": "1"})
     ET.SubElement(root, "CTR", {"A": "CTR1", "B": (customer or "Customer")[:32]})
     ET.SubElement(root, "FRM", {"A": "FRM1", "B": (farm_name or "Farm")[:32], "I": "CTR1"})
     pfd = ET.SubElement(root, "PFD", {"A": "PFD1", "C": field_name[:32] or "Field", "D": str(int(round(field_area_ha * 10_000))), "E": "CTR1", "F": "FRM1"})
@@ -103,8 +110,7 @@ def task_zip(parts: list[dict], products: list[dict], *, task_name: str, field_n
     files: dict[str, bytes] = {}
     if mode == "grid":
         # TZN 1 = grid template (its PDVs give the DDI order of the binary), TZN 2 = out of field, TZN 3 = position lost
-        tsk = ET.SubElement(root, "TSK", {"A": "TSK1", "B": task_name[:32] or "VRA", "C": "CTR1", "D": "FRM1", "E": "PFD1", "G": "1",
-                                          "H": "1", "I": "3", "J": "2"})
+        tsk = ET.SubElement(root, "TSK", {"A": "TSK1", "B": task_name[:32] or "VRA", "C": "CTR1", "D": "FRM1", "E": "PFD1", "G": "1", "H": "1", "I": "3", "J": "2"})
         t1 = ET.SubElement(tsk, "TZN", {"A": "1", "B": "Prescription", "C": "0"})
         pdvs(t1, std)
         pdvs(ET.SubElement(tsk, "TZN", {"A": "2", "B": "Out of field", "C": "1"}), zero)
@@ -126,13 +132,11 @@ def task_zip(parts: list[dict], products: list[dict], *, task_name: str, field_n
         cells = np.stack(grids, axis=-1).astype("<i4")  # (row south→north, col west→east, product)
         data = cells.tobytes(order="C")
         files["GRD00001.BIN"] = data
-        ET.SubElement(tsk, "GRD", {"A": f"{miny:.9f}", "B": f"{minx:.9f}", "C": f"{dlat:.12f}", "D": f"{dlon:.12f}", "E": str(cols), "F": str(rows),
-                                   "G": "GRD00001", "H": str(len(data)), "I": "2", "J": "1"})
+        ET.SubElement(tsk, "GRD", {"A": f"{miny:.9f}", "B": f"{minx:.9f}", "C": f"{dlat:.12f}", "D": f"{dlon:.12f}", "E": str(cols), "F": str(rows), "G": "GRD00001", "H": str(len(data)), "I": "2", "J": "1"})
     else:
         codes = sorted({(z["zone_class"], z.get("role", "zone")) for z in parts})
         code_of = {k: i + 4 for i, k in enumerate(codes)}  # 1..3 reserved as above
-        tsk = ET.SubElement(root, "TSK", {"A": "TSK1", "B": task_name[:32] or "VRA", "C": "CTR1", "D": "FRM1", "E": "PFD1", "G": "1",
-                                          "H": "1", "I": "3", "J": "2"})
+        tsk = ET.SubElement(root, "TSK", {"A": "TSK1", "B": task_name[:32] or "VRA", "C": "CTR1", "D": "FRM1", "E": "PFD1", "G": "1", "H": "1", "I": "3", "J": "2"})
         pdvs(ET.SubElement(tsk, "TZN", {"A": "1", "B": "Default", "C": "0"}), std)
         pdvs(ET.SubElement(tsk, "TZN", {"A": "2", "B": "Out of field", "C": "1"}), zero)
         pdvs(ET.SubElement(tsk, "TZN", {"A": "3", "B": "Position lost", "C": "3"}), std)
@@ -151,12 +155,13 @@ def task_zip(parts: list[dict], products: list[dict], *, task_name: str, field_n
         zf.writestr("TASKDATA/TASKDATA.XML", xml)
         for n, b in files.items():
             zf.writestr(f"TASKDATA/{n}", b)
-        zf.writestr("TASKDATA/README.txt",
-                    "ISO 11783-10 task data generated by AgroSyntra.\n"
-                    "Copy the TASKDATA folder to the root of a USB stick and import it on the terminal (Task controller / ISOXML).\n"
-                    f"Rates: {'grid type 2, ' + str(cell_m) + ' m cells' if mode == 'grid' else 'treatment-zone polygons'}; "
-                    "control strips (if any) carry the standard rate.\n"
-                    + "".join(f"PDT{i}: {p['name']} ({p['unit']})\n" for i, p in enumerate(products, start=1)))
+        zf.writestr(
+            "TASKDATA/README.txt",
+            "ISO 11783-10 task data generated by AgroSyntra.\n"
+            "Copy the TASKDATA folder to the root of a USB stick and import it on the terminal (Task controller / ISOXML).\n"
+            f"Rates: {'grid type 2, ' + str(cell_m) + ' m cells' if mode == 'grid' else 'treatment-zone polygons'}; "
+            "control strips (if any) carry the standard rate.\n" + "".join(f"PDT{i}: {p['name']} ({p['unit']})\n" for i, p in enumerate(products, start=1)),
+        )
     return buf.getvalue()
 
 
@@ -172,4 +177,3 @@ def read_grid(zip_bytes: bytes) -> tuple[ET.Element, np.ndarray | None]:
     n = len(root.findall("PDT"))
     assert len(raw) == cols * rows * n * 4 == int(grd.get("H"))
     return root, np.frombuffer(raw, dtype="<i4").reshape(rows, cols, n)
-

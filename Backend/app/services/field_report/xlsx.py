@@ -1,4 +1,5 @@
 """Field report — Excel: a summary sheet in the report's order (with a live vigour chart), then the numbers by date, zone and operation."""
+
 from __future__ import annotations
 
 import io
@@ -44,10 +45,8 @@ def render(d: dict, lang: str = "en") -> bytes:
     # ---- vigour by date (data sheet) + a live chart on the summary
     head = [t("col_date", lang), t("col_mean", lang), t("col_p10", lang), t("col_p90", lang), t("col_cover", lang), t("col_flag", lang)]
     flagged = {a["date"] for a in d["anomalies"]}
-    srows = [[tx.date(p["date"], lang), p["mean"], p.get("p10"), p.get("p90"), round(p["valid_fraction"] * 100), t("drop", lang) if p["date"] in flagged else ""]
-             for p in d["ndvi"] if p.get("mean") is not None]
-    ws2 = _data_sheet(wb, t("series_sheet", lang), rtl, head, srows, [16, 12, 13, 13, 14, 14],
-                      {2: "0.00", 3: "0.00", 4: "0.00", 5: "0"}, {2, 3, 4, 5, 6}, "B2")
+    srows = [[tx.date(p["date"], lang), p["mean"], p.get("p10"), p.get("p90"), round(p["valid_fraction"] * 100), t("drop", lang) if p["date"] in flagged else ""] for p in d["ndvi"] if p.get("mean") is not None]
+    ws2 = _data_sheet(wb, t("series_sheet", lang), rtl, head, srows, [16, 12, 13, 13, 14, 14], {2: "0.00", 3: "0.00", 4: "0.00", 5: "0"}, {2, 3, 4, 5, 6}, "B2")
     for i, row in enumerate(srows, 2):
         if row[5]:
             ws2.cell(row=i, column=6).font = F(10, True, tx.AMBER)
@@ -86,11 +85,11 @@ def render(d: dict, lang: str = "en") -> bytes:
     s.section(v["h"]["zones"])
     if v["zones"]:
         cz = v["cols_zones"]
-        cols = [(2, 3), (4, 4), (5, 5), (6, 6), (7, 7)][:len(cz)]
+        cols = [(2, 3), (4, 4), (5, 5), (6, 6), (7, 7)][: len(cz)]
         s.head([(a, b, h) for (a, b), h in zip(cols, cz, strict=True)], center={4, 5, 6, 7})
         for z in v["zones"]:
             s.r += 1
-            vals = [z["name"], z["area"], z["share"], z["level"], z["uniform"]][:len(cz)]
+            vals = [z["name"], z["area"], z["share"], z["level"], z["uniform"]][: len(cz)]
             for i, ((a, b), val) in enumerate(zip(cols, vals, strict=True)):
                 s.merge(a, b, val, F(10, i == 0), align=s.al("center" if i else None))
             for col in range(2, 8):
@@ -137,14 +136,19 @@ def render(d: dict, lang: str = "en") -> bytes:
     # ---- data sheets: zones and operations
     if d["zones"]:
         total = sum(z["area_ha"] for z in d["zones"]) or 1
-        _data_sheet(wb, t("zones_sheet", lang), rtl, [t("col_zone", lang), t("col_area", lang), t("col_share", lang) + ", %", t("col_level", lang),
-                                                      t("col_uniform", lang) + ", %"],
-                    [[z["zone_class"], z["area_ha"], round(z["area_ha"] / total * 100, 1), z["mean_value"], z.get("homogeneity_pct")] for z in d["zones"]],
-                    [10, 14, 12, 26, 16], {2: "0.0", 3: "0.0", 4: "0.00", 5: "0"}, {1, 2, 3, 4, 5}, "B2")
+        _data_sheet(
+            wb,
+            t("zones_sheet", lang),
+            rtl,
+            [t("col_zone", lang), t("col_area", lang), t("col_share", lang) + ", %", t("col_level", lang), t("col_uniform", lang) + ", %"],
+            [[z["zone_class"], z["area_ha"], round(z["area_ha"] / total * 100, 1), z["mean_value"], z.get("homogeneity_pct")] for z in d["zones"]],
+            [10, 14, 12, 26, 16],
+            {2: "0.0", 3: "0.0", 4: "0.00", 5: "0"},
+            {1, 2, 3, 4, 5},
+            "B2",
+        )
     if d["operations"]:
-        _data_sheet(wb, t("ops_sheet", lang), rtl, v["cols_ops"],
-                    [[o["date"], o["kind"], o["status_label"], o["area"], o["inputs"], o["cost"]] for o in v["ops"]],
-                    [16, 16, 14, 12, 50, 16], {}, {3, 4, 6}, "B2")
+        _data_sheet(wb, t("ops_sheet", lang), rtl, v["cols_ops"], [[o["date"], o["kind"], o["status_label"], o["area"], o["inputs"], o["cost"]] for o in v["ops"]], [16, 16, 14, 12, 50, 16], {}, {3, 4, 6}, "B2")
     print_setup(wb, ws, v["footer"], lang)
     buf = io.BytesIO()
     wb.save(buf)

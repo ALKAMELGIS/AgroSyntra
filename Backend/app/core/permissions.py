@@ -27,8 +27,16 @@ class Perm(StrEnum):
 
 _ALL = set(Perm)
 _AGRONOMIST = {
-    Perm.billing_read, Perm.fields_read, Perm.fields_write, Perm.analysis_run, Perm.prescriptions_write,
-    Perm.sampling_write, Perm.trials_write, Perm.operations_write, Perm.notes_write, Perm.reports_create,
+    Perm.billing_read,
+    Perm.fields_read,
+    Perm.fields_write,
+    Perm.analysis_run,
+    Perm.prescriptions_write,
+    Perm.sampling_write,
+    Perm.trials_write,
+    Perm.operations_write,
+    Perm.notes_write,
+    Perm.reports_create,
 }
 
 ROLE_PERMISSIONS: dict[Role, set[Perm]] = {

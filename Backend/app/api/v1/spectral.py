@@ -1,4 +1,5 @@
 """Spectral lab: any band, composites, custom formulas and date-to-date change for one field."""
+
 import uuid
 from datetime import date
 from typing import Literal
@@ -74,8 +75,7 @@ def run(field_id: uuid.UUID, body: SpectralIn, ctx: OrgContext = Depends(require
     if spectral.is_cached(key):
         return spectral._cached(key, make)
     # a fresh read is metered like any analysis; looking at it again is free
-    with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id,
-                         reference=f"field:{f.id}:spectral:{body.mode}:{body.scene_id}", platform=ctx.platform):
+    with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:spectral:{body.mode}:{body.scene_id}", platform=ctx.platform):
         out = spectral._cached(key, make)
         ctx.db.commit()
     return out
@@ -118,8 +118,7 @@ def series(field_id: uuid.UUID, body: SeriesIn, bg: BackgroundTasks, ctx: OrgCon
     billing.require_feature(ctx.db, ctx.org.id, "timeseries", user=ctx.user)
     billing.require_feature(ctx.db, ctx.org.id, billing_feature(body.preset), user=ctx.user)
     txn = credits.charge(ctx.db, ctx.org.id, "timeseries", user_id=ctx.user.id, reference=f"field:{f.id}:spectral-series", platform=ctx.platform)
-    job = Job(org_id=ctx.org.id, kind="spectral_series", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None,
-              params={**body.model_dump(mode="json"), "expression": expr, "field_id": str(f.id)})
+    job = Job(org_id=ctx.org.id, kind="spectral_series", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None, params={**body.model_dump(mode="json"), "expression": expr, "field_id": str(f.id)})
     ctx.db.add(job)
     ctx.db.commit()
     bg.add_task(jobs.run, job.id)
@@ -144,8 +143,7 @@ def geotiff(field_id: uuid.UUID, body: GeoTiffIn, ctx: OrgContext = Depends(requ
     if not expr and not body.bands:
         raise BadRequest("Pick bands or an index to export")
     billing.require_feature(ctx.db, ctx.org.id, billing_feature(body.preset) if expr else "advanced_indices", user=ctx.user)
-    with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id,
-                         reference=f"field:{f.id}:geotiff:{body.scene_id}", platform=ctx.platform):
+    with credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:geotiff:{body.scene_id}", platform=ctx.platform):
         data, name = spectral.geotiff(sentinel.get_scene(body.scene_id), geom, bands=body.bands, expr=expr, resolution=body.resolution)
         ctx.db.commit()
     return Response(data, media_type="image/tiff", headers={"Content-Disposition": f'attachment; filename="{name}"'})

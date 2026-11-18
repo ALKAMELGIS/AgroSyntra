@@ -4,6 +4,7 @@ Only satellite I/O is replaced: `sentinel.search_scenes` and `indices.read_bands
 field's real UTM grid. Everything else — job state machine, credits, index maths, zoning, vectorization, PostGIS
 storage, PNG storage, follow-on sampling/prescriptions — is the production code path.
 """
+
 import os
 
 import numpy as np
@@ -27,13 +28,13 @@ def _balance(client, a):
 
 # ------------------------------------------------------------------ time series
 
+
 def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     a = make_account()
     _pro(client, a, owner)
     fid = client.post("/api/v1/fields", headers=a.h, json={"name": "TS", "geometry": FIELD}).json()["id"]
     before = _balance(client, a)
-    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h,
-                    json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"], "max_cloud": 50, "max_scenes": 24})
+    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"], "max_cloud": 50, "max_scenes": 24})
     assert r.status_code == 202, r.text
     job = client.get(f"/api/v1/jobs/{r.json()['id']}", headers=a.h).json()  # TestClient runs background tasks before returning
     assert job["status"] == "succeeded", job
@@ -47,8 +48,7 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     # NDVI (the default layer) gets map + timeline thumbnail images; other indices store statistics only
     assert ndvi[0]["image_url"] and ndvi[0]["contrast_url"] and ndmi[0]["image_url"] is None
     # re-running reuses stored observations instead of recomputing
-    r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h,
-                     json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"]}).json()
+    r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"]}).json()
     assert client.get(f"/api/v1/jobs/{r2['id']}", headers=a.h).json()["status"] == "succeeded"
     assert len(client.get(f"/api/v1/fields/{fid}/observations?index=ndvi", headers=a.h).json()) == 6
     ins = client.get(f"/api/v1/fields/{fid}/insights", headers=a.h).json()
@@ -103,6 +103,7 @@ def test_timeseries_requires_plan_and_valid_input(client, make_account, fake_sen
 
 # ------------------------------------------------------------------ productivity zones
 
+
 def test_zone_job_builds_zones_then_sampling_and_prescription(client, make_account, owner, fake_sentinel):
     a = make_account()
     _pro(client, a, owner)
@@ -130,6 +131,7 @@ def test_zone_job_builds_zones_then_sampling_and_prescription(client, make_accou
 
     # where each zone, stable part and season lies, pixel by pixel: the same field the zones cover
     import base64
+
     g = client.get(zm["grid_url"], headers=a.h).json()
     cls = np.frombuffer(base64.b64decode(g["classes"]), dtype=np.uint8).reshape(g["h"], g["w"])
     assert set(np.unique(cls)) <= {0, 1, 2, 3} and {1, 2, 3} <= set(np.unique(cls))
@@ -139,12 +141,13 @@ def test_zone_job_builds_zones_then_sampling_and_prescription(client, make_accou
     assert len(g["seasons"]) == zm["stats"]["seasons_used"] and all(s["label"] for s in g["seasons"])
     assert client.get(zm["grid_url"], headers=make_account().h).status_code == 404
 
-    plan = client.post(f"/api/v1/fields/{fid}/sampling-plans", headers=a.h,
-                       json={"strategy": "zones", "zone_map_id": zm["id"], "points_per_zone": 2, "buffer_m": 5}).json()
+    plan = client.post(f"/api/v1/fields/{fid}/sampling-plans", headers=a.h, json={"strategy": "zones", "zone_map_id": zm["id"], "points_per_zone": 2, "buffer_m": 5}).json()
     assert plan["point_count"] >= 6 and {p["zone_class"] for p in plan["points"]} == {1, 2, 3}
-    rx = client.post(f"/api/v1/fields/{fid}/prescriptions", headers=a.h, json={
-        "zone_map_id": zm["id"], "name": "Seeding", "kind": "planting",
-        "products": [{"name": "Hybrid", "unit": "seeds/ha", "standard_rate": 75000, "rates": {"1": 65000, "2": 75000, "3": 85000}}]})
+    rx = client.post(
+        f"/api/v1/fields/{fid}/prescriptions",
+        headers=a.h,
+        json={"zone_map_id": zm["id"], "name": "Seeding", "kind": "planting", "products": [{"name": "Hybrid", "unit": "seeds/ha", "standard_rate": 75000, "rates": {"1": 65000, "2": 75000, "3": 85000}}]},
+    )
     assert rx.status_code == 201
     s = rx.json()["summary"]["products"][0]
     assert s["flat_rate_total"] == pytest.approx(total * 75000, rel=1e-3)
@@ -177,6 +180,7 @@ def test_zone_job_requires_professional(client, make_account, fake_sentinel):
 
 
 # ------------------------------------------------------------------ live (real Sentinel-2, opt-in)
+
 
 @pytest.mark.skipif(not os.environ.get("AGS_LIVE"), reason="set AGS_LIVE=1 to run against the real Sentinel-2 archive")
 def test_live_jobs_against_sentinel(client, make_account, owner):

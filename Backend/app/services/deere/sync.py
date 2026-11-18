@@ -10,6 +10,7 @@
 
 Every row is written with the connection's org_id; nothing here reads or writes another organisation's data.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -35,8 +36,17 @@ from app.services.deere.client import DeereAccessError, DeereAuthError, DeereCli
 from app.services.fleet.base import parse_ts
 
 log = logging.getLogger("agrosyntra.deere")
-SETTINGS = {"auto_sync": True, "interval_h": 6, "import_operations": True, "yield_maps": True, "auto_link": True, "auto_import_fields": False,
-            "update_boundaries": False, "farms_from_deere": True, "history_seasons": 2}
+SETTINGS = {
+    "auto_sync": True,
+    "interval_h": 6,
+    "import_operations": True,
+    "yield_maps": True,
+    "auto_link": True,
+    "auto_import_fields": False,
+    "update_boundaries": False,
+    "farms_from_deere": True,
+    "history_seasons": 2,
+}
 INTERVALS = (1, 3, 6, 12, 24)
 AUTO_LINK_IOU = 0.85
 SUGGEST_IOU = 0.4
@@ -49,8 +59,7 @@ _mx = threading.Lock()
 
 # ------------------------------------------------------------------ connection helpers
 def connection(db: Session, org_id: uuid.UUID) -> FleetConnection | None:
-    rows = db.scalars(select(FleetConnection).where(FleetConnection.org_id == org_id, FleetConnection.provider == "john_deere")
-                      .order_by(FleetConnection.created_at)).all()
+    rows = db.scalars(select(FleetConnection).where(FleetConnection.org_id == org_id, FleetConnection.provider == "john_deere").order_by(FleetConnection.created_at)).all()
     return next((c for c in rows if managed(c)), None)
 
 
@@ -146,9 +155,20 @@ def _kind(t: str) -> str:
     return "harvest" if "harvest" in t else "seeding" if "seed" in t or "plant" in t else "application" if "appl" in t else "tillage" if "till" in t else "other"
 
 
-LABELS = {"averageYield": "Average yield", "yield": "Total yield", "averageMoisture": "Average moisture", "wetMass": "Wet mass", "area": "Area",
-          "averageMaterial": "Average rate", "totalMaterial": "Total applied", "averageSpeed": "Average speed", "averageDepth": "Average depth",
-          "averageSeedingRate": "Average seeding rate", "totalSeeds": "Total seeds", "averageTargetRate": "Target rate"}
+LABELS = {
+    "averageYield": "Average yield",
+    "yield": "Total yield",
+    "averageMoisture": "Average moisture",
+    "wetMass": "Wet mass",
+    "area": "Area",
+    "averageMaterial": "Average rate",
+    "totalMaterial": "Total applied",
+    "averageSpeed": "Average speed",
+    "averageDepth": "Average depth",
+    "averageSeedingRate": "Average seeding rate",
+    "totalSeeds": "Total seeds",
+    "averageTargetRate": "Target rate",
+}
 
 
 UNITS = {"prcnt": "%", "ha": "ha", "ac": "ac", "kg": "kg", "t": "t", "l": "L", "gal": "gal", "bu": "bu", "lb": "lb", "seeds": "seeds", "mi1hr-1": "mph", "km1hr-1": "km/h"}
@@ -378,8 +398,15 @@ def import_fields(db: Session, conn: FleetConnection, rows: list[DeereField], fa
     now = datetime.now(UTC)
     for r, mp, ha in parsed:
         farm = farm_id or (_farm_for(db, conn.org_id, r.farm_name, cache) if s["farms_from_deere"] else None)
-        f = Field(org_id=conn.org_id, farm_id=farm, name=(r.name or "John Deere field")[:200], geom=geo.to_db(mp), area_ha=ha, geom_updated_at=now,
-                  notes=f"From John Deere Operations Center{' · ' + r.client_name if r.client_name else ''}{' · ' + r.farm_name if r.farm_name else ''}")
+        f = Field(
+            org_id=conn.org_id,
+            farm_id=farm,
+            name=(r.name or "John Deere field")[:200],
+            geom=geo.to_db(mp),
+            area_ha=ha,
+            geom_updated_at=now,
+            notes=f"From John Deere Operations Center{' · ' + r.client_name if r.client_name else ''}{' · ' + r.farm_name if r.farm_name else ''}",
+        )
         db.add(f)
         db.flush()
         link(db, conn, r, f.id, mode="imported")
@@ -443,8 +470,7 @@ def sync_field_operations(db: Session, client: DeereClient, conn: FleetConnectio
 
 
 def _season_ops(db: Session, conn: FleetConnection) -> list[DeereOperation]:
-    return list(db.scalars(select(DeereOperation).where(DeereOperation.connection_id == conn.id, DeereOperation.status.in_(["ready", "pending"]),
-                                                        DeereOperation.field_id.is_not(None))))
+    return list(db.scalars(select(DeereOperation).where(DeereOperation.connection_id == conn.id, DeereOperation.status.in_(["ready", "pending"]), DeereOperation.field_id.is_not(None))))
 
 
 def import_operation(db: Session, client: DeereClient | None, conn: FleetConnection, rec: DeereOperation) -> str:
@@ -474,9 +500,19 @@ def import_operation(db: Session, client: DeereClient | None, conn: FleetConnect
                 pts = ym.read_points(f"{rec.deere_id}.zip", data)
                 d = ym.describe(pts, geo.from_db(f.geom))
                 if d.get("yield_column"):
-                    y, res = yield_store.save(db, conn.org_id, f, pts, filename=f"john-deere-{rec.deere_id}.zip", yield_column=d["yield_column"], unit=d["unit"],
-                                              crop=crop, speed_column=d.get("speed_column"), harvested_on=when,
-                                              name=f"{crop or 'Harvest'} · John Deere {when.isoformat()}")
+                    y, res = yield_store.save(
+                        db,
+                        conn.org_id,
+                        f,
+                        pts,
+                        filename=f"john-deere-{rec.deere_id}.zip",
+                        yield_column=d["yield_column"],
+                        unit=d["unit"],
+                        crop=crop,
+                        speed_column=d.get("speed_column"),
+                        harvested_on=when,
+                        name=f"{crop or 'Harvest'} · John Deere {when.isoformat()}",
+                    )
                     rec.yield_map_id = y.id
                     rec.area_ha = rec.area_ha or res["stats"].get("area_ha")
                 else:
@@ -489,12 +525,22 @@ def import_operation(db: Session, client: DeereClient | None, conn: FleetConnect
         summary = "; ".join(f"{k}: {v}" for k, v in rec.summary.items())
         prods = [*rec.products, *rec.varieties]
         kind = {"harvest": "harvest", "seeding": "planting", "tillage": "tillage", "other": "other"}.get(rec.type) or (
-            "fertilizing" if any(FERT.search(p) for p in prods) or FERT.search(summary) else "spraying")
-        notes = ". ".join(x for x in (
-            "From John Deere Operations Center", crop, ("Products: " + ", ".join(prods)) if prods else "",
-            ("Machines: " + ", ".join(rec.machines)) if rec.machines else "", summary) if x)
-        opn = Operation(org_id=conn.org_id, field_id=f.id, kind=kind, status="done", completed_date=when, planned_date=rec.start_at.date() if rec.start_at else when,
-                        area_ha=rec.area_ha, notes=notes[:4000], inputs=[{"product": p, "rate": None, "unit": ""} for p in rec.products[:10]])
+            "fertilizing" if any(FERT.search(p) for p in prods) or FERT.search(summary) else "spraying"
+        )
+        notes = ". ".join(
+            x for x in ("From John Deere Operations Center", crop, ("Products: " + ", ".join(prods)) if prods else "", ("Machines: " + ", ".join(rec.machines)) if rec.machines else "", summary) if x
+        )
+        opn = Operation(
+            org_id=conn.org_id,
+            field_id=f.id,
+            kind=kind,
+            status="done",
+            completed_date=when,
+            planned_date=rec.start_at.date() if rec.start_at else when,
+            area_ha=rec.area_ha,
+            notes=notes[:4000],
+            inputs=[{"product": p, "rate": None, "unit": ""} for p in rec.products[:10]],
+        )
         db.add(opn)
         db.flush()
         rec.operation_id = opn.id
@@ -522,8 +568,19 @@ def import_operations(db: Session, client: DeereClient | None, conn: FleetConnec
 
 # ------------------------------------------------------------------ the whole sync
 def _run_counts() -> dict:
-    return {"organizations": 0, "fields": 0, "fields_new": 0, "fields_linked": 0, "fields_imported": 0, "boundaries_updated": 0,
-            "operations_new": 0, "operations_imported": 0, "operations_pending": 0, "operations_failed": 0, "warnings": []}
+    return {
+        "organizations": 0,
+        "fields": 0,
+        "fields_new": 0,
+        "fields_linked": 0,
+        "fields_imported": 0,
+        "boundaries_updated": 0,
+        "operations_new": 0,
+        "operations_imported": 0,
+        "operations_pending": 0,
+        "operations_failed": 0,
+        "warnings": [],
+    }
 
 
 def busy(conn: FleetConnection) -> bool:
@@ -569,8 +626,7 @@ def sync_connection(db: Session, conn: FleetConnection, reason: str = "manual", 
         if settings_of(conn)["import_operations"]:
             _set_state(db, conn, step="operations")
             ids = {o.deere_id for o in chosen}
-            for r in db.scalars(select(DeereField).where(DeereField.connection_id == conn.id, DeereField.link.in_(["linked", "imported"]),
-                                                         DeereField.archived.is_(False))).all():
+            for r in db.scalars(select(DeereField).where(DeereField.connection_id == conn.id, DeereField.link.in_(["linked", "imported"]), DeereField.archived.is_(False))).all():
                 if r.deere_org_id not in ids:
                     continue
                 try:
@@ -603,8 +659,7 @@ def sync_connection(db: Session, conn: FleetConnection, reason: str = "manual", 
     finished = datetime.now(UTC)
     conn.last_sync_at = finished
     st = state_of(conn)
-    runs = [{"at": started.isoformat(), "reason": reason, "ok": ok, "error": err, "ms": int(1000 * (time.monotonic() - t0)),
-             **{k: v for k, v in run.items() if v}}, *(st.get("runs") or [])][:20]
+    runs = [{"at": started.isoformat(), "reason": reason, "ok": ok, "error": err, "ms": int(1000 * (time.monotonic() - t0)), **{k: v for k, v in run.items() if v}}, *(st.get("runs") or [])][:20]
     _set_state(db, conn, state="idle", step=None, finished_at=finished.isoformat(), runs=runs, last=run)
     return {"ok": ok, "error": err, **run}
 

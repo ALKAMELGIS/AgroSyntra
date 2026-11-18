@@ -6,6 +6,7 @@ columns such as pH, EC, organic matter, N-P-K, yield, NDVI, moisture or rainfall
 their range, flags values outside common agronomic thresholds, and links rows to the organization's fields by name.
 Everything here is deterministic: numbers come from the file, never from a model.
 """
+
 from __future__ import annotations
 
 import csv
@@ -22,8 +23,19 @@ MAX_TEXT = 60_000  # characters of text kept
 KEEP_ROWS = 60  # rows stored with the extract (the analysis uses all read rows)
 
 KINDS = {
-    "xlsx": "xlsx", "xlsm": "xlsx", "csv": "csv", "tsv": "csv", "docx": "docx", "pdf": "pdf",
-    "txt": "text", "md": "text", "json": "text", "png": "image", "jpg": "image", "jpeg": "image", "webp": "image",
+    "xlsx": "xlsx",
+    "xlsm": "xlsx",
+    "csv": "csv",
+    "tsv": "csv",
+    "docx": "docx",
+    "pdf": "pdf",
+    "txt": "text",
+    "md": "text",
+    "json": "text",
+    "png": "image",
+    "jpg": "image",
+    "jpeg": "image",
+    "webp": "image",
 }
 
 
@@ -41,6 +53,7 @@ def kind_of(name: str) -> str:
 
 # ------------------------------------------------------------------ extraction
 
+
 def _cell(v: Any) -> Any:
     if v is None:
         return None
@@ -57,15 +70,17 @@ def _table(name: str, rows: list[list[Any]]) -> dict | None:
     rows = [r for r in rows if any(c is not None for c in r)]
     if len(rows) < 2:
         return None
+
     # header: among the first rows, the one with the most text cells (a title line above the table has just one)
     def texts(r):
         return sum(isinstance(c, str) for c in r)
+
     cand = [i for i, r in enumerate(rows[:10]) if len([c for c in r if c is not None]) >= 2] or [0]
     hi = max(cand, key=lambda i: (texts(rows[i]), -i))
     head = rows[hi]
     width = max(len(r) for r in rows[hi:])
     cols = [str(head[i]).strip() if i < len(head) and head[i] is not None else f"Column {i + 1}" for i in range(width)]
-    body = [r + [None] * (width - len(r)) for r in rows[hi + 1:]]
+    body = [r + [None] * (width - len(r)) for r in rows[hi + 1 :]]
     keep = [i for i in range(width) if any(r[i] is not None for r in body) or not cols[i].startswith("Column ")]
     cols = [cols[i] for i in keep]
     body = [[r[i] for i in keep] for r in body][:MAX_ROWS]
@@ -74,6 +89,7 @@ def _table(name: str, rows: list[list[Any]]) -> dict | None:
 
 def _xlsx(data: bytes) -> dict:
     from openpyxl import load_workbook
+
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as e:
@@ -110,13 +126,14 @@ def _csv(data: bytes) -> dict:
 def _docx(data: bytes) -> dict:
     try:
         import docx  # python-docx
+
         d = docx.Document(io.BytesIO(data))
     except Exception as e:  # noqa: BLE001 - corrupt or not a Word file
         raise FileError("The Word file could not be read.") from e
     text = "\n".join(p.text for p in d.paragraphs if p.text.strip())
     tables = []
     for i, tb in enumerate(d.tables[:MAX_TABLES]):
-        t = _table(f"Table {i + 1}", [[_num(c.text) for c in row.cells] for row in tb.rows[:MAX_ROWS + 10]])
+        t = _table(f"Table {i + 1}", [[_num(c.text) for c in row.cells] for row in tb.rows[: MAX_ROWS + 10]])
         if t:
             tables.append(t)
     return {"text": text[:MAX_TEXT], "tables": tables}
@@ -125,6 +142,7 @@ def _docx(data: bytes) -> dict:
 def _pdf(data: bytes) -> dict:
     try:
         from pypdf import PdfReader
+
         r = PdfReader(io.BytesIO(data))
         pages = [(p.extract_text() or "") for p in r.pages[:80]]
     except Exception as e:  # noqa: BLE001
@@ -178,17 +196,26 @@ def stored(ex: dict) -> dict:
 
 # measure → (heading patterns, unit, low, high, low message, high message)
 MEASURES: dict[str, dict] = {
-    "ph": {"re": r"\bph\b|حموضة|الرقم الهيدروجيني", "unit": "", "label": "Soil pH", "low": 5.5, "high": 8.2,
-           "lo": "acidic — check liming needs", "hi": "alkaline — phosphorus and micronutrients (Fe, Zn, Mn) are less available"},
-    "ec": {"re": r"\bec\b|electrical conductivity|salinity|ملوحة|التوصيل الكهربائي", "unit": "dS/m", "label": "Salinity (EC)", "high": 4.0,
-           "hi": "saline — plan leaching irrigation and prefer salt-tolerant crops"},
-    "om": {"re": r"\bom\b|organic matter|organic carbon|مادة عضوية|المادة العضوية", "unit": "%", "label": "Organic matter", "low": 1.0,
-           "lo": "low — add compost or manure and keep residues"},
+    "ph": {
+        "re": r"\bph\b|حموضة|الرقم الهيدروجيني",
+        "unit": "",
+        "label": "Soil pH",
+        "low": 5.5,
+        "high": 8.2,
+        "lo": "acidic — check liming needs",
+        "hi": "alkaline — phosphorus and micronutrients (Fe, Zn, Mn) are less available",
+    },
+    "ec": {
+        "re": r"\bec\b|electrical conductivity|salinity|ملوحة|التوصيل الكهربائي",
+        "unit": "dS/m",
+        "label": "Salinity (EC)",
+        "high": 4.0,
+        "hi": "saline — plan leaching irrigation and prefer salt-tolerant crops",
+    },
+    "om": {"re": r"\bom\b|organic matter|organic carbon|مادة عضوية|المادة العضوية", "unit": "%", "label": "Organic matter", "low": 1.0, "lo": "low — add compost or manure and keep residues"},
     "n": {"re": r"^n\b|\bnitrogen\b|\bno3\b|نيتروجين|النيتروجين", "unit": "", "label": "Nitrogen", "low": None},
-    "p": {"re": r"^p\b|phosph|\bp2o5\b|\bolsen\b|فوسفور|الفوسفور", "unit": "ppm", "label": "Phosphorus", "low": 10,
-          "lo": "low — phosphorus fertiliser likely needed"},
-    "k": {"re": r"^k\b|potass|\bk2o\b|بوتاسيوم|البوتاسيوم", "unit": "ppm", "label": "Potassium", "low": 100,
-          "lo": "low — potassium fertiliser likely needed"},
+    "p": {"re": r"^p\b|phosph|\bp2o5\b|\bolsen\b|فوسفور|الفوسفور", "unit": "ppm", "label": "Phosphorus", "low": 10, "lo": "low — phosphorus fertiliser likely needed"},
+    "k": {"re": r"^k\b|potass|\bk2o\b|بوتاسيوم|البوتاسيوم", "unit": "ppm", "label": "Potassium", "low": 100, "lo": "low — potassium fertiliser likely needed"},
     "yield": {"re": r"yield|production|إنتاج|الإنتاج|المحصول|انتاجية|إنتاجية", "unit": "", "label": "Yield"},
     "ndvi": {"re": r"\bndvi\b", "unit": "", "label": "NDVI", "low": 0.3, "lo": "low vegetation — visit these fields"},
     "moisture": {"re": r"moisture|soil water|رطوبة", "unit": "%", "label": "Moisture"},
@@ -199,9 +226,21 @@ MEASURES: dict[str, dict] = {
 }
 NAME_RE = r"field|plot|block|name|site|حقل|الحقل|قطعة|اسم|المزرعة|farm"
 DATE_RE = r"date|day|تاريخ|اليوم"
-AR_LABEL = {"Soil pH": "حموضة التربة pH", "Salinity (EC)": "الملوحة (EC)", "Organic matter": "المادة العضوية", "Nitrogen": "النيتروجين",
-            "Phosphorus": "الفوسفور", "Potassium": "البوتاسيوم", "Yield": "الإنتاج", "NDVI": "NDVI", "Moisture": "الرطوبة",
-            "Rainfall": "الأمطار", "Temperature": "الحرارة", "Area": "المساحة", "Water": "المياه"}
+AR_LABEL = {
+    "Soil pH": "حموضة التربة pH",
+    "Salinity (EC)": "الملوحة (EC)",
+    "Organic matter": "المادة العضوية",
+    "Nitrogen": "النيتروجين",
+    "Phosphorus": "الفوسفور",
+    "Potassium": "البوتاسيوم",
+    "Yield": "الإنتاج",
+    "NDVI": "NDVI",
+    "Moisture": "الرطوبة",
+    "Rainfall": "الأمطار",
+    "Temperature": "الحرارة",
+    "Area": "المساحة",
+    "Water": "المياه",
+}
 AR_MSG = {
     "acidic — check liming needs": "حمضية — راجع الحاجة إلى الجير",
     "alkaline — phosphorus and micronutrients (Fe, Zn, Mn) are less available": "قلوية — يقل توفر الفوسفور والعناصر الصغرى (حديد، زنك، منغنيز)",
@@ -212,9 +251,12 @@ AR_MSG = {
     "low vegetation — visit these fields": "غطاء نباتي ضعيف — زر هذه الحقول",
     "heat stress risk": "خطر إجهاد حراري",
 }
-KEYWORDS = re.compile(r"\b(disease|pest|fungus|blight|rust|mildew|aphid|whitefly|mite|weevil|irrigation|fertili[sz]|nitrogen|"
-                      r"phosph|potass|salinity|ph\b|yield|harvest|spray|deficien|stress|drought|recommend)|"
-                      r"(مرض|آفة|آفات|فطر|سوسة|ري|تسميد|سماد|ملوحة|إنتاج|حصاد|رش|نقص|إجهاد|توصية|ينصح)", re.I)
+KEYWORDS = re.compile(
+    r"\b(disease|pest|fungus|blight|rust|mildew|aphid|whitefly|mite|weevil|irrigation|fertili[sz]|nitrogen|"
+    r"phosph|potass|salinity|ph\b|yield|harvest|spray|deficien|stress|drought|recommend)|"
+    r"(مرض|آفة|آفات|فطر|سوسة|ري|تسميد|سماد|ملوحة|إنتاج|حصاد|رش|نقص|إجهاد|توصية|ينصح)",
+    re.I,
+)
 
 
 def _measure(col: str) -> str | None:
@@ -246,8 +288,7 @@ def analyze(ex: dict, field_names: list[str], lang: str = "en") -> dict:
             if len(vals) < max(1, len(rows) // 3):
                 continue
             key = _measure(col)
-            st = {"column": col, "measure": key, "n": len(vals), "min": min(vals), "max": max(vals),
-                  "mean": round(statistics.fmean(vals), 3)}
+            st = {"column": col, "measure": key, "n": len(vals), "min": min(vals), "max": max(vals), "mean": round(statistics.fmean(vals), 3)}
             if key:
                 m = MEASURES[key]
                 st["label"] = m["label"]
@@ -260,8 +301,9 @@ def analyze(ex: dict, field_names: list[str], lang: str = "en") -> dict:
                     bad = [r for r in rows if isinstance(r[ci], (int, float)) and (r[ci] < lim if side == "low" else r[ci] > lim)]
                     if bad:
                         who = list(dict.fromkeys(str(r[name_i]) for r in bad if name_i is not None and r[name_i] is not None))[:8]
-                        flags.append({"measure": key, "label": m["label"], "column": col, "side": side, "limit": lim,
-                                      "count": len(bad), "of": len(vals), "where": who, "message": m["lo" if side == "low" else "hi"]})
+                        flags.append(
+                            {"measure": key, "label": m["label"], "column": col, "side": side, "limit": lim, "count": len(bad), "of": len(vals), "where": who, "message": m["lo" if side == "low" else "hi"]}
+                        )
         if name_i is not None:
             for r in rows:
                 v = r[name_i]
@@ -275,8 +317,7 @@ def analyze(ex: dict, field_names: list[str], lang: str = "en") -> dict:
     sentences = [s.strip() for s in re.split(r"(?<=[.!?؟\n])\s+", text) if 25 <= len(s.strip()) <= 320]
     key_points = [s for s in sentences if KEYWORDS.search(s)][:8]
     numbers = re.findall(r"\d+(?:[.,]\d+)?\s?(?:%|mm|ha|kg/ha|t/ha|ppm|ds/m|°c|m3|m³)", text, re.I)[:12]
-    out = {"tables": tables, "measures": measures[:30], "flags": flags[:20], "fields": sorted(linked),
-           "key_points": key_points, "numbers": numbers, "words": len(text.split()), "pages": ex.get("pages")}
+    out = {"tables": tables, "measures": measures[:30], "flags": flags[:20], "fields": sorted(linked), "key_points": key_points, "numbers": numbers, "words": len(text.split()), "pages": ex.get("pages")}
     out["summary"] = summary(out, ex, ar)
     return out
 
@@ -321,8 +362,11 @@ def summary(a: dict, ex: dict, ar: bool) -> str:
             lab = AR_LABEL.get(m["label"], m["label"]) if ar else m["label"]
             unit = MEASURES[m["measure"]]["unit"]
             u = f" {unit}" if unit else ""
-            L.append(f"- {_lab(lab, m['column'])}: {_fmt(m['min'])}–{_fmt(m['max'])}{u}، المتوسط {_fmt(m['mean'])} — عدد القيم {m['n']}" if ar else
-                     f"- {_lab(lab, m['column'])}: {_fmt(m['min'])}–{_fmt(m['max'])}{u}, average {_fmt(m['mean'])} — {m['n']} values")
+            L.append(
+                f"- {_lab(lab, m['column'])}: {_fmt(m['min'])}–{_fmt(m['max'])}{u}، المتوسط {_fmt(m['mean'])} — عدد القيم {m['n']}"
+                if ar
+                else f"- {_lab(lab, m['column'])}: {_fmt(m['min'])}–{_fmt(m['max'])}{u}, average {_fmt(m['mean'])} — {m['n']} values"
+            )
     if flags:
         L.append("**يحتاج انتباهاً:**" if ar else "**Needs attention:**")
         for f in flags[:8]:
@@ -338,8 +382,11 @@ def summary(a: dict, ex: dict, ar: bool) -> str:
     elif measures:
         L.append("لا توجد قيم خارج الحدود الزراعية المعتادة." if ar else "No values outside common agronomic thresholds.")
     if a["fields"]:
-        L.append(("**حقول من نظامك مذكورة في الملف:** " if ar else "**Fields of yours named in the file:** ") + "، ".join(_iso(x) for x in a["fields"]) if ar else
-                 "**Fields of yours named in the file:** " + ", ".join(a["fields"]))
+        L.append(
+            ("**حقول من نظامك مذكورة في الملف:** " if ar else "**Fields of yours named in the file:** ") + "، ".join(_iso(x) for x in a["fields"])
+            if ar
+            else "**Fields of yours named in the file:** " + ", ".join(a["fields"])
+        )
     if a["key_points"]:
         L.append("**أهم ما ورد في النص:**" if ar else "**Key points in the text:**")
         L.extend(f"- {s}" for s in a["key_points"][:5])
@@ -359,28 +406,36 @@ def answer_about(a: dict, ex: dict, question: str, ar: bool) -> str | None:
         L = []
         for m in hits[:4]:
             lab = AR_LABEL.get(m["label"], m["label"]) if ar else m["label"]
-            L.append(f"- {_lab(lab, m['column'])}: " + (f"الأدنى {_fmt(m['min'])}، الأعلى {_fmt(m['max'])}، المتوسط {_fmt(m['mean'])} (عدد القيم {m['n']})"
-                                                    if ar else f"min {_fmt(m['min'])}, max {_fmt(m['max'])}, average {_fmt(m['mean'])} ({m['n']} values)"))
+            L.append(
+                f"- {_lab(lab, m['column'])}: "
+                + (
+                    f"الأدنى {_fmt(m['min'])}، الأعلى {_fmt(m['max'])}، المتوسط {_fmt(m['mean'])} (عدد القيم {m['n']})"
+                    if ar
+                    else f"min {_fmt(m['min'])}, max {_fmt(m['max'])}, average {_fmt(m['mean'])} ({m['n']} values)"
+                )
+            )
         fl = [f for f in a["flags"] if f["measure"] in {m["measure"] for m in hits}]
         for f in fl[:4]:
             msg = AR_MSG.get(f["message"], f["message"]) if ar else f["message"]
             where = ", ".join(_iso(w) for w in f["where"])
-            L.append(f"- {msg}: {f['count']} من {f['of']}" + (f" في {where}" if where else "") if ar else
-                     f"- {f['count']}/{f['of']}: {msg}" + (f" ({where})" if where else ""))
+            L.append(f"- {msg}: {f['count']} من {f['of']}" + (f" في {where}" if where else "") if ar else f"- {f['count']}/{f['of']}: {msg}" + (f" ({where})" if where else ""))
         return "\n".join(L)
     for t in ex.get("tables", []):
         for ci, col in enumerate(t["columns"]):
             if col and col.lower() in q:
                 vals = [r[ci] for r in t["rows"] if isinstance(r[ci], (int, float))]
                 if vals:
-                    return (f"{col}: " + (f"الأدنى {_fmt(min(vals))}، الأعلى {_fmt(max(vals))}، المتوسط {_fmt(statistics.fmean(vals))}"
-                                          if ar else f"min {_fmt(min(vals))}, max {_fmt(max(vals))}, average {_fmt(statistics.fmean(vals))}"))
+                    return f"{col}: " + (
+                        f"الأدنى {_fmt(min(vals))}، الأعلى {_fmt(max(vals))}، المتوسط {_fmt(statistics.fmean(vals))}"
+                        if ar
+                        else f"min {_fmt(min(vals))}, max {_fmt(max(vals))}, average {_fmt(statistics.fmean(vals))}"
+                    )
     return None
 
 
 def context_for_model(name: str, ex: dict, a: dict, budget: int = 12_000) -> str:
     """The file as a language model sees it: the analysis, then the tables (CSV) and the text, within a budget."""
-    parts = [f"<file name=\"{name}\" kind=\"{ex.get('kind')}\">", "Analysis: " + a.get("summary", "")]
+    parts = [f'<file name="{name}" kind="{ex.get("kind")}">', "Analysis: " + a.get("summary", "")]
     for t in ex.get("tables", [])[:6]:
         buf = io.StringIO()
         w = csv.writer(buf)

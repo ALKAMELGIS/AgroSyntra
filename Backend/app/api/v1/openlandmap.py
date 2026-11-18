@@ -1,4 +1,5 @@
 """OpenLandMap open data: layers for the map, values at a point, and each field's soil / land-cover / terrain profile."""
+
 import asyncio
 import uuid
 from datetime import UTC, datetime
@@ -26,8 +27,9 @@ async def layers(ctx: OrgContext = Depends(require(Perm.fields_read))):
 
 
 @router.get("/openlandmap/point")
-async def point(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180), depth: str = "b0cm",
-                year: int = Query(2022, ge=1985, le=2022), ctx: OrgContext = Depends(require(Perm.fields_read))):
+async def point(
+    lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180), depth: str = "b0cm", year: int = Query(2022, ge=1985, le=2022), ctx: OrgContext = Depends(require(Perm.fields_read))
+):
     return await asyncio.to_thread(olm.point, lat, lon, None, depth, year)
 
 
@@ -77,6 +79,7 @@ class AddLayer(BaseModel):
 def add_layer(body: AddLayer, ctx: OrgContext = Depends(require(Perm.fields_write))):
     """Add an OpenLandMap layer to the map (drawn by this server from the official COGs)."""
     from app.api.v1.gis import _out  # the map's layer list format
+
     d = olm.LAYERS.get(body.layer)
     if d is None or body.layer not in olm.MAP_LAYERS:
         raise BadRequest("Unknown OpenLandMap layer")
@@ -85,10 +88,29 @@ def add_layer(body: AddLayer, ctx: OrgContext = Depends(require(Perm.fields_writ
     month = body.month if body.month in d.get("months", []) else ("jan" if d.get("months") else None)
     name = d["title"] + (f" · {olm.depth_label(depth)}" if depth else "") + (f" · {year}" if year else "") + (f" · {month.title()}" if month else "")
     pos = (ctx.db.scalar(select(func.max(GisLayer.position)).where(GisLayer.org_id == ctx.org.id)) or 0) + 1
-    ly = GisLayer(org_id=ctx.org.id, name=name[:200], kind="raster", source_type="openlandmap", source_name="OpenLandMap",
-                  source_layer=d["collection"], geometry_type="", schema=[], style={"opacity": 0.85}, filter={}, visible=True, position=pos,
-                  feature_count=0, meta={"olm": {"layer": body.layer, "depth": depth, "year": year, "month": month}, "attribution": olm.ATTRIBUTION,
-                                         "license": d["license"], "legend": olm.legend(body.layer), "unit": d.get("unit"), "resolution": d["res"]})
+    ly = GisLayer(
+        org_id=ctx.org.id,
+        name=name[:200],
+        kind="raster",
+        source_type="openlandmap",
+        source_name="OpenLandMap",
+        source_layer=d["collection"],
+        geometry_type="",
+        schema=[],
+        style={"opacity": 0.85},
+        filter={},
+        visible=True,
+        position=pos,
+        feature_count=0,
+        meta={
+            "olm": {"layer": body.layer, "depth": depth, "year": year, "month": month},
+            "attribution": olm.ATTRIBUTION,
+            "license": d["license"],
+            "legend": olm.legend(body.layer),
+            "unit": d.get("unit"),
+            "resolution": d["res"],
+        },
+    )
     ctx.db.add(ly)
     audit(ctx.db, "gis.layers_added", actor_id=ctx.user.id, org_id=ctx.org.id, data={"source": "openlandmap", "layers": [name]})
     ctx.db.commit()

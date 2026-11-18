@@ -1,4 +1,5 @@
 """Owner (platform super-admin) panel API. Cross-tenant; every mutation is audited."""
+
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -59,11 +60,11 @@ def _page(stmt, db: Session, page: int, size: int):
 def overview(admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
     now = datetime.now(UTC)
     month_ago = now - timedelta(days=30)
-    plan_mix = [{"plan": c, "orgs": n} for c, n in db.execute(
-        select(Plan.code, func.count(Subscription.id)).join(Subscription, Subscription.plan_id == Plan.id)
-        .where(Subscription.status.in_(["active", "past_due"])).group_by(Plan.code))]
-    active = db.execute(select(Subscription.interval, Plan.price_monthly_cents, Plan.price_yearly_cents)
-                        .join(Plan, Plan.id == Subscription.plan_id).where(Subscription.status == "active")).all()
+    plan_mix = [
+        {"plan": c, "orgs": n}
+        for c, n in db.execute(select(Plan.code, func.count(Subscription.id)).join(Subscription, Subscription.plan_id == Plan.id).where(Subscription.status.in_(["active", "past_due"])).group_by(Plan.code))
+    ]
+    active = db.execute(select(Subscription.interval, Plan.price_monthly_cents, Plan.price_yearly_cents).join(Plan, Plan.id == Subscription.plan_id).where(Subscription.status == "active")).all()
     mrr = sum((y / 12 if i == "year" else m) for i, m, y in active)
     return {
         "users": db.scalar(select(func.count(User.id))),
@@ -74,12 +75,10 @@ def overview(admin: User = Depends(require_superadmin), db: Session = Depends(ge
         "fields": db.scalar(select(func.count(Field.id))),
         "area_ha": round(float(db.scalar(select(func.coalesce(func.sum(Field.area_ha), 0)))), 1),
         "mrr_cents": int(mrr),
-        "revenue_30d_cents": int(db.scalar(select(func.coalesce(func.sum(Payment.amount_cents - Payment.refunded_cents), 0))
-                                          .where(Payment.status != "failed", Payment.created_at >= month_ago))),
+        "revenue_30d_cents": int(db.scalar(select(func.coalesce(func.sum(Payment.amount_cents - Payment.refunded_cents), 0)).where(Payment.status != "failed", Payment.created_at >= month_ago))),
         "open_invoices": db.scalar(select(func.count(Invoice.id)).where(Invoice.status == "open")),
         "past_due_subscriptions": db.scalar(select(func.count(Subscription.id)).where(Subscription.status == "past_due")),
-        "credits_consumed_30d": -int(db.scalar(select(func.coalesce(func.sum(CreditTransaction.amount), 0))
-                                               .where(CreditTransaction.kind.in_(["charge", "refund"]), CreditTransaction.created_at >= month_ago))),
+        "credits_consumed_30d": -int(db.scalar(select(func.coalesce(func.sum(CreditTransaction.amount), 0)).where(CreditTransaction.kind.in_(["charge", "refund"]), CreditTransaction.created_at >= month_ago))),
         "plan_mix": plan_mix,
     }
 
@@ -88,29 +87,46 @@ def overview(admin: User = Depends(require_superadmin), db: Session = Depends(ge
 def usage(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), days: int = Query(default=30, ge=1, le=365)):
     since = datetime.now(UTC) - timedelta(days=days)
     day = day_of(UsageEvent.created_at)
-    by_day = [{"date": d.isoformat(), "events": n, "credits": int(c or 0)} for d, n, c in db.execute(
-        select(day, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.created_at >= since).group_by(day).order_by(day))]
-    by_action = [{"action": a, "events": n, "credits": int(c or 0)} for a, n, c in db.execute(
-        select(UsageEvent.action, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.created_at >= since).group_by(UsageEvent.action))]
-    by_platform = [{"platform": p, "events": n} for p, n in db.execute(
-        select(UsageEvent.platform, func.count()).where(UsageEvent.created_at >= since).group_by(UsageEvent.platform))]
-    logins = [{"platform": p, "sessions": n} for p, n in db.execute(
-        select(RefreshToken.platform, func.count()).where(RefreshToken.created_at >= since).group_by(RefreshToken.platform))]
-    top_orgs = [{"org_id": str(o), "name": nm, "credits": int(c or 0)} for o, nm, c in db.execute(
-        select(UsageEvent.org_id, Organization.name, func.sum(UsageEvent.credits)).join(Organization, Organization.id == UsageEvent.org_id)
-        .where(UsageEvent.created_at >= since).group_by(UsageEvent.org_id, Organization.name).order_by(func.sum(UsageEvent.credits).desc()).limit(10))]
+    by_day = [
+        {"date": d.isoformat(), "events": n, "credits": int(c or 0)}
+        for d, n, c in db.execute(select(day, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.created_at >= since).group_by(day).order_by(day))
+    ]
+    by_action = [
+        {"action": a, "events": n, "credits": int(c or 0)}
+        for a, n, c in db.execute(select(UsageEvent.action, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.created_at >= since).group_by(UsageEvent.action))
+    ]
+    by_platform = [{"platform": p, "events": n} for p, n in db.execute(select(UsageEvent.platform, func.count()).where(UsageEvent.created_at >= since).group_by(UsageEvent.platform))]
+    logins = [{"platform": p, "sessions": n} for p, n in db.execute(select(RefreshToken.platform, func.count()).where(RefreshToken.created_at >= since).group_by(RefreshToken.platform))]
+    top_orgs = [
+        {"org_id": str(o), "name": nm, "credits": int(c or 0)}
+        for o, nm, c in db.execute(
+            select(UsageEvent.org_id, Organization.name, func.sum(UsageEvent.credits))
+            .join(Organization, Organization.id == UsageEvent.org_id)
+            .where(UsageEvent.created_at >= since)
+            .group_by(UsageEvent.org_id, Organization.name)
+            .order_by(func.sum(UsageEvent.credits).desc())
+            .limit(10)
+        )
+    ]
     return {"by_day": by_day, "by_action": by_action, "by_platform": by_platform, "sessions_by_platform": logins, "top_orgs": top_orgs}
 
 
 # ------------------------------------------------------------------ users
 def _user_row(u: User, orgs: int) -> dict:
-    return {"id": str(u.id), "email": u.email, "full_name": u.full_name, "is_active": u.is_active, "is_superadmin": u.is_superadmin,
-            "last_login_at": u.last_login_at, "created_at": u.created_at, "organizations": orgs}
+    return {
+        "id": str(u.id),
+        "email": u.email,
+        "full_name": u.full_name,
+        "is_active": u.is_active,
+        "is_superadmin": u.is_superadmin,
+        "last_login_at": u.last_login_at,
+        "created_at": u.created_at,
+        "organizations": orgs,
+    }
 
 
 @router.get("/users")
-def users(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), q: str | None = None,
-          page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
+def users(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), q: str | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
     n_orgs = select(func.count(Membership.id)).where(Membership.user_id == User.id).correlate(User).scalar_subquery()
     stmt = select(User, n_orgs).order_by(User.created_at.desc())
     if q:
@@ -151,17 +167,24 @@ def update_user(user_id: uuid.UUID, request: Request, body: dict[str, Any] = Bod
 def _org_row(db: Session, o: Organization) -> dict:
     sub = billing.current_subscription(db, o.id)
     plan = db.get(Plan, sub.plan_id) if sub else None
-    return {"id": str(o.id), "name": o.name, "country": o.country, "is_suspended": o.is_suspended, "created_at": o.created_at,
-            "billing_email": o.billing_email, "plan": plan.code if plan else None, "subscription_status": sub.status if sub else None,
-            "members": db.scalar(select(func.count(Membership.id)).where(Membership.org_id == o.id)),
-            "fields": db.scalar(select(func.count(Field.id)).where(Field.org_id == o.id)),
-            "area_ha": round(float(db.scalar(select(func.coalesce(func.sum(Field.area_ha), 0)).where(Field.org_id == o.id))), 2),
-            "credits": credits.get_wallet(db, o.id).balance}
+    return {
+        "id": str(o.id),
+        "name": o.name,
+        "country": o.country,
+        "is_suspended": o.is_suspended,
+        "created_at": o.created_at,
+        "billing_email": o.billing_email,
+        "plan": plan.code if plan else None,
+        "subscription_status": sub.status if sub else None,
+        "members": db.scalar(select(func.count(Membership.id)).where(Membership.org_id == o.id)),
+        "fields": db.scalar(select(func.count(Field.id)).where(Field.org_id == o.id)),
+        "area_ha": round(float(db.scalar(select(func.coalesce(func.sum(Field.area_ha), 0)).where(Field.org_id == o.id))), 2),
+        "credits": credits.get_wallet(db, o.id).balance,
+    }
 
 
 @router.get("/organizations")
-def organizations(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), q: str | None = None,
-                  page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
+def organizations(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), q: str | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
     stmt = select(Organization).order_by(Organization.created_at.desc())
     if q:
         stmt = stmt.where(Organization.name.ilike(f"%{q}%"))
@@ -176,12 +199,13 @@ def org_detail(org_id: uuid.UUID, admin: User = Depends(require_superadmin), db:
         raise NotFound("Organization")
     members = db.execute(select(Membership, User).join(User, User.id == Membership.user_id).where(Membership.org_id == o.id)).all()
     sub = billing.current_subscription(db, o.id)
-    return {**_org_row(db, o),
-            "members_list": [{"user_id": str(u.id), "email": u.email, "full_name": u.full_name, "role": m.role} for m, u in members],
-            "subscription": SubscriptionOut.model_validate(sub) if sub else None,
-            "invoices": [InvoiceOut.model_validate(i) for i in db.scalars(select(Invoice).where(Invoice.org_id == o.id).order_by(Invoice.created_at.desc()).limit(50))],
-            "transactions": [CreditTxnOut.model_validate(t) for t in db.scalars(select(CreditTransaction).where(CreditTransaction.org_id == o.id)
-                                                                                 .order_by(CreditTransaction.created_at.desc()).limit(50))]}
+    return {
+        **_org_row(db, o),
+        "members_list": [{"user_id": str(u.id), "email": u.email, "full_name": u.full_name, "role": m.role} for m, u in members],
+        "subscription": SubscriptionOut.model_validate(sub) if sub else None,
+        "invoices": [InvoiceOut.model_validate(i) for i in db.scalars(select(Invoice).where(Invoice.org_id == o.id).order_by(Invoice.created_at.desc()).limit(50))],
+        "transactions": [CreditTxnOut.model_validate(t) for t in db.scalars(select(CreditTransaction).where(CreditTransaction.org_id == o.id).order_by(CreditTransaction.created_at.desc()).limit(50))],
+    }
 
 
 @router.patch("/organizations/{org_id}")
@@ -198,8 +222,7 @@ def update_org(org_id: uuid.UUID, request: Request, body: dict[str, Any] = Body(
 
 
 @router.patch("/organizations/{org_id}/members/{user_id}")
-def set_member_role(org_id: uuid.UUID, user_id: uuid.UUID, body: RoleUpdate, request: Request,
-                    admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+def set_member_role(org_id: uuid.UUID, user_id: uuid.UUID, body: RoleUpdate, request: Request, admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
     m = db.scalars(select(Membership).where(Membership.org_id == org_id, Membership.user_id == user_id)).first()
     if m is None:
         raise NotFound("Membership")
@@ -213,8 +236,15 @@ def set_member_role(org_id: uuid.UUID, user_id: uuid.UUID, body: RoleUpdate, req
 
 
 @router.post("/organizations/{org_id}/subscription")
-def set_subscription(org_id: uuid.UUID, request: Request, plan_code: str = Body(..., embed=True), interval: str = Body("month", embed=True),
-                     grant_credits: bool = Body(True, embed=True), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+def set_subscription(
+    org_id: uuid.UUID,
+    request: Request,
+    plan_code: str = Body(..., embed=True),
+    interval: str = Body("month", embed=True),
+    grant_credits: bool = Body(True, embed=True),
+    admin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
     """Comp / override a plan without payment (e.g. enterprise contracts)."""
     if db.get(Organization, org_id) is None:
         raise NotFound("Organization")
@@ -314,10 +344,8 @@ def update_pack(pack_id: uuid.UUID, body: CreditPackIn, admin: User = Depends(re
 
 # ------------------------------------------------------------------ subscriptions, invoices, payments
 @router.get("/subscriptions")
-def subscriptions(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), status: str | None = None,
-                  page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
-    stmt = select(Subscription, Organization.name, Plan.code).join(Organization, Organization.id == Subscription.org_id)\
-        .join(Plan, Plan.id == Subscription.plan_id).order_by(Subscription.current_period_end)
+def subscriptions(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), status: str | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
+    stmt = select(Subscription, Organization.name, Plan.code).join(Organization, Organization.id == Subscription.org_id).join(Plan, Plan.id == Subscription.plan_id).order_by(Subscription.current_period_end)
     if status:
         stmt = stmt.where(Subscription.status == status)
     total, rows = _page(stmt, db, page, size)
@@ -333,8 +361,7 @@ def run_renewals(request: Request, admin: User = Depends(require_superadmin), db
 
 
 @router.get("/invoices")
-def all_invoices(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), status: str | None = None,
-                 page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
+def all_invoices(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), status: str | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
     stmt = select(Invoice, Organization.name).join(Organization, Organization.id == Invoice.org_id).order_by(Invoice.created_at.desc())
     if status:
         stmt = stmt.where(Invoice.status == status)
@@ -343,8 +370,7 @@ def all_invoices(admin: User = Depends(require_superadmin), db: Session = Depend
 
 
 @router.post("/invoices/{invoice_id}/mark-paid", response_model=PaymentOut)
-def mark_paid(invoice_id: uuid.UUID, request: Request, reference: str = Body("", embed=True),
-              admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+def mark_paid(invoice_id: uuid.UUID, request: Request, reference: str = Body("", embed=True), admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
     inv = db.get(Invoice, invoice_id)
     if inv is None:
         raise NotFound("Invoice")
@@ -371,10 +397,8 @@ def void_invoice(invoice_id: uuid.UUID, request: Request, admin: User = Depends(
 
 
 @router.get("/payments")
-def all_payments(admin: User = Depends(require_superadmin), db: Session = Depends(get_db),
-                 page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
-    stmt = select(Payment, Organization.name, Invoice.number).join(Organization, Organization.id == Payment.org_id)\
-        .join(Invoice, Invoice.id == Payment.invoice_id).order_by(Payment.created_at.desc())
+def all_payments(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), page: int = Query(default=1, ge=1), size: int = Query(default=25, le=200)):
+    stmt = select(Payment, Organization.name, Invoice.number).join(Organization, Organization.id == Payment.org_id).join(Invoice, Invoice.id == Payment.invoice_id).order_by(Payment.created_at.desc())
     total, rows = _page(stmt, db, page, size)
     return {"total": total, "items": [{**PaymentOut.model_validate(p).model_dump(mode="json"), "org_name": n, "invoice_number": num} for p, n, num in rows]}
 
@@ -388,8 +412,7 @@ def refund(payment_id: uuid.UUID, body: RefundIn, request: Request, admin: User 
         raise Conflict(f"Payment is {pay.status}")
     r = billing.refund_payment(db, pay, body.amount_cents, body.reason, admin.id)
     db.commit()
-    return {"id": str(r.id), "amount_cents": r.amount_cents, "credits_reversed": r.credits_reversed, "provider_ref": r.provider_ref,
-            "payment": PaymentOut.model_validate(pay)}
+    return {"id": str(r.id), "amount_cents": r.amount_cents, "credits_reversed": r.credits_reversed, "provider_ref": r.provider_ref, "payment": PaymentOut.model_validate(pay)}
 
 
 # ------------------------------------------------------------------ platform settings & audit
@@ -428,8 +451,7 @@ def save_email_settings(request: Request, body: dict = Body(...), admin: User = 
     if not isinstance(port, int) or not 1 <= port <= 65535:
         raise BadRequest("Port must be between 1 and 65535")
     mailer.save_config(db, body)
-    audit(db, "admin.email_changed", actor_id=admin.id, data={"host": body.get("host"), "user": body.get("user"), "password_changed": bool(body.get("password"))},
-          ip=client_ip(request))
+    audit(db, "admin.email_changed", actor_id=admin.id, data={"host": body.get("host"), "user": body.get("user"), "password_changed": bool(body.get("password"))}, ip=client_ip(request))
     db.commit()
     return mailer.public_config(db)
 
@@ -454,11 +476,14 @@ def _imagery_status(db: Session) -> dict:
 
     s = get_settings()
     saved = get_setting(db, "imagery") or {}
-    return {"provider": saved.get("provider") or "auto", "stac_url": saved.get("stac_url") or "", "stac_collection": saved.get("stac_collection") or "",
-            "defaults": {"stac_url": s.stac_url, "stac_collection": s.stac_collection},
-            "sentinel_hub": {"configured": s.sentinel_hub_enabled, "instance_id": bool((s.sentinel_hub_instance_id or "").strip()),
-                             "base_url": s.sentinel_hub_base_url},
-            "events": imagery_config.recent_events()}
+    return {
+        "provider": saved.get("provider") or "auto",
+        "stac_url": saved.get("stac_url") or "",
+        "stac_collection": saved.get("stac_collection") or "",
+        "defaults": {"stac_url": s.stac_url, "stac_collection": s.stac_collection},
+        "sentinel_hub": {"configured": s.sentinel_hub_enabled, "instance_id": bool((s.sentinel_hub_instance_id or "").strip()), "base_url": s.sentinel_hub_base_url},
+        "events": imagery_config.recent_events(),
+    }
 
 
 @router.get("/imagery")
@@ -502,8 +527,10 @@ def test_imagery(admin: User = Depends(require_superadmin), db: Session = Depend
 
     aoi, end = box(55.70, 24.20, 55.72, 24.22), date.today()
     out = {}
-    for name, fn, enabled in (("earth_search", lambda: sentinel.earth_search_scenes(aoi, end - timedelta(days=30), end, 100, 20), True),
-                              ("sentinel_hub", lambda: sentinel_hub.search_scenes(aoi, end - timedelta(days=30), end, 100, 20), get_settings().sentinel_hub_enabled)):
+    for name, fn, enabled in (
+        ("earth_search", lambda: sentinel.earth_search_scenes(aoi, end - timedelta(days=30), end, 100, 20), True),
+        ("sentinel_hub", lambda: sentinel_hub.search_scenes(aoi, end - timedelta(days=30), end, 100, 20), get_settings().sentinel_hub_enabled),
+    ):
         if not enabled:
             out[name] = {"ok": False, "skipped": True, "error": "Not configured (SENTINEL_HUB_CLIENT_ID / SECRET)"}
             continue
@@ -532,9 +559,7 @@ def save_assistant_settings(request: Request, body: dict = Body(...), admin: Use
         assistant.save_config(db, body)
     except assistant.AssistantError as e:
         raise BadRequest(str(e)) from e
-    audit(db, "admin.assistant_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret")),
-                                                                   "removed_key": body.get("remove_key")},
-          ip=client_ip(request))
+    audit(db, "admin.assistant_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret")), "removed_key": body.get("remove_key")}, ip=client_ip(request))
     db.commit()
     return assistant.public_config(db)
 
@@ -566,8 +591,13 @@ def save_deere_settings(request: Request, body: dict = Body(...), admin: User = 
         deere_app.save_config(db, body)
     except ValueError as e:
         raise BadRequest(str(e)) from e
-    audit(db, "admin.john_deere_changed", actor_id=admin.id, data={"client_id": body.get("client_id"), "environment": body.get("environment"),
-          "secret_changed": bool(body.get("client_secret")), "enabled": body.get("enabled")}, ip=client_ip(request))
+    audit(
+        db,
+        "admin.john_deere_changed",
+        actor_id=admin.id,
+        data={"client_id": body.get("client_id"), "environment": body.get("environment"), "secret_changed": bool(body.get("client_secret")), "enabled": body.get("enabled")},
+        ip=client_ip(request),
+    )
     db.commit()
     return deere_app.public_config(db)
 
@@ -596,8 +626,7 @@ def save_whatsapp_settings(request: Request, body: dict = Body(...), admin: User
         whatsapp.save_config(db, body)
     except whatsapp.WhatsAppError as e:
         raise BadRequest(str(e)) from e
-    audit(db, "admin.whatsapp_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret"))},
-          ip=client_ip(request))
+    audit(db, "admin.whatsapp_changed", actor_id=admin.id, data={"provider": body.get("provider"), "secret_changed": bool(body.get("secret"))}, ip=client_ip(request))
     db.commit()
     return whatsapp.public_config(db)
 
@@ -615,27 +644,62 @@ def test_whatsapp(body: dict = Body(...), admin: User = Depends(require_superadm
 
 
 @router.get("/audit")
-def audit_log(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), action: str | None = None,
-              org_id: uuid.UUID | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=50, le=200)):
+def audit_log(
+    admin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+    action: str | None = None,
+    org_id: uuid.UUID | None = None,
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=50, le=200),
+):
     stmt = select(AuditLog, User.email).outerjoin(User, User.id == AuditLog.actor_id).order_by(AuditLog.created_at.desc())
     if action:
         stmt = stmt.where(AuditLog.action.ilike(f"{action}%"))
     if org_id:
         stmt = stmt.where(AuditLog.org_id == org_id)
     total, rows = _page(stmt, db, page, size)
-    return {"total": total, "items": [{"id": str(a.id), "action": a.action, "actor": email, "org_id": str(a.org_id) if a.org_id else None,
-                                       "target_type": a.target_type, "target_id": a.target_id, "data": a.data, "ip": a.ip,
-                                       "created_at": a.created_at} for a, email in rows]}
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": str(a.id),
+                "action": a.action,
+                "actor": email,
+                "org_id": str(a.org_id) if a.org_id else None,
+                "target_type": a.target_type,
+                "target_id": a.target_id,
+                "data": a.data,
+                "ip": a.ip,
+                "created_at": a.created_at,
+            }
+            for a, email in rows
+        ],
+    }
 
 
 @router.get("/errors")
-def error_list(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), source: str | None = None,
-               page: int = Query(default=1, ge=1), size: int = Query(default=50, le=200)):
+def error_list(admin: User = Depends(require_superadmin), db: Session = Depends(get_db), source: str | None = None, page: int = Query(default=1, ge=1), size: int = Query(default=50, le=200)):
     """Unexpected errors of the last 30 days (API and browsers), most recent first; the same error within a day is one row."""
     stmt = select(ErrorReport).order_by(ErrorReport.last_at.desc())
     if source in ("server", "browser"):
         stmt = stmt.where(ErrorReport.source == source)
     total, rows = _page(stmt, db, page, size)
-    return {"total": total, "items": [{"id": str(e.id), "source": e.source, "kind": e.kind, "message": e.message, "detail": e.detail,
-                                       "where": e.where, "ref": e.ref, "release": e.release, "count": e.count,
-                                       "first_at": e.created_at, "last_at": e.last_at} for (e,) in rows]}
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": str(e.id),
+                "source": e.source,
+                "kind": e.kind,
+                "message": e.message,
+                "detail": e.detail,
+                "where": e.where,
+                "ref": e.ref,
+                "release": e.release,
+                "count": e.count,
+                "first_at": e.created_at,
+                "last_at": e.last_at,
+            }
+            for (e,) in rows
+        ],
+    }

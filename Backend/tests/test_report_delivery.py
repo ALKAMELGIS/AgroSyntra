@@ -1,4 +1,5 @@
 """Report delivery: admin e-mail server, scheduled e-mails of the reports, and share links."""
+
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes
 
@@ -38,8 +39,7 @@ def test_email_settings_schedule_and_share(client, make_account, owner, monkeypa
     # no e-mail server yet: the overview says so and "send now" records why it failed
     ov = client.get("/api/v1/reports/delivery", headers=a.h).json()
     assert ov["email_configured"] is False and ov["schedules"] == []
-    body = {"name": "Weekly to owner", "kind": "field", "field_ids": [fid], "format": "pdf", "lang": "ar", "frequency": "weekly", "weekday": 6, "hour": 7,
-            "recipients": ["owner@example.com"]}
+    body = {"name": "Weekly to owner", "kind": "field", "field_ids": [fid], "format": "pdf", "lang": "ar", "frequency": "weekly", "weekday": 6, "hour": 7, "recipients": ["owner@example.com"]}
     s = client.post("/api/v1/reports/schedules", headers=a.h, json=body)
     assert s.status_code == 201, s.text
     s = s.json()
@@ -49,8 +49,9 @@ def test_email_settings_schedule_and_share(client, make_account, owner, monkeypa
 
     # admin sets the server; the password is never returned and generic settings don't list it
     assert client.put("/api/v1/admin/email", headers=a.h, json={"host": "x"}).status_code == 403
-    cfg = client.put("/api/v1/admin/email", headers=owner.h, json={"host": "smtp.example.com", "port": 587, "user": "mailer", "password": "s3cret",
-                                                                  "sender": "AgroSyntra <reports@example.com>", "tls": True}).json()
+    cfg = client.put(
+        "/api/v1/admin/email", headers=owner.h, json={"host": "smtp.example.com", "port": 587, "user": "mailer", "password": "s3cret", "sender": "AgroSyntra <reports@example.com>", "tls": True}
+    ).json()
     assert cfg["has_password"] and "password" not in cfg and "password_enc" not in cfg and cfg["active_source"] == "admin"
     assert "smtp" not in client.get("/api/v1/admin/settings", headers=owner.h).json()["settings"]
     assert client.put("/api/v1/admin/settings/smtp", headers=owner.h, json={"value": {}}).status_code == 404

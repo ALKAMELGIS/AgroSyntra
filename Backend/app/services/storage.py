@@ -1,4 +1,5 @@
 """Local filesystem object storage (mount a volume or swap for S3 in production)."""
+
 import os
 import re
 import uuid
@@ -80,11 +81,11 @@ def png_tag(key: str, name: str) -> str | None:
         return None
     pos = 8
     while pos + 8 <= len(head):
-        (n,), kind = struct.unpack(">I", head[pos:pos + 4]), head[pos + 4:pos + 8]
+        (n,), kind = struct.unpack(">I", head[pos : pos + 4]), head[pos + 4 : pos + 8]
         if kind == b"IDAT":
             break
         if kind == b"tEXt":
-            k, _, v = head[pos + 8:pos + 8 + n].partition(b"\x00")
+            k, _, v = head[pos + 8 : pos + 8 + n].partition(b"\x00")
             if k == name.encode():
                 return v.decode("latin-1")
         pos += 12 + n

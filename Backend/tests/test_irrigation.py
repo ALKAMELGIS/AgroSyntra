@@ -1,4 +1,5 @@
 """Irrigation planning: water balance, weekly need, pump/pivot schedule, logging, alert."""
+
 from datetime import date, timedelta
 
 import pytest
@@ -14,12 +15,25 @@ BASE = "/api/v1"
 def wx(monkeypatch):
     today = date.today()
     days = [(today + timedelta(days=i)).isoformat() for i in range(7)]
-    monkeypatch.setattr(weather, "forecast", lambda db, lat, lon: {"daily": {"time": days, "temperature_2m_max": [42] * 7, "temperature_2m_min": [28] * 7,
-                        "precipitation_sum": [0, 0, 0, 12, 0, 0, 0], "wind_speed_10m_max": [15] * 7, "et0_fao_evapotranspiration": [8.0] * 7}})
+    monkeypatch.setattr(
+        weather,
+        "forecast",
+        lambda db, lat, lon: {
+            "daily": {
+                "time": days,
+                "temperature_2m_max": [42] * 7,
+                "temperature_2m_min": [28] * 7,
+                "precipitation_sum": [0, 0, 0, 12, 0, 0, 0],
+                "wind_speed_10m_max": [15] * 7,
+                "et0_fao_evapotranspiration": [8.0] * 7,
+            }
+        },
+    )
 
     def season(db, lat, lon, start, base_temp=10.0):
         n = (today - start).days
         return {"days": [{"date": (start + timedelta(days=i)).isoformat(), "tmax": 41.0, "tmin": 27.0, "precipitation": 0.0} for i in range(n)]}
+
     monkeypatch.setattr(weather, "season_summary", season)
 
 
@@ -46,6 +60,7 @@ def test_irrigation_plan_schedule_log_and_alert(client, make_account, wx):
     assert p2["week"]["pump_hours"] == pytest.approx(p2["week"]["volume_m3"] / 250, abs=0.1)
     # monitoring raises an "irrigate now" alert (before the irrigation is logged)
     from app.services import sentinel
+
     sentinel_search = sentinel.search_scenes
     sentinel.search_scenes = lambda *x, **k: []
     try:

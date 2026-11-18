@@ -1,4 +1,5 @@
 """Field data import: EC survey (dense → gridded), soil-lab samples (sparse → IDW), as-applied; preview, maps, export."""
+
 import io
 import zipfile
 
@@ -32,8 +33,7 @@ def test_ec_soil_and_as_applied(client, make_account):
     pv = client.post(f"/api/v1/fields/{fid}/layers/preview", headers=a.h, data={"kind": "ec"}, files={"file": ("veris.txt", ec_txt)}).json()
     assert pv["suggested"] == ["EC_SH", "EC_DP"] and pv["method"] == "grid" and pv["inside_pct"] > 90
     assert "Elev" not in [c["name"] for c in pv["columns"]]
-    r = client.post(f"/api/v1/fields/{fid}/layers", headers=a.h, data={"kind": "ec", "columns": "EC_SH,EC_DP", "unit": "mS/m"},
-                    files={"file": ("veris.txt", ec_txt)})
+    r = client.post(f"/api/v1/fields/{fid}/layers", headers=a.h, data={"kind": "ec", "columns": "EC_SH,EC_DP", "unit": "mS/m"}, files={"file": ("veris.txt", ec_txt)})
     assert r.status_code == 201, r.text
     shl, dpl = r.json()
     assert shl["method"] == "grid" and shl["stats"]["outliers_removed"] >= 1 and 15 < shl["stats"]["mean"] < 35
@@ -92,8 +92,9 @@ def test_ec_soil_and_as_applied(client, make_account):
             zf.writestr(f"applied.{ext}", b.getvalue())
     pv = client.post(f"/api/v1/fields/{fid}/layers/preview", headers=a.h, data={"kind": "as_applied"}, files={"file": ("applied.zip", z.getvalue())}).json()
     assert pv["suggested"] == ["AppRate"]
-    aa = client.post(f"/api/v1/fields/{fid}/layers", headers=a.h, data={"kind": "as_applied", "columns": "AppRate", "unit": "kg/ha", "name": "Urea spring"},
-                     files={"file": ("applied.zip", z.getvalue())}).json()[0]
+    aa = client.post(
+        f"/api/v1/fields/{fid}/layers", headers=a.h, data={"kind": "as_applied", "columns": "AppRate", "unit": "kg/ha", "name": "Urea spring"}, files={"file": ("applied.zip", z.getvalue())}
+    ).json()[0]
     assert aa["name"] == "Urea spring" and abs(aa["stats"]["mean"] - 150) < 0.01
 
     listed = client.get(f"/api/v1/fields/{fid}/layers", headers=a.h).json()

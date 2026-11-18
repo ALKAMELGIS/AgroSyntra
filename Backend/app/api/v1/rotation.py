@@ -1,5 +1,6 @@
 """Crop rotation: fields × seasons table, crops per season (double cropping), fields left out of a season,
 rotation warnings and automatic crop allocation."""
+
 import csv
 import io
 import uuid
@@ -53,9 +54,14 @@ class AllocateIn(BaseModel):
 
 
 def _entries(fs: FieldSeason) -> list[dict]:
-    first = {"crop": fs.crop, "variety": fs.variety, "sowing_date": fs.sowing_date and fs.sowing_date.isoformat(),
-             "harvest_date": fs.harvest_date and fs.harvest_date.isoformat(), "expected_yield_t_ha": fs.expected_yield_t_ha,
-             "actual_yield_t_ha": fs.actual_yield_t_ha}
+    first = {
+        "crop": fs.crop,
+        "variety": fs.variety,
+        "sowing_date": fs.sowing_date and fs.sowing_date.isoformat(),
+        "harvest_date": fs.harvest_date and fs.harvest_date.isoformat(),
+        "expected_yield_t_ha": fs.expected_yield_t_ha,
+        "actual_yield_t_ha": fs.actual_yield_t_ha,
+    }
     return [first, *(fs.extra or [])]
 
 
@@ -103,11 +109,13 @@ def rotation_table(ctx: OrgContext = Depends(require(Perm.fields_read))):
             planted += area[fid]
             for e in _entries(fs):
                 by_crop[e["crop"]] = by_crop.get(e["crop"], 0.0) + area[fid]
-        summary[str(s.id)] = {"total_ha": round(sum(area[f] for f in inside), 2), "planted_ha": round(planted, 2),
-                              "crops": [{"crop": c, "area_ha": round(a, 2)} for c, a in sorted(by_crop.items(), key=lambda x: -x[1])]}
+        summary[str(s.id)] = {
+            "total_ha": round(sum(area[f] for f in inside), 2),
+            "planted_ha": round(planted, 2),
+            "crops": [{"crop": c, "area_ha": round(a, 2)} for c, a in sorted(by_crop.items(), key=lambda x: -x[1])],
+        }
     return {
-        "seasons": [{"id": str(s.id), "name": s.name, "start_date": s.start_date, "end_date": s.end_date,
-                     "excluded_fields": list(s.excluded_fields or [])} for s in seasons],
+        "seasons": [{"id": str(s.id), "name": s.name, "start_date": s.start_date, "end_date": s.end_date, "excluded_fields": list(s.excluded_fields or [])} for s in seasons],
         "cells": [{"field_id": fid, "season_id": sid, "crops": _entries(fs)} for (fid, sid), fs in cells.items() if fid in area],
         "notes": notes,
         "summary": summary,
@@ -200,8 +208,7 @@ def allocate(body: AllocateIn, ctx: OrgContext = Depends(require(Perm.fields_rea
         hist = _plantings(fid, seasons, cells, before=season.start_date)
         given = (body.previous.get(fid) or "").strip()
         if given and not (prev_season and (fid, str(prev_season.id)) in cells):
-            hist.append(R.Planting(str(prev_season.id) if prev_season else "previous",
-                                   prev_season.start_date if prev_season else season.start_date - timedelta(days=365), given))
+            hist.append(R.Planting(str(prev_season.id) if prev_season else "previous", prev_season.start_date if prev_season else season.start_date - timedelta(days=365), given))
             hist.sort(key=lambda p: p.start)
         fixed = None
         cur = cells.get((fid, str(season.id)))
@@ -236,8 +243,7 @@ def allocate(body: AllocateIn, ctx: OrgContext = Depends(require(Perm.fields_rea
             for fid, crop in body.previous.items():
                 if crop.strip() and fid in byid and (fid, str(prev_season.id)) not in cells and fid not in (prev_season.excluded_fields or []):
                     _save_cell(ctx, byid[fid], prev_season, [CropEntry(crop=crop.strip())])
-        audit(ctx.db, "rotation.allocated", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="season", target_id=season.id,
-              data={"targets": targets, "fields": len(result)})
+        audit(ctx.db, "rotation.allocated", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="season", target_id=season.id, data={"targets": targets, "fields": len(result)})
         ctx.db.commit()
     return {
         "season_id": str(season.id),
@@ -270,8 +276,18 @@ def insights(crop: str | None = None, ctx: OrgContext = Depends(require(Perm.fie
             if y is None:
                 continue
             notes = R.check(plist, i)
-            recs.append({"field_id": fid, "field": f.name, "area": f.area_ha, "season_id": p.season_id, "crop": p.crop, "t_ha": float(y),
-                         "prev": plist[i - 1].crop if i else None, "risk": any(n.level in ("risk", "caution") for n in notes)})
+            recs.append(
+                {
+                    "field_id": fid,
+                    "field": f.name,
+                    "area": f.area_ha,
+                    "season_id": p.season_id,
+                    "crop": p.crop,
+                    "t_ha": float(y),
+                    "prev": plist[i - 1].crop if i else None,
+                    "risk": any(n.level in ("risk", "caution") for n in notes),
+                }
+            )
     counts: dict[str, int] = {}
     for r in recs:
         counts[r["crop"]] = counts.get(r["crop"], 0) + 1
@@ -287,8 +303,16 @@ def insights(crop: str | None = None, ctx: OrgContext = Depends(require(Perm.fie
     for s in seasons:
         rs = [r for r in mine if r["season_id"] == str(s.id)]
         if rs:
-            by_season.append({"season_id": str(s.id), "season": s.name, "start_date": s.start_date, "t_ha": avg(rs), "area_ha": round(sum(r["area"] for r in rs), 2),
-                              "fields": [{"field_id": r["field_id"], "field": r["field"], "t_ha": r["t_ha"]} for r in sorted(rs, key=lambda r: -r["t_ha"])]})
+            by_season.append(
+                {
+                    "season_id": str(s.id),
+                    "season": s.name,
+                    "start_date": s.start_date,
+                    "t_ha": avg(rs),
+                    "area_ha": round(sum(r["area"] for r in rs), 2),
+                    "fields": [{"field_id": r["field_id"], "field": r["field"], "t_ha": r["t_ha"]} for r in sorted(rs, key=lambda r: -r["t_ha"])],
+                }
+            )
     groups: dict[str, list[dict]] = {}
     for r in mine:
         groups.setdefault(r["prev"] or "(no record)", []).append(r)
@@ -310,8 +334,7 @@ def export_csv(ctx: OrgContext = Depends(require(Perm.fields_read))):
     seasons, fields, cells = _load(ctx)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Field", "Area (ha)", "Season", "Season start", "Season end", "Crop", "Variety", "Planting date", "Harvest date",
-                "Expected yield (t/ha)", "Actual yield (t/ha)", "Rotation notes"])
+    w.writerow(["Field", "Area (ha)", "Season", "Season start", "Season end", "Crop", "Variety", "Planting date", "Harvest date", "Expected yield (t/ha)", "Actual yield (t/ha)", "Rotation notes"])
     for f in fields:
         notes = R.field_notes(_plantings(str(f.id), seasons, cells))
         for s in seasons:
@@ -320,9 +343,21 @@ def export_csv(ctx: OrgContext = Depends(require(Perm.fields_read))):
                 continue
             fs = cells.get((str(f.id), str(s.id)))
             msg = " | ".join(n["message"] for n in notes.get(str(s.id), []) if n["level"] != "good")
-            for e in (_entries(fs) if fs else [{}]):
-                w.writerow([f.name, round(f.area_ha, 2), s.name, s.start_date, s.end_date, e.get("crop", ""), e.get("variety", ""),
-                            e.get("sowing_date") or "", e.get("harvest_date") or "", e.get("expected_yield_t_ha") or "",
-                            e.get("actual_yield_t_ha") or "", msg])
-    return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="crop-rotation.csv"'})
+            for e in _entries(fs) if fs else [{}]:
+                w.writerow(
+                    [
+                        f.name,
+                        round(f.area_ha, 2),
+                        s.name,
+                        s.start_date,
+                        s.end_date,
+                        e.get("crop", ""),
+                        e.get("variety", ""),
+                        e.get("sowing_date") or "",
+                        e.get("harvest_date") or "",
+                        e.get("expected_yield_t_ha") or "",
+                        e.get("actual_yield_t_ha") or "",
+                        msg,
+                    ]
+                )
+    return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="crop-rotation.csv"'})

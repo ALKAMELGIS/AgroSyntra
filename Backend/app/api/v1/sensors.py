@@ -1,5 +1,6 @@
 """Sensors: connect a FieldClimate account (METOS stations), list stations with their latest readings, station data
 series, and the field each station belongs to."""
+
 import uuid
 from datetime import UTC, datetime
 
@@ -31,16 +32,29 @@ class StationPatch(BaseModel):
 
 
 def _conn_out(c: SensorConnection) -> dict:
-    return {"id": str(c.id), "provider": c.provider, "account": c.account, "key_hint": c.key_hint, "status": c.status,
-            "last_error": c.last_error, "last_sync_at": c.last_sync_at, "created_at": c.created_at}
+    return {"id": str(c.id), "provider": c.provider, "account": c.account, "key_hint": c.key_hint, "status": c.status, "last_error": c.last_error, "last_sync_at": c.last_sync_at, "created_at": c.created_at}
 
 
 def _station_out(s: SensorStation, names: dict) -> dict:
     age = (datetime.now(UTC) - s.last_communication).total_seconds() / 3600 if s.last_communication else None
-    return {"id": str(s.id), "connection_id": str(s.connection_id), "provider": s.provider, "external_id": s.external_id, "name": s.name or s.external_id,
-            "device": s.device, "lat": s.lat, "lon": s.lon, "altitude_m": s.altitude_m, "last_communication": s.last_communication,
-            "online": age is not None and age <= 3, "hours_since": round(age, 1) if age is not None else None, "latest": s.latest or {},
-            "field_id": str(s.field_id) if s.field_id else None, "field_name": names.get(s.field_id), "field_link": s.field_link}
+    return {
+        "id": str(s.id),
+        "connection_id": str(s.connection_id),
+        "provider": s.provider,
+        "external_id": s.external_id,
+        "name": s.name or s.external_id,
+        "device": s.device,
+        "lat": s.lat,
+        "lon": s.lon,
+        "altitude_m": s.altitude_m,
+        "last_communication": s.last_communication,
+        "online": age is not None and age <= 3,
+        "hours_since": round(age, 1) if age is not None else None,
+        "latest": s.latest or {},
+        "field_id": str(s.field_id) if s.field_id else None,
+        "field_name": names.get(s.field_id),
+        "field_link": s.field_link,
+    }
 
 
 @router.get("/sensors")
@@ -58,8 +72,7 @@ def connect(body: ConnectIn, ctx: OrgContext = Depends(require(Perm.org_manage))
         acct = fc.account(keys)  # proves the keys work before anything is stored
     except fc.FieldClimateError as e:
         raise BadRequest(str(e)) from e
-    c = ctx.db.scalars(select(SensorConnection).where(SensorConnection.org_id == ctx.org.id, SensorConnection.provider == "fieldclimate",
-                                                     SensorConnection.account == acct)).first()
+    c = ctx.db.scalars(select(SensorConnection).where(SensorConnection.org_id == ctx.org.id, SensorConnection.provider == "fieldclimate", SensorConnection.account == acct)).first()
     if c is None:
         c = SensorConnection(org_id=ctx.org.id, provider="fieldclimate", account=acct, created_by=ctx.user.id)
         ctx.db.add(c)

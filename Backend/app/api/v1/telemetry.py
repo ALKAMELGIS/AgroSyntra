@@ -1,4 +1,5 @@
 """Errors seen in users' browsers, sent by the web app so the owner learns about them without waiting for a complaint."""
+
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
@@ -23,6 +24,5 @@ def client_error(body: ClientError, request: Request) -> None:
     address is kept without its query string."""
     if not limiter.allow(f"client-error:{client_ip(request)}", 20):
         return None
-    error_reports.record("browser", body.kind, body.message, detail=body.stack, where=(body.url or "").split("?")[0].split("#")[0] or None,
-                         release=body.release, user_agent=request.headers.get("user-agent"))
+    error_reports.record("browser", body.kind, body.message, detail=body.stack, where=(body.url or "").split("?")[0].split("#")[0] or None, release=body.release, user_agent=request.headers.get("user-agent"))
     return None

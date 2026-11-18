@@ -1,4 +1,5 @@
 """The API notices its own code changing (single-machine installs) — the handover itself is checked by hand."""
+
 import sys
 
 from app.services import self_restart

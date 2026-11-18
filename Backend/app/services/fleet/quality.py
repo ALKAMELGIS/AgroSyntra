@@ -4,6 +4,7 @@ area (gaps), what was not worked at all — and, against a prescription map, how
 The track is split into passes at headland turns; each pass is buffered with the implement width (flat ends). Overlap is
 area hit by two different passes; thin slivers from GPS jitter (< ~0.6 m wide) are removed by a morphological opening.
 """
+
 from __future__ import annotations
 
 import math
@@ -55,17 +56,31 @@ def quality(db: Session, s: FleetWorkSession, prescription: Prescription | None 
     if a is None or f is None:
         raise ValueError("Machine or field no longer exists")
     width = a.implement_width_m
-    rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
-                           "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"),
-                      {"a": a.id, "s": s.started_at - timedelta(seconds=5), "e": s.ended_at + timedelta(seconds=5)}).all()
+    rows = db.execute(
+        positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"),
+        {"a": a.id, "s": s.started_at - timedelta(seconds=5), "e": s.ended_at + timedelta(seconds=5)},
+    ).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "working": r[4], "field_id": r[5]} for r in rows]
     fg_ll = geo.from_db(f.geom)
     fg, crs = geo.to_utm(fg_ll)
     fwd = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     field_ha = fg.area / 10_000
-    out = {"session_id": str(s.id), "field_ha": round(field_ha, 2), "implement_width_m": width, "passes": 0,
-           "covered_ha": None, "covered_pct": None, "overlap_ha": None, "overlap_pct": None, "gaps_ha": None, "gaps_pct": None,
-           "unworked_ha": None, "zones": [], "prescription": None, "geojson": {"type": "FeatureCollection", "features": []}}
+    out = {
+        "session_id": str(s.id),
+        "field_ha": round(field_ha, 2),
+        "implement_width_m": width,
+        "passes": 0,
+        "covered_ha": None,
+        "covered_pct": None,
+        "overlap_ha": None,
+        "overlap_pct": None,
+        "gaps_ha": None,
+        "gaps_pct": None,
+        "unworked_ha": None,
+        "zones": [],
+        "prescription": None,
+        "geojson": {"type": "FeatureCollection", "features": []},
+    }
     if not width:
         return out
 
@@ -109,11 +124,17 @@ def quality(db: Session, s: FleetWorkSession, prescription: Prescription | None 
     gaps = unary_union([g for g in getattr(gaps, "geoms", [gaps]) if g.area >= MIN_GAP_M2])  # drop crumbs
     unworked = fg.difference(extent)
     cov_a, ov_a, gap_a = cover.area, overlap.area if overlap is not None else 0.0, gaps.area if not gaps.is_empty else 0.0
-    out.update(passes=len(swaths), covered_ha=round(cov_a / 1e4, 2), covered_pct=round(100 * cov_a / fg.area, 1),
-               overlap_ha=round(ov_a / 1e4, 2), overlap_pct=round(100 * ov_a / cov_a, 1) if cov_a else 0.0,
-               gaps_ha=round(gap_a / 1e4, 2), gaps_pct=round(100 * gap_a / extent.area, 1) if extent.area else 0.0,
-               headland_ha=round(max(0.0, extent.difference(inner).difference(cover).area if not inner.is_empty else 0.0) / 1e4, 2),
-               unworked_ha=round(unworked.area / 1e4, 2))
+    out.update(
+        passes=len(swaths),
+        covered_ha=round(cov_a / 1e4, 2),
+        covered_pct=round(100 * cov_a / fg.area, 1),
+        overlap_ha=round(ov_a / 1e4, 2),
+        overlap_pct=round(100 * ov_a / cov_a, 1) if cov_a else 0.0,
+        gaps_ha=round(gap_a / 1e4, 2),
+        gaps_pct=round(100 * gap_a / extent.area, 1) if extent.area else 0.0,
+        headland_ha=round(max(0.0, extent.difference(inner).difference(cover).area if not inner.is_empty else 0.0) / 1e4, 2),
+        unworked_ha=round(unworked.area / 1e4, 2),
+    )
     out["geojson"] = _fc([("overlap", overlap), ("gap", gaps if not gaps.is_empty else None)], crs)
 
     # against the prescription: per zone, share covered / doubled, and the product applied vs planned
@@ -134,9 +155,23 @@ def quality(db: Session, s: FleetWorkSession, prescription: Prescription | None 
             if r is not None:
                 planned += r * za / 1e4
                 applied += r * (c + o) / 1e4
-            out["zones"].append({"zone_class": z.zone_class, "area_ha": round(za / 1e4, 2), "rate": r, "covered_pct": round(100 * c / za, 1) if za else 0.0,
-                                 "overlap_pct": round(100 * o / za, 1) if za else 0.0, "missed_ha": round((za - c) / 1e4, 2)})
-        out["prescription"] = {"id": str(prescription.id), "name": prescription.name, "product": prod.get("name", ""), "unit": prod.get("unit", ""),
-                               "planned_total": round(planned, 1), "applied_estimate": round(applied, 1),
-                               "difference_pct": round(100 * (applied - planned) / planned, 1) if planned else None}
+            out["zones"].append(
+                {
+                    "zone_class": z.zone_class,
+                    "area_ha": round(za / 1e4, 2),
+                    "rate": r,
+                    "covered_pct": round(100 * c / za, 1) if za else 0.0,
+                    "overlap_pct": round(100 * o / za, 1) if za else 0.0,
+                    "missed_ha": round((za - c) / 1e4, 2),
+                }
+            )
+        out["prescription"] = {
+            "id": str(prescription.id),
+            "name": prescription.name,
+            "product": prod.get("name", ""),
+            "unit": prod.get("unit", ""),
+            "planned_total": round(planned, 1),
+            "applied_estimate": round(applied, 1),
+            "difference_pct": round(100 * (applied - planned) / planned, 1) if planned else None,
+        }
     return out

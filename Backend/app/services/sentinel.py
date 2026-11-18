@@ -1,5 +1,6 @@
 """Sentinel-2 L2A scene discovery: Sentinel Hub when configured, Earth Search STAC (AWS Open Data, free) always as the
 backup — any Sentinel Hub failure (credentials, quota, outage, timeout) falls back to Earth Search for that request."""
+
 import logging
 import re
 import threading

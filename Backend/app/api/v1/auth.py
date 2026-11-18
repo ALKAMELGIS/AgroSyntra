@@ -39,25 +39,18 @@ VERIFY_TOKEN_HOURS = 48
 RESET_TOKEN_MINUTES = 60
 
 _VERIFY_TEXT = {
-    "en": ("Verify your AgroSyntra e-mail",
-           "Welcome to AgroSyntra. Confirm this is your e-mail address:\n\n{link}\n\nThe link expires in 48 hours."),
-    "ar": ("تأكيد البريد الإلكتروني - AgroSyntra",
-           "مرحباً بك في AgroSyntra. لتأكيد بريدك الإلكتروني افتح الرابط التالي:\n\n{link}\n\nينتهي الرابط بعد 48 ساعة."),
+    "en": ("Verify your AgroSyntra e-mail", "Welcome to AgroSyntra. Confirm this is your e-mail address:\n\n{link}\n\nThe link expires in 48 hours."),
+    "ar": ("تأكيد البريد الإلكتروني - AgroSyntra", "مرحباً بك في AgroSyntra. لتأكيد بريدك الإلكتروني افتح الرابط التالي:\n\n{link}\n\nينتهي الرابط بعد 48 ساعة."),
 }
 _RESET_TEXT = {
-    "en": ("Reset your AgroSyntra password",
-           "Open this link to choose a new password:\n\n{link}\n\nThe link expires in 60 minutes. "
-           "If you didn't ask to reset your password, ignore this e-mail."),
-    "ar": ("إعادة تعيين كلمة المرور - AgroSyntra",
-           "افتح الرابط التالي لاختيار كلمة مرور جديدة:\n\n{link}\n\nينتهي الرابط بعد 60 دقيقة. "
-           "إذا لم تطلب إعادة تعيين كلمة المرور، يمكنك تجاهل هذه الرسالة."),
+    "en": ("Reset your AgroSyntra password", "Open this link to choose a new password:\n\n{link}\n\nThe link expires in 60 minutes. If you didn't ask to reset your password, ignore this e-mail."),
+    "ar": ("إعادة تعيين كلمة المرور - AgroSyntra", "افتح الرابط التالي لاختيار كلمة مرور جديدة:\n\n{link}\n\nينتهي الرابط بعد 60 دقيقة. إذا لم تطلب إعادة تعيين كلمة المرور، يمكنك تجاهل هذه الرسالة."),
 }
 
 
 def _send_verification_email(db: Session, user: User) -> None:
     raw = secrets.token_urlsafe(32)
-    db.add(EmailVerificationToken(user_id=user.id, token_hash=hash_token(raw),
-                                   expires_at=datetime.now(UTC) + timedelta(hours=VERIFY_TOKEN_HOURS)))
+    db.add(EmailVerificationToken(user_id=user.id, token_hash=hash_token(raw), expires_at=datetime.now(UTC) + timedelta(hours=VERIFY_TOKEN_HOURS)))
     link = f"{get_settings().public_web_url.rstrip('/')}/verify-email?token={raw}"
     subject, body = _VERIFY_TEXT.get(user.locale, _VERIFY_TEXT["en"])
     try:
@@ -70,8 +63,7 @@ def _send_verification_email(db: Session, user: User) -> None:
 
 def _send_reset_email(db: Session, user: User) -> None:
     raw = secrets.token_urlsafe(32)
-    db.add(PasswordResetToken(user_id=user.id, token_hash=hash_token(raw),
-                               expires_at=datetime.now(UTC) + timedelta(minutes=RESET_TOKEN_MINUTES)))
+    db.add(PasswordResetToken(user_id=user.id, token_hash=hash_token(raw), expires_at=datetime.now(UTC) + timedelta(minutes=RESET_TOKEN_MINUTES)))
     link = f"{get_settings().public_web_url.rstrip('/')}/reset-password?token={raw}"
     subject, body = _RESET_TEXT.get(user.locale, _RESET_TEXT["en"])
     try:
@@ -85,14 +77,12 @@ def _send_reset_email(db: Session, user: User) -> None:
 def _issue(db: Session, user: User, platform: str) -> TokenOut:
     s = get_settings()
     raw, digest = new_refresh_token()
-    db.add(RefreshToken(user_id=user.id, token_hash=digest, platform=platform,
-                        expires_at=datetime.now(UTC) + timedelta(days=s.refresh_token_days)))
+    db.add(RefreshToken(user_id=user.id, token_hash=digest, platform=platform, expires_at=datetime.now(UTC) + timedelta(days=s.refresh_token_days)))
     return TokenOut(access_token=create_access_token(user.id), refresh_token=raw, expires_in=s.access_token_minutes * 60)
 
 
 def me_payload(db: Session, user: User) -> MeOut:
-    rows = db.execute(select(Membership, Organization).join(Organization, Organization.id == Membership.org_id)
-                      .where(Membership.user_id == user.id).order_by(Organization.name)).all()
+    rows = db.execute(select(Membership, Organization).join(Organization, Organization.id == Membership.org_id).where(Membership.user_id == user.id).order_by(Organization.name)).all()
     from app.services import billing
 
     def plan_of(org_id):
@@ -102,8 +92,7 @@ def me_payload(db: Session, user: User) -> MeOut:
     out = []
     for m, o in rows:
         code, feats = plan_of(o.id)
-        out.append(MembershipOut(org_id=o.id, org_name=o.name, role=m.role, permissions=sorted(p.value for p in ROLE_PERMISSIONS[Role(m.role)]),
-                                 plan=code, features=feats))
+        out.append(MembershipOut(org_id=o.id, org_name=o.name, role=m.role, permissions=sorted(p.value for p in ROLE_PERMISSIONS[Role(m.role)]), plan=code, features=feats))
     return MeOut(user=UserOut.model_validate(user), memberships=out)
 
 
@@ -122,8 +111,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db), 
     db.flush()
     db.add(Membership(user_id=user.id, org_id=org.id, role=Role.owner))
     billing.provision_org(db, org)
-    if get_settings().local_owner and db.get_bind().dialect.name == "sqlite" \
-            and not db.scalar(select(func.count(User.id)).where(User.id != user.id)):
+    if get_settings().local_owner and db.get_bind().dialect.name == "sqlite" and not db.scalar(select(func.count(User.id)).where(User.id != user.id)):
         billing.make_platform_owner(db, user)  # the first account on a single-machine install owns it
     audit(db, "user.registered", actor_id=user.id, org_id=org.id, ip=client_ip(request))
     tokens = _issue(db, user, platform)

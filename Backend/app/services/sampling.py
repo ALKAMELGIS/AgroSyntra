@@ -1,4 +1,5 @@
 """Soil sampling point generation (grid and zone-based) in a local metric CRS."""
+
 import math
 
 import numpy as np
@@ -115,8 +116,9 @@ def recommendations(results: list[dict]) -> list[dict]:
         ph = float(np.mean(vals["ph"]))
         low = sum(1 for v in vals["ph"] if v < 6.0)
         if ph < 6.0 or low:
-            recs.append({"severity": "warning", "topic": "liming",
-                            "params": {"ph": round(ph, 1), "low": low}, "message": f"Mean pH {ph:.1f}; {low} sample(s) below 6.0 — consider variable-rate liming in acidic zones."})
+            recs.append(
+                {"severity": "warning", "topic": "liming", "params": {"ph": round(ph, 1), "low": low}, "message": f"Mean pH {ph:.1f}; {low} sample(s) below 6.0 — consider variable-rate liming in acidic zones."}
+            )
         elif ph > 7.8:
             recs.append({"severity": "info", "topic": "alkalinity", "params": {"ph": round(ph, 1)}, "message": f"Mean pH {ph:.1f} — watch micronutrient availability (Fe, Zn, Mn)."})
     if vals["om"] and float(np.mean(vals["om"])) < 2.0:
@@ -126,13 +128,15 @@ def recommendations(results: list[dict]) -> list[dict]:
     if vals["k"] and float(np.mean(vals["k"])) < 120:
         recs.append({"severity": "warning", "topic": "potassium", "message": "Low exchangeable K (<120 mg/kg) — consider K fertilization by zone."})
     if vals["n"] and float(np.mean(vals["n"])) < 10:
-        recs.append({
-            "severity": "warning",
-            "topic": "nitrogen",
-            "message": (
-                "Low soil nitrate-N (<10 mg/kg) — plan topsoil N fertilization; "
-                "this is a general screening threshold, not a rate — size the actual application to your "
-                "lab's test method (NO3-N vs. total N) and a yield-goal calculation for the crop."
-            ),
-        })
+        recs.append(
+            {
+                "severity": "warning",
+                "topic": "nitrogen",
+                "message": (
+                    "Low soil nitrate-N (<10 mg/kg) — plan topsoil N fertilization; "
+                    "this is a general screening threshold, not a rate — size the actual application to your "
+                    "lab's test method (NO3-N vs. total N) and a yield-goal calculation for the crop."
+                ),
+            }
+        )
     return recs

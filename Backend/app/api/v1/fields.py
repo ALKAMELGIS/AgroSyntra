@@ -139,21 +139,42 @@ def delete_group(group_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fie
 def field_out(f: Field, latest: tuple[float, date] | None = None, favorite: bool = False) -> FieldOut:
     shp = geo.from_db(f.geom)
     c = shp.centroid
-    return FieldOut(id=f.id, name=f.name, farm_id=f.farm_id, area_ha=f.area_ha, notes=f.notes,
-                    geometry=geo.geojson_of(f.geom), centroid=[c.x, c.y], bbox=list(shp.bounds),
-                    crops=[CropOut.model_validate(c) for c in sorted(f.crops, key=lambda x: x.sowing_date or date.min, reverse=True)],
-                    latest_ndvi=latest[0] if latest else None, latest_ndvi_date=latest[1] if latest else None,
-                    created_at=f.created_at, group_id=f.group_id, status=f.status, irrigation=f.irrigation,
-                    soil_type=f.soil_type, is_favorite=favorite, geom_updated_at=f.geom_updated_at, display=f.display or {})
+    return FieldOut(
+        id=f.id,
+        name=f.name,
+        farm_id=f.farm_id,
+        area_ha=f.area_ha,
+        notes=f.notes,
+        geometry=geo.geojson_of(f.geom),
+        centroid=[c.x, c.y],
+        bbox=list(shp.bounds),
+        crops=[CropOut.model_validate(c) for c in sorted(f.crops, key=lambda x: x.sowing_date or date.min, reverse=True)],
+        latest_ndvi=latest[0] if latest else None,
+        latest_ndvi_date=latest[1] if latest else None,
+        created_at=f.created_at,
+        group_id=f.group_id,
+        status=f.status,
+        irrigation=f.irrigation,
+        soil_type=f.soil_type,
+        is_favorite=favorite,
+        geom_updated_at=f.geom_updated_at,
+        display=f.display or {},
+    )
 
 
 def _latest_ndvi(ctx: OrgContext, field_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[float, date]]:
     if not field_ids:
         return {}
-    sub = (select(IndexObservation.field_id, IndexObservation.mean, IndexObservation.acquired_on,
-                  func.row_number().over(partition_by=IndexObservation.field_id, order_by=IndexObservation.acquired_on.desc()).label("rn"))
-           .where(IndexObservation.org_id == ctx.org.id, IndexObservation.index == "ndvi",
-                  IndexObservation.field_id.in_(field_ids), IndexObservation.mean.is_not(None)).subquery())
+    sub = (
+        select(
+            IndexObservation.field_id,
+            IndexObservation.mean,
+            IndexObservation.acquired_on,
+            func.row_number().over(partition_by=IndexObservation.field_id, order_by=IndexObservation.acquired_on.desc()).label("rn"),
+        )
+        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.index == "ndvi", IndexObservation.field_id.in_(field_ids), IndexObservation.mean.is_not(None))
+        .subquery()
+    )
     return {fid: (m, d) for fid, m, d in ctx.db.execute(select(sub.c.field_id, sub.c.mean, sub.c.acquired_on).where(sub.c.rn == 1))}
 
 
@@ -177,10 +198,14 @@ def _invalidate_analyses(ctx: OrgContext, f: Field) -> None:
 
 
 @router.get("/fields", response_model=list[FieldOut])
-def list_fields(ctx: OrgContext = Depends(require(Perm.fields_read)), farm_id: uuid.UUID | None = None,
-                season_id: uuid.UUID | None = None, group_id: uuid.UUID | None = None,
-                status: str | None = Query(default=None, pattern="^(active|fallow|archived)$"),
-                q: str | None = Query(default=None, max_length=100)):
+def list_fields(
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    farm_id: uuid.UUID | None = None,
+    season_id: uuid.UUID | None = None,
+    group_id: uuid.UUID | None = None,
+    status: str | None = Query(default=None, pattern="^(active|fallow|archived)$"),
+    q: str | None = Query(default=None, max_length=100),
+):
     stmt = select(Field).where(Field.org_id == ctx.org.id).options(selectinload(Field.crops)).order_by(Field.name)
     if farm_id:
         stmt = stmt.where(Field.farm_id == farm_id)
@@ -230,8 +255,18 @@ def create_field(body: FieldIn, bg: BackgroundTasks, ctx: OrgContext = Depends(r
     except geo.GeometryError as e:
         raise BadRequest(str(e)) from e
     billing.check_field_limits(ctx.db, ctx.org.id, ha, user=ctx.user)
-    f = Field(org_id=ctx.org.id, farm_id=body.farm_id, group_id=body.group_id, name=body.name, geom=geo.to_db(mp), area_ha=ha,
-              notes=body.notes, status=body.status, irrigation=body.irrigation, soil_type=body.soil_type)
+    f = Field(
+        org_id=ctx.org.id,
+        farm_id=body.farm_id,
+        group_id=body.group_id,
+        name=body.name,
+        geom=geo.to_db(mp),
+        area_ha=ha,
+        notes=body.notes,
+        status=body.status,
+        irrigation=body.irrigation,
+        soil_type=body.soil_type,
+    )
     ctx.db.add(f)
     audit(ctx.db, "field.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", data={"name": body.name, "ha": ha})
     ctx.db.commit()
@@ -297,10 +332,13 @@ async def import_fields(bg: BackgroundTasks, file: UploadFile = File(...), farm_
 
 
 def _fields_fc(fields: list[Field]) -> dict:
-    return {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "geometry": geo.geojson_of(f.geom),
-         "properties": {"id": str(f.id), "name": f.name, "area_ha": f.area_ha, "status": f.status,
-                        "crop": f.crops[0].crop if f.crops else None}} for f in fields]}
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {"type": "Feature", "geometry": geo.geojson_of(f.geom), "properties": {"id": str(f.id), "name": f.name, "area_ha": f.area_ha, "status": f.status, "crop": f.crops[0].crop if f.crops else None}}
+            for f in fields
+        ],
+    }
 
 
 def _fields_shp(fields: list[Field]) -> bytes:
@@ -316,8 +354,7 @@ def export_fields(ctx: OrgContext = Depends(require(Perm.fields_read)), ids: str
         except ValueError as e:
             raise BadRequest("ids must be comma-separated UUIDs") from e
     fc = _fields_fc(ctx.db.scalars(stmt).all())
-    return Response(json.dumps(fc), media_type="application/geo+json",
-                    headers={"Content-Disposition": 'attachment; filename="agrosyntra-fields.geojson"'})
+    return Response(json.dumps(fc), media_type="application/geo+json", headers={"Content-Disposition": 'attachment; filename="agrosyntra-fields.geojson"'})
 
 
 @router.post("/fields/merge", response_model=FieldOut, status_code=201)
@@ -336,8 +373,7 @@ def merge_fields(body: FieldMergeIn, ctx: OrgContext = Depends(require(Perm.fiel
     if body.name:
         keep.name = body.name
     _invalidate_analyses(ctx, keep)
-    audit(ctx.db, "field.merged", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=keep.id,
-          data={"merged": [str(f.id) for f in rest], "ha": ha})
+    audit(ctx.db, "field.merged", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=keep.id, data={"merged": [str(f.id) for f in rest], "ha": ha})
     ctx.db.commit()
     from app.services.field_purge import purge_field
 
@@ -356,15 +392,20 @@ def _fields_kml(fields: list[Field], title: str) -> bytes:
     marks = []
     for f in fields:
         polys = "".join(
-            "<Polygon><outerBoundaryIs><LinearRing><coordinates>" + ring(p.exterior) + "</coordinates></LinearRing></outerBoundaryIs>"
+            "<Polygon><outerBoundaryIs><LinearRing><coordinates>"
+            + ring(p.exterior)
+            + "</coordinates></LinearRing></outerBoundaryIs>"
             + "".join("<innerBoundaryIs><LinearRing><coordinates>" + ring(h) + "</coordinates></LinearRing></innerBoundaryIs>" for h in p.interiors)
-            + "</Polygon>" for p in geo.from_db(f.geom).geoms)
+            + "</Polygon>"
+            for p in geo.from_db(f.geom).geoms
+        )
         crop = f.crops[0].crop if f.crops else ""
-        marks.append(f"<Placemark><name>{escape(f.name)}</name><ExtendedData><Data name=\"id\"><value>{f.id}</value></Data>"
-                     f"<Data name=\"area_ha\"><value>{f.area_ha}</value></Data><Data name=\"crop\"><value>{escape(crop)}</value></Data></ExtendedData>"
-                     f"<MultiGeometry>{polys}</MultiGeometry></Placemark>")
-    return ('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'
-            + escape(title) + "</name>" + "".join(marks) + "</Document></kml>").encode()
+        marks.append(
+            f'<Placemark><name>{escape(f.name)}</name><ExtendedData><Data name="id"><value>{f.id}</value></Data>'
+            f'<Data name="area_ha"><value>{f.area_ha}</value></Data><Data name="crop"><value>{escape(crop)}</value></Data></ExtendedData>'
+            f"<MultiGeometry>{polys}</MultiGeometry></Placemark>"
+        )
+    return ('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + escape(title) + "</name>" + "".join(marks) + "</Document></kml>").encode()
 
 
 def _send(fields: list[Field], fmt: str, name: str) -> Response:
@@ -377,8 +418,7 @@ def _send(fields: list[Field], fmt: str, name: str) -> Response:
 
 
 @router.get("/fields/export")
-def export_fields_as(ids: str, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"), name: str = "fields",
-                     ctx: OrgContext = Depends(require(Perm.fields_read))):
+def export_fields_as(ids: str, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"), name: str = "fields", ctx: OrgContext = Depends(require(Perm.fields_read))):
     """Several fields (a farm, a group, a selection) in one file."""
     try:
         wanted = [uuid.UUID(x) for x in ids.split(",") if x][:2000]
@@ -400,8 +440,20 @@ def duplicate_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.
     name = base
     while name in names:
         name, n = f"{f.name} (copy {n})"[:200], n + 1
-    c = Field(org_id=ctx.org.id, farm_id=f.farm_id, group_id=f.group_id, name=name, geom=f.geom, area_ha=f.area_ha, notes=f.notes, status=f.status,
-              irrigation=f.irrigation, soil_type=f.soil_type, irrigation_config=dict(f.irrigation_config or {}), display=dict(f.display or {}))
+    c = Field(
+        org_id=ctx.org.id,
+        farm_id=f.farm_id,
+        group_id=f.group_id,
+        name=name,
+        geom=f.geom,
+        area_ha=f.area_ha,
+        notes=f.notes,
+        status=f.status,
+        irrigation=f.irrigation,
+        soil_type=f.soil_type,
+        irrigation_config=dict(f.irrigation_config or {}),
+        display=dict(f.display or {}),
+    )
     ctx.db.add(c)
     audit(ctx.db, "field.duplicated", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"copy": name})
     ctx.db.commit()
@@ -415,16 +467,14 @@ def get_field(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields
 
 
 @router.get("/fields/{field_id}/export")
-def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"),
-                 ctx: OrgContext = Depends(require(Perm.fields_read))):
+def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pattern="^(geojson|shp|kml)$"), ctx: OrgContext = Depends(require(Perm.fields_read))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if format == "kml":
         return _send([f], "kml", f.name)
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", f.name).strip("_")[:40] or "field"
     if format == "shp":
         return Response(_fields_shp([f]), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{safe}.zip"'})
-    return Response(json.dumps(_fields_fc([f])), media_type="application/geo+json",
-                    headers={"Content-Disposition": f'attachment; filename="{safe}.geojson"'})
+    return Response(json.dumps(_fields_fc([f])), media_type="application/geo+json", headers={"Content-Disposition": f'attachment; filename="{safe}.geojson"'})
 
 
 @router.patch("/fields/{field_id}", response_model=FieldOut)
@@ -475,13 +525,15 @@ def split_field(field_id: uuid.UUID, body: FieldSplitIn, ctx: OrgContext = Depen
     created = [f]
     for i, (mp, ha) in enumerate(rest):
         name = body.names[i + 1] if len(body.names) > i + 1 else f"{f.name} ({i + 2})"
-        nf = Field(org_id=ctx.org.id, farm_id=f.farm_id, group_id=f.group_id, name=name[:200], geom=geo.to_db(mp), area_ha=ha,
-                   status=f.status, irrigation=f.irrigation, soil_type=f.soil_type)
+        nf = Field(org_id=ctx.org.id, farm_id=f.farm_id, group_id=f.group_id, name=name[:200], geom=geo.to_db(mp), area_ha=ha, status=f.status, irrigation=f.irrigation, soil_type=f.soil_type)
         ctx.db.add(nf)
         ctx.db.flush()
         for c in f.crops:
-            ctx.db.add(FieldSeason(org_id=ctx.org.id, field_id=nf.id, season_id=c.season_id, crop=c.crop, variety=c.variety,
-                                   sowing_date=c.sowing_date, harvest_date=c.harvest_date, expected_yield_t_ha=c.expected_yield_t_ha))
+            ctx.db.add(
+                FieldSeason(
+                    org_id=ctx.org.id, field_id=nf.id, season_id=c.season_id, crop=c.crop, variety=c.variety, sowing_date=c.sowing_date, harvest_date=c.harvest_date, expected_yield_t_ha=c.expected_yield_t_ha
+                )
+            )
         created.append(nf)
     if body.names:
         f.name = body.names[0][:200]
@@ -534,8 +586,7 @@ def set_crop(field_id: uuid.UUID, body: CropIn, ctx: OrgContext = Depends(requir
 @router.delete("/fields/{field_id}/crops/{season_id}", status_code=204)
 def delete_crop(field_id: uuid.UUID, season_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    fs = ctx.db.scalars(select(FieldSeason).where(FieldSeason.field_id == field_id, FieldSeason.season_id == season_id,
-                                                  FieldSeason.org_id == ctx.org.id)).first()
+    fs = ctx.db.scalars(select(FieldSeason).where(FieldSeason.field_id == field_id, FieldSeason.season_id == season_id, FieldSeason.org_id == ctx.org.id)).first()
     if fs:
         ctx.db.delete(fs)
         ctx.db.commit()
@@ -552,5 +603,11 @@ def field_summary(field_id: uuid.UUID, ctx: OrgContext = Depends(get_org_context
     def count(model):
         return ctx.db.scalar(select(func.count(model.id)).where(model.org_id == ctx.org.id, model.field_id == field_id))
 
-    return {"zone_maps": count(ZoneMap), "prescriptions": count(Prescription), "sampling_plans": count(SamplingPlan),
-            "operations": count(Operation), "notes": count(Note), "observations": count(IndexObservation)}
+    return {
+        "zone_maps": count(ZoneMap),
+        "prescriptions": count(Prescription),
+        "sampling_plans": count(SamplingPlan),
+        "operations": count(Operation),
+        "notes": count(Note),
+        "observations": count(IndexObservation),
+    }

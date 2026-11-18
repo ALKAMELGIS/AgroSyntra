@@ -6,6 +6,7 @@ Sessions of at least MIN_WORK are kept. While the machine is still at it the ses
 it becomes "suggested" (with a bell notification) and can be recorded as an operation in one click — or dismissed.
 Recorded/dismissed sessions are never suggested again, even if late positions extend them.
 """
+
 from __future__ import annotations
 
 import logging
@@ -51,20 +52,23 @@ def _runs(pts: list[dict]) -> list[dict]:
 def detect_asset(db: Session, a: FleetAsset, now: datetime | None = None) -> list[FleetWorkSession]:
     """Update this machine's sessions from its recent track. Returns sessions that just ended (became suggestions)."""
     now = now or datetime.now(UTC)
-    rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions "
-                           "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"), {"a": a.id, "s": now - LOOKBACK, "e": now}).all()
+    rows = db.execute(
+        positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, working, field_id FROM fleet_positions WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"),
+        {"a": a.id, "s": now - LOOKBACK, "e": now},
+    ).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "working": r[4], "field_id": r[5]} for r in rows]
     geoms = {fid: g for fid, _, g in field_index(db, a.org_id)}
     ended: list[FleetWorkSession] = []
     runs = _runs(pts)
     last_field = pts[-1]["field_id"] if pts else None
     for i, r in enumerate(runs):
-        later_elsewhere = any(o["field_id"] != r["field_id"] and o["start"] > r["end"] for o in runs[i + 1:])
+        later_elsewhere = any(o["field_id"] != r["field_id"] and o["start"] > r["end"] for o in runs[i + 1 :])
         closed = now - r["end"] > SESSION_GAP or later_elsewhere or (last_field != r["field_id"] and a.last_at and a.last_at - r["end"] > timedelta(minutes=5))
-        s = db.scalar(select(FleetWorkSession).where(
-            FleetWorkSession.asset_id == a.id, FleetWorkSession.field_id == r["field_id"],
-            FleetWorkSession.started_at <= r["end"] + SESSION_GAP, FleetWorkSession.ended_at >= r["start"] - SESSION_GAP)
-            .order_by(FleetWorkSession.started_at))
+        s = db.scalar(
+            select(FleetWorkSession)
+            .where(FleetWorkSession.asset_id == a.id, FleetWorkSession.field_id == r["field_id"], FleetWorkSession.started_at <= r["end"] + SESSION_GAP, FleetWorkSession.ended_at >= r["start"] - SESSION_GAP)
+            .order_by(FleetWorkSession.started_at)
+        )
         if s is not None and s.status in ("recorded", "dismissed"):
             continue
         cov = pct = cov_geo = None
@@ -74,8 +78,7 @@ def detect_asset(db: Session, a: FleetAsset, now: datetime | None = None) -> lis
             cov, pct = round(sw.area / 10_000, 2), round(100 * sw.area / fg.area, 1) if fg.area else None
             cov_geo = mapping(geo.project(sw.simplify(1.0), crs, "EPSG:4326"))
         if s is None:
-            s = FleetWorkSession(org_id=a.org_id, asset_id=a.id, field_id=r["field_id"], status="open",
-                                 operation_kind=a.default_operation or KIND_OPERATION.get(a.kind, "other"))
+            s = FleetWorkSession(org_id=a.org_id, asset_id=a.id, field_id=r["field_id"], status="open", operation_kind=a.default_operation or KIND_OPERATION.get(a.kind, "other"))
             db.add(s)
         s.started_at, s.ended_at = min(r["start"], s.started_at or r["start"]), max(r["end"], s.ended_at or r["end"])
         s.work_min, s.distance_km = round(r["work_s"] / 60, 1), round(r["dist"] / 1000, 2)
@@ -98,14 +101,20 @@ def detect_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> i
     now = now or datetime.now(UTC)
     names = {fid: n for fid, n, _ in field_index(db, org_id)}
     n = 0
-    for a in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org_id, FleetAsset.active.is_(True),
-                                                 FleetAsset.last_at >= now - LOOKBACK, FleetAsset.kind != "worker")):
+    for a in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org_id, FleetAsset.active.is_(True), FleetAsset.last_at >= now - LOOKBACK, FleetAsset.kind != "worker")):
         for s in detect_asset(db, a, now):
             area = f" · {s.covered_ha:.1f} ha ({s.covered_pct:.0f}%)" if s.covered_ha is not None and s.covered_pct is not None else ""
-            if _add(db, org_id, f"fleet_work:{s.id}", field_id=s.field_id, kind="fleet_work", severity="info",
-                    title=f"{a.name} finished work on {names.get(s.field_id, 'a field')}",
-                    body=f"{_fmt(s.work_min)}{area} — record it as an operation?",
-                    data={"asset_id": str(a.id), "session_id": str(s.id)}):
+            if _add(
+                db,
+                org_id,
+                f"fleet_work:{s.id}",
+                field_id=s.field_id,
+                kind="fleet_work",
+                severity="info",
+                title=f"{a.name} finished work on {names.get(s.field_id, 'a field')}",
+                body=f"{_fmt(s.work_min)}{area} — record it as an operation?",
+                data={"asset_id": str(a.id), "session_id": str(s.id)},
+            ):
                 n += 1
     db.commit()
     return n
@@ -116,8 +125,7 @@ def detect_all(db: Session) -> dict:
     if lock is None:
         return {"skipped": True}
     try:
-        orgs = list(db.scalars(select(FleetAsset.org_id).where(FleetAsset.active.is_(True),
-                                                               FleetAsset.last_at >= datetime.now(UTC) - LOOKBACK).distinct()))
+        orgs = list(db.scalars(select(FleetAsset.org_id).where(FleetAsset.active.is_(True), FleetAsset.last_at >= datetime.now(UTC) - LOOKBACK).distinct()))
         n = 0
         for oid in orgs:
             try:

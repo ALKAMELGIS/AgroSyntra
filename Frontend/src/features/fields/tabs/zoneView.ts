@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authHeaders, type FieldT, type ZoneMapT } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
 import { zonePalette } from "@/gis/mapStyle";
@@ -37,7 +37,7 @@ export type ZoneGrid = {
   classes: Uint8Array; parts: Uint8Array | null; seasons: { label: string; classes: Uint8Array }[];
 };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-export const PART_CODE: Record<PartId, number> = { high: 1, mid: 2, low: 3, varies: 4 };
+const PART_CODE: Record<PartId, number> = { high: 1, mid: 2, low: 3, varies: 4 };
 
 /** The map's pixel grid, or null when the map was built before grids were kept (or edited by hand). */
 export function useZoneGrid(zm: (ZoneMapT & { grid_url?: string | null }) | undefined): ZoneGrid | null | undefined {
@@ -112,7 +112,7 @@ const SIDES = {
   en: ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"],
   ar: ["الشرق", "الشمال الشرقي", "الشمال", "الشمال الغربي", "الغرب", "الجنوب الغربي", "الجنوب", "الجنوب الشرقي"],
 };
-export function sideOf(dx: number, dy: number, radius: number, share: number): string {
+function sideOf(dx: number, dy: number, radius: number, share: number): string {
   const ar = currentLang() === "ar";
   if (share > 0.8) return ar ? "معظم الحقل" : "most of the field";
   if (Math.hypot(dx, dy) < radius * 0.12) return ar ? "موزعة في الحقل" : "spread over the field";
@@ -206,8 +206,4 @@ export function partsOf(g: ZoneGrid): Record<PartId, number> | null {
   const c = [0, 0, 0, 0, 0];
   for (let i = 0; i < g.parts.length; i++) c[g.parts[i]]++;
   return { high: c[1] * g.pixelHa, mid: c[2] * g.pixelHa, low: c[3] * g.pixelHa, varies: c[4] * g.pixelHa };
-}
-
-export function useMemoView<T>(fn: () => T, deps: unknown[]): T {
-  return useMemo(fn, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -14,7 +14,7 @@ export type Used = { tool: string; field: string | null; as_of: string | null; k
 
 const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
 
-export function shortDate(iso?: string | null): string {
+function shortDate(iso?: string | null): string {
   if (!iso) return "";
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
   if (Number.isNaN(d.getTime())) return iso;

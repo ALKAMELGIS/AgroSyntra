@@ -1,4 +1,5 @@
 """In-app alerts (bell) + per-user alert preferences + manual "check now"."""
+
 import hashlib
 import hmac
 import secrets
@@ -25,9 +26,18 @@ CHOICES = {"whatsapp_min": ("warning", "critical"), "lang": ("ar", "en")}
 
 
 def _out(a: Alert, uid: uuid.UUID, names: dict) -> dict:
-    return {"id": str(a.id), "field_id": str(a.field_id) if a.field_id else None, "field_name": names.get(a.field_id, ""),
-            "kind": a.kind, "severity": a.severity, "title": a.title, "body": a.body, "data": a.data,
-            "created_at": a.created_at.isoformat(), "read": str(uid) in (a.read_by or [])}
+    return {
+        "id": str(a.id),
+        "field_id": str(a.field_id) if a.field_id else None,
+        "field_name": names.get(a.field_id, ""),
+        "kind": a.kind,
+        "severity": a.severity,
+        "title": a.title,
+        "body": a.body,
+        "data": a.data,
+        "created_at": a.created_at.isoformat(),
+        "read": str(uid) in (a.read_by or []),
+    }
 
 
 def _prefs(ctx: OrgContext) -> dict:
@@ -44,8 +54,7 @@ def _row(ctx: OrgContext) -> AlertPreference:
 
 
 @router.get("/alerts")
-def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None,
-                unread: bool = False, limit: int = Query(default=50, le=200)):
+def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None, unread: bool = False, limit: int = Query(default=50, le=200)):
     prefs = _prefs(ctx)
     muted = [k for k in monitoring.KIND_FOR_PREF if not prefs.get(k, True)]
     q = select(Alert).where(Alert.org_id == ctx.org.id)
@@ -59,11 +68,14 @@ def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: 
         rows = [a for a in rows if uid not in (a.read_by or [])][:limit]
     fids = {a.field_id for a in rows if a.field_id}
     names = {i: n for i, n in ctx.db.execute(select(Field.id, Field.name).where(Field.id.in_(fids))).all()} if fids else {}
-    unread_n = ctx.db.scalar(select(func.count()).select_from(Alert).where(
-        Alert.org_id == ctx.org.id, ~json_list_has(Alert.read_by, uid), *( [Alert.kind.not_in(muted)] if muted else [] )))
+    unread_n = ctx.db.scalar(select(func.count()).select_from(Alert).where(Alert.org_id == ctx.org.id, ~json_list_has(Alert.read_by, uid), *([Alert.kind.not_in(muted)] if muted else [])))
     st = ctx.db.scalar(select(MonitoringState).where(MonitoringState.org_id == ctx.org.id))
-    return {"items": [_out(a, ctx.user.id, names) for a in rows], "unread": unread_n or 0,
-            "last_scan": st.last_run_at.isoformat() if st and st.last_run_at else None, "last_result": st.last_result if st else None}
+    return {
+        "items": [_out(a, ctx.user.id, names) for a in rows],
+        "unread": unread_n or 0,
+        "last_scan": st.last_run_at.isoformat() if st and st.last_run_at else None,
+        "last_result": st.last_result if st else None,
+    }
 
 
 @router.post("/alerts/{alert_id}/read")
@@ -108,8 +120,18 @@ def put_settings(body: dict, ctx: OrgContext = Depends(get_org_context)):
             if v in CHOICES[k]:
                 cur[k] = v
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
-            lo, hi = {"weather_brief_hour": (0, 23), "drop_ndvi": (0.03, 0.4), "drop_area_pct": (1, 100), "heat_c": (25, 60), "frost_c": (-10, 10), "wind_kmh": (10, 120), "rain_mm": (1, 200),
-                      "fleet_geofence_m": (0, 5000), "fleet_idle_min": (5, 240), "fleet_fuel_pct": (5, 50)}[k]
+            lo, hi = {
+                "weather_brief_hour": (0, 23),
+                "drop_ndvi": (0.03, 0.4),
+                "drop_area_pct": (1, 100),
+                "heat_c": (25, 60),
+                "frost_c": (-10, 10),
+                "wind_kmh": (10, 120),
+                "rain_mm": (1, 200),
+                "fleet_geofence_m": (0, 5000),
+                "fleet_idle_min": (5, 240),
+                "fleet_fuel_pct": (5, 50),
+            }[k]
             cur[k] = min(max(float(v), lo), hi)
     if cur.get("whatsapp") and not cur.get("whatsapp_phone"):
         cur["whatsapp"] = False  # WhatsApp needs a verified number first
@@ -177,8 +199,7 @@ def whatsapp_verify(body: PhoneIn, ctx: OrgContext = Depends(get_org_context)):
         whatsapp.send(ctx.db, to, notify.t("code_h", body.lang), notify.t("code_d", body.lang, code=code), body.lang)
     except whatsapp.WhatsAppError as e:
         raise BadRequest(str(e)) from e
-    row.prefs = {**(row.prefs or {}), "_wa_code": {"h": _hash(code, ctx.user.id), "phone": to, "exp": (now + timedelta(minutes=10)).isoformat(),
-                                                   "sent_at": now.isoformat(), "tries": 0}, "lang": body.lang}
+    row.prefs = {**(row.prefs or {}), "_wa_code": {"h": _hash(code, ctx.user.id), "phone": to, "exp": (now + timedelta(minutes=10)).isoformat(), "sent_at": now.isoformat(), "tries": 0}, "lang": body.lang}
     ctx.db.commit()
     return {"sent_to": to}
 
@@ -222,8 +243,7 @@ def whatsapp_test(ctx: OrgContext = Depends(get_org_context)):
         raise BadRequest("Link a WhatsApp number first")
     lang = "ar" if p.get("lang") == "ar" else "en"
     try:
-        whatsapp.send(ctx.db, p["whatsapp_phone"], "AgroSyntra", "تم ربط واتساب: ستصلك التنبيهات المهمة هنا." if lang == "ar"
-                      else "WhatsApp is linked: important alerts will reach you here.", lang)
+        whatsapp.send(ctx.db, p["whatsapp_phone"], "AgroSyntra", "تم ربط واتساب: ستصلك التنبيهات المهمة هنا." if lang == "ar" else "WhatsApp is linked: important alerts will reach you here.", lang)
     except whatsapp.WhatsAppError as e:
         raise BadRequest(str(e)) from e
     return {"ok": True}

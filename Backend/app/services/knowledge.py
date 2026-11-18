@@ -4,6 +4,7 @@ Entries live in ``app/data/agronomy_kb.json`` (general reference with a source p
 product label take precedence). Search is a small keyword ranking (title, Arabic names, crops, tags, text) — no external
 service, so it works offline and gives the same answer every time.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,20 +17,70 @@ REGIONS = ("gulf", "sudan", "egypt", "north_africa", "global")
 
 # Arabic → English words people use for crops and problems, so an Arabic question finds English entries too
 _AR = {
-    "نخيل": "date palm", "نخلة": "date palm", "تمر": "date palm", "برسيم": "alfalfa berseem", "قمح": "wheat", "شعير": "barley",
-    "ذرة": "sorghum maize", "دخن": "millet", "قطن": "cotton", "سمسم": "sesame", "طماطم": "tomato", "بندورة": "tomato",
-    "خيار": "cucumber", "بطاطس": "potato", "بطاطا": "potato", "بصل": "onion", "حمضيات": "citrus", "ليمون": "citrus",
-    "برتقال": "citrus", "زيتون": "olive", "فول": "faba bean groundnut", "أرز": "rice", "رز": "rice", "قصب": "sugarcane",
-    "مانجو": "mango", "سوسة": "weevil", "دوباس": "dubas", "جراد": "locust", "صدأ": "rust", "لفحة": "blight", "ندوة": "blight",
-    "بياض": "mildew", "نيماتودا": "nematodes", "ملوحة": "salinity", "مالح": "salinity", "ري": "irrigation", "تسميد": "fertility",
-    "سماد": "fertility", "رش": "spray", "حرارة": "heat", "تربة": "soil", "موعد": "calendar sowing", "زراعة": "sowing",
-    "زرع": "sowing", "موسم": "season plan", "حصاد": "harvest", "اغرس": "planting", "أغرس": "planting", "خطة": "season plan", "مرض": "disease", "آفة": "pest", "حشرة": "pest", "دودة": "armyworm",
-    "السودان": "sudan", "مصر": "egypt", "الإمارات": "gulf", "السعودية": "gulf", "عمان": "gulf", "المغرب": "north_africa",
-    "الجزائر": "north_africa", "تونس": "north_africa",
+    "نخيل": "date palm",
+    "نخلة": "date palm",
+    "تمر": "date palm",
+    "برسيم": "alfalfa berseem",
+    "قمح": "wheat",
+    "شعير": "barley",
+    "ذرة": "sorghum maize",
+    "دخن": "millet",
+    "قطن": "cotton",
+    "سمسم": "sesame",
+    "طماطم": "tomato",
+    "بندورة": "tomato",
+    "خيار": "cucumber",
+    "بطاطس": "potato",
+    "بطاطا": "potato",
+    "بصل": "onion",
+    "حمضيات": "citrus",
+    "ليمون": "citrus",
+    "برتقال": "citrus",
+    "زيتون": "olive",
+    "فول": "faba bean groundnut",
+    "أرز": "rice",
+    "رز": "rice",
+    "قصب": "sugarcane",
+    "مانجو": "mango",
+    "سوسة": "weevil",
+    "دوباس": "dubas",
+    "جراد": "locust",
+    "صدأ": "rust",
+    "لفحة": "blight",
+    "ندوة": "blight",
+    "بياض": "mildew",
+    "نيماتودا": "nematodes",
+    "ملوحة": "salinity",
+    "مالح": "salinity",
+    "ري": "irrigation",
+    "تسميد": "fertility",
+    "سماد": "fertility",
+    "رش": "spray",
+    "حرارة": "heat",
+    "تربة": "soil",
+    "موعد": "calendar sowing",
+    "زراعة": "sowing",
+    "زرع": "sowing",
+    "موسم": "season plan",
+    "حصاد": "harvest",
+    "اغرس": "planting",
+    "أغرس": "planting",
+    "خطة": "season plan",
+    "مرض": "disease",
+    "آفة": "pest",
+    "حشرة": "pest",
+    "دودة": "armyworm",
+    "السودان": "sudan",
+    "مصر": "egypt",
+    "الإمارات": "gulf",
+    "السعودية": "gulf",
+    "عمان": "gulf",
+    "المغرب": "north_africa",
+    "الجزائر": "north_africa",
+    "تونس": "north_africa",
 }
 _WORD = re.compile(r"[\w؀-ۿ]+", re.UNICODE)
-_STOP = {"the", "a", "an", "of", "for", "in", "on", "and", "or", "to", "is", "what", "how", "when", "my", "with", "do", "i",
-         "في", "من", "على", "ما", "متى", "كيف", "هل", "عن", "إلى", "الى", "او", "أو", "و"}
+_STOP = {"the", "a", "an", "of", "for", "in", "on", "and", "or", "to", "is", "what", "how", "when", "my", "with", "do", "i", "في", "من", "على", "ما", "متى", "كيف", "هل", "عن", "إلى", "الى", "او", "أو", "و"}
 
 
 @lru_cache(maxsize=1)
@@ -61,8 +112,7 @@ def _terms(q: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def search(query: str, crop: str | None = None, region: str | None = None, kind: str | None = None, limit: int = 5,
-           min_score: float = 0.1) -> list[dict]:
+def search(query: str, crop: str | None = None, region: str | None = None, kind: str | None = None, limit: int = 5, min_score: float = 0.1) -> list[dict]:
     """Best matching entries: id, kind, title, text, source, regions."""
     terms = _terms(query + " " + (crop or ""))
     scored = []

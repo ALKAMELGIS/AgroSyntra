@@ -1,22 +1,30 @@
 """Variable-rate economics: margins per zone, rate response from the strip trial, advice for next season."""
+
 import pytest
 
 from app.services.rx_economics import economics
 
-UREA = {"name": "Urea", "unit": "kg/ha", "standard_rate": 150, "min_rate": 80, "max_rate": 220, "price_per_unit": 2.0, "currency": "AED",
-        "rates": {"1": 120, "2": 150, "3": 190}}
+UREA = {"name": "Urea", "unit": "kg/ha", "standard_rate": 150, "min_rate": 80, "max_rate": 220, "price_per_unit": 2.0, "currency": "AED", "rates": {"1": 120, "2": 150, "3": 190}}
 
 
 def _report(per_zone, reliable=True):
-    return {"zones": [{"zone_class": 1, "name": "Low", "area_ha": 10, "mean_t_ha": 5.0}, {"zone_class": 2, "name": "Mid", "area_ha": 20, "mean_t_ha": 6.5},
-                      {"zone_class": 3, "name": "High", "area_ha": 10, "mean_t_ha": 8.0}],
-            "trial": {"reliable": reliable, "per_zone": per_zone} if per_zone is not None else None}
+    return {
+        "zones": [
+            {"zone_class": 1, "name": "Low", "area_ha": 10, "mean_t_ha": 5.0},
+            {"zone_class": 2, "name": "Mid", "area_ha": 20, "mean_t_ha": 6.5},
+            {"zone_class": 3, "name": "High", "area_ha": 10, "mean_t_ha": 8.0},
+        ],
+        "trial": {"reliable": reliable, "per_zone": per_zone} if per_zone is not None else None,
+    }
 
 
 def test_margins_and_trial_response():
     # zone 1 got 30 kg less and lost almost nothing; zone 3 got 40 kg more and gained 0.4 t/ha
-    r = economics(_report([{"zone_class": 1, "control_t_ha": 5.04, "vra_t_ha": 5.0}, {"zone_class": 2, "control_t_ha": 6.5, "vra_t_ha": 6.52},
-                           {"zone_class": 3, "control_t_ha": 7.6, "vra_t_ha": 8.0}]), UREA, crop_price=1000)
+    r = economics(
+        _report([{"zone_class": 1, "control_t_ha": 5.04, "vra_t_ha": 5.0}, {"zone_class": 2, "control_t_ha": 6.5, "vra_t_ha": 6.52}, {"zone_class": 3, "control_t_ha": 7.6, "vra_t_ha": 8.0}]),
+        UREA,
+        crop_price=1000,
+    )
     z1, z2, z3 = r["zones"]
     assert z3["revenue_ha"] == 8000 and z3["input_cost_ha"] == 380 and z3["margin_ha"] == 7620
     t3 = z3["trial"]

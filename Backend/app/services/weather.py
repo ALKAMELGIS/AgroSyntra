@@ -5,6 +5,7 @@ or Open-Meteo. Both are normalized to one shape so web and mobile clients don't 
 Season history (rain, GDD): Open-Meteo archive — OWM history requires a separate paid subscription.
 Responses are cached in PostgreSQL.
 """
+
 import math
 from collections import OrderedDict
 from datetime import UTC, date, datetime, timedelta
@@ -52,6 +53,7 @@ def _get(url: str, params: dict, provider: str) -> dict:
 
 # ------------------------------------------------------------------ agronomic helpers
 
+
 def extraterrestrial_radiation(lat: float, day: date) -> float:
     """Ra in MJ m-2 day-1 (FAO-56 eq. 21)."""
     j = day.timetuple().tm_yday
@@ -70,11 +72,11 @@ def et0_hargreaves(tmin: float, tmax: float, lat: float, day: date) -> float:
 
 # ------------------------------------------------------------------ OpenWeatherMap
 
+
 def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
     """Map OWM /weather + /forecast (units=metric) to the AgroSyntra weather shape."""
     tz = timedelta(seconds=int(forecast.get("city", {}).get("timezone") or current.get("timezone") or 0))
-    hourly = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "relative_humidity_2m": [],
-              "cloud_cover": [], "wind_direction_10m": []}
+    hourly = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "relative_humidity_2m": [], "cloud_cover": [], "wind_direction_10m": []}
     days: OrderedDict[str, dict] = OrderedDict()
     for s in forecast.get("list", []):
         local = datetime.fromtimestamp(s["dt"], UTC) + tz
@@ -96,8 +98,16 @@ def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
         d["pop"] = max(d["pop"], pop)
         d["wind"] = max(d["wind"], wind)
         d["slots"] += 1
-    daily = {"time": [], "temperature_2m_max": [], "temperature_2m_min": [], "precipitation_sum": [], "precipitation_probability_max": [],
-             "wind_speed_10m_max": [], "et0_fao_evapotranspiration": [], "hours_covered": []}
+    daily = {
+        "time": [],
+        "temperature_2m_max": [],
+        "temperature_2m_min": [],
+        "precipitation_sum": [],
+        "precipitation_probability_max": [],
+        "wind_speed_10m_max": [],
+        "et0_fao_evapotranspiration": [],
+        "hours_covered": [],
+    }
     for day, d in days.items():
         daily["time"].append(day)
         daily["temperature_2m_max"].append(round(d["tmax"], 1))
@@ -120,10 +130,15 @@ def normalize_openweathermap(current: dict, forecast: dict, lat: float) -> dict:
             "weather_code": current["weather"][0]["id"] if current.get("weather") else None,
             "description": current["weather"][0]["description"] if current.get("weather") else "",
         }
-    return {"provider": "openweathermap", "step_hours": 3, "current": cur,
-            "current_units": {"temperature_2m": "°C", "relative_humidity_2m": "%", "precipitation": "mm", "wind_speed_10m": "km/h", "cloud_cover": "%"},
-            "hourly": hourly, "daily": daily,
-            "daily_units": {"temperature_2m_max": "°C", "precipitation_sum": "mm", "wind_speed_10m_max": "km/h", "et0_fao_evapotranspiration": "mm"}}
+    return {
+        "provider": "openweathermap",
+        "step_hours": 3,
+        "current": cur,
+        "current_units": {"temperature_2m": "°C", "relative_humidity_2m": "%", "precipitation": "mm", "wind_speed_10m": "km/h", "cloud_cover": "%"},
+        "hourly": hourly,
+        "daily": daily,
+        "daily_units": {"temperature_2m_max": "°C", "precipitation_sum": "mm", "wind_speed_10m_max": "km/h", "et0_fao_evapotranspiration": "mm"},
+    }
 
 
 def _openweathermap(lat: float, lon: float) -> dict:
@@ -136,15 +151,23 @@ def _openweathermap(lat: float, lon: float) -> dict:
 
 # ------------------------------------------------------------------ Open-Meteo
 
+
 def _open_meteo(lat: float, lon: float) -> dict:
     s = get_settings()
-    data = _get(f"{s.open_meteo_url}/forecast", {
-        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
-        "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover",
-        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m,cloud_cover,wind_direction_10m",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,"
-                 "relative_humidity_2m_mean,shortwave_radiation_sum,sunshine_duration,uv_index_max",
-    }, "Open-Meteo")
+    data = _get(
+        f"{s.open_meteo_url}/forecast",
+        {
+            "latitude": lat,
+            "longitude": lon,
+            "timezone": "auto",
+            "forecast_days": 7,
+            "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover",
+            "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m,cloud_cover,wind_direction_10m",
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,"
+            "relative_humidity_2m_mean,shortwave_radiation_sum,sunshine_duration,uv_index_max",
+        },
+        "Open-Meteo",
+    )
     return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in ("current", "current_units", "hourly", "daily", "daily_units")}}
 
 
@@ -166,14 +189,19 @@ def spray_windows(fc: dict, horizon_hours: int = 72) -> list[dict]:
     out = []
     for i, t in enumerate(h.get("time", [])[: max(1, horizon_hours // step)]):
         hour = int(t[11:13]) if len(t) >= 13 and t[11:13].isdigit() else 12
-        ok = (5 <= hour < 20 and (h["wind_speed_10m"][i] if h["wind_speed_10m"][i] is not None else 99) < 15
-              and (h["precipitation"][i] or 0) == 0
-              and (h["precipitation_probability"][i] or 0) < 30 and 8 <= (h["temperature_2m"][i] if h["temperature_2m"][i] is not None else -99) <= 28)
+        ok = (
+            5 <= hour < 20
+            and (h["wind_speed_10m"][i] if h["wind_speed_10m"][i] is not None else 99) < 15
+            and (h["precipitation"][i] or 0) == 0
+            and (h["precipitation_probability"][i] or 0) < 30
+            and 8 <= (h["temperature_2m"][i] if h["temperature_2m"][i] is not None else -99) <= 28
+        )
         out.append({"time": t, "suitable": bool(ok), "hours": step})
     return out
 
 
 # ------------------------------------------------------------------ season history (Open-Meteo archive)
+
 
 def season_summary(db: Session, lat: float, lon: float, start: date, base_temp: float = 10.0) -> dict:
     """Accumulated precipitation and growing degree days from `start` to yesterday."""
@@ -184,10 +212,18 @@ def season_summary(db: Session, lat: float, lon: float, start: date, base_temp: 
     s = get_settings()
 
     def fetch():
-        return _get(f"{s.open_meteo_archive_url}/archive", {
-            "latitude": lat, "longitude": lon, "timezone": "auto", "start_date": start.isoformat(), "end_date": end.isoformat(),
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-        }, "Open-Meteo archive")
+        return _get(
+            f"{s.open_meteo_archive_url}/archive",
+            {
+                "latitude": lat,
+                "longitude": lon,
+                "timezone": "auto",
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+            },
+            "Open-Meteo archive",
+        )
 
     data = _cached(db, f"arch:{lat}:{lon}:{start}:{end}", timedelta(hours=12), fetch)
     d = data.get("daily", {})
@@ -199,11 +235,11 @@ def season_summary(db: Session, lat: float, lon: float, start: date, base_temp: 
         gdd += max(0.0, (tmax + tmin) / 2 - base_temp)
         rain += p or 0
         days.append({"date": day, "tmax": tmax, "tmin": tmin, "precipitation": p, "gdd_cum": round(gdd, 1), "rain_cum": round(rain, 1)})
-    return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "precipitation_mm": round(rain, 1), "gdd": round(gdd, 1),
-            "days": days, "provider": "open-meteo-archive"}
+    return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "precipitation_mm": round(rain, 1), "gdd": round(gdd, 1), "days": days, "provider": "open-meteo-archive"}
 
 
 # ------------------------------------------------------------------ climate normals (Open-Meteo archive)
+
 
 def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict:
     """Month-by-month averages over the last ``years`` full years: max/min temperature, rainfall and reference
@@ -214,10 +250,18 @@ def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict
     s = get_settings()
 
     def fetch():
-        return _get(f"{s.open_meteo_archive_url}/archive", {
-            "latitude": lat, "longitude": lon, "timezone": "auto", "start_date": start.isoformat(), "end_date": end.isoformat(),
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-        }, "Open-Meteo archive")
+        return _get(
+            f"{s.open_meteo_archive_url}/archive",
+            {
+                "latitude": lat,
+                "longitude": lon,
+                "timezone": "auto",
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+            },
+            "Open-Meteo archive",
+        )
 
     data = _cached(db, f"normals:{lat}:{lon}:{start}:{end}", timedelta(days=30), fetch)
     d = data.get("daily", {})
@@ -238,9 +282,16 @@ def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict
         if not a["days"]:
             continue
         n_years = max(1, round(a["days"] / 30.4))
-        months.append({"month": m, "tmax_c": round(sum(a["tmax"]) / len(a["tmax"]), 1), "tmin_c": round(sum(a["tmin"]) / len(a["tmin"]), 1),
-                       "rain_mm": round(a["rain"] / n_years, 1), "et0_mm": round(a["et0"] / n_years, 0),
-                       "hot_days_over_40c": round(sum(1 for t in a["tmax"] if t >= 40) / n_years, 1)})
+        months.append(
+            {
+                "month": m,
+                "tmax_c": round(sum(a["tmax"]) / len(a["tmax"]), 1),
+                "tmin_c": round(sum(a["tmin"]) / len(a["tmin"]), 1),
+                "rain_mm": round(a["rain"] / n_years, 1),
+                "et0_mm": round(a["et0"] / n_years, 0),
+                "hot_days_over_40c": round(sum(1 for t in a["tmax"] if t >= 40) / n_years, 1),
+            }
+        )
     return {"years": f"{start.year}-{end.year}", "lat": lat, "lon": lon, "months": months, "provider": "open-meteo-archive (ERA5)"}
 
 
@@ -260,7 +311,16 @@ def day_conditions(fc: dict, i: int) -> dict:
         hum = round(sum(vals) / len(vals)) if vals else None
     rad = at("shortwave_radiation_sum")  # MJ/m2
     sun = at("sunshine_duration")  # seconds
-    return {"date": day, "tmax": at("temperature_2m_max"), "tmin": at("temperature_2m_min"), "humidity_pct": round(hum) if hum is not None else None,
-            "wind_max_kmh": at("wind_speed_10m_max"), "rain_mm": at("precipitation_sum"), "rain_prob": at("precipitation_probability_max"),
-            "sun_kwh_m2": round(rad / 3.6, 1) if rad is not None else None, "sunshine_h": round(sun / 3600, 1) if sun is not None else None,
-            "uv_max": at("uv_index_max"), "et0_mm": at("et0_fao_evapotranspiration")}
+    return {
+        "date": day,
+        "tmax": at("temperature_2m_max"),
+        "tmin": at("temperature_2m_min"),
+        "humidity_pct": round(hum) if hum is not None else None,
+        "wind_max_kmh": at("wind_speed_10m_max"),
+        "rain_mm": at("precipitation_sum"),
+        "rain_prob": at("precipitation_probability_max"),
+        "sun_kwh_m2": round(rad / 3.6, 1) if rad is not None else None,
+        "sunshine_h": round(sun / 3600, 1) if sun is not None else None,
+        "uv_max": at("uv_index_max"),
+        "et0_mm": at("et0_fao_evapotranspiration"),
+    }

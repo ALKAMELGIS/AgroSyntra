@@ -6,6 +6,7 @@ Exports: GeoJSON, ESRI Shapefile (zip, WGS84), CSV, GeoTIFF (one float32 band pe
 When a prescription carries an on-farm strip trial, control strips are cut out of the zones and receive the
 product's standard (flat) rate — in the totals and in every export — so the comparison the trial promises is real.
 """
+
 import csv
 import io
 import json
@@ -28,8 +29,15 @@ WGS84_PRJ = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",637813
 
 # rate unit -> (quantity unit, factor per hectare)
 QUANTITY_UNITS: dict[str, tuple[str, float]] = {
-    "seeds/ha": ("seeds", 1), "plants/ha": ("plants", 1), "units/ha": ("units", 1), "kg/ha": ("kg", 1),
-    "t/ha": ("t", 1), "g/ha": ("g", 1), "l/ha": ("l", 1), "ml/ha": ("ml", 1), "m3/ha": ("m3", 1),
+    "seeds/ha": ("seeds", 1),
+    "plants/ha": ("plants", 1),
+    "units/ha": ("units", 1),
+    "kg/ha": ("kg", 1),
+    "t/ha": ("t", 1),
+    "g/ha": ("g", 1),
+    "l/ha": ("l", 1),
+    "ml/ha": ("ml", 1),
+    "m3/ha": ("m3", 1),
     "mm": ("m3", 10),  # 1 mm of water over 1 ha = 10 m³
 }
 
@@ -67,8 +75,7 @@ def task_features(zones: list[dict], trial_fc: dict | None = None) -> list[dict]
     return out
 
 
-def prescription_summary(zones: list[dict], products: list[dict], field_area: float | None = None,
-                         trial_fc: dict | None = None) -> dict:
+def prescription_summary(zones: list[dict], products: list[dict], field_area: float | None = None, trial_fc: dict | None = None) -> dict:
     """Quantities, cost and validation. zones: [{zone_class, area_ha, geom?}]; products: ProductIn dicts."""
     parts = task_features(zones, trial_fc) if trial_fc and all("geom" in z for z in zones) else [{**z, "role": "zone"} for z in zones]
     total_area = sum(z["area_ha"] for z in zones)
@@ -115,18 +122,31 @@ def prescription_summary(zones: list[dict], products: list[dict], field_area: fl
             if price is not None:
                 row["cost"] = round(row["quantity"] * price, 2)
             rows.append(row)
-        item = {"name": p["name"], "unit": p["unit"], "quantity_unit": qunit, "total": round(total, 2),
-                "flat_rate_total": round(flat, 2), "difference": round(flat - total, 2),
-                "difference_pct": round((flat - total) / flat * 100, 2) if flat else 0,
-                "avg_rate": round(total / factor / total_area, 3) if total_area else 0, "per_zone": rows}
+        item = {
+            "name": p["name"],
+            "unit": p["unit"],
+            "quantity_unit": qunit,
+            "total": round(total, 2),
+            "flat_rate_total": round(flat, 2),
+            "difference": round(flat - total, 2),
+            "difference_pct": round((flat - total) / flat * 100, 2) if flat else 0,
+            "avg_rate": round(total / factor / total_area, 3) if total_area else 0,
+            "per_zone": rows,
+        }
         if price is not None:
-            item |= {"price_per_unit": price, "currency": p.get("currency", "USD"), "cost": round(total * price, 2),
-                     "flat_cost": round(flat * price, 2), "saving": round((flat - total) * price, 2)}
+            item |= {"price_per_unit": price, "currency": p.get("currency", "USD"), "cost": round(total * price, 2), "flat_cost": round(flat * price, 2), "saving": round((flat - total) * price, 2)}
         out.append(item)
     costs = [x for x in out if "cost" in x]
-    summary = {"area_ha": round(total_area, 4), "field_area_ha": field_area, "coverage_pct": coverage,
-               "products": out, "errors": list(dict.fromkeys(errors)), "warnings": list(dict.fromkeys(warnings)),
-               "valid": not errors, "trial": bool(trial_fc and any(z["role"] == "control" for z in parts))}
+    summary = {
+        "area_ha": round(total_area, 4),
+        "field_area_ha": field_area,
+        "coverage_pct": coverage,
+        "products": out,
+        "errors": list(dict.fromkeys(errors)),
+        "warnings": list(dict.fromkeys(warnings)),
+        "valid": not errors,
+        "trial": bool(trial_fc and any(z["role"] == "control" for z in parts)),
+    }
     if costs and len({x["currency"] for x in costs}) == 1:
         summary["total_cost"] = round(sum(x["cost"] for x in costs), 2)
         summary["currency"] = costs[0]["currency"]
@@ -187,8 +207,7 @@ def shapefile_zip(parts: list[dict], products: list[dict], basename: str) -> byt
             rings.append([list(c) for c in poly.exterior.coords])
             rings.extend([list(c) for c in r.coords] for r in poly.interiors)
         w.poly(rings)
-        w.record(z["zone_class"], z.get("role", "zone"), z["area_ha"],
-                 *[rate_for(p, z["zone_class"], z.get("role", "zone")) for p in products])
+        w.record(z["zone_class"], z.get("role", "zone"), z["area_ha"], *[rate_for(p, z["zone_class"], z.get("role", "zone")) for p in products])
     w.close()
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", basename)[:40] or "prescription"
     buf = io.BytesIO()
@@ -198,8 +217,7 @@ def shapefile_zip(parts: list[dict], products: list[dict], basename: str) -> byt
         zf.writestr(f"{safe}.dbf", dbf.getvalue())
         zf.writestr(f"{safe}.prj", WGS84_PRJ)
         zf.writestr(f"{safe}.cpg", "UTF-8")
-        zf.writestr("README.txt", "CRS: WGS84 (EPSG:4326)\nColumns: ZONE, ROLE (zone|control|treatment), AREA_HA, "
-                    + ", ".join(f"{a}={p['name']} ({p['unit']})" for a, p in zip(names, products, strict=True)))
+        zf.writestr("README.txt", "CRS: WGS84 (EPSG:4326)\nColumns: ZONE, ROLE (zone|control|treatment), AREA_HA, " + ", ".join(f"{a}={p['name']} ({p['unit']})" for a, p in zip(names, products, strict=True)))
     return buf.getvalue()
 
 
@@ -222,17 +240,13 @@ def geotiff(parts: list[dict], products: list[dict], resolution_m: float = 5.0, 
         shapes_ = [(mapping(g), rate_for(p, z["zone_class"], z.get("role", "zone"))) for g, z in proj]
         bands.append(rasterize(shapes_, out_shape=(h, w), transform=transform, fill=nodata, dtype="float32"))
     with MemoryFile() as mem:
-        with mem.open(driver="GTiff", height=h, width=w, count=len(bands), dtype="float32", crs=crs.to_wkt(),
-                      transform=transform, nodata=nodata, compress="deflate") as ds:
+        with mem.open(driver="GTiff", height=h, width=w, count=len(bands), dtype="float32", crs=crs.to_wkt(), transform=transform, nodata=nodata, compress="deflate") as ds:
             for i, (b, p) in enumerate(zip(bands, products, strict=True), start=1):
                 ds.write(b, i)
                 ds.set_band_description(i, f"{p['name']} ({p['unit']})")
                 ds.update_tags(i, product=p["name"], unit=p["unit"])
             ds.update_tags(generator="AgroSyntra", resolution_m=str(resolution_m))
         return mem.read()
-
-
-
 
 
 def boundaries_shapefile(items: list[tuple[str, Any, float]], basename: str = "fields") -> bytes:
@@ -243,7 +257,7 @@ def boundaries_shapefile(items: list[tuple[str, Any, float]], basename: str = "f
     w.field("AREA_HA", "N", 12, 4)
     for name, g, ha in items:
         rings = []
-        for poly in (g.geoms if isinstance(g, MultiPolygon) else [g]):
+        for poly in g.geoms if isinstance(g, MultiPolygon) else [g]:
             poly = orient(poly, sign=-1.0)
             rings.append([list(c) for c in poly.exterior.coords])
             rings.extend([list(c) for c in r.coords] for r in poly.interiors)

@@ -1,4 +1,5 @@
 """Integration tests against a real PostGIS database."""
+
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -111,8 +112,12 @@ def _fake_analysis(monkeypatch, fail=False):
             raise RuntimeError("COG read failed")
         v = np.full((5, 5), 0.62, np.float32)
         valid = np.ones((5, 5), bool)
-        return {"stats": indices.statistics(v, valid, valid), "png": indices.colorize(v, valid, indices.RAMPS["ndvi"], 0, 0.9),
-                "corners": [[32, 48.6], [32.1, 48.6], [32.1, 48.5], [32, 48.5]], "range": [0, 0.9]}
+        return {
+            "stats": indices.statistics(v, valid, valid),
+            "png": indices.colorize(v, valid, indices.RAMPS["ndvi"], 0, 0.9),
+            "corners": [[32, 48.6], [32.1, 48.6], [32.1, 48.5], [32, 48.5]],
+            "range": [0, 0.9],
+        }
 
     monkeypatch.setattr(indices, "analyze", analyze)
     return scene
@@ -157,6 +162,7 @@ def test_insufficient_credits_returns_402(client, make_account, monkeypatch, db)
     a = make_account()
     fid = client.post("/api/v1/fields", headers=a.h, json={"name": "N", "geometry": FIELD}).json()["id"]
     import uuid
+
     credits.post(db, uuid.UUID(a.org_id), -20, "adjustment", note="drain")
     db.commit()
     scene = _fake_analysis(monkeypatch)
@@ -176,8 +182,7 @@ def _seed_zone_map(db, org_id, field_id):
     zm = ZoneMap(org_id=uuid.UUID(org_id), field_id=uuid.UUID(field_id), name="Zones", source="productivity", n_zones=2, scenes=[])
     db.add(zm)
     db.flush()
-    halves = [Polygon([(32.0, 48.5), (32.0034, 48.5), (32.0034, 48.5027), (32.0, 48.5027)]),
-              Polygon([(32.0034, 48.5), (32.0068, 48.5), (32.0068, 48.5027), (32.0034, 48.5027)])]
+    halves = [Polygon([(32.0, 48.5), (32.0034, 48.5), (32.0034, 48.5027), (32.0, 48.5027)]), Polygon([(32.0034, 48.5), (32.0068, 48.5), (32.0068, 48.5027), (32.0034, 48.5027)])]
     for i, h in enumerate(halves, 1):
         mp = MultiPolygon([h])
         db.add(Zone(org_id=zm.org_id, zone_map_id=zm.id, zone_class=i, geom=geo.to_db(mp), area_ha=round(geo.area_ha(mp), 4), mean_value=0.8 + 0.2 * i))
@@ -197,9 +202,11 @@ def test_prescription_and_sampling_flow(client, make_account, owner, db):
 
     fid = client.post("/api/v1/fields", headers=a.h, json={"name": "05kl", "geometry": FIELD}).json()["id"]
     zm_id = _seed_zone_map(db, a.org_id, fid)
-    rx = client.post(f"/api/v1/fields/{fid}/prescriptions", headers=a.h, json={
-        "zone_map_id": zm_id, "name": "Planting", "kind": "planting",
-        "products": [{"name": "Seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 68000, "2": 86000}}]})
+    rx = client.post(
+        f"/api/v1/fields/{fid}/prescriptions",
+        headers=a.h,
+        json={"zone_map_id": zm_id, "name": "Planting", "kind": "planting", "products": [{"name": "Seed", "unit": "seeds/ha", "standard_rate": 70000, "rates": {"1": 68000, "2": 86000}}]},
+    )
     assert rx.status_code == 201, rx.text
     p = rx.json()["summary"]["products"][0]
     assert p["total"] > 0 and p["flat_rate_total"] > 0
@@ -240,8 +247,7 @@ def test_trials_and_operations(client, make_account, owner):
     outside = {"type": "Polygon", "coordinates": [[[33, 49], [33.01, 49], [33.01, 49.01], [33, 49]]]}
     assert client.post(f"/api/v1/trials/{t['id']}/plots", headers=a.h, json={"treatment_id": trt, "label": "X", "geometry": outside}).status_code == 400
 
-    op = client.post("/api/v1/operations", headers=a.h, json={"field_id": fid, "kind": "spraying", "planned_date": "2026-06-10",
-                                                               "inputs": [{"product": "Fungicide", "rate": 1.2, "unit": "l/ha"}]})
+    op = client.post("/api/v1/operations", headers=a.h, json={"field_id": fid, "kind": "spraying", "planned_date": "2026-06-10", "inputs": [{"product": "Fungicide", "rate": 1.2, "unit": "l/ha"}]})
     assert op.status_code == 201
     assert client.get(f"/api/v1/operations?field_id={fid}", headers=a.h).json()[0]["kind"] == "spraying"
     pdf = client.get(f"/api/v1/fields/{fid}/report.pdf", headers=a.h)
@@ -251,6 +257,7 @@ def test_trials_and_operations(client, make_account, owner):
 
     from docx import Document as _Doc
     from openpyxl import load_workbook as _lwb
+
     for lang in ("en", "ar"):
         r = client.get(f"/api/v1/fields/{fid}/report", headers=a.h, params={"format": "pdf", "lang": lang})
         assert r.status_code == 200 and r.content[:4] == b"%PDF"

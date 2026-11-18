@@ -8,6 +8,7 @@ PlantDetection: one photo analysed by the on-device plant models (MobileNetV3 cl
 no cloud inference). The device sends the result; the server keeps the photo, the result, the advice given and, when
 the photo belongs to a field, a scouting note on that field so the finding appears with the field's other records.
 """
+
 import uuid
 from datetime import datetime
 

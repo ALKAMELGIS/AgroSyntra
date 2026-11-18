@@ -1,6 +1,7 @@
 """The Advisor agent: the model calls tools that read the organization's own data and the knowledge base; photos go
 along only when sent; other organizations' fields are invisible; the built-in advisor answers general questions from
 the knowledge base without a model."""
+
 import json
 from datetime import date, timedelta
 
@@ -20,13 +21,19 @@ def _script(request: httpx.Request) -> httpx.Response:
     last = msgs[-1]["content"]
     results = [b for b in last if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(last, list) else []
     if not results:
-        return httpx.Response(200, json={"stop_reason": "tool_use", "content": [
-            {"type": "text", "text": "Looking it up."},
-            {"type": "tool_use", "id": "t1", "name": "index_history", "input": {"field": "pivot a", "index": "ndvi", "days": 60}},
-            {"type": "tool_use", "id": "t2", "name": "knowledge_search", "input": {"query": "wheat sowing date", "crop": "wheat", "region": "sudan"}},
-            {"type": "tool_use", "id": "t3", "name": "field_details", "input": {"field": "Secret field"}},
-            {"type": "tool_use", "id": "t4", "name": "field_records", "input": {"field": "Pivot A", "kind": "notes"}},
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "stop_reason": "tool_use",
+                "content": [
+                    {"type": "text", "text": "Looking it up."},
+                    {"type": "tool_use", "id": "t1", "name": "index_history", "input": {"field": "pivot a", "index": "ndvi", "days": 60}},
+                    {"type": "tool_use", "id": "t2", "name": "knowledge_search", "input": {"query": "wheat sowing date", "crop": "wheat", "region": "sudan"}},
+                    {"type": "tool_use", "id": "t3", "name": "field_details", "input": {"field": "Secret field"}},
+                    {"type": "tool_use", "id": "t4", "name": "field_records", "input": {"field": "Pivot A", "kind": "notes"}},
+                ],
+            },
+        )
     data = {r["tool_use_id"]: json.loads(r["content"].split("…(truncated)")[0]) for r in results}
     ndvi = data["t1"]["latest"]["mean"]
     kb = data["t2"]["results"][0]["id"]
@@ -45,8 +52,7 @@ def test_agent_reads_real_data_with_tools(client, make_account, owner, monkeypat
     with SessionLocal() as db:
         today = date.today()
         for i, v in enumerate((0.71, 0.64, 0.58)):
-            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id=f"S{i}", acquired_on=today - timedelta(days=30 - 12 * i),
-                                    index="ndvi", mean=v, valid_fraction=0.9))
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id=f"S{i}", acquired_on=today - timedelta(days=30 - 12 * i), index="ndvi", mean=v, valid_fraction=0.9))
         db.commit()
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
     monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_script)})
@@ -95,6 +101,7 @@ def test_builtin_answers_general_questions_from_the_knowledge_base(client, make_
 
 def test_region_of():
     from app.services.advisor_agent import region_of
+
     assert region_of(24.4, 54.5) == "gulf"  # Abu Dhabi
     assert region_of(14.4, 33.5) == "sudan"  # Gezira
     assert region_of(30.8, 31.0) == "egypt"  # Delta
@@ -112,16 +119,32 @@ def _card_script(request: httpx.Request) -> httpx.Response:
     last = body["messages"][-1]["content"]
     results = [b for b in last if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(last, list) else []
     if not results:
-        return httpx.Response(200, json={"stop_reason": "tool_use", "content": [
-            {"type": "tool_use", "id": name, "name": name, "input": inp} for name, inp in (
-                ("compare_fields", {"metric": "ndvi"}), ("zones", {"field": "Pivot A"}), ("yield_classes", {"field": "Pivot A"}),
-                ("layers", {"field": "Pivot A"}), ("sensors", {}), ("machinery", {}), ("trials", {}))]})
-    answer = {"headline": "Pivot B is the weakest: NDVI 0.31 vs 0.74 on Pivot A",
-              "facts": [{"label": "NDVI", "value": "0.31", "note": "6 days ago", "tone": "bad"}, {"label": "Loss", "value": "17.3", "unit": "t"}],
-              "actions": [{"text": "Scout Pivot B this week", "field": "pivot b", "kind": "task", "op": "scouting"},
-                          {"text": "Open the zones", "field": "Pivot A", "kind": "zones"}],
-              "missing": ["No soil analysis for Pivot B"], "sources": [{"label": "Sentinel-2", "kind": "farm"}, {"label": "FAO", "kind": "general"}],
-              "follow_ups": ["Why is Pivot B weak?"]}
+        return httpx.Response(
+            200,
+            json={
+                "stop_reason": "tool_use",
+                "content": [
+                    {"type": "tool_use", "id": name, "name": name, "input": inp}
+                    for name, inp in (
+                        ("compare_fields", {"metric": "ndvi"}),
+                        ("zones", {"field": "Pivot A"}),
+                        ("yield_classes", {"field": "Pivot A"}),
+                        ("layers", {"field": "Pivot A"}),
+                        ("sensors", {}),
+                        ("machinery", {}),
+                        ("trials", {}),
+                    )
+                ],
+            },
+        )
+    answer = {
+        "headline": "Pivot B is the weakest: NDVI 0.31 vs 0.74 on Pivot A",
+        "facts": [{"label": "NDVI", "value": "0.31", "note": "6 days ago", "tone": "bad"}, {"label": "Loss", "value": "17.3", "unit": "t"}],
+        "actions": [{"text": "Scout Pivot B this week", "field": "pivot b", "kind": "task", "op": "scouting"}, {"text": "Open the zones", "field": "Pivot A", "kind": "zones"}],
+        "missing": ["No soil analysis for Pivot B"],
+        "sources": [{"label": "Sentinel-2", "kind": "farm"}, {"label": "FAO", "kind": "general"}],
+        "follow_ups": ["Why is Pivot B weak?"],
+    }
     errs = [r for r in results if r.get("is_error")]
     if errs:  # the check named the made-up number: answer again without it
         assert "17.3" in errs[0]["content"]
@@ -142,8 +165,7 @@ def test_agent_answers_with_a_checked_card(client, make_account, owner, monkeypa
     fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
     with SessionLocal() as db:
         for fid, v in ((fa, 0.74), (fb, 0.31)):
-            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
-                                    index="ndvi", mean=v, valid_fraction=0.9))
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6), index="ndvi", mean=v, valid_fraction=0.9))
         db.commit()
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
     monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_card_script)})
@@ -177,6 +199,7 @@ def test_agent_answers_with_a_checked_card(client, make_account, owner, monkeypa
 
 def test_number_check():
     from app.services.advisor_agent import _pool, check_card, numbers_in, supported
+
     pool = _pool(['{"ndvi":0.281,"m3":1138.6,"sw":0.32,"chg":-0.092}'])
     assert all(supported(t, pool) for t in ("0.28", "1,140", "32", "0.09", "-0.09", "2026", "3"))
     assert not supported("6.2", pool) and not supported("45.4", pool)
@@ -203,8 +226,7 @@ def test_stream_shows_each_step_then_the_checked_answer(client, make_account, ow
     fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
     with SessionLocal() as db:
         for fid, v in ((fa, 0.74), (fb, 0.31)):
-            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
-                                    index="ndvi", mean=v, valid_fraction=0.9))
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=date.today() - timedelta(days=6), index="ndvi", mean=v, valid_fraction=0.9))
         db.commit()
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
     monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_card_script)})
@@ -237,11 +259,17 @@ def _gemini_script(request: httpx.Request) -> httpx.Response:
     url = str(request.url)
     if request.method == "GET" and "generativelanguage" in url:
         assert request.headers["x-goog-api-key"] == "gem-key"
-        return httpx.Response(200, json={"models": [
-            {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent", "countTokens"]},
-            {"name": "models/gemini-pro-latest", "supportedGenerationMethods": ["generateContent"]},
-            {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
-            {"name": "models/gemini-embedding-001", "supportedGenerationMethods": ["embedContent", "generateContent"]}]})
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+                    {"name": "models/gemini-pro-latest", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+                    {"name": "models/gemini-embedding-001", "supportedGenerationMethods": ["embedContent", "generateContent"]},
+                ]
+            },
+        )
     if "anthropic.com" in url:
         return httpx.Response(200, json={"stop_reason": "end_turn", "content": [{"type": "text", "text": "Claude answered."}]})
     body = json.loads(request.content)
@@ -251,13 +279,35 @@ def _gemini_script(request: httpx.Request) -> httpx.Response:
     assert request.headers["x-goog-api-key"] == "gem-key" and ":generateContent" in url
     last = body["contents"][-1]
     if not any("functionResponse" in p for p in last["parts"]):
-        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
-            {"text": "thinking", "thought": True},
-            {"functionCall": {"name": "compare_fields", "args": {"metric": "ndvi"}}, "thoughtSignature": "sig-1"}]}}]})
-    return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [
-        {"functionCall": {"name": "answer", "args": {"headline": "Pivot B is the weakest: NDVI 0.31",
-                                                      "facts": [{"label": "NDVI", "value": "0.31"}], "sources": [{"label": "Sentinel-2", "kind": "farm"}]}},
-         "thoughtSignature": "sig-2"}]}}]})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"role": "model", "parts": [{"text": "thinking", "thought": True}, {"functionCall": {"name": "compare_fields", "args": {"metric": "ndvi"}}, "thoughtSignature": "sig-1"}]}}
+                ]
+            },
+        )
+    return httpx.Response(
+        200,
+        json={
+            "candidates": [
+                {
+                    "content": {
+                        "role": "model",
+                        "parts": [
+                            {
+                                "functionCall": {
+                                    "name": "answer",
+                                    "args": {"headline": "Pivot B is the weakest: NDVI 0.31", "facts": [{"label": "NDVI", "value": "0.31"}], "sources": [{"label": "Sentinel-2", "kind": "farm"}]},
+                                },
+                                "thoughtSignature": "sig-2",
+                            }
+                        ],
+                    }
+                }
+            ]
+        },
+    )
 
 
 def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owner, monkeypatch):
@@ -270,8 +320,7 @@ def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owne
     a = make_account()
     fb = client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD}).json()["id"]
     with SessionLocal() as db:
-        db.add(IndexObservation(org_id=a.org_id, field_id=fb, scene_id="S1", acquired_on=date.today() - timedelta(days=6),
-                                index="ndvi", mean=0.31, valid_fraction=0.9))
+        db.add(IndexObservation(org_id=a.org_id, field_id=fb, scene_id="S1", acquired_on=date.today() - timedelta(days=6), index="ndvi", mean=0.31, valid_fraction=0.9))
         db.commit()
     for p in ("anthropic", "gemini"):  # no keys left by other tests
         client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "", "remove_key": p})

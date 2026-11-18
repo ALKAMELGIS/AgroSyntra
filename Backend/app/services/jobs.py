@@ -1,4 +1,5 @@
 """In-process background jobs with persisted state and automatic credit refunds on failure."""
+
 import gzip
 import json
 import logging
@@ -18,11 +19,9 @@ log = logging.getLogger("agrosyntra.jobs")
 
 def save_observation(db, org_id, field_id, scene: dict, index: str, result: dict, *, store_image: bool = True) -> IndexObservation:
     st = result["stats"]
-    obs = db.scalars(select(IndexObservation).where(IndexObservation.field_id == field_id, IndexObservation.scene_id == scene["id"],
-                                                    IndexObservation.index == index)).first()
+    obs = db.scalars(select(IndexObservation).where(IndexObservation.field_id == field_id, IndexObservation.scene_id == scene["id"], IndexObservation.index == index)).first()
     if obs is None:
-        obs = IndexObservation(org_id=org_id, field_id=field_id, scene_id=scene["id"], index=index,
-                               acquired_on=date.fromisoformat(scene["date"]), valid_fraction=0)
+        obs = IndexObservation(org_id=org_id, field_id=field_id, scene_id=scene["id"], index=index, acquired_on=date.fromisoformat(scene["date"]), valid_fraction=0)
         db.add(obs)
     png = result.get("png")
     if store_image and png:
@@ -31,8 +30,7 @@ def save_observation(db, org_id, field_id, scene: dict, index: str, result: dict
             storage.delete(storage.sibling(obs.image_key, "c"))
         obs.image_key = storage.put(f"orgs/{org_id}/imagery/{field_id}", png, "png")
         if result.get("png_contrast"):
-            storage.put_at(storage.sibling(obs.image_key, "c"),
-                           storage.with_png_tag(result["png_contrast"], "ags-contrast", indices.CONTRAST_VERSION))
+            storage.put_at(storage.sibling(obs.image_key, "c"), storage.with_png_tag(result["png_contrast"], "ags-contrast", indices.CONTRAST_VERSION))
         if result.get("corners") is not None:
             obs.corners = result["corners"]
     obs.mean, obs.median, obs.std = st["mean"], st["median"], st["std"]
@@ -68,10 +66,17 @@ def crop_windows(db, field_id) -> list[tuple[date, date]]:
 def zone_config(params: dict, windows: list[tuple[date, date]]) -> zoning.ZoneConfig:
     months = params.get("months")
     return zoning.ZoneConfig(
-        n_zones=params["n_zones"], method=params["method"], index=params.get("index", "ndvi"), years=params["years"],
-        per_year=params["per_year"], max_cloud=params["max_cloud"], min_obs_fraction=params.get("min_obs_fraction", 0.5),
-        weighting=params.get("weighting", "season"), months=tuple(months) if months else None,
-        custom_breaks=params.get("custom_breaks"), scene_ids=params.get("scene_ids") or None,
+        n_zones=params["n_zones"],
+        method=params["method"],
+        index=params.get("index", "ndvi"),
+        years=params["years"],
+        per_year=params["per_year"],
+        max_cloud=params["max_cloud"],
+        min_obs_fraction=params.get("min_obs_fraction", 0.5),
+        weighting=params.get("weighting", "season"),
+        months=tuple(months) if months else None,
+        custom_breaks=params.get("custom_breaks"),
+        scene_ids=params.get("scene_ids") or None,
         crop_windows=windows if params.get("use_crop_seasons", True) else [],
     )
 
@@ -80,22 +85,42 @@ def zone_grid_key(image_key: str) -> str:
     return image_key.rsplit(".", 1)[0] + ".grid.json.gz"
 
 
-def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method: str, n_zones: int, params: dict,
-                  class_names: list[str] | None = None) -> ZoneMap:
+def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method: str, n_zones: int, params: dict, class_names: list[str] | None = None) -> ZoneMap:
     image_key = storage.put(f"orgs/{job.org_id}/zones/{field.id}", out["png"], "png")
     stats = dict(out.get("stats", {}))
     if out.get("grid"):  # where each zone, stable part and season lies, for the report's map (precision.zone_map_grid)
         storage.put_at(zone_grid_key(image_key), gzip.compress(json.dumps(out["grid"], separators=(",", ":")).encode()))
         stats["grid"] = True
-    zm = ZoneMap(org_id=job.org_id, field_id=field.id, name=params["name"], source=source, method=method,
-                 n_zones=n_zones, scenes=out["scenes"], corners=out["corners"], params=params, stats=stats,
-                 algorithm_version=zoning.ALGORITHM_VERSION, class_names=class_names, image_key=image_key)
+    zm = ZoneMap(
+        org_id=job.org_id,
+        field_id=field.id,
+        name=params["name"],
+        source=source,
+        method=method,
+        n_zones=n_zones,
+        scenes=out["scenes"],
+        corners=out["corners"],
+        params=params,
+        stats=stats,
+        algorithm_version=zoning.ALGORITHM_VERSION,
+        class_names=class_names,
+        image_key=image_key,
+    )
     db.add(zm)
     db.flush()
     for z in out["zones"]:
-        db.add(Zone(org_id=job.org_id, zone_map_id=zm.id, zone_class=z["zone_class"], geom=geo.to_db(z["geom"]),
-                    area_ha=z["area_ha"], mean_value=z["mean_value"], homogeneity_pct=z.get("homogeneity_pct"),
-                    stable_pct=z.get("stable_pct")))
+        db.add(
+            Zone(
+                org_id=job.org_id,
+                zone_map_id=zm.id,
+                zone_class=z["zone_class"],
+                geom=geo.to_db(z["geom"]),
+                area_ha=z["area_ha"],
+                mean_value=z["mean_value"],
+                homogeneity_pct=z.get("homogeneity_pct"),
+                stable_pct=z.get("stable_pct"),
+            )
+        )
     db.commit()
     return zm
 
@@ -111,18 +136,28 @@ def _timeseries(db, job: Job) -> dict:
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
     scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
-    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"]:]
+    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"] :]
     # images: true → map / thumbnail images for every date; false → statistics only (charts: several times faster);
     # unset → NDVI thumbnails only
     with_images = set(p["indices"]) if p.get("images") else set() if p.get("images") is False else THUMB_INDICES
     existing: dict[str, set[str]] = {}
-    rows = db.execute(select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction,
-                             IndexObservation.p10, IndexObservation.p90)
-                      .where(IndexObservation.field_id == field.id))
+    rows = db.execute(
+        select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction, IndexObservation.p10, IndexObservation.p90).where(
+            IndexObservation.field_id == field.id
+        )
+    )
     for sid, ix, key, vf, _p10, _p90 in rows:
-        if ix in with_images and vf and vf >= 0.05 and (not key or not storage.complete_png(key) or (
-                ix in indices.INDEX_DEFS and storage.png_tag(key, "ags-render") != indices.RENDER_VERSION) or (
-                storage.png_tag(storage.sibling(key, "c"), "ags-contrast") != indices.CONTRAST_VERSION)):
+        if (
+            ix in with_images
+            and vf
+            and vf >= 0.05
+            and (
+                not key
+                or not storage.complete_png(key)
+                or (ix in indices.INDEX_DEFS and storage.png_tag(key, "ags-render") != indices.RENDER_VERSION)
+                or (storage.png_tag(storage.sibling(key, "c"), "ags-contrast") != indices.CONTRAST_VERSION)
+            )
+        ):
             continue  # stats only so far, image cut off, clouds drawn the old way or noise stretched: redo its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
@@ -147,9 +182,11 @@ def _timeseries(db, job: Job) -> dict:
                 # the default layer gets map/thumbnail images straight away (the timeline cards show the real raster)
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, values, stack.valid, "relative")
-                r |= {"png": indices.render_smooth(values, stack, indices.abs_ramp(ix), *indices.ABS_RANGE[ix], clouds=True),
-                      "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
-                      "corners": indices.corners(stack.transform, values.shape, stack.crs)}
+                r |= {
+                    "png": indices.render_smooth(values, stack, indices.abs_ramp(ix), *indices.ABS_RANGE[ix], clouds=True),
+                    "png_contrast": indices.render_smooth(values, stack, ramp, cmin, cmax, clouds=True),
+                    "corners": indices.corners(stack.transform, values.shape, stack.crs),
+                }
             out[ix] = r
         return sc, out
 
@@ -175,8 +212,7 @@ def _zones(db, job: Job) -> dict:
     g = geo.from_db(field.geom)
     cfg = zone_config(p, crop_windows(db, field.id))
     out = zoning.build(g, cfg=cfg, on_progress=_progress(db, job))
-    zm = save_zone_map(db, job, field, out, source="productivity", method=p["method"], n_zones=p["n_zones"], params=p,
-                       class_names=p.get("class_names"))
+    zm = save_zone_map(db, job, field, out, source="productivity", method=p["method"], n_zones=p["n_zones"], params=p, class_names=p.get("class_names"))
     return {"zone_map_id": str(zm.id), "zones": len(out["zones"]), "scenes": len(out["scenes"])}
 
 
@@ -185,8 +221,7 @@ def _vegetation_zones(db, job: Job) -> dict:
     field = db.get(Field, uuid.UUID(p["field_id"]))
     scene = sentinel.get_scene(p["scene_id"])
     out = zoning.build_single(geo.from_db(field.geom), scene, p["index"], p["n_zones"], p["method"], p.get("custom_breaks"))
-    zm = save_zone_map(db, job, field, out, source="vegetation", method=p["method"], n_zones=p["n_zones"], params=p,
-                       class_names=p.get("class_names"))
+    zm = save_zone_map(db, job, field, out, source="vegetation", method=p["method"], n_zones=p["n_zones"], params=p, class_names=p.get("class_names"))
     return {"zone_map_id": str(zm.id), "zones": len(out["zones"]), "scenes": 1}
 
 
@@ -194,8 +229,7 @@ def _sampling_zones(db, job: Job) -> dict:
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
-    out = zoning.adaptive_zones(g, field.area_ha, p["zone_size_ha"], complexity=p["complexity"],
-                                on_progress=_progress(db, job), crop_windows=crop_windows(db, field.id))
+    out = zoning.adaptive_zones(g, field.area_ha, p["zone_size_ha"], complexity=p["complexity"], on_progress=_progress(db, job), crop_windows=crop_windows(db, field.id))
     zm = save_zone_map(db, job, field, out, source="sampling", method="adaptive", n_zones=out["stats"]["count"], params=p)
     return {"zone_map_id": str(zm.id), "scenes": len(out["scenes"]), **out["stats"]}
 
@@ -209,7 +243,7 @@ def _spectral_series(db, job: Job) -> dict:
     g = geo.from_db(field.geom)
     _progress(db, job)(0.02)
     scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
-    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"]:]
+    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"] :]
     if not scenes:
         return {"formula": p["expression"], "points": [], "skipped": [], "scenes": 0, "trend": None, "elapsed_ms": 0}
     on_progress = _progress(db, job)

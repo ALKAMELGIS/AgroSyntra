@@ -130,8 +130,19 @@ from rasterio.features import geometry_mask  # noqa: E402
 def _scenes_between(start: date, end: date, tile="MGRS-36UVU"):
     out, d, i = [], start + timedelta(days=5), 0
     while d <= end and i < 6:
-        out.append({"id": f"S2X_TEST_{d:%Y%m%d}_{i}", "date": d.isoformat(), "datetime": f"{d}T09:00:00Z", "cloud_cover": 2.0 + i,
-                    "mgrs_tile": tile, "thumbnail": None, "processing_baseline": "05.10", "boa_offset_applied": True, "assets": {}})
+        out.append(
+            {
+                "id": f"S2X_TEST_{d:%Y%m%d}_{i}",
+                "date": d.isoformat(),
+                "datetime": f"{d}T09:00:00Z",
+                "cloud_cover": 2.0 + i,
+                "mgrs_tile": tile,
+                "thumbnail": None,
+                "processing_baseline": "05.10",
+                "boa_offset_applied": True,
+                "assets": {},
+            }
+        )
         d += timedelta(days=17)
         i += 1
     return sorted(out, key=lambda s: s["date"], reverse=True)
@@ -151,9 +162,17 @@ def fake_read_bands(scene, geom4326, names):
     ndvi = np.clip(vigor * (0.6 + 0.8 * x), 0.05, 0.95)
     red = np.full((h, w), 0.06, np.float32)
     nir = (red * (1 + ndvi) / (1 - ndvi)).astype(np.float32)
-    bands = {"red": red, "nir": nir, "green": np.full((h, w), 0.08, np.float32), "swir16": (nir * 0.7).astype(np.float32),
-             "blue": np.full((h, w), 0.04, np.float32), "nir08": nir, "swir22": (nir * 0.5).astype(np.float32), "rededge1": ((nir + red) / 2.2).astype(np.float32),
-             "scl": np.full((h, w), 4, np.uint8)}
+    bands = {
+        "red": red,
+        "nir": nir,
+        "green": np.full((h, w), 0.08, np.float32),
+        "swir16": (nir * 0.7).astype(np.float32),
+        "blue": np.full((h, w), 0.04, np.float32),
+        "nir08": nir,
+        "swir22": (nir * 0.5).astype(np.float32),
+        "rededge1": ((nir + red) / 2.2).astype(np.float32),
+        "scl": np.full((h, w), 4, np.uint8),
+    }
     return indices.BandStack({k: bands[k] for k in [*names, "scl"]}, inside, inside.copy(), transform, crs, gp)
 
 
@@ -167,12 +186,19 @@ def fake_sentinel(monkeypatch):
     def get_scene(sid):
         d = sid.split("_")[2]
         iso = f"{d[:4]}-{d[4:6]}-{d[6:]}"
-        return {"id": sid, "date": iso, "datetime": f"{iso}T09:00:00Z", "cloud_cover": 2.0, "mgrs_tile": "MGRS-36UVU",
-                "thumbnail": None, "processing_baseline": "05.10", "boa_offset_applied": True, "assets": {}}
+        return {
+            "id": sid,
+            "date": iso,
+            "datetime": f"{iso}T09:00:00Z",
+            "cloud_cover": 2.0,
+            "mgrs_tile": "MGRS-36UVU",
+            "thumbnail": None,
+            "processing_baseline": "05.10",
+            "boa_offset_applied": True,
+            "assets": {},
+        }
 
     monkeypatch.setattr(sentinel, "get_scene", get_scene)
-
-
 
 
 @pytest.fixture(autouse=True)

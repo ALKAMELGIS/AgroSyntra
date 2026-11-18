@@ -1,4 +1,5 @@
 """Fleet & live tracking API: provider connections, machines, live positions, tracks, push ingest."""
+
 import secrets as pysecrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -33,22 +34,42 @@ def conn_out(c: FleetConnection, n_assets: int = 0) -> dict:
     cls = REGISTRY.get(c.provider)
     base = get_settings().public_api_url.rstrip("/")
     sec = unseal(c.secret_enc)
-    return {"id": str(c.id), "provider": c.provider, "provider_label": cls.label if cls else c.provider, "kind": cls.kind if cls else "",
-            "name": c.name, "status": c.status, "config": {k: v for k, v in (c.config or {}).items() if not k.startswith("oauth")}, "managed": bool((c.config or {}).get("managed")),
-            "secrets_set": sorted(k for k in sec if k in SECRET_KEYS and k not in ("access_token", "refresh_token")),
-            "authorized": bool(sec.get("access_token")), "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
-            "last_error": c.last_error, "assets": n_assets, "can_import_field_data": bool(cls and cls.can_import_field_ops),
-            "field_data_at": (c.cursor or {}).get("__field_ops_at"),
-            "ingest_url": f"{base}/api/v1/fleet/ingest/{c.ingest_token}" if c.ingest_token else None,
-            "osmand_url": f"{base}/api/v1/fleet/osmand/{c.ingest_token}" if c.ingest_token else None}
+    return {
+        "id": str(c.id),
+        "provider": c.provider,
+        "provider_label": cls.label if cls else c.provider,
+        "kind": cls.kind if cls else "",
+        "name": c.name,
+        "status": c.status,
+        "config": {k: v for k, v in (c.config or {}).items() if not k.startswith("oauth")},
+        "managed": bool((c.config or {}).get("managed")),
+        "secrets_set": sorted(k for k in sec if k in SECRET_KEYS and k not in ("access_token", "refresh_token")),
+        "authorized": bool(sec.get("access_token")),
+        "last_sync_at": c.last_sync_at.isoformat() if c.last_sync_at else None,
+        "last_error": c.last_error,
+        "assets": n_assets,
+        "can_import_field_data": bool(cls and cls.can_import_field_ops),
+        "field_data_at": (c.cursor or {}).get("__field_ops_at"),
+        "ingest_url": f"{base}/api/v1/fleet/ingest/{c.ingest_token}" if c.ingest_token else None,
+        "osmand_url": f"{base}/api/v1/fleet/osmand/{c.ingest_token}" if c.ingest_token else None,
+    }
 
 
 @router.get("/fleet/providers")
 def providers(ctx: OrgContext = Depends(require(Perm.fields_read))):
-    return {"redirect_uri": _redirect_uri(), "providers": [
-        {"provider": c.provider, "label": c.label, "kind": c.kind, "description": c.description,
-         "fields": [{"key": k, "label": lbl, "secret": sec, "required": req, "placeholder": ph} for k, lbl, sec, req, ph in c.fields]}
-        for c in REGISTRY.values()]}
+    return {
+        "redirect_uri": _redirect_uri(),
+        "providers": [
+            {
+                "provider": c.provider,
+                "label": c.label,
+                "kind": c.kind,
+                "description": c.description,
+                "fields": [{"key": k, "label": lbl, "secret": sec, "required": req, "placeholder": ph} for k, lbl, sec, req, ph in c.fields],
+            }
+            for c in REGISTRY.values()
+        ],
+    }
 
 
 class ConnectionIn(BaseModel):
@@ -91,8 +112,7 @@ def create_connection(body: ConnectionIn, ctx: OrgContext = Depends(require(Perm
     if body.provider not in REGISTRY:
         raise BadRequest(f"Unknown provider. Use one of {sorted(REGISTRY)}")
     cls = REGISTRY[body.provider]
-    c = FleetConnection(org_id=ctx.org.id, provider=body.provider, name=body.name.strip(), config={}, cursor={},
-                        status="needs_auth" if cls.kind == "oauth" else "active")
+    c = FleetConnection(org_id=ctx.org.id, provider=body.provider, name=body.name.strip(), config={}, cursor={}, status="needs_auth" if cls.kind == "oauth" else "active")
     _apply_values(c, body.values)
     missing = [lbl for k, lbl, sec, req, _ in cls.fields if req and not ((unseal(c.secret_enc) if sec else c.config).get(k))]
     if missing:
@@ -262,8 +282,7 @@ def live(ctx: OrgContext = Depends(require(Perm.fields_read))):
 
 
 @router.get("/fleet/assets/{aid}/track")
-def asset_track(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                start: datetime | None = Query(default=None, alias="from"), end: datetime | None = Query(default=None, alias="to")):
+def asset_track(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: datetime | None = Query(default=None, alias="from"), end: datetime | None = Query(default=None, alias="to")):
     a = get_owned(ctx.db, FleetAsset, aid, ctx.org.id, "Machine")
     end = end or datetime.now(UTC)
     start = start or end - timedelta(hours=24)
@@ -291,13 +310,24 @@ def import_field_data(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.org
 @router.get("/fleet/connections/{cid}/imports")
 def list_imports(cid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), limit: int = Query(default=50, le=200)):
     conn = get_owned(ctx.db, FleetConnection, cid, ctx.org.id, "Connection")
-    rows = list(ctx.db.scalars(select(ExternalImport).where(ExternalImport.connection_id == conn.id)
-                               .order_by(ExternalImport.started_at.desc().nulls_last(), ExternalImport.created_at.desc()).limit(limit)))
+    rows = list(ctx.db.scalars(select(ExternalImport).where(ExternalImport.connection_id == conn.id).order_by(ExternalImport.started_at.desc().nulls_last(), ExternalImport.created_at.desc()).limit(limit)))
     names = dict(ctx.db.execute(select(Field.id, Field.name).where(Field.org_id == ctx.org.id)).all())
-    return [{"id": str(r.id), "external_id": r.external_id, "kind": r.kind, "status": r.status, "field_id": str(r.field_id) if r.field_id else None,
-             "field_name": names.get(r.field_id, ""), "operation_id": str(r.operation_id) if r.operation_id else None,
-             "yield_map_id": str(r.yield_map_id) if r.yield_map_id else None, "started_at": r.started_at.isoformat() if r.started_at else None,
-             "info": r.info, "error": r.error} for r in rows]
+    return [
+        {
+            "id": str(r.id),
+            "external_id": r.external_id,
+            "kind": r.kind,
+            "status": r.status,
+            "field_id": str(r.field_id) if r.field_id else None,
+            "field_name": names.get(r.field_id, ""),
+            "operation_id": str(r.operation_id) if r.operation_id else None,
+            "yield_map_id": str(r.yield_map_id) if r.yield_map_id else None,
+            "started_at": r.started_at.isoformat() if r.started_at else None,
+            "info": r.info,
+            "error": r.error,
+        }
+        for r in rows
+    ]
 
 
 # ------------------------------------------------------------------ work sessions → operations
@@ -306,16 +336,34 @@ OP_KINDS = "^(tillage|planting|fertilizing|spraying|irrigation|harvest|scouting|
 
 def _session_out(s: FleetWorkSession, assets: dict, fields: dict) -> dict:
     a = assets.get(s.asset_id)
-    return {"id": str(s.id), "asset_id": str(s.asset_id), "asset_name": a.name if a else "", "asset_color": a.color if a else "#667085",
-            "asset_kind": a.kind if a else "other", "field_id": str(s.field_id), "field_name": fields.get(s.field_id, ""),
-            "started_at": s.started_at.isoformat(), "ended_at": s.ended_at.isoformat(), "work_min": s.work_min, "distance_km": s.distance_km,
-            "covered_ha": s.covered_ha, "covered_pct": s.covered_pct, "status": s.status, "operation_kind": s.operation_kind,
-            "operation_id": str(s.operation_id) if s.operation_id else None, "coverage": s.coverage}
+    return {
+        "id": str(s.id),
+        "asset_id": str(s.asset_id),
+        "asset_name": a.name if a else "",
+        "asset_color": a.color if a else "#667085",
+        "asset_kind": a.kind if a else "other",
+        "field_id": str(s.field_id),
+        "field_name": fields.get(s.field_id, ""),
+        "started_at": s.started_at.isoformat(),
+        "ended_at": s.ended_at.isoformat(),
+        "work_min": s.work_min,
+        "distance_km": s.distance_km,
+        "covered_ha": s.covered_ha,
+        "covered_pct": s.covered_pct,
+        "status": s.status,
+        "operation_kind": s.operation_kind,
+        "operation_id": str(s.operation_id) if s.operation_id else None,
+        "coverage": s.coverage,
+    }
 
 
 @router.get("/fleet/sessions")
-def list_sessions(ctx: OrgContext = Depends(require(Perm.fields_read)), status: str = Query(default="pending", pattern="^(pending|recorded|dismissed|all)$"),
-                  field_id: uuid.UUID | None = None, limit: int = Query(default=100, le=500)):
+def list_sessions(
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    status: str = Query(default="pending", pattern="^(pending|recorded|dismissed|all)$"),
+    field_id: uuid.UUID | None = None,
+    limit: int = Query(default=100, le=500),
+):
     """Machine work detected in fields. `pending` = still working (open) + finished and waiting to be recorded (suggested)."""
     q = select(FleetWorkSession).where(FleetWorkSession.org_id == ctx.org.id)
     if status == "pending":
@@ -349,10 +397,11 @@ def record_session(sid: uuid.UUID, body: SessionRecord, ctx: OrgContext = Depend
     t0, t1 = s.started_at.astimezone(tz), s.ended_at.astimezone(tz)
     area = body.area_ha or s.covered_ha
     m = int(round(s.work_min))
-    auto = (f"Recorded from {a.name if a else 'fleet'} (fleet tracking): {t0:%Y-%m-%d %H:%M}–{t1:%H:%M}, "
-            f"{m // 60} h {m % 60} min worked, {s.distance_km:.1f} km" + (f", {s.covered_ha:.2f} ha covered" if s.covered_ha else "") + ".")
-    op = Operation(org_id=ctx.org.id, field_id=s.field_id, kind=body.kind, status="done", completed_date=t1.date(),
-                   area_ha=round(area, 2) if area else None, notes=f"{body.notes}\n\n{auto}".strip())
+    auto = (
+        f"Recorded from {a.name if a else 'fleet'} (fleet tracking): {t0:%Y-%m-%d %H:%M}–{t1:%H:%M}, "
+        f"{m // 60} h {m % 60} min worked, {s.distance_km:.1f} km" + (f", {s.covered_ha:.2f} ha covered" if s.covered_ha else "") + "."
+    )
+    op = Operation(org_id=ctx.org.id, field_id=s.field_id, kind=body.kind, status="done", completed_date=t1.date(), area_ha=round(area, 2) if area else None, notes=f"{body.notes}\n\n{auto}".strip())
     ctx.db.add(op)
     ctx.db.flush()
     s.status, s.operation_id, s.operation_kind = "recorded", op.id, body.kind
@@ -384,8 +433,7 @@ def dismiss_session(sid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.opera
 
 
 @router.get("/fleet/report")
-def fleet_report(ctx: OrgContext = Depends(require(Perm.fields_read)), start: date = Query(alias="from"), end: date = Query(alias="to"),
-                 format: str = Query(default="json", pattern="^(json|xlsx)$")):  # noqa: A002
+def fleet_report(ctx: OrgContext = Depends(require(Perm.fields_read)), start: date = Query(alias="from"), end: date = Query(alias="to"), format: str = Query(default="json", pattern="^(json|xlsx)$")):  # noqa: A002
     """Work per machine, per field and per day (local days of the organisation), up to 31 days; `format=xlsx` for Excel."""
     from app.services.fleet import report
     from app.services.fleet.alerts import org_timezone
@@ -394,8 +442,11 @@ def fleet_report(ctx: OrgContext = Depends(require(Perm.fields_read)), start: da
         raise BadRequest("Choose a period of up to 31 days")
     rep = report.build(ctx.db, ctx.org.id, start, end, org_timezone(ctx.db, ctx.org.id))
     if format == "xlsx":
-        return Response(report.xlsx(rep, ctx.org.name), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": f'attachment; filename="fleet-report-{start}-{end}.xlsx"'})
+        return Response(
+            report.xlsx(rep, ctx.org.name),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="fleet-report-{start}-{end}.xlsx"'},
+        )
     return rep
 
 

@@ -5,6 +5,7 @@ Authentication: every request carries
     Authorization: hmac <public key>:<HMAC-SHA256(private key, METHOD + PATH + DATE + PUBLIC KEY) as hex>
 The user creates the key pair in FieldClimate (user menu → API services). Keys are stored encrypted per organisation.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -94,16 +95,23 @@ def parse_station(s: dict) -> dict:
         except ValueError:
             when = None
     latest = {
-        "air_temp_c": _last(meta.get("airTemp")), "rh_pct": _last(meta.get("rh")), "rain_last_mm": _last(meta.get("rain_last")),
-        "rain_24h_mm": _last(meta.get("rain24h")), "rain_7d_mm": _last(meta.get("rain7d")), "wind_ms": _last(meta.get("windSpeed")),
-        "solar_wm2": _last(meta.get("solarRadiation")), "leaf_wetness": _last(meta.get("leafWetness")), "battery_mv": _last(meta.get("battery")),
+        "air_temp_c": _last(meta.get("airTemp")),
+        "rh_pct": _last(meta.get("rh")),
+        "rain_last_mm": _last(meta.get("rain_last")),
+        "rain_24h_mm": _last(meta.get("rain24h")),
+        "rain_7d_mm": _last(meta.get("rain7d")),
+        "wind_ms": _last(meta.get("windSpeed")),
+        "solar_wm2": _last(meta.get("solarRadiation")),
+        "leaf_wetness": _last(meta.get("leafWetness")),
+        "battery_mv": _last(meta.get("battery")),
         "solar_panel_mv": _last(meta.get("solarPanel")),
     }
     return {
         "external_id": str(name.get("original") or s.get("station_id") or ""),
         "name": str(name.get("custom") or name.get("original") or "")[:200],
         "device": str((s.get("info") or {}).get("device_name") or "")[:80],
-        "lon": _num(coords[0]) if len(coords) > 0 else None, "lat": _num(coords[1]) if len(coords) > 1 else None,
+        "lon": _num(coords[0]) if len(coords) > 0 else None,
+        "lat": _num(coords[1]) if len(coords) > 1 else None,
         "altitude_m": _num(pos.get("altitude")),
         "last_communication": when,
         "latest": {k: v for k, v in latest.items() if v is not None},
@@ -162,8 +170,18 @@ def parse_data(body: dict) -> dict:
         pref = next((p for k, _, p in KINDS if k == kind), "avg")
         agg = pref if pref in vals else ("avg" if "avg" in vals else ("sum" if "sum" in vals else next(iter(vals))))
         depth = s.get("depth") or (s.get("ch") if kind in ("soil_moisture", "soil_temp") else None)
-        series.append({"key": f"{kind or 'other'}:{s.get('ch', '')}:{s.get('code', '')}", "kind": kind, "name": name, "unit": str(s.get("unit") or ""),
-                       "agg": agg, "channel": s.get("ch"), "depth": depth, "values": [_num(v) for v in vals[agg]]})
+        series.append(
+            {
+                "key": f"{kind or 'other'}:{s.get('ch', '')}:{s.get('code', '')}",
+                "kind": kind,
+                "name": name,
+                "unit": str(s.get("unit") or ""),
+                "agg": agg,
+                "channel": s.get("ch"),
+                "depth": depth,
+                "values": [_num(v) for v in vals[agg]],
+            }
+        )
     order = {k: i for i, (k, _, _) in enumerate(KINDS)}
     series.sort(key=lambda x: (order.get(x["kind"] or "", 99), str(x["channel"])))
     return {"dates": dates, "series": series}

@@ -1,5 +1,6 @@
 """Crop rotation: table, double cropping, fields out of a season, rotation warnings, automatic allocation, CSV export,
 org isolation and permissions."""
+
 from datetime import date
 
 from app.services import rotation as R
@@ -14,9 +15,17 @@ def _shift(dx):
 
 def test_rules():
     P = R.Planting
-    h = [P("a", date(2022, 1, 1), "Rapeseed, winter"), P("b", date(2023, 1, 1), "Sunflower"), P("c", date(2024, 1, 1), "Wheat, winter"),
-         P("d", date(2025, 1, 1), "Wheat, spring"), P("e", date(2026, 1, 1), "Sunflower"), P("f", date(2027, 1, 1), "Soybean"),
-         P("g", date(2028, 1, 1), "Barley, spring"), P("h", date(2029, 1, 1), "Date palm"), P("i", date(2030, 1, 1), "Date palm")]
+    h = [
+        P("a", date(2022, 1, 1), "Rapeseed, winter"),
+        P("b", date(2023, 1, 1), "Sunflower"),
+        P("c", date(2024, 1, 1), "Wheat, winter"),
+        P("d", date(2025, 1, 1), "Wheat, spring"),
+        P("e", date(2026, 1, 1), "Sunflower"),
+        P("f", date(2027, 1, 1), "Soybean"),
+        P("g", date(2028, 1, 1), "Barley, spring"),
+        P("h", date(2029, 1, 1), "Date palm"),
+        P("i", date(2030, 1, 1), "Date palm"),
+    ]
     n = R.field_notes(h)
     assert n["b"][0]["level"] == "risk" and "Sclerotinia" in n["b"][0]["message"]  # sunflower after rapeseed
     assert n["d"][0]["code"] == "monoculture"  # wheat after wheat (winter / spring are the same crop)
@@ -47,9 +56,11 @@ def test_rotation_api(client, make_account):
     s26 = client.post(f"{B}/seasons", headers=a.h, json={"name": "2026", "start_date": "2026-01-01", "end_date": "2026-12-31"}).json()
 
     # two crops in one season (double cropping), with variety, dates and yield
-    r = client.put(f"{B}/rotation/cells/{f1['id']}/{s25['id']}", headers=a.h, json={"crops": [
-        {"crop": "Wheat, winter", "variety": "Sids 14", "sowing_date": "2025-01-05", "harvest_date": "2025-05-20", "actual_yield_t_ha": 6.1},
-        {"crop": "Sorghum", "sowing_date": "2025-06-10"}]})
+    r = client.put(
+        f"{B}/rotation/cells/{f1['id']}/{s25['id']}",
+        headers=a.h,
+        json={"crops": [{"crop": "Wheat, winter", "variety": "Sids 14", "sowing_date": "2025-01-05", "harvest_date": "2025-05-20", "actual_yield_t_ha": 6.1}, {"crop": "Sorghum", "sowing_date": "2025-06-10"}]},
+    )
     assert r.status_code == 200, r.text
     bad = client.put(f"{B}/rotation/cells/{f2['id']}/{s25['id']}", headers=a.h, json={"crops": [{"crop": "Peas", "sowing_date": "2025-05-01", "harvest_date": "2025-03-01"}]})
     assert bad.status_code == 400
@@ -86,7 +97,9 @@ def test_rotation_api(client, make_account):
 
     chk = client.post(f"{B}/rotation/check", headers=a.h, json={"field_id": f2["id"], "seasons": {s26["id"]: ["Sunflower"]}}).json()
     assert chk["notes"][s26["id"]][0]["level"] == "risk"  # what-if: sunflower after rapeseed, not saved
-    assert client.post(f"{B}/rotation/check", headers=a.h, json={"field_id": f2["id"], "seasons": {s26["id"]: ["Wheat, winter"]}}).json()["notes"][s26["id"]][0]["level"] == "good"  # rapeseed is a good break before wheat
+    assert (
+        client.post(f"{B}/rotation/check", headers=a.h, json={"field_id": f2["id"], "seasons": {s26["id"]: ["Wheat, winter"]}}).json()["notes"][s26["id"]][0]["level"] == "good"
+    )  # rapeseed is a good break before wheat
 
     csv = client.get(f"{B}/rotation/export.csv", headers=a.h)
     assert csv.status_code == 200 and "Sids 14" in csv.text and "Sorghum" in csv.text
@@ -120,9 +133,16 @@ def test_current_crop_comes_from_the_rotation(client, make_account):
     now = mk("Now", (today - timedelta(days=100)).isoformat(), (today + timedelta(days=200)).isoformat())
     client.put(f"{B}/rotation/cells/{f['id']}/{future['id']}", headers=a.h, json={"crops": [{"crop": "Peas"}]})
     client.put(f"{B}/rotation/cells/{f['id']}/{old['id']}", headers=a.h, json={"crops": [{"crop": "Sunflower"}]})
-    client.put(f"{B}/rotation/cells/{f['id']}/{now['id']}", headers=a.h, json={"crops": [
-        {"crop": "Barley, winter", "sowing_date": (today - timedelta(days=90)).isoformat(), "harvest_date": (today - timedelta(days=10)).isoformat()},
-        {"crop": "Sorghum", "sowing_date": (today - timedelta(days=5)).isoformat()}]})
+    client.put(
+        f"{B}/rotation/cells/{f['id']}/{now['id']}",
+        headers=a.h,
+        json={
+            "crops": [
+                {"crop": "Barley, winter", "sowing_date": (today - timedelta(days=90)).isoformat(), "harvest_date": (today - timedelta(days=10)).isoformat()},
+                {"crop": "Sorghum", "sowing_date": (today - timedelta(days=5)).isoformat()},
+            ]
+        },
+    )
     fl = next(x for x in client.get(f"{B}/fields", headers=a.h).json() if x["id"] == f["id"])
     assert [c["crop"] for c in fl["crops"]] == ["Barley, winter", "Sunflower", "Peas"]
     with SessionLocal() as db:
@@ -164,8 +184,7 @@ def test_yield_map_yield_lands_in_the_rotation(client, make_account):
     f = client.post(f"{B}/fields", headers=a.h, json={"name": "Y", "geometry": FIELD}).json()
     s1 = client.post(f"{B}/seasons", headers=a.h, json={"name": "24/25", "start_date": "2024-09-01", "end_date": "2025-08-31"}).json()
     s2 = client.post(f"{B}/seasons", headers=a.h, json={"name": "25/26", "start_date": "2025-09-01", "end_date": "2026-08-31"}).json()
-    client.put(f"{B}/rotation/cells/{f['id']}/{s1['id']}", headers=a.h, json={"crops": [
-        {"crop": "Barley, winter", "sowing_date": "2024-11-10"}, {"crop": "Sorghum", "sowing_date": "2025-05-01"}]})
+    client.put(f"{B}/rotation/cells/{f['id']}/{s1['id']}", headers=a.h, json={"crops": [{"crop": "Barley, winter", "sowing_date": "2024-11-10"}, {"crop": "Sorghum", "sowing_date": "2025-05-01"}]})
     with SessionLocal() as db:
         fo = db.get(Field, _u.UUID(f["id"]))
         org = fo.org_id

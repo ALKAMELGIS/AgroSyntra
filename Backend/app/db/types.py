@@ -10,6 +10,7 @@ On SQLite:
 - Geometry  → WKB bytes; read back as geoalchemy2 WKBElement, so geo.from_db / to_shape work unchanged
 - DateTime  → always handed back time-zone aware (UTC), like PostgreSQL's timestamptz
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

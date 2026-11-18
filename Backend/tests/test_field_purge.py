@@ -1,4 +1,5 @@
 """Deleting a field removes every layer, analysis, image, job and record that belongs to it — and nothing of other fields."""
+
 import uuid
 from datetime import date
 
@@ -29,8 +30,7 @@ def test_deleting_a_field_leaves_nothing_behind(client, make_account, db):
     def analyses(fid):
         key = storage.put(f"orgs/{org}/imagery/{fid}", b"png", "png")
         storage.put_at(storage.sibling(key, "c"), b"png")
-        db.add(IndexObservation(org_id=org, field_id=fid, scene_id=f"S-{fid}", acquired_on=date(2026, 10, 1), index="ndvi",
-                                mean=0.5, valid_fraction=1.0, image_key=key))
+        db.add(IndexObservation(org_id=org, field_id=fid, scene_id=f"S-{fid}", acquired_on=date(2026, 10, 1), index="ndvi", mean=0.5, valid_fraction=1.0, image_key=key))
         zkey = storage.put(f"orgs/{org}/zones/{fid}", b"png", "png")
         zm = ZoneMap(org_id=org, field_id=fid, name="z", source="layer", method="jenks", n_zones=3, scenes=[], params={}, stats={}, image_key=zkey)
         db.add(zm)
@@ -38,8 +38,7 @@ def test_deleting_a_field_leaves_nothing_behind(client, make_account, db):
         db.add(Zone(org_id=org, zone_map_id=zm.id, zone_class=1, geom=geo.to_db(geo.from_db(geo.to_db(geo.validate_field_geometry(FIELD)[0]))), area_ha=1.0))
         db.add(Prescription(org_id=org, field_id=fid, zone_map_id=zm.id, name="rx", kind="fertilizer", products=[]))
         lkey = storage.put(f"orgs/{org}/layers/{fid}", b"npz", "npz")
-        db.add(FieldLayer(org_id=org, field_id=fid, kind="ec", name="EC", attribute="EC_SH", unit="mS/m", method="grid", stats={},
-                          value_range=[0, 1], ramp=[], points=[], grid_key=lkey, image_key=lkey))
+        db.add(FieldLayer(org_id=org, field_id=fid, kind="ec", name="EC", attribute="EC_SH", unit="mS/m", method="grid", stats={}, value_range=[0, 1], ramp=[], points=[], grid_key=lkey, image_key=lkey))
         pkey = storage.put(f"orgs/{org}/notes/{fid}", b"jpg", "jpg")
         db.add(Note(org_id=org, field_id=fid, geom=geo.to_db(Point(55.0, 24.0)), text="n", photos=[pkey]))
         db.add(Alert(org_id=org, field_id=fid, kind="new_image", title="t", dedupe_key=f"d-{fid}"))

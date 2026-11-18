@@ -7,6 +7,7 @@ The field is found from the operation's own data points (the field holding most 
 works even when fields are named differently in both systems. Each provider operation is imported once
 (external_imports, unique per connection); exports still being prepared by the provider are retried later.
 """
+
 from __future__ import annotations
 
 import logging
@@ -92,8 +93,14 @@ def import_connection(db: Session, conn: FleetConnection, now: datetime | None =
     for op in ops:
         rec = db.scalar(select(ExternalImport).where(ExternalImport.connection_id == conn.id, ExternalImport.external_id == op["id"]))
         if rec is None:
-            rec = ExternalImport(org_id=conn.org_id, connection_id=conn.id, external_id=op["id"][:120], kind=_kind(op["type"]), started_at=op["start"],
-                                 info={"crop": op["crop"], "provider_field": op["provider_field"], "type": op["type"]})
+            rec = ExternalImport(
+                org_id=conn.org_id,
+                connection_id=conn.id,
+                external_id=op["id"][:120],
+                kind=_kind(op["type"]),
+                started_at=op["start"],
+                info={"crop": op["crop"], "provider_field": op["provider_field"], "type": op["type"]},
+            )
             db.add(rec)
             db.flush()
         if rec.status in ("imported", "skipped") or (rec.status == "failed" and rec.attempts >= MAX_ATTEMPTS):
@@ -124,16 +131,33 @@ def import_connection(db: Session, conn: FleetConnection, now: datetime | None =
                 d = ym.describe(pts, geo.from_db(f.geom))
                 if not d.get("yield_column"):
                     raise ValueError("No yield column in the harvest data")
-                y, res = yield_store.save(db, conn.org_id, f, pts, filename=f"john-deere-{op['id']}.zip", yield_column=d["yield_column"], unit=d["unit"],
-                                          crop=crop, speed_column=d.get("speed_column"), harvested_on=when, name=f"{crop or 'Harvest'} · John Deere {when.isoformat()}")
+                y, res = yield_store.save(
+                    db,
+                    conn.org_id,
+                    f,
+                    pts,
+                    filename=f"john-deere-{op['id']}.zip",
+                    yield_column=d["yield_column"],
+                    unit=d["unit"],
+                    crop=crop,
+                    speed_column=d.get("speed_column"),
+                    harvested_on=when,
+                    name=f"{crop or 'Harvest'} · John Deere {when.isoformat()}",
+                )
                 rec.yield_map_id = y.id
                 kind = "harvest"
                 area = area or res["stats"].get("area_ha")
             else:
-                kind = {"seeding": "planting", "tillage": "tillage", "other": "other"}.get(rec.kind) or (
-                    "fertilizing" if any(FERT.search(p) for p in prods) or FERT.search(summary) else "spraying")
-            opn = Operation(org_id=conn.org_id, field_id=fid, kind=kind, status="done", completed_date=when, area_ha=round(area, 2) if area else None,
-                            notes=f"{src}. {crop + '. ' if crop else ''}{'Products: ' + ', '.join(prods) + '. ' if prods else ''}{summary}".strip())
+                kind = {"seeding": "planting", "tillage": "tillage", "other": "other"}.get(rec.kind) or ("fertilizing" if any(FERT.search(p) for p in prods) or FERT.search(summary) else "spraying")
+            opn = Operation(
+                org_id=conn.org_id,
+                field_id=fid,
+                kind=kind,
+                status="done",
+                completed_date=when,
+                area_ha=round(area, 2) if area else None,
+                notes=f"{src}. {crop + '. ' if crop else ''}{'Products: ' + ', '.join(prods) + '. ' if prods else ''}{summary}".strip(),
+            )
             db.add(opn)
             db.flush()
             rec.operation_id, rec.status, rec.error = opn.id, "imported", None

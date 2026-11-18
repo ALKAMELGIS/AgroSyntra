@@ -4,6 +4,7 @@ The account itself (tokens, status, settings) is a FleetConnection with provider
 same sign-in also feeds machine tracking and prescription sending. Every row here belongs to one AgroSyntra organisation
 (org_id) and one connection; deleting the connection removes them, never the fields / operations imported from them.
 """
+
 import uuid
 from datetime import datetime
 
@@ -36,8 +37,7 @@ class DeereField(IdMixin, TimestampMixin, TenantMixin, Base):
     """A field in Operations Center and how it maps to an AgroSyntra field."""
 
     __tablename__ = "deere_fields"
-    __table_args__ = (UniqueConstraint("connection_id", "deere_org_id", "deere_id", name="uq_deere_field"),
-                      Index("ix_deere_fields_org_link", "org_id", "link"))
+    __table_args__ = (UniqueConstraint("connection_id", "deere_org_id", "deere_id", name="uq_deere_field"), Index("ix_deere_fields_org_link", "org_id", "link"))
 
     connection_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("fleet_connections.id", ondelete="CASCADE"), nullable=False, index=True)
     deere_org_id: Mapped[str] = mapped_column(String(64), nullable=False)

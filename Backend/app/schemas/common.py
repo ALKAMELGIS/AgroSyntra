@@ -193,6 +193,7 @@ class FieldIn(BaseModel):
 
 class FieldDisplay(BaseModel):
     """Map style of one field. Empty values fall back to the default look (fill by vegetation, white outline)."""
+
     color: str | None = Field(default=None, pattern="^#[0-9A-Fa-f]{6}$")
     opacity: float | None = Field(default=None, ge=0, le=1)
     outline: str | None = Field(default=None, pattern="^#[0-9A-Fa-f]{6}$")
@@ -213,6 +214,7 @@ class FieldUpdate(BaseModel):
 
 class FieldSplitIn(BaseModel):
     """A LineString (WGS84) that crosses the field; every resulting part beyond the largest becomes a new field."""
+
     line: dict[str, Any]
     names: list[str] = []
 
@@ -315,6 +317,7 @@ class NoteIn(BaseModel):
 
 class NotePatch(BaseModel):
     """Partial update — e.g. resolve from the list without resending the note."""
+
     field_id: uuid.UUID | None = None
     lon: float | None = None
     lat: float | None = None
@@ -366,6 +369,7 @@ class TimeseriesIn(BaseModel):
 
 class ZoneMapIn(BaseModel):
     """Multi-season productivity zones. Every field is stored with the result so the analysis is reproducible."""
+
     name: str = "Productivity zones"
     n_zones: int = Field(default=3, ge=2, le=7)
     method: str = Field(default="quantile", pattern="^(quantile|kmeans|jenks|equal_interval|custom)$")
@@ -394,6 +398,7 @@ class ZoneMapIn(BaseModel):
 
 class VegetationZonesIn(BaseModel):
     """Zones from one clear acquisition (current crop status) — labelled as vegetation, never as productivity."""
+
     name: str = "Vegetation zones"
     scene_id: str
     index: str = Field(default="ndvi", pattern="^(ndvi|ndre|evi|msavi|gndvi|savi|vari|ndmi|lswi|reci|cigreen|cire)$")
@@ -405,6 +410,7 @@ class VegetationZonesIn(BaseModel):
 
 class ZoneEditIn(BaseModel):
     """One manual edit; it produces a NEW version of the zone map (the original stays untouched)."""
+
     op: str = Field(pattern="^(merge|split|reclassify|replace|rename)$")
     zone_ids: list[uuid.UUID] = []
     zone_class: int | None = Field(default=None, ge=1, le=300)
@@ -416,6 +422,7 @@ class ZoneEditIn(BaseModel):
 
 class SamplingZonesIn(BaseModel):
     """Adaptive, productivity-aware soil-sampling zones sized to a target hectare count (not fixed squares)."""
+
     name: str = "Soil sampling map"
     zone_size_ha: float = Field(default=5, ge=0.5, le=50)
     complexity: str = Field(default="medium", pattern="^(low|medium|high)$")
@@ -456,6 +463,7 @@ class ProductIn(BaseModel):
 class TrialConfigIn(BaseModel):
     """On-farm strip-trial design overlaid on a prescription: alternating control (flat-rate) and
     treatment (the computed variable rate) strips, generated server-side from the field boundary."""
+
     enabled: bool = False
     direction_deg: float = Field(default=0, ge=0, lt=360)
     orientation: str = Field(default="parallel", pattern="^(parallel|perpendicular)$")

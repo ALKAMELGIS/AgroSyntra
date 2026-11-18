@@ -1,9 +1,9 @@
-# Every push and pull request: the backend tests against PostGIS, and the web app and public site type-checked and built.
+# Every push and pull request: the backend tests against PostGIS, and the web app and the landing site type-checked and built.
 name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["AndroidApp/**", "docs/**", "**/*.md"]
+    paths-ignore: ["Mobile/android/**", "Platform/docs/**", "**/*.md"]
   pull_request:
   workflow_dispatch:
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
@@ -47,6 +47,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: "22", cache: npm, cache-dependency-path: "HomePage/package-lock.json" }
-      - working-directory: HomePage
+        with: { node-version: "22", cache: npm, cache-dependency-path: "Landing/package-lock.json" }
+      - working-directory: Landing
         run: npm ci && npx tsc --noEmit -p . && npx vite build

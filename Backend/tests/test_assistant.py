@@ -1,4 +1,5 @@
 """AgroSyntra Assistant: the built-in advisor answers from the farm's data; with a key, the model gets the same snapshot."""
+
 import json
 from datetime import date, timedelta
 
@@ -31,8 +32,7 @@ def test_assistant_builtin_and_model(client, make_account, owner, monkeypatch):
     with SessionLocal() as db:
         today = date.today()
         for i, v in enumerate((0.71, 0.58)):  # a 0.13 drop in 14 days
-            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id=f"S{i}", acquired_on=today - timedelta(days=20 - 14 * i),
-                                    index="ndvi", mean=v, valid_fraction=0.9))
+            db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id=f"S{i}", acquired_on=today - timedelta(days=20 - 14 * i), index="ndvi", mean=v, valid_fraction=0.9))
         db.commit()
 
     today_ans = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "What needs my attention today?"}).json()

@@ -1,5 +1,6 @@
 """AgroSyntra Assistant: questions about the farm, answered from the organization's own data, attached files and the
 plant camera's findings."""
+
 import json
 import logging
 import queue
@@ -48,10 +49,8 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
         if f is None or f.org_id != ctx.org.id:
             raise NotFound("Field not found")
     files = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File") for fid in dict.fromkeys(body.files)]
-    images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files
-              if f.kind == "image" and body.send_photos][:3]
-    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang,
-                            files, images)
+    images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
+    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
 
 
 @router.post("/assistant/chat/stream")
@@ -72,8 +71,7 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
         with SessionLocal() as db:
             try:
                 files = [db.get(AssistantFile, i) for i in file_ids]
-                images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files
-                          if f.kind == "image" and body.send_photos][:3]
+                images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
                 q.put({"type": "answer", **assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)})
             except Exception:  # noqa: BLE001 - the client shows an error line instead of hanging
                 logging.getLogger(__name__).exception("assistant stream failed")
@@ -92,7 +90,7 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
                 yield ": ping\n\n"  # keeps proxies from closing a quiet connection
                 continue
             if ev is None:
-                yield "data: {\"type\": \"end\"}\n\n"
+                yield 'data: {"type": "end"}\n\n'
                 return
             yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
 
@@ -113,12 +111,23 @@ def status(ctx: OrgContext = Depends(require(Perm.fields_read))):
 
 # ------------------------------------------------------------------ attached files
 
+
 def _file_out(f: AssistantFile) -> dict:
     a = f.analysis or {}
-    return {"id": str(f.id), "name": f.name, "kind": f.kind, "size": f.size, "created_at": f.created_at.isoformat(),
-            "summary": a.get("summary", ""), "measures": a.get("measures", []), "flags": a.get("flags", []), "fields": a.get("fields", []),
-            "tables": [{"name": t["name"], "rows": t["rows"], "columns": t["columns"]} for t in a.get("tables", [])],
-            "pages": a.get("pages"), "words": a.get("words", 0)}
+    return {
+        "id": str(f.id),
+        "name": f.name,
+        "kind": f.kind,
+        "size": f.size,
+        "created_at": f.created_at.isoformat(),
+        "summary": a.get("summary", ""),
+        "measures": a.get("measures", []),
+        "flags": a.get("flags", []),
+        "fields": a.get("fields", []),
+        "tables": [{"name": t["name"], "rows": t["rows"], "columns": t["columns"]} for t in a.get("tables", [])],
+        "pages": a.get("pages"),
+        "words": a.get("words", 0),
+    }
 
 
 @router.post("/assistant/files", status_code=201)
@@ -152,8 +161,7 @@ async def upload_file(file: UploadFile = File(...), lang: str = Form("en"), ctx:
     names = list(ctx.db.scalars(select(Field.name).where(Field.org_id == ctx.org.id, Field.status != "archived")))
     an = docs_ai.analyze(ex, names, "ar" if lang == "ar" else "en")
     key = storage.put(f"orgs/{ctx.org.id}/assistant", data, name.rsplit(".", 1)[-1].lower())
-    f = AssistantFile(org_id=ctx.org.id, user_id=ctx.user.id, name=name, kind=kind, size=len(data), storage_key=key,
-                      extract=docs_ai.stored(ex), analysis=an)
+    f = AssistantFile(org_id=ctx.org.id, user_id=ctx.user.id, name=name, kind=kind, size=len(data), storage_key=key, extract=docs_ai.stored(ex), analysis=an)
     ctx.db.add(f)
     ctx.db.commit()
     return _file_out(f)
@@ -161,16 +169,14 @@ async def upload_file(file: UploadFile = File(...), lang: str = Form("en"), ctx:
 
 @router.get("/assistant/files")
 def list_files(ctx: OrgContext = Depends(require(Perm.fields_read))):
-    rows = ctx.db.scalars(select(AssistantFile).where(AssistantFile.org_id == ctx.org.id, AssistantFile.user_id == ctx.user.id)
-                          .order_by(AssistantFile.created_at.desc()).limit(30)).all()
+    rows = ctx.db.scalars(select(AssistantFile).where(AssistantFile.org_id == ctx.org.id, AssistantFile.user_id == ctx.user.id).order_by(AssistantFile.created_at.desc()).limit(30)).all()
     return [_file_out(f) for f in rows]
 
 
 @router.get("/assistant/files/{file_id}/download")
 def download_file(file_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
     f = get_owned(ctx.db, AssistantFile, file_id, ctx.org.id, "File")
-    return Response(storage.get(f.storage_key), media_type="application/octet-stream",
-                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f.name)}"})
+    return Response(storage.get(f.storage_key), media_type="application/octet-stream", headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f.name)}"})
 
 
 @router.delete("/assistant/files/{file_id}", status_code=204)
@@ -185,6 +191,7 @@ def delete_file(file_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.field
 
 # ------------------------------------------------------------------ plant camera (results of on-device models)
 
+
 @router.get("/plant/advice")
 def plant_advice(label: str = Query(..., max_length=120), ctx: OrgContext = Depends(require(Perm.fields_read))):
     crop, cond = plant_ai.parse_label(label)
@@ -198,8 +205,7 @@ def plant_field_at(lat: float, lon: float, ctx: OrgContext = Depends(require(Per
 
 
 @router.post("/plant/detections", status_code=201)
-async def save_detection(result: str = Form(..., max_length=20_000), image: UploadFile | None = File(None),
-                         ctx: OrgContext = Depends(require(Perm.notes_write))):
+async def save_detection(result: str = Form(..., max_length=20_000), image: UploadFile | None = File(None), ctx: OrgContext = Depends(require(Perm.notes_write))):
     """``result``: JSON {label, confidence, top:[{label,p}], boxes:[{label,p,x,y,w,h}], model, runtime, field_id?, lat?, lon?,
     notes?, taken_at?} produced on the device."""
     try:
@@ -230,19 +236,33 @@ async def save_detection(result: str = Form(..., max_length=20_000), image: Uplo
             raise BadRequest("Photo too large (8 MB max)")
         key = storage.put(f"orgs/{ctx.org.id}/plant", data, {"image/png": "png", "image/webp": "webp"}.get(image.content_type, "jpg"))
     top = [{"label": str(t.get("label", ""))[:120], "p": round(float(t.get("p", 0)), 4)} for t in (r.get("top") or [])[:5] if isinstance(t, dict)]
-    boxes = [{k: (round(float(b[k]), 4) if k != "label" else str(b[k])[:60]) for k in ("label", "p", "x", "y", "w", "h") if k in b}
-             for b in (r.get("boxes") or [])[:50] if isinstance(b, dict)]
+    boxes = [{k: (round(float(b[k]), 4) if k != "label" else str(b[k])[:60]) for k in ("label", "p", "x", "y", "w", "h") if k in b} for b in (r.get("boxes") or [])[:50] if isinstance(b, dict)]
     taken = None
     if isinstance(r.get("taken_at"), str):
         try:
             taken = datetime.fromisoformat(r["taken_at"].replace("Z", "+00:00"))
         except ValueError:
             taken = None
-    d = plant_ai.save(ctx.db, ctx.org.id, ctx.user.id, label=label, confidence=conf, top=top, boxes=boxes,
-                      model=str(r.get("model", "")), runtime=str(r.get("runtime", "")), field=field, lat=lat, lon=lon,
-                      image_key=key, notes=str(r.get("notes", "")), taken_at=taken)
-    audit(ctx.db, "plant.detection", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="plant_detection", target_id=d.id,
-          data={"label": label, "confidence": conf, "field_id": str(field.id) if field else None})
+    d = plant_ai.save(
+        ctx.db,
+        ctx.org.id,
+        ctx.user.id,
+        label=label,
+        confidence=conf,
+        top=top,
+        boxes=boxes,
+        model=str(r.get("model", "")),
+        runtime=str(r.get("runtime", "")),
+        field=field,
+        lat=lat,
+        lon=lon,
+        image_key=key,
+        notes=str(r.get("notes", "")),
+        taken_at=taken,
+    )
+    audit(
+        ctx.db, "plant.detection", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="plant_detection", target_id=d.id, data={"label": label, "confidence": conf, "field_id": str(field.id) if field else None}
+    )
     ctx.db.commit()
     return plant_ai.out(d, field.name if field else None)
 

@@ -51,23 +51,34 @@ def obs_out(o: IndexObservation) -> dict:
 
 
 def _obs_out(o: IndexObservation) -> dict:
-    return {"id": str(o.id), "scene_id": o.scene_id, "date": o.acquired_on.isoformat(), "index": o.index, "mean": o.mean,
-            "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90, "min": o.min, "max": o.max,
-            "valid_fraction": o.valid_fraction, "cloud_cover": o.scene_cloud_cover, "corners": o.corners,
-            "image_url": f"/api/v1/observations/{o.id}/image.png" if o.image_key else None,
-            "contrast_url": f"/api/v1/observations/{o.id}/image.png?stretch=contrast" if _contrast_ok(o) else None}
+    return {
+        "id": str(o.id),
+        "scene_id": o.scene_id,
+        "date": o.acquired_on.isoformat(),
+        "index": o.index,
+        "mean": o.mean,
+        "median": o.median,
+        "std": o.std,
+        "p10": o.p10,
+        "p90": o.p90,
+        "min": o.min,
+        "max": o.max,
+        "valid_fraction": o.valid_fraction,
+        "cloud_cover": o.scene_cloud_cover,
+        "corners": o.corners,
+        "image_url": f"/api/v1/observations/{o.id}/image.png" if o.image_key else None,
+        "contrast_url": f"/api/v1/observations/{o.id}/image.png?stretch=contrast" if _contrast_ok(o) else None,
+    }
 
 
 @router.get("/indices")
 def index_catalog():
     """Layer catalogue: every index the platform computes, its bands, display range and the plan feature it needs."""
-    return [{"id": k, "bands": list(v["bands"]), "range": list(v["range"]), "ramp": indices.RAMPS[v["ramp"]], "feature": v["feature"]}
-            for k, v in indices.INDEX_DEFS.items()]
+    return [{"id": k, "bands": list(v["bands"]), "range": list(v["range"]), "ramp": indices.RAMPS[v["ramp"]], "feature": v["feature"]} for k, v in indices.INDEX_DEFS.items()]
 
 
 @router.get("/fields/{field_id}/scenes")
-def scenes(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)),
-           start: date | None = None, end: date | None = None, max_cloud: float = Query(default=40, ge=0, le=100)):
+def scenes(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: date | None = None, end: date | None = None, max_cloud: float = Query(default=40, ge=0, le=100)):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     end = end or date.today()
     start = start or end - timedelta(days=90)
@@ -132,17 +143,14 @@ def _analysis_lock(key: str):
 
 def _analyze(f, body: AnalysisIn, ctx: OrgContext):
     ctx.db.expire_all()
-    cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id,
-                                                           IndexObservation.index == body.index)).first()
-    if cached and cached.image_key and storage.complete_png(cached.image_key) and _image_current(cached) and (
-            body.stretch == "absolute" or _contrast_ok(cached)):
+    cached = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == body.scene_id, IndexObservation.index == body.index)).first()
+    if cached and cached.image_key and storage.complete_png(cached.image_key) and _image_current(cached) and (body.stretch == "absolute" or _contrast_ok(cached)):
         rng = indices.ABS_RANGE.get(body.index)
         return {**obs_out(cached), "range": list(rng) if rng else None, "cached": True}
     scene = sentinel.get_scene(body.scene_id)
     # an image already paid for and only drawn again (a new colour standard, clouds drawn as clouds) costs nothing
     redraw = cached is not None and cached.image_key is not None and cached.mean is not None
-    meter = contextlib.nullcontext() if redraw else credits.metered(
-        ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}", platform=ctx.platform)
+    meter = contextlib.nullcontext() if redraw else credits.metered(ctx.db, ctx.org.id, "index_analysis", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}", platform=ctx.platform)
     with meter:
         result = indices.analyze(scene, geo.from_db(f.geom), body.index, body.stretch)
         obs = jobs.save_observation(ctx.db, ctx.org.id, f.id, scene, body.index, result)
@@ -151,14 +159,18 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
 
 
 @router.get("/fields/{field_id}/observations")
-def observations(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi",
-                 indices_: str | None = Query(default=None, alias="indices", max_length=300),
-                 start: date | None = None, end: date | None = None):
+def observations(
+    field_id: uuid.UUID,
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    index: str = "ndvi",
+    indices_: str | None = Query(default=None, alias="indices", max_length=300),
+    start: date | None = None,
+    end: date | None = None,
+):
     """One index (`index=ndvi`) or several at once (`indices=ndvi,ndre,bsi` or `indices=all`) — one round trip for the
     whole layer list."""
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    stmt = select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id
-                                          ).order_by(IndexObservation.acquired_on)
+    stmt = select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id).order_by(IndexObservation.acquired_on)
     if indices_ == "all":
         pass
     elif indices_:
@@ -173,8 +185,7 @@ def observations(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fie
 
 
 @router.get("/observations/{obs_id}/image.png")
-def observation_image(obs_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                      stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$")):
+def observation_image(obs_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$")):
     o = get_owned(ctx.db, IndexObservation, obs_id, ctx.org.id, "Observation")
     if not o.image_key:
         raise BadRequest("No image for this observation")
@@ -195,8 +206,7 @@ def timeseries(field_id: uuid.UUID, body: TimeseriesIn, bg: BackgroundTasks, ctx
     if body.start >= body.end or (body.end - body.start).days > 800:
         raise BadRequest("Invalid date range (max 800 days)")
     txn = credits.charge(ctx.db, ctx.org.id, "timeseries", user_id=ctx.user.id, reference=f"field:{f.id}", platform=ctx.platform)
-    job = Job(org_id=ctx.org.id, kind="timeseries", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None,
-              params={**body.model_dump(mode="json"), "field_id": str(f.id)})
+    job = Job(org_id=ctx.org.id, kind="timeseries", created_by=ctx.user.id, credit_txn_id=txn.id if txn else None, params={**body.model_dump(mode="json"), "field_id": str(f.id)})
     ctx.db.add(job)
     ctx.db.commit()
     bg.add_task(jobs.run, job.id)
@@ -251,8 +261,7 @@ def live_config(ctx: OrgContext = Depends(get_org_context)):
     inst = (s.sentinel_hub_instance_id or "").strip()
     if inst:
         cdse = "dataspace.copernicus.eu" in s.sentinel_hub_base_url
-        host, other = ("https://sh.dataspace.copernicus.eu", "https://services.sentinel-hub.com") if cdse else \
-            ("https://services.sentinel-hub.com", "https://sh.dataspace.copernicus.eu")
+        host, other = ("https://sh.dataspace.copernicus.eu", "https://services.sentinel-hub.com") if cdse else ("https://services.sentinel-hub.com", "https://sh.dataspace.copernicus.eu")
         # the other platform too: an Instance ID created on Copernicus Data Space works only there, and vice versa
         return {"provider": "sentinel-hub-wms", "wms_url": f"{host}/ogc/wms/{inst}", "wms_alt": f"{other}/ogc/wms/{inst}", "fallback": "tiles"}
     return {"provider": "tiles", "wms_url": None, "fallback": None}
@@ -282,11 +291,9 @@ async def _tile_lane(fn):
 
 
 @router.get("/fields/{field_id}/tiles/{scene_id}/{layer}/{z}/{x}/{y}.png")
-async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int,
-              ctx: OrgContext = Depends(require(Perm.fields_read)),
-              vmin: float | None = None, vmax: float | None = None):
+async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)), vmin: float | None = None, vmax: float | None = None):
     """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field."""
-    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+    if not (0 <= z <= 20 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise BadRequest("Invalid tile")
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if layer in indices.INDEX_DEFS:
@@ -350,8 +357,7 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
             h["X-Corners"] = json.dumps(corners, separators=(",", ":"))
         return Response(png, media_type="image/png", headers=h)
 
-    o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id,
-                                                      IndexObservation.index == index)).first()
+    o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id, IndexObservation.index == index)).first()
     stamp = int(f.geom_updated_at.timestamp()) if f.geom_updated_at else 0
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in scene_id)
     key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}s.png"
@@ -389,11 +395,10 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
 
 
 @router.get("/fields/{field_id}/scene-tiles/{scene_id}/truecolor/{z}/{x}/{y}.png")
-async def scene_truecolor_tile(field_id: uuid.UUID, scene_id: str, z: int, x: int, y: int,
-                               ctx: OrgContext = Depends(require(Perm.fields_read))):
+async def scene_truecolor_tile(field_id: uuid.UUID, scene_id: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read))):
     """Sentinel-2 L2A natural colour (B04 · B03 · B02, 10 m) of one acquisition around a field — not clipped, so the
     field is seen in its surroundings on that date. Clouds and cloud shadows (SCL) are shown light grey."""
-    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+    if not (0 <= z <= 20 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise BadRequest("Invalid tile")
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if z < 10:
@@ -411,11 +416,16 @@ def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
     if not field_ids:
         return out
     rows = ctx.db.execute(
-        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.index,
-               IndexObservation.mean, IndexObservation.p10, IndexObservation.p90)
-        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(field_ids),
-               IndexObservation.index.in_({index, "ndvi"}), IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
-        .order_by(IndexObservation.acquired_on.desc()))
+        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.index, IndexObservation.mean, IndexObservation.p10, IndexObservation.p90)
+        .where(
+            IndexObservation.org_id == ctx.org.id,
+            IndexObservation.field_id.in_(field_ids),
+            IndexObservation.index.in_({index, "ndvi"}),
+            IndexObservation.valid_fraction >= 0.55,
+            IndexObservation.mean.is_not(None),
+        )
+        .order_by(IndexObservation.acquired_on.desc())
+    )
     for fid, sid, d, ix, mean, p10, p90 in rows:
         e = out.setdefault(fid, {"own": [], "ndvi": []})
         lst = e["own"] if ix == index else e["ndvi"]
@@ -437,8 +447,13 @@ def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index:
         if not own:
             continue
         cur, prev = own[0], own[1] if len(own) > 1 else None
-        out[str(fid)] = {"value": round(cur["mean"], 4), "date": cur["date"], "scene_id": cur["scene_id"],
-                         "delta": round(cur["mean"] - prev["mean"], 4) if prev else None, "prev_date": prev["date"] if prev else None}
+        out[str(fid)] = {
+            "value": round(cur["mean"], 4),
+            "date": cur["date"],
+            "scene_id": cur["scene_id"],
+            "delta": round(cur["mean"] - prev["mean"], 4) if prev else None,
+            "prev_date": prev["date"] if prev else None,
+        }
     _warm_farm(ctx, out, index)
     return out
 
@@ -505,11 +520,18 @@ def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | 
 
 
 @router.get("/farm-tiles/{layer}/{z}/{x}/{y}.png")
-async def farm_tile(layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)),
-              mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"), farm_id: uuid.UUID | None = None,
-              v: str | None = Query(default=None, max_length=40)):
+async def farm_tile(
+    layer: str,
+    z: int,
+    x: int,
+    y: int,
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"),
+    farm_id: uuid.UUID | None = None,
+    v: str | None = Query(default=None, max_length=40),
+):
     """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition."""
-    if not (0 <= z <= 20 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+    if not (0 <= z <= 20 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise BadRequest("Invalid tile")
     if layer not in indices.INDEX_DEFS and layer != "truecolor":
         raise BadRequest("Unknown layer")
@@ -583,13 +605,21 @@ async def index_values(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgC
             q = np.where(stack.valid, np.round(v * 10000), -32768).astype("<i2")
             # lon/lat → pixel: exact affine through three pixel centres (the UTM grid is affine in lon/lat over a field)
             from shapely.geometry import MultiPoint
+
             px = [(0.5, 0.5), (w - 0.5, 0.5), (0.5, h - 0.5)]
             pts = geo.project(MultiPoint([stack.transform * p for p in px]), stack.crs, "EPSG:4326").geoms
             A = np.array([[p.x, p.y, 1] for p in pts])
             m = np.linalg.solve(A, np.array(px))
-            return {"w": w, "h": h, "scale": 1e-4, "nodata": -32768, "index": index, "scene_id": scene_id,
-                    "to_px": [float(m[0, 0]), float(m[1, 0]), float(m[2, 0]), float(m[0, 1]), float(m[1, 1]), float(m[2, 1])],
-                    "values": base64.b64encode(q.tobytes()).decode()}
+            return {
+                "w": w,
+                "h": h,
+                "scale": 1e-4,
+                "nodata": -32768,
+                "index": index,
+                "scene_id": scene_id,
+                "to_px": [float(m[0, 0]), float(m[1, 0]), float(m[2, 0]), float(m[0, 1]), float(m[1, 1]), float(m[2, 1])],
+                "values": base64.b64encode(q.tobytes()).decode(),
+            }
 
         hit = await _tile_lane(build)
         if hit is None:
@@ -622,20 +652,35 @@ def save_satellite_layer(body: SaveLayerIn, ctx: OrgContext = Depends(require(Pe
     if body.layer in indices.INDEX_DEFS:
         billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.layer), user=ctx.user)
     sc = _scene(body.scene_id)
-    label = body.layer.upper() if body.layer in indices.INDEX_DEFS else {"truecolor": "Natural colour", "falsecolor": "Colour infrared",
-                                                                        "agriculture": "Agriculture", "swir": "Short-wave infrared"}[body.layer]
-    lo, hi = (body.vmin, body.vmax) if body.vmin is not None and body.vmax is not None and body.vmax > body.vmin else \
-        (indices.ABS_RANGE[body.layer] if body.layer in indices.INDEX_DEFS else (None, None))
-    legend = {"kind": "continuous", "unit": "", "range": [round(lo, 3), round(hi, 3)], "ramp": indices.RAMPS[indices.INDEX_DEFS[body.layer]["ramp"]]} \
-        if body.layer in indices.INDEX_DEFS else None
+    label = body.layer.upper() if body.layer in indices.INDEX_DEFS else {"truecolor": "Natural colour", "falsecolor": "Colour infrared", "agriculture": "Agriculture", "swir": "Short-wave infrared"}[body.layer]
+    lo, hi = (body.vmin, body.vmax) if body.vmin is not None and body.vmax is not None and body.vmax > body.vmin else (indices.ABS_RANGE[body.layer] if body.layer in indices.INDEX_DEFS else (None, None))
+    legend = {"kind": "continuous", "unit": "", "range": [round(lo, 3), round(hi, 3)], "ramp": indices.RAMPS[indices.INDEX_DEFS[body.layer]["ramp"]]} if body.layer in indices.INDEX_DEFS else None
     name = f"{label} · {f.name} · {sc['date']}"
     b = geo.from_db(f.geom).bounds
     pos = (ctx.db.scalar(select(func.max(GisLayer.position)).where(GisLayer.org_id == ctx.org.id)) or 0) + 1
-    ly = GisLayer(org_id=ctx.org.id, name=name[:200], kind="raster", source_type="sentinel2", source_name="Copernicus Sentinel-2",
-                  source_layer=body.layer, geometry_type="", schema=[], style={"opacity": 1}, filter={}, visible=True, position=pos,
-                  feature_count=0, bbox=[b[0], b[1], b[2], b[3]], field_id=f.id,
-                  meta={"s2": {"scene_id": body.scene_id, "layer": body.layer, "vmin": lo if legend else None, "vmax": hi if legend else None,
-                               "date": sc["date"]}, "legend": legend, "attribution": "Contains modified Copernicus Sentinel-2 data", "resolution": "10 m"})
+    ly = GisLayer(
+        org_id=ctx.org.id,
+        name=name[:200],
+        kind="raster",
+        source_type="sentinel2",
+        source_name="Copernicus Sentinel-2",
+        source_layer=body.layer,
+        geometry_type="",
+        schema=[],
+        style={"opacity": 1},
+        filter={},
+        visible=True,
+        position=pos,
+        feature_count=0,
+        bbox=[b[0], b[1], b[2], b[3]],
+        field_id=f.id,
+        meta={
+            "s2": {"scene_id": body.scene_id, "layer": body.layer, "vmin": lo if legend else None, "vmax": hi if legend else None, "date": sc["date"]},
+            "legend": legend,
+            "attribution": "Contains modified Copernicus Sentinel-2 data",
+            "resolution": "10 m",
+        },
+    )
     ctx.db.add(ly)
     audit(ctx.db, "gis.layers_added", actor_id=ctx.user.id, org_id=ctx.org.id, data={"source": "sentinel2", "layers": [name]})
     ctx.db.commit()

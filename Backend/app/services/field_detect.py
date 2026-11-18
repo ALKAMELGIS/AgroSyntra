@@ -4,6 +4,7 @@ Around the clicked point we read a ~1.6 km window of the clearest recent Sentine
 NDVI over those dates (crop fields behave uniformly through the season, their neighbours don't), grow a region from
 the click across similar pixels, stop at strong edges, clean it and turn it into a polygon.
 """
+
 from __future__ import annotations
 
 from collections import deque
@@ -36,7 +37,7 @@ def _features(stacks) -> tuple[np.ndarray, np.ndarray]:
 def _grow(f: np.ndarray, ok: np.ndarray, seed: tuple[int, int], tol: float) -> np.ndarray:
     h, w, _ = f.shape
     r0, c0 = seed
-    win = f[max(0, r0 - 1): r0 + 2, max(0, c0 - 1): c0 + 2].reshape(-1, f.shape[2])
+    win = f[max(0, r0 - 1) : r0 + 2, max(0, c0 - 1) : c0 + 2].reshape(-1, f.shape[2])
     mean = win.mean(axis=0)
     n = 1
     grad = np.zeros((h, w), np.float32)
@@ -96,7 +97,7 @@ def detect(lon: float, lat: float, tol: float = 0.07) -> dict:
     scenes = sentinel.search_scenes(win4326, end - timedelta(days=150), end, max_cloud=15, limit=40)
     if not scenes:
         raise UpstreamError("No clear Sentinel-2 image of this place in the last 5 months")
-    picks = sorted(scenes, key=lambda s: (s.get("cloud_cover") or 100))[:6]
+    picks = sorted(scenes, key=lambda s: s.get("cloud_cover") or 100)[:6]
     picks = sorted(picks, key=lambda s: s["date"])
     # spread the dates over the season: first, middle and last of the clearest ones
     chosen = list({id(s): s for s in (picks[0], picks[len(picks) // 2], picks[-1])}.values())
@@ -138,5 +139,4 @@ def detect(lon: float, lat: float, tol: float = 0.07) -> dict:
         g4326 = max((g for g in g4326.geoms if g.geom_type in ("Polygon", "MultiPolygon")), key=lambda g: g.area)
     if g4326.geom_type == "MultiPolygon":
         g4326 = max(g4326.geoms, key=lambda g: g.area)
-    return {"geometry": shapely.geometry.mapping(g4326), "area_ha": round(poly.area / 10_000, 2),
-            "scenes": [{"id": s["id"], "date": s["date"]} for s in chosen]}
+    return {"geometry": shapely.geometry.mapping(g4326), "area_ha": round(poly.area / 10_000, 2), "scenes": [{"id": s["id"], "date": s["date"]} for s in chosen]}

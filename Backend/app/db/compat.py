@@ -1,4 +1,5 @@
 """Small query helpers that read the same on SQLite and PostgreSQL."""
+
 from __future__ import annotations
 
 from sqlalchemy import Boolean, String, text

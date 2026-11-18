@@ -5,6 +5,7 @@ index. The map tiles, stored images, legends, reports and the advisor all read i
 - Contrast: the family's colours as a smooth ramp stretched over the field's own values.
 Indices without published breaks (RECI, CIgreen, VARI…) use their family's smooth ramp in both views.
 """
+
 from __future__ import annotations
 
 import json

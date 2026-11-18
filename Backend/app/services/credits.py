@@ -1,4 +1,5 @@
 """Credit wallet with an append-only ledger and automatic deduction/refund."""
+
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -45,8 +46,15 @@ def post(
         raise PaymentRequired(f"Insufficient credits: balance {wallet.balance}, required {-amount}")
     wallet.balance = new_balance
     txn = CreditTransaction(
-        org_id=org_id, kind=kind, amount=amount, balance_after=new_balance, action=action,
-        reference=reference, user_id=user_id, note=note, reverses_id=reverses_id,
+        org_id=org_id,
+        kind=kind,
+        amount=amount,
+        balance_after=new_balance,
+        action=action,
+        reference=reference,
+        user_id=user_id,
+        note=note,
+        reverses_id=reverses_id,
     )
     db.add(txn)
     db.flush()
@@ -73,8 +81,7 @@ def refund_charge(db: Session, txn_id: uuid.UUID, note: str = "Automatic refund:
     already = db.scalars(select(CreditTransaction).where(CreditTransaction.reverses_id == txn.id)).first()
     if already:
         return already
-    return post(db, txn.org_id, -txn.amount, "refund", action=txn.action, reference=txn.reference,
-                user_id=txn.user_id, note=note, reverses_id=txn.id)
+    return post(db, txn.org_id, -txn.amount, "refund", action=txn.action, reference=txn.reference, user_id=txn.user_id, note=note, reverses_id=txn.id)
 
 
 @contextmanager

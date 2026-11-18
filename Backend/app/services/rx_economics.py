@@ -10,6 +10,7 @@ response to the input is measured only where both rates sit side by side inside 
 
 Advice follows the marginal return with a half-step (diminishing returns), clamped to the product's min/max rate.
 """
+
 from __future__ import annotations
 
 from app.services.exports import quantity_unit
@@ -23,8 +24,7 @@ def _step_round(x: float) -> float:
     return round(round(x / s) * s, 3)
 
 
-def _advice(rate: float, std: float, d_yield: float | None, ret: float | None, gain: float | None, lo: float | None, hi: float | None,
-            reliable: bool) -> dict:
+def _advice(rate: float, std: float, d_yield: float | None, ret: float | None, gain: float | None, lo: float | None, hi: float | None, reliable: bool) -> dict:
     d_rate = rate - std
     if d_yield is None or not reliable:
         return {"action": "test", "suggested_rate": rate, "reason": "Not enough trial data in this zone to measure the response"}
@@ -71,9 +71,17 @@ def economics(report: dict, product: dict, crop_price: float, currency: str | No
         y = z.get("mean_t_ha")
         cost_ha = rate * factor * price if price is not None else None
         rev_ha = y * crop_price if y is not None else None
-        row = {"zone_class": z["zone_class"], "name": z.get("name"), "area_ha": z["area_ha"], "rate": rate, "yield_t_ha": y,
-               "revenue_ha": round(rev_ha, 2) if rev_ha is not None else None, "input_cost_ha": round(cost_ha, 2) if cost_ha is not None else None,
-               "margin_ha": round(rev_ha - cost_ha, 2) if rev_ha is not None and cost_ha is not None else None, "trial": None}
+        row = {
+            "zone_class": z["zone_class"],
+            "name": z.get("name"),
+            "area_ha": z["area_ha"],
+            "rate": rate,
+            "yield_t_ha": y,
+            "revenue_ha": round(rev_ha, 2) if rev_ha is not None else None,
+            "input_cost_ha": round(cost_ha, 2) if cost_ha is not None else None,
+            "margin_ha": round(rev_ha - cost_ha, 2) if rev_ha is not None and cost_ha is not None else None,
+            "trial": None,
+        }
         if rev_ha is not None:
             tot["revenue"] += rev_ha * z["area_ha"]
             tot["area_ha"] += z["area_ha"]
@@ -89,10 +97,17 @@ def economics(report: dict, product: dict, crop_price: float, currency: str | No
             extra_cost = d_rate * factor * price if price is not None else None
             gain = extra_rev - extra_cost if extra_cost is not None else None
             ret = (extra_rev / extra_cost) if extra_cost and extra_cost > 0 else None
-            row["trial"] = {"control_t_ha": t["control_t_ha"], "vra_t_ha": t["vra_t_ha"], "d_yield_t_ha": round(d_yield, 3), "d_rate": round(d_rate, 3),
-                            "response_t_per_unit": round(d_yield / d_rate, 6) if abs(d_rate) > 1e-9 else None,
-                            "extra_revenue_ha": round(extra_rev, 2), "extra_cost_ha": round(extra_cost, 2) if extra_cost is not None else None,
-                            "gain_ha": round(gain, 2) if gain is not None else None, "return_ratio": round(ret, 2) if ret is not None else None}
+            row["trial"] = {
+                "control_t_ha": t["control_t_ha"],
+                "vra_t_ha": t["vra_t_ha"],
+                "d_yield_t_ha": round(d_yield, 3),
+                "d_rate": round(d_rate, 3),
+                "response_t_per_unit": round(d_yield / d_rate, 6) if abs(d_rate) > 1e-9 else None,
+                "extra_revenue_ha": round(extra_rev, 2),
+                "extra_cost_ha": round(extra_cost, 2) if extra_cost is not None else None,
+                "gain_ha": round(gain, 2) if gain is not None else None,
+                "return_ratio": round(ret, 2) if ret is not None else None,
+            }
             if gain is not None:
                 tot["vra_gain"] += gain * z["area_ha"]
                 tot["measured_ha"] += z["area_ha"]
@@ -105,10 +120,18 @@ def economics(report: dict, product: dict, crop_price: float, currency: str | No
         notes.append("No strip trial in this prescription: zone differences mix soil potential and rate, so the rate response can't be measured")
     elif not reliable_trial:
         notes.append("The trial strips have few yield cells — treat the response as indicative")
-    return {"crop_price": crop_price, "currency": currency or product.get("currency") or "", "product": {
-                "name": product.get("name", ""), "unit": product.get("unit", ""), "price_per_unit": price, "standard_rate": std, "min_rate": lo, "max_rate": hi},
-            "zones": zones, "notes": notes,
-            "totals": {"revenue": round(tot["revenue"], 2), "input_cost": round(tot["input_cost"], 2) if price is not None else None,
-                       "margin": round(tot["margin"], 2) if price is not None else None, "area_ha": round(tot["area_ha"], 2),
-                       "vra_gain": round(tot["vra_gain"], 2) if tot["measured_ha"] else None,
-                       "vra_gain_ha": round(tot["vra_gain"] / tot["measured_ha"], 2) if tot["measured_ha"] else None}}
+    return {
+        "crop_price": crop_price,
+        "currency": currency or product.get("currency") or "",
+        "product": {"name": product.get("name", ""), "unit": product.get("unit", ""), "price_per_unit": price, "standard_rate": std, "min_rate": lo, "max_rate": hi},
+        "zones": zones,
+        "notes": notes,
+        "totals": {
+            "revenue": round(tot["revenue"], 2),
+            "input_cost": round(tot["input_cost"], 2) if price is not None else None,
+            "margin": round(tot["margin"], 2) if price is not None else None,
+            "area_ha": round(tot["area_ha"], 2),
+            "vra_gain": round(tot["vra_gain"], 2) if tot["measured_ha"] else None,
+            "vra_gain_ha": round(tot["vra_gain"] / tot["measured_ha"], 2) if tot["measured_ha"] else None,
+        },
+    }

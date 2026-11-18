@@ -1,4 +1,5 @@
 """GIS data layers: files and services in, styled / filtered / edited, exported with their ids and attributes."""
+
 import io
 import json
 import zipfile
@@ -68,8 +69,7 @@ def test_style_order_duplicate_delete_and_field_settings(client, make_account):
     made = _post_file(client, a.h, "assets.kml", KML).json()
     wells, blocks = made[0]["id"], made[1]["id"]
     assert [x["id"] for x in client.get(f"{BASE}/gis/layers", headers=a.h).json()] == [blocks, wells]  # newest on top
-    s = client.patch(f"{BASE}/gis/layers/{wells}", headers=a.h, json={"name": "Water wells", "visible": False,
-                     "style": {"color": "#F04438", "symbol": "triangle", "opacity": 0.6}}).json()
+    s = client.patch(f"{BASE}/gis/layers/{wells}", headers=a.h, json={"name": "Water wells", "visible": False, "style": {"color": "#F04438", "symbol": "triangle", "opacity": 0.6}}).json()
     assert s["name"] == "Water wells" and s["visible"] is False and s["style"]["symbol"] == "triangle" and s["style"]["size"] == 9
     sch = client.patch(f"{BASE}/gis/layers/{wells}", headers=a.h, json={"schema": [{"name": "status", "alias": "State", "autofill": True}]}).json()["schema"]
     assert next(f for f in sch if f["name"] == "status") == {"name": "status", "type": "string", "alias": "State", "autofill": True}
@@ -139,8 +139,16 @@ def test_shapefile_and_geodatabase(client, make_account):
     with tempfile.TemporaryDirectory() as d:  # a File Geodatabase with a feature class and a table, zipped
         gdb = Path(d) / "farm.gdb"
         geoms = np.array([to_wkb(box(55.7, 24.25, 55.71, 24.26)), to_wkb(box(55.72, 24.25, 55.73, 24.26))], dtype=object)
-        pyogrio.raw.write(str(gdb), geometry=geoms, field_data=[np.array(["North", "South"], dtype=object), np.array([3, 4], dtype=np.int32)],
-                          fields=["block", "rows"], crs="EPSG:4326", driver="OpenFileGDB", geometry_type="Polygon", layer="blocks")
+        pyogrio.raw.write(
+            str(gdb),
+            geometry=geoms,
+            field_data=[np.array(["North", "South"], dtype=object), np.array([3, 4], dtype=np.int32)],
+            fields=["block", "rows"],
+            crs="EPSG:4326",
+            driver="OpenFileGDB",
+            geometry_type="Polygon",
+            layer="blocks",
+        )
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
             for p in gdb.rglob("*"):
@@ -164,14 +172,21 @@ def test_arcgis_feature_service_and_refresh_keeps_ids(client, make_account, monk
         if url == svc:
             return {"layers": [{"id": 0, "name": "Blocks", "geometryType": "esriGeometryPolygon"}], "tables": []}
         if url == f"{svc}/0":
-            return {"id": 0, "name": "Blocks", "type": "Feature Layer", "geometryType": "esriGeometryPolygon", "objectIdField": "OBJECTID",
-                    "maxRecordCount": 1000, "fields": [{"name": "OBJECTID", "type": "esriFieldTypeOID"},
-                                                       {"name": "block", "type": "esriFieldTypeString", "alias": "Block name"},
-                                                       {"name": "rows", "type": "esriFieldTypeInteger"}]}
+            return {
+                "id": 0,
+                "name": "Blocks",
+                "type": "Feature Layer",
+                "geometryType": "esriGeometryPolygon",
+                "objectIdField": "OBJECTID",
+                "maxRecordCount": 1000,
+                "fields": [{"name": "OBJECTID", "type": "esriFieldTypeOID"}, {"name": "block", "type": "esriFieldTypeString", "alias": "Block name"}, {"name": "rows", "type": "esriFieldTypeInteger"}],
+            }
         if url == f"{svc}/0/query":
-            return {"features": [{"attributes": {"OBJECTID": i, "block": b, "rows": r},
-                                  "geometry": {"rings": [[[55.7, 24.25], [55.7, 24.26], [55.71, 24.26], [55.71, 24.25], [55.7, 24.25]]]}}
-                                 for i, b, r in state["rows"]]}
+            return {
+                "features": [
+                    {"attributes": {"OBJECTID": i, "block": b, "rows": r}, "geometry": {"rings": [[[55.7, 24.25], [55.7, 24.26], [55.71, 24.26], [55.71, 24.25], [55.7, 24.25]]]}} for i, b, r in state["rows"]
+                ]
+            }
         raise AssertionError(url)
 
     monkeypatch.setattr(src, "_get", fake_get)

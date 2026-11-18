@@ -1,4 +1,5 @@
 """Season report for owners and farmers — the same content as PDF (print / share), Word (edit and add comments) or Excel (all the numbers)."""
+
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -17,8 +18,7 @@ from app.core.permissions import Perm
 from app.models import Field, ReportSchedule, ReportShare, Season
 
 router = APIRouter(tags=["reports"])
-MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
 
 def _prices(s: str) -> dict[str, float]:
@@ -34,9 +34,13 @@ def _prices(s: str) -> dict[str, float]:
 
 
 @router.get("/reports/season")
-def season_report(ctx: OrgContext = Depends(require(Perm.fields_read)), season_id: uuid.UUID | None = None,
-                  format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"), lang: str = Query(default="en", pattern="^(en|ar)$"),  # noqa: A002
-                  prices: str = Query(default="", max_length=2000)):
+def season_report(
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    season_id: uuid.UUID | None = None,
+    format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"),
+    lang: str = Query(default="en", pattern="^(en|ar)$"),  # noqa: A002
+    prices: str = Query(default="", max_length=2000),
+):
     from app.services.season_report import data, docx, pdf, xlsx
 
     d = data.collect(ctx, season_id, _prices(prices))
@@ -69,11 +73,26 @@ class ScheduleIn(BaseModel):
 
 
 def _schedule_out(s: ReportSchedule) -> dict:
-    return {"id": str(s.id), "name": s.name, "kind": s.kind, "field_ids": [str(x) for x in s.field_ids or []], "season_id": str(s.season_id) if s.season_id else None,
-            "format": s.format, "lang": s.lang, "frequency": s.frequency, "weekday": s.weekday, "day_of_month": s.day_of_month, "hour": s.hour,
-            "recipients": s.recipients, "prices": s.prices, "enabled": s.enabled,
-            "next_run_at": s.next_run_at.isoformat() if s.next_run_at else None, "last_sent_at": s.last_sent_at.isoformat() if s.last_sent_at else None,
-            "last_status": s.last_status, "last_error": s.last_error}
+    return {
+        "id": str(s.id),
+        "name": s.name,
+        "kind": s.kind,
+        "field_ids": [str(x) for x in s.field_ids or []],
+        "season_id": str(s.season_id) if s.season_id else None,
+        "format": s.format,
+        "lang": s.lang,
+        "frequency": s.frequency,
+        "weekday": s.weekday,
+        "day_of_month": s.day_of_month,
+        "hour": s.hour,
+        "recipients": s.recipients,
+        "prices": s.prices,
+        "enabled": s.enabled,
+        "next_run_at": s.next_run_at.isoformat() if s.next_run_at else None,
+        "last_sent_at": s.last_sent_at.isoformat() if s.last_sent_at else None,
+        "last_status": s.last_status,
+        "last_error": s.last_error,
+    }
 
 
 def _apply(ctx: OrgContext, s: ReportSchedule, body: ScheduleIn) -> None:
@@ -97,13 +116,27 @@ def delivery_overview(ctx: OrgContext = Depends(require(Perm.fields_read))):
     from app.services.report_delivery import share_url
 
     now = datetime.now(UTC)
-    shares = ctx.db.scalars(select(ReportShare).where(ReportShare.org_id == ctx.org.id, ReportShare.revoked_at.is_(None), ReportShare.expires_at > now)
-                            .order_by(ReportShare.created_at.desc()).limit(50))
-    return {"email_configured": mailer.configured(ctx.db), "timezone": str(org_timezone(ctx.db, ctx.org.id)),
-            "schedules": [_schedule_out(s) for s in ctx.db.scalars(select(ReportSchedule).where(ReportSchedule.org_id == ctx.org.id).order_by(ReportSchedule.created_at))],
-            "shares": [{"id": str(s.id), "title": s.title, "kind": s.kind, "url": share_url(s.token), "format": s.params.get("format"), "lang": s.params.get("lang"),
-                        "expires_at": s.expires_at.isoformat(), "opens": s.opens, "last_opened_at": s.last_opened_at.isoformat() if s.last_opened_at else None,
-                        "created_at": s.created_at.isoformat()} for s in shares]}
+    shares = ctx.db.scalars(select(ReportShare).where(ReportShare.org_id == ctx.org.id, ReportShare.revoked_at.is_(None), ReportShare.expires_at > now).order_by(ReportShare.created_at.desc()).limit(50))
+    return {
+        "email_configured": mailer.configured(ctx.db),
+        "timezone": str(org_timezone(ctx.db, ctx.org.id)),
+        "schedules": [_schedule_out(s) for s in ctx.db.scalars(select(ReportSchedule).where(ReportSchedule.org_id == ctx.org.id).order_by(ReportSchedule.created_at))],
+        "shares": [
+            {
+                "id": str(s.id),
+                "title": s.title,
+                "kind": s.kind,
+                "url": share_url(s.token),
+                "format": s.params.get("format"),
+                "lang": s.params.get("lang"),
+                "expires_at": s.expires_at.isoformat(),
+                "opens": s.opens,
+                "last_opened_at": s.last_opened_at.isoformat() if s.last_opened_at else None,
+                "created_at": s.created_at.isoformat(),
+            }
+            for s in shares
+        ],
+    }
 
 
 @router.post("/reports/schedules", status_code=201)
@@ -164,10 +197,14 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
         credits.charge(ctx.db, ctx.org.id, "report_pdf", user_id=ctx.user.id, reference=f"share:{f.id}", platform=ctx.platform)
     if body.season_id:
         title += f" · {get_owned(ctx.db, Season, body.season_id, ctx.org.id, 'Season').name}"
-    params = {"format": body.format, "lang": body.lang, "season_id": str(body.season_id) if body.season_id else None,
-              "field_id": str(body.field_id) if body.field_id else None, "prices": {k.strip().lower(): v for k, v in body.prices.items() if v and v > 0}}
-    sh = ReportShare(org_id=ctx.org.id, created_by=ctx.user.id, token=new_token(), kind=body.kind, params=params, title=title,
-                     expires_at=datetime.now(UTC) + timedelta(days=body.days))
+    params = {
+        "format": body.format,
+        "lang": body.lang,
+        "season_id": str(body.season_id) if body.season_id else None,
+        "field_id": str(body.field_id) if body.field_id else None,
+        "prices": {k.strip().lower(): v for k, v in body.prices.items() if v and v > 0},
+    }
+    sh = ReportShare(org_id=ctx.org.id, created_by=ctx.user.id, token=new_token(), kind=body.kind, params=params, title=title, expires_at=datetime.now(UTC) + timedelta(days=body.days))
     ctx.db.add(sh)
     ctx.db.commit()
     return {"id": str(sh.id), "url": share_url(sh.token), "title": title, "expires_at": sh.expires_at.isoformat()}
@@ -191,8 +228,7 @@ def open_shared_report(token: str = PathParam(min_length=16, max_length=64), db:
         return HTMLResponse(_EXPIRED, status_code=404, headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-store"})
     sh, f = r
     disp = "inline" if f["mime"] == "application/pdf" else "attachment"
-    return Response(f["data"], media_type=f["mime"], headers={"Content-Disposition": f'{disp}; filename="{f["name"]}"', "Cache-Control": "no-store",
-                                                              "X-Robots-Tag": "noindex"})
+    return Response(f["data"], media_type=f["mime"], headers={"Content-Disposition": f'{disp}; filename="{f["name"]}"', "Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
 _EXPIRED = """<!doctype html><html lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width">

@@ -11,6 +11,7 @@ Kept light on purpose:
  - a tile clipped to a field is cut from that field's band window (one read per band for the whole field, kept in
    memory and on disk by the analysis), so opening the map costs no remote reads once a field has been analysed.
 """
+
 from __future__ import annotations
 
 import io
@@ -49,7 +50,7 @@ EMPTY_PNG = _empty()
 
 def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
     """Web-Mercator bounds of an XYZ tile."""
-    n = 2 ** z
+    n = 2**z
     size = 2 * math.pi * _R / n
     minx = -math.pi * _R + x * size
     maxy = math.pi * _R - y * size
@@ -147,16 +148,24 @@ def _field_tile_bands(scene: dict, geom4326, names: list[str], z: int, x: int, y
 
     st = indices.read_bands_cached(scene, geom4326, names, superset=False)
     t = transform_from_bounds(*tile_bounds(z, x, y), TILE, TILE)
-    coarse = 156543.034 / 2 ** z * math.cos(math.radians(geom4326.centroid.y)) > 12  # tile pixel coarser than 10 m
+    coarse = 156543.034 / 2**z * math.cos(math.radians(geom4326.centroid.y)) > 12  # tile pixel coarser than 10 m
     data: dict[str, np.ndarray] = {}
     for n in names:
         dst = np.full((TILE, TILE), np.nan, np.float32)
-        reproject(st.bands[n], dst, src_transform=st.transform, src_crs=st.crs, dst_transform=t, dst_crs="EPSG:3857",
-                  resampling=Resampling.average if coarse else Resampling.bilinear, src_nodata=np.nan, dst_nodata=np.nan)
+        reproject(
+            st.bands[n],
+            dst,
+            src_transform=st.transform,
+            src_crs=st.crs,
+            dst_transform=t,
+            dst_crs="EPSG:3857",
+            resampling=Resampling.average if coarse else Resampling.bilinear,
+            src_nodata=np.nan,
+            dst_nodata=np.nan,
+        )
         data[n] = dst
     scl = np.zeros((TILE, TILE), np.uint8)
-    reproject(st.bands["scl"], scl, src_transform=st.transform, src_crs=st.crs, dst_transform=t, dst_crs="EPSG:3857",
-              resampling=Resampling.nearest, src_nodata=None, dst_nodata=0)
+    reproject(st.bands["scl"], scl, src_transform=st.transform, src_crs=st.crs, dst_transform=t, dst_crs="EPSG:3857", resampling=Resampling.nearest, src_nodata=None, dst_nodata=0)
     nodata = scl == 0
     for a in data.values():
         nodata |= ~np.isfinite(a)
@@ -166,6 +175,7 @@ def _field_tile_bands(scene: dict, geom4326, names: list[str], z: int, x: int, y
 def prewarm(items: list[tuple[dict, object, str]]) -> None:
     """Read the band windows the farm map is about to draw (scene, field, index) in the background, so its first tiles
     are cut from memory. Reads already cached or in flight are shared (read_bands_cached is single-flight)."""
+
     def one(it):
         scene, geom, index = it
         try:
@@ -173,6 +183,7 @@ def prewarm(items: list[tuple[dict, object, str]]) -> None:
                 indices.read_bands_cached(scene, geom, list(indices.INDEX_BANDS[index]), superset=False)
         except Exception:  # noqa: BLE001 - warming is best effort; the tile itself reports real errors
             pass
+
     for it in items:
         _BANDS.submit(one, it)
 
@@ -200,6 +211,7 @@ def _lut(layer: str, classed: bool = False) -> np.ndarray:
 
 class Steps:
     """An index tile as ramp steps (uint8, 255 = transparent): encoded as a palette PNG."""
+
     __slots__ = ("classed", "layer", "q")
 
     def __init__(self, layer: str, q: np.ndarray, classed: bool = False):
@@ -209,8 +221,7 @@ class Steps:
         return _lut(self.layer, self.classed)[self.q]
 
 
-def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None,
-              steps: bool = False) -> np.ndarray | Steps | None:
+def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None, steps: bool = False) -> np.ndarray | Steps | None:
     """RGBA array (256×256) of `layer` clipped to `geom4326` (None: the whole tile, e.g. true colour around a field),
     or None when the geometry misses the tile. With `steps`, a cloud-free index tile comes back as ramp steps."""
     if layer not in indices.INDEX_DEFS and layer not in indices.COMPOSITES:
@@ -235,8 +246,7 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
             data[n] = raw[n].astype(np.float32) * s_ + o
         scl = raw["scl"].astype(np.uint8)
     transform = transform_from_bounds(*bounds, TILE, TILE)
-    inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False) if g3857 is not None \
-        else np.ones((TILE, TILE), bool)
+    inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False) if g3857 is not None else np.ones((TILE, TILE), bool)
     if not inside.any():
         return None
     cloud = inside & ~nodata & np.isin(scl, indices.SCL_INVALID)
@@ -315,8 +325,8 @@ def render_farm(parts: list[tuple[dict, object, float | None, float | None]], la
     classed = all(lo is None for _, _, lo, _ in parts)  # the absolute view: class colours
 
     def make() -> bytes:
-        q: np.ndarray | None = None      # all parts as ramp steps → one palette tile
-        out: np.ndarray | None = None    # any part with clouds → RGBA
+        q: np.ndarray | None = None  # all parts as ramp steps → one palette tile
+        out: np.ndarray | None = None  # any part with clouds → RGBA
         for scene, geom, lo, hi in parts:
             try:
                 a = rgba_tile(scene, geom, layer, z, x, y, lo, hi, steps=True)
@@ -338,4 +348,5 @@ def render_farm(parts: list[tuple[dict, object, float | None, float | None]], la
         if out is not None:
             return encode(out)
         return encode(Steps(layer, q, classed)) if q is not None and layer in indices.INDEX_DEFS else EMPTY_PNG
+
     return _cached(("farm", layer, z, x, y, *key), make)

@@ -1,4 +1,5 @@
 """Vegetation / moisture / water indices from Sentinel-2 L2A COGs, clipped to a field."""
+
 import hashlib
 import io
 import os
@@ -24,6 +25,7 @@ from app.services.geo import project
 # SCL classes treated as invalid: no data, saturated, cloud shadow, cloud medium/high, cirrus, snow
 SCL_INVALID = (0, 1, 3, 8, 9, 10, 11)
 
+
 def _nd(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return (a - b) / (a + b)
 
@@ -36,40 +38,55 @@ def _msavi(b: dict) -> np.ndarray:
 # Earth Search asset names: blue=B02 green=B03 red=B04 rededge1=B05 rededge2=B06 nir=B08 nir08=B8A swir16=B11 swir22=B12
 # Formulas follow the usual Sentinel-2 definitions (B8 = nir, B5/B6 = red edge 1/2, B11/B12 = SWIR 1/2).
 INDEX_DEFS: dict[str, dict[str, Any]] = {
-    "ndvi":  {"bands": ("nir", "red"), "f": lambda b: _nd(b["nir"], b["red"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ix_ndvi", "feature": "ndvi"},
-    "ndmi":  {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_ndmi", "feature": "ndmi"},
-    "ndwi":  {"bands": ("green", "nir"), "f": lambda b: _nd(b["green"], b["nir"]), "range": (-0.6, 0.2), "clip": (-1, 1), "ramp": "ix_ndwi", "feature": "ndwi"},
-    "savi":  {"bands": ("nir", "red"), "f": lambda b: 1.5 * (b["nir"] - b["red"]) / (b["nir"] + b["red"] + 0.5), "range": (0.0, 0.8), "clip": (-1, 1.5), "ramp": "ix_savi", "feature": "advanced_indices"},
+    "ndvi": {"bands": ("nir", "red"), "f": lambda b: _nd(b["nir"], b["red"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ix_ndvi", "feature": "ndvi"},
+    "ndmi": {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_ndmi", "feature": "ndmi"},
+    "ndwi": {"bands": ("green", "nir"), "f": lambda b: _nd(b["green"], b["nir"]), "range": (-0.6, 0.2), "clip": (-1, 1), "ramp": "ix_ndwi", "feature": "ndwi"},
+    "savi": {"bands": ("nir", "red"), "f": lambda b: 1.5 * (b["nir"] - b["red"]) / (b["nir"] + b["red"] + 0.5), "range": (0.0, 0.8), "clip": (-1, 1.5), "ramp": "ix_savi", "feature": "advanced_indices"},
     "msavi": {"bands": ("nir", "red"), "f": _msavi, "range": (0.0, 0.8), "clip": (-1, 1), "ramp": "ix_msavi", "feature": "advanced_indices"},
-    "evi":   {"bands": ("nir", "red", "blue"), "f": lambda b: 2.5 * (b["nir"] - b["red"]) / (b["nir"] + 6 * b["red"] - 7.5 * b["blue"] + 1),
-              "range": (0.0, 0.8), "clip": (-1, 1), "ramp": "ix_evi", "feature": "advanced_indices"},
+    "evi": {
+        "bands": ("nir", "red", "blue"),
+        "f": lambda b: 2.5 * (b["nir"] - b["red"]) / (b["nir"] + 6 * b["red"] - 7.5 * b["blue"] + 1),
+        "range": (0.0, 0.8),
+        "clip": (-1, 1),
+        "ramp": "ix_evi",
+        "feature": "advanced_indices",
+    },
     "gndvi": {"bands": ("nir", "green"), "f": lambda b: _nd(b["nir"], b["green"]), "range": (0.0, 0.9), "clip": (-1, 1), "ramp": "ix_gndvi", "feature": "advanced_indices"},
-    "ndre":  {"bands": ("nir", "rededge1"), "f": lambda b: _nd(b["nir"], b["rededge1"]), "range": (0.0, 0.6), "clip": (-1, 1), "ramp": "ix_ndre", "feature": "advanced_indices"},
-    "reci":  {"bands": ("nir", "rededge1"), "f": lambda b: b["nir"] / b["rededge1"] - 1, "range": (0.0, 6.0), "clip": (-1, 20), "ramp": "ix_reci", "feature": "advanced_indices"},
+    "ndre": {"bands": ("nir", "rededge1"), "f": lambda b: _nd(b["nir"], b["rededge1"]), "range": (0.0, 0.6), "clip": (-1, 1), "ramp": "ix_ndre", "feature": "advanced_indices"},
+    "reci": {"bands": ("nir", "rededge1"), "f": lambda b: b["nir"] / b["rededge1"] - 1, "range": (0.0, 6.0), "clip": (-1, 20), "ramp": "ix_reci", "feature": "advanced_indices"},
     "cigreen": {"bands": ("nir", "green"), "f": lambda b: b["nir"] / b["green"] - 1, "range": (0.0, 8.0), "clip": (-1, 30), "ramp": "ix_cigreen", "feature": "advanced_indices"},
-    "cire":  {"bands": ("nir", "rededge2"), "f": lambda b: b["nir"] / b["rededge2"] - 1, "range": (0.0, 3.0), "clip": (-1, 20), "ramp": "ix_cire", "feature": "advanced_indices"},
-    "psri":  {"bands": ("red", "blue", "rededge2"), "f": lambda b: (b["red"] - b["blue"]) / b["rededge2"], "range": (-0.1, 0.3), "clip": (-1, 1), "ramp": "ix_psri",
-              "feature": "advanced_indices"},
-    "vari":  {"bands": ("green", "red", "blue"), "f": lambda b: (b["green"] - b["red"]) / (b["green"] + b["red"] - b["blue"]), "range": (-0.2, 0.5), "clip": (-1, 1),
-              "ramp": "ix_vari", "feature": "advanced_indices"},
+    "cire": {"bands": ("nir", "rededge2"), "f": lambda b: b["nir"] / b["rededge2"] - 1, "range": (0.0, 3.0), "clip": (-1, 20), "ramp": "ix_cire", "feature": "advanced_indices"},
+    "psri": {"bands": ("red", "blue", "rededge2"), "f": lambda b: (b["red"] - b["blue"]) / b["rededge2"], "range": (-0.1, 0.3), "clip": (-1, 1), "ramp": "ix_psri", "feature": "advanced_indices"},
+    "vari": {
+        "bands": ("green", "red", "blue"),
+        "f": lambda b: (b["green"] - b["red"]) / (b["green"] + b["red"] - b["blue"]),
+        "range": (-0.2, 0.5),
+        "clip": (-1, 1),
+        "ramp": "ix_vari",
+        "feature": "advanced_indices",
+    },
     "mndwi": {"bands": ("green", "swir16"), "f": lambda b: _nd(b["green"], b["swir16"]), "range": (-0.6, 0.4), "clip": (-1, 1), "ramp": "ix_mndwi", "feature": "advanced_indices"},
-    "lswi":  {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_lswi", "feature": "advanced_indices"},
-    "ndii":  {"bands": ("nir08", "swir16"), "f": lambda b: _nd(b["nir08"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_ndii", "feature": "advanced_indices"},
-    "nbr":   {"bands": ("nir", "swir22"), "f": lambda b: _nd(b["nir"], b["swir22"]), "range": (-0.2, 0.8), "clip": (-1, 1), "ramp": "ix_nbr", "feature": "advanced_indices"},
+    "lswi": {"bands": ("nir", "swir16"), "f": lambda b: _nd(b["nir"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_lswi", "feature": "advanced_indices"},
+    "ndii": {"bands": ("nir08", "swir16"), "f": lambda b: _nd(b["nir08"], b["swir16"]), "range": (-0.2, 0.6), "clip": (-1, 1), "ramp": "ix_ndii", "feature": "advanced_indices"},
+    "nbr": {"bands": ("nir", "swir22"), "f": lambda b: _nd(b["nir"], b["swir22"]), "range": (-0.2, 0.8), "clip": (-1, 1), "ramp": "ix_nbr", "feature": "advanced_indices"},
     # --- water stress & soil (bare-soil / residue / salinity mapping between seasons)
-    "msi":   {"bands": ("nir", "swir16"), "f": lambda b: b["swir16"] / b["nir"], "range": (0.2, 2.0), "clip": (0, 5), "ramp": "ix_msi", "feature": "advanced_indices"},
-    "bsi":   {"bands": ("blue", "red", "nir", "swir16"),
-              "f": lambda b: ((b["swir16"] + b["red"]) - (b["nir"] + b["blue"])) / ((b["swir16"] + b["red"]) + (b["nir"] + b["blue"])),
-              "range": (-0.4, 0.4), "clip": (-1, 1), "ramp": "ix_bsi", "feature": "advanced_indices"},
-    "ndti":  {"bands": ("swir16", "swir22"), "f": lambda b: _nd(b["swir16"], b["swir22"]), "range": (0.0, 0.3), "clip": (-1, 1), "ramp": "ix_ndti", "feature": "advanced_indices"},
-    "si":    {"bands": ("blue", "red"), "f": lambda b: np.sqrt(np.maximum(b["blue"] * b["red"], 0)), "range": (0.0, 0.3), "clip": (0, 1), "ramp": "ix_si", "feature": "advanced_indices"},
-    "cmr":   {"bands": ("swir16", "swir22"), "f": lambda b: b["swir16"] / b["swir22"], "range": (1.0, 2.0), "clip": (0, 5), "ramp": "ix_cmr", "feature": "advanced_indices"},
+    "msi": {"bands": ("nir", "swir16"), "f": lambda b: b["swir16"] / b["nir"], "range": (0.2, 2.0), "clip": (0, 5), "ramp": "ix_msi", "feature": "advanced_indices"},
+    "bsi": {
+        "bands": ("blue", "red", "nir", "swir16"),
+        "f": lambda b: ((b["swir16"] + b["red"]) - (b["nir"] + b["blue"])) / ((b["swir16"] + b["red"]) + (b["nir"] + b["blue"])),
+        "range": (-0.4, 0.4),
+        "clip": (-1, 1),
+        "ramp": "ix_bsi",
+        "feature": "advanced_indices",
+    },
+    "ndti": {"bands": ("swir16", "swir22"), "f": lambda b: _nd(b["swir16"], b["swir22"]), "range": (0.0, 0.3), "clip": (-1, 1), "ramp": "ix_ndti", "feature": "advanced_indices"},
+    "si": {"bands": ("blue", "red"), "f": lambda b: np.sqrt(np.maximum(b["blue"] * b["red"], 0)), "range": (0.0, 0.3), "clip": (0, 1), "ramp": "ix_si", "feature": "advanced_indices"},
+    "cmr": {"bands": ("swir16", "swir22"), "f": lambda b: b["swir16"] / b["swir22"], "range": (1.0, 2.0), "clip": (0, 5), "ramp": "ix_cmr", "feature": "advanced_indices"},
 }
 # Colour composites (no statistics): shown as images of the field, open to every plan with satellite access.
 # band combinations (R, G, B): natural colour, colour infrared (vegetation red), agriculture (crops bright green,
 # bare soil brown) and short-wave infrared (moisture / burnt and bare ground)
-COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green"),
-                                               "agriculture": ("swir16", "nir", "blue"), "swir": ("swir22", "nir08", "red")}
+COMPOSITES: dict[str, tuple[str, str, str]] = {"truecolor": ("red", "green", "blue"), "falsecolor": ("nir", "red", "green"), "agriculture": ("swir16", "nir", "blue"), "swir": ("swir22", "nir08", "red")}
 
 INDEX_BANDS = {k: v["bands"] for k, v in INDEX_DEFS.items()}
 # the colour standard: class breaks set each index's display range (app/services/index_classes.py)
@@ -167,8 +184,8 @@ GDAL_ENV = {
 # ---- each band of each scene is downloaded once per field: raw window cached on disk (survives restarts), so a new
 # index on a date only fetches the bands it does not share with the ones already read (NDRE after NDVI: one band, not three)
 _GRID: dict[tuple[str, str], tuple] = {}
-_BAND_DIR_MAX_BYTES = 1024 ** 3
-_MIN_FREE_BYTES = 2 * 1024 ** 3  # never fill the disk: below this much free space nothing more is cached
+_BAND_DIR_MAX_BYTES = 1024**3
+_MIN_FREE_BYTES = 2 * 1024**3  # never fill the disk: below this much free space nothing more is cached
 _writes = 0
 
 
@@ -285,6 +302,7 @@ def read_bands(scene: dict, geom4326, names: list[str], ref: str = "red") -> Ban
             wb = window_bounds(win, gt)
             if shape[0] * shape[1] > 4_000_000:
                 raise BadRequest("Field too large for interactive analysis")
+
             def read_one(name: str) -> tuple[str, np.ndarray]:
                 path = _band_path(scene["id"], name, wb, shape)
                 hit = _band_get(path)
@@ -434,14 +452,18 @@ def statistics(values: np.ndarray, valid: np.ndarray, inside: np.ndarray) -> dic
     n_inside = int(inside.sum())
     v = values[valid]
     if v.size == 0:
-        return {"mean": None, "median": None, "std": None, "p10": None, "p90": None, "min": None, "max": None,
-                "valid_fraction": 0.0, "pixels": n_inside}
+        return {"mean": None, "median": None, "std": None, "p10": None, "p90": None, "min": None, "max": None, "valid_fraction": 0.0, "pixels": n_inside}
     p10, med, p90 = np.percentile(v, [10, 50, 90])
     return {
-        "mean": round(float(v.mean()), 4), "median": round(float(med), 4), "std": round(float(v.std()), 4),
-        "p10": round(float(p10), 4), "p90": round(float(p90), 4),
-        "min": round(float(v.min()), 4), "max": round(float(v.max()), 4),
-        "valid_fraction": round(v.size / max(n_inside, 1), 4), "pixels": n_inside,
+        "mean": round(float(v.mean()), 4),
+        "median": round(float(med), 4),
+        "std": round(float(v.std()), 4),
+        "p10": round(float(p10), 4),
+        "p90": round(float(p90), 4),
+        "min": round(float(v.min()), 4),
+        "max": round(float(v.max()), 4),
+        "valid_fraction": round(v.size / max(n_inside, 1), 4),
+        "pixels": n_inside,
     }
 
 
@@ -497,8 +519,7 @@ def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:
     hole = stack.inside & ~stack.valid
     if not hole.any():
         return None
-    refl = [stack.bands[b] for b in ("blue", "green", "red") if b in stack.bands] or \
-           [v for k, v in stack.bands.items() if k != "scl"][:1]
+    refl = [stack.bands[b] for b in ("blue", "green", "red") if b in stack.bands] or [v for k, v in stack.bands.items() if k != "scl"][:1]
     bright = np.clip((np.mean(refl, axis=0) - 0.06) / 0.45, 0, 1) if refl else np.full(hole.shape, 0.7, np.float32)
     if scl is None:  # no class layer: every hole is cloud
         thick, thin, shadow = hole, np.zeros_like(hole), np.zeros_like(hole)
@@ -516,8 +537,7 @@ def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:
     return rgb, alpha
 
 
-def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin: float, vmax: float, upscale: int = 4,
-                  clouds: bool = False) -> bytes:
+def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin: float, vmax: float, upscale: int = 4, clouds: bool = False) -> bytes:
     """Map-quality raster: values interpolated bilinearly (no 10 m blocks) and clipped by the field polygon rasterised
     at the output resolution, so the edge follows the boundary instead of a pixel staircase. With `clouds`, cloudy
     parts of a satellite date are drawn as the clouds themselves (soft-edged, see `cloud_layer`); otherwise cloud /
@@ -546,6 +566,7 @@ def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin:
     xs = np.arange(len(ramp))
     base = np.stack([np.interp(tt, xs, stops[:, ch]) for ch in range(3)], axis=-1)
     crgb, ca = cl
+
     def hi(a: np.ndarray, blur: float) -> np.ndarray:  # 0-255 values, upsampled bilinearly, soft-edged
         img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "L")
         if up > 1:
@@ -553,6 +574,7 @@ def render_smooth(values: np.ndarray, stack: "BandStack", ramp: list[str], vmin:
         if blur > 0:
             img = img.filter(ImageFilter.GaussianBlur(blur))
         return np.asarray(img, dtype=np.float32)
+
     a_hi = hi(ca * 255, 0.9 * up) / 255
     c_hi = np.stack([hi(crgb[..., k] * (ca > 0) + 230 * (ca == 0), 0.4 * up) for k in range(3)], axis=-1)
     out = base * (1 - a_hi[..., None]) + c_hi * a_hi[..., None]
@@ -579,7 +601,6 @@ def _png(rgba: np.ndarray) -> bytes:
     buf = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True, pnginfo=info)
     return buf.getvalue()
-
 
 
 def corners(transform: Affine, shape: tuple[int, int], crs) -> list[list[float]]:
@@ -644,8 +665,14 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
         n_inside = int(stack.inside.sum())
         stats = {k: None for k in ("mean", "median", "std", "p10", "p90", "min", "max")}
         stats |= {"valid_fraction": round(int(stack.valid.sum()) / max(n_inside, 1), 4), "pixels": n_inside}
-        return {"stats": stats, "png": composite_png(stack.bands, stack.inside, index, valid=stack.valid),
-                "corners": corners(stack.transform, stack.inside.shape, stack.crs), "range": None, "values": None, "stack": stack}
+        return {
+            "stats": stats,
+            "png": composite_png(stack.bands, stack.inside, index, valid=stack.valid),
+            "corners": corners(stack.transform, stack.inside.shape, stack.crs),
+            "range": None,
+            "values": None,
+            "stack": stack,
+        }
     if index not in INDEX_DEFS:
         raise BadRequest(f"Unknown layer '{index}'. Use one of {LAYERS}")
     stack = read_bands_cached(scene, geom4326, list(INDEX_BANDS[index]))

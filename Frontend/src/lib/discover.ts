@@ -2,8 +2,6 @@
  *  latest address announced on the app's channel (the cloud server first, else the computer's own https link). */
 declare const __AGS_CHANNEL__: string;
 
-export const isPagesHost = (): boolean => location.hostname.endsWith(".github.io");
-
 async function announced(): Promise<string[]> {
   if (!__AGS_CHANNEL__) return [];
   const r = await fetch(`https://ntfy.sh/${__AGS_CHANNEL__}/json?poll=1&since=12h`, { cache: "no-store" });

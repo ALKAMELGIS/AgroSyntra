@@ -5,6 +5,7 @@ The rules are general field-crop agronomy (break periods against soil-borne dise
 Sclerotinia, beet cyst nematode, take-all and Fusarium; legumes leaving nitrogen for the next crop). They give
 warnings, never block: the grower decides.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -15,25 +16,58 @@ from datetime import date
 # key: lowercase prefix / word of the crop name → (family, min years before the same crop again, max seasons in a row, perennial)
 # min_gap 1 = may follow itself; perennial crops (orchards, alfalfa, sugarcane, …) stay for years and are not rotated.
 CROPS: dict[str, tuple[str, int, int, bool]] = {
-    "wheat": ("small grain", 2, 1, False), "barley": ("small grain", 2, 1, False), "oats": ("small grain", 3, 1, False),
-    "rye": ("small grain", 2, 1, False), "triticale": ("small grain", 2, 1, False), "buckwheat": ("buckwheat", 2, 1, False),
-    "corn": ("maize", 1, 2, False), "maize": ("maize", 1, 2, False), "sorghum": ("sorghum", 1, 2, False), "millet": ("sorghum", 2, 1, False),
-    "rice": ("rice", 1, 3, False), "sudan": ("forage grass", 1, 3, False), "rhodes": ("forage grass", 1, 5, True),
+    "wheat": ("small grain", 2, 1, False),
+    "barley": ("small grain", 2, 1, False),
+    "oats": ("small grain", 3, 1, False),
+    "rye": ("small grain", 2, 1, False),
+    "triticale": ("small grain", 2, 1, False),
+    "buckwheat": ("buckwheat", 2, 1, False),
+    "corn": ("maize", 1, 2, False),
+    "maize": ("maize", 1, 2, False),
+    "sorghum": ("sorghum", 1, 2, False),
+    "millet": ("sorghum", 2, 1, False),
+    "rice": ("rice", 1, 3, False),
+    "sudan": ("forage grass", 1, 3, False),
+    "rhodes": ("forage grass", 1, 5, True),
     "sugarcane": ("sugarcane", 1, 6, True),
-    "rapeseed": ("brassica", 4, 1, False), "canola": ("brassica", 4, 1, False), "mustard": ("brassica", 4, 1, False),
+    "rapeseed": ("brassica", 4, 1, False),
+    "canola": ("brassica", 4, 1, False),
+    "mustard": ("brassica", 4, 1, False),
     "cabbage": ("brassica", 4, 1, False),
     "sunflower": ("sunflower", 5, 1, False),
-    "soy": ("legume", 3, 1, False), "pea": ("legume", 5, 1, False), "bean": ("legume", 3, 1, False), "chickpea": ("legume", 4, 1, False),
-    "lentil": ("legume", 4, 1, False), "faba": ("legume", 4, 1, False), "peanut": ("legume", 3, 1, False), "clover": ("legume", 3, 3, True),
+    "soy": ("legume", 3, 1, False),
+    "pea": ("legume", 5, 1, False),
+    "bean": ("legume", 3, 1, False),
+    "chickpea": ("legume", 4, 1, False),
+    "lentil": ("legume", 4, 1, False),
+    "faba": ("legume", 4, 1, False),
+    "peanut": ("legume", 3, 1, False),
+    "clover": ("legume", 3, 3, True),
     "alfalfa": ("alfalfa", 4, 6, True),
-    "potato": ("nightshade", 4, 1, False), "tomato": ("nightshade", 4, 1, False), "pepper": ("nightshade", 4, 1, False),
+    "potato": ("nightshade", 4, 1, False),
+    "tomato": ("nightshade", 4, 1, False),
+    "pepper": ("nightshade", 4, 1, False),
     "eggplant": ("nightshade", 4, 1, False),
-    "beet": ("beet", 4, 1, False), "spinach": ("beet", 3, 1, False),
-    "cucumber": ("cucurbit", 3, 1, False), "watermelon": ("cucurbit", 4, 1, False), "melon": ("cucurbit", 4, 1, False),
-    "squash": ("cucurbit", 3, 1, False), "onion": ("allium", 4, 1, False), "garlic": ("allium", 4, 1, False),
-    "carrot": ("carrot", 4, 1, False), "lettuce": ("lettuce", 2, 1, False), "cotton": ("cotton", 2, 2, False), "flax": ("flax", 6, 1, False),
-    "date": ("tree", 1, 99, True), "olive": ("tree", 1, 99, True), "grape": ("tree", 1, 99, True), "lemon": ("tree", 1, 99, True),
-    "orange": ("tree", 1, 99, True), "citrus": ("tree", 1, 99, True), "mango": ("tree", 1, 99, True), "fallow": ("fallow", 1, 99, False),
+    "beet": ("beet", 4, 1, False),
+    "spinach": ("beet", 3, 1, False),
+    "cucumber": ("cucurbit", 3, 1, False),
+    "watermelon": ("cucurbit", 4, 1, False),
+    "melon": ("cucurbit", 4, 1, False),
+    "squash": ("cucurbit", 3, 1, False),
+    "onion": ("allium", 4, 1, False),
+    "garlic": ("allium", 4, 1, False),
+    "carrot": ("carrot", 4, 1, False),
+    "lettuce": ("lettuce", 2, 1, False),
+    "cotton": ("cotton", 2, 2, False),
+    "flax": ("flax", 6, 1, False),
+    "date": ("tree", 1, 99, True),
+    "olive": ("tree", 1, 99, True),
+    "grape": ("tree", 1, 99, True),
+    "lemon": ("tree", 1, 99, True),
+    "orange": ("tree", 1, 99, True),
+    "citrus": ("tree", 1, 99, True),
+    "mango": ("tree", 1, 99, True),
+    "fallow": ("fallow", 1, 99, False),
 }
 # families that share soil-borne diseases: a member should not follow another member too soon (years)
 FAMILY_GAP = {"brassica": 3, "nightshade": 3, "legume": 2, "cucurbit": 2, "allium": 3, "beet": 3, "sunflower": 3}
@@ -68,6 +102,7 @@ def current_planting(db, f, day: date | None = None) -> dict | None:
     """The crop on a field on a given day, from its rotation: the latest season that has started, and within it
     (two crops a season) the crop whose planting / harvest dates contain the day, else the last one planted."""
     from app.models import Season  # local: models import nothing from services
+
     day = day or date.today()
     for fs in f.crops:
         s = db.get(Season, fs.season_id)
@@ -75,8 +110,7 @@ def current_planting(db, f, day: date | None = None) -> dict | None:
             continue
         entries = [{"crop": fs.crop, "variety": fs.variety, "sowing_date": fs.sowing_date, "harvest_date": fs.harvest_date}]
         for e in fs.extra or []:
-            entries.append({**e, "sowing_date": date.fromisoformat(e["sowing_date"]) if e.get("sowing_date") else None,
-                            "harvest_date": date.fromisoformat(e["harvest_date"]) if e.get("harvest_date") else None})
+            entries.append({**e, "sowing_date": date.fromisoformat(e["sowing_date"]) if e.get("sowing_date") else None, "harvest_date": date.fromisoformat(e["harvest_date"]) if e.get("harvest_date") else None})
         growing = [e for e in entries if e["sowing_date"] and e["sowing_date"] <= day and (not e["harvest_date"] or e["harvest_date"] >= day)]
         if growing:
             return growing[-1] | {"season_id": str(s.id), "season": s.name}
@@ -95,8 +129,7 @@ def record_yield(db, org_id, f, season_id, harvested_on: date | None, crop: str,
     from app.models import FieldSeason, Season
 
     if season_id is None and harvested_on:
-        season_id = db.scalar(select(Season.id).where(Season.org_id == org_id, Season.start_date <= harvested_on, Season.end_date >= harvested_on)
-                              .order_by(Season.start_date.desc()))
+        season_id = db.scalar(select(Season.id).where(Season.org_id == org_id, Season.start_date <= harvested_on, Season.end_date >= harvested_on).order_by(Season.start_date.desc()))
     if season_id is None:
         return None, None
     s = db.get(Season, season_id)
@@ -207,8 +240,7 @@ def check(history: list[Planting], idx: int) -> list[Note]:
             if same_crop(p.crop, cur.crop):
                 years = round((cur.start - p.start).days / 365.25)
                 if years < gap:
-                    out.append(Note("caution" if years >= gap - 1 else "risk", "return",
-                                    f"{cur.crop.split(',')[0]} again after {years} year{'s' if years != 1 else ''}: leave at least {gap}"))
+                    out.append(Note("caution" if years >= gap - 1 else "risk", "return", f"{cur.crop.split(',')[0]} again after {years} year{'s' if years != 1 else ''}: leave at least {gap}"))
                 break
     # family break (a different crop of the same family too soon)
     fgap = FAMILY_GAP.get(fam)

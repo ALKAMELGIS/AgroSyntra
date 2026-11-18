@@ -4,6 +4,7 @@ Hours and distances come from the same segment rules as the live track (gaps and
 "area covered" is the union of every machine's worked strips (implement width) inside each field, so two
 machines on the same field are not counted twice.
 """
+
 from __future__ import annotations
 
 import io
@@ -37,8 +38,9 @@ def build(db: Session, org_id, start_day: date, end_day: date, tz: ZoneInfo) -> 
     field_tot: dict = {}
     assets_out = []
     for a in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org_id).order_by(FleetAsset.name)):
-        rows = db.execute(positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, field_id, fuel_pct FROM fleet_positions "
-                               "WHERE asset_id = :a AND ts >= :s AND ts < :e ORDER BY ts"), {"a": a.id, "s": start, "e": end}).all()
+        rows = db.execute(
+            positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, field_id, fuel_pct FROM fleet_positions WHERE asset_id = :a AND ts >= :s AND ts < :e ORDER BY ts"), {"a": a.id, "s": start, "e": end}
+        ).all()
         if not rows:
             continue
         pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "field_id": r[4], "fuel": r[5]} for r in rows]
@@ -71,15 +73,30 @@ def build(db: Session, org_id, start_day: date, end_day: date, tz: ZoneInfo) -> 
         for x0, x1 in zip(fuel, fuel[1:], strict=False):
             fuel_used += max(0.0, x0 - x1) if x0 - x1 < 30 else 0.0  # refills and sensor jumps ignored
         covered = sum(f["covered_ha"] or 0 for f in t["fields"])
-        assets_out.append({
-            "id": str(a.id), "name": a.name, "kind": a.kind, "color": a.color, "make": a.make, "model": a.model,
-            "implement_width_m": a.implement_width_m, "distance_km": round(tot["dist"] / 1000, 2), "moving_h": _h(tot["moving"]),
-            "idle_h": _h(tot["idle"]), "field_h": _h(tot["field"]), "covered_ha": round(covered, 2) if a.implement_width_m else None,
-            "fuel_used_pct": round(fuel_used, 1) if fuel else None, "max_kmh": t["stats"]["max_kmh"],
-            "first_at": pts[0]["ts"].astimezone(tz).isoformat(), "last_at": pts[-1]["ts"].astimezone(tz).isoformat(),
-            "fields": [{"field_id": f["field_id"], "name": f["name"], "hours": round(f["minutes"] / 60, 2), "distance_km": f["distance_km"],
-                        "covered_ha": f["covered_ha"], "covered_pct": f["covered_pct"]} for f in t["fields"]],
-        })
+        assets_out.append(
+            {
+                "id": str(a.id),
+                "name": a.name,
+                "kind": a.kind,
+                "color": a.color,
+                "make": a.make,
+                "model": a.model,
+                "implement_width_m": a.implement_width_m,
+                "distance_km": round(tot["dist"] / 1000, 2),
+                "moving_h": _h(tot["moving"]),
+                "idle_h": _h(tot["idle"]),
+                "field_h": _h(tot["field"]),
+                "covered_ha": round(covered, 2) if a.implement_width_m else None,
+                "fuel_used_pct": round(fuel_used, 1) if fuel else None,
+                "max_kmh": t["stats"]["max_kmh"],
+                "first_at": pts[0]["ts"].astimezone(tz).isoformat(),
+                "last_at": pts[-1]["ts"].astimezone(tz).isoformat(),
+                "fields": [
+                    {"field_id": f["field_id"], "name": f["name"], "hours": round(f["minutes"] / 60, 2), "distance_km": f["distance_km"], "covered_ha": f["covered_ha"], "covered_pct": f["covered_pct"]}
+                    for f in t["fields"]
+                ],
+            }
+        )
     fields_out = []
     for fid, ft in field_tot.items():
         cov = cov_pct = None
@@ -89,19 +106,28 @@ def build(db: Session, org_id, start_day: date, end_day: date, tz: ZoneInfo) -> 
             u = geo.project(unary_union(field_cov[fid]), "EPSG:4326", crs).intersection(gu)
             cov = round(u.area / 10_000, 2)
             cov_pct = round(100 * u.area / gu.area, 1) if gu.area else None
-        fields_out.append({"field_id": fid, "name": next((n for k, n in names.items() if str(k) == fid), ""), "hours": round(ft["seconds"] / 3600, 2),
-                           "distance_km": round(ft["distance_km"], 2), "machines": sorted(set(ft["machines"])), "covered_ha": cov, "covered_pct": cov_pct})
+        fields_out.append(
+            {
+                "field_id": fid,
+                "name": next((n for k, n in names.items() if str(k) == fid), ""),
+                "hours": round(ft["seconds"] / 3600, 2),
+                "distance_km": round(ft["distance_km"], 2),
+                "machines": sorted(set(ft["machines"])),
+                "covered_ha": cov,
+                "covered_pct": cov_pct,
+            }
+        )
     fields_out.sort(key=lambda x: -x["hours"])
-    day_out = [{"date": d, "assets": {k: {"moving_h": _h(v["moving_s"]), "field_h": _h(v["field_s"]), "distance_km": round(v["distance_m"] / 1000, 2)}
-                                      for k, v in daily.get(d, {}).items()}} for d in days]
+    day_out = [{"date": d, "assets": {k: {"moving_h": _h(v["moving_s"]), "field_h": _h(v["field_s"]), "distance_km": round(v["distance_m"] / 1000, 2)} for k, v in daily.get(d, {}).items()}} for d in days]
     totals = {
-        "machines": len(assets_out), "distance_km": round(sum(x["distance_km"] for x in assets_out), 2),
-        "moving_h": round(sum(x["moving_h"] for x in assets_out), 2), "idle_h": round(sum(x["idle_h"] for x in assets_out), 2),
+        "machines": len(assets_out),
+        "distance_km": round(sum(x["distance_km"] for x in assets_out), 2),
+        "moving_h": round(sum(x["moving_h"] for x in assets_out), 2),
+        "idle_h": round(sum(x["idle_h"] for x in assets_out), 2),
         "field_h": round(sum(x["field_h"] for x in assets_out), 2),
         "covered_ha": round(sum(f["covered_ha"] or 0 for f in fields_out), 2) if any(f["covered_ha"] is not None for f in fields_out) else None,
     }
-    return {"from": start_day.isoformat(), "to": end_day.isoformat(), "timezone": str(tz), "totals": totals,
-            "assets": assets_out, "fields": fields_out, "days": day_out}
+    return {"from": start_day.isoformat(), "to": end_day.isoformat(), "timezone": str(tz), "totals": totals, "assets": assets_out, "fields": fields_out, "days": day_out}
 
 
 def xlsx(rep: dict, org_name: str) -> bytes:
@@ -132,22 +158,55 @@ def xlsx(rep: dict, org_name: str) -> bytes:
         ws.auto_filter.ref = f"A3:{get_column_letter(len(headers))}{max(3, ws.max_row)}"
 
     n2 = "0.00"
-    sheet(wb.active, "Machines",
-          ["Machine", "Type", "Make / model", "Distance (km)", "Moving (h)", "Idle, engine on (h)", "In fields (h)", "Area covered (ha)",
-           "Fuel used (% tank)", "Max speed (km/h)", "First position", "Last position"],
-          [[a["name"], a["kind"], " ".join(x for x in (a["make"], a["model"]) if x), a["distance_km"], a["moving_h"], a["idle_h"], a["field_h"],
-            a["covered_ha"], a["fuel_used_pct"], a["max_kmh"], a["first_at"][:16].replace("T", " "), a["last_at"][:16].replace("T", " ")]
-           for a in rep["assets"]]
-          + [["Total", "", "", rep["totals"]["distance_km"], rep["totals"]["moving_h"], rep["totals"]["idle_h"], rep["totals"]["field_h"],
-              rep["totals"]["covered_ha"], None, None, None, None]],
-          [26, 12, 22, 14, 12, 16, 14, 16, 16, 15, 18, 18], {4: n2, 5: n2, 6: n2, 7: n2, 8: n2, 9: "0.0", 10: "0.0"})
+    sheet(
+        wb.active,
+        "Machines",
+        [
+            "Machine",
+            "Type",
+            "Make / model",
+            "Distance (km)",
+            "Moving (h)",
+            "Idle, engine on (h)",
+            "In fields (h)",
+            "Area covered (ha)",
+            "Fuel used (% tank)",
+            "Max speed (km/h)",
+            "First position",
+            "Last position",
+        ],
+        [
+            [
+                a["name"],
+                a["kind"],
+                " ".join(x for x in (a["make"], a["model"]) if x),
+                a["distance_km"],
+                a["moving_h"],
+                a["idle_h"],
+                a["field_h"],
+                a["covered_ha"],
+                a["fuel_used_pct"],
+                a["max_kmh"],
+                a["first_at"][:16].replace("T", " "),
+                a["last_at"][:16].replace("T", " "),
+            ]
+            for a in rep["assets"]
+        ]
+        + [["Total", "", "", rep["totals"]["distance_km"], rep["totals"]["moving_h"], rep["totals"]["idle_h"], rep["totals"]["field_h"], rep["totals"]["covered_ha"], None, None, None, None]],
+        [26, 12, 22, 14, 12, 16, 14, 16, 16, 15, 18, 18],
+        {4: n2, 5: n2, 6: n2, 7: n2, 8: n2, 9: "0.0", 10: "0.0"},
+    )
     ws = wb.active
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    sheet(wb.create_sheet(), "Fields",
-          ["Field", "Machine hours", "Distance (km)", "Area covered (ha)", "Covered (% of field)", "Machines"],
-          [[f["name"], f["hours"], f["distance_km"], f["covered_ha"], f["covered_pct"], ", ".join(f["machines"])] for f in rep["fields"]],
-          [24, 14, 14, 16, 18, 48], {2: n2, 3: n2, 4: n2, 5: "0.0"})
+    sheet(
+        wb.create_sheet(),
+        "Fields",
+        ["Field", "Machine hours", "Distance (km)", "Area covered (ha)", "Covered (% of field)", "Machines"],
+        [[f["name"], f["hours"], f["distance_km"], f["covered_ha"], f["covered_pct"], ", ".join(f["machines"])] for f in rep["fields"]],
+        [24, 14, 14, 16, 18, 48],
+        {2: n2, 3: n2, 4: n2, 5: "0.0"},
+    )
     rows = []
     by_id = {a["id"]: a["name"] for a in rep["assets"]}
     for d in rep["days"]:
@@ -155,9 +214,14 @@ def xlsx(rep: dict, org_name: str) -> bytes:
             rows.append([d["date"], by_id.get(aid, aid), v["moving_h"], v["field_h"], v["distance_km"]])
     sheet(wb.create_sheet(), "Daily", ["Date", "Machine", "Moving (h)", "In fields (h)", "Distance (km)"], rows, [12, 26, 12, 14, 14], {3: n2, 4: n2, 5: n2})
     per = wb.create_sheet()
-    sheet(per, "Machine × field", ["Machine", "Field", "Hours", "Distance (km)", "Area covered (ha)", "Covered (% of field)"],
-          [[a["name"], f["name"], f["hours"], f["distance_km"], f["covered_ha"], f["covered_pct"]] for a in rep["assets"] for f in a["fields"]],
-          [26, 24, 10, 14, 16, 18], {3: n2, 4: n2, 5: n2, 6: "0.0"})
+    sheet(
+        per,
+        "Machine × field",
+        ["Machine", "Field", "Hours", "Distance (km)", "Area covered (ha)", "Covered (% of field)"],
+        [[a["name"], f["name"], f["hours"], f["distance_km"], f["covered_ha"], f["covered_pct"]] for a in rep["assets"] for f in a["fields"]],
+        [26, 24, 10, 14, 16, 18],
+        {3: n2, 4: n2, 5: n2, 6: "0.0"},
+    )
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

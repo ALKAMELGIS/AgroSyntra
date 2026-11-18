@@ -1,4 +1,5 @@
 """AgroSyntra API."""
+
 import os as _os
 
 

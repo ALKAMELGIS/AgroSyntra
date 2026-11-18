@@ -7,6 +7,7 @@ provider:
   earth_search  only Earth Search (the free public STAC API + Cloud-Optimized GeoTIFFs on AWS).
 stac_url / stac_collection override the defaults from the environment (STAC_URL, STAC_COLLECTION).
 """
+
 from __future__ import annotations
 
 import threading

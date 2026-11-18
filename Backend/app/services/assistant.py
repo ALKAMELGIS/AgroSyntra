@@ -7,6 +7,7 @@ with the question. Without one, a built-in advisor answers the common questions 
 vegetation, weather and spraying, a single field) directly from the same snapshot, so the assistant always works and
 never invents numbers.
 """
+
 from __future__ import annotations
 
 import json
@@ -37,12 +38,14 @@ class AssistantError(Exception):
 
 # ------------------------------------------------------------------ configuration (platform owner)
 
+
 def _cfg(db: Session) -> dict:
     return get_setting(db, "assistant") or {}
 
 
 # Stored as {"provider": the primary ("" = built-in only), "keys": {provider: sealed key}, "models": {provider: model}}.
 # Settings saved before Gemini came (one Anthropic key in "secret_enc", its model in "model") are read the same way.
+
 
 def _env_key(prov: str) -> str:
     s = get_settings()
@@ -97,10 +100,15 @@ def configured(db: Session) -> bool:
 def public_config(db: Session) -> dict:
     c = _cfg(db)
     prov = (chain(db) or [""])[0] if from_env() else (c.get("provider") or "")
-    return {"source": "env" if from_env() else "admin", "provider": prov, "model": _model(c, prov) if prov in llm.PROVIDERS else DEFAULT_MODEL,
-            "has_secret": bool(prov in llm.PROVIDERS and _sealed(c, prov)), "configured": configured(db),
-            "providers": {p: {"has_secret": bool(_sealed(c, p)), "model": _model(c, p), "label": llm.LABEL[p]} for p in llm.PROVIDERS},
-            "chain": chain(db)}
+    return {
+        "source": "env" if from_env() else "admin",
+        "provider": prov,
+        "model": _model(c, prov) if prov in llm.PROVIDERS else DEFAULT_MODEL,
+        "has_secret": bool(prov in llm.PROVIDERS and _sealed(c, prov)),
+        "configured": configured(db),
+        "providers": {p: {"has_secret": bool(_sealed(c, p)), "model": _model(c, p), "label": llm.LABEL[p]} for p in llm.PROVIDERS},
+        "chain": chain(db),
+    }
 
 
 def save_config(db: Session, body: dict) -> None:
@@ -144,12 +152,13 @@ def test_key(db: Session, prov: str, secret: str | None = None) -> dict:
 
 # ------------------------------------------------------------------ the farm snapshot
 
+
 def _series(db: Session, field_ids: list[uuid.UUID], index: str, since: date) -> dict[uuid.UUID, list[tuple[date, float]]]:
-    rows = db.execute(select(IndexObservation.field_id, IndexObservation.acquired_on, IndexObservation.mean)
-                      .where(IndexObservation.field_id.in_(field_ids), IndexObservation.index == index,
-                             IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None),
-                             IndexObservation.acquired_on >= since)
-                      .order_by(IndexObservation.acquired_on)).all()
+    rows = db.execute(
+        select(IndexObservation.field_id, IndexObservation.acquired_on, IndexObservation.mean)
+        .where(IndexObservation.field_id.in_(field_ids), IndexObservation.index == index, IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None), IndexObservation.acquired_on >= since)
+        .order_by(IndexObservation.acquired_on)
+    ).all()
     out: dict[uuid.UUID, list[tuple[date, float]]] = {}
     for fid, d, m in rows:
         out.setdefault(fid, []).append((d, round(float(m), 3)))
@@ -157,7 +166,7 @@ def _series(db: Session, field_ids: list[uuid.UUID], index: str, since: date) ->
 
 
 def _crop(f: Field) -> str:
-    seasons = sorted(f.crops, key=lambda c: (c.sowing_date or date.min), reverse=True)
+    seasons = sorted(f.crops, key=lambda c: c.sowing_date or date.min, reverse=True)
     return seasons[0].crop if seasons else ""
 
 
@@ -172,24 +181,31 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
         nv, nm = ndvi.get(f.id, []), ndmi.get(f.id, [])
         last = nv[-1] if nv else None
         prev = next((v for d, v in reversed(nv[:-1]) if last and (last[0] - d).days >= 10), None) if nv else None
-        out_fields.append({
-            "id": str(f.id), "name": f.name, "area_ha": round(f.area_ha, 1), "crop": _crop(f), "irrigation": f.irrigation, "soil": f.soil_type,
-            "ndvi": last[1] if last else None, "ndvi_date": last[0].isoformat() if last else None,
-            "ndvi_change": round(last[1] - prev, 3) if last and prev is not None else None,
-            "ndmi": nm[-1][1] if nm else None, "focus": f.id == focus_id,
-        })
-    alerts = db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.created_at >= datetime.now(UTC) - timedelta(days=14))
-                        .order_by(Alert.created_at.desc()).limit(12)).all()
+        out_fields.append(
+            {
+                "id": str(f.id),
+                "name": f.name,
+                "area_ha": round(f.area_ha, 1),
+                "crop": _crop(f),
+                "irrigation": f.irrigation,
+                "soil": f.soil_type,
+                "ndvi": last[1] if last else None,
+                "ndvi_date": last[0].isoformat() if last else None,
+                "ndvi_change": round(last[1] - prev, 3) if last and prev is not None else None,
+                "ndmi": nm[-1][1] if nm else None,
+                "focus": f.id == focus_id,
+            }
+        )
+    alerts = db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.created_at >= datetime.now(UTC) - timedelta(days=14)).order_by(Alert.created_at.desc()).limit(12)).all()
     names = {f.id: f.name for f in fields}
-    ops = db.scalars(select(Operation).where(Operation.org_id == org_id, Operation.status.in_(("planned", "in_progress")))
-                     .order_by(Operation.planned_date).limit(12)).all()
+    ops = db.scalars(select(Operation).where(Operation.org_id == org_id, Operation.status.in_(("planned", "in_progress"))).order_by(Operation.planned_date).limit(12)).all()
     snap = {
         "today": today.isoformat(),
         "fields": out_fields,
         "alerts": [{"field": names.get(a.field_id, ""), "severity": a.severity, "title": a.title} for a in alerts],
-        "planned_work": [{"field": names.get(o.field_id, ""), "kind": o.kind, "date": o.planned_date.isoformat() if o.planned_date else None,
-                          "status": o.status} for o in ops],
-        "water": [], "weather": None,
+        "planned_work": [{"field": names.get(o.field_id, ""), "kind": o.kind, "date": o.planned_date.isoformat() if o.planned_date else None, "status": o.status} for o in ops],
+        "water": [],
+        "weather": None,
     }
     names_by_id = {f.id: f.name for f in fields}
     _extend(db, org_id, fields, snap, names_by_id)
@@ -198,9 +214,16 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
     for f in targets:
         try:
             p = irrigation.plan(db, f, today)
-            snap["water"].append({"field": f.name, "status": p["status"], "soil_water_pct": p["soil"]["soil_water_pct"],
-                                  "next_irrigation": p["next_irrigation"], "week_gross_mm": p["week"]["gross_mm"],
-                                  "week_volume_m3": p["week"]["volume_m3"]})
+            snap["water"].append(
+                {
+                    "field": f.name,
+                    "status": p["status"],
+                    "soil_water_pct": p["soil"]["soil_water_pct"],
+                    "next_irrigation": p["next_irrigation"],
+                    "week_gross_mm": p["week"]["gross_mm"],
+                    "week_volume_m3": p["week"]["volume_m3"],
+                }
+            )
         except Exception:  # noqa: BLE001 - weather unreachable: the rest of the snapshot still helps
             continue
     ref = next((f for f in fields if f.id == focus_id), fields[0] if fields else None)
@@ -209,6 +232,7 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
         try:
             c = geo.from_db(ref.geom).centroid
             from app.services.advisor_agent import region_of
+
             snap["region"] = region_of(c.y, c.x)
             fc = weather.forecast(db, c.y, c.x)
             d = fc.get("daily") or {}
@@ -220,8 +244,7 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
             now_local = (datetime.now(UTC) + timedelta(seconds=int(fc.get("utc_offset_seconds") or 0))).strftime("%Y-%m-%dT%H")
             win = [w for w in weather.spray_windows(fc, 96) if w["time"][:13] >= now_local][:72]
             first = next((w["time"] for w in win if w["suitable"]), None)
-            snap["weather"] = {"place": ref.name, "days": days, "next_spray_window": first,
-                               "spray_hours_72h": sum(w["hours"] for w in win if w["suitable"])}
+            snap["weather"] = {"place": ref.name, "days": days, "next_spray_window": first, "spray_hours_72h": sum(w["hours"] for w in win if w["suitable"])}
         except Exception:  # noqa: BLE001
             pass
     return snap
@@ -236,33 +259,39 @@ def _extend(db: Session, org_id: uuid.UUID, fields: list[Field], snap: dict, nam
             out["history"] = []
     try:
         soil: dict[str, dict[str, list[float]]] = {}
-        q = (select(SamplingPlan.field_id, SamplePoint.results).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id)
-             .where(SamplingPlan.org_id == org_id, SamplePoint.results != {}))
+        q = select(SamplingPlan.field_id, SamplePoint.results).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id).where(SamplingPlan.org_id == org_id, SamplePoint.results != {})
         for fid, res in db.execute(q).all()[:3000]:
             for k, v in (res or {}).items():
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     soil.setdefault(names.get(fid, ""), {}).setdefault(k, []).append(float(v))
-        snap["soil"] = [{"field": n, **{k: round(sum(v) / len(v), 2) for k, v in m.items()}, "samples": max(len(v) for v in m.values())}
-                        for n, m in soil.items() if n]
+        snap["soil"] = [{"field": n, **{k: round(sum(v) / len(v), 2) for k, v in m.items()}, "samples": max(len(v) for v in m.values())} for n, m in soil.items() if n]
     except Exception:  # noqa: BLE001
         snap["soil"] = []
     try:  # OpenLandMap (open global maps): soil, texture, land cover, elevation, rainfall per field
         from app.services import openlandmap
+
         ps = db.scalars(select(FieldEnvProfile).where(FieldEnvProfile.org_id == org_id, FieldEnvProfile.source == "openlandmap")).all()
         snap["soil_maps"] = [{"field": names.get(p.field_id, ""), **openlandmap.summary(p.data)} for p in ps if p.data and names.get(p.field_id)]
     except Exception:  # noqa: BLE001
         snap["soil_maps"] = []
     try:
         st = db.scalars(select(SensorStation).where(SensorStation.org_id == org_id).limit(12)).all()
-        snap["sensors"] = [{"station": s.name or s.external_id, "field": names.get(s.field_id, ""), **{k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float))},
-                            "last": s.last_communication.isoformat()[:16] if s.last_communication else None} for s in st]
+        snap["sensors"] = [
+            {
+                "station": s.name or s.external_id,
+                "field": names.get(s.field_id, ""),
+                **{k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float))},
+                "last": s.last_communication.isoformat()[:16] if s.last_communication else None,
+            }
+            for s in st
+        ]
     except Exception:  # noqa: BLE001
         snap["sensors"] = []
     try:
-        ds = db.scalars(select(PlantDetection).where(PlantDetection.org_id == org_id, PlantDetection.status != "rejected")
-                        .order_by(PlantDetection.created_at.desc()).limit(10)).all()
-        snap["plant_findings"] = [{"field": names.get(d.field_id, ""), "crop": d.crop, "condition": d.condition, "confidence": round(d.confidence, 2),
-                                   "date": (d.taken_at or d.created_at).isoformat()[:10]} for d in ds]
+        ds = db.scalars(select(PlantDetection).where(PlantDetection.org_id == org_id, PlantDetection.status != "rejected").order_by(PlantDetection.created_at.desc()).limit(10)).all()
+        snap["plant_findings"] = [
+            {"field": names.get(d.field_id, ""), "crop": d.crop, "condition": d.condition, "confidence": round(d.confidence, 2), "date": (d.taken_at or d.created_at).isoformat()[:10]} for d in ds
+        ]
     except Exception:  # noqa: BLE001
         snap["plant_findings"] = []
 
@@ -304,9 +333,11 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
     farm = json.dumps(snap, ensure_ascii=False, separators=(",", ":"))
     msgs.append({"role": "user", "content": f"<farm>{farm}</farm>\n{files}\n\n{question[:2000]}"})
     with httpx.Client(timeout=45, **_TRANSPORT) as cli:
-        r = cli.post(ANTHROPIC, headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                     json={"model": c.get("model") or DEFAULT_MODEL, "max_tokens": 900,
-                           "system": SYSTEM.format(lang="Arabic" if lang == "ar" else "English"), "messages": msgs})
+        r = cli.post(
+            ANTHROPIC,
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+            json={"model": c.get("model") or DEFAULT_MODEL, "max_tokens": 900, "system": SYSTEM.format(lang="Arabic" if lang == "ar" else "English"), "messages": msgs},
+        )
     if r.status_code >= 400:
         raise AssistantError(f"AI service error {r.status_code}")
     parts = r.json().get("content") or []
@@ -316,13 +347,23 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
     return text
 
 
-def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | None = None, focus_id: uuid.UUID | None = None,
-           lang: str = "en", files: list | None = None, images: list[tuple[str, bytes]] | None = None, on_event=None) -> dict:
+def answer(
+    db: Session,
+    org_id: uuid.UUID,
+    question: str,
+    history: list[dict] | None = None,
+    focus_id: uuid.UUID | None = None,
+    lang: str = "en",
+    files: list | None = None,
+    images: list[tuple[str, bytes]] | None = None,
+    on_event=None,
+) -> dict:
     """``files``: AssistantFile rows (documents) attached to this question; ``images``: photos the user agreed to send to
     the AI service, as (media type, bytes). With the AI configured, the Advisor agent answers (it looks data up with tools);
     otherwise, or when the AI service fails, the built-in advisor answers from the same data."""
     files = [f for f in (files or []) if f.kind != "image"]
     from app.services import advisor_agent
+
     c = _cfg(db)
     for prov in chain(db):  # the primary model, then the other provider, then the built-in advisor below
         key = key_of(db, prov)
@@ -330,12 +371,19 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
             continue
         try:
             ctx = "\n".join(docs_ai.context_for_model(f.name, f.extract, f.analysis, 24_000 // max(1, len(files))) for f in files)
-            out = advisor_agent.ask(db, org_id, key=key, model=_model(c, prov), question=question, history=history or [],
-                                    focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT,
-                                    on_event=on_event, provider=prov)
+            out = advisor_agent.ask(
+                db, org_id, key=key, model=_model(c, prov), question=question, history=history or [], focus_id=focus_id, files_ctx=ctx, images=images, transport=_TRANSPORT, on_event=on_event, provider=prov
+            )
             snap = snapshot(db, org_id, focus_id)
-            res = {"answer": out["answer"], "source": "ai", "provider": prov, "model": _model(c, prov), "tools": out["tools"],
-                   "used": out.get("used", []), "suggestions": suggestions(snap, question_lang(question, lang))}
+            res = {
+                "answer": out["answer"],
+                "source": "ai",
+                "provider": prov,
+                "model": _model(c, prov),
+                "tools": out["tools"],
+                "used": out.get("used", []),
+                "suggestions": suggestions(snap, question_lang(question, lang)),
+            }
             if out.get("card"):
                 res["card"] = out["card"]
                 if out["card"].get("follow_ups"):
@@ -369,8 +417,32 @@ def answer(db: Session, org_id: uuid.UUID, question: str, history: list[dict] | 
 
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
 # words that mark a general agronomy question (answered from the knowledge base by the built-in advisor)
-_GENERAL = ("when to", "when should", "sow", "plant ", "how to", "symptom", "treat", "control", "what is", "calendar", "season plan",
-            "متى", "موعد", "أزرع", "ازرع", "زراعة", "كيف", "علاج", "مكافحة", "أعراض", "اعراض", "ما هو", "ما هي", "خطة")
+_GENERAL = (
+    "when to",
+    "when should",
+    "sow",
+    "plant ",
+    "how to",
+    "symptom",
+    "treat",
+    "control",
+    "what is",
+    "calendar",
+    "season plan",
+    "متى",
+    "موعد",
+    "أزرع",
+    "ازرع",
+    "زراعة",
+    "كيف",
+    "علاج",
+    "مكافحة",
+    "أعراض",
+    "اعراض",
+    "ما هو",
+    "ما هي",
+    "خطة",
+)
 _LATIN = re.compile(r"[A-Za-z]{3,}")
 
 
@@ -436,8 +508,10 @@ class Advisor:
         if quick:
             return quick
         if not self.s["fields"]:
-            return self.t("You have no fields yet. Draw or import a field on the map, then I can follow its vegetation, water and weather.",
-                          "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.")
+            return self.t(
+                "You have no fields yet. Draw or import a field on the map, then I can follow its vegetation, water and weather.",
+                "لا توجد حقول بعد. ارسم حقلاً أو استورده على الخريطة، وبعدها أتابع لك الغطاء النباتي والمياه والطقس.",
+            )
         ql = q.lower()
         named = sorted([f for f in self.s["fields"] if f["name"].lower() in ql], key=lambda f: -len(f["name"]))
         personal = any(k in f" {ql} " for k in (" my ", " our ", "حقل", "مزرع", "عندي", "لدي", "لدينا"))
@@ -468,6 +542,7 @@ class Advisor:
         """A question about a crop (sowing, harvest, yield, water, salinity, temperature, pests, a season plan) or a named pest:
         a few lines from the crop table and the pest library, for the region asked about or the farm's own region."""
         from app.services import crops, knowledge
+
         lang = "ar" if self.ar else "en"
         crop = crops.find(q)
         wants = crops.intents(q)
@@ -491,6 +566,7 @@ class Advisor:
     def reference(self, q: str) -> str | None:
         """A general agronomy question (sowing dates, a pest, salinity…): the knowledge base entry that matches best."""
         from app.services import knowledge
+
         hits = knowledge.search(q, limit=2, min_score=3)
         if not hits:
             return None
@@ -499,6 +575,7 @@ class Advisor:
         short = e.get("short_ar" if self.ar else "short_en")
         if short:
             from app.services.crops import PEST_AR
+
             return f"**{(PEST_AR.get(h['id']) if self.ar else None) or h['title'].split(' (')[0]}**\n{short}"
         if self.ar:
             return None  # no Arabic text for this entry: the farm answers below are better than English paragraphs
@@ -508,22 +585,27 @@ class Advisor:
     def plants(self) -> str:
         ps = self.s.get("plant_findings") or []
         if not ps:
-            return self.t("No plant-camera findings yet. Open the plant camera, photograph a leaf and save the result to its field; I'll follow it here.",
-                          "لا توجد نتائج من كاميرا النبات بعد. افتح كاميرا النبات وصوّر ورقة واحفظ النتيجة في حقلها، وسأتابعها هنا.")
+            return self.t(
+                "No plant-camera findings yet. Open the plant camera, photograph a leaf and save the result to its field; I'll follow it here.",
+                "لا توجد نتائج من كاميرا النبات بعد. افتح كاميرا النبات وصوّر ورقة واحفظ النتيجة في حقلها، وسأتابعها هنا.",
+            )
         lines = [self.t("**Plant camera findings** (on-device model — confirm in the field)", "**نتائج كاميرا النبات** (نموذج على الجهاز — تحقّق في الحقل)")]
         for p in ps[:8]:
             where = f"**{p['field']}** · " if p["field"] else ""
             lines.append(f"- {where}{p['crop']}: {p['condition']} ({p['confidence'] * 100:.0f}%) · {self.day(p['date'])}")
         sick = [p for p in ps if p["condition"].lower() != "healthy"]
         if sick:
-            lines.append(self.t("\nOpen each finding for treatment and prevention; products and doses must follow the label.",
-                                "\nافتح كل نتيجة لترى العلاج والوقاية؛ المبيدات وجرعاتها حسب الملصق."))
+            lines.append(self.t("\nOpen each finding for treatment and prevention; products and doses must follow the label.", "\nافتح كل نتيجة لترى العلاج والوقاية؛ المبيدات وجرعاتها حسب الملصق."))
         return "\n".join(lines)
 
     def soil_maps(self) -> str:
         sm = self.s.get("soil_maps") or []
-        lines = [self.t("**Soil from OpenLandMap** (global model maps — 250 m soil, 30 m land cover; confirm with a lab sample)",
-                        "**التربة من OpenLandMap** (خرائط نموذجية عالمية — تربة 250 م، غطاء أرضي 30 م؛ أكّدها بعينة مختبر)")]
+        lines = [
+            self.t(
+                "**Soil from OpenLandMap** (global model maps — 250 m soil, 30 m land cover; confirm with a lab sample)",
+                "**التربة من OpenLandMap** (خرائط نموذجية عالمية — تربة 250 م، غطاء أرضي 30 م؛ أكّدها بعينة مختبر)",
+            )
+        ]
         for r in sm[:8]:
             parts = []
             if r.get("ph") is not None:
@@ -548,16 +630,22 @@ class Advisor:
         if not so and self.s.get("soil_maps"):
             return self.soil_maps()
         if not so:
-            return self.t("No soil analysis results yet. Create a sampling plan on a field and enter the lab results (pH, EC, organic matter, N-P-K), or attach the lab report here.",
-                          "لا توجد نتائج تحليل تربة بعد. أنشئ خطة عينات للحقل وأدخل نتائج المختبر (pH، EC، المادة العضوية، NPK)، أو أرفق تقرير المختبر هنا.")
+            return self.t(
+                "No soil analysis results yet. Create a sampling plan on a field and enter the lab results (pH, EC, organic matter, N-P-K), or attach the lab report here.",
+                "لا توجد نتائج تحليل تربة بعد. أنشئ خطة عينات للحقل وأدخل نتائج المختبر (pH، EC، المادة العضوية، NPK)، أو أرفق تقرير المختبر هنا.",
+            )
         lines = [self.t("**Soil (average of analysed samples)**", "**التربة (متوسط العينات المحللة)**")]
         for r in so[:8]:
             vals = ", ".join(f"{k} {v}" for k, v in r.items() if k not in ("field", "samples"))
             lines.append(f"- **{r['field']}** · {vals} ({r['samples']} " + self.t("samples)", "عينة)"))
             ph, ec = r.get("ph"), r.get("ec")
             if isinstance(ph, (int, float)) and ph > 8.2:
-                lines.append(self.t("  alkaline: phosphorus, iron and zinc are less available — consider acidifying fertilisers and chelates.",
-                                    "  قلوية: يقل توفر الفوسفور والحديد والزنك — فكّر في أسمدة حمضية التأثير ومخلبيات."))
+                lines.append(
+                    self.t(
+                        "  alkaline: phosphorus, iron and zinc are less available — consider acidifying fertilisers and chelates.",
+                        "  قلوية: يقل توفر الفوسفور والحديد والزنك — فكّر في أسمدة حمضية التأثير ومخلبيات.",
+                    )
+                )
             if isinstance(ec, (int, float)) and ec > 4:
                 lines.append(self.t("  saline: plan leaching irrigations and salt-tolerant crops.", "  مالحة: خطط لري الغسيل ومحاصيل تتحمل الملوحة."))
         return "\n".join(lines)
@@ -565,8 +653,9 @@ class Advisor:
     def sensors(self) -> str:
         st = self.s.get("sensors") or []
         if not st:
-            return self.t("No sensor stations connected. Connect FieldClimate (METOS) in Sensors to see live readings here.",
-                          "لا توجد محطات حساسات مربوطة. اربط FieldClimate (METOS) من صفحة الحساسات لترى القراءات هنا.")
+            return self.t(
+                "No sensor stations connected. Connect FieldClimate (METOS) in Sensors to see live readings here.", "لا توجد محطات حساسات مربوطة. اربط FieldClimate (METOS) من صفحة الحساسات لترى القراءات هنا."
+            )
         lines = [self.t("**Sensor stations (latest readings)**", "**محطات الحساسات (آخر القراءات)**")]
         for s in st[:8]:
             vals = ", ".join(f"{k} {v}" for k, v in s.items() if k not in ("station", "field", "last"))
@@ -579,6 +668,7 @@ class Advisor:
         if v is None:
             return self.t("no clear image yet", "لا توجد صورة واضحة بعد")
         from app.services.index_classes import classify
+
         c = classify("ndvi", v)
         return (c["ar"] if self.ar else c["en"].lower()) if c else ""
 
@@ -593,12 +683,20 @@ class Advisor:
             parts = []
             if name in drops:
                 f = drops[name]
-                parts.append(self.t(f"NDVI fell {abs(f['ndvi_change']):.2f} to {f['ndvi']:.2f}, check the weak areas, irrigation and pests",
-                                    f"انخفض NDVI بمقدار {abs(f['ndvi_change']):.2f} إلى {f['ndvi']:.2f}، افحص المناطق الضعيفة والري والآفات"))
+                parts.append(
+                    self.t(
+                        f"NDVI fell {abs(f['ndvi_change']):.2f} to {f['ndvi']:.2f}, check the weak areas, irrigation and pests",
+                        f"انخفض NDVI بمقدار {abs(f['ndvi_change']):.2f} إلى {f['ndvi']:.2f}، افحص المناطق الضعيفة والري والآفات",
+                    )
+                )
             if name in water:
                 w = water[name]
-                parts.append(self.t(f"{'irrigate now' if w['status'] == 'irrigate_now' else 'irrigate soon'}: root zone at {w['soil_water_pct']:.0f}%, about {w['week_gross_mm']:.0f} mm for the coming days",
-                                    f"{'اسقِ الآن' if w['status'] == 'irrigate_now' else 'الري قريباً'}: ماء الجذور {w['soil_water_pct']:.0f}%، يحتاج نحو {w['week_gross_mm']:.0f} مم للأيام القادمة"))
+                parts.append(
+                    self.t(
+                        f"{'irrigate now' if w['status'] == 'irrigate_now' else 'irrigate soon'}: root zone at {w['soil_water_pct']:.0f}%, about {w['week_gross_mm']:.0f} mm for the coming days",
+                        f"{'اسقِ الآن' if w['status'] == 'irrigate_now' else 'الري قريباً'}: ماء الجذور {w['soil_water_pct']:.0f}%، يحتاج نحو {w['week_gross_mm']:.0f} مم للأيام القادمة",
+                    )
+                )
             lines.append(f"- **{name}**: " + ("؛ " if self.ar else "; ").join(parts) + ".")
         crit = [a for a in self.s["alerts"] if a["severity"] in ("warning", "critical")]
         if crit:
@@ -609,39 +707,46 @@ class Advisor:
                 n = len(crit) - 2
                 lines.append(self.t(f"- {n} more warning{'s' if n != 1 else ''} in the alerts bell.", f"- {n} تحذيرات أخرى في جرس التنبيهات."))
         for o in self.s["planned_work"][:3]:
-            lines.append(self.t(f"- Planned: {o['kind']} on **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else ""),
-                                f"- مخطط: {o['kind']} في **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else "")))
+            lines.append(
+                self.t(
+                    f"- Planned: {o['kind']} on **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else ""),
+                    f"- مخطط: {o['kind']} في **{o['field']}**" + (f" ({self.day(o['date'])})" if o["date"] else ""),
+                )
+            )
         if len(lines) == 1:
-            lines.append(self.t("- Nothing urgent: no vegetation drops, no irrigation due and no warnings.",
-                                "- لا شيء عاجل: لا انخفاض في الغطاء النباتي، ولا ري مستحق، ولا تحذيرات."))
+            lines.append(self.t("- Nothing urgent: no vegetation drops, no irrigation due and no warnings.", "- لا شيء عاجل: لا انخفاض في الغطاء النباتي، ولا ري مستحق، ولا تحذيرات."))
         missing = [f["name"] for f in self.s["fields"] if f["ndvi"] is None]
         if missing:
-            lines.append(self.t(f"\nNo clear satellite image yet for {', '.join(missing[:4])}: run an index analysis to follow them.",
-                                f"\nلا توجد صورة قمر صناعي واضحة بعد لـ {', '.join(missing[:4])}: شغّل تحليل المؤشرات لمتابعتها."))
+            lines.append(
+                self.t(
+                    f"\nNo clear satellite image yet for {', '.join(missing[:4])}: run an index analysis to follow them.",
+                    f"\nلا توجد صورة قمر صناعي واضحة بعد لـ {', '.join(missing[:4])}: شغّل تحليل المؤشرات لمتابعتها.",
+                )
+            )
         return "\n".join(lines)
 
     def _water_line(self, w: dict) -> str:
-        st = {"irrigate_now": self.t("irrigate now", "اسقِ الآن"), "irrigate_soon": self.t("irrigate soon", "الري قريباً"),
-              "ok": self.t("enough water", "الماء كافٍ")}.get(w["status"], w["status"])
-        return self.t(f"- **{w['field']}**: {st}, root zone at {w['soil_water_pct']:.0f}%; about {w['week_gross_mm']:.0f} mm ({w['week_volume_m3']:,.0f} m³) for the next days.",
-                      f"- **{w['field']}**: {st}، ماء منطقة الجذور {w['soil_water_pct']:.0f}%؛ تحتاج نحو {w['week_gross_mm']:.0f} مم ({w['week_volume_m3']:,.0f} م³) للأيام القادمة.")
+        st = {"irrigate_now": self.t("irrigate now", "اسقِ الآن"), "irrigate_soon": self.t("irrigate soon", "الري قريباً"), "ok": self.t("enough water", "الماء كافٍ")}.get(w["status"], w["status"])
+        return self.t(
+            f"- **{w['field']}**: {st}, root zone at {w['soil_water_pct']:.0f}%; about {w['week_gross_mm']:.0f} mm ({w['week_volume_m3']:,.0f} m³) for the next days.",
+            f"- **{w['field']}**: {st}، ماء منطقة الجذور {w['soil_water_pct']:.0f}%؛ تحتاج نحو {w['week_gross_mm']:.0f} مم ({w['week_volume_m3']:,.0f} م³) للأيام القادمة.",
+        )
 
     def water(self) -> str:
         if not self.s["water"]:
-            return self.t("I can't compute the water balance right now (no irrigated fields set up, or weather is unreachable). Set the irrigation system on a field and log irrigations for accurate advice.",
-                          "لا أستطيع حساب الموازنة المائية الآن (لا توجد حقول مروية مضبوطة، أو الطقس غير متاح). حدّد نظام الري للحقل وسجّل عمليات الري لنصائح أدق.")
+            return self.t(
+                "I can't compute the water balance right now (no irrigated fields set up, or weather is unreachable). Set the irrigation system on a field and log irrigations for accurate advice.",
+                "لا أستطيع حساب الموازنة المائية الآن (لا توجد حقول مروية مضبوطة، أو الطقس غير متاح). حدّد نظام الري للحقل وسجّل عمليات الري لنصائح أدق.",
+            )
         rows = sorted(self.s["water"], key=lambda w: w["soil_water_pct"] if w["soil_water_pct"] is not None else 999)
-        head = self.t("**Irrigation this week** (FAO-56 water balance from the forecast and the crop's NDVI)",
-                      "**الري هذا الأسبوع** (موازنة FAO-56 من توقعات الطقس وNDVI المحصول)")
-        tail = self.t("\nLog each irrigation in the field's Irrigation tab: the balance refills from what you log.",
-                      "\nسجّل كل عملية ري في تبويب الري للحقل: الموازنة تُحدَّث مما تسجّله.")
+        head = self.t("**Irrigation this week** (FAO-56 water balance from the forecast and the crop's NDVI)", "**الري هذا الأسبوع** (موازنة FAO-56 من توقعات الطقس وNDVI المحصول)")
+        tail = self.t("\nLog each irrigation in the field's Irrigation tab: the balance refills from what you log.", "\nسجّل كل عملية ري في تبويب الري للحقل: الموازنة تُحدَّث مما تسجّله.")
         return "\n".join([head, *[self._water_line(w) for w in rows], tail])
 
     def vegetation(self) -> str:
         fs = sorted([f for f in self.s["fields"] if f["ndvi"] is not None], key=lambda f: f["ndvi"])
         if not fs:
-            return self.t("No clear satellite images yet. Run an index analysis on your fields first.",
-                          "لا توجد صور أقمار صناعية واضحة بعد. شغّل تحليل المؤشرات على حقولك أولاً.")
+            return self.t("No clear satellite images yet. Run an index analysis on your fields first.", "لا توجد صور أقمار صناعية واضحة بعد. شغّل تحليل المؤشرات على حقولك أولاً.")
         lines = [self.t("**Vegetation (latest clear Sentinel-2 image)**", "**الغطاء النباتي (آخر صورة Sentinel-2 واضحة)**")]
         for f in fs[:8]:
             ch = f["ndvi_change"]
@@ -667,8 +772,12 @@ class Advisor:
             lines.append(f"{self.day(d['date'], True)}: " + " · ".join(bits))
         if any((d["tmax"] or 0) >= 42 for d in w["days"][:3]):
             lines.append(self.t("Heat ≥42°: irrigate at dawn or night, no spraying at midday.", "حر ≥42°: اسقِ فجراً أو ليلاً، ولا رش وقت الظهر."))
-        lines.append(self.t(f"Spray: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "Spray: no good window in 72 h",
-                            f"الرش: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "الرش: لا وقت مناسب خلال 72 ساعة"))
+        lines.append(
+            self.t(
+                f"Spray: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "Spray: no good window in 72 h",
+                f"الرش: {self.day(w['next_spray_window'], True)}" if w["next_spray_window"] else "الرش: لا وقت مناسب خلال 72 ساعة",
+            )
+        )
         return "\n".join(lines)
 
     def field(self, f: dict) -> str:
@@ -676,19 +785,28 @@ class Advisor:
         if f["ndvi"] is not None:
             ch = f["ndvi_change"]
             trend = "" if ch is None else self.t(f", {'down' if ch < 0 else 'up'} {abs(ch):.2f} from the previous image", f"، {'انخفاض' if ch < 0 else 'ارتفاع'} {abs(ch):.2f} عن الصورة السابقة")
-            lines.append(self.t(f"- Vegetation: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) on {self.day(f['ndvi_date'])}{trend}.",
-                                f"- الغطاء النباتي: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) بتاريخ {self.day(f['ndvi_date'])}{trend}."))
+            lines.append(
+                self.t(
+                    f"- Vegetation: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) on {self.day(f['ndvi_date'])}{trend}.",
+                    f"- الغطاء النباتي: NDVI {f['ndvi']:.2f} ({self._ndvi_word(f['ndvi'])}) بتاريخ {self.day(f['ndvi_date'])}{trend}.",
+                )
+            )
         else:
             lines.append(self.t("- No clear satellite image yet: run an index analysis.", "- لا توجد صورة واضحة بعد: شغّل تحليل المؤشرات."))
         if f["ndmi"] is not None:
-            lines.append(self.t(f"- Moisture: NDMI {f['ndmi']:.2f}" + (" (possible water stress)." if f["ndmi"] < 0 else "."),
-                                f"- الرطوبة: NDMI {f['ndmi']:.2f}" + (" (احتمال إجهاد مائي)." if f["ndmi"] < 0 else ".")))
+            lines.append(
+                self.t(f"- Moisture: NDMI {f['ndmi']:.2f}" + (" (possible water stress)." if f["ndmi"] < 0 else "."), f"- الرطوبة: NDMI {f['ndmi']:.2f}" + (" (احتمال إجهاد مائي)." if f["ndmi"] < 0 else "."))
+            )
         w = next((w for w in self.s["water"] if w["field"] == f["name"]), None)
         if w:
             lines.append(self._water_line(w))
         if (f["ndvi_change"] or 0) <= -0.05:
-            lines.append(self.t("\n**Do next**: visit the weakest zones (open the map in NDVI), check emitters/pivot nozzles and look for pests.",
-                                "\n**الخطوة التالية**: زر أضعف المناطق (افتح الخريطة على NDVI)، وافحص النقاطات أو فوهات الرشاش المحوري، وابحث عن الآفات."))
+            lines.append(
+                self.t(
+                    "\n**Do next**: visit the weakest zones (open the map in NDVI), check emitters/pivot nozzles and look for pests.",
+                    "\n**الخطوة التالية**: زر أضعف المناطق (افتح الخريطة على NDVI)، وافحص النقاطات أو فوهات الرشاش المحوري، وابحث عن الآفات.",
+                )
+            )
         return "\n".join(lines)
 
 
@@ -696,15 +814,20 @@ def coverage(db: Session, org_id: uuid.UUID, field_id: uuid.UUID | None) -> list
     """What data the Advisor has for a field (or the farm): each source, whether it exists and how recent it is — the
     panel next to the answers, and the honest list of what is missing."""
     from app.models import FieldLayer, Note, Operation, YieldMap, ZoneMap
+
     def last(q):
         v = db.scalar(q)
         return v.isoformat()[:10] if v is not None else None
+
     fq = (lambda col: col == field_id) if field_id else (lambda col: col.is_not(None))
     from sqlalchemy import func
+
     out = [
         ("images", last(select(func.max(IndexObservation.acquired_on)).where(IndexObservation.org_id == org_id, fq(IndexObservation.field_id), IndexObservation.mean.is_not(None)))),
-        ("soil_lab", last(select(func.max(SamplingPlan.created_at)).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id)
-                          .where(SamplingPlan.org_id == org_id, fq(SamplingPlan.field_id), SamplePoint.results != {}))),
+        (
+            "soil_lab",
+            last(select(func.max(SamplingPlan.created_at)).join(SamplePoint, SamplePoint.plan_id == SamplingPlan.id).where(SamplingPlan.org_id == org_id, fq(SamplingPlan.field_id), SamplePoint.results != {})),
+        ),
         ("zones", last(select(func.max(ZoneMap.created_at)).where(ZoneMap.org_id == org_id, fq(ZoneMap.field_id)))),
         ("yield", last(select(func.max(func.coalesce(YieldMap.harvested_on, func.date(YieldMap.created_at)))).where(YieldMap.org_id == org_id, fq(YieldMap.field_id)))),
         ("layers", last(select(func.max(FieldLayer.created_at)).where(FieldLayer.org_id == org_id, fq(FieldLayer.field_id)))),

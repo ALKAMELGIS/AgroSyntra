@@ -81,7 +81,7 @@ export function rateColorExpr(n: number): any {
 
 /** Continuous red→green productivity ramp, used for zone sets too large/irregular for discrete class colors
  * (e.g. adaptive soil-sampling zones) — colors each zone by its own mean_value rather than a shared class id. */
-export const PRODUCTIVITY_RAMP: [number, string][] = [
+const PRODUCTIVITY_RAMP: [number, string][] = [
   [0, "#B42318"], [0.25, "#F04438"], [0.45, "#FDB022"], [0.6, "#FEE08B"],
   [0.75, "#A6D96A"], [0.88, "#32D583"], [1, "#039855"],
 ];
@@ -102,7 +102,7 @@ export function followBasemap(map: MlMap): () => void {
 
 /** The layers of the drawing and editing tools: always the topmost, so a shape being drawn is never hidden under a
  *  saved layer, a farm filling or an index image added later. */
-export const TOOL_LAYERS = ["draft-fill", "draft-line", "draft-pts", "edit-fill", "edit-line", "edit-mid", "edit-vertex"] as const;
+const TOOL_LAYERS = ["draft-fill", "draft-line", "draft-pts", "edit-fill", "edit-line", "edit-mid", "edit-vertex"] as const;
 
 /** The layer new content must go under (the first tool layer), so it lands below the drawing tools. */
 export function belowTools(map: MlMap): string | undefined {

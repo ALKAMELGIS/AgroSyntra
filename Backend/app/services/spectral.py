@@ -7,6 +7,7 @@ offset), no-data and the scene classification's cloud, shadow, cirrus and snow c
 stays in the scene's UTM CRS. Formulas are parsed into a small whitelisted expression tree (bands, numbers,
 + − × ÷ ^ and a few functions): user text is never executed.
 """
+
 from __future__ import annotations
 
 import ast
@@ -60,8 +61,7 @@ PRESETS: list[dict[str, Any]] = [
     {"id": "ndvi", "name": "NDVI", "expr": "(B08 - B04) / (B08 + B04)", "range": [0.0, 0.9], "ramp": "ndvi", "about": "Green biomass and vigour."},
     {"id": "ndmi", "name": "NDMI", "expr": "(B08 - B11) / (B08 + B11)", "range": [-0.2, 0.6], "ramp": "ndmi", "about": "Canopy water content."},
     {"id": "ndwi", "name": "NDWI", "expr": "(B03 - B08) / (B03 + B08)", "range": [-0.6, 0.2], "ramp": "ndwi", "about": "Open water and waterlogging."},
-    {"id": "evi", "name": "EVI", "expr": "2.5 * (B08 - B04) / (B08 + 6 * B04 - 7.5 * B02 + 1)", "range": [0.0, 0.8], "ramp": "ndvi",
-     "about": "Vigour in dense canopies (less saturation than NDVI)."},
+    {"id": "evi", "name": "EVI", "expr": "2.5 * (B08 - B04) / (B08 + 6 * B04 - 7.5 * B02 + 1)", "range": [0.0, 0.8], "ramp": "ndvi", "about": "Vigour in dense canopies (less saturation than NDVI)."},
     {"id": "savi", "name": "SAVI", "expr": "1.5 * (B08 - B04) / (B08 + B04 + 0.5)", "range": [0.0, 0.8], "ramp": "ndvi", "about": "Vigour with the soil background corrected."},
     {"id": "nbr", "name": "NBR", "expr": "(B08 - B12) / (B08 + B12)", "range": [-0.2, 0.8], "ramp": "ndvi", "about": "Burn severity and stubble."},
     {"id": "ndre", "name": "NDRE", "expr": "(B8A - B05) / (B8A + B05)", "range": [0.0, 0.6], "ramp": "ndvi", "about": "Nitrogen status in mid–late season."},
@@ -104,7 +104,8 @@ def parse(expr: str) -> tuple[Callable[[dict[str, np.ndarray]], np.ndarray], lis
         elif isinstance(n, ast.BinOp) and type(n.op) in _BIN:
             if isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) or (isinstance(n.right, ast.UnaryOp) and isinstance(n.right.operand, ast.Constant))):
                 raise BadRequest("Powers must be a number, e.g. B08 ** 2")
-            check(n.left); check(n.right)  # noqa: E702
+            check(n.left)
+            check(n.right)  # noqa: E702
         elif isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
             check(n.operand)
         elif isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
@@ -245,12 +246,19 @@ def _meta(scene: dict, stack: indices.BandStack, codes: list[str], grid: int, t:
     n_inside = int(stack.inside.sum())
     epsg = stack.crs.to_epsg() if hasattr(stack.crs, "to_epsg") else None
     return {
-        "scene_id": scene["id"], "date": scene.get("date"), "cloud_cover": scene.get("cloud_cover"), "tile": scene.get("mgrs_tile"),
+        "scene_id": scene["id"],
+        "date": scene.get("date"),
+        "cloud_cover": scene.get("cloud_cover"),
+        "tile": scene.get("mgrs_tile"),
         "provider": "Sentinel Hub" if scene.get("provider") == "sentinel-hub" else "Earth Search (AWS Open Data)",
         "bands": [{k: BY_CODE[c][k] for k in ("code", "name", "nm", "res")} for c in codes],
-        "grid_m": grid, "crs": f"EPSG:{epsg}" if epsg else str(stack.crs), "shape": list(stack.inside.shape),
-        "pixels": n_inside, "clear_fraction": round(int(stack.valid.sum()) / max(n_inside, 1), 4),
-        "timings_ms": {k: round(v * 1000) for k, v in t.items()}, "cached": False,
+        "grid_m": grid,
+        "crs": f"EPSG:{epsg}" if epsg else str(stack.crs),
+        "shape": list(stack.inside.shape),
+        "pixels": n_inside,
+        "clear_fraction": round(int(stack.valid.sum()) / max(n_inside, 1), 4),
+        "timings_ms": {k: round(v * 1000) for k, v in t.items()},
+        "cached": False,
     }
 
 
@@ -281,12 +289,19 @@ def composite(scene: dict, geom4326, rgb: list[str], stretch: str = "auto", reso
             lo, hi = 0.0, 0.3 if c in ("B02", "B03", "B04", "B01") else 0.5
         chans.append(np.clip((a - lo) / (hi - lo), 0, 1) ** (1 / 1.25))
     rgb_img = (np.stack(chans, -1) * 255).astype(np.uint8)
-    alpha = (st.valid if mask_clouds else st.inside)
+    alpha = st.valid if mask_clouds else st.inside
     png = _rgba_png(rgb_img, alpha)
     t2 = time.perf_counter()
-    return {"kind": "composite", "png": _data_url(png), "corners": indices.corners(st.transform, st.inside.shape, st.crs),
-            "stats": None, "histogram": None, "range": None, "ramp": None,
-            "meta": _meta(scene, st, codes, grid, {"read": t1 - t0, "render": t2 - t1})}
+    return {
+        "kind": "composite",
+        "png": _data_url(png),
+        "corners": indices.corners(st.transform, st.inside.shape, st.crs),
+        "stats": None,
+        "histogram": None,
+        "range": None,
+        "ramp": None,
+        "meta": _meta(scene, st, codes, grid, {"read": t1 - t0, "render": t2 - t1}),
+    }
 
 
 def _rgba_png(rgb: np.ndarray, alpha: np.ndarray, upscale: int = 4) -> bytes:
@@ -331,9 +346,16 @@ def index(scene: dict, geom4326, expr: str, ramp: str = "ndvi", value_range: lis
     t2 = time.perf_counter()
     png = indices.render_smooth(values, stack, indices.RAMPS[ramp], lo, hi)
     t3 = time.perf_counter()
-    return {"kind": "index", "png": _data_url(png), "corners": indices.corners(st.transform, values.shape, st.crs), "stats": stats,
-            "histogram": _histogram(values, valid, lo, hi), "range": [round(lo, 4), round(hi, 4)], "ramp": indices.RAMPS[ramp],
-            "meta": {**_meta(scene, st, codes, grid, {"read": t1 - t0, "compute": t2 - t1, "render": t3 - t2}), "formula": expr.strip()}}
+    return {
+        "kind": "index",
+        "png": _data_url(png),
+        "corners": indices.corners(st.transform, values.shape, st.crs),
+        "stats": stats,
+        "histogram": _histogram(values, valid, lo, hi),
+        "range": [round(lo, 4), round(hi, 4)],
+        "ramp": indices.RAMPS[ramp],
+        "meta": {**_meta(scene, st, codes, grid, {"read": t1 - t0, "compute": t2 - t1, "render": t3 - t2}), "formula": expr.strip()},
+    }
 
 
 def compare(scene_a: dict, scene_b: dict, geom4326, expr: str, resolution: str = "10", threshold: float = 0.05) -> dict:
@@ -351,8 +373,17 @@ def compare(scene_a: dict, scene_b: dict, geom4326, expr: str, resolution: str =
     ok_b = sb.valid & np.isfinite(vb)
     if vb.shape != va.shape or sb.transform != sa.transform or sb.crs != sa.crs:  # other tile / orbit: onto A's grid
         dst = np.zeros(va.shape, np.float32)
-        reproject(np.where(ok_b, vb, np.nan).astype(np.float32), dst, src_transform=sb.transform, src_crs=sb.crs,
-                  dst_transform=sa.transform, dst_crs=sa.crs, resampling=Resampling.bilinear, src_nodata=np.nan, dst_nodata=np.nan)
+        reproject(
+            np.where(ok_b, vb, np.nan).astype(np.float32),
+            dst,
+            src_transform=sb.transform,
+            src_crs=sb.crs,
+            dst_transform=sa.transform,
+            dst_crs=sa.crs,
+            resampling=Resampling.bilinear,
+            src_nodata=np.nan,
+            dst_nodata=np.nan,
+        )
         vb, ok_b = dst, np.isfinite(dst)
     valid = sa.valid & np.isfinite(va) & ok_b
     diff = np.where(valid, vb - va, 0).astype(np.float32)
@@ -368,17 +399,27 @@ def compare(scene_a: dict, scene_b: dict, geom4326, expr: str, resolution: str =
     n = int(valid.sum())
     stats = indices.statistics(diff, valid, sa.inside)
     summary = {
-        "mean_a": round(float(va[valid].mean()), 4) if n else None, "mean_b": round(float(vb[valid].mean()), 4) if n else None,
-        "mean_change": stats["mean"], "threshold": threshold,
+        "mean_a": round(float(va[valid].mean()), 4) if n else None,
+        "mean_b": round(float(vb[valid].mean()), 4) if n else None,
+        "mean_change": stats["mean"],
+        "threshold": threshold,
         "rose_pct": round(100 * float((diff[valid] > threshold).sum()) / max(n, 1), 1),
         "fell_pct": round(100 * float((diff[valid] < -threshold).sum()) / max(n, 1), 1),
     }
     summary["steady_pct"] = round(100 - summary["rose_pct"] - summary["fell_pct"], 1) if n else None
     meta = _meta(scene_a, sa, codes, grid, {"read": t1 - t0, "compute": t2 - t1, "render": t3 - t2})
     meta |= {"formula": expr.strip(), "scene_b": {"scene_id": scene_b["id"], "date": scene_b.get("date"), "cloud_cover": scene_b.get("cloud_cover")}}
-    return {"kind": "compare", "png": _data_url(png), "corners": indices.corners(sa.transform, diff.shape, sa.crs), "stats": stats,
-            "change": summary, "histogram": _histogram(diff, valid, -span, span), "range": [round(-span, 4), round(span, 4)],
-            "ramp": CHANGE_RAMP, "meta": meta}
+    return {
+        "kind": "compare",
+        "png": _data_url(png),
+        "corners": indices.corners(sa.transform, diff.shape, sa.crs),
+        "stats": stats,
+        "change": summary,
+        "histogram": _histogram(diff, valid, -span, span),
+        "range": [round(-span, 4), round(span, 4)],
+        "ramp": CHANGE_RAMP,
+        "meta": meta,
+    }
 
 
 # ------------------------------------------------------------------ time series of any formula
@@ -396,8 +437,7 @@ def series_point(scene: dict, geom4326, expr: str, resolution: str = "10") -> di
     return {"scene_id": scene["id"], "date": scene.get("date"), "cloud_cover": scene.get("cloud_cover"), **stats}
 
 
-def series(scenes: list[dict], geom4326, expr: str, resolution: str = "10", min_clear: float = 0.3,
-           on_progress: Callable[[float], None] | None = None, workers: int = 6) -> dict:
+def series(scenes: list[dict], geom4326, expr: str, resolution: str = "10", min_clear: float = 0.3, on_progress: Callable[[float], None] | None = None, workers: int = 6) -> dict:
     """One point per scene, read concurrently (each scene is a handful of ranged HTTP reads of only the field's blocks).
     Scenes with too few clear pixels in the field are reported, not plotted; one failing scene never fails the series."""
     from concurrent.futures import ThreadPoolExecutor
@@ -431,8 +471,7 @@ def series(scenes: list[dict], geom4326, expr: str, resolution: str = "10", min_
         if days[-1] > 0:
             slope = float(np.polyfit(days, means, 1)[0])
             trend = {"per_30_days": round(slope * 30, 4), "first": round(float(means[0]), 4), "last": round(float(means[-1]), 4)}
-    return {"formula": expr.strip(), "points": points, "skipped": skipped, "scenes": len(scenes), "trend": trend,
-            "elapsed_ms": round((time.perf_counter() - t0) * 1000)}
+    return {"formula": expr.strip(), "points": points, "skipped": skipped, "scenes": len(scenes), "trend": trend, "elapsed_ms": round((time.perf_counter() - t0) * 1000)}
 
 
 # ------------------------------------------------------------------ GeoTIFF export (scientific values, native grid and CRS)
@@ -460,21 +499,42 @@ def geotiff(scene: dict, geom4326, *, bands: list[str] | None = None, expr: str 
         layers = [np.where(st.inside & np.isfinite(st.bands[BY_CODE[c]["key"]]), st.bands[BY_CODE[c]["key"]], np.nan).astype(np.float32) for c in codes]
         names = [f"{c} {BY_CODE[c]['name']} ({BY_CODE[c]['nm']} nm, surface reflectance)" for c in codes]
     h, w = st.inside.shape
-    profile = {"driver": "GTiff", "height": h, "width": w, "count": len(layers), "dtype": "float32", "crs": st.crs,
-               "transform": st.transform, "nodata": float("nan"), "compress": "deflate", "predictor": 3, "tiled": w >= 256 and h >= 256}
+    profile = {
+        "driver": "GTiff",
+        "height": h,
+        "width": w,
+        "count": len(layers),
+        "dtype": "float32",
+        "crs": st.crs,
+        "transform": st.transform,
+        "nodata": float("nan"),
+        "compress": "deflate",
+        "predictor": 3,
+        "tiled": w >= 256 and h >= 256,
+    }
     with MemoryFile() as mem:
         with mem.open(**profile) as dst:
             for i, (arr, name) in enumerate(zip(layers, names), start=1):
                 dst.write(arr, i)
                 dst.set_band_description(i, name[:200])
-            dst.update_tags(scene_id=scene["id"], date=scene.get("date") or "", source="Sentinel-2 L2A",
-                            provider="Sentinel Hub" if scene.get("provider") == "sentinel-hub" else "Earth Search (AWS Open Data)",
-                            mask="clouds, shadows, snow and no-data set to NaN" if expr else "outside the field set to NaN")
+            dst.update_tags(
+                scene_id=scene["id"],
+                date=scene.get("date") or "",
+                source="Sentinel-2 L2A",
+                provider="Sentinel Hub" if scene.get("provider") == "sentinel-hub" else "Earth Search (AWS Open Data)",
+                mask="clouds, shadows, snow and no-data set to NaN" if expr else "outside the field set to NaN",
+            )
         data = mem.read()
     label = re.sub(r"[^A-Za-z0-9]+", "-", (expr and "index") or "-".join(codes)).strip("-").lower()
     return data, f"{scene.get('date') or scene['id']}_{label}_{grid}m.tif"
 
 
 def catalogue() -> dict:
-    return {"bands": BANDS, "composites": COMPOSITES, "indices": PRESETS, "ramps": {k: indices.RAMPS[k] for k in RAMP_IDS},
-            "functions": sorted(_FUNCS), "note": "B10 (cirrus) is only in L1C products; L2A carries B01–B09, B8A, B11, B12 and the scene classification."}
+    return {
+        "bands": BANDS,
+        "composites": COMPOSITES,
+        "indices": PRESETS,
+        "ramps": {k: indices.RAMPS[k] for k in RAMP_IDS},
+        "functions": sorted(_FUNCS),
+        "note": "B10 (cirrus) is only in L1C products; L2A carries B01–B09, B8A, B11, B12 and the scene classification.",
+    }

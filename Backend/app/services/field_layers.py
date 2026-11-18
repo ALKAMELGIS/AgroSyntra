@@ -6,6 +6,7 @@ gridded as cell medians at 10 m with small gaps filled; sparse lab samples (abou
 interpolated over the field by inverse-distance weighting from the nearest samples. Grids stay in the field's UTM
 zone; the map image is rendered with a fixed colour ramp per kind.
 """
+
 from __future__ import annotations
 
 import re
@@ -34,10 +35,26 @@ RAMPS = {
 _EC_HINTS = [r"^ec_?sh", r"^ec_?shallow", r"^eca_?sh", r"^ec_?dp", r"^ec_?deep", r"^eca", r"^ec(_|$)", r"^emv", r"^emh", r"cond", r"^ec"]
 _RATE_HINTS = [r"applied", r"app_?rate", r"^rate", r"actual", r"as_?applied", r"product", r"dose", r"target"]
 _SOIL_HINTS = {
-    "ph": r"^p_?h(_|$|\b)", "om": r"^(om|soc|organic)", "n": r"^(n|no3|nitrate|n_?tot)(_|$)", "p": r"^(p|p_?olsen|olsen|p2o5|p_?bray)(_|$)",
-    "k": r"^(k|k2o|k_?exch)(_|$)", "ec": r"^(ec|ece|salinity|ec_?e)(_|$)", "ca": r"^ca(_|$)", "mg": r"^mg(_|$)", "s": r"^(s|so4)(_|$)",
-    "zn": r"^zn(_|$)", "fe": r"^fe(_|$)", "mn": r"^mn(_|$)", "cu": r"^cu(_|$)", "b": r"^b(_|$)", "na": r"^(na|esp|sar)(_|$)",
-    "cec": r"^cec", "clay": r"^clay", "sand": r"^sand", "silt": r"^silt", "moisture": r"moist",
+    "ph": r"^p_?h(_|$|\b)",
+    "om": r"^(om|soc|organic)",
+    "n": r"^(n|no3|nitrate|n_?tot)(_|$)",
+    "p": r"^(p|p_?olsen|olsen|p2o5|p_?bray)(_|$)",
+    "k": r"^(k|k2o|k_?exch)(_|$)",
+    "ec": r"^(ec|ece|salinity|ec_?e)(_|$)",
+    "ca": r"^ca(_|$)",
+    "mg": r"^mg(_|$)",
+    "s": r"^(s|so4)(_|$)",
+    "zn": r"^zn(_|$)",
+    "fe": r"^fe(_|$)",
+    "mn": r"^mn(_|$)",
+    "cu": r"^cu(_|$)",
+    "b": r"^b(_|$)",
+    "na": r"^(na|esp|sar)(_|$)",
+    "cec": r"^cec",
+    "clay": r"^clay",
+    "sand": r"^sand",
+    "silt": r"^silt",
+    "moisture": r"moist",
 }
 _IGNORE = re.compile(r"^(id|fid|objectid|sample|sample_?id|point|no|num|number|elev|elevation|alt|altitude|time|date|heading|speed|depth|gps|hdop|pdop|sats?)(_|$)", re.I)
 UNITS = {"ec": "mS/m", "as_applied": "kg/ha"}
@@ -66,8 +83,7 @@ def describe(p: ym.Points, field_geom, kind: str) -> dict:
     cols = []
     for n in names:
         a = p.cols[n][np.isfinite(p.cols[n])]
-        cols.append({"name": n, "min": float(a.min()) if a.size else None, "max": float(a.max()) if a.size else None,
-                     "median": float(np.median(a)) if a.size else None, "valid": int(a.size)})
+        cols.append({"name": n, "min": float(a.min()) if a.size else None, "max": float(a.max()) if a.size else None, "median": float(np.median(a)) if a.size else None, "valid": int(a.size)})
     if kind == "ec":
         pick = [c for c in (_first(names, [h]) for h in (r"^ec_?sh|^eca_?sh|^ec_?shallow|^emv", r"^ec_?dp|^ec_?deep|^emh")) if c]
         pick = list(dict.fromkeys(pick)) or [c for c in [_first(names, _EC_HINTS)] if c]
@@ -81,9 +97,15 @@ def describe(p: ym.Points, field_geom, kind: str) -> dict:
     inside = ym._inside_mask(p, gp, crs, buffer_m=0)
     area = max(gp.area / 10_000, 1e-6)
     density = float(inside.sum()) / area
-    return {"n_points": int(p.lon.size), "columns": cols, "suggested": pick, "unit": UNITS.get(kind, ""),
-            "inside_pct": round(100 * float(inside.mean()), 1), "points_per_ha": round(density, 2),
-            "method": "idw" if density < SPARSE_PER_HA else "grid"}
+    return {
+        "n_points": int(p.lon.size),
+        "columns": cols,
+        "suggested": pick,
+        "unit": UNITS.get(kind, ""),
+        "inside_pct": round(100 * float(inside.mean()), 1),
+        "points_per_ha": round(density, 2),
+        "method": "idw" if density < SPARSE_PER_HA else "grid",
+    }
 
 
 def _grid_frame(gp):
@@ -100,12 +122,12 @@ def _idw(xs: np.ndarray, ys: np.ndarray, vs: np.ndarray, gx: np.ndarray, gy: np.
     out = np.empty(gx.size, np.float64)
     pts = np.stack([xs, ys], 1)
     for s in range(0, gx.size, 20_000):
-        q = np.stack([gx[s:s + 20_000], gy[s:s + 20_000]], 1)
+        q = np.stack([gx[s : s + 20_000], gy[s : s + 20_000]], 1)
         d2 = ((q[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
         idx = np.argpartition(d2, k - 1, axis=1)[:, :k] if k < xs.size else np.broadcast_to(np.arange(xs.size), (q.shape[0], xs.size))
         dk = np.take_along_axis(d2, idx, 1)
         w = 1.0 / np.maximum(dk, 1e-6) ** (power / 2)
-        out[s:s + 20_000] = (w * vs[idx]).sum(1) / w.sum(1)
+        out[s : s + 20_000] = (w * vs[idx]).sum(1) / w.sum(1)
     return out
 
 
@@ -159,14 +181,14 @@ def build(p: ym.Points, field_geom, kind: str, column: str) -> dict:
             if not gap.any():
                 break
             pd = np.pad(grid, 1, constant_values=np.nan)
-            nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+            nb = np.stack([pd[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
             cnt = np.isfinite(nb).sum(0)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 m = np.nanmean(nb, axis=0)
             grid = np.where(gap & (cnt >= 2), m, grid).astype(np.float32)
         pd = np.pad(grid, 1, constant_values=np.nan)
-        nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+        nb = np.stack([pd[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             grid = np.where(np.isfinite(grid), np.nanmean(nb, axis=0), np.nan).astype(np.float32)
@@ -184,22 +206,39 @@ def build(p: ym.Points, field_geom, kind: str, column: str) -> dict:
     cell_ha = CELL * CELL / 10_000
     classes = []
     for label, m in (("low", vals <= t1), ("medium", (vals > t1) & (vals <= t2)), ("high", vals > t2)):
-        classes.append({"class": label, "area_ha": round(float(m.sum()) * cell_ha, 2), "share_pct": round(100 * float(m.mean()), 1),
-                        "mean": round(float(vals[m].mean()), 4) if m.any() else None})
+        classes.append({"class": label, "area_ha": round(float(m.sum()) * cell_ha, 2), "share_pct": round(100 * float(m.mean()), 1), "mean": round(float(vals[m].mean()), 4) if m.any() else None})
     stats = {
-        "mean": round(float(vals.mean()), 4), "median": round(float(np.median(vals)), 4), "p10": round(float(np.percentile(vals, 10)), 4),
-        "p90": round(float(np.percentile(vals, 90)), 4), "min": round(float(vals.min()), 4), "max": round(float(vals.max()), 4),
+        "mean": round(float(vals.mean()), 4),
+        "median": round(float(np.median(vals)), 4),
+        "p10": round(float(np.percentile(vals, 10)), 4),
+        "p90": round(float(np.percentile(vals, 90)), 4),
+        "min": round(float(vals.min()), 4),
+        "max": round(float(vals.max()), 4),
         "cv_pct": round(float(vals.std() / vals.mean() * 100), 1) if vals.mean() else None,
-        "coverage_pct": round(100 * float(valid.sum()) / max(int(inside.sum()), 1), 1), "area_ha": round(float(inside.sum()) * cell_ha, 2),
-        "points_raw": n_raw, "points_used": n_in - removed, "outliers_removed": removed, "classes": classes,
+        "coverage_pct": round(100 * float(valid.sum()) / max(int(inside.sum()), 1), 1),
+        "area_ha": round(float(inside.sum()) * cell_ha, 2),
+        "points_raw": n_raw,
+        "points_used": n_in - removed,
+        "outliers_removed": removed,
+        "classes": classes,
     }
     st = SimpleNamespace(valid=valid, inside=inside, transform=transform, geom_proj=gp)
     png = indices.render_smooth(np.where(valid, grid, 0).astype(np.float32), st, RAMPS[kind], vmin, vmax, upscale=4)
     samples = None
     if sparse:
         samples = [[round(float(a), 7), round(float(b), 7), round(float(c), 4)] for a, b, c in zip(p.lon[ok], p.lat[ok], v[ok], strict=False)][:2000]
-    return {"grid": grid, "transform": transform, "crs": crs, "stats": stats, "png": png, "range": [round(vmin, 4), round(vmax, 4)],
-            "corners": indices.corners(transform, grid.shape, crs), "method": method, "ramp": RAMPS[kind], "samples": samples}
+    return {
+        "grid": grid,
+        "transform": transform,
+        "crs": crs,
+        "stats": stats,
+        "png": png,
+        "range": [round(vmin, 4), round(vmax, 4)],
+        "corners": indices.corners(transform, grid.shape, crs),
+        "method": method,
+        "ramp": RAMPS[kind],
+        "samples": samples,
+    }
 
 
 ZONE_COUNTS = (3, 5, 7)
@@ -229,7 +268,7 @@ def zones(grid: np.ndarray, transform, crs, field_geom, n: int, method: str, min
     h, w = sm.shape
     for _ in range(2):
         pd = np.pad(sm, 1, constant_values=np.nan)
-        nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+        nb = np.stack([pd[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             sm = np.where(valid, np.nanmean(nb, axis=0), np.nan)
@@ -240,17 +279,20 @@ def zones(grid: np.ndarray, transform, crs, field_geom, n: int, method: str, min
         if np.isfinite(filled).all():
             break
         pd = np.pad(filled, 1, constant_values=np.nan)
-        nb = np.stack([pd[dr:dr + h, dc:dc + w] for dr in range(3) for dc in range(3)])
+        nb = np.stack([pd[dr : dr + h, dc : dc + w] for dr in range(3) for dc in range(3)])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             filled = np.where(np.isfinite(filled), filled, np.nanmean(nb, axis=0))
     filled = np.where(np.isfinite(filled), filled, float(np.nanmean(sm)))
     fy = (np.arange(h * up) + 0.5) / up - 0.5
     fx_ = (np.arange(w * up) + 0.5) / up - 0.5
-    y0 = np.clip(np.floor(fy).astype(int), 0, h - 1); y1 = np.clip(y0 + 1, 0, h - 1); wy = np.clip(fy - y0, 0, 1)[:, None]
-    x0 = np.clip(np.floor(fx_).astype(int), 0, w - 1); x1 = np.clip(x0 + 1, 0, w - 1); wx = np.clip(fx_ - x0, 0, 1)[None, :]
-    fine = ((filled[y0][:, x0] * (1 - wx) + filled[y0][:, x1] * wx) * (1 - wy)
-            + (filled[y1][:, x0] * (1 - wx) + filled[y1][:, x1] * wx) * wy)
+    y0 = np.clip(np.floor(fy).astype(int), 0, h - 1)
+    y1 = np.clip(y0 + 1, 0, h - 1)
+    wy = np.clip(fy - y0, 0, 1)[:, None]
+    x0 = np.clip(np.floor(fx_).astype(int), 0, w - 1)
+    x1 = np.clip(x0 + 1, 0, w - 1)
+    wx = np.clip(fx_ - x0, 0, 1)[None, :]
+    fine = (filled[y0][:, x0] * (1 - wx) + filled[y0][:, x1] * wx) * (1 - wy) + (filled[y1][:, x0] * (1 - wx) + filled[y1][:, x1] * wx) * wy
     ftr = transform * Affine.scale(1 / up)
     field_proj = geo.project(field_geom, "EPSG:4326", crs)
     fvalid = np.repeat(np.repeat(valid, up, 0), up, 1) | geometry_mask([mapping(field_proj)], fine.shape, ftr, invert=True)
@@ -269,8 +311,6 @@ def zones(grid: np.ndarray, transform, crs, field_geom, n: int, method: str, min
     ranges = []
     for c in range(1, n + 1):
         m = (classes == c) & valid
-        ranges.append({"zone_class": c, "min": round(float(smooth[m].min()), 4) if m.any() else None,
-                       "max": round(float(smooth[m].max()), 4) if m.any() else None})
-    stats = {"breaks": [round(float(b), 4) for b in brk], "ranges": ranges, "min_zone_ha": round(min_zone_ha, 2),
-             "field_mean": round(float(values[valid].mean()), 4)}
+        ranges.append({"zone_class": c, "min": round(float(smooth[m].min()), 4) if m.any() else None, "max": round(float(smooth[m].max()), 4) if m.any() else None})
+    stats = {"breaks": [round(float(b), 4) for b in brk], "ranges": ranges, "min_zone_ha": round(min_zone_ha, 2), "field_mean": round(float(values[valid].mean()), 4)}
     return {"zones": out, "stats": stats}

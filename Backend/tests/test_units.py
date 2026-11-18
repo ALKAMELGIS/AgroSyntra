@@ -1,4 +1,5 @@
 """Pure unit tests (no database or network)."""
+
 import io
 import json
 import zipfile
@@ -27,6 +28,7 @@ def test_password_hash_roundtrip():
 
 def test_access_token_roundtrip():
     import uuid
+
     uid = uuid.uuid4()
     assert decode_access_token(create_access_token(uid)) == uid
     assert decode_access_token("garbage") is None
@@ -92,7 +94,7 @@ def test_index_math_and_stats():
 
 
 def _synthetic(shape_=(60, 80)):
-    yy, xx = np.mgrid[0:shape_[0], 0:shape_[1]]
+    yy, xx = np.mgrid[0 : shape_[0], 0 : shape_[1]]
     return (0.3 + 0.5 * xx / shape_[1]).astype(np.float32)  # productivity gradient west→east
 
 
@@ -112,6 +114,7 @@ def test_zoning_pipeline_on_synthetic_gradient():
     assert stable is not None and stable.mean() > 0.9  # same pattern both seasons → stable
     # vectorize in a UTM zone 36N grid
     from pyproj import CRS
+
     crs = CRS.from_epsg(32636)
     transform = Affine(10, 0, 500000, 0, -10, 5372000)
     field_proj = Polygon([(500000, 5372000), (500800, 5372000), (500800, 5371400), (500000, 5371400)])
@@ -119,6 +122,7 @@ def test_zoning_pipeline_on_synthetic_gradient():
     assert [z["zone_class"] for z in zones] == [1, 2, 3]
     total = sum(z["area_ha"] for z in zones)
     from app.services.geo import area_ha, project
+
     assert total == pytest.approx(area_ha(project(field_proj, crs, "EPSG:4326")), rel=1e-4)  # exact coverage of the field
     assert total == pytest.approx(48, rel=0.003)  # 800 m × 600 m (UTM scale factor)
     assert zones[0]["mean_value"] < zones[2]["mean_value"]
@@ -193,17 +197,30 @@ def test_scale_offset_respects_earth_search_harmonization():
 
 def test_all_index_formulas_on_known_reflectances():
     # healthy canopy: low red/blue, high NIR, moderate SWIR
-    b = {k: np.full((2, 2), v, np.float32) for k, v in
-         {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+    b = {k: np.full((2, 2), v, np.float32) for k, v in {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
     expect = {
-        "ndvi": (0.40 - 0.04) / 0.44, "ndmi": (0.40 - 0.20) / 0.60, "ndwi": (0.06 - 0.40) / 0.46,
-        "savi": 1.5 * 0.36 / (0.44 + 0.5), "gndvi": 0.34 / 0.46, "ndre": 0.30 / 0.50, "reci": 0.40 / 0.10 - 1,
-        "cigreen": 0.40 / 0.06 - 1, "cire": 0.40 / 0.25 - 1, "psri": (0.04 - 0.03) / 0.25, "vari": (0.06 - 0.04) / (0.06 + 0.04 - 0.03),
-        "mndwi": (0.06 - 0.20) / 0.26, "lswi": (0.40 - 0.20) / 0.60,
-        "ndii": 0.22 / 0.62, "nbr": 0.30 / 0.50, "evi": 2.5 * 0.36 / (0.40 + 0.24 - 0.225 + 1),
-        "msavi": (1.8 - np.sqrt(1.8 ** 2 - 8 * 0.36)) / 2,
-        "msi": 0.20 / 0.40, "bsi": ((0.20 + 0.04) - (0.40 + 0.03)) / ((0.20 + 0.04) + (0.40 + 0.03)), "ndti": 0.10 / 0.30,
-        "si": np.sqrt(0.03 * 0.04), "cmr": 0.20 / 0.10,
+        "ndvi": (0.40 - 0.04) / 0.44,
+        "ndmi": (0.40 - 0.20) / 0.60,
+        "ndwi": (0.06 - 0.40) / 0.46,
+        "savi": 1.5 * 0.36 / (0.44 + 0.5),
+        "gndvi": 0.34 / 0.46,
+        "ndre": 0.30 / 0.50,
+        "reci": 0.40 / 0.10 - 1,
+        "cigreen": 0.40 / 0.06 - 1,
+        "cire": 0.40 / 0.25 - 1,
+        "psri": (0.04 - 0.03) / 0.25,
+        "vari": (0.06 - 0.04) / (0.06 + 0.04 - 0.03),
+        "mndwi": (0.06 - 0.20) / 0.26,
+        "lswi": (0.40 - 0.20) / 0.60,
+        "ndii": 0.22 / 0.62,
+        "nbr": 0.30 / 0.50,
+        "evi": 2.5 * 0.36 / (0.40 + 0.24 - 0.225 + 1),
+        "msavi": (1.8 - np.sqrt(1.8**2 - 8 * 0.36)) / 2,
+        "msi": 0.20 / 0.40,
+        "bsi": ((0.20 + 0.04) - (0.40 + 0.03)) / ((0.20 + 0.04) + (0.40 + 0.03)),
+        "ndti": 0.10 / 0.30,
+        "si": np.sqrt(0.03 * 0.04),
+        "cmr": 0.20 / 0.10,
     }
     assert set(expect) == set(indices.INDEX_DEFS)
     for ix, v in expect.items():
@@ -221,6 +238,7 @@ def test_composite_png_is_rgba_and_masks_outside():
     inside = np.ones((3, 3), bool)
     inside[0, 0] = False
     from PIL import Image
+
     img = Image.open(io.BytesIO(indices.composite_png(b, inside, "truecolor", upscale=1)))
     assert img.mode == "RGBA" and img.size == (3, 3)
     assert img.getpixel((0, 0))[3] == 0 and img.getpixel((1, 1))[3] == 255
@@ -257,6 +275,7 @@ def test_coverage_has_no_gaps_or_overlaps_with_clouds_and_ragged_boundary():
     classes, _ = zoning.classify(pi, valid, 4, "quantile")
     zones = zoning.vectorize(classes, valid, transform, CRS.from_epsg(32636), field_proj, 4, pi)
     from app.services.geo import project
+
     parts = [project(z["geom"], "EPSG:4326", CRS.from_epsg(32636)) for z in zones]
     overlap = sum(parts[i].intersection(parts[j]).area for i in range(len(parts)) for j in range(i + 1, len(parts)))
     gap = field_proj.difference(unary_union(parts)).area
@@ -307,8 +326,7 @@ def test_prescription_summary_validation_quantities_cost_and_trial():
     z1 = MultiPolygon([Polygon([(minx, miny), (mid, miny), (mid, maxy), (minx, maxy)])])
     z2 = MultiPolygon([Polygon([(mid, miny), (maxx, miny), (maxx, maxy), (mid, maxy)])])
     zones = [{"zone_class": 1, "geom": z1, "area_ha": geo.area_ha(z1)}, {"zone_class": 2, "geom": z2, "area_ha": geo.area_ha(z2)}]
-    prod = {"name": "Urea", "unit": "kg/ha", "standard_rate": 100, "rates": {"1": 80, "2": 120}, "min_rate": 50, "max_rate": 150,
-            "price_per_unit": 0.5, "currency": "USD"}
+    prod = {"name": "Urea", "unit": "kg/ha", "standard_rate": 100, "rates": {"1": 80, "2": 120}, "min_rate": 50, "max_rate": 150, "price_per_unit": 0.5, "currency": "USD"}
     s = exports.prescription_summary(zones, [prod], field_area=field_ha)
     p = s["products"][0]
     assert s["valid"] and not s["errors"] and s["coverage_pct"] == pytest.approx(100, abs=0.1)
@@ -351,10 +369,10 @@ def test_zone_edit_merge_split_reclassify():
     g, _ = geo.validate_field_geometry(FIELD)
     minx, miny, maxx, maxy = g.bounds
     mid = (minx + maxx) / 2
-    rows = [{"id": "a", "zone_class": 1, "geom": MultiPolygon([Polygon([(minx, miny), (mid, miny), (mid, maxy), (minx, maxy)])]), "area_ha": 7.0,
-             "mean_value": 0.9, "homogeneity_pct": None, "stable_pct": None},
-            {"id": "b", "zone_class": 3, "geom": MultiPolygon([Polygon([(mid, miny), (maxx, miny), (maxx, maxy), (mid, maxy)])]), "area_ha": 8.0,
-             "mean_value": 1.1, "homogeneity_pct": None, "stable_pct": None}]
+    rows = [
+        {"id": "a", "zone_class": 1, "geom": MultiPolygon([Polygon([(minx, miny), (mid, miny), (mid, maxy), (minx, maxy)])]), "area_ha": 7.0, "mean_value": 0.9, "homogeneity_pct": None, "stable_pct": None},
+        {"id": "b", "zone_class": 3, "geom": MultiPolygon([Polygon([(mid, miny), (maxx, miny), (maxx, maxy), (mid, maxy)])]), "area_ha": 8.0, "mean_value": 1.1, "homogeneity_pct": None, "stable_pct": None},
+    ]
     merged = zone_edit.apply(rows, "merge", n_zones=3, field_geom=g, zone_ids=["a", "b"])
     assert len(merged) == 1 and merged[0]["zone_class"] == 3 and merged[0]["mean_value"] == pytest.approx((0.9 * 7 + 1.1 * 8) / 15, abs=1e-4)
     cut = {"type": "LineString", "coordinates": [[minx - 0.001, (miny + maxy) / 2], [mid + 0.0001, (miny + maxy) / 2]]}
@@ -394,8 +412,18 @@ def test_read_bands_real_geotiffs_parallel_mixed_resolution(tmp_path):
 
     x0, y0 = 360000.0, 2690000.0  # UTM 40N near Al Ain
     crs = "EPSG:32640"
-    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500), "rededge2": (20, 2500),
-            "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
+    spec = {
+        "blue": (10, 400),
+        "green": (10, 700),
+        "red": (10, 500),
+        "nir": (10, 3500),
+        "rededge1": (20, 1500),
+        "rededge2": (20, 2500),
+        "nir08": (20, 3600),
+        "swir16": (20, 2000),
+        "swir22": (20, 1100),
+        "scl": (20, 4),
+    }
     assets = {}
     for name, (res, val) in spec.items():
         n = int(2000 / res)
@@ -408,6 +436,7 @@ def test_read_bands_real_geotiffs_parallel_mixed_resolution(tmp_path):
         assets[name] = {"href": str(path), "scale": 1e-4 if name != "scl" else None, "offset": 0.0 if name != "scl" else None}
     scene = {"id": "LOCAL_TEST", "date": "2026-01-15", "assets": assets, "boa_offset_applied": True}
     from app.services.geo import project
+
     field = project(Polygon([(360300, 2689700), (361700, 2689700), (361700, 2688300), (360300, 2688300)]), crs, "EPSG:4326")
     st = indices.read_bands(scene, field, ["nir", "red", "rededge1", "swir16"])
     assert set(st.bands) == {"nir", "red", "rededge1", "swir16", "scl"}
@@ -439,8 +468,18 @@ def test_live_tile_from_real_geotiffs(tmp_path):
     from app.services.geo import project
 
     x0, y0, crs = 360000.0, 2690000.0, "EPSG:32640"
-    spec = {"blue": (10, 400), "green": (10, 700), "red": (10, 500), "nir": (10, 3500), "rededge1": (20, 1500), "rededge2": (20, 2500),
-            "nir08": (20, 3600), "swir16": (20, 2000), "swir22": (20, 1100), "scl": (20, 4)}
+    spec = {
+        "blue": (10, 400),
+        "green": (10, 700),
+        "red": (10, 500),
+        "nir": (10, 3500),
+        "rededge1": (20, 1500),
+        "rededge2": (20, 2500),
+        "nir08": (20, 3600),
+        "swir16": (20, 2000),
+        "swir22": (20, 1100),
+        "scl": (20, 4),
+    }
     assets = {}
     for name, (res, val) in spec.items():
         n = int(4000 / res)
@@ -455,8 +494,8 @@ def test_live_tile_from_real_geotiffs(tmp_path):
     field = project(Polygon([(360500, 2689500), (363500, 2689500), (363500, 2686500), (360500, 2686500)]), crs, "EPSG:4326")
     lon, lat = field.centroid.x, field.centroid.y
     z = 14
-    x = int((lon + 180) / 360 * 2 ** z)
-    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2 ** z)
+    x = int((lon + 180) / 360 * 2**z)
+    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * 2**z)
     png = live_tiles.render(scene, field, "ndvi", z, x, y)
     img = np.asarray(Image.open(_io.BytesIO(png)).convert("RGBA"))
     assert img.shape == (256, 256, 4)
@@ -495,8 +534,7 @@ def test_index_image_draws_clouds_as_clouds():
     red[10:30, 10:30] = np.linspace(0.3, 0.6, 20)[None, :]  # a cloud is bright, with texture
     nir = np.full((n, n), 0.4, np.float32)
     valid = inside & ~np.isin(scl, indices.SCL_INVALID)
-    st = indices.BandStack({"red": red, "nir": nir, "scl": scl}, inside, valid, Affine(10, 0, 0, 0, -10, n * 10), "EPSG:32640",
-                           box(0, 0, n * 10, n * 10))
+    st = indices.BandStack({"red": red, "nir": nir, "scl": scl}, inside, valid, Affine(10, 0, 0, 0, -10, n * 10), "EPSG:32640", box(0, 0, n * 10, n * 10))
     png = indices.render_smooth(indices.compute("ndvi", st.bands), st, indices.RAMPS["ndvi"], 0, 1, clouds=True)
     img = np.asarray(Image.open(_io.BytesIO(png)).convert("RGBA")).astype(int)
     up = img.shape[0] // n

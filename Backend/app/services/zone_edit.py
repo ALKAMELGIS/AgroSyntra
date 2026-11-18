@@ -2,6 +2,7 @@
 
 Every edit returns a list of zone rows for a NEW version of the map; the source map is never modified, so
 prescriptions built on it stay reproducible."""
+
 from typing import Any
 
 from shapely.geometry import MultiPolygon, Polygon, shape
@@ -25,8 +26,7 @@ def _weighted(rows: list[dict], key: str) -> float | None:
     return round(sum(v * w for v, w in vals) / a, 4) if a else None
 
 
-def apply(rows: list[dict], op: str, *, n_zones: int, field_geom, zone_ids: list[str] | None = None,
-          zone_class: int | None = None, line: dict | None = None, features: list[dict] | None = None) -> list[dict]:
+def apply(rows: list[dict], op: str, *, n_zones: int, field_geom, zone_ids: list[str] | None = None, zone_class: int | None = None, line: dict | None = None, features: list[dict] | None = None) -> list[dict]:
     """rows: [{id, zone_class, geom (WGS84 MultiPolygon), area_ha, mean_value, homogeneity_pct, stable_pct}]."""
     ids = [str(i) for i in (zone_ids or [])]
     by_id = {str(r["id"]): r for r in rows}
@@ -47,9 +47,15 @@ def apply(rows: list[dict], op: str, *, n_zones: int, field_geom, zone_ids: list
         sel = [by_id[i] for i in ids]
         cls = zone_class or max(sel, key=lambda r: r["area_ha"])["zone_class"]
         merged = _mp(unary_union([r["geom"] for r in sel]).buffer(0))
-        new = {"id": None, "zone_class": cls, "geom": merged, "area_ha": round(geo.area_ha(merged), 4),
-               "mean_value": _weighted(sel, "mean_value"), "homogeneity_pct": _weighted(sel, "homogeneity_pct"),
-               "stable_pct": _weighted(sel, "stable_pct")}
+        new = {
+            "id": None,
+            "zone_class": cls,
+            "geom": merged,
+            "area_ha": round(geo.area_ha(merged), 4),
+            "mean_value": _weighted(sel, "mean_value"),
+            "homogeneity_pct": _weighted(sel, "homogeneity_pct"),
+            "stable_pct": _weighted(sel, "stable_pct"),
+        }
         return [r for r in rows if str(r["id"]) not in ids] + [new]
 
     if op == "split":
@@ -63,8 +69,7 @@ def apply(rows: list[dict], op: str, *, n_zones: int, field_geom, zone_ids: list
         out = [r for r in rows if str(r["id"]) != ids[0]]
         for i, pc in enumerate(sorted(pieces, key=lambda g: -g.area)):
             mp = MultiPolygon([pc])
-            out.append({**src, "id": None, "geom": mp, "area_ha": round(geo.area_ha(mp), 4),
-                        "zone_class": (zone_class if (zone_class and i > 0) else src["zone_class"])})
+            out.append({**src, "id": None, "geom": mp, "area_ha": round(geo.area_ha(mp), 4), "zone_class": (zone_class if (zone_class and i > 0) else src["zone_class"])})
         return out
 
     if op == "replace":
@@ -85,8 +90,7 @@ def apply(rows: list[dict], op: str, *, n_zones: int, field_geom, zone_ids: list
         out = []
         for cls, g in cov:
             mp = _mp(geo.project(g, crs, "EPSG:4326"))
-            out.append({"id": None, "zone_class": cls, "geom": mp, "area_ha": round(geo.area_ha(mp), 4),
-                        "mean_value": None, "homogeneity_pct": None, "stable_pct": None})
+            out.append({"id": None, "zone_class": cls, "geom": mp, "area_ha": round(geo.area_ha(mp), 4), "mean_value": None, "homogeneity_pct": None, "stable_pct": None})
         return out
 
     raise BadRequest("Unknown edit operation")

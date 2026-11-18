@@ -9,6 +9,7 @@ Files go too: index images and their contrast renderings, zone / yield / layer i
 field's storage folders. References kept in JSON (background jobs, report schedules) are cleaned. Map caches that
 could still draw the field are emptied.
 """
+
 from __future__ import annotations
 
 import logging
@@ -77,8 +78,7 @@ def _files(db: Session, ids: dict[str, set]) -> set[str]:
     from app.models import FieldLayer, IndexObservation, Note, YieldMap, ZoneMap
 
     keys: set[str] = set()
-    for model, cols in ((IndexObservation, ("image_key",)), (ZoneMap, ("image_key",)), (YieldMap, ("grid_key", "image_key")),
-                        (FieldLayer, ("grid_key", "image_key"))):
+    for model, cols in ((IndexObservation, ("image_key",)), (ZoneMap, ("image_key",)), (YieldMap, ("grid_key", "image_key")), (FieldLayer, ("grid_key", "image_key"))):
         rows = ids.get(model.__tablename__)
         if not rows:
             continue

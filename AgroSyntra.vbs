@@ -15,7 +15,7 @@ If Not fso.FileExists(desk & "\AgroSyntra.lnk") Then
   lnk.TargetPath = "wscript.exe"
   lnk.Arguments = """" & root & "\AgroSyntra.vbs"""
   lnk.WorkingDirectory = root
-  lnk.IconLocation = root & "\scripts\agrosyntra.ico"
+  lnk.IconLocation = root & "\Platform\scripts\agrosyntra.ico"
   lnk.Description = "Start AgroSyntra"
   lnk.Save
 End If
@@ -25,12 +25,12 @@ startup = sh.SpecialFolders("Startup")
 If Not fso.FileExists(startup & "\AgroSyntra.lnk") Then
   Set lnk = sh.CreateShortcut(startup & "\AgroSyntra.lnk")
   lnk.TargetPath = "wscript.exe"
-  lnk.Arguments = """" & root & "\scripts\autostart.vbs"""
+  lnk.Arguments = """" & root & "\Platform\scripts\autostart.vbs"""
   lnk.WorkingDirectory = root
-  lnk.IconLocation = root & "\scripts\agrosyntra.ico"
+  lnk.IconLocation = root & "\Platform\scripts\agrosyntra.ico"
   lnk.Description = "Start the AgroSyntra servers with Windows"
   lnk.Save
 End If
 
-cmd = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & root & "\scripts\start-all.ps1"" -Quiet"
+cmd = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & root & "\Platform\scripts\start-all.ps1"" -Quiet"
 sh.Run cmd, 0, False

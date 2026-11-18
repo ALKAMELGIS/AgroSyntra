@@ -26,5 +26,28 @@ from app.api.v1 import (
 )
 
 api_router = APIRouter()
-for module in (auth, orgs, fields, imagery, precision, yields, irrigation, farming, alerts, fleet, reports, billing, admin, assistant, spectral, field_layers, gis, integrations, rotation, sensors, openlandmap, telemetry):
+for module in (
+    auth,
+    orgs,
+    fields,
+    imagery,
+    precision,
+    yields,
+    irrigation,
+    farming,
+    alerts,
+    fleet,
+    reports,
+    billing,
+    admin,
+    assistant,
+    spectral,
+    field_layers,
+    gis,
+    integrations,
+    rotation,
+    sensors,
+    openlandmap,
+    telemetry,
+):
     api_router.include_router(module.router)

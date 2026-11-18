@@ -1,15 +1,16 @@
 """Provider connectors. Adding a vendor = one class here + an entry in REGISTRY.
 
-  push      any device / gateway / phone POSTs JSON (or the OsmAnd query string used by the Traccar Client and GPSLogger
-            apps) to a secret URL — works with any tracker that can call a web hook.
-  traccar   a Traccar server (open source): it speaks 200+ GPS tracker protocols (Teltonika, Queclink, Concox, Coban,
-            Ruptela, Meitrack…), so ordinary trackers on any machine, pickup or truck report through it.
-  john_deere  John Deere Operations Center (OAuth 2.0): machines and their location history.
-  trimble   Trimble Agriculture (OAuth 2.0, Trimble Identity) — endpoints configurable, see REST mapping.
-  rest      any other fleet / telematics REST API (CNH AFS Connect, AGCO, Claas, Teltonika FOTA web, Wialon, …):
-            URLs + JSON keys configured on the connection, API key or OAuth bearer token.
-  files     CSV / GPX tracks uploaded by hand (offline loggers, exports from other systems).
+push      any device / gateway / phone POSTs JSON (or the OsmAnd query string used by the Traccar Client and GPSLogger
+          apps) to a secret URL — works with any tracker that can call a web hook.
+traccar   a Traccar server (open source): it speaks 200+ GPS tracker protocols (Teltonika, Queclink, Concox, Coban,
+          Ruptela, Meitrack…), so ordinary trackers on any machine, pickup or truck report through it.
+john_deere  John Deere Operations Center (OAuth 2.0): machines and their location history.
+trimble   Trimble Agriculture (OAuth 2.0, Trimble Identity) — endpoints configurable, see REST mapping.
+rest      any other fleet / telematics REST API (CNH AFS Connect, AGCO, Claas, Teltonika FOTA web, Wialon, …):
+          URLs + JSON keys configured on the connection, API key or OAuth bearer token.
+files     CSV / GPX tracks uploaded by hand (offline loggers, exports from other systems).
 """
+
 from __future__ import annotations
 
 import csv
@@ -65,8 +66,7 @@ class PushConnector(Connector):
     provider = "push"
     label = "GPS trackers & phones (HTTP push)"
     kind = "push"
-    description = ("Any tracker, gateway or phone app that can send HTTP: JSON to the ingest URL, or the OsmAnd protocol "
-                   "(Traccar Client, GPSLogger). New devices appear automatically.")
+    description = "Any tracker, gateway or phone app that can send HTTP: JSON to the ingest URL, or the OsmAnd protocol (Traccar Client, GPSLogger). New devices appear automatically."
     fields = [("speed_unit", "Speed unit sent by the devices (kmh, kn, mps, mph)", False, False, "kmh")]
 
     def parse(self, payload: Any) -> list[Position]:
@@ -101,9 +101,19 @@ class PushConnector(Connector):
             except ValueError:
                 return None
         sp = fnum(q.get("speed"))
-        p = from_mapping({"id": q.get("id") or q.get("deviceid"), "lat": q.get("lat"), "lon": q.get("lon"), "timestamp": q.get("timestamp"),
-                          "speed_kmh": sp * SPEED["kn"] if sp is not None else None, "bearing": q.get("bearing") or q.get("heading"),
-                          "altitude": q.get("altitude"), "ignition": q.get("ignition"), "fuel": q.get("fuel")})
+        p = from_mapping(
+            {
+                "id": q.get("id") or q.get("deviceid"),
+                "lat": q.get("lat"),
+                "lon": q.get("lon"),
+                "timestamp": q.get("timestamp"),
+                "speed_kmh": sp * SPEED["kn"] if sp is not None else None,
+                "bearing": q.get("bearing") or q.get("heading"),
+                "altitude": q.get("altitude"),
+                "ignition": q.get("ignition"),
+                "fuel": q.get("fuel"),
+            }
+        )
         if p and fnum(q.get("batt")) is not None:
             p.extra["batteryLevel"] = fnum(q.get("batt"))
         return p if p and p.valid() else None
@@ -115,8 +125,12 @@ class TraccarConnector(Connector):
     label = "Traccar server (any GPS tracker)"
     kind = "pull"
     description = "Pull devices and positions from a Traccar server — it decodes 200+ tracker protocols (Teltonika, Queclink, Concox…)."
-    fields = [("url", "Server URL", False, True, "https://gps.example.com"), ("email", "User e-mail", False, False, ""),
-              ("password", "Password", True, False, ""), ("token", "API token (instead of e-mail/password)", True, False, "")]
+    fields = [
+        ("url", "Server URL", False, True, "https://gps.example.com"),
+        ("email", "User e-mail", False, False, ""),
+        ("password", "Password", True, False, ""),
+        ("token", "API token (instead of e-mail/password)", True, False, ""),
+    ]
 
     def _client(self) -> httpx.Client:
         url = (self.config.get("url") or "").rstrip("/")
@@ -149,8 +163,7 @@ class TraccarConnector(Connector):
         for d in self._json("/api/devices") or []:
             cat = str(d.get("category") or "").lower()
             kind = {"tractor": "tractor", "truck": "truck", "car": "pickup", "pickup": "pickup", "person": "worker", "helicopter": "drone"}.get(cat, "tractor")
-            out.append(DeviceInfo(external_id=str(d.get("id")), name=d.get("name") or d.get("uniqueId") or str(d.get("id")), kind=kind,
-                                  model=d.get("model") or ""))
+            out.append(DeviceInfo(external_id=str(d.get("id")), name=d.get("name") or d.get("uniqueId") or str(d.get("id")), kind=kind, model=d.get("model") or ""))
         return out
 
     def fetch_positions(self, external_id: str, since: datetime, until: datetime) -> list[Position]:
@@ -174,12 +187,17 @@ class RestConnector(Connector):
     fields = [
         ("devices_url", "Devices URL", False, True, "https://api.example.com/v1/vehicles"),
         ("devices_list_key", "List key in the devices response (dotted, empty = root)", False, False, "data"),
-        ("device_id_key", "Device id key", False, False, "id"), ("device_name_key", "Device name key", False, False, "name"),
+        ("device_id_key", "Device id key", False, False, "id"),
+        ("device_name_key", "Device name key", False, False, "name"),
         ("positions_url", "Positions URL ({device_id}, {from}, {to})", False, True, "https://api.example.com/v1/vehicles/{device_id}/positions?from={from}&to={to}"),
         ("positions_list_key", "List key in the positions response", False, False, "data"),
-        ("lat_key", "Latitude key", False, False, "lat"), ("lon_key", "Longitude key", False, False, "lon"), ("ts_key", "Timestamp key", False, False, "timestamp"),
-        ("speed_key", "Speed key", False, False, "speed"), ("speed_unit", "Speed unit (kmh, kn, mps, mph)", False, False, "kmh"),
-        ("api_key_header", "API key header name", False, False, "Authorization"), ("api_key", "API key / bearer token", True, False, ""),
+        ("lat_key", "Latitude key", False, False, "lat"),
+        ("lon_key", "Longitude key", False, False, "lon"),
+        ("ts_key", "Timestamp key", False, False, "timestamp"),
+        ("speed_key", "Speed key", False, False, "speed"),
+        ("speed_unit", "Speed unit (kmh, kn, mps, mph)", False, False, "kmh"),
+        ("api_key_header", "API key header name", False, False, "Authorization"),
+        ("api_key", "API key / bearer token", True, False, ""),
     ]
     oauth: dict | None = None  # {authorize, token, scope}
     accept = "application/json"
@@ -229,8 +247,14 @@ class RestConnector(Connector):
             did = _get(d, self.config.get("device_id_key") or "id")
             if did is None:
                 continue
-            out.append(DeviceInfo(external_id=str(did), name=str(_get(d, self.config.get("device_name_key") or "name") or did),
-                                  make=str(_get(d, "make.name") or _get(d, "make") or ""), model=str(_get(d, "model.name") or _get(d, "model") or "")))
+            out.append(
+                DeviceInfo(
+                    external_id=str(did),
+                    name=str(_get(d, self.config.get("device_name_key") or "name") or did),
+                    make=str(_get(d, "make.name") or _get(d, "make") or ""),
+                    model=str(_get(d, "model.name") or _get(d, "model") or ""),
+                )
+            )
         return out
 
     def fetch_positions(self, external_id: str, since: datetime, until: datetime) -> list[Position]:
@@ -246,10 +270,16 @@ class RestConnector(Connector):
                 p = from_mapping(r, default_id=external_id, speed_unit=unit)
             else:
                 sp = fnum(_get(r, self.config.get("speed_key") or "speed"))
-                p = Position(external_id=external_id, ts=parse_ts(_get(r, self.config.get("ts_key") or "timestamp")) or datetime.now(UTC),
-                             lat=lat, lon=lon, speed_kmh=sp * SPEED.get(unit, 1.0) if sp is not None else None,
-                             heading=fnum(first(r, "heading", "course", "bearing")), fuel_pct=fnum(first(r, "fuel", "fuelLevel")),
-                             engine_on=fbool(first(r, "ignition", "engine_on")))
+                p = Position(
+                    external_id=external_id,
+                    ts=parse_ts(_get(r, self.config.get("ts_key") or "timestamp")) or datetime.now(UTC),
+                    lat=lat,
+                    lon=lon,
+                    speed_kmh=sp * SPEED.get(unit, 1.0) if sp is not None else None,
+                    heading=fnum(first(r, "heading", "course", "bearing")),
+                    fuel_pct=fnum(first(r, "fuel", "fuelLevel")),
+                    engine_on=fbool(first(r, "ignition", "engine_on")),
+                )
             if p and p.valid():
                 p.external_id = external_id
                 out.append(p)
@@ -268,8 +298,7 @@ class RestConnector(Connector):
         assert self.oauth
         try:
             with httpx.Client(timeout=TIMEOUT, transport=_TRANSPORT.get(self.provider)) as c:
-                r = c.post(self.config.get("token_url") or self.oauth["token"], data=data,
-                           auth=(self.config.get("client_id", ""), self.secrets.get("client_secret", "")), headers={"Accept": "application/json"})
+                r = c.post(self.config.get("token_url") or self.oauth["token"], data=data, auth=(self.config.get("client_id", ""), self.secrets.get("client_secret", "")), headers={"Accept": "application/json"})
         except httpx.HTTPError as e:
             raise ConnectorError(f"{self.label} sign-in unreachable: {e}") from e
         if r.status_code >= 400:
@@ -301,13 +330,20 @@ class JohnDeereConnector(RestConnector):
     provider = "john_deere"
     label = "John Deere Operations Center"
     kind = "oauth"
-    description = ("Machines and location history from John Deere Operations Center (JDLink). Needs an application on "
-                   "developer.deere.com (client id/secret) with the redirect URL shown below, and the organisation id.")
-    fields = [("client_id", "Application (client) id", False, True, ""), ("client_secret", "Client secret", True, True, ""),
-              ("organization_id", "Operations Center organisation id", False, True, "123456"),
-              ("api_base", "API base URL", False, False, "https://partnerapi.deere.com/platform")]
-    oauth = {"authorize": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/authorize",
-             "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token", "scope": "ag1 ag2 eq1 files offline_access"}
+    description = (
+        "Machines and location history from John Deere Operations Center (JDLink). Needs an application on developer.deere.com (client id/secret) with the redirect URL shown below, and the organisation id."
+    )
+    fields = [
+        ("client_id", "Application (client) id", False, True, ""),
+        ("client_secret", "Client secret", True, True, ""),
+        ("organization_id", "Operations Center organisation id", False, True, "123456"),
+        ("api_base", "API base URL", False, False, "https://partnerapi.deere.com/platform"),
+    ]
+    oauth = {
+        "authorize": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/authorize",
+        "token": "https://signin.johndeere.com/oauth2/aus78tnlaysMraFhC1t7/v1/token",
+        "scope": "ag1 ag2 eq1 files offline_access",
+    }
     accept = "application/vnd.deere.axiom.v3+json"
 
     def _base(self) -> str:
@@ -329,9 +365,15 @@ class JohnDeereConnector(RestConnector):
         out = []
         for m in self._list(self._request(f"{self._base()}/organizations/{org}/machines"), "values"):
             kind = str(_get(m, "equipmentType.name") or _get(m, "machineCategories.machineCategory.0.name") or "").lower()
-            out.append(DeviceInfo(external_id=str(m.get("id")), name=m.get("name") or m.get("vin") or str(m.get("id")),
-                                  kind="combine" if "combine" in kind else "sprayer" if "spray" in kind else "tractor",
-                                  make=str(_get(m, "equipmentMake.name") or "John Deere"), model=str(_get(m, "equipmentModel.name") or "")))
+            out.append(
+                DeviceInfo(
+                    external_id=str(m.get("id")),
+                    name=m.get("name") or m.get("vin") or str(m.get("id")),
+                    kind="combine" if "combine" in kind else "sprayer" if "spray" in kind else "tractor",
+                    make=str(_get(m, "equipmentMake.name") or "John Deere"),
+                    model=str(_get(m, "equipmentModel.name") or ""),
+                )
+            )
         return out
 
     def fetch_positions(self, external_id: str, since: datetime, until: datetime) -> list[Position]:
@@ -339,12 +381,16 @@ class JohnDeereConnector(RestConnector):
         out = []
         for v in self._list(self._request(url), "values"):
             pt = v.get("point") or {}
-            p = Position(external_id=external_id, ts=parse_ts(v.get("eventTimestamp") or v.get("gpsFixTimestamp")) or datetime.now(UTC),
-                         lat=fnum(pt.get("lat")) or 0.0, lon=fnum(pt.get("lon")) or 0.0, altitude_m=fnum(_get(v, "altitude.value")))
+            p = Position(
+                external_id=external_id,
+                ts=parse_ts(v.get("eventTimestamp") or v.get("gpsFixTimestamp")) or datetime.now(UTC),
+                lat=fnum(pt.get("lat")) or 0.0,
+                lon=fnum(pt.get("lon")) or 0.0,
+                altitude_m=fnum(_get(v, "altitude.value")),
+            )
             if p.valid():
                 out.append(p)
         return out
-
 
     def send_file(self, name: str, data: bytes) -> str:
         """Upload a file (ISOXML prescription zip) to the organisation's Files in Operations Center — from there it goes to the
@@ -377,7 +423,6 @@ class JohnDeereConnector(RestConnector):
         except httpx.HTTPError as e:
             raise ConnectorError(f"{self.label} unreachable: {e}") from e
         return file_id
-
 
     # ---- field operations (harvest / application / seeding / tillage) → yield maps and operations
     can_import_field_ops = True
@@ -419,9 +464,17 @@ class JohnDeereConnector(RestConnector):
             if not fid:
                 continue
             for op in self._pages(f"{self._base()}/organizations/{org}/fields/{fid}/fieldOperations?{q}"):
-                out.append({"id": str(op.get("id")), "type": str(op.get("fieldOperationType") or "").lower(),
-                            "crop": str(op.get("cropName") or _get(op, "crop.name") or ""), "start": parse_ts(op.get("startDate")),
-                            "end": parse_ts(op.get("endDate")), "provider_field": str(fld.get("name") or fid), "provider_field_id": fid})
+                out.append(
+                    {
+                        "id": str(op.get("id")),
+                        "type": str(op.get("fieldOperationType") or "").lower(),
+                        "crop": str(op.get("cropName") or _get(op, "crop.name") or ""),
+                        "start": parse_ts(op.get("startDate")),
+                        "end": parse_ts(op.get("endDate")),
+                        "provider_field": str(fld.get("name") or fid),
+                        "provider_field_id": fid,
+                    }
+                )
         return [o for o in out if o["id"] and o["id"] != "None"]
 
     def field_operation_file(self, op_id: str) -> bytes | None:
@@ -444,10 +497,8 @@ class TrimbleConnector(RestConnector):
     provider = "trimble"
     label = "Trimble Agriculture"
     kind = "oauth"
-    description = ("Vehicles and positions from Trimble Agriculture via Trimble Identity (OAuth 2.0). Ask Trimble for API access; "
-                   "set the vehicle and position endpoints of your Trimble API plan below.")
-    fields = [("client_id", "Application (client) id", False, True, ""), ("client_secret", "Client secret", True, True, ""),
-              *[f for f in RestConnector.fields if f[0] not in ("api_key_header", "api_key")]]
+    description = "Vehicles and positions from Trimble Agriculture via Trimble Identity (OAuth 2.0). Ask Trimble for API access; set the vehicle and position endpoints of your Trimble API plan below."
+    fields = [("client_id", "Application (client) id", False, True, ""), ("client_secret", "Client secret", True, True, ""), *[f for f in RestConnector.fields if f[0] not in ("api_key_header", "api_key")]]
     oauth = {"authorize": "https://id.trimble.com/oauth/authorize", "token": "https://id.trimble.com/oauth/token", "scope": "openid"}
 
 
@@ -465,8 +516,14 @@ def parse_track_file(filename: str, data: bytes, external_id: str) -> list[Posit
                 ts = next((c.text for c in el if c.tag.endswith("time")), None)
                 ele = next((c.text for c in el if c.tag.endswith("ele")), None)
                 sp = next((c.text for c in el if c.tag.endswith("speed")), None)
-                p = Position(external_id=external_id, ts=parse_ts(ts) or datetime.now(UTC), lat=float(el.get("lat")), lon=float(el.get("lon")),
-                             altitude_m=fnum(ele), speed_kmh=fnum(sp) * 3.6 if fnum(sp) is not None else None)
+                p = Position(
+                    external_id=external_id,
+                    ts=parse_ts(ts) or datetime.now(UTC),
+                    lat=float(el.get("lat")),
+                    lon=float(el.get("lon")),
+                    altitude_m=fnum(ele),
+                    speed_kmh=fnum(sp) * 3.6 if fnum(sp) is not None else None,
+                )
                 if p.valid():
                     out.append(p)
     elif name.endswith((".csv", ".txt")):

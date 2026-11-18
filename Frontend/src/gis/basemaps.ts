@@ -91,7 +91,7 @@ export const MAPBOX_BASEMAPS: BasemapPreset[] = [
 
 export const ALL_BASEMAPS = [...ESRI_BASEMAPS, ...MAPBOX_BASEMAPS];
 
-export function mapboxAccessToken(): string {
+function mapboxAccessToken(): string {
   const env = import.meta.env as Record<string, string | undefined>;
   const raw =
     env.VITE_MAPBOX_ACCESS_TOKEN?.trim()

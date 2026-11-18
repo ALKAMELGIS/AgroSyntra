@@ -1,4 +1,5 @@
 """Connection credentials are stored encrypted (Fernet, key derived from the server's JWT secret)."""
+
 import base64
 import hashlib
 import json

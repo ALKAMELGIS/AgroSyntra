@@ -1,5 +1,6 @@
 """Unified connector contract. Every source — John Deere, Trimble, a Traccar server with any GPS tracker, phones, a
 custom gateway — is turned into the same `Position` / `DeviceInfo` records; nothing downstream knows the vendor."""
+
 from __future__ import annotations
 
 import math
@@ -34,8 +35,7 @@ class Position:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def valid(self) -> bool:
-        return (-90 <= self.lat <= 90 and -180 <= self.lon <= 180 and not (abs(self.lat) < 1e-6 and abs(self.lon) < 1e-6)
-                and math.isfinite(self.lat) and math.isfinite(self.lon))
+        return -90 <= self.lat <= 90 and -180 <= self.lon <= 180 and not (abs(self.lat) < 1e-6 and abs(self.lon) < 1e-6) and math.isfinite(self.lat) and math.isfinite(self.lon)
 
 
 class ConnectorError(Exception):
@@ -150,10 +150,17 @@ def from_mapping(d: dict, default_id: str | None = None, speed_unit: str = "kmh"
         sp = raw * SPEED.get(str(d.get("speed_unit") or speed_unit).lower(), 1.0) if raw is not None else None
     hours = fnum(first(d, "engine_hours", "engineHours")) or (fnum(attrs.get("hours")) / 3_600_000 if fnum(attrs.get("hours")) else None)
     return Position(
-        external_id=str(ext), ts=ts, lat=lat, lon=lon, speed_kmh=round(sp, 2) if sp is not None else None,
-        heading=fnum(first(d, "heading", "course", "bearing", "direction")), altitude_m=fnum(first(d, "altitude", "alt", "altitude_m")),
+        external_id=str(ext),
+        ts=ts,
+        lat=lat,
+        lon=lon,
+        speed_kmh=round(sp, 2) if sp is not None else None,
+        heading=fnum(first(d, "heading", "course", "bearing", "direction")),
+        altitude_m=fnum(first(d, "altitude", "alt", "altitude_m")),
         fuel_pct=fnum(first(d, "fuel_pct", "fuel", "fuelLevel")) if first(d, "fuel_pct", "fuel", "fuelLevel") is not None else fnum(attrs.get("fuel")),
-        engine_hours=hours, engine_on=fbool(first(d, "engine_on", "ignition", "engine")) if first(d, "engine_on", "ignition", "engine") is not None else fbool(attrs.get("ignition")),
-        working=fbool(first(d, "working", "implement", "pto", "work_state")), name=first(d, "name", "device_name"),
+        engine_hours=hours,
+        engine_on=fbool(first(d, "engine_on", "ignition", "engine")) if first(d, "engine_on", "ignition", "engine") is not None else fbool(attrs.get("ignition")),
+        working=fbool(first(d, "working", "implement", "pto", "work_state")),
+        name=first(d, "name", "device_name"),
         extra={k: v for k, v in attrs.items() if k in ("batteryLevel", "motion", "sat", "hdop", "power", "odometer")},
     )

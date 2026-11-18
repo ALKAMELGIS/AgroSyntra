@@ -5,6 +5,7 @@ the API runs (git pull, an unpacked release) would otherwise keep serving the ol
 hand. A watcher notices the change, hands over to a small helper that waits for the port to free up, installs any new
 packages and starts uvicorn again with the same arguments; then this process exits.
 """
+
 from __future__ import annotations
 
 import logging
@@ -46,8 +47,9 @@ def restart_now() -> None:
     flags = 0
     if os.name == "nt":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]
-    subprocess.Popen([sys.executable, str(BACKEND / "restart_api.py"), *args], cwd=BACKEND, stdout=out, stderr=out,
-                     stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True, start_new_session=os.name != "nt")
+    subprocess.Popen(
+        [sys.executable, str(BACKEND / "restart_api.py"), *args], cwd=BACKEND, stdout=out, stderr=out, stdin=subprocess.DEVNULL, creationflags=flags, close_fds=True, start_new_session=os.name != "nt"
+    )
     log.warning("code updated: restarting the API")
     time.sleep(0.5)
     os._exit(0)

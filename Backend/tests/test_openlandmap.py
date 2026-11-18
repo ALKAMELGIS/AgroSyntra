@@ -2,6 +2,7 @@
 scaled to real units (pH ×10, organic carbon ×5 g/kg, bulk density ×10 kg/m³), per-field statistics, classes labelled,
 map tiles, the field profile API (kept on failure), map layers, and the assistant using it. Synthetic COGs stand in for
 the real files (same names, scales and nodata)."""
+
 import json
 
 import numpy as np
@@ -18,8 +19,9 @@ LON0, LAT0 = 31.99, 48.51  # covers the test FIELD (32.000–32.0068, 48.500–4
 
 def _tif(path, value, dtype="uint8", nodata=255, step=0.002, n=20, fn=None):
     a = np.full((n, n), value, dtype=dtype) if fn is None else fn(n).astype(dtype)
-    with rasterio.open(path, "w", driver="GTiff", width=n, height=n, count=1, dtype=dtype, crs="EPSG:4326",
-                       transform=from_origin(LON0, LAT0, step, step), nodata=nodata, tiled=True, blockxsize=16, blockysize=16) as d:
+    with rasterio.open(
+        path, "w", driver="GTiff", width=n, height=n, count=1, dtype=dtype, crs="EPSG:4326", transform=from_origin(LON0, LAT0, step, step), nodata=nodata, tiled=True, blockxsize=16, blockysize=16
+    ) as d:
         d.write(a, 1)
 
 
@@ -35,8 +37,7 @@ def olm_files(tmp_path, monkeypatch):
         _tif(arco / f"texture.class_usda.tt_m_250m_{dp}_19500101_20171231_go_epsg.4326_v0.2.tif", 12)  # sand
     for dp in ("b0cm", "b10cm", "b60cm", "b100cm"):
         # sand: two halves (west 80 %, east 90 %) → the field mean is between
-        _tif(arco / f"sand.wfraction_usda.3a1a1a_m_250m_{dp}_19500101_20171231_go_epsg.4326_v0.2.tif", 0,
-             fn=lambda n: np.where(np.arange(n)[None, :] < 7, 80, 90) * np.ones((n, 1)))
+        _tif(arco / f"sand.wfraction_usda.3a1a1a_m_250m_{dp}_19500101_20171231_go_epsg.4326_v0.2.tif", 0, fn=lambda n: np.where(np.arange(n)[None, :] < 7, 80, 90) * np.ones((n, 1)))
     for dp in ("b0cm", "b30cm", "b60cm", "b100cm", "b200cm"):
         _tif(arco / f"watercontent.33kPa_usda.4b1c_m_250m_{dp}_19500101_20171231_go_epsg.4326_v0.1.tif", 14)
     for y in (2000, 2022):
@@ -50,9 +51,9 @@ def olm_files(tmp_path, monkeypatch):
     (stac / "ph.h2o_usda.4c1a2a").mkdir()
     (stac / "ph.h2o_usda.4c1a2a" / "it1").mkdir()
     (stac / "ph.h2o_usda.4c1a2a" / "collection.json").write_text(json.dumps({"id": "ph", "links": [{"rel": "item", "href": "./it1/it1.json"}]}))
-    (stac / "ph.h2o_usda.4c1a2a" / "it1" / "it1.json").write_text(json.dumps({"assets": {
-        "b0": {"href": str(newer)}, "b10": {"href": str(arco / "ph.h2o_usda.4c1a2a_m_250m_b10cm_19500101_20171231_go_epsg.4326_v0.2.tif")},
-        "qml": {"href": "x.qml"}}}))
+    (stac / "ph.h2o_usda.4c1a2a" / "it1" / "it1.json").write_text(
+        json.dumps({"assets": {"b0": {"href": str(newer)}, "b10": {"href": str(arco / "ph.h2o_usda.4c1a2a_m_250m_b10cm_19500101_20171231_go_epsg.4326_v0.2.tif")}, "qml": {"href": "x.qml"}}})
+    )
     (arco / "glc_fcs30d.qml").write_text('<qgis><item value="20" label="Irrigated cropland (QML)" color="#aaf0f0"/></qgis>')
     monkeypatch.setattr(olm, "ARCO_BASE", str(arco))
     monkeypatch.setattr(olm, "STAC_BASE", str(stac))
@@ -65,6 +66,7 @@ def olm_files(tmp_path, monkeypatch):
 
 def test_resolve_profile_point_tile(olm_files):
     from shapely.geometry import shape
+
     assert olm.resolve("ph", "b0cm").endswith("_v0.3.tif")  # newest version from the catalogue
     assert olm.resolve("ph", "b30cm").endswith("_b30cm_19500101_20171231_go_epsg.4326_v0.2.tif")  # documented name
     assert olm.resolve("landcover", year=2010).endswith("lc_glc.fcs30d_c_30m_s_20100101_20101231_go_epsg.4326_v20231026.tif")
@@ -89,6 +91,7 @@ def test_resolve_profile_point_tile(olm_files):
 
 def test_profile_without_data_is_an_error(tmp_path, monkeypatch):
     from shapely.geometry import shape
+
     monkeypatch.setattr(olm, "ARCO_BASE", str(tmp_path / "nothing"))
     monkeypatch.setattr(olm, "STAC_BASE", str(tmp_path / "nothing"))
     monkeypatch.setattr(olm, "_CACHE_DIR", tmp_path)
@@ -100,6 +103,7 @@ def test_profile_without_data_is_an_error(tmp_path, monkeypatch):
 def test_api_profile_layers_and_assistant(client, make_account, olm_files, monkeypatch):
     from app.services import weather
     from tests.test_whatsapp import _forecast
+
     monkeypatch.setattr(weather, "forecast", _forecast)
     a, other = make_account(), make_account()
     fid = client.post(f"{B}/fields", headers=a.h, json={"name": "Pivot A", "geometry": FIELD}).json()["id"]

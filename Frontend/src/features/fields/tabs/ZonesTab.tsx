@@ -10,7 +10,7 @@ import { ConfirmDialog } from "../FieldModals";
 import { bboxOf, useWorkspace } from "../workspace";
 import { SceneThumb as FieldSceneThumb } from "./FieldPages";
 
-export const ZONE_NAMES: Record<number, string[]> = {
+const ZONE_NAMES: Record<number, string[]> = {
   2: ["Low", "High"], 3: ["Low", "Medium", "High"], 4: ["Very low", "Low", "High", "Very high"],
   5: ["Very low", "Low", "Medium", "High", "Very high"],
   6: ["Very low", "Low", "Below average", "Above average", "High", "Very high"],

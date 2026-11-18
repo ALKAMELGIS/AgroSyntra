@@ -10,6 +10,7 @@ Each run, per organisation:
   * reads the forecast once per farm area: heat, frost, strong wind, heavy rain in the next 3 days.
 Alerts are de-duplicated (one per field and image / per farm and day) and optionally e-mailed.
 """
+
 from __future__ import annotations
 
 import logging
@@ -31,17 +32,54 @@ LOOKBACK_DAYS = 12
 CLEAR = 0.55  # share of the field visible for an image to count as clear
 DEFAULT_PREFS: dict = {
     # WhatsApp and the daily weather brief (personal; the phone is set only through verification)
-    "whatsapp": False, "whatsapp_min": "warning", "lang": "ar", "weather_brief": False, "weather_brief_hour": 6.0,
-    "weather_brief_whatsapp": True, "weather_brief_email": False,
-    "new_image": True, "vegetation_drop": True, "moisture_drop": True, "irrigation": True, "heat": True, "frost": True, "wind": True, "rain": True,
-    "email": False, "drop_ndvi": 0.10, "drop_area_pct": 5.0, "heat_c": 44.0, "frost_c": 2.0, "wind_kmh": 40.0, "rain_mm": 10.0,
-    "fleet_geofence": True, "fleet_idle": True, "fleet_fuel": True, "fleet_offline": True, "fleet_after_hours": True, "fleet_work": True,
-    "fleet_geofence_m": 300.0, "fleet_idle_min": 20.0, "fleet_fuel_pct": 15.0,
+    "whatsapp": False,
+    "whatsapp_min": "warning",
+    "lang": "ar",
+    "weather_brief": False,
+    "weather_brief_hour": 6.0,
+    "weather_brief_whatsapp": True,
+    "weather_brief_email": False,
+    "new_image": True,
+    "vegetation_drop": True,
+    "moisture_drop": True,
+    "irrigation": True,
+    "heat": True,
+    "frost": True,
+    "wind": True,
+    "rain": True,
+    "email": False,
+    "drop_ndvi": 0.10,
+    "drop_area_pct": 5.0,
+    "heat_c": 44.0,
+    "frost_c": 2.0,
+    "wind_kmh": 40.0,
+    "rain_mm": 10.0,
+    "fleet_geofence": True,
+    "fleet_idle": True,
+    "fleet_fuel": True,
+    "fleet_offline": True,
+    "fleet_after_hours": True,
+    "fleet_work": True,
+    "fleet_geofence_m": 300.0,
+    "fleet_idle_min": 20.0,
+    "fleet_fuel_pct": 15.0,
 }
-KIND_FOR_PREF = {"new_image": "new_image", "vegetation_drop": "vegetation_drop", "moisture_drop": "moisture_drop", "irrigation": "irrigation",
-                 "heat": "heat", "frost": "frost", "wind": "wind", "rain": "rain",
-                 "fleet_geofence": "fleet_geofence", "fleet_idle": "fleet_idle", "fleet_fuel": "fleet_fuel", "fleet_offline": "fleet_offline",
-                 "fleet_after_hours": "fleet_after_hours", "fleet_work": "fleet_work"}
+KIND_FOR_PREF = {
+    "new_image": "new_image",
+    "vegetation_drop": "vegetation_drop",
+    "moisture_drop": "moisture_drop",
+    "irrigation": "irrigation",
+    "heat": "heat",
+    "frost": "frost",
+    "wind": "wind",
+    "rain": "rain",
+    "fleet_geofence": "fleet_geofence",
+    "fleet_idle": "fleet_idle",
+    "fleet_fuel": "fleet_fuel",
+    "fleet_offline": "fleet_offline",
+    "fleet_after_hours": "fleet_after_hours",
+    "fleet_work": "fleet_work",
+}
 
 
 def org_thresholds(db: Session, org_id: uuid.UUID) -> dict:
@@ -90,8 +128,7 @@ def _drop_area(prev, cur, index: str, threshold: float) -> dict | None:
     x, y = cur.transform * (c, r)
     pt = geo.project(geo.point(0, 0).__class__(x, y), cur.crs, "EPSG:4326")
     px_ha = abs(cur.transform.a * cur.transform.e) / 10_000
-    return {"share_pct": round(share, 1), "area_ha": round(float(drop.sum()) * px_ha, 2), "mean_delta": round(float((b - a)[both].mean()), 3),
-            "lon": round(pt.x, 6), "lat": round(pt.y, 6)}
+    return {"share_pct": round(share, 1), "area_ha": round(float(drop.sum()) * px_ha, 2), "mean_delta": round(float((b - a)[both].mean()), 3), "lon": round(pt.x, 6), "lat": round(pt.y, 6)}
 
 
 def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
@@ -118,8 +155,11 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
             if ix == "ndvi" and stack.valid.any():
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, v, stack.valid, "relative")
-                r |= {"png": indices.render_smooth(v, stack, indices.abs_ramp(ix), *indices.ABS_RANGE[ix], clouds=True), "png_contrast": indices.render_smooth(v, stack, ramp, cmin, cmax, clouds=True),
-                      "corners": indices.corners(stack.transform, v.shape, stack.crs)}
+                r |= {
+                    "png": indices.render_smooth(v, stack, indices.abs_ramp(ix), *indices.ABS_RANGE[ix], clouds=True),
+                    "png_contrast": indices.render_smooth(v, stack, ramp, cmin, cmax, clouds=True),
+                    "corners": indices.corners(stack.transform, v.shape, stack.crs),
+                }
             res[ix] = r
             jobs.save_observation(db, f.org_id, f.id, sc, ix, r, store_image="png" in r)
         out["new_obs"] += 1
@@ -128,15 +168,31 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
             db.commit()
             continue
         mean = res["ndvi"]["stats"]["mean"]
-        prev = db.scalars(select(IndexObservation).where(
-            IndexObservation.field_id == f.id, IndexObservation.index == "ndvi", IndexObservation.scene_id != sc["id"],
-            IndexObservation.acquired_on < date.fromisoformat(sc["date"]), IndexObservation.valid_fraction >= CLEAR,
-            IndexObservation.mean.is_not(None)).order_by(IndexObservation.acquired_on.desc())).first()
+        prev = db.scalars(
+            select(IndexObservation)
+            .where(
+                IndexObservation.field_id == f.id,
+                IndexObservation.index == "ndvi",
+                IndexObservation.scene_id != sc["id"],
+                IndexObservation.acquired_on < date.fromisoformat(sc["date"]),
+                IndexObservation.valid_fraction >= CLEAR,
+                IndexObservation.mean.is_not(None),
+            )
+            .order_by(IndexObservation.acquired_on.desc())
+        ).first()
         delta = (mean - prev.mean) if prev and mean is not None else None
         body = f"NDVI {mean:.2f}" + (f" ({'+' if delta >= 0 else ''}{delta:.2f} since {prev.acquired_on:%b %d})" if delta is not None else "")
-        if _add(db, f.org_id, f"img:{f.id}:{sc['id']}", field_id=f.id, kind="new_image", severity="info",
-                title=f"New clear image of {f.name}", body=body,
-                data={"scene_id": sc["id"], "date": sc["date"], "ndvi": mean, "delta": delta, "cloud_cover": sc.get("cloud_cover")}):
+        if _add(
+            db,
+            f.org_id,
+            f"img:{f.id}:{sc['id']}",
+            field_id=f.id,
+            kind="new_image",
+            severity="info",
+            title=f"New clear image of {f.name}",
+            body=body,
+            data={"scene_id": sc["id"], "date": sc["date"], "ndvi": mean, "delta": delta, "cloud_cover": sc.get("cloud_cover")},
+        ):
             out["alerts"] += 1
         if prev is not None:
             try:
@@ -149,8 +205,7 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
                 thr = th["drop_ndvi"] if ix == "ndvi" else max(th["drop_ndvi"] * 0.8, 0.06)
                 d = _drop_area(pstack, stack, ix, thr) if pstack is not None else None
                 if d is None:
-                    pm = db.scalar(select(IndexObservation.mean).where(IndexObservation.field_id == f.id, IndexObservation.index == ix,
-                                                                      IndexObservation.scene_id == prev.scene_id))
+                    pm = db.scalar(select(IndexObservation.mean).where(IndexObservation.field_id == f.id, IndexObservation.index == ix, IndexObservation.scene_id == prev.scene_id))
                     cm = res[ix]["stats"]["mean"]
                     if pm is None or cm is None or cm - pm > -thr:
                         continue
@@ -159,11 +214,17 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
                     continue
                 sev = "critical" if d["share_pct"] >= 25 or d["mean_delta"] <= -0.12 else "warning"
                 where = f" — {d['area_ha']:.1f} ha ({d['share_pct']:.0f}% of the field)" if d["share_pct"] < 99 else ""
-                if _add(db, f.org_id, f"{kind}:{f.id}:{sc['id']}", field_id=f.id, kind=kind, severity=sev,
-                        title=f"{label} dropped in {f.name}{where}",
-                        body=f"{ix.upper()} fell by {thr:.2f} or more between {prev.acquired_on:%b %d} and {date.fromisoformat(sc['date']):%b %d}. "
-                             f"Field average change {d['mean_delta']:+.2f}. Scout the area.",
-                        data={**d, "index": ix, "scene_id": sc["id"], "date": sc["date"], "prev_scene_id": prev.scene_id, "prev_date": prev.acquired_on.isoformat()}):
+                if _add(
+                    db,
+                    f.org_id,
+                    f"{kind}:{f.id}:{sc['id']}",
+                    field_id=f.id,
+                    kind=kind,
+                    severity=sev,
+                    title=f"{label} dropped in {f.name}{where}",
+                    body=f"{ix.upper()} fell by {thr:.2f} or more between {prev.acquired_on:%b %d} and {date.fromisoformat(sc['date']):%b %d}. Field average change {d['mean_delta']:+.2f}. Scout the area.",
+                    data={**d, "index": ix, "scene_id": sc["id"], "date": sc["date"], "prev_scene_id": prev.scene_id, "prev_date": prev.acquired_on.isoformat()},
+                ):
                     out["alerts"] += 1
         db.commit()
     return out
@@ -191,20 +252,36 @@ def _weather_alerts(db: Session, org_id, fields: list[Field], th: dict, today: d
             wind, rain = (d.get("wind_speed_10m_max") or [None])[i], (d.get("precipitation_sum") or [None])[i]
             when = "today" if day == today.isoformat() else ("tomorrow" if day == (today + timedelta(days=1)).isoformat() else date.fromisoformat(day).strftime("%A"))
             checks = [
-                ("heat", tmax is not None and tmax >= th["heat_c"], "critical" if (tmax or 0) >= th["heat_c"] + 3 else "warning",
-                 f"Extreme heat {when}: {tmax:.0f} °C" if tmax is not None else "", "Irrigate early morning / night, avoid spraying and field work at midday."),
-                ("frost", tmin is not None and tmin <= th["frost_c"], "critical" if (tmin or 9) <= 0 else "warning",
-                 f"Frost risk {when}: {tmin:.0f} °C" if tmin is not None else "", "Protect sensitive crops; consider irrigation before dawn."),
-                ("wind", wind is not None and wind >= th["wind_kmh"], "warning", f"Strong wind {when}: {wind:.0f} km/h" if wind is not None else "",
-                 "Postpone spraying; check pivots and shade nets."),
-                ("rain", rain is not None and rain >= th["rain_mm"], "warning", f"Heavy rain {when}: {rain:.0f} mm" if rain is not None else "",
-                 "Pause irrigation; postpone fertiliser and spraying."),
+                (
+                    "heat",
+                    tmax is not None and tmax >= th["heat_c"],
+                    "critical" if (tmax or 0) >= th["heat_c"] + 3 else "warning",
+                    f"Extreme heat {when}: {tmax:.0f} °C" if tmax is not None else "",
+                    "Irrigate early morning / night, avoid spraying and field work at midday.",
+                ),
+                (
+                    "frost",
+                    tmin is not None and tmin <= th["frost_c"],
+                    "critical" if (tmin or 9) <= 0 else "warning",
+                    f"Frost risk {when}: {tmin:.0f} °C" if tmin is not None else "",
+                    "Protect sensitive crops; consider irrigation before dawn.",
+                ),
+                ("wind", wind is not None and wind >= th["wind_kmh"], "warning", f"Strong wind {when}: {wind:.0f} km/h" if wind is not None else "", "Postpone spraying; check pivots and shade nets."),
+                ("rain", rain is not None and rain >= th["rain_mm"], "warning", f"Heavy rain {when}: {rain:.0f} mm" if rain is not None else "", "Pause irrigation; postpone fertiliser and spraying."),
             ]
             values = {"heat": tmax, "frost": tmin, "wind": wind, "rain": rain}
             for kind, hit, sev, title, advice in checks:
-                if hit and _add(db, org_id, f"{kind}:{lat}:{lon}:{day}", field_id=fs[0].id if len(fs) == 1 else None, kind=kind, severity=sev,
-                                title=title, body=f"{names}. {advice}", data={"date": day, "lat": lat, "lon": lon, "field_ids": [str(f.id) for f in fs],
-                                                                              "value": values[kind], "fields": names}):
+                if hit and _add(
+                    db,
+                    org_id,
+                    f"{kind}:{lat}:{lon}:{day}",
+                    field_id=fs[0].id if len(fs) == 1 else None,
+                    kind=kind,
+                    severity=sev,
+                    title=title,
+                    body=f"{names}. {advice}",
+                    data={"date": day, "lat": lat, "lon": lon, "field_ids": [str(f.id) for f in fs], "value": values[kind], "fields": names},
+                ):
                     n += 1
     db.commit()
     return n
@@ -228,10 +305,17 @@ def _irrigation_alerts(db: Session, org_id, fields: list[Field], today: date) ->
         w = p["week"]
         sev = "critical" if p["status"] == "stress" else "warning"
         extra = f" ≈ {w['pump_hours']:.0f} pump hours" if w.get("pump_hours") else ""
-        if _add(db, org_id, f"irrigation:{f.id}:{today.isoformat()}", field_id=f.id, kind="irrigation", severity=sev,
-                title=f"{'Water stress' if sev == 'critical' else 'Irrigate'} {f.name} now — soil water {p['soil']['soil_water_pct']:.0f}%",
-                body=f"Root zone used {p['soil']['depletion_mm']:.0f} of {p['soil']['taw_mm']:.0f} mm. This week: {w['gross_mm']:.0f} mm gross "
-                     f"({w['volume_m3']:.0f} m³){extra}.", data={"soil": p["soil"], "week": w}):
+        if _add(
+            db,
+            org_id,
+            f"irrigation:{f.id}:{today.isoformat()}",
+            field_id=f.id,
+            kind="irrigation",
+            severity=sev,
+            title=f"{'Water stress' if sev == 'critical' else 'Irrigate'} {f.name} now — soil water {p['soil']['soil_water_pct']:.0f}%",
+            body=f"Root zone used {p['soil']['depletion_mm']:.0f} of {p['soil']['taw_mm']:.0f} mm. This week: {w['gross_mm']:.0f} mm gross ({w['volume_m3']:.0f} m³){extra}.",
+            data={"soil": p["soil"], "week": w},
+        ):
             n += 1
     db.commit()
     return n
@@ -262,8 +346,7 @@ def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
     s = get_settings()
     today = today or datetime.now(UTC).date()
     th = org_thresholds(db, org_id)
-    fields = list(db.scalars(select(Field).where(Field.org_id == org_id, Field.status == "active").order_by(Field.created_at)
-                             .limit(s.monitoring_max_fields_per_org)))
+    fields = list(db.scalars(select(Field).where(Field.org_id == org_id, Field.status == "active").order_by(Field.created_at).limit(s.monitoring_max_fields_per_org)))
     res = {"fields": len(fields), "new_obs": 0, "alerts": 0}
     for f in fields:
         r = _field_scan(db, f, th, today)
@@ -291,8 +374,7 @@ def scan_all(db: Session) -> dict:
     if lock is None:
         return {"skipped": "another worker is running the scan"}
     try:
-        orgs = list(db.scalars(select(Organization.id).where(Organization.is_suspended.is_(False),
-                                                            Organization.id.in_(select(Field.org_id).distinct()))))
+        orgs = list(db.scalars(select(Organization.id).where(Organization.is_suspended.is_(False), Organization.id.in_(select(Field.org_id).distinct()))))
         out = {"orgs": len(orgs), "alerts": 0, "new_obs": 0}
         for oid in orgs:
             try:
@@ -315,13 +397,15 @@ def send_emails(db: Session, org_id: uuid.UUID) -> int:
     s = get_settings()
     if not mailer.configured(db):
         return 0
-    pending = list(db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.emailed_at.is_(None), Alert.severity != "info")
-                              .order_by(Alert.created_at)))
+    pending = list(db.scalars(select(Alert).where(Alert.org_id == org_id, Alert.emailed_at.is_(None), Alert.severity != "info").order_by(Alert.created_at)))
     if not pending:
         return 0
-    users = db.execute(select(User.id, User.email, AlertPreference.prefs).join(Membership, Membership.user_id == User.id)
-                       .outerjoin(AlertPreference, (AlertPreference.user_id == User.id) & (AlertPreference.org_id == org_id))
-                       .where(Membership.org_id == org_id, User.is_active.is_(True))).all()
+    users = db.execute(
+        select(User.id, User.email, AlertPreference.prefs)
+        .join(Membership, Membership.user_id == User.id)
+        .outerjoin(AlertPreference, (AlertPreference.user_id == User.id) & (AlertPreference.org_id == org_id))
+        .where(Membership.org_id == org_id, User.is_active.is_(True))
+    ).all()
     sent = 0
     for _uid, email, prefs in users:
         p = {**DEFAULT_PREFS, **(prefs or {})}

@@ -1,9 +1,9 @@
-# Builds the AgroSyntra Android app (AndroidApp/) and publishes the APK as the "android-latest" release.
+# Builds the AgroSyntra Android app (Mobile/android/) and publishes the APK as the "android-latest" release.
 name: Android APK
 on:
   push:
     branches: [main]
-    paths: ["AndroidApp/**", ".github/workflows/android.yml"]
+    paths: ["Mobile/android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,11 +17,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.5" }
       - name: Build
-        run: gradle -p AndroidApp assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+        run: gradle -p Mobile/android assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
       - name: Publish the APK
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp AndroidApp/app/build/outputs/apk/release/app-release.apk AgroSyntra.apk
+          cp Mobile/android/app/build/outputs/apk/release/app-release.apk AgroSyntra.apk
           gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --prerelease --title "AgroSyntra for Android" --notes "Latest Android build of AgroSyntra (sideload)." --target "$GITHUB_SHA"
           gh release upload android-latest AgroSyntra.apk build.log --clobber
           gh release edit android-latest --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"

@@ -1,4 +1,5 @@
 """Fleet ingest, live state, tracks with work statistics, and connector synchronisation."""
+
 from __future__ import annotations
 
 import logging
@@ -83,8 +84,7 @@ def asset_for(db: Session, org_id, conn: FleetConnection | None, external_id: st
     return a
 
 
-def ingest(db: Session, org_id: uuid.UUID, conn: FleetConnection | None, positions: list[Position], *, asset: FleetAsset | None = None,
-           auto_create: bool = True) -> dict:
+def ingest(db: Session, org_id: uuid.UUID, conn: FleetConnection | None, positions: list[Position], *, asset: FleetAsset | None = None, auto_create: bool = True) -> dict:
     """Store positions (duplicates ignored), resolve the field under each point, refresh each asset's live state."""
     idx = field_index(db, org_id)
     by_dev: dict[str, list[Position]] = {}
@@ -100,20 +100,45 @@ def ingest(db: Session, org_id: uuid.UUID, conn: FleetConnection | None, positio
         rows = []
         for p in pts:
             fid, _ = field_at(idx, p.lon, p.lat)
-            rows.append({"id": uuid.uuid4(), "org_id": org_id, "asset_id": a.id, "ts": p.ts, "geom": f"SRID=4326;POINT({p.lon} {p.lat})",
-                         "speed_kmh": p.speed_kmh, "heading": p.heading, "altitude_m": p.altitude_m, "fuel_pct": p.fuel_pct,
-                         "engine_hours": p.engine_hours, "engine_on": p.engine_on, "working": p.working, "field_id": fid, "extra": p.extra or {}})
+            rows.append(
+                {
+                    "id": uuid.uuid4(),
+                    "org_id": org_id,
+                    "asset_id": a.id,
+                    "ts": p.ts,
+                    "geom": f"SRID=4326;POINT({p.lon} {p.lat})",
+                    "speed_kmh": p.speed_kmh,
+                    "heading": p.heading,
+                    "altitude_m": p.altitude_m,
+                    "fuel_pct": p.fuel_pct,
+                    "engine_hours": p.engine_hours,
+                    "engine_on": p.engine_on,
+                    "working": p.working,
+                    "field_id": fid,
+                    "extra": p.extra or {},
+                }
+            )
         chunk = 1000 if IS_SQLITE else 2000  # SQLite caps the number of bound values per statement
         for i in range(0, len(rows), chunk):
-            res = db.execute(insert(FleetPosition).values(rows[i:i + chunk]).on_conflict_do_nothing(index_elements=["asset_id", "ts"])
-                             .returning(FleetPosition.id))
+            res = db.execute(insert(FleetPosition).values(rows[i : i + chunk]).on_conflict_do_nothing(index_elements=["asset_id", "ts"]).returning(FleetPosition.id))
             stored += len(res.all())
         newest = max(pts, key=lambda x: x.ts)
         if a.last_at is None or newest.ts >= a.last_at:
             fid, fname = field_at(idx, newest.lon, newest.lat)
-            a.last = {"lon": newest.lon, "lat": newest.lat, "ts": newest.ts.isoformat(), "speed_kmh": newest.speed_kmh, "heading": newest.heading,
-                      "fuel_pct": newest.fuel_pct, "engine_hours": newest.engine_hours, "engine_on": newest.engine_on, "working": newest.working,
-                      "field_id": str(fid) if fid else None, "field_name": fname, **({"battery": newest.extra["batteryLevel"]} if "batteryLevel" in newest.extra else {})}
+            a.last = {
+                "lon": newest.lon,
+                "lat": newest.lat,
+                "ts": newest.ts.isoformat(),
+                "speed_kmh": newest.speed_kmh,
+                "heading": newest.heading,
+                "fuel_pct": newest.fuel_pct,
+                "engine_hours": newest.engine_hours,
+                "engine_on": newest.engine_on,
+                "working": newest.working,
+                "field_id": str(fid) if fid else None,
+                "field_name": fname,
+                **({"battery": newest.extra["batteryLevel"]} if "batteryLevel" in newest.extra else {}),
+            }
             a.last_at = newest.ts
     db.commit()
     return {"received": len(positions), "stored": stored, "devices": len(by_dev), "skipped_devices": skipped_devices}
@@ -139,10 +164,23 @@ def geofence_on(a: FleetAsset) -> bool:
 
 
 def asset_out(a: FleetAsset, conn_names: dict | None = None) -> dict:
-    return {"id": str(a.id), "name": a.name, "kind": a.kind, "make": a.make, "model": a.model, "color": a.color, "external_id": a.external_id,
-            "connection_id": str(a.connection_id) if a.connection_id else None, "connection": (conn_names or {}).get(a.connection_id, "Manual"),
-            "implement_width_m": a.implement_width_m, "active": a.active, "geofence": geofence_on(a), "last": a.last, "last_at": a.last_at.isoformat() if a.last_at else None,
-            "status": status(a)}
+    return {
+        "id": str(a.id),
+        "name": a.name,
+        "kind": a.kind,
+        "make": a.make,
+        "model": a.model,
+        "color": a.color,
+        "external_id": a.external_id,
+        "connection_id": str(a.connection_id) if a.connection_id else None,
+        "connection": (conn_names or {}).get(a.connection_id, "Manual"),
+        "implement_width_m": a.implement_width_m,
+        "active": a.active,
+        "geofence": geofence_on(a),
+        "last": a.last,
+        "last_at": a.last_at.isoformat() if a.last_at else None,
+        "status": status(a),
+    }
 
 
 # ------------------------------------------------------------------ tracks & work statistics
@@ -189,9 +227,10 @@ def segments(pts: list[dict]):
 
 
 def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points: int = 6000) -> dict:
-    rows = db.execute(positions_sql(
-        "SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, heading, engine_on, working, field_id, fuel_pct FROM fleet_positions "
-        "WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"), {"a": a.id, "s": start, "e": end}).all()
+    rows = db.execute(
+        positions_sql("SELECT ts, ST_X(geom), ST_Y(geom), speed_kmh, heading, engine_on, working, field_id, fuel_pct FROM fleet_positions WHERE asset_id = :a AND ts >= :s AND ts <= :e ORDER BY ts"),
+        {"a": a.id, "s": start, "e": end},
+    ).all()
     pts = [{"ts": r[0], "lon": r[1], "lat": r[2], "speed": r[3], "heading": r[4], "engine_on": r[5], "working": r[6], "field_id": r[7], "fuel": r[8]} for r in rows]
     names = {fid: n for fid, n, _ in field_index(db, a.org_id)}
     geoms = {fid: g for fid, _, g in field_index(db, a.org_id)}
@@ -221,21 +260,37 @@ def track(db: Session, a: FleetAsset, start: datetime, end: datetime, max_points
             fg, crs = geo.to_utm(geoms[fid])
             sw = _swath(f["segments"], crs, width).intersection(fg)
             cov_ha = round(sw.area / 10_000, 2)
-            coverage_feats.append({"type": "Feature", "properties": {"field_id": str(fid), "covered_ha": cov_ha},
-                                   "geometry": mapping(geo.project(sw.simplify(0.5), crs, "EPSG:4326"))})
+            coverage_feats.append({"type": "Feature", "properties": {"field_id": str(fid), "covered_ha": cov_ha}, "geometry": mapping(geo.project(sw.simplify(0.5), crs, "EPSG:4326"))})
             field_ha = fg.area / 10_000
-        fields_out.append({"field_id": str(fid), "name": names.get(fid, ""), "minutes": round(f["seconds"] / 60), "distance_km": round(f["distance_m"] / 1000, 2),
-                           "covered_ha": cov_ha, "covered_pct": round(100 * cov_ha / field_ha, 1) if cov_ha is not None and field_ha else None})
+        fields_out.append(
+            {
+                "field_id": str(fid),
+                "name": names.get(fid, ""),
+                "minutes": round(f["seconds"] / 60),
+                "distance_km": round(f["distance_m"] / 1000, 2),
+                "covered_ha": cov_ha,
+                "covered_pct": round(100 * cov_ha / field_ha, 1) if cov_ha is not None and field_ha else None,
+            }
+        )
     step = max(1, math.ceil(len(pts) / max_points))
     keep = pts[::step] + ([pts[-1]] if pts and (len(pts) - 1) % step else [])
     fuel = [p["fuel"] for p in pts if p["fuel"] is not None]
     return {
-        "asset": asset_out(a), "from": start.isoformat(), "to": end.isoformat(),
-        "points": [{"t": p["ts"].isoformat(), "lon": round(p["lon"], 7), "lat": round(p["lat"], 7), "v": round(p["speed"], 1) if p["speed"] is not None else None,
-                    "h": p["heading"], "w": p["working"]} for p in keep],
-        "stats": {"points": len(pts), "distance_km": round(dist / 1000, 2), "moving_min": round(moving_s / 60), "idle_min": round(idle_s / 60),
-                  "max_kmh": round(vmax, 1), "avg_moving_kmh": round(dist / moving_s * 3.6, 1) if moving_s else None,
-                  "fuel_used_pct": round(fuel[0] - fuel[-1], 1) if len(fuel) > 1 and fuel[0] >= fuel[-1] else None},
+        "asset": asset_out(a),
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "points": [
+            {"t": p["ts"].isoformat(), "lon": round(p["lon"], 7), "lat": round(p["lat"], 7), "v": round(p["speed"], 1) if p["speed"] is not None else None, "h": p["heading"], "w": p["working"]} for p in keep
+        ],
+        "stats": {
+            "points": len(pts),
+            "distance_km": round(dist / 1000, 2),
+            "moving_min": round(moving_s / 60),
+            "idle_min": round(idle_s / 60),
+            "max_kmh": round(vmax, 1),
+            "avg_moving_kmh": round(dist / moving_s * 3.6, 1) if moving_s else None,
+            "fuel_used_pct": round(fuel[0] - fuel[-1], 1) if len(fuel) > 1 and fuel[0] >= fuel[-1] else None,
+        },
         "fields": sorted(fields_out, key=lambda x: -x["minutes"]),
         "coverage": {"type": "FeatureCollection", "features": coverage_feats},
     }
@@ -282,8 +337,7 @@ def sync_all(db: Session, interval_s: float = 60) -> dict:
         return {"skipped": True}
     try:
         cutoff = datetime.now(UTC) - timedelta(seconds=interval_s * 0.9)
-        conns = db.scalars(select(FleetConnection).where(FleetConnection.provider.in_(["traccar", "john_deere", "trimble", "rest"]),
-                                                         FleetConnection.status.in_(["active", "error"]))).all()
+        conns = db.scalars(select(FleetConnection).where(FleetConnection.provider.in_(["traccar", "john_deere", "trimble", "rest"]), FleetConnection.status.in_(["active", "error"]))).all()
         n = 0
         for conn in conns:
             if conn.last_sync_at and conn.last_sync_at > cutoff:

@@ -1,12 +1,13 @@
 """Operational commands.
 
-    python -m app.cli seed                      # plans + credit packs
-    python -m app.cli create-owner EMAIL        # platform super-admin (password from AGS_OWNER_PASSWORD or prompt)
-    python -m app.cli renew                     # subscription renewals (run hourly from cron)
-    python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
-    python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
-    python -m app.cli copy-from-postgres URL    # move an existing PostgreSQL database into the SQLite file (once)
+python -m app.cli seed                      # plans + credit packs
+python -m app.cli create-owner EMAIL        # platform super-admin (password from AGS_OWNER_PASSWORD or prompt)
+python -m app.cli renew                     # subscription renewals (run hourly from cron)
+python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
+python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
+python -m app.cli copy-from-postgres URL    # move an existing PostgreSQL database into the SQLite file (once)
 """
+
 import getpass
 import os
 import sys

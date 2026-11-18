@@ -1,4 +1,5 @@
 """Field report — Word: same layout and wording as the PDF, editable, with a comment box for the agronomist."""
+
 from __future__ import annotations
 
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
@@ -109,8 +110,7 @@ def render(d: dict, lang: str = "en") -> bytes:
     # ---- operations
     doc.section(v["h"]["ops"])
     if v["ops"]:
-        rows = [[o["date"], o["kind"], (o["status_label"], STATUS_HEX[OP_STATUS.get(o["status"], "nodata")][0], True), o["area"], o["inputs"], o["cost"]]
-                for o in v["ops"]]
+        rows = [[o["date"], o["kind"], (o["status_label"], STATUS_HEX[OP_STATUS.get(o["status"], "nodata")][0], True), o["area"], o["inputs"], o["cost"]] for o in v["ops"]]
         tb = doc.grid(v["cols_ops"], rows, [26, 26, 22, 17, PAGE_W - 117, 26], num={2, 3, 5}, bold=1)
         for i, o in enumerate(v["ops"], 1):
             _shade(tb.rows[i].cells[2], STATUS_HEX[OP_STATUS.get(o["status"], "nodata")][1])

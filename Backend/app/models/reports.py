@@ -1,4 +1,5 @@
 """Report delivery: scheduled e-mails of the season / field reports, and share links that open a fresh report without signing in."""
+
 import uuid
 from datetime import datetime
 

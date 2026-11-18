@@ -1,2 +1,2 @@
 @echo off
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-all.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Platform\scripts\start-all.ps1"

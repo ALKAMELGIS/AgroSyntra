@@ -1,4 +1,5 @@
 """Stripe integration. Active only when STRIPE_SECRET_KEY is configured."""
+
 import json
 from typing import Any
 
@@ -35,10 +36,7 @@ def create_checkout(invoice, org) -> dict[str, Any]:
         "client_reference_id": str(invoice.id),
         "metadata": {"invoice_id": str(invoice.id), "org_id": str(org.id)},
         "payment_intent_data": {"setup_future_usage": "off_session", "metadata": {"invoice_id": str(invoice.id)}},
-        "line_items": [
-            {"quantity": ln["quantity"], "price_data": {"currency": invoice.currency.lower(), "unit_amount": ln["unit_cents"], "product_data": {"name": ln["description"]}}}
-            for ln in invoice.lines
-        ],
+        "line_items": [{"quantity": ln["quantity"], "price_data": {"currency": invoice.currency.lower(), "unit_amount": ln["unit_cents"], "product_data": {"name": ln["description"]}}} for ln in invoice.lines],
         "success_url": f"{s.public_web_url}/billing?checkout=success&invoice={invoice.id}",
         "cancel_url": f"{s.public_web_url}/billing?checkout=cancelled&invoice={invoice.id}",
     }
@@ -53,11 +51,17 @@ def create_checkout(invoice, org) -> dict[str, Any]:
 def charge_off_session(invoice, org, payment_method_id: str) -> tuple[bool, str | None, str | None]:
     """Returns (succeeded, payment_intent_id, failure_reason)."""
     try:
-        pi = _client().v1.payment_intents.create(params={
-            "amount": invoice.total_cents, "currency": invoice.currency.lower(), "customer": org.stripe_customer_id,
-            "payment_method": payment_method_id, "off_session": True, "confirm": True,
-            "metadata": {"invoice_id": str(invoice.id)},
-        })
+        pi = _client().v1.payment_intents.create(
+            params={
+                "amount": invoice.total_cents,
+                "currency": invoice.currency.lower(),
+                "customer": org.stripe_customer_id,
+                "payment_method": payment_method_id,
+                "off_session": True,
+                "confirm": True,
+                "metadata": {"invoice_id": str(invoice.id)},
+            }
+        )
     except stripe.CardError as e:
         return False, getattr(e, "payment_intent", {}).get("id") if getattr(e, "payment_intent", None) else None, e.user_message
     except stripe.StripeError as e:

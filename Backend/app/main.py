@@ -17,6 +17,7 @@ from app.services import error_reports
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.database_url.startswith("sqlite"):  # one file, created / brought up to date on start
@@ -73,6 +74,7 @@ async def _fleet_loop() -> None:
     await asyncio.sleep(20)
     while True:
         try:
+
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services.fleet.alerts import check_all
@@ -104,6 +106,7 @@ async def _deere_loop() -> None:
     await asyncio.sleep(90)
     while True:
         try:
+
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services import locks
@@ -136,6 +139,7 @@ async def _sensors_loop() -> None:
     await asyncio.sleep(120)
     while True:
         try:
+
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services import locks
@@ -168,6 +172,7 @@ async def _reports_loop() -> None:
     await asyncio.sleep(60)
     while True:
         try:
+
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services.notify import dispatch_alerts, send_briefs
@@ -202,6 +207,7 @@ async def _monitoring_loop() -> None:
     await asyncio.sleep(120)
     while True:
         try:
+
             def run() -> dict:
                 from app.db.session import SessionLocal
                 from app.services.monitoring import scan_all
@@ -256,8 +262,7 @@ async def security_headers(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(_: Request, exc: RequestValidationError):
-    return JSONResponse(status_code=422, content={"detail": {"code": "validation_error", "message": "Invalid request",
-                                                             "errors": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}})
+    return JSONResponse(status_code=422, content={"detail": {"code": "validation_error", "message": "Invalid request", "errors": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}})
 
 
 _errlog = logging.getLogger("agrosyntra.errors")
@@ -292,15 +297,20 @@ async def unexpected_handler(request: Request, exc: Exception):
 
     if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:  # the disk the data lives on is full: say so plainly
         _errlog.error("disk full: %s %s", request.method, request.url.path)
-        return JSONResponse(status_code=507, content={"detail": {"code": "disk_full",
-            "message": "The computer's disk is full, so new images can't be saved. Free some space on the drive that holds AgroSyntra, then try again."}})
+        return JSONResponse(
+            status_code=507,
+            content={"detail": {"code": "disk_full", "message": "The computer's disk is full, so new images can't be saved. Free some space on the drive that holds AgroSyntra, then try again."}},
+        )
     ref = _uuid.uuid4().hex[:8]
     tb = "".join(traceback.format_exception(exc))
     _errlog.error("ref=%s %s %s\n%s", ref, request.method, request.url.path, tb)
-    error_reports.record("server", type(exc).__name__, str(exc) or type(exc).__name__, detail=tb, where=f"{request.method} {request.url.path}",
-                         ref=ref, release=settings.release, user_agent=request.headers.get("user-agent"))
-    return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "ref": ref,
-                                                             "message": f"Something went wrong on our side (reference {ref}). Please try again; if it keeps happening, send us this reference."}})
+    error_reports.record(
+        "server", type(exc).__name__, str(exc) or type(exc).__name__, detail=tb, where=f"{request.method} {request.url.path}", ref=ref, release=settings.release, user_agent=request.headers.get("user-agent")
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": {"code": "internal_error", "ref": ref, "message": f"Something went wrong on our side (reference {ref}). Please try again; if it keeps happening, send us this reference."}},
+    )
 
 
 @app.get("/health", tags=["system"])

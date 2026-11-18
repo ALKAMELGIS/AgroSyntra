@@ -1,5 +1,6 @@
 """GIS data layers: add files and services to the map, style them, filter them, read and edit their attribute tables,
 export them — each layer with its own settings, every feature with its original id and attributes."""
+
 from __future__ import annotations
 
 import asyncio
@@ -34,6 +35,7 @@ PALETTE = ["#2E90FA", "#F79009", "#12B76A", "#7A5AF8", "#EE46BC", "#06AED4", "#F
 
 # ------------------------------------------------------------------ helpers
 
+
 def _allow_private() -> bool:
     s = get_settings()
     v = getattr(s, "gis_allow_private_urls", None)
@@ -51,22 +53,35 @@ def _layer(ctx: OrgContext, layer_id: uuid.UUID) -> GisLayer:
 
 def _out(ly: GisLayer) -> dict:
     raster = ly.kind == "raster"
-    return {"id": str(ly.id), "name": ly.name, "kind": ly.kind, "source_type": ly.source_type, "source_name": ly.source_name,
-            "source_layer": ly.source_layer, "geometry_type": ly.geometry_type, "id_field": ly.id_field, "schema": ly.schema,
-            "style": ly.style, "filter": ly.filter, "visible": ly.visible, "position": ly.position, "feature_count": ly.feature_count,
-            "bbox": ly.bbox, "field_id": str(ly.field_id) if ly.field_id else None,
-            "meta": {k: v for k, v in (ly.meta or {}).items() if k not in ("token", "template")},
-            "tiles": f"/api/v1/gis/layers/{ly.id}/tiles/{{z}}/{{x}}/{{y}}.png" if raster else None,
-            "data_url": None if raster else f"/api/v1/gis/layers/{ly.id}/features.geojson",
-            "refreshable": ly.source_type in ("arcgis", "wfs") and ly.kind != "raster",
-            "updated_at": ly.updated_at.isoformat() if ly.updated_at else None}
+    return {
+        "id": str(ly.id),
+        "name": ly.name,
+        "kind": ly.kind,
+        "source_type": ly.source_type,
+        "source_name": ly.source_name,
+        "source_layer": ly.source_layer,
+        "geometry_type": ly.geometry_type,
+        "id_field": ly.id_field,
+        "schema": ly.schema,
+        "style": ly.style,
+        "filter": ly.filter,
+        "visible": ly.visible,
+        "position": ly.position,
+        "feature_count": ly.feature_count,
+        "bbox": ly.bbox,
+        "field_id": str(ly.field_id) if ly.field_id else None,
+        "meta": {k: v for k, v in (ly.meta or {}).items() if k not in ("token", "template")},
+        "tiles": f"/api/v1/gis/layers/{ly.id}/tiles/{{z}}/{{x}}/{{y}}.png" if raster else None,
+        "data_url": None if raster else f"/api/v1/gis/layers/{ly.id}/features.geojson",
+        "refreshable": ly.source_type in ("arcgis", "wfs") and ly.kind != "raster",
+        "updated_at": ly.updated_at.isoformat() if ly.updated_at else None,
+    }
 
 
 def _default_style(ctx: OrgContext, geometry_type: str) -> dict:
     n = ctx.db.scalar(select(func.count()).select_from(GisLayer).where(GisLayer.org_id == ctx.org.id)) or 0
     color = PALETTE[n % len(PALETTE)]
-    return {"color": color, "stroke": color, "fill_opacity": 0.28, "width": 2 if geometry_type == "LineString" else 1.5,
-            "symbol": "circle", "size": 9, "opacity": 1, "label_field": ""}
+    return {"color": color, "stroke": color, "fill_opacity": 0.28, "width": 2 if geometry_type == "LineString" else 1.5, "symbol": "circle", "size": 9, "opacity": 1, "label_field": ""}
 
 
 def _next_position(ctx: OrgContext) -> int:
@@ -76,11 +91,24 @@ def _next_position(ctx: OrgContext) -> int:
 def _store(ctx: OrgContext, data: dict, *, name: str, source_type: str, source_name: str, source_layer: str, meta: dict) -> GisLayer:
     feats = data["features"]
     kind = "table" if data.get("is_table") or not any(f.get("geometry") for f in feats) else "vector"
-    ly = GisLayer(org_id=ctx.org.id, name=name[:200], kind=kind, source_type=source_type, source_name=source_name[:500],
-                  source_layer=str(source_layer)[:300], geometry_type=data.get("geometry_type") or "", id_field=data.get("id_field") or "",
-                  schema=data["fields"], style=_default_style(ctx, data.get("geometry_type") or ""), filter={}, visible=kind != "table",
-                  position=_next_position(ctx), feature_count=len(feats), bbox=data.get("bbox"),
-                  meta={**meta, "crs": data.get("crs"), **({"columns": data["columns"]} if data.get("columns") else {})})
+    ly = GisLayer(
+        org_id=ctx.org.id,
+        name=name[:200],
+        kind=kind,
+        source_type=source_type,
+        source_name=source_name[:500],
+        source_layer=str(source_layer)[:300],
+        geometry_type=data.get("geometry_type") or "",
+        id_field=data.get("id_field") or "",
+        schema=data["fields"],
+        style=_default_style(ctx, data.get("geometry_type") or ""),
+        filter={},
+        visible=kind != "table",
+        position=_next_position(ctx),
+        feature_count=len(feats),
+        bbox=data.get("bbox"),
+        meta={**meta, "crs": data.get("crs"), **({"columns": data["columns"]} if data.get("columns") else {})},
+    )
     ctx.db.add(ly)
     ctx.db.flush()
     _write_features(ctx, ly, feats)
@@ -89,15 +117,25 @@ def _store(ctx: OrgContext, data: dict, *, name: str, source_type: str, source_n
 
 def _row(ctx: OrgContext, ly: GisLayer, i: int, f: dict) -> dict:
     b = src.bbox_of(f.get("geometry"))
-    return {"id": uuid.uuid4(), "org_id": ctx.org.id, "layer_id": ly.id, "seq": i, "source_id": str(f.get("id") or "")[:200],
-            "geometry": f.get("geometry"), "props": f.get("properties") or {},
-            "minx": b[0] if b else None, "miny": b[1] if b else None, "maxx": b[2] if b else None, "maxy": b[3] if b else None}
+    return {
+        "id": uuid.uuid4(),
+        "org_id": ctx.org.id,
+        "layer_id": ly.id,
+        "seq": i,
+        "source_id": str(f.get("id") or "")[:200],
+        "geometry": f.get("geometry"),
+        "props": f.get("properties") or {},
+        "minx": b[0] if b else None,
+        "miny": b[1] if b else None,
+        "maxx": b[2] if b else None,
+        "maxy": b[3] if b else None,
+    }
 
 
 def _write_features(ctx: OrgContext, ly: GisLayer, feats: list[dict]) -> None:
     rows = [_row(ctx, ly, i, f) for i, f in enumerate(feats)]
     for k in range(0, len(rows), 2000):
-        ctx.db.execute(GisFeature.__table__.insert(), rows[k:k + 2000])
+        ctx.db.execute(GisFeature.__table__.insert(), rows[k : k + 2000])
     _cache.pop(str(ly.id), None)
 
 
@@ -145,8 +183,7 @@ def _features(ctx: OrgContext, ly: GisLayer) -> list[dict]:
     if hit and hit[0] == stamp:
         _cache.move_to_end(str(ly.id))
         return hit[1]
-    rows = ctx.db.execute(select(GisFeature.id, GisFeature.source_id, GisFeature.geometry, GisFeature.props)
-                          .where(GisFeature.layer_id == ly.id).order_by(GisFeature.seq)).all()
+    rows = ctx.db.execute(select(GisFeature.id, GisFeature.source_id, GisFeature.geometry, GisFeature.props).where(GisFeature.layer_id == ly.id).order_by(GisFeature.seq)).all()
     feats = [{"type": "Feature", "id": i, "geometry": g, "properties": p or {}, "_fid": str(fid), "_sid": sid} for i, (fid, sid, g, p) in enumerate(rows)]
     _cache[str(ly.id)] = (stamp, feats)
     while len(_cache) > 24:
@@ -163,6 +200,7 @@ def _touch(ly: GisLayer) -> None:
 
 # ------------------------------------------------------------------ add data
 
+
 @router.post("/gis/inspect/file")
 async def inspect_file(file: UploadFile = File(...), options: str = Form("{}"), ctx: OrgContext = Depends(require(Perm.fields_read))):
     """What a file holds (layers, geometry, fields with types, a few rows) before anything is stored."""
@@ -175,8 +213,7 @@ async def inspect_file(file: UploadFile = File(...), options: str = Form("{}"), 
 
 
 @router.post("/gis/layers/file", status_code=201)
-async def add_file(file: UploadFile = File(...), layers: str = Form("[]"), options: str = Form("{}"), name: str = Form(""),
-                   ctx: OrgContext = Depends(require(Perm.fields_write))):
+async def add_file(file: UploadFile = File(...), layers: str = Form("[]"), options: str = Form("{}"), name: str = Form(""), ctx: OrgContext = Depends(require(Perm.fields_write))):
     """Store the chosen layers of a file (all when none are named) as map layers."""
     data = await _read(file)
     try:
@@ -190,8 +227,7 @@ async def add_file(file: UploadFile = File(...), layers: str = Form("[]"), optio
     out = []
     for x in chosen:
         title = name if name and len(chosen) == 1 else x["name"]
-        out.append(_store(ctx, x, name=title, source_type=res["source_type"], source_name=file.filename or "", source_layer=x["name"],
-                          meta={"options": json.loads(options or "{}")}))
+        out.append(_store(ctx, x, name=title, source_type=res["source_type"], source_name=file.filename or "", source_layer=x["name"], meta={"options": json.loads(options or "{}")}))
     audit(ctx.db, "gis.layers_added", actor_id=ctx.user.id, org_id=ctx.org.id, data={"file": file.filename, "layers": [o.name for o in out]})
     ctx.db.commit()
     return [_out(o) for o in out]
@@ -245,12 +281,24 @@ async def add_url(body: UrlAddIn, ctx: OrgContext = Depends(require(Perm.fields_
             meta["token"] = body.token
         title = body.name if body.name and len(body.layer_ids) == 1 else x["name"]
         if x.get("kind") == "raster":
-            template = (x.get("template") if kind == "wmts" else src.wms_tiles(info["url"], str(lid)) if kind == "wms"
-                        else src.arcgis_image_tiles(info["url"], body.token))
+            template = x.get("template") if kind == "wmts" else src.wms_tiles(info["url"], str(lid)) if kind == "wms" else src.arcgis_image_tiles(info["url"], body.token)
             meta["template"] = template
-            ly = GisLayer(org_id=ctx.org.id, name=title[:200], kind="raster", source_type=kind, source_name=info["url"][:500],
-                          source_layer=str(lid)[:300], geometry_type="", schema=[], style={"opacity": 1}, filter={}, visible=True,
-                          position=_next_position(ctx), feature_count=0, meta=meta)
+            ly = GisLayer(
+                org_id=ctx.org.id,
+                name=title[:200],
+                kind="raster",
+                source_type=kind,
+                source_name=info["url"][:500],
+                source_layer=str(lid)[:300],
+                geometry_type="",
+                schema=[],
+                style={"opacity": 1},
+                filter={},
+                visible=True,
+                position=_next_position(ctx),
+                feature_count=0,
+                meta=meta,
+            )
             ctx.db.add(ly)
             ctx.db.flush()
         else:
@@ -297,7 +345,7 @@ async def refresh(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fi
         b = src.bbox_of(f.get("geometry"))
         if row is not None and sid:
             row.geometry, row.props, row.seq = f.get("geometry"), f.get("properties") or {}, i
-            row.minx, row.miny, row.maxx, row.maxy = (b or (None, None, None, None))
+            row.minx, row.miny, row.maxx, row.maxy = b or (None, None, None, None)
             updated += 1
             seen.add(sid)
         else:
@@ -316,6 +364,7 @@ async def refresh(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fi
 
 
 # ------------------------------------------------------------------ manage
+
 
 @router.get("/gis/layers")
 def list_layers(ctx: OrgContext = Depends(require(Perm.fields_read))):
@@ -346,8 +395,7 @@ def update_layer(layer_id: uuid.UUID, body: LayerPatch, ctx: OrgContext = Depend
         ly.visible = body.visible
     if body.schema_ is not None:  # alias, auto-fill flag per field; names and types stay the source's
         by = {f.get("name"): f for f in body.schema_}
-        ly.schema = [{**f, "alias": str(by.get(f["name"], {}).get("alias") or f.get("alias") or f["name"])[:120],
-                      "autofill": bool(by.get(f["name"], {}).get("autofill", f.get("autofill")))} for f in ly.schema]
+        ly.schema = [{**f, "alias": str(by.get(f["name"], {}).get("alias") or f.get("alias") or f["name"])[:120], "autofill": bool(by.get(f["name"], {}).get("autofill", f.get("autofill")))} for f in ly.schema]
     if body.id_field is not None:
         ly.id_field = body.id_field
     _touch(ly)
@@ -358,18 +406,33 @@ def update_layer(layer_id: uuid.UUID, body: LayerPatch, ctx: OrgContext = Depend
 @router.post("/gis/layers/{layer_id}/duplicate", status_code=201)
 def duplicate(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_write))):
     ly = _layer(ctx, layer_id)
-    cp = GisLayer(org_id=ly.org_id, name=f"{ly.name} (copy)"[:200], kind=ly.kind, source_type=ly.source_type, source_name=ly.source_name,
-                  source_layer=ly.source_layer, geometry_type=ly.geometry_type, id_field=ly.id_field, schema=copy.deepcopy(ly.schema),
-                  style=copy.deepcopy(ly.style), filter=copy.deepcopy(ly.filter), visible=ly.visible, position=_next_position(ctx),
-                  feature_count=ly.feature_count, bbox=ly.bbox, meta=copy.deepcopy(ly.meta), field_id=ly.field_id)
+    cp = GisLayer(
+        org_id=ly.org_id,
+        name=f"{ly.name} (copy)"[:200],
+        kind=ly.kind,
+        source_type=ly.source_type,
+        source_name=ly.source_name,
+        source_layer=ly.source_layer,
+        geometry_type=ly.geometry_type,
+        id_field=ly.id_field,
+        schema=copy.deepcopy(ly.schema),
+        style=copy.deepcopy(ly.style),
+        filter=copy.deepcopy(ly.filter),
+        visible=ly.visible,
+        position=_next_position(ctx),
+        feature_count=ly.feature_count,
+        bbox=ly.bbox,
+        meta=copy.deepcopy(ly.meta),
+        field_id=ly.field_id,
+    )
     ctx.db.add(cp)
     ctx.db.flush()
-    rows = ctx.db.execute(select(GisFeature.seq, GisFeature.source_id, GisFeature.geometry, GisFeature.props, GisFeature.minx,
-                                 GisFeature.miny, GisFeature.maxx, GisFeature.maxy).where(GisFeature.layer_id == ly.id)).all()
-    batch = [{"id": uuid.uuid4(), "org_id": ly.org_id, "layer_id": cp.id, "seq": r[0], "source_id": r[1], "geometry": r[2], "props": r[3],
-              "minx": r[4], "miny": r[5], "maxx": r[6], "maxy": r[7]} for r in rows]
+    rows = ctx.db.execute(
+        select(GisFeature.seq, GisFeature.source_id, GisFeature.geometry, GisFeature.props, GisFeature.minx, GisFeature.miny, GisFeature.maxx, GisFeature.maxy).where(GisFeature.layer_id == ly.id)
+    ).all()
+    batch = [{"id": uuid.uuid4(), "org_id": ly.org_id, "layer_id": cp.id, "seq": r[0], "source_id": r[1], "geometry": r[2], "props": r[3], "minx": r[4], "miny": r[5], "maxx": r[6], "maxy": r[7]} for r in rows]
     for k in range(0, len(batch), 2000):
-        ctx.db.execute(GisFeature.__table__.insert(), batch[k:k + 2000])
+        ctx.db.execute(GisFeature.__table__.insert(), batch[k : k + 2000])
     ctx.db.commit()
     return _out(cp)
 
@@ -401,20 +464,18 @@ def reorder(body: OrderIn, ctx: OrgContext = Depends(require(Perm.fields_write))
 
 # ------------------------------------------------------------------ features
 
+
 @router.get("/gis/layers/{layer_id}/features.geojson")
 def features(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), all: bool = False):  # noqa: A002
     """The layer's features for the map (its filter applied unless `all`); each carries `_fid` (ours) and `_sid` (the source's id)."""
     ly = _layer(ctx, layer_id)
     feats = [f for f in _features(ctx, ly) if f["geometry"] and (all or _matches(f["properties"], ly.filter))]
-    out = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "id": f["id"], "geometry": f["geometry"], "properties": {**f["properties"], "_fid": f["_fid"], "_sid": f["_sid"]}}
-        for f in feats]}
+    out = {"type": "FeatureCollection", "features": [{"type": "Feature", "id": f["id"], "geometry": f["geometry"], "properties": {**f["properties"], "_fid": f["_fid"], "_sid": f["_sid"]}} for f in feats]}
     return Response(json.dumps(out, separators=(",", ":"), default=str), media_type="application/geo+json", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/gis/layers/{layer_id}/table")
-def table(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), offset: int = 0, limit: int = 100,
-          q: str = "", sort: str = "", desc: bool = False, filtered: bool = True):
+def table(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), offset: int = 0, limit: int = 100, q: str = "", sort: str = "", desc: bool = False, filtered: bool = True):
     """Attribute table: rows with every field, searchable, sortable, paged; the layer's filter applied when `filtered`."""
     ly = _layer(ctx, layer_id)
     rows = _features(ctx, ly)
@@ -424,15 +485,22 @@ def table(layer_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_rea
         needle = q.strip().lower()
         rows = [r for r in rows if needle in r["_sid"].lower() or any(needle in str(v).lower() for v in r["properties"].values() if v is not None)]
     if sort:
+
         def key(r):
             v = r["properties"].get(sort)
             return (v is None, (0, v) if isinstance(v, (int, float)) and not isinstance(v, bool) else (1, str(v).lower()))
+
         rows = sorted(rows, key=key, reverse=desc)
     limit = max(1, min(limit, 1000))
-    page = rows[offset:offset + limit]
-    return {"total": len(rows), "count": ly.feature_count, "offset": offset, "fields": ly.schema, "id_field": ly.id_field,
-            "rows": [{"id": r["_fid"], "source_id": r["_sid"], "has_geometry": r["geometry"] is not None, "bbox": src.bbox_of(r["geometry"]),
-                      "props": r["properties"]} for r in page]}
+    page = rows[offset : offset + limit]
+    return {
+        "total": len(rows),
+        "count": ly.feature_count,
+        "offset": offset,
+        "fields": ly.schema,
+        "id_field": ly.id_field,
+        "rows": [{"id": r["_fid"], "source_id": r["_sid"], "has_geometry": r["geometry"] is not None, "bbox": src.bbox_of(r["geometry"]), "props": r["properties"]} for r in page],
+    }
 
 
 @router.get("/gis/layers/{layer_id}/values")
@@ -513,9 +581,14 @@ def delete_feature(feature_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm
 
 # ------------------------------------------------------------------ export
 
-EXPORTS = {"geojson": ("application/geo+json", "geojson"), "kml": ("application/vnd.google-earth.kml+xml", "kml"),
-           "csv": ("text/csv", "csv"), "shp": ("application/zip", "zip"), "gpkg": ("application/geopackage+sqlite3", "gpkg"),
-           "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx")}
+EXPORTS = {
+    "geojson": ("application/geo+json", "geojson"),
+    "kml": ("application/vnd.google-earth.kml+xml", "kml"),
+    "csv": ("text/csv", "csv"),
+    "shp": ("application/zip", "zip"),
+    "gpkg": ("application/geopackage+sqlite3", "gpkg"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+}
 
 
 @router.get("/gis/layers/{layer_id}/export")
@@ -537,8 +610,7 @@ async def export(layer_id: uuid.UUID, format: str = "geojson", filtered: bool = 
 def _export(ly: GisLayer, feats: list[dict], fmt: str) -> bytes:
     names = [f["name"] for f in ly.schema]
     if fmt == "geojson":
-        fc = {"type": "FeatureCollection", "name": ly.name, "features": [
-            {"type": "Feature", "id": f["_sid"] or f["_fid"], "geometry": f["geometry"], "properties": f["properties"]} for f in feats]}
+        fc = {"type": "FeatureCollection", "name": ly.name, "features": [{"type": "Feature", "id": f["_sid"] or f["_fid"], "geometry": f["geometry"], "properties": f["properties"]} for f in feats]}
         return json.dumps(fc, ensure_ascii=False, default=str).encode()
     if fmt == "csv":
         import csv
@@ -602,11 +674,13 @@ def _kml(ly: GisLayer, feats: list[dict], names: list[str]) -> bytes:
     color = (ly.style or {}).get("color", "#2E90FA").lstrip("#")
     abgr = f"ff{color[4:6]}{color[2:4]}{color[0:2]}" if len(color) == 6 else "ffff902e"
     fill = f"66{color[4:6]}{color[2:4]}{color[0:2]}" if len(color) == 6 else "66ff902e"
-    parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
-             f"<name>{escape(ly.name)}</name>",
-             f'<Style id="s"><LineStyle><color>{abgr}</color><width>2</width></LineStyle><PolyStyle><color>{fill}</color></PolyStyle>'
-             f"<IconStyle><color>{abgr}</color></IconStyle></Style>",
-             '<Schema name="attributes" id="attributes">' + "".join(f'<SimpleField name="{escape(n)}" type="string"/>' for n in names) + "</Schema>"]
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
+        f"<name>{escape(ly.name)}</name>",
+        f'<Style id="s"><LineStyle><color>{abgr}</color><width>2</width></LineStyle><PolyStyle><color>{fill}</color></PolyStyle><IconStyle><color>{abgr}</color></IconStyle></Style>',
+        '<Schema name="attributes" id="attributes">' + "".join(f'<SimpleField name="{escape(n)}" type="string"/>' for n in names) + "</Schema>",
+    ]
     label = (ly.style or {}).get("label_field") or next((n for n in names if n.lower() == "name"), None)
     for f in feats:
         if not f["geometry"]:
@@ -614,8 +688,10 @@ def _kml(ly: GisLayer, feats: list[dict], names: list[str]) -> bytes:
         p = f["properties"]
         title = escape(str(p.get(label) if label and p.get(label) is not None else f["_sid"]))
         data = "".join(f'<SimpleData name="{escape(n)}">{escape(str(p.get(n)))}</SimpleData>' for n in names if p.get(n) is not None)
-        parts.append(f'<Placemark id="{escape(f["_sid"] or f["_fid"])}"><name>{title}</name><styleUrl>#s</styleUrl>'
-                     f'<ExtendedData><SchemaData schemaUrl="#attributes">{data}</SchemaData></ExtendedData>{_kml_geom(f["geometry"])}</Placemark>')
+        parts.append(
+            f'<Placemark id="{escape(f["_sid"] or f["_fid"])}"><name>{title}</name><styleUrl>#s</styleUrl>'
+            f'<ExtendedData><SchemaData schemaUrl="#attributes">{data}</SchemaData></ExtendedData>{_kml_geom(f["geometry"])}</Placemark>'
+        )
     parts.append("</Document></kml>")
     return "".join(parts).encode()
 
@@ -716,8 +792,7 @@ def _gpkg(ly: GisLayer, feats: list[dict], names: list[str]) -> bytes:
     gtype = {"Point": "Point", "LineString": "LineString", "Polygon": "Polygon"}.get(ly.geometry_type, "Unknown")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "layer.gpkg"
-        raw.write(str(p), geometry=geoms, field_data=cols, fields=fields, crs="EPSG:4326", driver="GPKG", geometry_type=gtype,
-                  layer=ly.name[:60] or "layer", promote_to_multi=True)
+        raw.write(str(p), geometry=geoms, field_data=cols, fields=fields, crs="EPSG:4326", driver="GPKG", geometry_type=gtype, layer=ly.name[:60] or "layer", promote_to_multi=True)
         return p.read_bytes()
 
 
@@ -733,16 +808,18 @@ _R = 20037508.342789244
 async def raster_tile(layer_id: uuid.UUID, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read))):
     """A service's map tile through this server: no browser CORS limits, credentials stay here, tiles cached in memory."""
     ly = _layer(ctx, layer_id)
-    if ly.source_type == "openlandmap" and 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z:
+    if ly.source_type == "openlandmap" and 0 <= z <= 22 and 0 <= x < 2**z and 0 <= y < 2**z:
         from app.api.v1.openlandmap import olm_tile
+
         return await olm_tile(ly, z, x, y)
-    if ly.source_type == "sentinel2" and 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z:
+    if ly.source_type == "sentinel2" and 0 <= z <= 22 and 0 <= x < 2**z and 0 <= y < 2**z:
         from app.api.v1.imagery import s2_layer_tile
+
         return await s2_layer_tile(ly, ctx, z, x, y)
     tpl = (ly.meta or {}).get("template")
-    if ly.kind != "raster" or not tpl or not (0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+    if ly.kind != "raster" or not tpl or not (0 <= z <= 22 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise NotFound("No tile")
-    span = 2 * _R / 2 ** z
+    span = 2 * _R / 2**z
     bbox = f"{x * span - _R:.3f},{_R - (y + 1) * span:.3f},{(x + 1) * span - _R:.3f},{_R - y * span:.3f}"
     url = tpl.replace("{z}", str(z)).replace("{x}", str(x)).replace("{y}", str(y)).replace("{bbox-epsg-3857}", bbox)
     hit = _tiles.get(url)

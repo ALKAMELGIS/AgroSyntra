@@ -17,6 +17,7 @@ What it gives the system
 Values are model predictions (250 m soil, 30 m land cover) — good for planning and comparison, not a replacement for
 a soil sample. Licences: CC-BY-SA 4.0 (soil, terrain, climate), CC-BY 4.0 (land cover); attribution is shown in the app.
 """
+
 from __future__ import annotations
 
 import json
@@ -51,58 +52,196 @@ LC_YEARS = list(range(1985, 2023))
 
 # GLC_FCS30D legend (Zhang et al.); the official QML style from OpenLandMap overrides labels and colours when reachable
 GLC_FCS30D = {
-    10: ("Rainfed cropland", "#ffff64"), 11: ("Herbaceous cover cropland", "#ffff64"), 12: ("Tree or shrub cover cropland (orchard)", "#ffff00"),
-    20: ("Irrigated cropland", "#aaf0f0"), 51: ("Open evergreen broadleaved forest", "#4c7300"), 52: ("Closed evergreen broadleaved forest", "#006400"),
-    61: ("Open deciduous broadleaved forest", "#a8c800"), 62: ("Closed deciduous broadleaved forest", "#00a000"),
-    71: ("Open evergreen needle-leaved forest", "#005000"), 72: ("Closed evergreen needle-leaved forest", "#003c00"),
-    81: ("Open deciduous needle-leaved forest", "#286400"), 82: ("Closed deciduous needle-leaved forest", "#285000"),
-    91: ("Open mixed-leaf forest", "#a0b432"), 92: ("Closed mixed-leaf forest", "#788200"), 120: ("Shrubland", "#966400"),
-    121: ("Evergreen shrubland", "#964b00"), 122: ("Deciduous shrubland", "#966400"), 130: ("Grassland", "#ffb432"),
-    140: ("Lichens and mosses", "#ffdcd2"), 150: ("Sparse vegetation", "#ffebaf"), 152: ("Sparse shrubland", "#ffd278"),
-    153: ("Sparse herbaceous", "#ffebaf"), 181: ("Swamp", "#00a884"), 182: ("Marsh", "#73ffdf"), 183: ("Flooded flat", "#9ebb3b"),
-    184: ("Saline", "#828282"), 185: ("Mangrove", "#f57ab6"), 186: ("Salt marsh", "#66cdab"), 187: ("Tidal flat", "#444f89"),
-    190: ("Impervious surfaces", "#c31400"), 200: ("Bare areas", "#fff5d7"), 201: ("Consolidated bare areas", "#dcdcdc"),
-    202: ("Unconsolidated bare areas", "#fff5d7"), 210: ("Water body", "#0046c8"), 220: ("Permanent ice and snow", "#ffffff"),
+    10: ("Rainfed cropland", "#ffff64"),
+    11: ("Herbaceous cover cropland", "#ffff64"),
+    12: ("Tree or shrub cover cropland (orchard)", "#ffff00"),
+    20: ("Irrigated cropland", "#aaf0f0"),
+    51: ("Open evergreen broadleaved forest", "#4c7300"),
+    52: ("Closed evergreen broadleaved forest", "#006400"),
+    61: ("Open deciduous broadleaved forest", "#a8c800"),
+    62: ("Closed deciduous broadleaved forest", "#00a000"),
+    71: ("Open evergreen needle-leaved forest", "#005000"),
+    72: ("Closed evergreen needle-leaved forest", "#003c00"),
+    81: ("Open deciduous needle-leaved forest", "#286400"),
+    82: ("Closed deciduous needle-leaved forest", "#285000"),
+    91: ("Open mixed-leaf forest", "#a0b432"),
+    92: ("Closed mixed-leaf forest", "#788200"),
+    120: ("Shrubland", "#966400"),
+    121: ("Evergreen shrubland", "#964b00"),
+    122: ("Deciduous shrubland", "#966400"),
+    130: ("Grassland", "#ffb432"),
+    140: ("Lichens and mosses", "#ffdcd2"),
+    150: ("Sparse vegetation", "#ffebaf"),
+    152: ("Sparse shrubland", "#ffd278"),
+    153: ("Sparse herbaceous", "#ffebaf"),
+    181: ("Swamp", "#00a884"),
+    182: ("Marsh", "#73ffdf"),
+    183: ("Flooded flat", "#9ebb3b"),
+    184: ("Saline", "#828282"),
+    185: ("Mangrove", "#f57ab6"),
+    186: ("Salt marsh", "#66cdab"),
+    187: ("Tidal flat", "#444f89"),
+    190: ("Impervious surfaces", "#c31400"),
+    200: ("Bare areas", "#fff5d7"),
+    201: ("Consolidated bare areas", "#dcdcdc"),
+    202: ("Unconsolidated bare areas", "#fff5d7"),
+    210: ("Water body", "#0046c8"),
+    220: ("Permanent ice and snow", "#ffffff"),
 }
-TEXTURE = {1: ("Clay", "#d5c36b"), 2: ("Silty clay", "#b96947"), 3: ("Sandy clay", "#9d3706"), 4: ("Clay loam", "#ae868f"),
-           5: ("Silty clay loam", "#f86714"), 6: ("Sandy clay loam", "#46d143"), 7: ("Loam", "#368f20"), 8: ("Silt loam", "#3e5a14"),
-           9: ("Sandy loam", "#ffd557"), 10: ("Silt", "#fff72e"), 11: ("Loamy sand", "#ff5a9d"), 12: ("Sand", "#ff005b")}
+TEXTURE = {
+    1: ("Clay", "#d5c36b"),
+    2: ("Silty clay", "#b96947"),
+    3: ("Sandy clay", "#9d3706"),
+    4: ("Clay loam", "#ae868f"),
+    5: ("Silty clay loam", "#f86714"),
+    6: ("Sandy clay loam", "#46d143"),
+    7: ("Loam", "#368f20"),
+    8: ("Silt loam", "#3e5a14"),
+    9: ("Sandy loam", "#ffd557"),
+    10: ("Silt", "#fff72e"),
+    11: ("Loamy sand", "#ff5a9d"),
+    12: ("Sand", "#ff005b"),
+}
 
 # key → definition. tpl placeholders: {dp} depth, {dt} start_end dates, {mon} month
 LAYERS: dict[str, dict] = {
-    "ph": {"title": "Soil pH (H₂O)", "title_ar": "حموضة التربة pH", "collection": "ph.h2o_usda.4c1a2a", "kind": "continuous",
-           "tpl": "ph.h2o_usda.4c1a2a_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif", "dt": "19500101_20171231", "depths": SOIL_DEPTHS,
-           "unit": "pH", "scale": 0.1, "range": [4.5, 9.0], "ramp": ["#d7191c", "#fdae61", "#ffffbf", "#abd9e9", "#2c7bb6"], "res": "250 m",
-           "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1475459"},
-    "soc": {"title": "Soil organic carbon", "title_ar": "الكربون العضوي في التربة", "collection": "organic.carbon_usda.6a1c", "kind": "continuous",
-            "tpl": "organic.carbon_usda.6a1c_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif", "dt": "19500101_20171231", "depths": SOIL_DEPTHS,
-            "unit": "g/kg", "scale": 5.0, "range": [0, 40], "ramp": ["#fff7ec", "#fdd49e", "#fc8d59", "#b30000", "#4a1486"], "res": "250 m",
-            "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1475457"},
-    "sand": {"title": "Sand content", "title_ar": "نسبة الرمل", "collection": "sand.wfraction_usda.3a1a1a", "kind": "continuous",
-             "tpl": "sand.wfraction_usda.3a1a1a_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif", "dt": "19500101_20171231", "depths": ["b0cm", "b10cm", "b60cm", "b100cm"],
-             "unit": "%", "scale": 1.0, "range": [0, 100], "ramp": ["#5e3c99", "#b2abd2", "#f7f7f7", "#fdb863", "#e66101"], "res": "250 m",
-             "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1476851"},
-    "bulkdens": {"title": "Bulk density (fine earth)", "title_ar": "الكثافة الظاهرية", "collection": "bulkdens.fineearth_usda.4a1h", "kind": "continuous",
-                 "tpl": "bulkdens.fineearth_usda.4a1h_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif", "dt": "19500101_20171231", "depths": SOIL_DEPTHS,
-                 "unit": "kg/m³", "scale": 10.0, "range": [900, 1800], "ramp": ["#edf8fb", "#b3cde3", "#8c96c6", "#8856a7", "#810f7c"], "res": "250 m",
-                 "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1475970"},
-    "water33": {"title": "Water content at field capacity (33 kPa)", "title_ar": "المحتوى المائي عند السعة الحقلية", "collection": "watercontent.33kPa_usda.4b1c",
-                "kind": "continuous", "tpl": "watercontent.33kPa_usda.4b1c_m_250m_{dp}_{dt}_go_epsg.4326_v0.1.tif", "dt": "19500101_20171231",
-                "depths": ["b0cm", "b30cm", "b60cm", "b100cm", "b200cm"], "unit": "% vol", "scale": 1.0, "range": [0, 50],
-                "ramp": ["#ffffcc", "#a1dab4", "#41b6c4", "#2c7fb8", "#253494"], "res": "250 m", "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.2784001"},
-    "texture": {"title": "Soil texture class (USDA)", "title_ar": "قوام التربة (USDA)", "collection": "texture.class_usda.tt", "kind": "class",
-                "tpl": "texture.class_usda.tt_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif", "dt": "19500101_20171231", "depths": SOIL_DEPTHS,
-                "classes": TEXTURE, "qml": "texture.class_usda.tt_m.qml", "res": "250 m", "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1475451"},
-    "landcover": {"title": "Land cover (GLC_FCS30D)", "title_ar": "الغطاء الأرضي (GLC_FCS30D)", "collection": "lc_glc.fcs30d", "kind": "class",
-                  "tpl": "lc_glc.fcs30d_c_30m_s_{dt}_go_epsg.4326_v20231026.tif", "years": LC_YEARS, "classes": GLC_FCS30D, "qml": "glc_fcs30d.qml",
-                  "res": "30 m", "license": "CC-BY-4.0", "doi": "10.5281/zenodo.8239305"},
-    "elevation": {"title": "Elevation (bare-earth terrain)", "title_ar": "الارتفاع (سطح الأرض)", "collection": "dtm.bareearth_ensemble", "kind": "continuous",
-                  "tpl": "dtm.bareearth_ensemble_p10_30m_s_{dt}_go_epsg.4326_v20230211.tif", "dt": "20180101_20181231", "unit": "m", "scale": 1.0,
-                  "range": [0, 1500], "ramp": ["#1a9641", "#a6d96a", "#ffffbf", "#fdae61", "#d7191c"], "res": "30 m", "license": "CC-BY-SA-4.0"},
-    "rainfall": {"title": "Monthly rainfall (long-term, SM2RAIN)", "title_ar": "الأمطار الشهرية (متوسط طويل الأمد)", "collection": "precipitation_sm2rain.ltm",
-                 "kind": "continuous", "tpl": "precipitation_sm2rain.{mon}_m_1km_s_{dt}_go_epsg.4326_v0.2.tif", "dt": "20070101_20181231", "months": MONTHS,
-                 "unit": "mm", "scale": 1.0, "range": [0, 150], "ramp": ["#ffffd9", "#c7e9b4", "#41b6c4", "#225ea8", "#081d58"], "res": "1 km",
-                 "license": "CC-BY-SA-4.0", "doi": "10.5281/zenodo.1435912"},
+    "ph": {
+        "title": "Soil pH (H₂O)",
+        "title_ar": "حموضة التربة pH",
+        "collection": "ph.h2o_usda.4c1a2a",
+        "kind": "continuous",
+        "tpl": "ph.h2o_usda.4c1a2a_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "19500101_20171231",
+        "depths": SOIL_DEPTHS,
+        "unit": "pH",
+        "scale": 0.1,
+        "range": [4.5, 9.0],
+        "ramp": ["#d7191c", "#fdae61", "#ffffbf", "#abd9e9", "#2c7bb6"],
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1475459",
+    },
+    "soc": {
+        "title": "Soil organic carbon",
+        "title_ar": "الكربون العضوي في التربة",
+        "collection": "organic.carbon_usda.6a1c",
+        "kind": "continuous",
+        "tpl": "organic.carbon_usda.6a1c_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "19500101_20171231",
+        "depths": SOIL_DEPTHS,
+        "unit": "g/kg",
+        "scale": 5.0,
+        "range": [0, 40],
+        "ramp": ["#fff7ec", "#fdd49e", "#fc8d59", "#b30000", "#4a1486"],
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1475457",
+    },
+    "sand": {
+        "title": "Sand content",
+        "title_ar": "نسبة الرمل",
+        "collection": "sand.wfraction_usda.3a1a1a",
+        "kind": "continuous",
+        "tpl": "sand.wfraction_usda.3a1a1a_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "19500101_20171231",
+        "depths": ["b0cm", "b10cm", "b60cm", "b100cm"],
+        "unit": "%",
+        "scale": 1.0,
+        "range": [0, 100],
+        "ramp": ["#5e3c99", "#b2abd2", "#f7f7f7", "#fdb863", "#e66101"],
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1476851",
+    },
+    "bulkdens": {
+        "title": "Bulk density (fine earth)",
+        "title_ar": "الكثافة الظاهرية",
+        "collection": "bulkdens.fineearth_usda.4a1h",
+        "kind": "continuous",
+        "tpl": "bulkdens.fineearth_usda.4a1h_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "19500101_20171231",
+        "depths": SOIL_DEPTHS,
+        "unit": "kg/m³",
+        "scale": 10.0,
+        "range": [900, 1800],
+        "ramp": ["#edf8fb", "#b3cde3", "#8c96c6", "#8856a7", "#810f7c"],
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1475970",
+    },
+    "water33": {
+        "title": "Water content at field capacity (33 kPa)",
+        "title_ar": "المحتوى المائي عند السعة الحقلية",
+        "collection": "watercontent.33kPa_usda.4b1c",
+        "kind": "continuous",
+        "tpl": "watercontent.33kPa_usda.4b1c_m_250m_{dp}_{dt}_go_epsg.4326_v0.1.tif",
+        "dt": "19500101_20171231",
+        "depths": ["b0cm", "b30cm", "b60cm", "b100cm", "b200cm"],
+        "unit": "% vol",
+        "scale": 1.0,
+        "range": [0, 50],
+        "ramp": ["#ffffcc", "#a1dab4", "#41b6c4", "#2c7fb8", "#253494"],
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.2784001",
+    },
+    "texture": {
+        "title": "Soil texture class (USDA)",
+        "title_ar": "قوام التربة (USDA)",
+        "collection": "texture.class_usda.tt",
+        "kind": "class",
+        "tpl": "texture.class_usda.tt_m_250m_{dp}_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "19500101_20171231",
+        "depths": SOIL_DEPTHS,
+        "classes": TEXTURE,
+        "qml": "texture.class_usda.tt_m.qml",
+        "res": "250 m",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1475451",
+    },
+    "landcover": {
+        "title": "Land cover (GLC_FCS30D)",
+        "title_ar": "الغطاء الأرضي (GLC_FCS30D)",
+        "collection": "lc_glc.fcs30d",
+        "kind": "class",
+        "tpl": "lc_glc.fcs30d_c_30m_s_{dt}_go_epsg.4326_v20231026.tif",
+        "years": LC_YEARS,
+        "classes": GLC_FCS30D,
+        "qml": "glc_fcs30d.qml",
+        "res": "30 m",
+        "license": "CC-BY-4.0",
+        "doi": "10.5281/zenodo.8239305",
+    },
+    "elevation": {
+        "title": "Elevation (bare-earth terrain)",
+        "title_ar": "الارتفاع (سطح الأرض)",
+        "collection": "dtm.bareearth_ensemble",
+        "kind": "continuous",
+        "tpl": "dtm.bareearth_ensemble_p10_30m_s_{dt}_go_epsg.4326_v20230211.tif",
+        "dt": "20180101_20181231",
+        "unit": "m",
+        "scale": 1.0,
+        "range": [0, 1500],
+        "ramp": ["#1a9641", "#a6d96a", "#ffffbf", "#fdae61", "#d7191c"],
+        "res": "30 m",
+        "license": "CC-BY-SA-4.0",
+    },
+    "rainfall": {
+        "title": "Monthly rainfall (long-term, SM2RAIN)",
+        "title_ar": "الأمطار الشهرية (متوسط طويل الأمد)",
+        "collection": "precipitation_sm2rain.ltm",
+        "kind": "continuous",
+        "tpl": "precipitation_sm2rain.{mon}_m_1km_s_{dt}_go_epsg.4326_v0.2.tif",
+        "dt": "20070101_20181231",
+        "months": MONTHS,
+        "unit": "mm",
+        "scale": 1.0,
+        "range": [0, 150],
+        "ramp": ["#ffffd9", "#c7e9b4", "#41b6c4", "#225ea8", "#081d58"],
+        "res": "1 km",
+        "license": "CC-BY-SA-4.0",
+        "doi": "10.5281/zenodo.1435912",
+    },
 }
 MAP_LAYERS = ["ph", "soc", "sand", "bulkdens", "water33", "texture", "landcover", "elevation", "rainfall"]
 
@@ -123,6 +262,7 @@ def _cache_dir() -> Path:
     global _CACHE_DIR
     if _CACHE_DIR is None:
         from app.core.config import get_settings
+
         _CACHE_DIR = Path(get_settings().storage_dir).resolve() / "cache" / "openlandmap"
         _CACHE_DIR.mkdir(parents=True, exist_ok=True)
     return _CACHE_DIR
@@ -237,6 +377,7 @@ def legend(layer: str) -> dict:
 
 # ------------------------------------------------------------------ reading values
 
+
 def _scale(layer: str, v: float) -> float:
     d = LAYERS[layer]
     s = d.get("scale", 1.0)
@@ -272,8 +413,7 @@ def zonal(href: str, layer: str, geom4326) -> dict | None:
         shares = [{"value": int(u[i]), "share": round(float(c[i] / c.sum()), 3)} for i in order[:6]]
         return {"value": shares[0]["value"], "shares": shares, "pixels": int(c.sum())}
     v = vals.astype("float64")
-    return {"mean": round(_scale(layer, float(v.mean())), 2), "min": round(_scale(layer, float(v.min())), 2),
-            "max": round(_scale(layer, float(v.max())), 2), "pixels": int(v.size)}
+    return {"mean": round(_scale(layer, float(v.mean())), 2), "min": round(_scale(layer, float(v.min())), 2), "max": round(_scale(layer, float(v.max())), 2), "pixels": int(v.size)}
 
 
 def sample(href: str, layer: str, lon: float, lat: float) -> float | int | None:
@@ -319,8 +459,16 @@ def profile(geom4326, lc_years: list[int] | None = None) -> dict:
 
     with ThreadPoolExecutor(max_workers=12) as pool:
         done = list(pool.map(run, jobs))
-    out: dict = {"soil": {}, "texture": {}, "landcover": [], "elevation": None, "rainfall": {}, "fetched_at": datetime.now(UTC).isoformat(),
-                 "source": ATTRIBUTION, "resolution": {"soil": "250 m", "landcover": "30 m", "elevation": "30 m", "rainfall": "1 km"}}
+    out: dict = {
+        "soil": {},
+        "texture": {},
+        "landcover": [],
+        "elevation": None,
+        "rainfall": {},
+        "fetched_at": datetime.now(UTC).isoformat(),
+        "source": ATTRIBUTION,
+        "resolution": {"soil": "250 m", "landcover": "30 m", "elevation": "30 m", "rainfall": "1 km"},
+    }
     tex_leg, lc_leg = legend("texture"), legend("landcover")
     for (layer, key, kw), r in done:
         if r is None:
@@ -330,8 +478,7 @@ def profile(geom4326, lc_years: list[int] | None = None) -> dict:
         elif layer == "texture":
             out["texture"][key] = {**r, "label": _label("texture", r["value"], tex_leg)}
         elif layer == "landcover":
-            out["landcover"].append({"year": kw["year"], **r, "label": _label("landcover", r["value"], lc_leg),
-                                     "shares": [{**s, "label": _label("landcover", s["value"], lc_leg)} for s in r["shares"]]})
+            out["landcover"].append({"year": kw["year"], **r, "label": _label("landcover", r["value"], lc_leg), "shares": [{**s, "label": _label("landcover", s["value"], lc_leg)} for s in r["shares"]]})
         elif layer == "elevation":
             out["elevation"] = r
         elif layer == "rainfall" and r.get("value") is not None:
@@ -414,15 +561,13 @@ def tile(layer: str, z: int, x: int, y: int, depth: str | None = None, year: int
             _TILES.move_to_end(key)
             return hit
     d = LAYERS[layer]
-    href = resolve(layer, depth or (d.get("depths") or [None])[0], year or (d["years"][-1] if d.get("years") else None),
-                   month or ("jan" if layer == "rainfall" else None))
+    href = resolve(layer, depth or (d.get("depths") or [None])[0], year or (d["years"][-1] if d.get("years") else None), month or ("jan" if layer == "rainfall" else None))
     t = transform_from_bounds(*tile_bounds(z, x, y), TILE, TILE)
     rs = Resampling.nearest if d["kind"] == "class" else Resampling.bilinear
     try:
         with rasterio.Env(**indices.GDAL_ENV), _open(href) as src:
             nod = src.nodata
-            with WarpedVRT(src, crs="EPSG:3857", transform=t, width=TILE, height=TILE, resampling=rs,
-                           src_nodata=nod, nodata=nod if nod is not None else 0) as vrt:
+            with WarpedVRT(src, crs="EPSG:3857", transform=t, width=TILE, height=TILE, resampling=rs, src_nodata=nod, nodata=nod if nod is not None else 0) as vrt:
                 a = vrt.read(1)
         png = encode(colorize(layer, a, nod if nod is not None else 0, legend(layer)))
     except (rasterio.errors.RasterioIOError, OSError):
@@ -439,9 +584,23 @@ def catalog() -> list[dict]:
     out = []
     for k in MAP_LAYERS:
         d = LAYERS[k]
-        out.append({"key": k, "title": d["title"], "title_ar": d["title_ar"], "kind": d["kind"], "unit": d.get("unit"), "resolution": d["res"],
-                    "depths": d.get("depths", []), "years": d.get("years", []), "months": d.get("months", []), "license": d["license"],
-                    "doi": d.get("doi"), "collection": d["collection"], "legend": legend(k)})
+        out.append(
+            {
+                "key": k,
+                "title": d["title"],
+                "title_ar": d["title_ar"],
+                "kind": d["kind"],
+                "unit": d.get("unit"),
+                "resolution": d["res"],
+                "depths": d.get("depths", []),
+                "years": d.get("years", []),
+                "months": d.get("months", []),
+                "license": d["license"],
+                "doi": d.get("doi"),
+                "collection": d["collection"],
+                "legend": legend(k),
+            }
+        )
     return out
 
 
@@ -454,12 +613,20 @@ def summary(p: dict) -> dict:
     """Short version for the assistant: topsoil values, texture, current land cover, elevation, rainfall."""
     top = (p.get("soil") or {}).get("b0cm") or {}
     lc = (p.get("landcover") or [])[-1:] or [None]
-    return {"ph": (top.get("ph") or {}).get("mean"), "soc_g_kg": (top.get("soc") or {}).get("mean"), "sand_pct": (top.get("sand") or {}).get("mean"),
-            "bulk_density": (top.get("bulkdens") or {}).get("mean"), "field_capacity_pct": (top.get("water33") or {}).get("mean"),
-            "texture": ((p.get("texture") or {}).get("b0cm") or {}).get("label"),
-            "land_cover": lc[0]["label"] if lc[0] else None, "land_cover_year": lc[0]["year"] if lc[0] else None,
-            "elevation_m": (p.get("elevation") or {}).get("mean"), "rainfall_mm_year": p.get("rainfall_annual_mm"),
-            "fetched": (p.get("fetched_at") or "")[:10], "source": "OpenLandMap (model, 250 m soil / 30 m land cover)"}
+    return {
+        "ph": (top.get("ph") or {}).get("mean"),
+        "soc_g_kg": (top.get("soc") or {}).get("mean"),
+        "sand_pct": (top.get("sand") or {}).get("mean"),
+        "bulk_density": (top.get("bulkdens") or {}).get("mean"),
+        "field_capacity_pct": (top.get("water33") or {}).get("mean"),
+        "texture": ((p.get("texture") or {}).get("b0cm") or {}).get("label"),
+        "land_cover": lc[0]["label"] if lc[0] else None,
+        "land_cover_year": lc[0]["year"] if lc[0] else None,
+        "elevation_m": (p.get("elevation") or {}).get("mean"),
+        "rainfall_mm_year": p.get("rainfall_annual_mm"),
+        "fetched": (p.get("fetched_at") or "")[:10],
+        "source": "OpenLandMap (model, 250 m soil / 30 m land cover)",
+    }
 
 
 __all__ = ["LAYERS", "MAP_LAYERS", "OLMError", "catalog", "legend", "point", "profile", "resolve", "summary", "tile", "zonal"]

@@ -1,4 +1,5 @@
 """Stripe card flow with a stubbed Stripe client and genuinely signed webhooks (real signature verification)."""
+
 import hashlib
 import hmac
 import json
@@ -54,9 +55,13 @@ def signed(payload: dict) -> tuple[bytes, str]:
 
 
 def checkout_completed(invoice_id: str) -> dict:
-    return {"id": f"evt_{uuid.uuid4().hex[:10]}", "object": "event", "type": "checkout.session.completed", "api_version": "2024-06-20",
-            "data": {"object": {"id": "cs_test_1", "object": "checkout.session", "payment_status": "paid", "payment_intent": "pi_checkout_1",
-                                "customer": "cus_test123", "metadata": {"invoice_id": invoice_id}}}}
+    return {
+        "id": f"evt_{uuid.uuid4().hex[:10]}",
+        "object": "event",
+        "type": "checkout.session.completed",
+        "api_version": "2024-06-20",
+        "data": {"object": {"id": "cs_test_1", "object": "checkout.session", "payment_status": "paid", "payment_intent": "pi_checkout_1", "customer": "cus_test123", "metadata": {"invoice_id": invoice_id}}},
+    }
 
 
 def test_card_checkout_webhook_activation_and_off_session_renewal(client, make_account, owner, stripe_on, db):

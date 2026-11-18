@@ -4,6 +4,7 @@ Same John Deere sign-in, so a customer connects once: the platform application's
 on the connection), the organisations are the ones selected in Integrations, and token refreshes go through the shared,
 serialised refresh that saves rotated tokens immediately.
 """
+
 from __future__ import annotations
 
 import time
@@ -24,14 +25,17 @@ def managed_connector(conn: FleetConnection) -> JohnDeereConnector:
     if db is None:
         raise ConnectorError("Connection is not attached to a session")
     cfg = deere_app.config(db)
-    orgs = [o.deere_id for o in db.scalars(select(DeereOrganization).where(DeereOrganization.connection_id == conn.id, DeereOrganization.selected.is_(True),
-                                                                          DeereOrganization.access == "granted").order_by(DeereOrganization.name))]
+    orgs = [
+        o.deere_id
+        for o in db.scalars(
+            select(DeereOrganization).where(DeereOrganization.connection_id == conn.id, DeereOrganization.selected.is_(True), DeereOrganization.access == "granted").order_by(DeereOrganization.name)
+        )
+    ]
     preferred = (conn.config or {}).get("files_organization_id")
     if preferred in orgs:
         orgs.remove(preferred)
         orgs.insert(0, preferred)
-    c = JohnDeereConnector({**(conn.config or {}), "client_id": cfg["client_id"], "api_base": cfg["api_base"], "organization_ids": orgs,
-                            "organization_id": orgs[0] if orgs else None}, unseal(conn.secret_enc))
+    c = JohnDeereConnector({**(conn.config or {}), "client_id": cfg["client_id"], "api_base": cfg["api_base"], "organization_ids": orgs, "organization_id": orgs[0] if orgs else None}, unseal(conn.secret_enc))
 
     def refresh() -> None:
         if not cfg["source"]:

@@ -1,5 +1,6 @@
 """Keep an organisation's sensor stations in step with the connected FieldClimate account, and link each station to
 the field it stands in (or the nearest field within 3 km) unless the user chose the field."""
+
 from __future__ import annotations
 
 import math

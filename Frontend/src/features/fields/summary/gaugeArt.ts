@@ -7,7 +7,7 @@ export type Part = { d: string; fill: string; stroke: string; sw: number; op: nu
 
 const f = (n: number) => n.toFixed(1);
 const P = (d: string, fill = "none", stroke = "none", sw = 0, op = 1): Part => ({ d, fill, stroke, sw, op });
-export const circ = (x: number, y: number, r: number) => `M${f(x - r)} ${f(y)} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+const circ = (x: number, y: number, r: number) => `M${f(x - r)} ${f(y)} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 const mix = (a: string, b: string, t: number) => {
   const h = (s: string) => [1, 3, 5].map((k) => parseInt(s.slice(k, k + 2), 16));
   const A = h(a), B = h(b);

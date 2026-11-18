@@ -4,6 +4,7 @@ Used when OAuth client credentials are configured. The *Instance ID* (configurat
 NOT an OAuth client id; config.sentinel_hub_enabled refuses that combination so analyses fall back to the free AWS
 Earth Search archive instead of failing on authentication.
 """
+
 from __future__ import annotations
 
 import io
@@ -30,8 +31,20 @@ _token_expires: float = 0.0
 _token_lock = threading.Lock()
 
 # AgroSyntra band name -> Sentinel-2 L2A band (Sentinel Hub returns L2A reflectance, harmonized across baselines)
-SH_BANDS = {"coastal": "B01", "blue": "B02", "green": "B03", "red": "B04", "rededge1": "B05", "rededge2": "B06", "rededge3": "B07", "nir": "B08",
-            "nir08": "B8A", "nir09": "B09", "swir16": "B11", "swir22": "B12"}
+SH_BANDS = {
+    "coastal": "B01",
+    "blue": "B02",
+    "green": "B03",
+    "red": "B04",
+    "rededge1": "B05",
+    "rededge2": "B06",
+    "rededge3": "B07",
+    "nir": "B08",
+    "nir08": "B8A",
+    "nir09": "B09",
+    "swir16": "B11",
+    "swir22": "B12",
+}
 
 
 class AuthError(UpstreamError):
@@ -57,13 +70,11 @@ def _access_token() -> str:
             return _token
         s = get_settings()
         try:
-            r = httpx.post(token_url(), data={"grant_type": "client_credentials", "client_id": s.sentinel_hub_client_id,
-                                              "client_secret": s.sentinel_hub_client_secret}, timeout=30)
+            r = httpx.post(token_url(), data={"grant_type": "client_credentials", "client_id": s.sentinel_hub_client_id, "client_secret": s.sentinel_hub_client_secret}, timeout=30)
         except httpx.HTTPError as e:
             raise UpstreamError(f"Sentinel Hub unreachable: {e}") from e
         if r.status_code in (400, 401, 403):
-            raise AuthError("Sentinel Hub rejected the OAuth client id/secret (SENTINEL_HUB_CLIENT_ID must be an OAuth "
-                            "client id, not the configuration Instance ID)")
+            raise AuthError("Sentinel Hub rejected the OAuth client id/secret (SENTINEL_HUB_CLIENT_ID must be an OAuth client id, not the configuration Instance ID)")
         try:
             r.raise_for_status()
         except httpx.HTTPError as e:
@@ -118,9 +129,7 @@ def get_scene(scene_id: str) -> dict[str, Any]:
 def _evalscript(sh: list[str]) -> str:
     inputs = ", ".join(f'"{b}"' for b in [*sh, "SCL", "dataMask"])
     outs = ", ".join(f"s.{b}" for b in [*sh, "SCL", "dataMask"])
-    return (f"//VERSION=3\nfunction setup() {{ return {{ input: [{{ bands: [{inputs}] }}], "
-            f"output: {{ bands: {len(sh) + 2}, sampleType: \"FLOAT32\" }} }}; }}\n"
-            f"function evaluatePixel(s) {{ return [{outs}]; }}")
+    return f'//VERSION=3\nfunction setup() {{ return {{ input: [{{ bands: [{inputs}] }}], output: {{ bands: {len(sh) + 2}, sampleType: "FLOAT32" }} }}; }}\nfunction evaluatePixel(s) {{ return [{outs}]; }}'
 
 
 def read_bands(scene: dict, geom4326, names: list[str]):
@@ -145,9 +154,7 @@ def read_bands(scene: dict, geom4326, names: list[str]):
     body = {
         "input": {
             "bounds": {"bbox": [minx, miny, maxx, maxy], "properties": {"crs": f"http://www.opengis.net/def/crs/EPSG/0/{crs.to_epsg()}"}},
-            "data": [{"type": "sentinel-2-l2a", "dataFilter": {
-                "timeRange": {"from": (when - timedelta(hours=2)).isoformat(), "to": (when + timedelta(hours=2)).isoformat()},
-                "mosaickingOrder": "leastCC"}}],
+            "data": [{"type": "sentinel-2-l2a", "dataFilter": {"timeRange": {"from": (when - timedelta(hours=2)).isoformat(), "to": (when + timedelta(hours=2)).isoformat()}, "mosaickingOrder": "leastCC"}}],
         },
         "output": {"width": w, "height": h, "responses": [{"identifier": "default", "format": {"type": "image/tiff"}}]},
         "evalscript": _evalscript([SH_BANDS[n] for n in want]),

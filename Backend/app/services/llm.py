@@ -5,6 +5,7 @@ text, image, tool_use, tool_result) and calls ``turn``; for Gemini the shape is 
 reply's own content is kept on the assistant message (``_gemini``) and sent back unchanged on the next turn, because
 Gemini 3 models refuse a conversation whose function calls lost their thought signatures.
 """
+
 from __future__ import annotations
 
 import json
@@ -18,22 +19,23 @@ DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-lates
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 # the JSON-schema keys Gemini's function declarations accept (it rejects others, such as "default")
-_GEMINI_SCHEMA_KEYS = {"type", "description", "properties", "required", "items", "enum", "minItems", "maxItems", "format",
-                       "nullable", "minimum", "maximum"}
+_GEMINI_SCHEMA_KEYS = {"type", "description", "properties", "required", "items", "enum", "minItems", "maxItems", "format", "nullable", "minimum", "maximum"}
 
 
 class LLMError(RuntimeError):
     pass
 
 
-def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, tools: list[dict], messages: list[dict],
-         max_tokens: int = 1500) -> dict:
+def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int = 1500) -> dict:
     """One model turn. Returns {"stop": "tool_use" | "end", "content": [blocks in the Advisor's shape]}; the content
     goes back into ``messages`` as the assistant's message (with its provider's raw reply where one is needed)."""
     if provider == "gemini":
         return _gemini_turn(cli, key, model, system, tools, messages, max_tokens)
-    r = cli.post(f"{ANTHROPIC_URL}/messages", headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                 json={"model": model, "max_tokens": max_tokens, "system": system, "tools": tools, "messages": _plain(messages)})
+    r = cli.post(
+        f"{ANTHROPIC_URL}/messages",
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+        json={"model": model, "max_tokens": max_tokens, "system": system, "tools": tools, "messages": _plain(messages)},
+    )
     if r.status_code >= 400:
         raise LLMError(f"AI service error {r.status_code}")
     body = r.json()
@@ -47,6 +49,7 @@ def _plain(messages: list[dict]) -> list[dict]:
 
 
 # ------------------------------------------------------------------ Gemini
+
 
 def gemini_schema(s: dict) -> dict:
     out = {k: v for k, v in s.items() if k in _GEMINI_SCHEMA_KEYS}
@@ -117,9 +120,13 @@ def gemini_contents(messages: list[dict]) -> list[dict]:
 
 
 def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int) -> dict:
-    body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": gemini_contents(messages),
-            "tools": gemini_tools(tools), "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-            "generationConfig": {"maxOutputTokens": max(max_tokens, 4096)}}
+    body = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": gemini_contents(messages),
+        "tools": gemini_tools(tools),
+        "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+        "generationConfig": {"maxOutputTokens": max(max_tokens, 4096)},
+    }
     r = cli.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body)
     if r.status_code >= 400:
         raise LLMError(f"AI service error {r.status_code}")
@@ -141,6 +148,7 @@ def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: li
 
 # ------------------------------------------------------------------ the admin's key check
 
+
 def list_models(provider: str, key: str, transport: dict | None = None) -> dict:
     """Checks a key and lists the models it can use for the Advisor (text generation with tools)."""
     t0 = time.monotonic()
@@ -149,9 +157,11 @@ def list_models(provider: str, key: str, transport: dict | None = None) -> dict:
             r = cli.get(f"{GEMINI_URL}/models", params={"pageSize": 200}, headers={"x-goog-api-key": key})
             if r.status_code >= 400:
                 raise LLMError(_why(r))
-            models = [m["name"].removeprefix("models/") for m in r.json().get("models", [])
-                      if "generateContent" in (m.get("supportedGenerationMethods") or [])
-                      and not any(w in m["name"] for w in ("embedding", "tts", "image", "aqa", "imagen", "veo", "live", "audio"))]
+            models = [
+                m["name"].removeprefix("models/")
+                for m in r.json().get("models", [])
+                if "generateContent" in (m.get("supportedGenerationMethods") or []) and not any(w in m["name"] for w in ("embedding", "tts", "image", "aqa", "imagen", "veo", "live", "audio"))
+            ]
         else:
             r = cli.get(f"{ANTHROPIC_URL}/models", params={"limit": 100}, headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
             if r.status_code >= 400:

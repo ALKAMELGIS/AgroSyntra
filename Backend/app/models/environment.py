@@ -3,6 +3,7 @@
 One row per field and source; ``data`` is the full per-field profile, kept so pages and the assistant read it instantly
 and it is refreshed on demand (and not more than needed: the source layers change yearly at most).
 """
+
 import uuid
 from datetime import datetime
 

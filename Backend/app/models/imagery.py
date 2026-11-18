@@ -30,7 +30,7 @@ class IndexObservation(IdMixin, TimestampMixin, TenantMixin, Base):
 
 
 class Job(IdMixin, TimestampMixin, TenantMixin, Base):
-    """Background job (time series, zoning). Executed in-process; see docs/DEPLOYMENT.md for scaling."""
+    """Background job (time series, zoning). Executed in-process; see Platform/docs/DEPLOYMENT.md for scaling."""
 
     __tablename__ = "jobs"
 

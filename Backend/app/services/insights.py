@@ -1,4 +1,5 @@
 """Decision support. Statistical + rule-based (transparent, explainable) — not a black-box model."""
+
 from datetime import date
 
 import numpy as np
@@ -10,7 +11,7 @@ def ndvi_anomalies(series: list[dict], z_threshold: float = 2.0, window: int = 5
     out = []
     vals = [s for s in series if s.get("mean") is not None]
     for i in range(window, len(vals)):
-        hist = np.array([v["mean"] for v in vals[i - window:i]])
+        hist = np.array([v["mean"] for v in vals[i - window : i]])
         mu, sd = hist.mean(), max(hist.std(), 0.02)
         z = (vals[i]["mean"] - mu) / sd
         if z <= -z_threshold:
@@ -34,13 +35,21 @@ def growth_trend(series: list[dict], last_n: int = 4) -> float | None:
 def field_insights(ndvi: list[dict], ndmi: list[dict], zones: list[dict] | None, soil_recs: list[dict] | None) -> list[dict]:
     recs: list[dict] = []
     for a in ndvi_anomalies(ndvi):
-        recs.append({"severity": "critical", "topic": "vegetation_drop", "date": a["date"], "params": {"value": round(a["value"], 2), "expected": a["expected"], "date": a["date"]},
-                     "message": f"NDVI fell to {a['value']:.2f} (expected ≈{a['expected']:.2f}, z={a['z']}). Scout the field for stress, pests or lodging."})
+        recs.append(
+            {
+                "severity": "critical",
+                "topic": "vegetation_drop",
+                "date": a["date"],
+                "params": {"value": round(a["value"], 2), "expected": a["expected"], "date": a["date"]},
+                "message": f"NDVI fell to {a['value']:.2f} (expected ≈{a['expected']:.2f}, z={a['z']}). Scout the field for stress, pests or lodging.",
+            }
+        )
     trend = growth_trend(ndvi)
     if trend is not None:
         if trend < -0.03:
-            recs.append({"severity": "warning", "topic": "declining_vigor",
-                            "params": {"trend": trend}, "message": f"Vegetation declining ({trend:+.3f} NDVI / 10 days). Expected near harvest; otherwise investigate."})
+            recs.append(
+                {"severity": "warning", "topic": "declining_vigor", "params": {"trend": trend}, "message": f"Vegetation declining ({trend:+.3f} NDVI / 10 days). Expected near harvest; otherwise investigate."}
+            )
         elif trend > 0.03:
             recs.append({"severity": "info", "topic": "active_growth", "params": {"trend": trend}, "message": f"Active growth ({trend:+.3f} NDVI / 10 days)."})
     latest_ndmi = next((s["mean"] for s in reversed(ndmi) if s.get("mean") is not None), None)
@@ -50,13 +59,25 @@ def field_insights(ndvi: list[dict], ndmi: list[dict], zones: list[dict] | None,
     if latest and latest.get("std") and latest["mean"] > 0.2:
         cv = latest["std"] / latest["mean"]
         if cv > 0.25:
-            recs.append({"severity": "info", "topic": "heterogeneity",
-                            "params": {"cv": round(cv * 100)}, "message": f"High in-field variability (CV {cv:.0%}). Variable-rate application is likely profitable — build productivity zones."})
+            recs.append(
+                {
+                    "severity": "info",
+                    "topic": "heterogeneity",
+                    "params": {"cv": round(cv * 100)},
+                    "message": f"High in-field variability (CV {cv:.0%}). Variable-rate application is likely profitable — build productivity zones.",
+                }
+            )
     if zones:
         total = sum(z["area_ha"] for z in zones)
         low = sum(z["area_ha"] for z in zones if z["zone_class"] == 1)
         if total and low / total > 0.3:
-            recs.append({"severity": "info", "topic": "low_zone_share",
-                            "params": {"share": round(low / total * 100)}, "message": f"{low / total:.0%} of the field is in the lowest productivity zone — target soil sampling there."})
+            recs.append(
+                {
+                    "severity": "info",
+                    "topic": "low_zone_share",
+                    "params": {"share": round(low / total * 100)},
+                    "message": f"{low / total:.0%} of the field is in the lowest productivity zone — target soil sampling there.",
+                }
+            )
     recs.extend(soil_recs or [])
     return recs

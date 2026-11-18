@@ -149,7 +149,6 @@ def get_settings() -> Settings:
         import logging
 
         logging.getLogger("app.config").warning(
-            "SENTINEL_HUB_CLIENT_ID is set but SENTINEL_HUB_CLIENT_SECRET is missing/invalid — "
-            "using Earth Search STAC instead. Paste the OAuth client secret from Sentinel Hub Dashboard."
+            "SENTINEL_HUB_CLIENT_ID is set but SENTINEL_HUB_CLIENT_SECRET is missing/invalid — using Earth Search STAC instead. Paste the OAuth client secret from Sentinel Hub Dashboard."
         )
     return s

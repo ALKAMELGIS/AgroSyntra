@@ -6,6 +6,7 @@
 - schema creation: SQLite gets the schema from the models (the Alembic migrations are PostgreSQL DDL); later releases
   add their new tables and columns the same way, and the Alembic version is recorded for reference
 """
+
 from __future__ import annotations
 
 import logging

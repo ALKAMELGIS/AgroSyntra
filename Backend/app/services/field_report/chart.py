@@ -1,4 +1,5 @@
 """NDVI season chart drawn with Pillow — one picture for the PDF and Word versions (Excel gets a native chart)."""
+
 from __future__ import annotations
 
 import io
@@ -22,7 +23,7 @@ def _txt(s: str, lang: str) -> str:
 
 def _rgba(h: str, a: int = 255) -> tuple:
     h = h.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4)) + (a,)
 
 
 def ndvi_chart(series: list[dict], anomalies: list[dict], lang: str = "en", w: int = 720, h: int = 300) -> bytes | None:

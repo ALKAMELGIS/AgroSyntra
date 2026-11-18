@@ -1,4 +1,5 @@
 """Yield maps: upload yield-monitor files, clean them, report yield by zone / rate / strip trial."""
+
 import uuid
 from datetime import date
 
@@ -30,11 +31,23 @@ async def _read_upload(file: UploadFile) -> bytes:
 
 
 def _out(y: YieldMap) -> dict:
-    return {"id": str(y.id), "field_id": str(y.field_id), "season_id": str(y.season_id) if y.season_id else None,
-            "prescription_id": str(y.prescription_id) if y.prescription_id else None, "name": y.name, "crop": y.crop,
-            "harvested_on": y.harvested_on.isoformat() if y.harvested_on else None, "source_file": y.source_file, "yield_column": y.yield_column,
-            "unit": y.unit, "stats": y.stats, "range": y.value_range, "corners": y.corners, "created_at": y.created_at.isoformat(),
-            "image_url": f"/api/v1/yield-maps/{y.id}/image.png" if y.image_key else None}
+    return {
+        "id": str(y.id),
+        "field_id": str(y.field_id),
+        "season_id": str(y.season_id) if y.season_id else None,
+        "prescription_id": str(y.prescription_id) if y.prescription_id else None,
+        "name": y.name,
+        "crop": y.crop,
+        "harvested_on": y.harvested_on.isoformat() if y.harvested_on else None,
+        "source_file": y.source_file,
+        "yield_column": y.yield_column,
+        "unit": y.unit,
+        "stats": y.stats,
+        "range": y.value_range,
+        "corners": y.corners,
+        "created_at": y.created_at.isoformat(),
+        "image_url": f"/api/v1/yield-maps/{y.id}/image.png" if y.image_key else None,
+    }
 
 
 @router.post("/fields/{field_id}/yield-maps/preview")
@@ -67,11 +80,22 @@ async def create_yield_map(
         get_owned(ctx.db, Season, season_id, ctx.org.id, "Season")
     data = await _read_upload(file)
     pts = ym.read_points(file.filename or "", data)
-    y, res = yield_store.save(ctx.db, ctx.org.id, f, pts, filename=file.filename or "", yield_column=yield_column, unit=unit, crop=crop,
-                              speed_column=speed_column, harvested_on=harvested_on, season_id=season_id, name=name,
-                              set_season_yield=set_season_yield.lower() not in ("false", "0", "no", ""))
-    audit(ctx.db, "yield_map.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="yield_map", target_id=y.id,
-          data={"points": res["stats"]["points_raw"], "mean_t_ha": res["stats"]["mean_t_ha"]})
+    y, res = yield_store.save(
+        ctx.db,
+        ctx.org.id,
+        f,
+        pts,
+        filename=file.filename or "",
+        yield_column=yield_column,
+        unit=unit,
+        crop=crop,
+        speed_column=speed_column,
+        harvested_on=harvested_on,
+        season_id=season_id,
+        name=name,
+        set_season_yield=set_season_yield.lower() not in ("false", "0", "no", ""),
+    )
+    audit(ctx.db, "yield_map.created", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="yield_map", target_id=y.id, data={"points": res["stats"]["points_raw"], "mean_t_ha": res["stats"]["mean_t_ha"]})
     ctx.db.commit()
     return _out(y)
 
@@ -79,8 +103,7 @@ async def create_yield_map(
 @router.get("/fields/{field_id}/yield-maps")
 def list_yield_maps(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    rows = ctx.db.scalars(select(YieldMap).where(YieldMap.org_id == ctx.org.id, YieldMap.field_id == field_id)
-                          .order_by(YieldMap.harvested_on.desc().nulls_last(), YieldMap.created_at.desc()))
+    rows = ctx.db.scalars(select(YieldMap).where(YieldMap.org_id == ctx.org.id, YieldMap.field_id == field_id).order_by(YieldMap.harvested_on.desc().nulls_last(), YieldMap.created_at.desc()))
     return [_out(y) for y in rows]
 
 
@@ -101,8 +124,7 @@ def yield_geotiff(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.field
 
 
 @router.get("/yield-maps/{ym_id}/report")
-def yield_report(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                 zone_map_id: uuid.UUID | None = Query(default=None), prescription_id: uuid.UUID | None = Query(default=None)):
+def yield_report(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), zone_map_id: uuid.UUID | None = Query(default=None), prescription_id: uuid.UUID | None = Query(default=None)):
     """Yield by productivity zone (latest zone map unless given), by applied rate and trial strips of a prescription."""
     y = get_owned(ctx.db, YieldMap, ym_id, ctx.org.id, "Yield map")
     grid, t, crs = ym.unpack_grid(storage.get(y.grid_key))
@@ -110,19 +132,25 @@ def yield_report(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields
     if rx and rx.field_id != y.field_id:
         raise BadRequest("Prescription belongs to another field")
     zm_id = zone_map_id or (rx.zone_map_id if rx else None)
-    zm = get_owned(ctx.db, ZoneMap, zm_id, ctx.org.id, "Zone map") if zm_id else ctx.db.scalar(
-        select(ZoneMap).where(ZoneMap.org_id == ctx.org.id, ZoneMap.field_id == y.field_id).order_by(ZoneMap.created_at.desc()))
+    zm = (
+        get_owned(ctx.db, ZoneMap, zm_id, ctx.org.id, "Zone map")
+        if zm_id
+        else ctx.db.scalar(select(ZoneMap).where(ZoneMap.org_id == ctx.org.id, ZoneMap.field_id == y.field_id).order_by(ZoneMap.created_at.desc()))
+    )
     if zm and zm.field_id != y.field_id:
         raise BadRequest("Zone map belongs to another field")
     names = (zm.class_names or []) if zm else []
-    zones = [{"zone_class": z.zone_class, "geom": geo.from_db(z.geom), "name": names[z.zone_class - 1] if len(names) >= z.zone_class else None}
-             for z in (zm.zones if zm else [])]
-    rep = ym.report(grid, t, crs, y.stats.get("mean_t_ha") or 0, zones,
-                    {"products": rx.products, "trial_geojson": rx.trial_geojson} if rx else None)
+    zones = [{"zone_class": z.zone_class, "geom": geo.from_db(z.geom), "name": names[z.zone_class - 1] if len(names) >= z.zone_class else None} for z in (zm.zones if zm else [])]
+    rep = ym.report(grid, t, crs, y.stats.get("mean_t_ha") or 0, zones, {"products": rx.products, "trial_geojson": rx.trial_geojson} if rx else None)
     fs = ctx.db.scalar(select(FieldSeason).where(FieldSeason.field_id == y.field_id, FieldSeason.season_id == y.season_id)) if y.season_id else None
-    rep.update({"yield_map": _out(y), "zone_map": {"id": str(zm.id), "name": zm.name, "n_zones": zm.n_zones} if zm else None,
-                "prescription": {"id": str(rx.id), "name": rx.name, "kind": rx.kind} if rx else None,
-                "expected_t_ha": fs.expected_yield_t_ha if fs else None})
+    rep.update(
+        {
+            "yield_map": _out(y),
+            "zone_map": {"id": str(zm.id), "name": zm.name, "n_zones": zm.n_zones} if zm else None,
+            "prescription": {"id": str(rx.id), "name": rx.name, "kind": rx.kind} if rx else None,
+            "expected_t_ha": fs.expected_yield_t_ha if fs else None,
+        }
+    )
     return rep
 
 
@@ -139,8 +167,9 @@ def yield_classes(ym_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.field
 
 
 @router.get("/yield-maps/{ym_id}/economics")
-def yield_economics(ym_id: uuid.UUID, prescription_id: uuid.UUID, crop_price: float = Query(gt=0, le=1_000_000),
-                    product: int = Query(default=0, ge=0, le=7), ctx: OrgContext = Depends(require(Perm.fields_read))):
+def yield_economics(
+    ym_id: uuid.UUID, prescription_id: uuid.UUID, crop_price: float = Query(gt=0, le=1_000_000), product: int = Query(default=0, ge=0, le=7), ctx: OrgContext = Depends(require(Perm.fields_read))
+):
     """Revenue, input cost and margin per zone for the applied prescription; rate response from the strip trial and next season's rates."""
     from app.services.rx_economics import economics
 
@@ -175,7 +204,8 @@ def next_prescription(ym_id: uuid.UUID, body: NextRxIn, ctx: OrgContext = Depend
     prods = [dict(p) for p in old.products]
     target = prods[body.product]
     target["rates"] = {str(z["zone_class"]): z["advice"]["suggested_rate"] for z in eco["zones"]} | {
-        k: v for k, v in (target.get("rates") or {}).items() if k not in {str(z["zone_class"]) for z in eco["zones"]}}
+        k: v for k, v in (target.get("rates") or {}).items() if k not in {str(z["zone_class"]) for z in eco["zones"]}
+    }
     unit = target.get("unit", "")
     notes = {}
     for z in eco["zones"]:
@@ -186,13 +216,26 @@ def next_prescription(ym_id: uuid.UUID, body: NextRxIn, ctx: OrgContext = Depend
     trial = None
     if body.trial:
         tc = old.trial_config or {}
-        trial = {"enabled": True, "direction_deg": tc.get("direction_deg", 0), "orientation": tc.get("orientation", "parallel"),
-                 "n_strips": tc.get("n_strips", 4), "control_width_m": tc.get("control_width_m", 30)}
+        trial = {
+            "enabled": True,
+            "direction_deg": tc.get("direction_deg", 0),
+            "orientation": tc.get("orientation", "parallel"),
+            "n_strips": tc.get("n_strips", 4),
+            "control_width_m": tc.get("control_width_m", 30),
+        }
     when = y.harvested_on.isoformat() if y and y.harvested_on else "the last harvest"
     payload = PrescriptionIn(
-        zone_map_id=old.zone_map_id, name=(body.name or f"{old.name} · next season")[:200], kind=old.kind, products=prods, trial=trial,
-        zone_notes=notes, notes=(f"Built from the yield of {when} and the trial of “{old.name}” at a crop price of {body.crop_price:g} "
-                                 f"{eco['currency']}/t. Control strips keep the standard rate so the response can be measured again.")[:2000])
+        zone_map_id=old.zone_map_id,
+        name=(body.name or f"{old.name} · next season")[:200],
+        kind=old.kind,
+        products=prods,
+        trial=trial,
+        zone_notes=notes,
+        notes=(
+            f"Built from the yield of {when} and the trial of “{old.name}” at a crop price of {body.crop_price:g} "
+            f"{eco['currency']}/t. Control strips keep the standard rate so the response can be measured again."
+        )[:2000],
+    )
     return create_prescription(old.field_id, payload, ctx)
 
 
@@ -210,8 +253,7 @@ def _applied_rx(db, y: YieldMap) -> tuple[Prescription | None, bool]:
 
 
 @router.get("/analytics/vra")
-def vra_results(ctx: OrgContext = Depends(require(Perm.fields_read)), prices: str = Query(default="", max_length=2000),
-                season_id: uuid.UUID | None = None):
+def vra_results(ctx: OrgContext = Depends(require(Perm.fields_read)), prices: str = Query(default="", max_length=2000), season_id: uuid.UUID | None = None):
     """Variable-rate results across the farm: per harvested field, input planned vs a uniform rate, the strip-trial yield effect
     and — with crop prices (`prices=wheat:1250,alfalfa:900`) — what the variable rate earned."""
     from app.models import Field
@@ -239,18 +281,38 @@ def vra_results(ctx: OrgContext = Depends(require(Perm.fields_read)), prices: st
         rx, linked = _applied_rx(ctx.db, y)
         crop_key = (y.crop or "").lower()
         crops.add(y.crop or "")
-        row = {"yield_map_id": str(y.id), "field_id": str(f.id), "field_name": f.name, "area_ha": f.area_ha, "crop": y.crop, "harvested_on":
-               y.harvested_on.isoformat() if y.harvested_on else None, "mean_t_ha": (y.stats or {}).get("mean_t_ha"), "prescription": None,
-               "inputs": [], "trial": None, "vra_gain": None, "vra_gain_ha": None, "advice": None}
+        row = {
+            "yield_map_id": str(y.id),
+            "field_id": str(f.id),
+            "field_name": f.name,
+            "area_ha": f.area_ha,
+            "crop": y.crop,
+            "harvested_on": y.harvested_on.isoformat() if y.harvested_on else None,
+            "mean_t_ha": (y.stats or {}).get("mean_t_ha"),
+            "prescription": None,
+            "inputs": [],
+            "trial": None,
+            "vra_gain": None,
+            "vra_gain_ha": None,
+            "advice": None,
+        }
         if rx is not None:
             row["prescription"] = {"id": str(rx.id), "name": rx.name, "linked": linked}
             for pr in (rx.summary or {}).get("products") or []:
-                item = {"name": pr.get("name"), "quantity_unit": pr.get("quantity_unit"), "total": pr.get("total"), "flat_total": pr.get("flat_rate_total"),
-                        "difference_pct": pr.get("difference_pct"), "saving": pr.get("saving"), "currency": pr.get("currency")}
+                item = {
+                    "name": pr.get("name"),
+                    "quantity_unit": pr.get("quantity_unit"),
+                    "total": pr.get("total"),
+                    "flat_total": pr.get("flat_rate_total"),
+                    "difference_pct": pr.get("difference_pct"),
+                    "saving": pr.get("saving"),
+                    "currency": pr.get("currency"),
+                }
                 row["inputs"].append(item)
                 if pr.get("difference") is not None:
-                    s_ = saved.setdefault((pr.get("name"), pr.get("quantity_unit")), {"name": pr.get("name"), "quantity_unit": pr.get("quantity_unit"),
-                                                                                        "saved": 0.0, "money": 0.0, "currency": pr.get("currency")})
+                    s_ = saved.setdefault(
+                        (pr.get("name"), pr.get("quantity_unit")), {"name": pr.get("name"), "quantity_unit": pr.get("quantity_unit"), "saved": 0.0, "money": 0.0, "currency": pr.get("currency")}
+                    )
                     s_["saved"] += pr["difference"]
                     s_["money"] += pr.get("saving") or 0.0
             try:
@@ -274,13 +336,20 @@ def vra_results(ctx: OrgContext = Depends(require(Perm.fields_read)), prices: st
                     gain_ha_area += sum(z["area_ha"] for z in e["zones"] if z["trial"] and z["trial"]["gain_ha"] is not None)
         rows.append(row)
     w = sum(a for _, a in trial_diffs)
-    return {"rows": rows, "crops": sorted(c for c in crops if c), "prices": price_of,
-            "totals": {"harvests": len(rows), "with_prescription": sum(1 for r in rows if r["prescription"]),
-                       "with_trial": sum(1 for r in rows if r["trial"]), "inputs_saved": [
-                           {**v, "saved": round(v["saved"], 1), "money": round(v["money"], 2)} for v in saved.values()],
-                       "trial_yield_effect_pct": round(sum(d * a for d, a in trial_diffs) / w, 1) if w else None,
-                       "vra_gain": round(gain_total, 2) if gain_ha_area else None,
-                       "vra_gain_ha": round(gain_total / gain_ha_area, 2) if gain_ha_area else None}}
+    return {
+        "rows": rows,
+        "crops": sorted(c for c in crops if c),
+        "prices": price_of,
+        "totals": {
+            "harvests": len(rows),
+            "with_prescription": sum(1 for r in rows if r["prescription"]),
+            "with_trial": sum(1 for r in rows if r["trial"]),
+            "inputs_saved": [{**v, "saved": round(v["saved"], 1), "money": round(v["money"], 2)} for v in saved.values()],
+            "trial_yield_effect_pct": round(sum(d * a for d, a in trial_diffs) / w, 1) if w else None,
+            "vra_gain": round(gain_total, 2) if gain_ha_area else None,
+            "vra_gain_ha": round(gain_total / gain_ha_area, 2) if gain_ha_area else None,
+        },
+    }
 
 
 class YieldRxIn(BaseModel):

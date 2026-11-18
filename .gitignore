@@ -24,9 +24,9 @@ google-services.json
 **/.pytest_cache/
 **/.ruff_cache/
 *.tsbuildinfo
-Mobile/build/
-Mobile/.dart_tool/
-Mobile/.flutter-plugins*
+Mobile/flutter/build/
+Mobile/flutter/.dart_tool/
+Mobile/flutter/.flutter-plugins*
 
 # --- runtime data
 Backend/storage/
@@ -45,14 +45,14 @@ Thumbs.db
 !.vscode/extensions.json
 
 # e2e runs
-e2e/test-results/
-e2e/playwright-report/
-AndroidApp/.gradle/
-AndroidApp/build/
-AndroidApp/app/build/
-AndroidApp/local.properties
+Platform/e2e/test-results/
+Platform/e2e/playwright-report/
+Mobile/android/.gradle/
+Mobile/android/build/
+Mobile/android/app/build/
+Mobile/android/local.properties
 *.apk
 Frontend/dist-phone/
 Frontend/dist-pages/
-HomePage/dist-online/
+Landing/dist-online/
 .backup-ssh/

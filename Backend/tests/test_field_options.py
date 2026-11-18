@@ -1,4 +1,5 @@
 """Field options menu: per-field map style, duplicate, export one / several fields (GeoJSON, Shapefile, KML)."""
+
 from tests.conftest import FIELD, needs_db
 
 pytestmark = needs_db

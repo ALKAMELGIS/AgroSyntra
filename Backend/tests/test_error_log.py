@@ -1,4 +1,5 @@
 """An unexpected error answers with a reference and lands, with its traceback, in storage/logs/api-errors.log."""
+
 import os
 
 
@@ -31,8 +32,10 @@ def test_full_disk_gets_a_clear_message(client, make_account, monkeypatch):
     from app.api.v1 import fields as fields_api
 
     a = make_account()
+
     def full(*_a, **_k):
         raise OSError(errno.ENOSPC, "No space left on device")
+
     monkeypatch.setattr(fields_api, "field_out", full)
     from fastapi.testclient import TestClient
 

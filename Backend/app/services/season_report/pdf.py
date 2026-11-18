@@ -3,6 +3,7 @@
 One visual system on every page: 16 mm margins, section titles with a green accent bar, grey-headed tables, tiles for numbers,
 status pills (green good / amber watch / grey no data), numbered action badges, "page x of y" footer.
 """
+
 from __future__ import annotations
 
 import io
@@ -30,8 +31,7 @@ from app.services.yield_maps import YIELD_RAMP
 
 C = {k: colors.HexColor(getattr(tx, k)) for k in ("BRAND", "GREEN", "GREEN_BG", "AMBER", "AMBER_BG", "RED", "GREY", "GREY_BG", "INK", "MUTED", "LINE")}
 TILE_BG = colors.HexColor("#F6F7F5")
-STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["MUTED"], C["GREY_BG"]),
-          "alert": (C["RED"], colors.HexColor(tx.RED_BG))}
+STATUS = {"good": (C["GREEN"], C["GREEN_BG"]), "watch": (C["AMBER"], C["AMBER_BG"]), "nodata": (C["MUTED"], C["GREY_BG"]), "alert": (C["RED"], colors.HexColor(tx.RED_BG))}
 W, H = A4
 M = 16 * mm
 CW = W - 2 * M
@@ -58,6 +58,7 @@ _ISO = re.compile("[⁦-⁩]")
 
 def _mirror(text: str) -> str:
     """The Rust bidi reorders but does not mirror brackets: swap each bracket pair that sits next to Arabic."""
+
     def strong(seq) -> str:
         return next((c for c in seq if _ARABIC.match(c) or _LATIN.match(c)), "")
 
@@ -67,7 +68,7 @@ def _mirror(text: str) -> str:
             stack.append(i)
         elif ch in ")]}»" and stack:
             j = stack.pop()
-            if any(_ARABIC.match(c) for c in (strong(reversed(text[:j])), strong(text[i + 1:]), strong(text[j + 1:i])) if c):
+            if any(_ARABIC.match(c) for c in (strong(reversed(text[:j])), strong(text[i + 1 :]), strong(text[j + 1 : i])) if c):
                 out[i], out[j] = _MIRROR[ch], _MIRROR[text[j]]
     return "".join(out)
 
@@ -78,7 +79,6 @@ def visual(text: str) -> str:
         return ""
     marked = tx.isolate_numbers(_mirror(text))
     return _ISO.sub("", get_display(arabic_reshaper.reshape(marked), base_dir="R"))
-
 
 
 class R:
@@ -150,10 +150,19 @@ def _styles(rtl: bool) -> dict:
 def _section(r: R, st: dict, title: str, first: bool = False) -> list:
     """Section title with a short green bar on the reading side — the same on every page."""
     tb = Table([r.row(["", r.P(title, st["h2"], CW - 10)])], colWidths=r.row([3, CW - 3]))
-    tb.setStyle(TableStyle([("BACKGROUND", (0 if not r.rtl else 1, 0), (0 if not r.rtl else 1, 0), C["GREEN"]),
-                            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 1),
-                            ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                            ("LEFTPADDING" if not r.rtl else "RIGHTPADDING", (1 if not r.rtl else 0, 0), (1 if not r.rtl else 0, 0), 7)]))
+    tb.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0 if not r.rtl else 1, 0), (0 if not r.rtl else 1, 0), C["GREEN"]),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING" if not r.rtl else "RIGHTPADDING", (1 if not r.rtl else 0, 0), (1 if not r.rtl else 0, 0), 7),
+            ]
+        )
+    )
     return ([] if first else [Spacer(1, SECTION)]) + [tb, Spacer(1, 2.5 * mm)]
 
 
@@ -191,16 +200,14 @@ def _kpi(r: R, st: dict, k: dict, w: float, size: float = 19) -> tuple[list, obj
     inner = w - 18
     while size > 11 and r.width(k["value"], "Plex-B", size) > inner:
         size -= 1
-    vs = ParagraphStyle("v", parent=st["kpi"], fontSize=size, leading=size + 4,
-                        textColor=C["GREEN"] if tone == "good" else C["AMBER"] if tone == "watch" else C["INK"])
+    vs = ParagraphStyle("v", parent=st["kpi"], fontSize=size, leading=size + 4, textColor=C["GREEN"] if tone == "good" else C["AMBER"] if tone == "watch" else C["INK"])
     return [r.P(k["label"], st["kpil"], inner), Spacer(1, 2), Paragraph(_esc(r.s(k["value"])), vs), r.P(k["sub"] or " ", st["kpis"], inner)], bg
 
 
 def _tiles(r: R, tiles: list[tuple[list, object]], widths: list[float]) -> Table:
     """Equal-height tiles in one table (gaps are empty columns)."""
     cells, cw = [], []
-    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-             ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9)]
+    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9), ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 9)]
     order = list(zip(tiles, widths, strict=True))
     if r.rtl:
         order.reverse()
@@ -231,10 +238,21 @@ def _table(r: R, st: dict, head: list[str], rows: list[list], widths: list[float
             cells.append(v if not isinstance(v, str) else r.P(v, style, w - 10))
         data.append(r.row(cells))
     tb = Table(data, colWidths=r.row(widths), repeatRows=1)
-    tb.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), C["GREY_BG"]), ("LINEBELOW", (0, 1), (-1, -1), 0.4, C["LINE"]),
-                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 5.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
-                            ("TOPPADDING", (0, 0), (-1, 0), 6), ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
-                            ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5)]))
+    tb.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), C["GREY_BG"]),
+                ("LINEBELOW", (0, 1), (-1, -1), 0.4, C["LINE"]),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+                ("TOPPADDING", (0, 0), (-1, 0), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
     return tb
 
 
@@ -243,8 +261,11 @@ def _bullets(r: R, st: dict, items: list[str], style: str = "small", width: floa
     sty = st[style]
     data = [r.row([Paragraph(marker, ParagraphStyle("m", parent=sty, alignment=TA_CENTER)), r.P(x, sty, width - 14)]) for x in items]
     tb = Table(data, colWidths=r.row([10, width - 10]))
-    tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                            ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
+    tb.setStyle(
+        TableStyle(
+            [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]
+        )
+    )
     return tb
 
 
@@ -325,13 +346,13 @@ def branded_doc(buf, r: R, title: str, subtitle: str, running: str, footer_text:
         footer(c)
         c.restoreState()
 
-    doc = BaseDocTemplate(buf, pagesize=A4, leftMargin=M, rightMargin=M, topMargin=16 * mm, bottomMargin=18 * mm,
-                          title=running.replace(" · ", " — "), author="AgroSyntra")
-    doc.addPageTemplates([
-        PageTemplate(id="first", frames=[Frame(M, 18 * mm, CW, H - 46 * mm - 18 * mm, id="f1", leftPadding=0, rightPadding=0, topPadding=0)],
-                     onPage=first_page, autoNextPageTemplate="later"),
-        PageTemplate(id="later", frames=[Frame(M, 18 * mm, CW, H - 18 * mm - 18 * mm, id="f2", leftPadding=0, rightPadding=0, topPadding=0)],
-                     onPage=later_pages)])
+    doc = BaseDocTemplate(buf, pagesize=A4, leftMargin=M, rightMargin=M, topMargin=16 * mm, bottomMargin=18 * mm, title=running.replace(" · ", " — "), author="AgroSyntra")
+    doc.addPageTemplates(
+        [
+            PageTemplate(id="first", frames=[Frame(M, 18 * mm, CW, H - 46 * mm - 18 * mm, id="f1", leftPadding=0, rightPadding=0, topPadding=0)], onPage=first_page, autoNextPageTemplate="later"),
+            PageTemplate(id="later", frames=[Frame(M, 18 * mm, CW, H - 18 * mm - 18 * mm, id="f2", leftPadding=0, rightPadding=0, topPadding=0)], onPage=later_pages),
+        ]
+    )
     return doc
 
 
@@ -360,11 +381,23 @@ def render(d: dict, lang: str = "en") -> bytes:
     items = [r.row([_badge(i), r.P(a, st["act"], CW - 44)]) for i, a in enumerate(v["actions"], 1)]
     box = Table([[r.P(v["h"]["next_season"], st["h2"], CW - 30), ""], *items], colWidths=r.row([26, CW - 26]))
     bar = ("LINEAFTER", (-1, 0), (-1, -1)) if r.rtl else ("LINEBEFORE", (0, 0), (0, -1))
-    box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), C["GREEN_BG"]), (*bar, 3, C["GREEN"]),
-                             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                             ("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
-                             ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 0), (-1, 0), 5), ("BOTTOMPADDING", (0, -1), (-1, -1), 10),
-                             ("SPAN", (0, 0), (-1, 0))]))
+    box.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), C["GREEN_BG"]),
+                (*bar, 3, C["GREEN"]),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                ("TOPPADDING", (0, 0), (-1, 0), 9),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 5),
+                ("BOTTOMPADDING", (0, -1), (-1, -1), 10),
+                ("SPAN", (0, 0), (-1, 0)),
+            ]
+        )
+    )
     story += [Spacer(1, SECTION), KeepTogether([box])]
 
     # ---- 4. work done
@@ -379,13 +412,28 @@ def render(d: dict, lang: str = "en") -> bytes:
         col, _bg = STATUS[p["status"]]
         pill = _pill(r, p["status_label"], p["status"], size=9, min_w=22 * mm)
         head = Table([r.row([r.P(p["name"], st["title"], CW - 30 * mm), pill])], colWidths=r.row([CW - 28 * mm, 28 * mm]))
-        head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                                  ("ALIGN", (0 if r.rtl else 1, 0), (0 if r.rtl else 1, 0), "LEFT" if r.rtl else "RIGHT")]))
+        head.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("ALIGN", (0 if r.rtl else 1, 0), (0 if r.rtl else 1, 0), "LEFT" if r.rtl else "RIGHT"),
+                ]
+            )
+        )
         rule = Table([[""]], colWidths=[CW], rowHeights=[1])
         rule.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.6, C["LINE"])]))
-        story += [head, Spacer(1, 1), r.P(p["meta"], st["small"], CW), Spacer(1, 3 * mm),
-                  r.P(p["lead"], ParagraphStyle("lead2", parent=st["lead"], textColor=col if p["status"] != "nodata" else C["INK"]), CW),
-                  Spacer(1, 3 * mm), rule, Spacer(1, 4 * mm)]
+        story += [
+            head,
+            Spacer(1, 1),
+            r.P(p["meta"], st["small"], CW),
+            Spacer(1, 3 * mm),
+            r.P(p["lead"], ParagraphStyle("lead2", parent=st["lead"], textColor=col if p["status"] != "nodata" else C["INK"]), CW),
+            Spacer(1, 3 * mm),
+            rule,
+            Spacer(1, 4 * mm),
+        ]
         # map + key figures side by side
         left_w, right_w = 80 * mm, CW - 86 * mm
         left: list = []
@@ -396,34 +444,42 @@ def render(d: dict, lang: str = "en") -> bytes:
             left += [r.P(v["h"]["yield_map"], st["th"], left_w), Spacer(1, 2), Image(b, ih / ratio, ih)]
             lg = p["legend"]
             if lg:
-                lgd = Table([r.row([r.P(f"{lg['low']} · {lg['low_l']}", st["small"], 22 * mm), _ramp(34 * mm, reverse=r.rtl),
-                                    r.P(f"{lg['high_l']} · {lg['high']} {lg['unit']}", st["small"], 30 * mm)])],
-                            colWidths=r.row([22 * mm, 36 * mm, 30 * mm]), hAlign=r.start)
+                lgd = Table(
+                    [r.row([r.P(f"{lg['low']} · {lg['low_l']}", st["small"], 22 * mm), _ramp(34 * mm, reverse=r.rtl), r.P(f"{lg['high_l']} · {lg['high']} {lg['unit']}", st["small"], 30 * mm)])],
+                    colWidths=r.row([22 * mm, 36 * mm, 30 * mm]),
+                    hAlign=r.start,
+                )
                 lgd.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
                 left += [Spacer(1, 2), lgd]
-        right: list = [_row_of_tiles(r, st, p["figures"][:2], right_w), Spacer(1, GAP), _row_of_tiles(r, st, p["figures"][2:], right_w), Spacer(1, 4 * mm),
-                       r.P(p["rx_title"], st["bodyb"], right_w)]
+        right: list = [_row_of_tiles(r, st, p["figures"][:2], right_w), Spacer(1, GAP), _row_of_tiles(r, st, p["figures"][2:], right_w), Spacer(1, 4 * mm), r.P(p["rx_title"], st["bodyb"], right_w)]
         if p["rx_lines"]:
             right.append(_bullets(r, st, p["rx_lines"], "cell", right_w))
         two = Table([r.row([left, right])], colWidths=r.row([left_w + 6 * mm, right_w]))
-        two.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                                 ("TOPPADDING", (0, 0), (-1, -1), 0)]))
+        two.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0)]))
         story.append(two)
         # zones
         if p["zones"]:
             story += _section(r, st, v["h"]["zones_title"])
             zw = [28 * mm, 18 * mm, 22 * mm, 18 * mm, 26 * mm, 28 * mm, CW - 140 * mm]
             adv = ParagraphStyle("adv", parent=st["cellb"], textColor=C["GREEN"])  # a change of rate stands out in green
-            zrows = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"],
-                      r.P(z["next"], adv, zw[6] - 10) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
+            zrows = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"], r.P(z["next"], adv, zw[6] - 10) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
             story.append(_table(r, st, v["cols_zones"], zrows, zw, num={1, 2, 3, 4, 5}))
             if p["reasons"]:
                 story += [Spacer(1, 3 * mm), r.P(v["h"]["advice_title"], st["th"], CW), Spacer(1, 1), _bullets(r, st, p["reasons"])]
 
     # ---- 6. how to read (a quiet grey box at the end)
     note = Table([[r.P(v["h"]["how_to_read"], st["bodyb"], CW - 24)], [_bullets(r, st, v["notes"], width=CW - 20)]], colWidths=[CW])
-    note.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), TILE_BG), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                              ("TOPPADDING", (0, 0), (-1, 0), 8), ("BOTTOMPADDING", (0, -1), (-1, -1), 8)]))
+    note.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), TILE_BG),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, 0), 8),
+                ("BOTTOMPADDING", (0, -1), (-1, -1), 8),
+            ]
+        )
+    )
     story += [Spacer(1, SECTION + 2 * mm), KeepTogether([note])]
 
     doc.build(story, canvasmaker=_canvas_class(r, lang))

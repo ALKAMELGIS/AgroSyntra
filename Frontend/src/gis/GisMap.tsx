@@ -83,7 +83,7 @@ type Props = {
 const EARTH_R = 6378137;
 
 /** Quick equirectangular-projection shoelace estimate — good enough for a live preview (server recomputes the authoritative geodesic area on save). */
-export function geodesicAreaHa(ring: [number, number][]): number {
+function geodesicAreaHa(ring: [number, number][]): number {
   if (ring.length < 3) return 0;
   const lat0 = (ring.reduce((s, c) => s + c[1], 0) / ring.length) * (Math.PI / 180);
   const pts = ring.map(([lon, lat]) => [(lon * Math.PI / 180) * EARTH_R * Math.cos(lat0), (lat * Math.PI / 180) * EARTH_R]);

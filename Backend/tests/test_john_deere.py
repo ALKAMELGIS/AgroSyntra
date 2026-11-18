@@ -5,6 +5,7 @@ shared vs still need access, field sync with boundaries, automatic link / sugges
 measurement totals imported once, harvest data still being prepared, rotated refresh tokens saved, rate limits retried,
 sign-in revoked → reconnect, boundary changes, tenant isolation, roles, the fleet bridge, and disconnect with revoke.
 """
+
 import json
 import time
 from urllib.parse import parse_qs, urlparse
@@ -27,8 +28,7 @@ def ring(x0, y0, x1, y1):
 
 
 def boundary(x0, y0, x1, y1, active=True, bid="b1"):
-    return {"id": bid, "active": active, "area": {"valueAsDouble": 0, "unit": "ha"} if False else {},
-            "multipolygons": [{"rings": [{"type": "exterior", "points": ring(x0, y0, x1, y1)}]}]}
+    return {"id": bid, "active": active, "area": {"valueAsDouble": 0, "unit": "ha"} if False else {}, "multipolygons": [{"rings": [{"type": "exterior", "points": ring(x0, y0, x1, y1)}]}]}
 
 
 class FakeDeere:
@@ -60,8 +60,7 @@ class FakeDeere:
                     return httpx.Response(400, json={"error": "invalid_grant"})
             self.tokens += 1
             self.current_refresh = f"jd-refresh-{self.tokens}"
-            return httpx.Response(200, json={"access_token": f"jd-access-{self.tokens}", "refresh_token": self.current_refresh, "expires_in": 3600,
-                                             "scope": "openid profile offline_access ag1 ag2 eq1 files"})
+            return httpx.Response(200, json={"access_token": f"jd-access-{self.tokens}", "refresh_token": self.current_refresh, "expires_in": 3600, "scope": "openid profile offline_access ag1 ag2 eq1 files"})
         if p.endswith("/v1/revoke"):
             self.revoked.append(parse_qs(req.content.decode())["token"][0])
             return httpx.Response(200)
@@ -69,22 +68,49 @@ class FakeDeere:
             return httpx.Response(200, json={"sub": "jd-user-1", "name": "Sami Farmer", "email": "sami@farm.example"})
         assert req.headers["authorization"].startswith("Bearer jd-access-") and "deere" in req.headers["accept"] or "zip" in req.headers["accept"]
         if p == "/platform/organizations":
-            return httpx.Response(200, json={"values": [
-                {"id": "4242", "name": "Green Valley Farms", "type": "customer", "member": True, "links": [{"rel": "fields", "uri": "x"}]},
-                {"id": "5151", "name": "Neighbour Co", "type": "customer", "member": True,
-                 "links": [{"rel": "connections", "uri": "https://connections.deere.com/connections/app-123/select-organizations"}]}]})
+            return httpx.Response(
+                200,
+                json={
+                    "values": [
+                        {"id": "4242", "name": "Green Valley Farms", "type": "customer", "member": True, "links": [{"rel": "fields", "uri": "x"}]},
+                        {
+                            "id": "5151",
+                            "name": "Neighbour Co",
+                            "type": "customer",
+                            "member": True,
+                            "links": [{"rel": "connections", "uri": "https://connections.deere.com/connections/app-123/select-organizations"}],
+                        },
+                    ]
+                },
+            )
         if p == "/platform/organizations/4242/fields":
             if self.rate_limit_once:
                 self.rate_limit_once = False
                 return httpx.Response(429, headers={"Retry-After": "0"})
             page = req.url.params.get("page")
             if page != "2":
-                return httpx.Response(200, json={"values": [
-                    {"id": "fA", "name": "North 40", "farms": {"values": [{"name": "Valley Farm"}]}, "clients": {"values": [{"name": "Sami"}]},
-                     "boundaries": {"values": [boundary(*self.a_box, active=False, bid="old"), boundary(*self.a_box)]}},
-                    {"id": "fB", "name": "River Strip", "farms": {"values": [{"name": "Valley Farm"}]}, "clients": {"values": [{"name": "Sami"}]},
-                     "boundaries": {"values": [boundary(32.0200, 48.5000, 32.0230, 48.5015)]}}],
-                    "links": [{"rel": "nextPage", "uri": "https://sandboxapi.deere.com/platform/organizations/4242/fields?page=2"}]})
+                return httpx.Response(
+                    200,
+                    json={
+                        "values": [
+                            {
+                                "id": "fA",
+                                "name": "North 40",
+                                "farms": {"values": [{"name": "Valley Farm"}]},
+                                "clients": {"values": [{"name": "Sami"}]},
+                                "boundaries": {"values": [boundary(*self.a_box, active=False, bid="old"), boundary(*self.a_box)]},
+                            },
+                            {
+                                "id": "fB",
+                                "name": "River Strip",
+                                "farms": {"values": [{"name": "Valley Farm"}]},
+                                "clients": {"values": [{"name": "Sami"}]},
+                                "boundaries": {"values": [boundary(32.0200, 48.5000, 32.0230, 48.5015)]},
+                            },
+                        ],
+                        "links": [{"rel": "nextPage", "uri": "https://sandboxapi.deere.com/platform/organizations/4242/fields?page=2"}],
+                    },
+                )
             return httpx.Response(200, json={"values": [{"id": "fC", "name": "East Block", "farms": {"values": [{"name": "Hill Farm"}]}}]})
         if p == "/platform/organizations/4242/fields/fC/boundaries":
             return httpx.Response(200, json={"values": [boundary(32.0105, 48.5000, 32.0135, 48.5015)]})
@@ -93,26 +119,69 @@ class FakeDeere:
             if req.url.params.get("cropSeason") != str(time.gmtime().tm_year):
                 return httpx.Response(200, json={"values": []})
             if fid == "fA":
-                return httpx.Response(200, json={"values": [
-                    {"id": "opH", "fieldOperationType": "harvest", "cropSeason": str(time.gmtime().tm_year), "cropName": "WHEAT",
-                     "startDate": "2026-07-01T08:00:00Z", "endDate": "2026-07-01T18:00:00Z", "modifiedTime": "2026-07-02T00:00:00Z",
-                     "varieties": [{"name": "Gold 7"}], "fieldOperationMachines": [{"name": "S790"}]},
-                    {"id": "opS", "fieldOperationType": "application", "cropSeason": str(time.gmtime().tm_year), "cropName": "WHEAT",
-                     "startDate": "2026-04-03T08:00:00Z", "endDate": "2026-04-03T11:00:00Z", "modifiedTime": "2026-04-03T12:00:00Z",
-                     "products": [{"name": "Urea 46"}]}]})
+                return httpx.Response(
+                    200,
+                    json={
+                        "values": [
+                            {
+                                "id": "opH",
+                                "fieldOperationType": "harvest",
+                                "cropSeason": str(time.gmtime().tm_year),
+                                "cropName": "WHEAT",
+                                "startDate": "2026-07-01T08:00:00Z",
+                                "endDate": "2026-07-01T18:00:00Z",
+                                "modifiedTime": "2026-07-02T00:00:00Z",
+                                "varieties": [{"name": "Gold 7"}],
+                                "fieldOperationMachines": [{"name": "S790"}],
+                            },
+                            {
+                                "id": "opS",
+                                "fieldOperationType": "application",
+                                "cropSeason": str(time.gmtime().tm_year),
+                                "cropName": "WHEAT",
+                                "startDate": "2026-04-03T08:00:00Z",
+                                "endDate": "2026-04-03T11:00:00Z",
+                                "modifiedTime": "2026-04-03T12:00:00Z",
+                                "products": [{"name": "Urea 46"}],
+                            },
+                        ]
+                    },
+                )
             if fid == "fB":
-                return httpx.Response(200, json={"values": [
-                    {"id": "opB", "fieldOperationType": "seeding", "cropSeason": str(time.gmtime().tm_year), "cropName": "CORN",
-                     "startDate": "2026-03-10T08:00:00Z", "modifiedTime": "2026-03-10T12:00:00Z"}]})
+                return httpx.Response(
+                    200,
+                    json={
+                        "values": [
+                            {
+                                "id": "opB",
+                                "fieldOperationType": "seeding",
+                                "cropSeason": str(time.gmtime().tm_year),
+                                "cropName": "CORN",
+                                "startDate": "2026-03-10T08:00:00Z",
+                                "modifiedTime": "2026-03-10T12:00:00Z",
+                            }
+                        ]
+                    },
+                )
             return httpx.Response(200, json={"values": []})
         if p.startswith("/platform/fieldOperations/") and p.endswith("/measurementTypes"):
             oid = p.split("/")[-2]
             if oid == "opS":
-                return httpx.Response(200, json={"values": [{"measurementName": "ApplicationRateResult", "area": {"value": 14.8, "unitId": "ha"},
-                                                             "averageMaterial": {"value": 120.5, "unitId": "kg1ha-1"}, "totalMaterial": {"value": 1783.4, "unitId": "kg"}}]})
+                return httpx.Response(
+                    200,
+                    json={
+                        "values": [
+                            {
+                                "measurementName": "ApplicationRateResult",
+                                "area": {"value": 14.8, "unitId": "ha"},
+                                "averageMaterial": {"value": 120.5, "unitId": "kg1ha-1"},
+                                "totalMaterial": {"value": 1783.4, "unitId": "kg"},
+                            }
+                        ]
+                    },
+                )
             if oid == "opH":
-                return httpx.Response(200, json={"values": [{"measurementName": "HarvestYieldResult", "area": {"value": 36.6, "unitId": "ac"},
-                                                             "averageYield": {"value": 6.1, "unitId": "t1ha-1"}}]})
+                return httpx.Response(200, json={"values": [{"measurementName": "HarvestYieldResult", "area": {"value": 36.6, "unitId": "ac"}, "averageYield": {"value": 6.1, "unitId": "t1ha-1"}}]})
             return httpx.Response(200, json={"values": []})
         if p.startswith("/platform/fieldOps/"):
             return httpx.Response(202)  # Operations Center still preparing the harvest file

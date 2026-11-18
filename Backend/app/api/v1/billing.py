@@ -41,11 +41,14 @@ def credit_costs(db: Session = Depends(get_db)):
 def billing_overview(ctx: OrgContext = Depends(require(Perm.billing_read))):
     sub = billing.current_subscription(ctx.db, ctx.org.id)
     plan = billing.current_plan(ctx.db, ctx.org.id)
-    return {"subscription": SubscriptionOut.model_validate(sub) if sub else None, "plan": PlanOut.model_validate(plan),
-            "pending_plan": PlanOut.model_validate(ctx.db.get(Plan, sub.pending_plan_id)) if sub and sub.pending_plan_id else None,
-            "wallet": {"balance": credits.get_wallet(ctx.db, ctx.org.id).balance},
-            "card_payments_enabled": get_settings().stripe_enabled,
-            "bank_transfer": get_setting(ctx.db, "company")}
+    return {
+        "subscription": SubscriptionOut.model_validate(sub) if sub else None,
+        "plan": PlanOut.model_validate(plan),
+        "pending_plan": PlanOut.model_validate(ctx.db.get(Plan, sub.pending_plan_id)) if sub and sub.pending_plan_id else None,
+        "wallet": {"balance": credits.get_wallet(ctx.db, ctx.org.id).balance},
+        "card_payments_enabled": get_settings().stripe_enabled,
+        "bank_transfer": get_setting(ctx.db, "company"),
+    }
 
 
 @router.post("/billing/change-plan")
@@ -53,8 +56,7 @@ def change_plan(body: ChangePlanIn, ctx: OrgContext = Depends(require(Perm.billi
     plan = billing.plan_by_code(ctx.db, body.plan_code)
     res = billing.change_plan(ctx.db, ctx.org, plan, body.interval, body.method, actor_id=ctx.user.id)
     ctx.db.commit()
-    return {"status": res["status"], "checkout_url": res["checkout_url"],
-            "invoice": InvoiceOut.model_validate(res["invoice"]) if res["invoice"] else None}
+    return {"status": res["status"], "checkout_url": res["checkout_url"], "invoice": InvoiceOut.model_validate(res["invoice"]) if res["invoice"] else None}
 
 
 @router.post("/billing/cancel", response_model=SubscriptionOut)
@@ -117,8 +119,7 @@ def invoice_pdf(invoice_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.bi
 
 @router.get("/billing/credits/transactions", response_model=list[CreditTxnOut])
 def credit_ledger(ctx: OrgContext = Depends(require(Perm.billing_read)), limit: int = Query(default=100, le=500)):
-    return ctx.db.scalars(select(CreditTransaction).where(CreditTransaction.org_id == ctx.org.id)
-                          .order_by(CreditTransaction.created_at.desc()).limit(limit)).all()
+    return ctx.db.scalars(select(CreditTransaction).where(CreditTransaction.org_id == ctx.org.id).order_by(CreditTransaction.created_at.desc()).limit(limit)).all()
 
 
 @router.post("/billing/stripe/webhook", include_in_schema=False)

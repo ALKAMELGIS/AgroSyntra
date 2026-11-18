@@ -2,6 +2,7 @@
 
 Every send and every link open builds the report fresh, so the owner always reads today's numbers.
 """
+
 from __future__ import annotations
 
 import html
@@ -20,19 +21,21 @@ from app.services import credits, locks, mailer
 from app.services.season_report import texts as stx
 
 log = logging.getLogger("agrosyntra.reports")
-MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 STATUS_COLORS = {"good": (stx.GREEN, stx.GREEN_BG), "watch": (stx.AMBER, stx.AMBER_BG), "alert": (stx.RED, stx.RED_BG), "nodata": (stx.MUTED, stx.GREY_BG)}
 
 T = {
     "season_subject": {"en": "Season report — {org}", "ar": "تقرير الموسم — {org}"},
     "field_subject": {"en": "Field report — {names}", "ar": "تقرير الحقول — {names}"},
     "hello": {"en": "Here is your {what}, made from today's data.", "ar": "إليك {what}، مُعدّاً من بيانات اليوم."},
-    "what_season": {"en": "season report", "ar": "تقرير الموسم"}, "what_field": {"en": "field report", "ar": "تقرير الحقول"},
+    "what_season": {"en": "season report", "ar": "تقرير الموسم"},
+    "what_field": {"en": "field report", "ar": "تقرير الحقول"},
     "attached": {"en": "The full report is attached ({fmt}).", "ar": "التقرير الكامل مرفق ({fmt})."},
     "open": {"en": "Open AgroSyntra", "ar": "افتح AgroSyntra"},
-    "why": {"en": "You receive this from the “{name}” schedule of {org}. It can be changed in Settings → Report delivery.",
-            "ar": "تصلك هذه الرسالة من جدول «{name}» لدى {org}. يمكن تعديله من الإعدادات ← تسليم التقارير."},
+    "why": {
+        "en": "You receive this from the “{name}” schedule of {org}. It can be changed in Settings → Report delivery.",
+        "ar": "تصلك هذه الرسالة من جدول «{name}» لدى {org}. يمكن تعديله من الإعدادات ← تسليم التقارير.",
+    },
     "todo": {"en": "Next season: what to do", "ar": "الموسم القادم: ماذا نفعل"},
     "fields": {"en": "Fields", "ar": "الحقول"},
 }
@@ -61,8 +64,7 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
         d = data.collect(ctx, season_id, {k: float(v) for k, v in (params.get("prices") or {}).items()})
         body = {"pdf": pdf.render, "docx": docx.render, "xlsx": xlsx.render}[fmt](d, lang)
         v = view(d, lang)
-        out.append({"name": f"season-report.{fmt}", "data": body, "mime": MEDIA[fmt],
-                    "summary": {"kpis": v["kpis"], "actions": v["actions"][:3], "results": v["results"], "title": v["title"]}})
+        out.append({"name": f"season-report.{fmt}", "data": body, "mime": MEDIA[fmt], "summary": {"kpis": v["kpis"], "actions": v["actions"][:3], "results": v["results"], "title": v["title"]}})
         return out
     from app.services.field_report import data as fdata
     from app.services.field_report import docx as fdocx
@@ -75,6 +77,7 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
     if ids:
         q = q.where(Field.id.in_([uuid.UUID(str(i)) for i in ids]))
     for f in db.scalars(q.order_by(Field.name)):
+
         def make(f=f):
             d = fdata.collect(ctx, f.id, season_id)
             return d, {"pdf": fpdf.render, "docx": fdocx.render, "xlsx": fxlsx.render}[fmt](d, lang)
@@ -86,8 +89,14 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
             d, body = make()
         v = fview(d, lang)
         safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f.name).strip("-") or "field"
-        out.append({"name": f"field-report-{safe}.{fmt}", "data": body, "mime": MEDIA[fmt],
-                    "summary": {"field": f.name, "status": v["status"], "status_label": v["status_label"], "lead": v["lead"], "title": v["title"]}})
+        out.append(
+            {
+                "name": f"field-report-{safe}.{fmt}",
+                "data": body,
+                "mime": MEDIA[fmt],
+                "summary": {"field": f.name, "status": v["status"], "status_label": v["status_label"], "lead": v["lead"], "title": v["title"]},
+            }
+        )
     return out
 
 
@@ -106,16 +115,23 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
             f'<td style="padding:10px 12px;background:{"#ECFDF3" if k.get("tone") == "good" else "#F6F7F5"};border:4px solid #fff;vertical-align:top;width:25%">'
             f'<div style="font-size:12px;color:{stx.MUTED}">{e(k["label"])}</div>'
             f'<div style="font-size:20px;font-weight:700;color:{stx.GREEN if k.get("tone") == "good" else stx.INK};direction:ltr;unicode-bidi:isolate;text-align:{al}">{e(k["value"])}</div>'
-            f'<div style="font-size:11px;color:{stx.MUTED}">{e(k["sub"] or "")}</div></td>' for k in s["kpis"])
+            f'<div style="font-size:11px;color:{stx.MUTED}">{e(k["sub"] or "")}</div></td>'
+            for k in s["kpis"]
+        )
         rows.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>{cells}</tr></table>')
         plain += [f"{k['label']}: {k['value']}" for k in s["kpis"]]
         if s["actions"]:
-            items = "".join(f'<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:20px;height:20px;border-radius:10px;'
-                            f'background:{stx.GREEN};color:#fff;font-size:12px;font-weight:700;text-align:center;line-height:20px">{i}</span></td>'
-                            f'<td style="padding:6px 8px;font-size:14px;color:{stx.INK}">{e(a)}</td></tr>' for i, a in enumerate(s["actions"], 1))
-            rows.append(f'<div style="margin-top:14px;padding:12px 14px;background:{stx.GREEN_BG};border-{"right" if rtl else "left"}:4px solid {stx.GREEN}">'
-                        f'<div style="font-size:15px;font-weight:700;margin-bottom:4px">{e(tr("todo", lang))}</div>'
-                        f'<table role="presentation" cellspacing="0" cellpadding="0">{items}</table></div>')
+            items = "".join(
+                f'<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:20px;height:20px;border-radius:10px;'
+                f'background:{stx.GREEN};color:#fff;font-size:12px;font-weight:700;text-align:center;line-height:20px">{i}</span></td>'
+                f'<td style="padding:6px 8px;font-size:14px;color:{stx.INK}">{e(a)}</td></tr>'
+                for i, a in enumerate(s["actions"], 1)
+            )
+            rows.append(
+                f'<div style="margin-top:14px;padding:12px 14px;background:{stx.GREEN_BG};border-{"right" if rtl else "left"}:4px solid {stx.GREEN}">'
+                f'<div style="font-size:15px;font-weight:700;margin-bottom:4px">{e(tr("todo", lang))}</div>'
+                f'<table role="presentation" cellspacing="0" cellpadding="0">{items}</table></div>'
+            )
             plain += ["", tr("todo", lang)] + [f"{i}. {a}" for i, a in enumerate(s["actions"], 1)]
     else:
         names = ("، " if rtl else ", ").join(f["summary"]["field"] for f in files[:3]) + (" …" if len(files) > 3 else "")
@@ -124,14 +140,16 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
         for f in files:
             s = f["summary"]
             col, bg = STATUS_COLORS.get(s["status"], STATUS_COLORS["nodata"])
-            trs.append(f'<tr><td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};font-weight:700;white-space:nowrap;vertical-align:top">{e(s["field"])}</td>'
-                       f'<td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};vertical-align:top"><span style="display:inline-block;padding:2px 10px;'
-                       f'border-radius:10px;background:{bg};color:{col};font-size:12px;font-weight:700;white-space:nowrap">{e(s["status_label"])}</span></td>'
-                       f'<td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};font-size:14px;color:{stx.INK}">{e(s["lead"])}</td></tr>')
+            trs.append(
+                f'<tr><td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};font-weight:700;white-space:nowrap;vertical-align:top">{e(s["field"])}</td>'
+                f'<td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};vertical-align:top"><span style="display:inline-block;padding:2px 10px;'
+                f'border-radius:10px;background:{bg};color:{col};font-size:12px;font-weight:700;white-space:nowrap">{e(s["status_label"])}</span></td>'
+                f'<td style="padding:10px 8px;border-bottom:1px solid {stx.LINE};font-size:14px;color:{stx.INK}">{e(s["lead"])}</td></tr>'
+            )
             plain.append(f"{s['field']} — {s['status_label']}: {s['lead']}")
         rows.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="text-align:{al}">{"".join(trs)}</table>')
     what = tr("what_season" if kind == "season" else "what_field", lang)
-    body = f"""<!doctype html><html lang="{lang}" dir="{'rtl' if rtl else 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+    body = f"""<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#F2F4F7;font-family:'IBM Plex Sans Arabic',Segoe UI,Tahoma,Arial,sans-serif;color:{stx.INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;text-align:{al}">
@@ -148,8 +166,7 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
 
 
 def params_of(s: ReportSchedule) -> dict:
-    return {"format": s.format, "lang": s.lang, "season_id": str(s.season_id) if s.season_id else None, "field_ids": [str(x) for x in s.field_ids or []],
-            "prices": s.prices or {}}
+    return {"format": s.format, "lang": s.lang, "season_id": str(s.season_id) if s.season_id else None, "field_ids": [str(x) for x in s.field_ids or []], "prices": s.prices or {}}
 
 
 def send_schedule(db: Session, s: ReportSchedule, *, user_id=None) -> dict:

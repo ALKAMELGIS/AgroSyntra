@@ -1,6 +1,7 @@
 """GIS data layers brought into the map from files (GeoJSON, KML/KMZ, Shapefile, File Geodatabase, Excel/CSV) or
 services (ArcGIS REST, WFS, WMS, WMTS). A layer keeps its own style, filter, order and field schema; its features keep
 their original id and every attribute, so exports and updates round-trip."""
+
 import uuid
 
 from sqlalchemy import Boolean, Float, ForeignKey, Integer, String

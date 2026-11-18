@@ -1,4 +1,5 @@
 """Season report — Word: the same layout and wording as the PDF, fully editable so an agronomist or consultant can add comments before sending."""
+
 from __future__ import annotations
 
 import io
@@ -52,7 +53,6 @@ def _borders(table, edges: dict[str, tuple[str, int]]):
     table._tbl.tblPr.append(b)
 
 
-
 def _cell_margins(table, top: float = 1.6, side: float = 2.2):
     m = OxmlElement("w:tblCellMar")
     for s_, v in (("top", top), ("bottom", top), ("left", side), ("right", side)):
@@ -90,8 +90,7 @@ class Doc:
         return WD_ALIGN_PARAGRAPH.RIGHT if self.rtl else WD_ALIGN_PARAGRAPH.LEFT
 
     # ---- text
-    def para(self, container, text: str = "", size: float = 10, bold: bool = False, color: str = tx.INK, after: float = 0, before: float = 0,
-             align=None, line: float | None = None):
+    def para(self, container, text: str = "", size: float = 10, bold: bool = False, color: str = tx.INK, after: float = 0, before: float = 0, align=None, line: float | None = None):
         p = container.add_paragraph() if hasattr(container, "add_paragraph") else container
         if self.rtl:
             p._p.get_or_add_pPr().append(OxmlElement("w:bidi"))
@@ -369,8 +368,7 @@ def render(d: dict, lang: str = "en") -> bytes:
 
         if p["zones"]:
             doc.section(v["h"]["zones_title"])
-            zr = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"],
-                   (z["next"], tx.GREEN, True) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
+            zr = [[z["name"], z["area"], z["yield"], z["vs"], z["rate"], z["margin"], (z["next"], tx.GREEN, True) if z["action"] in ("increase", "decrease") else z["next"]] for z in p["zones"]]
             doc.grid(v["cols_zones"], zr, [26, 17, 20, 18, 28, 28, 41], num={1, 2, 3, 4, 5})
             if p["reasons"]:
                 doc.para(doc.d, v["h"]["advice_title"], 8, True, tx.MUTED, before=8, after=2)

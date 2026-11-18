@@ -6,6 +6,7 @@ Files: GeoJSON, KML / KMZ (placemarks, folders as layers, ExtendedData), zipped 
 WKT, otherwise an attribute table). Services: ArcGIS REST (FeatureServer / MapServer / a layer / an ArcGIS Online
 item), OGC WFS, WMS and WMTS.
 """
+
 from __future__ import annotations
 
 import csv
@@ -37,6 +38,7 @@ class SourceError(ValueError):
 
 
 # ------------------------------------------------------------------ helpers
+
 
 def _num(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -81,7 +83,7 @@ def plain(v: Any) -> Any:
 def schema_of(features: list[dict], order: list[str] | None = None, types: dict[str, str] | None = None) -> list[dict]:
     names: list[str] = list(order or [])
     for f in features[:2000]:
-        for k in (f.get("properties") or {}):
+        for k in f.get("properties") or {}:
             if k not in names:
                 names.append(k)
     out = []
@@ -153,17 +155,25 @@ def _to_wgs84(features: list[dict], crs) -> list[dict]:
 
 
 def _layer(name: str, features: list[dict], *, order=None, types=None, id_field: str = "", crs: str = "EPSG:4326") -> dict:
-    return {"name": name, "geometry_type": geom_kind(features), "fields": schema_of(features, order, types),
-            "features": features, "count": len(features), "id_field": id_field, "crs": crs, "bbox": layer_bbox(features)}
+    return {
+        "name": name,
+        "geometry_type": geom_kind(features),
+        "fields": schema_of(features, order, types),
+        "features": features,
+        "count": len(features),
+        "id_field": id_field,
+        "crs": crs,
+        "bbox": layer_bbox(features),
+    }
 
 
 def summary(layer: dict) -> dict:
     """What the import dialog shows before anything is stored: no geometry, a few sample rows."""
-    return {k: v for k, v in layer.items() if k != "features"} | {
-        "sample": [f.get("properties") for f in layer["features"][:5]]}
+    return {k: v for k, v in layer.items() if k != "features"} | {"sample": [f.get("properties") for f in layer["features"][:5]]}
 
 
 # ------------------------------------------------------------------ files
+
 
 def read_file(filename: str, data: bytes, options: dict | None = None) -> dict:
     """{source_type, layers:[layer]} for any supported file."""
@@ -223,6 +233,7 @@ def _geojson(data: bytes, name: str) -> dict:
 
 
 # KML ----------------------------------------------------------------
+
 
 def _kml_coords(text: str | None) -> list[list[float]]:
     out = []
@@ -551,6 +562,7 @@ def _csv(data: bytes, name: str, opts: dict) -> dict:
 
 # ------------------------------------------------------------------ services
 
+
 def check_url(url: str, allow_private: bool) -> str:
     u = urlparse(url.strip())
     if u.scheme not in ("http", "https") or not u.hostname:
@@ -628,12 +640,20 @@ def inspect_url(url: str, kind: str | None = None, token: str | None = None) -> 
 
 # ArcGIS REST ----------------------------------------------------------------
 
-_ESRI_TYPES = {"esriFieldTypeOID": "integer", "esriFieldTypeInteger": "integer", "esriFieldTypeSmallInteger": "integer",
-               "esriFieldTypeBigInteger": "integer", "esriFieldTypeDouble": "double", "esriFieldTypeSingle": "double",
-               "esriFieldTypeDate": "date", "esriFieldTypeDateOnly": "date", "esriFieldTypeString": "string",
-               "esriFieldTypeGUID": "string", "esriFieldTypeGlobalID": "string"}
-_ESRI_GEOM = {"esriGeometryPoint": "Point", "esriGeometryMultipoint": "Point", "esriGeometryPolyline": "LineString",
-              "esriGeometryPolygon": "Polygon", "esriGeometryEnvelope": "Polygon"}
+_ESRI_TYPES = {
+    "esriFieldTypeOID": "integer",
+    "esriFieldTypeInteger": "integer",
+    "esriFieldTypeSmallInteger": "integer",
+    "esriFieldTypeBigInteger": "integer",
+    "esriFieldTypeDouble": "double",
+    "esriFieldTypeSingle": "double",
+    "esriFieldTypeDate": "date",
+    "esriFieldTypeDateOnly": "date",
+    "esriFieldTypeString": "string",
+    "esriFieldTypeGUID": "string",
+    "esriFieldTypeGlobalID": "string",
+}
+_ESRI_GEOM = {"esriGeometryPoint": "Point", "esriGeometryMultipoint": "Point", "esriGeometryPolyline": "LineString", "esriGeometryPolygon": "Polygon", "esriGeometryEnvelope": "Polygon"}
 
 
 def _arcgis_base(url: str, token: str | None) -> tuple[str, dict]:
@@ -677,11 +697,16 @@ def _arcgis_inspect(url: str, token: str | None) -> dict:
 
 def _arcgis_layer_summary(url: str, doc: dict, light: bool = False) -> dict:
     gt = _ESRI_GEOM.get(doc.get("geometryType") or "", "")
-    fields = [{"name": f["name"], "alias": f.get("alias") or f["name"], "type": _ESRI_TYPES.get(f.get("type"), "string"), "autofill": False}
-              for f in (doc.get("fields") or [])]
-    return {"id": str(doc.get("id", url.rsplit("/", 1)[-1])), "name": doc.get("name") or "Layer", "url": url, "geometry_type": gt,
-            "kind": "table" if (doc.get("type") == "Table" or not doc.get("geometryType")) and not light else ("vector" if gt else "table"),
-            "fields": fields, "id_field": doc.get("objectIdField") or next((f["name"] for f in doc.get("fields") or [] if f.get("type") == "esriFieldTypeOID"), "")}
+    fields = [{"name": f["name"], "alias": f.get("alias") or f["name"], "type": _ESRI_TYPES.get(f.get("type"), "string"), "autofill": False} for f in (doc.get("fields") or [])]
+    return {
+        "id": str(doc.get("id", url.rsplit("/", 1)[-1])),
+        "name": doc.get("name") or "Layer",
+        "url": url,
+        "geometry_type": gt,
+        "kind": "table" if (doc.get("type") == "Table" or not doc.get("geometryType")) and not light else ("vector" if gt else "table"),
+        "fields": fields,
+        "id_field": doc.get("objectIdField") or next((f["name"] for f in doc.get("fields") or [] if f.get("type") == "esriFieldTypeOID"), ""),
+    }
 
 
 def _esri_to_geojson(g: dict | None) -> dict | None:
@@ -722,8 +747,7 @@ def arcgis_features(url: str, token: str | None = None, where: str = "1=1") -> d
     offset = 0
     oid = summary_["id_field"]
     while len(feats) < MAX_FEATURES:
-        q = {**params, "where": where, "outFields": "*", "outSR": 4326, "returnGeometry": "true", "resultOffset": offset,
-             "resultRecordCount": page, "f": "json"}
+        q = {**params, "where": where, "outFields": "*", "outSR": 4326, "returnGeometry": "true", "resultOffset": offset, "resultRecordCount": page, "f": "json"}
         if oid:
             q["orderByFields"] = oid
         doc = _get(f"{base}/query", q)
@@ -758,6 +782,7 @@ def arcgis_image_tiles(url: str, token: str | None = None) -> str:
 
 # OGC ----------------------------------------------------------------------
 
+
 def _caps(url: str, service: str, version: str) -> ET.Element:
     base, _ = _strip_query(url)
     r = _get(base, {"SERVICE": service, "REQUEST": "GetCapabilities", "VERSION": version}, as_json=False)
@@ -791,8 +816,7 @@ def wfs_features(url: str, type_name: str) -> dict:
     for fmt in ("application/json", "json", "application/geo+json", "geojson"):
         for ver, key, count in (("2.0.0", "typeNames", "count"), ("1.1.0", "typeName", "maxFeatures")):
             try:
-                doc = _get(base, {"SERVICE": "WFS", "REQUEST": "GetFeature", "VERSION": ver, key: type_name, "outputFormat": fmt,
-                                  "srsName": "EPSG:4326", count: MAX_FEATURES})
+                doc = _get(base, {"SERVICE": "WFS", "REQUEST": "GetFeature", "VERSION": ver, key: type_name, "outputFormat": fmt, "srsName": "EPSG:4326", count: MAX_FEATURES})
                 if isinstance(doc, dict) and doc.get("type") == "FeatureCollection":
                     ly = _geojson(json.dumps(doc).encode(), type_name)
                     # some servers answer EPSG:4326 as lat, lon: put it right when latitudes come out of range
@@ -828,8 +852,7 @@ def _wms_inspect(url: str) -> dict:
     for ly in (e for e in root.iter() if _local(e.tag) == "Layer"):
         name = _first(ly, "Name")
         if name:
-            layers.append({"id": name, "name": _first(ly, "Title") or name, "kind": "raster", "geometry_type": "", "fields": [],
-                           "queryable": ly.get("queryable") == "1"})
+            layers.append({"id": name, "name": _first(ly, "Title") or name, "kind": "raster", "geometry_type": "", "fields": [], "queryable": ly.get("queryable") == "1"})
     if not layers:
         raise SourceError("The WMS lists no layers")
     title = next((_first(e, "Title") for e in root.iter() if _local(e.tag) == "Service"), "") or "WMS"
@@ -838,8 +861,19 @@ def _wms_inspect(url: str) -> dict:
 
 def wms_tiles(url: str, layer: str) -> str:
     base, _ = _strip_query(url)
-    q = {"SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.3.0", "LAYERS": layer, "STYLES": "", "FORMAT": "image/png",
-         "TRANSPARENT": "true", "CRS": "EPSG:3857", "WIDTH": 256, "HEIGHT": 256, "BBOX": "__BBOX__"}
+    q = {
+        "SERVICE": "WMS",
+        "REQUEST": "GetMap",
+        "VERSION": "1.3.0",
+        "LAYERS": layer,
+        "STYLES": "",
+        "FORMAT": "image/png",
+        "TRANSPARENT": "true",
+        "CRS": "EPSG:3857",
+        "WIDTH": 256,
+        "HEIGHT": 256,
+        "BBOX": "__BBOX__",
+    }
     return f"{base}?{urlencode(q)}".replace("__BBOX__", "{bbox-epsg-3857}")
 
 
@@ -867,10 +901,20 @@ def _wmts_inspect(url: str) -> dict:
             t = res.get("template", "")
         else:
             fmt = _first(ly, "Format") or "image/png"
-            t = f"{base}?" + urlencode({"SERVICE": "WMTS", "REQUEST": "GetTile", "VERSION": "1.0.0", "LAYER": ident, "STYLE": style,
-                                         "FORMAT": fmt, "TILEMATRIXSET": tms}) + "&TILEMATRIX={TileMatrix}&TILEROW={TileRow}&TILECOL={TileCol}"
-        t = (t.replace("{Style}", style).replace("{style}", style).replace("{TileMatrixSet}", tms).replace("{tilematrixset}", tms)
-             .replace("{TileMatrix}", "{z}").replace("{TileRow}", "{y}").replace("{TileCol}", "{x}"))
+            t = (
+                f"{base}?"
+                + urlencode({"SERVICE": "WMTS", "REQUEST": "GetTile", "VERSION": "1.0.0", "LAYER": ident, "STYLE": style, "FORMAT": fmt, "TILEMATRIXSET": tms})
+                + "&TILEMATRIX={TileMatrix}&TILEROW={TileRow}&TILECOL={TileCol}"
+            )
+        t = (
+            t.replace("{Style}", style)
+            .replace("{style}", style)
+            .replace("{TileMatrixSet}", tms)
+            .replace("{tilematrixset}", tms)
+            .replace("{TileMatrix}", "{z}")
+            .replace("{TileRow}", "{y}")
+            .replace("{TileCol}", "{x}")
+        )
         layers.append({"id": ident, "name": _first(ly, "Title") or ident, "kind": "raster", "geometry_type": "", "fields": [], "template": t})
     if not layers:
         raise SourceError("The WMTS has no layer in Web Mercator (EPSG:3857) tiles")

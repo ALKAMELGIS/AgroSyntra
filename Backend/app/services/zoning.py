@@ -12,6 +12,7 @@ Pipeline (algorithm ALGORITHM_VERSION):
 
 This is observed relative vegetation performance (a proxy for productivity potential), not measured yield.
 """
+
 import math
 import warnings
 from collections.abc import Callable
@@ -108,8 +109,7 @@ def breaks_for(v: np.ndarray, n: int, method: str, custom: list[float] | None = 
     raise BadRequest(f"method must be one of {', '.join(METHODS)}")
 
 
-def classify(values: np.ndarray, valid: np.ndarray, n: int, method: str, custom: list[float] | None = None,
-             breaks: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+def classify(values: np.ndarray, valid: np.ndarray, n: int, method: str, custom: list[float] | None = None, breaks: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Returns (int32 class raster 1..n with 0 = no data, the breaks used)."""
     if not 2 <= n <= 7:
         raise BadRequest("Zones must be between 2 and 7")
@@ -181,8 +181,9 @@ def make_coverage(parts: list[tuple[int, Any]], boundary, tolerance: float = 5.0
     return out
 
 
-def vectorize(classes: np.ndarray, valid: np.ndarray, transform, crs, field_proj, n: int, values: np.ndarray,
-              min_pixels: int = 30, stable: np.ndarray | None = None, tolerance: float = 5.0) -> list[dict[str, Any]]:
+def vectorize(
+    classes: np.ndarray, valid: np.ndarray, transform, crs, field_proj, n: int, values: np.ndarray, min_pixels: int = 30, stable: np.ndarray | None = None, tolerance: float = 5.0
+) -> list[dict[str, Any]]:
     smoothed = sieve(classes, size=min_pixels, mask=valid, connectivity=8).astype(np.int32)
     smoothed[~valid] = 0
     by_class: dict[int, list] = {}
@@ -198,9 +199,13 @@ def vectorize(classes: np.ndarray, valid: np.ndarray, transform, crs, field_proj
             mp = MultiPolygon([mp])
         mask = (smoothed == cls) & valid
         mean = float(values[mask].mean()) if mask.any() else None
-        z = {"zone_class": cls, "geom": mp, "area_ha": round(area_ha(mp), 4),
-             "mean_value": round(mean, 4) if mean is not None else None,
-             "rel_pct": round((mean / field_mean - 1) * 100, 1) if mean is not None and field_mean else None}
+        z = {
+            "zone_class": cls,
+            "geom": mp,
+            "area_ha": round(area_ha(mp), 4),
+            "mean_value": round(mean, 4) if mean is not None else None,
+            "rel_pct": round((mean / field_mean - 1) * 100, 1) if mean is not None and field_mean else None,
+        }
         if stable is not None and mask.any():
             z["stable_pct"] = round(float(stable[mask].mean()) * 100, 1)
         zones.append(z)
@@ -211,7 +216,7 @@ def vectorize(classes: np.ndarray, valid: np.ndarray, transform, crs, field_proj
 def _wrap_window(y: int, m1: int, m2: int) -> tuple[date, date]:
     """Window m1..m2 that ends in year y (wraps over new year when m1 > m2)."""
     start = date(y - 1 if m1 > m2 else y, m1, 1)
-    end = (date(y + (m2 == 12), m2 % 12 + 1, 1) - timedelta(days=1))
+    end = date(y + (m2 == 12), m2 % 12 + 1, 1) - timedelta(days=1)
     return start, end
 
 
@@ -234,8 +239,7 @@ def _shift_years(d: date, years: int) -> date:
         return d.replace(year=d.year + years, day=28)
 
 
-def season_windows(lat: float, years: int, today: date, months: tuple[int, int] | None = None,
-                   crop_windows: list[tuple[date, date]] | None = None) -> list[tuple[date, date]]:
+def season_windows(lat: float, years: int, today: date, months: tuple[int, int] | None = None, crop_windows: list[tuple[date, date]] | None = None) -> list[tuple[date, date]]:
     """The `years` most recent peak-growth windows, one per season.
 
     Recorded crop seasons (sowing→harvest) are used for the seasons they cover; earlier seasons without a record reuse
@@ -282,7 +286,7 @@ def pick_scenes(geom4326, windows: list[tuple[date, date]], per_year: int, max_c
         if cands:
             available += 1
         cands.sort(key=lambda c: c["cloud_cover"] if c["cloud_cover"] is not None else 100)
-        for c in cands[:per_year * 3]:  # over-select: some will be cloudy over the field or not yet vegetated
+        for c in cands[: per_year * 3]:  # over-select: some will be cloudy over the field or not yet vegetated
             chosen.append({**c, "season": wi})
     return chosen, available
 
@@ -324,8 +328,7 @@ class Composite:
     season_labels: list[str] = field(default_factory=list)
 
 
-def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_fraction: float = 0.5,
-                       groups: list[int] | None = None) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
+def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_fraction: float = 0.5, groups: list[int] | None = None) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
     """Each element: (index, valid). Normalises each scene by its field mean; averages per group (season) first when
     `groups` is given so every season weighs the same however many clear scenes it had. Returns
     (composite, valid, per-group composites)."""
@@ -439,7 +442,7 @@ def build_composite(geom4326, cfg: ZoneConfig, today: date, report: "Callable[[f
 
 
 def season_label(dates: list[str]) -> str:
-    """"2025" for a season inside one year, "2024/25" across a new year."""
+    """ "2025" for a season inside one year, "2024/25" across a new year."""
     ys = sorted({str(d)[:4] for d in dates})
     if not ys:
         return ""
@@ -449,8 +452,9 @@ def season_label(dates: list[str]) -> str:
 PART_CODE = {"high": 1, "mid": 2, "low": 3, "varies": 4}
 
 
-def zone_grid(classes: np.ndarray, valid: np.ndarray, n_zones: int, transform, stable: np.ndarray | None = None,
-              season_stacks=None, breaks: np.ndarray | None = None, season_labels: list[str] | None = None) -> dict[str, Any]:
+def zone_grid(
+    classes: np.ndarray, valid: np.ndarray, n_zones: int, transform, stable: np.ndarray | None = None, season_stacks=None, breaks: np.ndarray | None = None, season_labels: list[str] | None = None
+) -> dict[str, Any]:
     """What the report needs to show *where* on the map, pixel by pixel (drawn in the browser over the map's corners):
     the zone of each pixel (0 = outside), its stability part (1 strong every season, 2 average every season, 3 weak every
     season, 4 changes between seasons) and its zone in each season. uint8 rows, base64."""
@@ -460,8 +464,7 @@ def zone_grid(classes: np.ndarray, valid: np.ndarray, n_zones: int, transform, s
         return base64.b64encode(np.ascontiguousarray(a, dtype=np.uint8).tobytes()).decode()
 
     cls = np.where(valid, classes, 0).astype(np.uint8)
-    out: dict[str, Any] = {"w": int(cls.shape[1]), "h": int(cls.shape[0]), "n_zones": int(n_zones),
-                           "pixel_ha": round(abs(transform.a * transform.e) / 10_000, 6), "classes": b64(cls)}
+    out: dict[str, Any] = {"w": int(cls.shape[1]), "h": int(cls.shape[0]), "n_zones": int(n_zones), "pixel_ha": round(abs(transform.a * transform.e) / 10_000, 6), "classes": b64(cls)}
     if stable is not None:
         mid = (n_zones + 1) / 2
         part = np.zeros(cls.shape, dtype=np.uint8)
@@ -492,9 +495,17 @@ def stability(classes: np.ndarray, valid: np.ndarray, season_stacks, breaks: np.
     return (seen >= 2) & (agree >= np.ceil(seen * STABLE_AGREEMENT)) & valid
 
 
-def build(geom4326, n_zones: int = 3, method: str = "quantile", years: int = 4, per_year: int = 2, max_cloud: float = 10,
-          today: date | None = None, on_progress: "Callable[[float], None] | None" = None,
-          cfg: ZoneConfig | None = None) -> dict[str, Any]:
+def build(
+    geom4326,
+    n_zones: int = 3,
+    method: str = "quantile",
+    years: int = 4,
+    per_year: int = 2,
+    max_cloud: float = 10,
+    today: date | None = None,
+    on_progress: "Callable[[float], None] | None" = None,
+    cfg: ZoneConfig | None = None,
+) -> dict[str, Any]:
     cfg = cfg or ZoneConfig(n_zones=n_zones, method=method, years=years, per_year=per_year, max_cloud=max_cloud)
     today = today or date.today()
     report = on_progress or (lambda _f: None)
@@ -525,8 +536,7 @@ def build(geom4326, n_zones: int = 3, method: str = "quantile", years: int = 4, 
     }
 
 
-def build_single(geom4326, scene: dict, index: str, n_zones: int, method: str,
-                 custom: list[float] | None = None) -> dict[str, Any]:
+def build_single(geom4326, scene: dict, index: str, n_zones: int, method: str, custom: list[float] | None = None) -> dict[str, Any]:
     """Zones from ONE acquisition (current vegetation status, e.g. for an in-season N top-dress). Not productivity."""
     if index not in indices.INDEX_DEFS:
         raise BadRequest(f"Unknown index '{index}'")
@@ -538,11 +548,9 @@ def build_single(geom4326, scene: dict, index: str, n_zones: int, method: str,
     zones = vectorize(classes, stack.valid, stack.transform, stack.crs, stack.geom_proj, n_zones, vals)
     lo, hi = indices.render_range(index, vals, stack.valid, "relative")
     return {
-        "scenes": [{"id": scene["id"], "date": scene["date"], "cloud_cover": scene.get("cloud_cover"),
-                    "mean_index": round(float(vals[stack.valid].mean()), 3)}],
+        "scenes": [{"id": scene["id"], "date": scene["date"], "cloud_cover": scene.get("cloud_cover"), "mean_index": round(float(vals[stack.valid].mean()), 3)}],
         "zones": zones,
-        "stats": {"valid_pct": round(100 * int(stack.valid.sum()) / max(int(stack.inside.sum()), 1), 1),
-                  "breaks": [round(float(b), 4) for b in brk], "seasons_used": 1, "scenes_used": 1},
+        "stats": {"valid_pct": round(100 * int(stack.valid.sum()) / max(int(stack.inside.sum()), 1), 1), "breaks": [round(float(b), 4) for b in brk], "seasons_used": 1, "scenes_used": 1},
         "png": indices.colorize(vals, stack.valid, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi),
         "corners": indices.corners(stack.transform, vals.shape, stack.crs),
         "grid": zone_grid(classes, stack.valid, n_zones, stack.transform),
@@ -581,8 +589,7 @@ def _superpixel_labels(pi: np.ndarray, valid: np.ndarray, n_target: int, value_p
     value_weight = max(value_pull, 0.02) * spatial_scale * 2.0
     labels = np.zeros(len(pts), dtype=np.int64)
     for _ in range(12):
-        d2 = ((pts[:, None, 0] - centers[None, :, 0]) ** 2 + (pts[:, None, 1] - centers[None, :, 1]) ** 2
-              + (value_weight * (vvals[:, None] - cvals[None, :])) ** 2)
+        d2 = (pts[:, None, 0] - centers[None, :, 0]) ** 2 + (pts[:, None, 1] - centers[None, :, 1]) ** 2 + (value_weight * (vvals[:, None] - cvals[None, :])) ** 2
         labels = np.argmin(d2, axis=1)
         for i in range(k):
             m = labels == i
@@ -597,10 +604,18 @@ def _superpixel_labels(pi: np.ndarray, valid: np.ndarray, n_target: int, value_p
 COMPLEXITY_WEIGHTS = {"low": 0.12, "medium": 0.4, "high": 0.85}
 
 
-def adaptive_zones(geom4326, field_area_ha: float, zone_size_ha: float, complexity: str = "medium",
-                   years: int = 3, per_year: int = 2, max_cloud: float = 15, today: date | None = None,
-                   on_progress: "Callable[[float], None] | None" = None,
-                   crop_windows: list[tuple[date, date]] | None = None) -> dict[str, Any]:
+def adaptive_zones(
+    geom4326,
+    field_area_ha: float,
+    zone_size_ha: float,
+    complexity: str = "medium",
+    years: int = 3,
+    per_year: int = 2,
+    max_cloud: float = 15,
+    today: date | None = None,
+    on_progress: "Callable[[float], None] | None" = None,
+    crop_windows: list[tuple[date, date]] | None = None,
+) -> dict[str, Any]:
     """Soil-sampling zones sized to a target hectare count, following the field's own productivity texture
     rather than fixed squares — each zone also gets a homogeneity score (how uniform it is internally)."""
     if not 0.5 <= zone_size_ha <= 50:

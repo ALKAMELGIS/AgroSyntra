@@ -1,4 +1,5 @@
 """Weather: OpenWeatherMap normalization, agronomic helpers, API caching and provider configuration."""
+
 import os
 from datetime import UTC, date, datetime
 
@@ -14,8 +15,15 @@ TZ = 10800
 
 
 def owm_current():
-    return {"dt": T0, "timezone": TZ, "main": {"temp": 21.4, "humidity": 58}, "wind": {"speed": 3.0, "deg": 210}, "clouds": {"all": 50},
-            "rain": {"1h": 0.2}, "weather": [{"id": 500, "description": "light rain"}]}
+    return {
+        "dt": T0,
+        "timezone": TZ,
+        "main": {"temp": 21.4, "humidity": 58},
+        "wind": {"speed": 3.0, "deg": 210},
+        "clouds": {"all": 50},
+        "rain": {"1h": 0.2},
+        "weather": [{"id": 500, "description": "light rain"}],
+    }
 
 
 def owm_forecast(slots=40):
@@ -23,18 +31,21 @@ def owm_forecast(slots=40):
     for i in range(slots):
         hour_of_day = (i * 3 + 3) % 24  # local hour
         warm = hour_of_day in (12, 15)
-        lst.append({
-            "dt": T0 + i * 10800,
-            "main": {"temp": 26.0 if warm else 14.0, "temp_min": 25.0 if warm else 12.0, "temp_max": 27.0 if warm else 15.0, "humidity": 60},
-            "wind": {"speed": 2.0 if i % 8 else 6.0},            # 7.2 km/h, every 8th slot 21.6 km/h
-            "pop": 0.6 if i == 5 else 0.1,
-            "clouds": {"all": 10 * (i % 10)},
-            **({"rain": {"3h": 1.5}} if i == 5 else {}),
-        })
+        lst.append(
+            {
+                "dt": T0 + i * 10800,
+                "main": {"temp": 26.0 if warm else 14.0, "temp_min": 25.0 if warm else 12.0, "temp_max": 27.0 if warm else 15.0, "humidity": 60},
+                "wind": {"speed": 2.0 if i % 8 else 6.0},  # 7.2 km/h, every 8th slot 21.6 km/h
+                "pop": 0.6 if i == 5 else 0.1,
+                "clouds": {"all": 10 * (i % 10)},
+                **({"rain": {"3h": 1.5}} if i == 5 else {}),
+            }
+        )
     return {"list": lst, "city": {"timezone": TZ}}
 
 
 # ------------------------------------------------------------------ pure functions
+
 
 def test_normalize_openweathermap_shape_and_units():
     n = weather.normalize_openweathermap(owm_current(), owm_forecast(), 48.5)
@@ -69,10 +80,9 @@ def test_spray_windows_use_provider_step():
     w = weather.spray_windows(n)
     assert len(w) == 24 and all(x["hours"] == 3 for x in w)  # 72 h / 3 h
     assert w[0]["suitable"] is False  # 03:00 → 14 °C ok but slot 0 wind 21.6 km/h
-    assert w[1]["suitable"] is True   # 06:00, 14 °C, 7.2 km/h, dry
+    assert w[1]["suitable"] is True  # 06:00, 14 °C, 7.2 km/h, dry
     assert w[5]["suitable"] is False  # rain slot
-    hourly = {"step_hours": 1, "hourly": {"time": [f"t{i}" for i in range(100)], "wind_speed_10m": [5] * 100,
-                                         "precipitation": [0] * 100, "precipitation_probability": [0] * 100, "temperature_2m": [20] * 100}}
+    hourly = {"step_hours": 1, "hourly": {"time": [f"t{i}" for i in range(100)], "wind_speed_10m": [5] * 100, "precipitation": [0] * 100, "precipitation_probability": [0] * 100, "temperature_2m": [20] * 100}}
     assert len(weather.spray_windows(hourly)) == 72
 
 
@@ -88,6 +98,7 @@ def test_provider_selection(monkeypatch):
 
 
 # ------------------------------------------------------------------ API (database)
+
 
 class FakeHttp:
     def __init__(self, status=200):
@@ -150,9 +161,11 @@ def test_field_weather_errors(client, make_account, monkeypatch):
 def test_field_weather_season_summary(client, make_account, monkeypatch):
     def fake_get(url, params=None, timeout=None):
         assert url.endswith("/archive")
-        return httpx.Response(200, request=httpx.Request("GET", url), json={"daily": {
-            "time": ["2026-05-01", "2026-05-02", "2026-05-03"], "temperature_2m_max": [20, 24, None],
-            "temperature_2m_min": [8, 12, None], "precipitation_sum": [2.0, 0.5, None]}})
+        return httpx.Response(
+            200,
+            request=httpx.Request("GET", url),
+            json={"daily": {"time": ["2026-05-01", "2026-05-02", "2026-05-03"], "temperature_2m_max": [20, 24, None], "temperature_2m_min": [8, 12, None], "precipitation_sum": [2.0, 0.5, None]}},
+        )
 
     monkeypatch.setattr(weather.httpx, "get", fake_get)
     a = make_account()
@@ -164,6 +177,7 @@ def test_field_weather_season_summary(client, make_account, monkeypatch):
 
 
 # ------------------------------------------------------------------ live (real OpenWeatherMap)
+
 
 @pytest.mark.skipif(not os.environ.get("OPENWEATHER_API_KEY"), reason="set OPENWEATHER_API_KEY to run the live OpenWeatherMap test")
 def test_live_openweathermap():

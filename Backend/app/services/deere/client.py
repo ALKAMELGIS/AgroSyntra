@@ -6,6 +6,7 @@
 - Retries rate limits (429, honouring Retry-After) and transient 5xx errors; follows `nextPage` links.
 - Errors are typed so the sync can tell "sign in again" from "grant access to this organisation" from "try later".
 """
+
 from __future__ import annotations
 
 import base64
@@ -63,8 +64,7 @@ def pkce_pair() -> tuple[str, str]:
 
 
 def authorize_url(cfg: dict, state: str, challenge: str) -> str:
-    q = {"response_type": "code", "client_id": cfg["client_id"], "redirect_uri": deere_app.redirect_uri(), "scope": cfg["scopes"],
-         "state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
+    q = {"response_type": "code", "client_id": cfg["client_id"], "redirect_uri": deere_app.redirect_uri(), "scope": cfg["scopes"], "state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
     return f"{deere_app.AUTHORIZE}?{urlencode(q)}"
 
 
@@ -86,8 +86,12 @@ def _token_request(cfg: dict, data: dict) -> dict:
     t = r.json()
     if not t.get("access_token"):
         raise DeereError("John Deere did not return an access token")
-    return {"access_token": t["access_token"], "refresh_token": t.get("refresh_token"), "expires_at": time.time() + float(t.get("expires_in") or 3600),
-            "scope": t.get("scope") or data.get("scope") or cfg["scopes"]}
+    return {
+        "access_token": t["access_token"],
+        "refresh_token": t.get("refresh_token"),
+        "expires_at": time.time() + float(t.get("expires_in") or 3600),
+        "scope": t.get("scope") or data.get("scope") or cfg["scopes"],
+    }
 
 
 def exchange_code(cfg: dict, code: str, verifier: str) -> dict:
@@ -167,8 +171,7 @@ class DeereClient:
     def _url(self, path: str) -> str:
         return path if path.startswith("http") else f"{self.base}{path if path.startswith('/') else '/' + path}"
 
-    def request(self, method: str, path: str, *, params: dict | None = None, accept: str = JSON, ok404: bool = False, raw: bool = False,
-                follow_redirects: bool = True) -> Any:
+    def request(self, method: str, path: str, *, params: dict | None = None, accept: str = JSON, ok404: bool = False, raw: bool = False, follow_redirects: bool = True) -> Any:
         url = self._url(path)
         refreshed = False
         for attempt in range(5):
@@ -189,7 +192,7 @@ class DeereClient:
             if r.status_code == 429 or r.status_code >= 500:
                 if attempt < 4:
                     wait = r.headers.get("Retry-After")
-                    time.sleep(min(30.0, float(wait)) if wait and wait.replace(".", "", 1).isdigit() else min(20.0, 2.0 ** attempt))
+                    time.sleep(min(30.0, float(wait)) if wait and wait.replace(".", "", 1).isdigit() else min(20.0, 2.0**attempt))
                     continue
                 raise DeereError("John Deere is busy — the sync will try again" if r.status_code == 429 else f"John Deere error {r.status_code}")
             if r.status_code == 401:

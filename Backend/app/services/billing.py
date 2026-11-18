@@ -1,4 +1,5 @@
 """Plans, subscriptions, invoices, renewals, refunds and plan limits."""
+
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -25,18 +26,69 @@ from app.services.settings_store import get_setting
 GRACE_DAYS = 7
 
 DEFAULT_PLANS = [
-    {"code": "free", "name": "Free", "description": "Explore satellite monitoring on a few fields.", "price_monthly_cents": 0, "price_yearly_cents": 0,
-     "monthly_credits": 20, "limits": {"max_fields": 5, "max_area_ha": 100, "max_members": 2},
-     "features": ["fields", "ndvi", "weather", "notes"], "sort_order": 0},
-    {"code": "basic", "name": "Basic", "description": "Monitoring and scouting for growing farms.", "price_monthly_cents": 1900, "price_yearly_cents": 19000,
-     "monthly_credits": 200, "limits": {"max_fields": 50, "max_area_ha": 2000, "max_members": 5},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "weather", "notes", "operations", "reports"], "sort_order": 1},
-    {"code": "professional", "name": "Professional", "description": "Full precision-farming toolkit for agronomists.", "price_monthly_cents": 7900, "price_yearly_cents": 79000,
-     "monthly_credits": 1000, "limits": {"max_fields": 500, "max_area_ha": 25000, "max_members": 25},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights"], "sort_order": 2},
-    {"code": "enterprise", "name": "Enterprise", "description": "Unlimited scale, priority support and custom terms.", "price_monthly_cents": 49900, "price_yearly_cents": 499000,
-     "monthly_credits": 10000, "limits": {"max_fields": None, "max_area_ha": None, "max_members": None},
-     "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights", "api", "priority_support"], "sort_order": 3},
+    {
+        "code": "free",
+        "name": "Free",
+        "description": "Explore satellite monitoring on a few fields.",
+        "price_monthly_cents": 0,
+        "price_yearly_cents": 0,
+        "monthly_credits": 20,
+        "limits": {"max_fields": 5, "max_area_ha": 100, "max_members": 2},
+        "features": ["fields", "ndvi", "weather", "notes"],
+        "sort_order": 0,
+    },
+    {
+        "code": "basic",
+        "name": "Basic",
+        "description": "Monitoring and scouting for growing farms.",
+        "price_monthly_cents": 1900,
+        "price_yearly_cents": 19000,
+        "monthly_credits": 200,
+        "limits": {"max_fields": 50, "max_area_ha": 2000, "max_members": 5},
+        "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "weather", "notes", "operations", "reports"],
+        "sort_order": 1,
+    },
+    {
+        "code": "professional",
+        "name": "Professional",
+        "description": "Full precision-farming toolkit for agronomists.",
+        "price_monthly_cents": 7900,
+        "price_yearly_cents": 79000,
+        "monthly_credits": 1000,
+        "limits": {"max_fields": 500, "max_area_ha": 25000, "max_members": 25},
+        "features": ["fields", "ndvi", "ndmi", "ndwi", "advanced_indices", "timeseries", "mapswipe", "zones", "prescriptions", "sampling", "trials", "weather", "notes", "operations", "reports", "insights"],
+        "sort_order": 2,
+    },
+    {
+        "code": "enterprise",
+        "name": "Enterprise",
+        "description": "Unlimited scale, priority support and custom terms.",
+        "price_monthly_cents": 49900,
+        "price_yearly_cents": 499000,
+        "monthly_credits": 10000,
+        "limits": {"max_fields": None, "max_area_ha": None, "max_members": None},
+        "features": [
+            "fields",
+            "ndvi",
+            "ndmi",
+            "ndwi",
+            "advanced_indices",
+            "timeseries",
+            "mapswipe",
+            "zones",
+            "prescriptions",
+            "sampling",
+            "trials",
+            "weather",
+            "notes",
+            "operations",
+            "reports",
+            "insights",
+            "api",
+            "priority_support",
+        ],
+        "sort_order": 3,
+    },
 ]
 DEFAULT_PACKS = [("Starter pack", 100, 1000), ("Grower pack", 500, 4500), ("Agronomist pack", 2000, 16000)]
 
@@ -70,8 +122,7 @@ def plan_by_code(db: Session, code: str) -> Plan:
 
 
 def current_subscription(db: Session, org_id: uuid.UUID) -> Subscription | None:
-    return db.scalars(select(Subscription).where(Subscription.org_id == org_id, Subscription.status != "cancelled")
-                      .order_by(Subscription.created_at.desc())).first()
+    return db.scalars(select(Subscription).where(Subscription.org_id == org_id, Subscription.status != "cancelled").order_by(Subscription.created_at.desc())).first()
 
 
 def current_plan(db: Session, org_id: uuid.UUID) -> Plan:
@@ -83,8 +134,7 @@ def provision_org(db: Session, org: Organization) -> Subscription:
     """New organization: wallet + default plan + first credit grant."""
     plan = plan_by_code(db, get_setting(db, "default_plan_code") or "free")
     start = now()
-    sub = Subscription(org_id=org.id, plan_id=plan.id, status="active", interval="month",
-                       current_period_start=start, current_period_end=add_interval(start, "month"), payment_method="manual")
+    sub = Subscription(org_id=org.id, plan_id=plan.id, status="active", interval="month", current_period_start=start, current_period_end=add_interval(start, "month"), payment_method="manual")
     db.add(sub)
     credits.get_wallet(db, org.id)
     if plan.monthly_credits:
@@ -113,8 +163,7 @@ def make_platform_owner(db: Session, user: User) -> None:
 def ensure_local_owner(db: Session) -> str | None:
     """Single-machine install (SQLite): the first account is the owner of the installation. Run at every start, so an
     account made before this existed is promoted too. Returns the owner's email when something changed."""
-    owner = (db.scalars(select(User).where(User.is_superadmin.is_(True)).order_by(User.created_at)).first()
-             or db.scalars(select(User).order_by(User.created_at)).first())
+    owner = db.scalars(select(User).where(User.is_superadmin.is_(True)).order_by(User.created_at)).first() or db.scalars(select(User).order_by(User.created_at)).first()
     if owner is None:
         return None
     was_owner = owner.is_superadmin
@@ -158,6 +207,7 @@ def check_member_limit(db: Session, org_id: uuid.UUID, user: User | None = None)
 
 # ---------------------------------------------------------------- invoices
 
+
 def _invoice_number(db: Session) -> str:
     if db.get_bind().dialect.name == "sqlite":  # no sequences: next number after the highest issued (writes are serialised)
         db.execute(text("CREATE TABLE IF NOT EXISTS invoice_number_seq (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT)"))
@@ -170,9 +220,19 @@ def _invoice_number(db: Session) -> str:
 def create_invoice(db: Session, org_id: uuid.UUID, kind: str, currency: str, lines: list[dict], meta: dict) -> Invoice:
     subtotal = sum(ln["amount_cents"] for ln in lines)
     tax = round(subtotal * float(get_setting(db, "tax_rate_percent") or 0) / 100)
-    inv = Invoice(org_id=org_id, number=_invoice_number(db), status="open", kind=kind, currency=currency,
-                  subtotal_cents=subtotal, tax_cents=tax, total_cents=subtotal + tax, lines=lines, meta=meta,
-                  due_at=now() + timedelta(days=GRACE_DAYS))
+    inv = Invoice(
+        org_id=org_id,
+        number=_invoice_number(db),
+        status="open",
+        kind=kind,
+        currency=currency,
+        subtotal_cents=subtotal,
+        tax_cents=tax,
+        total_cents=subtotal + tax,
+        lines=lines,
+        meta=meta,
+        due_at=now() + timedelta(days=GRACE_DAYS),
+    )
     if tax:
         inv.lines = [*lines, {"description": "Tax", "quantity": 1, "unit_cents": tax, "amount_cents": tax}]
     db.add(inv)
@@ -198,9 +258,14 @@ def change_plan(db: Session, org: Organization, plan: Plan, interval: str, metho
     open_inv = db.scalars(select(Invoice).where(Invoice.org_id == org.id, Invoice.status == "open", Invoice.kind == "subscription")).all()
     for inv in open_inv:  # supersede earlier unpaid plan-change invoices
         inv.status = "void"
-    inv = create_invoice(db, org.id, "subscription", plan.currency,
-                         [{"description": f"AgroSyntra {plan.name} — 1 {interval}", "quantity": 1, "unit_cents": price, "amount_cents": price}],
-                         {"plan_id": str(plan.id), "interval": interval, "reason": "plan_change"})
+    inv = create_invoice(
+        db,
+        org.id,
+        "subscription",
+        plan.currency,
+        [{"description": f"AgroSyntra {plan.name} — 1 {interval}", "quantity": 1, "unit_cents": price, "amount_cents": price}],
+        {"plan_id": str(plan.id), "interval": interval, "reason": "plan_change"},
+    )
     if sub:
         sub.pending_plan_id = plan.id
         sub.payment_method = method
@@ -216,9 +281,14 @@ def change_plan(db: Session, org: Organization, plan: Plan, interval: str, metho
 def buy_credit_pack(db: Session, org: Organization, pack: CreditPack, method: str) -> dict:
     if not pack.is_active:
         raise BadRequest("Credit pack is not available")
-    inv = create_invoice(db, org.id, "credit_pack", pack.currency,
-                         [{"description": f"{pack.name} — {pack.credits} credits", "quantity": 1, "unit_cents": pack.price_cents, "amount_cents": pack.price_cents}],
-                         {"credits": pack.credits, "pack_id": str(pack.id)})
+    inv = create_invoice(
+        db,
+        org.id,
+        "credit_pack",
+        pack.currency,
+        [{"description": f"{pack.name} — {pack.credits} credits", "quantity": 1, "unit_cents": pack.price_cents, "amount_cents": pack.price_cents}],
+        {"credits": pack.credits, "pack_id": str(pack.id)},
+    )
     url = payments.create_checkout(inv, org)["checkout_url"] if method == "stripe" else None
     if method not in ("stripe", "manual"):
         raise BadRequest("method must be 'stripe' or 'manual'")
@@ -228,8 +298,7 @@ def buy_credit_pack(db: Session, org: Organization, pack: CreditPack, method: st
 def _activate(db: Session, org_id: uuid.UUID, sub: Subscription | None, plan: Plan, interval: str) -> Subscription:
     start = now()
     if sub is None:
-        sub = Subscription(org_id=org_id, plan_id=plan.id, status="active", interval=interval,
-                           current_period_start=start, current_period_end=add_interval(start, interval))
+        sub = Subscription(org_id=org_id, plan_id=plan.id, status="active", interval=interval, current_period_start=start, current_period_end=add_interval(start, interval))
         db.add(sub)
     else:
         sub.plan_id = plan.id
@@ -256,8 +325,7 @@ def mark_invoice_paid(db: Session, inv: Invoice, provider: str, provider_ref: st
         raise Conflict(f"Invoice is {inv.status}")
     inv.status = "paid"
     inv.paid_at = now()
-    pay = Payment(org_id=inv.org_id, invoice_id=inv.id, provider=provider, provider_ref=provider_ref, status="succeeded",
-                  amount_cents=inv.total_cents, currency=inv.currency)
+    pay = Payment(org_id=inv.org_id, invoice_id=inv.id, provider=provider, provider_ref=provider_ref, status="succeeded", amount_cents=inv.total_cents, currency=inv.currency)
     db.add(pay)
     if inv.kind == "subscription":
         plan = db.get(Plan, uuid.UUID(inv.meta["plan_id"]))
@@ -287,8 +355,7 @@ def refund_payment(db: Session, pay: Payment, amount_cents: int | None, reason: 
         reversed_credits = min(target, max(balance, 0))
         if reversed_credits:
             credits.post(db, pay.org_id, -reversed_credits, "adjustment", action="refund", reference=f"invoice:{inv.number}", user_id=actor_id, note=reason)
-    r = Refund(org_id=pay.org_id, payment_id=pay.id, amount_cents=amount, reason=reason, provider_ref=provider_ref,
-               credits_reversed=reversed_credits, created_by=actor_id)
+    r = Refund(org_id=pay.org_id, payment_id=pay.id, amount_cents=amount, reason=reason, provider_ref=provider_ref, credits_reversed=reversed_credits, created_by=actor_id)
     db.add(r)
     audit(db, "payment.refunded", actor_id=actor_id, org_id=pay.org_id, target_type="payment", target_id=pay.id, data={"amount_cents": amount})
     db.flush()
@@ -297,11 +364,11 @@ def refund_payment(db: Session, pay: Payment, amount_cents: int | None, reason: 
 
 # ---------------------------------------------------------------- renewals
 
+
 def run_renewals(db: Session, at: datetime | None = None) -> dict:
     at = at or now()
     stats = {"renewed": 0, "invoiced": 0, "past_due": 0, "downgraded": 0}
-    subs = db.scalars(select(Subscription).where(Subscription.current_period_end <= at,
-                                                 Subscription.status.in_(["active", "past_due"])).with_for_update(skip_locked=True)).all()
+    subs = db.scalars(select(Subscription).where(Subscription.current_period_end <= at, Subscription.status.in_(["active", "past_due"])).with_for_update(skip_locked=True)).all()
     free = plan_by_code(db, "free")
     for sub in subs:
         plan = db.get(Plan, sub.plan_id)
@@ -315,12 +382,16 @@ def run_renewals(db: Session, at: datetime | None = None) -> dict:
             stats["renewed"] += 1
             continue
         period_key = sub.current_period_end.isoformat()
-        inv = db.scalars(select(Invoice).where(Invoice.org_id == sub.org_id, Invoice.kind == "subscription",
-                                               Invoice.meta["renewal_of"].as_string() == period_key)).first()
+        inv = db.scalars(select(Invoice).where(Invoice.org_id == sub.org_id, Invoice.kind == "subscription", Invoice.meta["renewal_of"].as_string() == period_key)).first()
         if inv is None:
-            inv = create_invoice(db, sub.org_id, "subscription", plan.currency,
-                                 [{"description": f"AgroSyntra {plan.name} renewal — 1 {sub.interval}", "quantity": 1, "unit_cents": price, "amount_cents": price}],
-                                 {"plan_id": str(plan.id), "interval": sub.interval, "renewal_of": period_key})
+            inv = create_invoice(
+                db,
+                sub.org_id,
+                "subscription",
+                plan.currency,
+                [{"description": f"AgroSyntra {plan.name} renewal — 1 {sub.interval}", "quantity": 1, "unit_cents": price, "amount_cents": price}],
+                {"plan_id": str(plan.id), "interval": sub.interval, "renewal_of": period_key},
+            )
             stats["invoiced"] += 1
         if inv.status == "open" and sub.payment_method == "stripe" and sub.stripe_payment_method_id:
             org = db.get(Organization, sub.org_id)
@@ -329,8 +400,7 @@ def run_renewals(db: Session, at: datetime | None = None) -> dict:
                 mark_invoice_paid(db, inv, "stripe", ref)
                 stats["renewed"] += 1
                 continue
-            db.add(Payment(org_id=sub.org_id, invoice_id=inv.id, provider="stripe", provider_ref=ref, status="failed",
-                           amount_cents=inv.total_cents, currency=inv.currency, failure_reason=reason))
+            db.add(Payment(org_id=sub.org_id, invoice_id=inv.id, provider="stripe", provider_ref=ref, status="failed", amount_cents=inv.total_cents, currency=inv.currency, failure_reason=reason))
         if inv.status == "open":
             if at - sub.current_period_end > timedelta(days=GRACE_DAYS):
                 inv.status = "void"

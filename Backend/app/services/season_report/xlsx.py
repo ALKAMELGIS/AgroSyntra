@@ -1,4 +1,5 @@
 """Season report — Excel: a one-sheet summary to read (same wording and order as the PDF), then every number in filterable sheets."""
+
 from __future__ import annotations
 
 import io
@@ -230,28 +231,73 @@ def render(d: dict, lang: str = "en") -> bytes:
 
     # ---- fields (every number, filterable)
     cur = tx.cur(d["totals"].get("currency") or "", lang)
-    head = [t("col_field", lang), t("col_crop", lang), t("col_area", lang), t("col_harvest", lang), t("col_yield", lang), t("col_expected", lang),
-            t("col_vs_expected", lang), t("col_production", lang), t("col_rx", lang), t("col_input_vs_uniform", lang),
-            t("col_trial", lang) + f", {tx.unit('t/ha', lang)}", t("col_vra", lang) + (f", {cur}" if cur else ""), t("col_status", lang), t("col_message", lang)]
+    head = [
+        t("col_field", lang),
+        t("col_crop", lang),
+        t("col_area", lang),
+        t("col_harvest", lang),
+        t("col_yield", lang),
+        t("col_expected", lang),
+        t("col_vs_expected", lang),
+        t("col_production", lang),
+        t("col_rx", lang),
+        t("col_input_vs_uniform", lang),
+        t("col_trial", lang) + f", {tx.unit('t/ha', lang)}",
+        t("col_vra", lang) + (f", {cur}" if cur else ""),
+        t("col_status", lang),
+        t("col_message", lang),
+    ]
     rows = []
     for f in d["fields"]:
         h = f["harvest"] or {}
         e = f["economics"]
         pr0 = (f["rx"] or {}).get("products") or [{}]
-        rows.append([f["name"], tx.crop(f["crop"], lang), f["area_ha"], tx.date(h.get("date"), lang) or None, h.get("mean_t_ha"), f["expected_t_ha"],
-                     (round(h["vs_expected_pct"], 1) or 0.0) if h.get("vs_expected_pct") is not None else None, h.get("total_t"), (f["rx"] or {}).get("name") or t("uniform", lang).split(" —")[0],
-                     (round(-pr0[0]["difference_pct"], 1) or 0.0) if f["rx"] and pr0[0].get("difference_pct") is not None else None,
-                     (f["trial"] or {}).get("diff_t_ha"), e["totals"]["vra_gain_ha"] if e else None, t(f"status_{f['status']}", lang), tx.message(f, lang)])
-    ws2 = _data_sheet(wb, t("fields_sheet", lang), rtl, head, rows, [20, 16, 10, 14, 11, 12, 11, 12, 26, 14, 13, 16, 11, 46],
-                      {3: "0.0", 5: "0.00", 6: "0.00", 7: "+0.0;-0.0;0", 8: "#,##0", 10: "+0.0;-0.0;0", 11: "+0.00;-0.00;0", 12: "+#,##0;-#,##0;0"},
-                      {3, 4, 5, 6, 7, 8, 10, 11, 12, 13}, "B2")
+        rows.append(
+            [
+                f["name"],
+                tx.crop(f["crop"], lang),
+                f["area_ha"],
+                tx.date(h.get("date"), lang) or None,
+                h.get("mean_t_ha"),
+                f["expected_t_ha"],
+                (round(h["vs_expected_pct"], 1) or 0.0) if h.get("vs_expected_pct") is not None else None,
+                h.get("total_t"),
+                (f["rx"] or {}).get("name") or t("uniform", lang).split(" —")[0],
+                (round(-pr0[0]["difference_pct"], 1) or 0.0) if f["rx"] and pr0[0].get("difference_pct") is not None else None,
+                (f["trial"] or {}).get("diff_t_ha"),
+                e["totals"]["vra_gain_ha"] if e else None,
+                t(f"status_{f['status']}", lang),
+                tx.message(f, lang),
+            ]
+        )
+    ws2 = _data_sheet(
+        wb,
+        t("fields_sheet", lang),
+        rtl,
+        head,
+        rows,
+        [20, 16, 10, 14, 11, 12, 11, 12, 26, 14, 13, 16, 11, 46],
+        {3: "0.0", 5: "0.00", 6: "0.00", 7: "+0.0;-0.0;0", 8: "#,##0", 10: "+0.0;-0.0;0", 11: "+0.00;-0.00;0", 12: "+#,##0;-#,##0;0"},
+        {3, 4, 5, 6, 7, 8, 10, 11, 12, 13},
+        "B2",
+    )
     for i, f in enumerate(d["fields"], 2):
         c = ws2.cell(row=i, column=13)
         c.fill, c.font = STATUS_FILL[f["status"]], F(10, True, "#" + STATUS_FONT[f["status"]])
 
     # ---- zones
-    zh = [t("col_field", lang), t("col_zone", lang), t("col_area", lang), t("col_yield", lang), t("col_vs_field", lang) + ", %", t("col_rate", lang),
-          t("col_margin", lang) + (f", {cur}" if cur else ""), t("col_trial", lang) + f", {tx.unit('t/ha', lang)}", t("col_next", lang), t("col_reason", lang)]
+    zh = [
+        t("col_field", lang),
+        t("col_zone", lang),
+        t("col_area", lang),
+        t("col_yield", lang),
+        t("col_vs_field", lang) + ", %",
+        t("col_rate", lang),
+        t("col_margin", lang) + (f", {cur}" if cur else ""),
+        t("col_trial", lang) + f", {tx.unit('t/ha', lang)}",
+        t("col_next", lang),
+        t("col_reason", lang),
+    ]
     zrows = []
     for f in d["fields"]:
         e = f["economics"]
@@ -260,12 +306,21 @@ def render(d: dict, lang: str = "en") -> bytes:
         for z in f["zones"]:
             x = ez.get(z["zone_class"])
             vf = z.get("vs_field_pct")
-            zrows.append([f["name"], z["zone_class"], z["area_ha"], z["mean_t_ha"], (round(vf) or 0) if vf is not None else None,
-                          f"{tx.n(x['rate'], 0)} {tx.unit(u, lang)}" if x else None, x["margin_ha"] if x else None,
-                          (x["trial"] or {}).get("d_yield_t_ha") if x else None,
-                          tx.advice_text(x["advice"], u, lang) if x else "", tx.reason(x["advice"]["reason"], lang) if x else ""])
-    ws3 = _data_sheet(wb, t("zones_sheet", lang), rtl, zh, zrows, [20, 9, 10, 11, 11, 15, 14, 13, 22, 60],
-                      {3: "0.0", 4: "0.00", 5: "+0;-0;0", 7: "#,##0", 8: "+0.00;-0.00;0"}, {2, 3, 4, 5, 6, 7, 8}, "C2")
+            zrows.append(
+                [
+                    f["name"],
+                    z["zone_class"],
+                    z["area_ha"],
+                    z["mean_t_ha"],
+                    (round(vf) or 0) if vf is not None else None,
+                    f"{tx.n(x['rate'], 0)} {tx.unit(u, lang)}" if x else None,
+                    x["margin_ha"] if x else None,
+                    (x["trial"] or {}).get("d_yield_t_ha") if x else None,
+                    tx.advice_text(x["advice"], u, lang) if x else "",
+                    tx.reason(x["advice"]["reason"], lang) if x else "",
+                ]
+            )
+    ws3 = _data_sheet(wb, t("zones_sheet", lang), rtl, zh, zrows, [20, 9, 10, 11, 11, 15, 14, 13, 22, 60], {3: "0.0", 4: "0.00", 5: "+0;-0;0", 7: "#,##0", 8: "+0.00;-0.00;0"}, {2, 3, 4, 5, 6, 7, 8}, "C2")
     for i, row in enumerate(zrows, 2):
         if row[8] and any(row[8].startswith(t(k, lang).split(" ")[0]) for k in ("adv_increase", "adv_decrease")):
             ws3.cell(row=i, column=9).font = F(10, True, tx.GREEN)

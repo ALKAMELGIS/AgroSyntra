@@ -1,4 +1,5 @@
 """Irrigation planning: weekly water need per field, pump/pivot schedule, logging irrigations."""
+
 import uuid
 from datetime import date
 
@@ -63,8 +64,16 @@ def log_irrigation(field_id: uuid.UUID, body: IrrigationLogIn, ctx: OrgContext =
         raise BadRequest("Set the pump flow (m³/h) in irrigation settings to log hours")
     if body.date > date.today():
         raise BadRequest("Use a past or today's date — plan future irrigations in Operations")
-    op = Operation(org_id=ctx.org.id, field_id=f.id, kind="irrigation", status="done", completed_date=body.date, area_ha=f.area_ha,
-                   inputs=[{"product": "Water", "rate": body.amount, "unit": body.unit}], notes=body.notes[:2000])
+    op = Operation(
+        org_id=ctx.org.id,
+        field_id=f.id,
+        kind="irrigation",
+        status="done",
+        completed_date=body.date,
+        area_ha=f.area_ha,
+        inputs=[{"product": "Water", "rate": body.amount, "unit": body.unit}],
+        notes=body.notes[:2000],
+    )
     ctx.db.add(op)
     ctx.db.commit()
     return {"id": str(op.id)}
@@ -82,6 +91,16 @@ def irrigation_overview(ctx: OrgContext = Depends(require(Perm.fields_read))):
         except Exception as e:  # noqa: BLE001 - weather unavailable for this field
             out.append({"field_id": str(f.id), "name": f.name, "error": str(e)[:200]})
             continue
-        out.append({"field_id": str(f.id), "name": f.name, "area_ha": f.area_ha, "status": p["status"], "next_irrigation": p["next_irrigation"],
-                    "soil_water_pct": p["soil"]["soil_water_pct"], "kc": p["kc"], **{k: p["week"][k] for k in ("etc_mm", "net_mm", "gross_mm", "volume_m3", "pump_hours")}})
+        out.append(
+            {
+                "field_id": str(f.id),
+                "name": f.name,
+                "area_ha": f.area_ha,
+                "status": p["status"],
+                "next_irrigation": p["next_irrigation"],
+                "soil_water_pct": p["soil"]["soil_water_pct"],
+                "kc": p["kc"],
+                **{k: p["week"][k] for k in ("etc_mm", "net_mm", "gross_mm", "volume_m3", "pump_hours")},
+            }
+        )
     return out

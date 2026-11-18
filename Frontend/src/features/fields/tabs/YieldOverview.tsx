@@ -48,7 +48,7 @@ function useUnitKg(kind: LoadKind): [number, (kg: number) => void] {
   return [kg, (v: number) => { setKg(v); try { localStorage.setItem(key, String(v)); } catch { /* private window */ } }];
 }
 
-export const YIELD_RAMP_CSS = "linear-gradient(90deg,#B42318,#F04438,#F79009,#FDB022,#FEE08B,#D9EF8B,#A6D96A,#32D583,#039855,#05603A)";
+const YIELD_RAMP_CSS = "linear-gradient(90deg,#B42318,#F04438,#F79009,#FDB022,#FEE08B,#D9EF8B,#A6D96A,#32D583,#039855,#05603A)";
 const classRampCss = (n: number) => {
   const pal = zonePalette(n), w = 100 / pal.length;
   return `linear-gradient(90deg, ${pal.map((c, i) => `${c} ${(i * w).toFixed(1)}% ${((i + 1) * w).toFixed(1)}%`).join(", ")})`;

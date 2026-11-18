@@ -41,11 +41,14 @@ def current_limits(ctx: OrgContext = Depends(get_org_context)):
     from sqlalchemy import select as _select
 
     from app.models import Field as _Field
+
     used = ctx.db.scalar(_select(func.coalesce(func.sum(_Field.area_ha), 0)).where(_Field.org_id == ctx.org.id)) or 0
     max_area = None if bypass else limits.get("max_area_ha")
     return {
-        "plan": plan.code, "bypass": bypass,
-        "max_area_ha": max_area, "used_area_ha": round(float(used), 4),
+        "plan": plan.code,
+        "bypass": bypass,
+        "max_area_ha": max_area,
+        "used_area_ha": round(float(used), 4),
         "remaining_ha": None if max_area is None else round(max(max_area - float(used), 0), 4),
     }
 
@@ -66,8 +69,7 @@ def update_org(body: OrgUpdate, ctx: OrgContext = Depends(require(Perm.org_manag
 
 @router.get("/orgs/current/members", response_model=list[MemberOut])
 def members(ctx: OrgContext = Depends(get_org_context)):
-    rows = ctx.db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
-                          .where(Membership.org_id == ctx.org.id).order_by(User.email)).all()
+    rows = ctx.db.execute(select(Membership, User).join(User, User.id == Membership.user_id).where(Membership.org_id == ctx.org.id).order_by(User.email)).all()
     return [MemberOut(user_id=u.id, email=u.email, full_name=u.full_name, role=m.role, joined_at=m.created_at) for m, u in rows]
 
 
@@ -86,13 +88,11 @@ def invite(body: InviteIn, ctx: OrgContext = Depends(require(Perm.members_manage
     role = _check_assign(ctx, body.role)
     billing.check_member_limit(ctx.db, ctx.org.id, user=ctx.user)
     email = body.email.lower()
-    existing = ctx.db.execute(select(Membership).join(User, User.id == Membership.user_id)
-                              .where(Membership.org_id == ctx.org.id, User.email == email)).first()
+    existing = ctx.db.execute(select(Membership).join(User, User.id == Membership.user_id).where(Membership.org_id == ctx.org.id, User.email == email)).first()
     if existing:
         raise Conflict("User is already a member")
     raw = secrets.token_urlsafe(32)
-    inv = Invitation(org_id=ctx.org.id, email=email, role=role, token_hash=hash_token(raw), invited_by=ctx.user.id,
-                     expires_at=datetime.now(UTC) + timedelta(days=7))
+    inv = Invitation(org_id=ctx.org.id, email=email, role=role, token_hash=hash_token(raw), invited_by=ctx.user.id, expires_at=datetime.now(UTC) + timedelta(days=7))
     ctx.db.add(inv)
     audit(ctx.db, "member.invited", actor_id=ctx.user.id, org_id=ctx.org.id, data={"email": email, "role": role})
     ctx.db.commit()
@@ -101,8 +101,7 @@ def invite(body: InviteIn, ctx: OrgContext = Depends(require(Perm.members_manage
 
 @router.get("/orgs/current/invitations", response_model=list[InviteOut])
 def list_invites(ctx: OrgContext = Depends(require(Perm.members_manage))):
-    rows = ctx.db.scalars(select(Invitation).where(Invitation.org_id == ctx.org.id, Invitation.accepted_at.is_(None),
-                                                   Invitation.expires_at > datetime.now(UTC)))
+    rows = ctx.db.scalars(select(Invitation).where(Invitation.org_id == ctx.org.id, Invitation.accepted_at.is_(None), Invitation.expires_at > datetime.now(UTC)))
     return [InviteOut(id=i.id, email=i.email, role=i.role, expires_at=i.expires_at) for i in rows]
 
 

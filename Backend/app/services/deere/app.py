@@ -5,6 +5,7 @@ settings (or the DEERE_* environment variables). Every customer organisation the
 the official OAuth 2.0 sign-in — customers never see or handle application credentials. The secret is stored sealed and is
 never returned by the API.
 """
+
 from __future__ import annotations
 
 import httpx
@@ -46,8 +47,15 @@ def config(db: Session) -> dict:
     else:
         cid, secret, env, src = c.get("client_id") or "", "", c.get("environment") or "production", None
     env = env if env in API else "production"
-    return {"client_id": cid, "client_secret": secret, "environment": env, "scopes": (c.get("scopes") or "").strip() or DEFAULT_SCOPES,
-            "api_base": API[env], "source": src if secret and cid else None, "enabled": c.get("enabled", True) is not False}
+    return {
+        "client_id": cid,
+        "client_secret": secret,
+        "environment": env,
+        "scopes": (c.get("scopes") or "").strip() or DEFAULT_SCOPES,
+        "api_base": API[env],
+        "source": src if secret and cid else None,
+        "enabled": c.get("enabled", True) is not False,
+    }
 
 
 def configured(db: Session) -> bool:
@@ -67,9 +75,17 @@ def require(db: Session) -> dict:
 def public_config(db: Session) -> dict:
     c = config(db)
     raw = get_setting(db, "john_deere") or {}
-    return {"client_id": raw.get("client_id") or (c["client_id"] if c["source"] == "environment" else ""), "environment": c["environment"],
-            "scopes": raw.get("scopes") or "", "default_scopes": DEFAULT_SCOPES, "enabled": c["enabled"], "has_secret": bool(raw.get("secret_enc")),
-            "active_source": c["source"], "redirect_uri": redirect_uri(), "configured": bool(c["source"] and c["enabled"])}
+    return {
+        "client_id": raw.get("client_id") or (c["client_id"] if c["source"] == "environment" else ""),
+        "environment": c["environment"],
+        "scopes": raw.get("scopes") or "",
+        "default_scopes": DEFAULT_SCOPES,
+        "enabled": c["enabled"],
+        "has_secret": bool(raw.get("secret_enc")),
+        "active_source": c["source"],
+        "redirect_uri": redirect_uri(),
+        "configured": bool(c["source"] and c["enabled"]),
+    }
 
 
 def save_config(db: Session, body: dict) -> None:
@@ -108,5 +124,4 @@ def test(db: Session, transport: httpx.BaseTransport | None = None) -> dict:
         meta = r.json()
     except (httpx.HTTPError, ValueError) as e:
         return {"ok": False, "error": f"John Deere sign-in unreachable: {e}"}
-    return {"ok": True, "environment": c["environment"], "api_base": c["api_base"], "issuer": meta.get("issuer"),
-            "redirect_uri": redirect_uri(), "scopes": c["scopes"]}
+    return {"ok": True, "environment": c["environment"], "api_base": c["api_base"], "issuer": meta.get("issuer"), "redirect_uri": redirect_uri(), "scopes": c["scopes"]}

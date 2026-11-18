@@ -1,4 +1,5 @@
 """Fleet & live tracking: provider connections, machines (assets) and their GPS positions."""
+
 import uuid
 from datetime import datetime
 

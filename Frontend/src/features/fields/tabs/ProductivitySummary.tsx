@@ -27,7 +27,7 @@ const PART_LOOK: Record<PartId, { label: string; hint: string }> = {
   low: { label: "Weak every year", hint: "Low in every season: check soil, water and drainage before adding inputs." },
   varies: { label: "Changes yearly", hint: "Strong some years, weak in others: use the normal rate and watch the season." },
 };
-export function partColor(id: PartId, n: number): string {
+function partColor(id: PartId, n: number): string {
   const pal = zonePalette(n);
   return id === "high" ? pal[pal.length - 1] : id === "low" ? pal[0] : id === "mid" ? "#FEE08B" : "#7D8781";
 }
@@ -130,7 +130,7 @@ export type SeasonItem = { label: string; used: number; total: number; pct: numb
 
 /** The seasons of the map: the grid's own seasons when it has them (so a stalk can show its season on the map), joined
  *  with how many clear images each one used. */
-export function useSeasons(scenes: SceneCandidate[], grid: ZoneGrid | null | undefined): SeasonItem[] {
+function useSeasons(scenes: SceneCandidate[], grid: ZoneGrid | null | undefined): SeasonItem[] {
   return useMemo(() => {
     const by = new Map<string, SceneCandidate[]>();
     for (const sc of scenes) {

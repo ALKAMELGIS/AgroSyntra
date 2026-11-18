@@ -1,5 +1,6 @@
 """Fleet & live tracking: unified connectors (push / OsmAnd / Traccar / John Deere OAuth / REST / GPX), ingest, live state,
 tracks with work statistics, tenant isolation, secrets never returned."""
+
 import json
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
@@ -53,8 +54,10 @@ def test_push_osmand_live_track_and_isolation(client, make_account):
     assert c["ingest_url"].endswith(c["ingest_url"].split("/")[-1]) and c["osmand_url"]
     token = c["ingest_url"].rsplit("/", 1)[1]
     pts = _passes()
-    batch = {"positions": [{"device_id": "TR-01", "name": "JD 8R 410", "working": True, **p} for p in pts]
-             + [{"imei": "861234", "latitude": 48.40, "longitude": 32.10, "timestamp": int(datetime.now(UTC).timestamp()), "speed": 0, "ignition": False}]}
+    batch = {
+        "positions": [{"device_id": "TR-01", "name": "JD 8R 410", "working": True, **p} for p in pts]
+        + [{"imei": "861234", "latitude": 48.40, "longitude": 32.10, "timestamp": int(datetime.now(UTC).timestamp()), "speed": 0, "ignition": False}]
+    }
     r = client.post(f"{BASE}/fleet/ingest/{token}", json=batch)
     assert r.status_code == 200, r.text
     assert r.json()["devices"] == 2 and r.json()["stored"] == len(pts) + 1
@@ -100,17 +103,28 @@ def test_traccar_pull_sync_and_errors(client, make_account):
     def handler(req: httpx.Request):
         seen.setdefault("auth", req.headers.get("authorization"))
         if req.url.path == "/api/devices":
-            return httpx.Response(200, json=[{"id": 11, "name": "Pickup 1", "uniqueId": "35290001", "category": "pickup"},
-                                             {"id": 12, "name": "Sprayer", "uniqueId": "35290002", "category": "tractor"}])
+            return httpx.Response(200, json=[{"id": 11, "name": "Pickup 1", "uniqueId": "35290001", "category": "pickup"}, {"id": 12, "name": "Sprayer", "uniqueId": "35290002", "category": "tractor"}])
         if req.url.path == "/api/positions":
             dev = req.url.params["deviceId"]
-            return httpx.Response(200, json=[{"deviceId": int(dev), "latitude": 48.5012, "longitude": 32.003 + i * 0.0003,
-                                              "fixTime": (now - timedelta(minutes=10 - i)).isoformat(), "speed": 5.4, "course": 90,
-                                              "attributes": {"ignition": True, "fuel": 70 - i, "hours": 3_600_000 * 1200}} for i in range(5)])
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "deviceId": int(dev),
+                        "latitude": 48.5012,
+                        "longitude": 32.003 + i * 0.0003,
+                        "fixTime": (now - timedelta(minutes=10 - i)).isoformat(),
+                        "speed": 5.4,
+                        "course": 90,
+                        "attributes": {"ignition": True, "fuel": 70 - i, "hours": 3_600_000 * 1200},
+                    }
+                    for i in range(5)
+                ],
+            )
         return httpx.Response(404)
+
     providers._TRANSPORT["traccar"] = httpx.MockTransport(handler)
-    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "traccar", "name": "Farm GPS",
-                    "values": {"url": "https://gps.example.com", "token": "secret-token-123"}}).json()
+    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "traccar", "name": "Farm GPS", "values": {"url": "https://gps.example.com", "token": "secret-token-123"}}).json()
     assert "secret-token-123" not in json.dumps(c) and c["secrets_set"] == ["token"]
     assert client.post(f"{BASE}/fleet/connections/{c['id']}/test", headers=a.h).json()["message"].startswith("Connected — 2 devices")
     s = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
@@ -137,15 +151,15 @@ def test_john_deere_oauth_and_sync(client, make_account):
             return httpx.Response(200, json={"access_token": f"jd-access-{calls['token']}", "refresh_token": "jd-refresh", "expires_in": 3600})
         assert req.headers["authorization"].startswith("Bearer jd-access") and "deere" in req.headers["accept"]
         if req.url.path.endswith("/organizations/4242/machines"):
-            return httpx.Response(200, json={"values": [{"id": 900, "name": "8R 370", "equipmentMake": {"name": "John Deere"},
-                                                         "equipmentModel": {"name": "8R 370"}, "equipmentType": {"name": "Tractor"}}]})
+            return httpx.Response(200, json={"values": [{"id": 900, "name": "8R 370", "equipmentMake": {"name": "John Deere"}, "equipmentModel": {"name": "8R 370"}, "equipmentType": {"name": "Tractor"}}]})
         if req.url.path.endswith("/machines/900/locationHistory"):
-            return httpx.Response(200, json={"values": [{"point": {"lat": 48.5011, "lon": 32.0031 + i * 0.0002},
-                                                         "eventTimestamp": (now - timedelta(minutes=6 - i)).isoformat()} for i in range(4)]})
+            return httpx.Response(200, json={"values": [{"point": {"lat": 48.5011, "lon": 32.0031 + i * 0.0002}, "eventTimestamp": (now - timedelta(minutes=6 - i)).isoformat()} for i in range(4)]})
         return httpx.Response(404, json={})
+
     providers._TRANSPORT["john_deere"] = httpx.MockTransport(handler)
-    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "john_deere", "name": "JD Ops Center",
-                    "values": {"client_id": "app-123", "client_secret": "shh", "organization_id": "4242"}}).json()
+    c = client.post(
+        f"{BASE}/fleet/connections", headers=a.h, json={"provider": "john_deere", "name": "JD Ops Center", "values": {"client_id": "app-123", "client_secret": "shh", "organization_id": "4242"}}
+    ).json()
     assert c["status"] == "needs_auth" and not c["authorized"]
     start = client.get(f"{BASE}/fleet/connections/{c['id']}/oauth/start", headers=a.h).json()
     q = parse_qs(urlparse(start["url"]).query)
@@ -172,20 +186,42 @@ def test_generic_rest_mapping_and_gpx_import(client, make_account):
         if req.url.path == "/v1/vehicles/CNH-77/track":
             return httpx.Response(200, json={"rows": [{"gps": {"la": 48.5014, "lo": 32.0036}, "t": int((now - timedelta(minutes=3)).timestamp() * 1000), "v": 3.0}]})
         return httpx.Response(404)
+
     providers._TRANSPORT["rest"] = httpx.MockTransport(handler)
-    c = client.post(f"{BASE}/fleet/connections", headers=a.h, json={"provider": "rest", "name": "CNH", "values": {
-        "devices_url": "https://api.example.com/v1/vehicles", "devices_list_key": "data.items", "device_id_key": "vin", "device_name_key": "label",
-        "positions_url": "https://api.example.com/v1/vehicles/{device_id}/track?from={from}&to={to}", "positions_list_key": "rows",
-        "lat_key": "gps.la", "lon_key": "gps.lo", "ts_key": "t", "speed_key": "v", "speed_unit": "mps", "api_key_header": "X-Api-Key", "api_key": "k-1"}}).json()
+    c = client.post(
+        f"{BASE}/fleet/connections",
+        headers=a.h,
+        json={
+            "provider": "rest",
+            "name": "CNH",
+            "values": {
+                "devices_url": "https://api.example.com/v1/vehicles",
+                "devices_list_key": "data.items",
+                "device_id_key": "vin",
+                "device_name_key": "label",
+                "positions_url": "https://api.example.com/v1/vehicles/{device_id}/track?from={from}&to={to}",
+                "positions_list_key": "rows",
+                "lat_key": "gps.la",
+                "lon_key": "gps.lo",
+                "ts_key": "t",
+                "speed_key": "v",
+                "speed_unit": "mps",
+                "api_key_header": "X-Api-Key",
+                "api_key": "k-1",
+            },
+        },
+    ).json()
     s = client.post(f"{BASE}/fleet/connections/{c['id']}/sync", headers=a.h).json()
     assert s["status"] == "active" and s["stored"] == 1, s
     puma = client.get(f"{BASE}/fleet/assets", headers=a.h).json()[0]
     assert puma["name"] == "Puma 240" and puma["last"]["speed_kmh"] == pytest.approx(10.8)
     # manual machine + GPX from an offline logger
     m = client.post(f"{BASE}/fleet/assets", headers=a.h, json={"name": "Old harvester", "kind": "combine", "implement_width_m": 9}).json()
-    gpx = ("<?xml version='1.0'?><gpx xmlns='http://www.topografix.com/GPX/1/1'><trk><trkseg>"
-           + "".join(f"<trkpt lat='48.501{i}' lon='32.003{i}'><time>2026-06-01T08:00:{i * 10:02d}Z</time></trkpt>" for i in range(6))
-           + "</trkseg></trk></gpx>").encode()
+    gpx = (
+        "<?xml version='1.0'?><gpx xmlns='http://www.topografix.com/GPX/1/1'><trk><trkseg>"
+        + "".join(f"<trkpt lat='48.501{i}' lon='32.003{i}'><time>2026-06-01T08:00:{i * 10:02d}Z</time></trkpt>" for i in range(6))
+        + "</trkseg></trk></gpx>"
+    ).encode()
     r = client.post(f"{BASE}/fleet/assets/{m['id']}/import", headers=a.h, files={"file": ("log.gpx", gpx, "application/gpx+xml")})
     assert r.status_code == 200 and r.json()["stored"] == 6
     t = client.get(f"{BASE}/fleet/assets/{m['id']}/track?from=2026-06-01T00:00:00Z&to=2026-06-02T00:00:00Z", headers=a.h).json()
@@ -434,10 +470,10 @@ def test_session_quality_overlap_gaps_and_prescription(client, make_account, db)
     x0, y0, x1, y1 = shape(FIELD).bounds
     ym = (y0 + y1) / 2
     from shapely.geometry import MultiPolygon, box
+
     for cls, bb in ((1, box(x0, y0, x1, ym)), (2, box(x0, ym, x1, y1))):
         db.add(Zone(org_id=org, zone_map_id=zm.id, zone_class=cls, geom=to_db(MultiPolygon([bb])), area_ha=1.0))
-    rx = Prescription(org_id=org, field_id=_uuid.UUID(fid), zone_map_id=zm.id, name="N top-dress", kind="fertilizer",
-                      products=[{"name": "Urea", "unit": "kg/ha", "rates": {"1": 100, "2": 200}}])
+    rx = Prescription(org_id=org, field_id=_uuid.UUID(fid), zone_map_id=zm.id, name="N top-dress", kind="fertilizer", products=[{"name": "Urea", "unit": "kg/ha", "rates": {"1": 100, "2": 200}}])
     db.add(rx)
     db.commit()
     q = client.get(f"{BASE}/fleet/sessions/{sid}/quality", headers=a.h, params={"prescription_id": str(rx.id)}).json()

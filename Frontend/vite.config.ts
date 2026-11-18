@@ -77,8 +77,8 @@ export default defineConfig({
   /** MAPBOX_ACCESS_TOKEN in root .env works alongside VITE_MAPBOX_ACCESS_TOKEN */
   envPrefix: ["VITE_", "MAPBOX_"],
   plugins: [react(), agrosyntraApi(), maplibreWorker()],
-  // the app's announcement channel (AndroidApp/channel.txt): the GitHub Pages copy finds the server through it
-  define: { __AGS_CHANNEL__: JSON.stringify(existsSync(join(repoRoot, "AndroidApp", "channel.txt")) ? readFileSync(join(repoRoot, "AndroidApp", "channel.txt"), "utf8").trim() : "") },
+  // the app's announcement channel (Mobile/android/channel.txt): the GitHub Pages copy finds the server through it
+  define: { __AGS_CHANNEL__: JSON.stringify(existsSync(join(repoRoot, "Mobile", "android", "channel.txt")) ? readFileSync(join(repoRoot, "Mobile", "android", "channel.txt"), "utf8").trim() : "") },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     host: "127.0.0.1",

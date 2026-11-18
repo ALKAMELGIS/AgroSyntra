@@ -1,6 +1,7 @@
 """Assistant files and plant camera: Excel / CSV / Word / PDF are read and analysed (measures, thresholds, linked fields),
 answers come from the file, the model receives the file; plant-camera results are saved with advice, filed on the field
 as a scouting note (by field id or by the photo's GPS), listed per field, confirmed or rejected; org isolation."""
+
 import io
 import json
 
@@ -30,6 +31,7 @@ def _xlsx() -> bytes:
 
 def _docx() -> bytes:
     import docx
+
     d = docx.Document()
     d.add_paragraph("Scouting report for Pivot A. Whitefly pressure is rising on the eastern side; recommend yellow sticky traps.")
     d.add_paragraph("Yield last season was 6.2 t/ha.")
@@ -43,6 +45,7 @@ def _docx() -> bytes:
 
 def _pdf() -> bytes:
     from reportlab.pdfgen import canvas
+
     b = io.BytesIO()
     c = canvas.Canvas(b)
     c.drawString(72, 750, "Irrigation audit: Pivot A received 42 mm last week; salinity stress observed near the centre.")
@@ -71,6 +74,7 @@ def test_extract_and_analyze_units():
     p = docs_ai.analyze(docs_ai.extract("a.pdf", _pdf()), ["Pivot A"])
     assert p["pages"] == 1 and p["fields"] == ["Pivot A"] and "42 mm" in " ".join(p["numbers"])
     import pytest
+
     with pytest.raises(docs_ai.FileError):
         docs_ai.kind_of("virus.exe")
     with pytest.raises(docs_ai.FileError):
@@ -79,6 +83,7 @@ def test_extract_and_analyze_units():
 
 def test_files_in_chat_builtin_and_model(client, make_account, owner, monkeypatch):
     from app.services import assistant, weather
+
     monkeypatch.setattr(weather, "forecast", _forecast)
     a, other = make_account(), make_account()
     client.post(f"{B}/fields", headers=a.h, json={"name": "Pivot A", "geometry": FIELD, "irrigation": "pivot"})
@@ -113,11 +118,13 @@ def test_files_in_chat_builtin_and_model(client, make_account, owner, monkeypatc
 
 def httpx_mock():
     import httpx
+
     return httpx.MockTransport(_claude)
 
 
 def test_plant_advice_table_covers_every_class():
     import pathlib
+
     labels = pathlib.Path(__file__).resolve().parents[2] / "Frontend" / "public" / "models" / "plant-mnv3s.labels.json"
     classes = json.loads(labels.read_text())["classes"] if labels.exists() else list(plant_ai.DISEASES)
     for c in classes:
@@ -133,15 +140,24 @@ def test_plant_advice_table_covers_every_class():
 
 def test_plant_detection_saved_on_field(client, make_account, monkeypatch):
     from app.services import weather
+
     monkeypatch.setattr(weather, "forecast", _forecast)
     a, other = make_account(), make_account()
     fid = client.post(f"{B}/fields", headers=a.h, json={"name": "Greenhouse 1", "geometry": FIELD}).json()["id"]
     lon, lat = FIELD["coordinates"][0][0]
     inside = {"lat": lat + 0.001, "lon": lon + 0.002}
-    res = {"label": "Tomato___Early_blight", "confidence": 0.93, "top": [{"label": "Tomato___Early_blight", "p": 0.93}, {"label": "Tomato___Target_Spot", "p": 0.04}],
-           "boxes": [{"label": "potted plant", "p": 0.71, "x": 0.1, "y": 0.2, "w": 0.5, "h": 0.6}], "model": "plant-mnv3s@1", "runtime": "onnxruntime-web", **inside}
+    res = {
+        "label": "Tomato___Early_blight",
+        "confidence": 0.93,
+        "top": [{"label": "Tomato___Early_blight", "p": 0.93}, {"label": "Tomato___Target_Spot", "p": 0.04}],
+        "boxes": [{"label": "potted plant", "p": 0.71, "x": 0.1, "y": 0.2, "w": 0.5, "h": 0.6}],
+        "model": "plant-mnv3s@1",
+        "runtime": "onnxruntime-web",
+        **inside,
+    }
     jpg = io.BytesIO()
     from PIL import Image
+
     Image.new("RGB", (32, 32), (40, 160, 60)).save(jpg, "JPEG")
     r = client.post(f"{B}/plant/detections", headers=a.h, data={"result": json.dumps(res)}, files={"image": ("leaf.jpg", jpg.getvalue(), "image/jpeg")})
     assert r.status_code == 201, r.text

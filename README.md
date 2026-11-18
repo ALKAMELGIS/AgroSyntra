@@ -8,10 +8,14 @@ with multi-tenant accounts, subscriptions, a credit wallet and an owner admin pa
 |---|---|---|
 | [`Backend/`](Backend) | REST API, GIS & remote-sensing engine, billing | FastAPI · SQLAlchemy 2 · PostGIS · rasterio |
 | [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel | React 18 · TypeScript · Vite · MapLibre GL |
-| [`HomePage/`](HomePage) | Public marketing site (live pricing) | React · TypeScript · Vite |
-| [`Mobile/`](Mobile) | Field app for Android & iOS | Flutter · MapLibre |
-| [`DesignSystem/`](DesignSystem) | “Syntra UI” tokens → CSS + Dart | Node script |
-| [`docs/`](docs) | Plan, architecture, API, deployment, testing | — |
+| [`Landing/`](Landing) | Public landing page (live pricing, legal pages) | React · TypeScript · Vite |
+| [`Mobile/`](Mobile) | Android app and Flutter field app | Android · Flutter |
+| [`Platform/`](Platform) | Launch scripts, deployment, docs, end-to-end tests, ML training | PowerShell · Docker · Playwright |
+
+The full tree and where to change what: [STRUCTURE.md](STRUCTURE.md).
+
+On Windows, double-click `AgroSyntra.vbs` (or `start.cmd`): it installs what is missing, starts everything and keeps
+the folder updated from GitHub.
 
 ## Quick start (Docker)
 
@@ -21,7 +25,7 @@ docker compose up -d --build
 docker compose exec api python -m app.cli create-owner you@example.com
 ```
 
-- Web app: http://localhost:5173 · HomePage: http://localhost:5174 · API docs: http://localhost:8000/docs
+- Web app: http://localhost:5173 · Landing page: http://localhost:5174 · API docs: http://localhost:8000/docs
 
 ## Local development
 
@@ -33,16 +37,16 @@ cd Backend && python -m venv .venv && .venv/Scripts/pip install -r requirements-
 alembic upgrade head && uvicorn app.main:app --reload
 # web (proxies /api to :8000)
 cd Frontend && npm install && npm run dev
-# homepage
-cd HomePage && npm install && npm run dev
+# landing page
+cd Landing && npm install && npm run dev
 ```
 
 ## Documentation
-- [Phased plan & status](docs/PHASES.md)
-- [Architecture, tenancy, RBAC, credits](docs/ARCHITECTURE.md)
-- [API reference](docs/API.md) · machine-readable [`docs/openapi.json`](docs/openapi.json)
-- [Deployment](docs/DEPLOYMENT.md) · [Testing](docs/TESTING.md) · [Security](docs/SECURITY.md)
-- [Design system](docs/DESIGN_SYSTEM.md) · [Workflow analysis (clean-room)](docs/WORKFLOW_ANALYSIS.md)
+- [Phased plan & status](Platform/docs/PHASES.md)
+- [Architecture, tenancy, RBAC, credits](Platform/docs/ARCHITECTURE.md)
+- [API reference](Platform/docs/API.md) · machine-readable [`openapi.json`](Platform/docs/openapi.json)
+- [Deployment](Platform/docs/DEPLOYMENT.md) · [Testing](Platform/docs/TESTING.md) · [Security](Platform/docs/SECURITY.md)
+- [Design system](Platform/docs/DESIGN_SYSTEM.md) · [Workflow analysis (clean-room)](Platform/docs/WORKFLOW_ANALYSIS.md)
 
 ## Data & attributions
 Contains modified Copernicus Sentinel data (via Element 84 Earth Search on AWS Open Data). Weather by Open-Meteo.

@@ -27,7 +27,7 @@ export function setLang(l: Lang) {
 }
 
 /** Translate one interface string (exact match, then patterns). Returns null when it isn't interface text. */
-export function tr(s: string): string | null {
+function tr(s: string): string | null {
   const core = s.trim();
   if (!core || core.length > 600 || !/[A-Za-z]/.test(core)) return null;
   const hit = AR[core];

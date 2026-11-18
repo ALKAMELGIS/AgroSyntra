@@ -9,6 +9,7 @@ organization. The loop stops after ``MAX_STEPS`` model calls.
 Questions may be in any language or dialect (Gulf, Sudanese, Egyptian, Maghrebi Arabic, MSA, English, French, …);
 the answer comes back in the same language and register. A photo the user agreed to send is passed to the model.
 """
+
 from __future__ import annotations
 
 import base64
@@ -61,72 +62,169 @@ GIS layers, sensor stations, machinery and trials each have their own tool: use 
 - Use units (ha, mm, m3, °C, %, km/h, dS/m, t/ha)."""
 
 ANSWER_TOOL = {
-    "name": "answer", "description": "Give the answer to the user. Call this once, last, instead of writing text.",
-    "input_schema": {"type": "object", "required": ["headline"], "properties": {
-        "headline": {"type": "string", "description": "One line that answers the question, with the key number"},
-        "facts": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["label", "value"], "properties": {
-            "label": {"type": "string"}, "value": {"type": "string", "description": "The number (or a short word)"},
-            "unit": {"type": "string"}, "note": {"type": "string", "description": "Change, date or the limit it is compared with"},
-            "tone": {"type": "string", "enum": ["good", "warn", "bad", "neutral"]}}}},
-        "body": {"type": "string", "description": "Optional: at most two short sentences (the likely cause)"},
-        "actions": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["text"], "properties": {
-            "text": {"type": "string"}, "field": {"type": "string", "description": "Field name the action is for"},
-            "kind": {"type": "string", "enum": ["irrigation", "map", "zones", "sampling", "task", "field", "none"],
-                     "description": "irrigation: open the field's irrigation plan; map/field: open the field; zones: its zones; sampling: plan soil samples; task: add a planned operation"},
-            "op": {"type": "string", "enum": ["tillage", "planting", "fertilizing", "spraying", "irrigation", "harvest", "scouting", "other"]},
-            "date": {"type": "string", "description": "YYYY-MM-DD for a task"}}}},
-        "missing": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Data that is not in AgroSyntra and would change the answer"},
-        "sources": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["label", "kind"], "properties": {
-            "label": {"type": "string"}, "date": {"type": "string"}, "kind": {"type": "string", "enum": ["farm", "general"]}}}},
-        "follow_ups": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Short next questions, in the user's language"}}},
+    "name": "answer",
+    "description": "Give the answer to the user. Call this once, last, instead of writing text.",
+    "input_schema": {
+        "type": "object",
+        "required": ["headline"],
+        "properties": {
+            "headline": {"type": "string", "description": "One line that answers the question, with the key number"},
+            "facts": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                    "type": "object",
+                    "required": ["label", "value"],
+                    "properties": {
+                        "label": {"type": "string"},
+                        "value": {"type": "string", "description": "The number (or a short word)"},
+                        "unit": {"type": "string"},
+                        "note": {"type": "string", "description": "Change, date or the limit it is compared with"},
+                        "tone": {"type": "string", "enum": ["good", "warn", "bad", "neutral"]},
+                    },
+                },
+            },
+            "body": {"type": "string", "description": "Optional: at most two short sentences (the likely cause)"},
+            "actions": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                    "type": "object",
+                    "required": ["text"],
+                    "properties": {
+                        "text": {"type": "string"},
+                        "field": {"type": "string", "description": "Field name the action is for"},
+                        "kind": {
+                            "type": "string",
+                            "enum": ["irrigation", "map", "zones", "sampling", "task", "field", "none"],
+                            "description": "irrigation: open the field's irrigation plan; map/field: open the field; zones: its zones; sampling: plan soil samples; task: add a planned operation",
+                        },
+                        "op": {"type": "string", "enum": ["tillage", "planting", "fertilizing", "spraying", "irrigation", "harvest", "scouting", "other"]},
+                        "date": {"type": "string", "description": "YYYY-MM-DD for a task"},
+                    },
+                },
+            },
+            "missing": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Data that is not in AgroSyntra and would change the answer"},
+            "sources": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {"type": "object", "required": ["label", "kind"], "properties": {"label": {"type": "string"}, "date": {"type": "string"}, "kind": {"type": "string", "enum": ["farm", "general"]}}},
+            },
+            "follow_ups": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Short next questions, in the user's language"},
+        },
+    },
 }
 
 TOOLS = [
-    {"name": "farm_overview", "description": "All fields with crop, area, irrigation, latest NDVI/NDMI and change, open alerts, planned work, water status and this week's weather. Start here when the question is about the farm in general.",
-     "input_schema": {"type": "object", "properties": {}}},
-    {"name": "field_details", "description": "One field: crop history (crop, variety, sowing and harvest dates, yields), area, irrigation, soil type, location (lat/lon) and region.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Field name (or id)"}}, "required": ["field"]}},
-    {"name": "index_history", "description": "Satellite index time series for a field (Sentinel-2): mean and spread per image date, with min, max and trend. Indices: ndvi, ndmi, ndre, evi, savi, gndvi, msavi, ndwi.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "index": {"type": "string", "default": "ndvi"},
-                                                       "days": {"type": "integer", "description": "How far back, default 365", "default": 365}}, "required": ["field"]}},
-    {"name": "weather", "description": "Weather at a field, or at any place by lat/lon: 'forecast' (next 7 days: max/min temperature, humidity %, wind km/h, solar radiation kWh/m2, sunshine hours, UV, rain mm and chance, ET0, spray windows) or 'past' (daily max/min temperature and rain for the last N days, with totals and growing degree days).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "lat": {"type": "number"}, "lon": {"type": "number"},
-                                                       "mode": {"type": "string", "enum": ["forecast", "past"]},
-                                                       "days": {"type": "integer", "default": 30}}, "required": ["mode"]}},
-    {"name": "crop_facts", "description": "Crop table by region (gulf, sudan, egypt, north_africa): sowing and harvest months, typical yield (irrigated / rainfed / greenhouse, or kg per palm), seasonal water mm and Kc, salinity threshold and loss per dS/m, best temperature, main pests. Crop in English (wheat, date palm, alfalfa, tomato…).",
-     "input_schema": {"type": "object", "properties": {"crop": {"type": "string"}, "region": {"type": "string", "enum": ["gulf", "sudan", "egypt", "north_africa"]}},
-                      "required": ["crop"]}},
-    {"name": "climate_normals", "description": "Month-by-month climate at a field over the last 5 years: max/min temperature, rainfall, reference evapotranspiration, hot days over 40 °C. Use for sowing dates and season plans.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]}},
-    {"name": "soil", "description": "Soil for a field: lab sample averages (pH, EC, N-P-K, organic matter… when sampled) and OpenLandMap estimates (texture, organic carbon, pH, elevation).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]}},
-    {"name": "water_balance", "description": "Irrigation status for a field from the FAO-56 water balance: soil water %, next irrigation date, this week's gross mm and m3.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]}},
-    {"name": "field_records", "description": "Records of a field: 'operations' (work done and planned with inputs), 'notes' (scouting notes), 'plant_findings' (plant camera results), 'yield' (yield maps).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "kind": {"type": "string", "enum": ["operations", "notes", "plant_findings", "yield"]}},
-                      "required": ["field", "kind"]}},
-    {"name": "knowledge_search", "description": "Search the agronomic knowledge base (crop calendars by region, water and salinity tolerance, pests and diseases with signs and management, irrigation, fertility, NDVI reading, spraying). Query in English keywords.",
-     "input_schema": {"type": "object", "properties": {"query": {"type": "string"}, "crop": {"type": "string"},
-                                                       "region": {"type": "string", "enum": list(knowledge.REGIONS)}}, "required": ["query"]}},
-    {"name": "compare_fields", "description": "Every field side by side, ranked by a metric: crop, area, latest NDVI and its date, NDVI change over about 30 days, NDMI, last yield (t/ha), and soil water % for irrigated fields. Metric: ndvi, ndvi_change, ndmi, area_ha, yield_t_ha, soil_water_pct.",
-     "input_schema": {"type": "object", "properties": {"metric": {"type": "string", "default": "ndvi"}, "crop": {"type": "string", "description": "Only fields of this crop"}}}},
-    {"name": "zones", "description": "Management zones of a field (latest zone map: per zone class its area, mean index value, homogeneity and stability across seasons) and its VRA prescriptions (product, unit, standard rate and the rate per zone, application date).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]}},
-    {"name": "yield_classes", "description": "A field's yield map split into 5 classes: per class its range (t/ha), area (ha), share (%), mean and tonnes, plus the map's overall statistics and harvest date. Use for where the field yields less and how much.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "harvest": {"type": "string", "description": "Yield map name or harvest year; default the latest"}}, "required": ["field"]}},
-    {"name": "layers", "description": "Measured and imported layers: the field's measured maps (soil EC from Veris/EM38, one soil-lab property such as pH, P or K, as-applied rates) with their statistics and date, and the organization's GIS layers (name, geometry, feature count, attribute names). Give `layer` to read up to 40 features' attributes of one GIS layer.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "layer": {"type": "string"}}}},
-    {"name": "sensors", "description": "Weather and soil sensor stations (FieldClimate/METOS): latest readings (air temperature, humidity, rain, wind, solar, leaf wetness, soil moisture), last contact time and linked field.",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}}},
-    {"name": "machinery", "description": "Machines and vehicles (tractors, sprayers, combines, trucks): last position state, and the work sessions recorded in the fields over the last N days (field, minutes, area covered %, operation).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "days": {"type": "integer", "default": 14}}}},
-    {"name": "trials", "description": "On-farm trials of a field or all fields: objective, treatments (which is the control) and the mean observed value per treatment and metric (yield_t_ha, ndvi, plant_count…).",
-     "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}}},
+    {
+        "name": "farm_overview",
+        "description": "All fields with crop, area, irrigation, latest NDVI/NDMI and change, open alerts, planned work, water status and this week's weather. Start here when the question is about the farm in general.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "field_details",
+        "description": "One field: crop history (crop, variety, sowing and harvest dates, yields), area, irrigation, soil type, location (lat/lon) and region.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Field name (or id)"}}, "required": ["field"]},
+    },
+    {
+        "name": "index_history",
+        "description": "Satellite index time series for a field (Sentinel-2): mean and spread per image date, with min, max and trend. Indices: ndvi, ndmi, ndre, evi, savi, gndvi, msavi, ndwi.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"field": {"type": "string"}, "index": {"type": "string", "default": "ndvi"}, "days": {"type": "integer", "description": "How far back, default 365", "default": 365}},
+            "required": ["field"],
+        },
+    },
+    {
+        "name": "weather",
+        "description": "Weather at a field, or at any place by lat/lon: 'forecast' (next 7 days: max/min temperature, humidity %, wind km/h, solar radiation kWh/m2, sunshine hours, UV, rain mm and chance, ET0, spray windows) or 'past' (daily max/min temperature and rain for the last N days, with totals and growing degree days).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "field": {"type": "string"},
+                "lat": {"type": "number"},
+                "lon": {"type": "number"},
+                "mode": {"type": "string", "enum": ["forecast", "past"]},
+                "days": {"type": "integer", "default": 30},
+            },
+            "required": ["mode"],
+        },
+    },
+    {
+        "name": "crop_facts",
+        "description": "Crop table by region (gulf, sudan, egypt, north_africa): sowing and harvest months, typical yield (irrigated / rainfed / greenhouse, or kg per palm), seasonal water mm and Kc, salinity threshold and loss per dS/m, best temperature, main pests. Crop in English (wheat, date palm, alfalfa, tomato…).",
+        "input_schema": {"type": "object", "properties": {"crop": {"type": "string"}, "region": {"type": "string", "enum": ["gulf", "sudan", "egypt", "north_africa"]}}, "required": ["crop"]},
+    },
+    {
+        "name": "climate_normals",
+        "description": "Month-by-month climate at a field over the last 5 years: max/min temperature, rainfall, reference evapotranspiration, hot days over 40 °C. Use for sowing dates and season plans.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]},
+    },
+    {
+        "name": "soil",
+        "description": "Soil for a field: lab sample averages (pH, EC, N-P-K, organic matter… when sampled) and OpenLandMap estimates (texture, organic carbon, pH, elevation).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]},
+    },
+    {
+        "name": "water_balance",
+        "description": "Irrigation status for a field from the FAO-56 water balance: soil water %, next irrigation date, this week's gross mm and m3.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]},
+    },
+    {
+        "name": "field_records",
+        "description": "Records of a field: 'operations' (work done and planned with inputs), 'notes' (scouting notes), 'plant_findings' (plant camera results), 'yield' (yield maps).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "kind": {"type": "string", "enum": ["operations", "notes", "plant_findings", "yield"]}}, "required": ["field", "kind"]},
+    },
+    {
+        "name": "knowledge_search",
+        "description": "Search the agronomic knowledge base (crop calendars by region, water and salinity tolerance, pests and diseases with signs and management, irrigation, fertility, NDVI reading, spraying). Query in English keywords.",
+        "input_schema": {"type": "object", "properties": {"query": {"type": "string"}, "crop": {"type": "string"}, "region": {"type": "string", "enum": list(knowledge.REGIONS)}}, "required": ["query"]},
+    },
+    {
+        "name": "compare_fields",
+        "description": "Every field side by side, ranked by a metric: crop, area, latest NDVI and its date, NDVI change over about 30 days, NDMI, last yield (t/ha), and soil water % for irrigated fields. Metric: ndvi, ndvi_change, ndmi, area_ha, yield_t_ha, soil_water_pct.",
+        "input_schema": {"type": "object", "properties": {"metric": {"type": "string", "default": "ndvi"}, "crop": {"type": "string", "description": "Only fields of this crop"}}},
+    },
+    {
+        "name": "zones",
+        "description": "Management zones of a field (latest zone map: per zone class its area, mean index value, homogeneity and stability across seasons) and its VRA prescriptions (product, unit, standard rate and the rate per zone, application date).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]},
+    },
+    {
+        "name": "yield_classes",
+        "description": "A field's yield map split into 5 classes: per class its range (t/ha), area (ha), share (%), mean and tonnes, plus the map's overall statistics and harvest date. Use for where the field yields less and how much.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"field": {"type": "string"}, "harvest": {"type": "string", "description": "Yield map name or harvest year; default the latest"}},
+            "required": ["field"],
+        },
+    },
+    {
+        "name": "layers",
+        "description": "Measured and imported layers: the field's measured maps (soil EC from Veris/EM38, one soil-lab property such as pH, P or K, as-applied rates) with their statistics and date, and the organization's GIS layers (name, geometry, feature count, attribute names). Give `layer` to read up to 40 features' attributes of one GIS layer.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "layer": {"type": "string"}}},
+    },
+    {
+        "name": "sensors",
+        "description": "Weather and soil sensor stations (FieldClimate/METOS): latest readings (air temperature, humidity, rain, wind, solar, leaf wetness, soil moisture), last contact time and linked field.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}},
+    },
+    {
+        "name": "machinery",
+        "description": "Machines and vehicles (tractors, sprayers, combines, trucks): last position state, and the work sessions recorded in the fields over the last N days (field, minutes, area covered %, operation).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}, "days": {"type": "integer", "default": 14}}},
+    },
+    {
+        "name": "trials",
+        "description": "On-farm trials of a field or all fields: objective, treatments (which is the control) and the mean observed value per treatment and metric (yield_t_ha, ndvi, plant_count…).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}},
+    },
     ANSWER_TOOL,
 ]
 
 
 # ------------------------------------------------------------------ helpers
+
 
 def region_of(lat: float, lon: float) -> str:
     """Rough region for a location: the knowledge base's regions."""
@@ -170,8 +268,10 @@ def _no_field(ref: str | None, db: Session, org_id: uuid.UUID) -> dict:
 
 # ------------------------------------------------------------------ tools
 
+
 def _t_overview(ctx: dict, _a: dict) -> dict:
     from app.services import assistant
+
     return assistant.snapshot(ctx["db"], ctx["org_id"], ctx.get("focus_id"))
 
 
@@ -180,12 +280,29 @@ def _t_field(ctx: dict, a: dict) -> dict:
     if f is None:
         return _no_field(a.get("field"), ctx["db"], ctx["org_id"])
     lat, lon = _centroid(f)
-    seasons = sorted(f.crops, key=lambda c: (c.sowing_date or date.min), reverse=True)
-    return {"name": f.name, "area_ha": round(f.area_ha, 2), "irrigation": f.irrigation or None, "soil_type": f.soil_type or None,
-            "status": f.status, "lat": round(lat, 5), "lon": round(lon, 5), "region": region_of(lat, lon), "notes": (f.notes or "")[:500],
-            "crops": [{"crop": c.crop, "variety": c.variety or None, "sowing": c.sowing_date.isoformat() if c.sowing_date else None,
-                       "harvest": c.harvest_date.isoformat() if c.harvest_date else None, "expected_t_ha": c.expected_yield_t_ha,
-                       "actual_t_ha": c.actual_yield_t_ha} for c in seasons[:8]]}
+    seasons = sorted(f.crops, key=lambda c: c.sowing_date or date.min, reverse=True)
+    return {
+        "name": f.name,
+        "area_ha": round(f.area_ha, 2),
+        "irrigation": f.irrigation or None,
+        "soil_type": f.soil_type or None,
+        "status": f.status,
+        "lat": round(lat, 5),
+        "lon": round(lon, 5),
+        "region": region_of(lat, lon),
+        "notes": (f.notes or "")[:500],
+        "crops": [
+            {
+                "crop": c.crop,
+                "variety": c.variety or None,
+                "sowing": c.sowing_date.isoformat() if c.sowing_date else None,
+                "harvest": c.harvest_date.isoformat() if c.harvest_date else None,
+                "expected_t_ha": c.expected_yield_t_ha,
+                "actual_t_ha": c.actual_yield_t_ha,
+            }
+            for c in seasons[:8]
+        ],
+    }
 
 
 def _t_index(ctx: dict, a: dict) -> dict:
@@ -194,11 +311,12 @@ def _t_index(ctx: dict, a: dict) -> dict:
         return _no_field(a.get("field"), db, ctx["org_id"])
     idx = str(a.get("index") or "ndvi").lower()[:10]
     days = max(7, min(int(a.get("days") or 365), 3 * 365))
-    rows = db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.index == idx,
-                                                     IndexObservation.acquired_on >= date.today() - timedelta(days=days),
-                                                     IndexObservation.mean.is_not(None)).order_by(IndexObservation.acquired_on)).all()
-    pts = [{"date": r.acquired_on.isoformat(), "mean": round(r.mean, 3), "p10": round(r.p10, 3) if r.p10 is not None else None,
-            "p90": round(r.p90, 3) if r.p90 is not None else None} for r in rows]
+    rows = db.scalars(
+        select(IndexObservation)
+        .where(IndexObservation.field_id == f.id, IndexObservation.index == idx, IndexObservation.acquired_on >= date.today() - timedelta(days=days), IndexObservation.mean.is_not(None))
+        .order_by(IndexObservation.acquired_on)
+    ).all()
+    pts = [{"date": r.acquired_on.isoformat(), "mean": round(r.mean, 3), "p10": round(r.p10, 3) if r.p10 is not None else None, "p90": round(r.p90, 3) if r.p90 is not None else None} for r in rows]
     if not pts:
         return {"field": f.name, "index": idx, "images": 0, "note": "No analysed images in this period; run an index analysis for the field."}
     step = max(1, len(pts) // 60)
@@ -207,11 +325,20 @@ def _t_index(ctx: dict, a: dict) -> dict:
     last = pts[-1]
     prev = next((p for p in reversed(pts[:-1]) if (date.fromisoformat(last["date"]) - date.fromisoformat(p["date"])).days >= 10), None)
     from app.services.index_classes import classify
+
     cls = classify(idx, last["mean"])
-    return {"field": f.name, "index": idx, "source": "Sentinel-2 L2A (field mean)", "images": len(pts), "latest": last,
-            "latest_class": {"en": cls["en"], "ar": cls["ar"]} if cls else None,
-            "change_vs_10d_earlier": round(last["mean"] - prev["mean"], 3) if prev else None, "min": min(means), "max": max(means),
-            "series": shown}
+    return {
+        "field": f.name,
+        "index": idx,
+        "source": "Sentinel-2 L2A (field mean)",
+        "images": len(pts),
+        "latest": last,
+        "latest_class": {"en": cls["en"], "ar": cls["ar"]} if cls else None,
+        "change_vs_10d_earlier": round(last["mean"] - prev["mean"], 3) if prev else None,
+        "min": min(means),
+        "max": max(means),
+        "series": shown,
+    }
 
 
 def _t_weather(ctx: dict, a: dict) -> dict:
@@ -228,9 +355,16 @@ def _t_weather(ctx: dict, a: dict) -> dict:
         s = weather.season_summary(db, lat, lon, date.today() - timedelta(days=days))
         daily = s.get("days", [])
         step = max(1, len(daily) // 45)
-        return {"place": name, "from": s["start"], "to": s["end"], "rain_mm": s["precipitation_mm"], "gdd_base10": s["gdd"],
-                "tmax_avg": round(sum(d["tmax"] for d in daily) / len(daily), 1) if daily else None,
-                "days": [{k: d[k] for k in ("date", "tmax", "tmin", "precipitation")} for d in daily[::step]], "source": s.get("provider")}
+        return {
+            "place": name,
+            "from": s["start"],
+            "to": s["end"],
+            "rain_mm": s["precipitation_mm"],
+            "gdd_base10": s["gdd"],
+            "tmax_avg": round(sum(d["tmax"] for d in daily) / len(daily), 1) if daily else None,
+            "days": [{k: d[k] for k in ("date", "tmax", "tmin", "precipitation")} for d in daily[::step]],
+            "source": s.get("provider"),
+        }
     fc = weather.forecast(db, lat, lon)
     days = [weather.day_conditions(fc, i) for i in range(min(7, len((fc.get("daily") or {}).get("time") or [])))]
     win = weather.spray_windows(fc, 96)
@@ -239,14 +373,20 @@ def _t_weather(ctx: dict, a: dict) -> dict:
 
 def _t_crop(ctx: dict, a: dict) -> dict:
     from app.services import crops
+
     key = crops.find(str(a.get("crop") or ""))
     if key is None:
         return {"error": f"No crop '{a.get('crop')}' in the table", "crops": list(crops.table()["crops"])}
     c = crops.table()["crops"][key]
     reg = a.get("region")
     regions = {reg: c["regions"][reg]} if reg in c["regions"] else c["regions"]
-    return {"crop": key, **{k: c[k] for k in ("temp", "kc", "salt", "water_mm", "pests") if k in c}, "regions": regions,
-            "months": "1=Jan … 12=Dec", "source": crops.table().get("source", "FAO-56, FAO-29 and regional extension guidance")}
+    return {
+        "crop": key,
+        **{k: c[k] for k in ("temp", "kc", "salt", "water_mm", "pests") if k in c},
+        "regions": regions,
+        "months": "1=Jan … 12=Dec",
+        "source": crops.table().get("source", "FAO-56, FAO-29 and regional extension guidance"),
+    }
 
 
 def _t_normals(ctx: dict, a: dict) -> dict:
@@ -262,8 +402,7 @@ def _t_soil(ctx: dict, a: dict) -> dict:
     if f is None:
         return _no_field(a.get("field"), db, org)
     lab: dict[str, list[float]] = {}
-    q = (select(SamplePoint.results, SamplingPlan.created_at).join(SamplingPlan, SamplePoint.plan_id == SamplingPlan.id)
-         .where(SamplingPlan.org_id == org, SamplingPlan.field_id == f.id))
+    q = select(SamplePoint.results, SamplingPlan.created_at).join(SamplingPlan, SamplePoint.plan_id == SamplingPlan.id).where(SamplingPlan.org_id == org, SamplingPlan.field_id == f.id)
     dates = []
     for res, created in db.execute(q).all()[:3000]:
         dates.append(created)
@@ -277,6 +416,7 @@ def _t_soil(ctx: dict, a: dict) -> dict:
     p = db.scalar(select(FieldEnvProfile).where(FieldEnvProfile.org_id == org, FieldEnvProfile.field_id == f.id, FieldEnvProfile.source == "openlandmap"))
     if p and p.data:
         from app.services import openlandmap
+
         out["openlandmap_estimates"] = openlandmap.summary(p.data)
         out["openlandmap_note"] = "Global model maps (250 m): estimates, not lab results"
     if len(out) <= 2:
@@ -301,25 +441,42 @@ def _t_records(ctx: dict, a: dict) -> dict:
         return _no_field(a.get("field"), db, org)
     kind = a.get("kind")
     if kind == "operations":
-        rows = db.scalars(select(Operation).where(Operation.org_id == org, Operation.field_id == f.id)
-                          .order_by(Operation.planned_date.desc().nullslast()).limit(25)).all()
-        return {"field": f.name, "operations": [{"kind": o.kind, "status": o.status, "planned": o.planned_date.isoformat() if o.planned_date else None,
-                                                 "done": o.completed_date.isoformat() if o.completed_date else None, "area_ha": o.area_ha,
-                                                 "inputs": o.inputs[:6], "notes": (o.notes or "")[:200]} for o in rows]}
+        rows = db.scalars(select(Operation).where(Operation.org_id == org, Operation.field_id == f.id).order_by(Operation.planned_date.desc().nullslast()).limit(25)).all()
+        return {
+            "field": f.name,
+            "operations": [
+                {
+                    "kind": o.kind,
+                    "status": o.status,
+                    "planned": o.planned_date.isoformat() if o.planned_date else None,
+                    "done": o.completed_date.isoformat() if o.completed_date else None,
+                    "area_ha": o.area_ha,
+                    "inputs": o.inputs[:6],
+                    "notes": (o.notes or "")[:200],
+                }
+                for o in rows
+            ],
+        }
     if kind == "notes":
         rows = db.scalars(select(Note).where(Note.org_id == org, Note.field_id == f.id).order_by(Note.created_at.desc()).limit(25)).all()
-        return {"field": f.name, "notes": [{"date": (n.observed_at or n.created_at).date().isoformat(), "category": n.category,
-                                            "subcategory": n.subcategory, "text": (n.text or "")[:300], "photos": len(n.photos or [])} for n in rows]}
+        return {
+            "field": f.name,
+            "notes": [
+                {"date": (n.observed_at or n.created_at).date().isoformat(), "category": n.category, "subcategory": n.subcategory, "text": (n.text or "")[:300], "photos": len(n.photos or [])} for n in rows
+            ],
+        }
     if kind == "plant_findings":
-        rows = db.scalars(select(PlantDetection).where(PlantDetection.org_id == org, PlantDetection.field_id == f.id, PlantDetection.status != "rejected")
-                          .order_by(PlantDetection.created_at.desc()).limit(20)).all()
-        return {"field": f.name, "source": "on-device plant camera model (a lead to check, not a lab test)",
-                "findings": [{"date": (d.taken_at or d.created_at).date().isoformat(), "crop": d.crop, "condition": d.condition,
-                              "confidence": round(d.confidence, 2), "status": d.status} for d in rows]}
+        rows = db.scalars(
+            select(PlantDetection).where(PlantDetection.org_id == org, PlantDetection.field_id == f.id, PlantDetection.status != "rejected").order_by(PlantDetection.created_at.desc()).limit(20)
+        ).all()
+        return {
+            "field": f.name,
+            "source": "on-device plant camera model (a lead to check, not a lab test)",
+            "findings": [{"date": (d.taken_at or d.created_at).date().isoformat(), "crop": d.crop, "condition": d.condition, "confidence": round(d.confidence, 2), "status": d.status} for d in rows],
+        }
     if kind == "yield":
         rows = db.scalars(select(YieldMap).where(YieldMap.org_id == org, YieldMap.field_id == f.id).order_by(YieldMap.created_at.desc()).limit(10)).all()
-        return {"field": f.name, "yield_maps": [{"name": y.name, "crop": y.crop, "harvested": y.harvested_on.isoformat() if y.harvested_on else None,
-                                                 "stats_t_ha": y.stats} for y in rows]}
+        return {"field": f.name, "yield_maps": [{"name": y.name, "crop": y.crop, "harvested": y.harvested_on.isoformat() if y.harvested_on else None, "stats_t_ha": y.stats} for y in rows]}
     return {"error": "kind must be operations, notes, plant_findings or yield"}
 
 
@@ -334,6 +491,7 @@ def _r(v, n=2):
 
 def _t_compare(ctx: dict, a: dict) -> dict:
     from app.services import assistant
+
     db, org = ctx["db"], ctx["org_id"]
     snap = assistant.snapshot(db, org, ctx.get("focus_id"))
     crop = str(a.get("crop") or "").strip().lower()
@@ -343,8 +501,16 @@ def _t_compare(ctx: dict, a: dict) -> dict:
         if crop and crop not in (x.get("crop") or "").lower():
             continue
         last_yield = next((h["yield_t_ha"] for h in x.get("history") or [] if h.get("yield_t_ha")), None)
-        row = {"field": x["name"], "crop": x.get("crop") or None, "area_ha": x["area_ha"], "ndvi": _r(x.get("ndvi"), 3),
-               "ndvi_date": x.get("ndvi_date"), "ndvi_change": x.get("ndvi_change"), "ndmi": _r(x.get("ndmi"), 3), "yield_t_ha": last_yield}
+        row = {
+            "field": x["name"],
+            "crop": x.get("crop") or None,
+            "area_ha": x["area_ha"],
+            "ndvi": _r(x.get("ndvi"), 3),
+            "ndvi_date": x.get("ndvi_date"),
+            "ndvi_change": x.get("ndvi_change"),
+            "ndmi": _r(x.get("ndmi"), 3),
+            "yield_t_ha": last_yield,
+        }
         f = by_name.get(x["name"])
         if f is not None and f.irrigation and f.irrigation != "rainfed" and len(rows) < 16:
             try:
@@ -359,13 +525,18 @@ def _t_compare(ctx: dict, a: dict) -> dict:
     have = [r for r in rows if r.get(metric) is not None]
     have.sort(key=lambda r: r[metric], reverse=True)
     vals = [r[metric] for r in have]
-    return {"metric": metric, "ranked_high_to_low": have + [r for r in rows if r.get(metric) is None],
-            "farm_mean": _r(sum(vals) / len(vals), 3) if vals else None, "fields_without_value": [r["field"] for r in rows if r.get(metric) is None],
-            "source": "Sentinel-2 field means, crop history and the FAO-56 water balance"}
+    return {
+        "metric": metric,
+        "ranked_high_to_low": have + [r for r in rows if r.get(metric) is None],
+        "farm_mean": _r(sum(vals) / len(vals), 3) if vals else None,
+        "fields_without_value": [r["field"] for r in rows if r.get(metric) is None],
+        "source": "Sentinel-2 field means, crop history and the FAO-56 water balance",
+    }
 
 
 def _t_zones(ctx: dict, a: dict) -> dict:
     from app.models import Prescription, ZoneMap
+
     db, org, f = ctx["db"], ctx["org_id"], _find(ctx["db"], ctx["org_id"], a.get("field"), ctx.get("focus_id"))
     if f is None:
         return _no_field(a.get("field"), db, org)
@@ -375,34 +546,61 @@ def _t_zones(ctx: dict, a: dict) -> dict:
         out["note"] = "No zone map yet: create management zones on the field's Zones page."
     else:
         names = zm.class_names or []
-        out["zone_map"] = {"name": zm.name, "source": zm.source, "method": zm.method, "created": zm.created_at.date().isoformat(),
-                           "seasons": (zm.stats or {}).get("seasons_used"), "stable_area_pct": _r((zm.stats or {}).get("stable_pct"), 1),
-                           "zones": [{"class": z.zone_class, "name": names[z.zone_class - 1] if 0 < z.zone_class <= len(names) else None,
-                                      "area_ha": _r(z.area_ha), "share_pct": _r(100 * z.area_ha / f.area_ha, 1) if f.area_ha else None,
-                                      "mean_value": _r(z.mean_value, 3), "homogeneity_pct": _r(z.homogeneity_pct, 1), "stable_pct": _r(z.stable_pct, 1)}
-                                     for z in zm.zones],
-                           "class_1_is": "lowest"}
+        out["zone_map"] = {
+            "name": zm.name,
+            "source": zm.source,
+            "method": zm.method,
+            "created": zm.created_at.date().isoformat(),
+            "seasons": (zm.stats or {}).get("seasons_used"),
+            "stable_area_pct": _r((zm.stats or {}).get("stable_pct"), 1),
+            "zones": [
+                {
+                    "class": z.zone_class,
+                    "name": names[z.zone_class - 1] if 0 < z.zone_class <= len(names) else None,
+                    "area_ha": _r(z.area_ha),
+                    "share_pct": _r(100 * z.area_ha / f.area_ha, 1) if f.area_ha else None,
+                    "mean_value": _r(z.mean_value, 3),
+                    "homogeneity_pct": _r(z.homogeneity_pct, 1),
+                    "stable_pct": _r(z.stable_pct, 1),
+                }
+                for z in zm.zones
+            ],
+            "class_1_is": "lowest",
+        }
     rx = db.scalars(select(Prescription).where(Prescription.org_id == org, Prescription.field_id == f.id).order_by(Prescription.created_at.desc()).limit(5)).all()
-    out["prescriptions"] = [{"name": p.name, "kind": p.kind, "application_date": p.application_date.isoformat() if p.application_date else None,
-                             "products": [{k: pr.get(k) for k in ("name", "unit", "standard_rate", "rates")} for pr in (p.products or [])[:4]],
-                             "summary": p.summary} for p in rx]
+    out["prescriptions"] = [
+        {
+            "name": p.name,
+            "kind": p.kind,
+            "application_date": p.application_date.isoformat() if p.application_date else None,
+            "products": [{k: pr.get(k) for k in ("name", "unit", "standard_rate", "rates")} for pr in (p.products or [])[:4]],
+            "summary": p.summary,
+        }
+        for p in rx
+    ]
     return out
 
 
 def _t_yield_classes(ctx: dict, a: dict) -> dict:
     from app.services import storage
     from app.services import yield_maps as ym
+
     db, org, f = ctx["db"], ctx["org_id"], _find(ctx["db"], ctx["org_id"], a.get("field"), ctx.get("focus_id"))
     if f is None:
         return _no_field(a.get("field"), db, org)
-    rows = db.scalars(select(YieldMap).where(YieldMap.org_id == org, YieldMap.field_id == f.id).order_by(YieldMap.harvested_on.desc().nullslast(),
-                                                                                                 YieldMap.created_at.desc())).all()
+    rows = db.scalars(select(YieldMap).where(YieldMap.org_id == org, YieldMap.field_id == f.id).order_by(YieldMap.harvested_on.desc().nullslast(), YieldMap.created_at.desc())).all()
     if not rows:
         return {"field": f.name, "note": "No yield map for this field: import a yield-monitor file on the Yield page."}
     want = str(a.get("harvest") or "").strip().lower()
     y = next((r for r in rows if want and (want in r.name.lower() or (r.harvested_on and want in r.harvested_on.isoformat()))), rows[0])
-    out = {"field": f.name, "yield_map": y.name, "crop": y.crop or None, "harvested": y.harvested_on.isoformat() if y.harvested_on else None,
-           "stats_t_ha": y.stats, "other_maps": [r.name for r in rows if r is not y][:5]}
+    out = {
+        "field": f.name,
+        "yield_map": y.name,
+        "crop": y.crop or None,
+        "harvested": y.harvested_on.isoformat() if y.harvested_on else None,
+        "stats_t_ha": y.stats,
+        "other_maps": [r.name for r in rows if r is not y][:5],
+    }
     if y.grid_key:
         grid, t, _ = ym.unpack_grid(storage.get(y.grid_key))
         c = ym.yield_classes(grid, t)
@@ -413,6 +611,7 @@ def _t_yield_classes(ctx: dict, a: dict) -> dict:
 
 def _t_layers(ctx: dict, a: dict) -> dict:
     from app.models import FieldLayer, GisFeature, GisLayer
+
     db, org = ctx["db"], ctx["org_id"]
     out: dict = {}
     f = _find(db, org, a.get("field"), ctx.get("focus_id")) if (a.get("field") or ctx.get("focus_id")) else None
@@ -421,14 +620,14 @@ def _t_layers(ctx: dict, a: dict) -> dict:
     if f is not None:
         fl = db.scalars(select(FieldLayer).where(FieldLayer.org_id == org, FieldLayer.field_id == f.id).order_by(FieldLayer.created_at.desc()).limit(12)).all()
         out["field"] = f.name
-        out["measured_layers"] = [{"kind": x.kind, "name": x.name, "attribute": x.attribute, "unit": x.unit or None,
-                                   "measured_on": x.measured_on.isoformat() if x.measured_on else None, "stats": x.stats} for x in fl]
+        out["measured_layers"] = [
+            {"kind": x.kind, "name": x.name, "attribute": x.attribute, "unit": x.unit or None, "measured_on": x.measured_on.isoformat() if x.measured_on else None, "stats": x.stats} for x in fl
+        ]
     q = select(GisLayer).where(GisLayer.org_id == org)
     if f is not None:
         q = q.where((GisLayer.field_id == f.id) | (GisLayer.field_id.is_(None)))
     gl = db.scalars(q.order_by(GisLayer.position).limit(30)).all()
-    out["gis_layers"] = [{"name": g.name, "kind": g.kind, "geometry": g.geometry_type or None, "features": g.feature_count,
-                          "attributes": [c.get("name") for c in (g.schema or [])][:20]} for g in gl]
+    out["gis_layers"] = [{"name": g.name, "kind": g.kind, "geometry": g.geometry_type or None, "features": g.feature_count, "attributes": [c.get("name") for c in (g.schema or [])][:20]} for g in gl]
     want = str(a.get("layer") or "").strip().lower()
     if want:
         g = next((g for g in gl if g.name.lower() == want), None) or next((g for g in gl if want in g.name.lower()), None)
@@ -436,8 +635,7 @@ def _t_layers(ctx: dict, a: dict) -> dict:
             out["layer_error"] = f"No GIS layer named {a.get('layer')!r}"
         else:
             feats = db.scalars(select(GisFeature).where(GisFeature.layer_id == g.id).order_by(GisFeature.seq).limit(40)).all()
-            out["layer"] = {"name": g.name, "features_shown": len(feats), "features_total": g.feature_count,
-                            "rows": [{k: v for k, v in list((x.props or {}).items())[:15]} for x in feats]}
+            out["layer"] = {"name": g.name, "features_shown": len(feats), "features_total": g.feature_count, "rows": [{k: v for k, v in list((x.props or {}).items())[:15]} for x in feats]}
     if not out.get("measured_layers") and not out["gis_layers"]:
         out["note"] = "No measured or GIS layers: import EC, soil or as-applied files on the field's Data page, or GIS files in Layers."
     return out
@@ -445,6 +643,7 @@ def _t_layers(ctx: dict, a: dict) -> dict:
 
 def _t_sensors(ctx: dict, a: dict) -> dict:
     from app.models import SensorStation
+
     db, org = ctx["db"], ctx["org_id"]
     q = select(SensorStation).where(SensorStation.org_id == org)
     if a.get("field"):
@@ -456,14 +655,24 @@ def _t_sensors(ctx: dict, a: dict) -> dict:
     names = {f.id: f.name for f in _fields(db, org)}
     if not st:
         return {"stations": [], "note": "No sensor stations connected: link a FieldClimate account in Integrations."}
-    return {"stations": [{"name": s.name or s.external_id, "device": s.device or None, "field": names.get(s.field_id),
-                          "last_contact": s.last_communication.isoformat()[:16] if s.last_communication else None,
-                          "latest": {k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float, str)) and k != "battery_mv"}} for s in st],
-            "source": "FieldClimate (METOS) stations"}
+    return {
+        "stations": [
+            {
+                "name": s.name or s.external_id,
+                "device": s.device or None,
+                "field": names.get(s.field_id),
+                "last_contact": s.last_communication.isoformat()[:16] if s.last_communication else None,
+                "latest": {k: v for k, v in (s.latest or {}).items() if isinstance(v, (int, float, str)) and k != "battery_mv"},
+            }
+            for s in st
+        ],
+        "source": "FieldClimate (METOS) stations",
+    }
 
 
 def _t_machinery(ctx: dict, a: dict) -> dict:
     from app.models import FleetAsset, FleetWorkSession
+
     db, org = ctx["db"], ctx["org_id"]
     days = max(1, min(int(a.get("days") or 14), 120))
     names = {f.id: f.name for f in _fields(db, org)}
@@ -478,17 +687,38 @@ def _t_machinery(ctx: dict, a: dict) -> dict:
     ses = db.scalars(q.order_by(FleetWorkSession.started_at.desc()).limit(30)).all()
     if not assets and not ses:
         return {"note": "No machines connected: link a telematics account in Fleet."}
-    return {"machines": [{"name": x.name, "kind": x.kind, "make": x.make or None, "model": x.model or None,
-                          "last_seen": x.last_at.isoformat()[:16] if x.last_at else None,
-                          "state": {k: v for k, v in (x.last or {}).items() if k in ("speed_kmh", "engine_on", "working", "field", "fuel_pct", "state")}} for x in assets],
-            "work_sessions_last_days": days,
-            "work_sessions": [{"machine": an.get(w.asset_id), "field": names.get(w.field_id), "date": w.started_at.date().isoformat(),
-                               "work_min": _r(w.work_min, 0), "covered_ha": _r(w.covered_ha, 1), "covered_pct": _r(w.covered_pct, 0),
-                               "operation": w.operation_kind, "status": w.status} for w in ses]}
+    return {
+        "machines": [
+            {
+                "name": x.name,
+                "kind": x.kind,
+                "make": x.make or None,
+                "model": x.model or None,
+                "last_seen": x.last_at.isoformat()[:16] if x.last_at else None,
+                "state": {k: v for k, v in (x.last or {}).items() if k in ("speed_kmh", "engine_on", "working", "field", "fuel_pct", "state")},
+            }
+            for x in assets
+        ],
+        "work_sessions_last_days": days,
+        "work_sessions": [
+            {
+                "machine": an.get(w.asset_id),
+                "field": names.get(w.field_id),
+                "date": w.started_at.date().isoformat(),
+                "work_min": _r(w.work_min, 0),
+                "covered_ha": _r(w.covered_ha, 1),
+                "covered_pct": _r(w.covered_pct, 0),
+                "operation": w.operation_kind,
+                "status": w.status,
+            }
+            for w in ses
+        ],
+    }
 
 
 def _t_trials(ctx: dict, a: dict) -> dict:
     from app.models import Trial, TrialObservation
+
     db, org = ctx["db"], ctx["org_id"]
     q = select(Trial).where(Trial.org_id == org)
     if a.get("field"):
@@ -505,20 +735,43 @@ def _t_trials(ctx: dict, a: dict) -> dict:
         agg: dict[tuple, list[float]] = {}
         for o in obs:
             agg.setdefault((plot_tr.get(o.plot_id), o.metric), []).append(o.value)
-        out.append({"name": t.name, "field": names.get(t.field_id), "status": t.status, "objective": t.objective[:300],
-                    "start": t.start_date.isoformat() if t.start_date else None,
-                    "treatments": [{"name": x.name, "control": x.is_control,
-                                    "means": {m: _r(sum(v) / len(v), 3) for (tid, m), v in agg.items() if tid == x.id},
-                                    "plots": sum(1 for p in t.plots if p.treatment_id == x.id)} for x in tr.values()]})
+        out.append(
+            {
+                "name": t.name,
+                "field": names.get(t.field_id),
+                "status": t.status,
+                "objective": t.objective[:300],
+                "start": t.start_date.isoformat() if t.start_date else None,
+                "treatments": [
+                    {"name": x.name, "control": x.is_control, "means": {m: _r(sum(v) / len(v), 3) for (tid, m), v in agg.items() if tid == x.id}, "plots": sum(1 for p in t.plots if p.treatment_id == x.id)}
+                    for x in tr.values()
+                ],
+            }
+        )
     if not out:
         return {"trials": [], "note": "No trials yet: set up a strip trial from a prescription or on the Trials page."}
     return {"trials": out}
 
 
-RUN = {"farm_overview": _t_overview, "field_details": _t_field, "index_history": _t_index, "weather": _t_weather, "climate_normals": _t_normals,
-       "soil": _t_soil, "water_balance": _t_water, "field_records": _t_records, "knowledge_search": _t_knowledge,
-       "crop_facts": _t_crop, "compare_fields": _t_compare, "zones": _t_zones, "yield_classes": _t_yield_classes, "layers": _t_layers,
-       "sensors": _t_sensors, "machinery": _t_machinery, "trials": _t_trials}
+RUN = {
+    "farm_overview": _t_overview,
+    "field_details": _t_field,
+    "index_history": _t_index,
+    "weather": _t_weather,
+    "climate_normals": _t_normals,
+    "soil": _t_soil,
+    "water_balance": _t_water,
+    "field_records": _t_records,
+    "knowledge_search": _t_knowledge,
+    "crop_facts": _t_crop,
+    "compare_fields": _t_compare,
+    "zones": _t_zones,
+    "yield_classes": _t_yield_classes,
+    "layers": _t_layers,
+    "sensors": _t_sensors,
+    "machinery": _t_machinery,
+    "trials": _t_trials,
+}
 
 
 def run_tool(ctx: dict, name: str, args: dict) -> str:
@@ -564,7 +817,7 @@ def supported(tok: str, pool: list[float]) -> bool:
     if a == int(a) and (a <= 31 or 1990 <= a <= 2100):
         return True
     dec = len(tok.split(".", 1)[1]) if "." in tok else 0
-    tol = 0.5 * 10 ** -dec + 1e-9
+    tol = 0.5 * 10**-dec + 1e-9
     for p in pool:
         for cand in (p, p * 100, p / 100):
             if abs(abs(cand) - a) <= max(tol, 0.01 * abs(cand)):
@@ -605,8 +858,12 @@ def _clean(card: dict, pool: list[float]) -> dict:
     return card
 
 
-AS_OF = {"index_history": lambda r: (r.get("latest") or {}).get("date"), "soil": lambda r: r.get("lab_date"),
-         "yield_classes": lambda r: r.get("harvested"), "zones": lambda r: (r.get("zone_map") or {}).get("created")}
+AS_OF = {
+    "index_history": lambda r: (r.get("latest") or {}).get("date"),
+    "soil": lambda r: r.get("lab_date"),
+    "yield_classes": lambda r: r.get("harvested"),
+    "zones": lambda r: (r.get("zone_map") or {}).get("created"),
+}
 LIVE = {"farm_overview", "weather", "water_balance", "compare_fields", "sensors", "machinery"}
 GENERAL = {"knowledge_search", "crop_facts"}
 
@@ -629,8 +886,7 @@ def finding(name: str, r: dict, ar: bool) -> str:
             return f"{len(r['zone_map']['zones'])} {'مناطق' if ar else 'zones'}"
         if name == "yield_classes" and isinstance(r.get("stats_t_ha"), dict) and r["stats_t_ha"].get("mean") is not None:
             return f"{'متوسط' if ar else 'mean'} {round(r['stats_t_ha']['mean'], 1)} t/ha"
-        for key, en, arw in (("stations", "stations", "محطات"), ("machines", "machines", "معدات"), ("trials", "trials", "تجارب"),
-                             ("gis_layers", "layers", "طبقات"), ("matches", "references", "مراجع")):
+        for key, en, arw in (("stations", "stations", "محطات"), ("machines", "machines", "معدات"), ("trials", "trials", "تجارب"), ("gis_layers", "layers", "طبقات"), ("matches", "references", "مراجع")):
             if isinstance(r.get(key), list) and r[key]:
                 return f"{len(r[key])} {arw if ar else en}"
     except (KeyError, TypeError, ValueError):
@@ -641,8 +897,7 @@ def finding(name: str, r: dict, ar: bool) -> str:
 def used_entry(name: str, args: dict, result: dict) -> dict:
     empty = bool(result.get("error")) or (bool(result.get("note")) and len([k for k in result if k not in ("field", "note", "source")]) <= 1)
     as_of = AS_OF[name](result) if name in AS_OF else (date.today().isoformat() if name in LIVE else None)
-    return {"tool": name, "field": result.get("field") if isinstance(result.get("field"), str) else (args.get("field") or None),
-            "as_of": as_of, "kind": "general" if name in GENERAL else "farm", "empty": empty}
+    return {"tool": name, "field": result.get("field") if isinstance(result.get("field"), str) else (args.get("field") or None), "as_of": as_of, "kind": "general" if name in GENERAL else "farm", "empty": empty}
 
 
 def render(card: dict, ar: bool) -> str:
@@ -662,8 +917,11 @@ def render(card: dict, ar: bool) -> str:
 def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dict) -> dict:
     """Clip the card to its shape and point each action at a real field of this organization."""
     card = {"headline": str(raw.get("headline") or "").strip()[:300]}
-    card["facts"] = [{k: str(f[k])[:120] for k in ("label", "value", "unit", "note", "tone") if f.get(k) not in (None, "")}
-                     for f in (raw.get("facts") or [])[:3] if isinstance(f, dict) and f.get("label") and f.get("value") not in (None, "")]
+    card["facts"] = [
+        {k: str(f[k])[:120] for k in ("label", "value", "unit", "note", "tone") if f.get(k) not in (None, "")}
+        for f in (raw.get("facts") or [])[:3]
+        if isinstance(f, dict) and f.get("label") and f.get("value") not in (None, "")
+    ]
     if raw.get("body"):
         card["body"] = str(raw["body"])[:400]
     acts = []
@@ -684,24 +942,39 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
         acts.append(act)
     card["actions"] = acts
     card["missing"] = [str(m)[:200] for m in (raw.get("missing") or [])[:3] if m]
-    card["sources"] = [{"label": str(x.get("label"))[:80], "date": str(x.get("date") or "")[:20] or None,
-                        "kind": "general" if x.get("kind") == "general" else "farm"} for x in (raw.get("sources") or [])[:6] if isinstance(x, dict) and x.get("label")]
+    card["sources"] = [
+        {"label": str(x.get("label"))[:80], "date": str(x.get("date") or "")[:20] or None, "kind": "general" if x.get("kind") == "general" else "farm"}
+        for x in (raw.get("sources") or [])[:6]
+        if isinstance(x, dict) and x.get("label")
+    ]
     card["follow_ups"] = [str(q)[:120] for q in (raw.get("follow_ups") or [])[:3] if q]
     return card
 
 
 # ------------------------------------------------------------------ the loop
 
-def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, history: list[dict], focus_id: uuid.UUID | None,
-        files_ctx: str = "", images: list[tuple[str, bytes]] | None = None, transport: dict | None = None,
-        on_event=None, provider: str = "anthropic") -> dict:
+
+def ask(
+    db: Session,
+    org_id: uuid.UUID,
+    *,
+    key: str,
+    model: str,
+    question: str,
+    history: list[dict],
+    focus_id: uuid.UUID | None,
+    files_ctx: str = "",
+    images: list[tuple[str, bytes]] | None = None,
+    transport: dict | None = None,
+    on_event=None,
+    provider: str = "anthropic",
+) -> dict:
     """Run the agent with ``provider``'s model (anthropic or gemini: app.services.llm speaks to either). ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
     ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check."""
     emit = on_event or (lambda _e: None)
     ctx = {"db": db, "org_id": org_id, "focus_id": focus_id}
     focus = _find(db, org_id, None, focus_id)
-    msgs = [{"role": m["role"], "content": m["content"][:4000]} for m in history[-10:]
-            if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip()]
+    msgs = [{"role": m["role"], "content": m["content"][:4000]} for m in history[-10:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip()]
     while msgs and msgs[0]["role"] != "user":
         msgs.pop(0)
     # alternate roles strictly
@@ -714,7 +987,7 @@ def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, 
     head = f"Today is {date.today().isoformat()}."
     if focus is not None:
         lat, lon = _centroid(focus)
-        head += f" The user has the field \"{focus.name}\" open ({focus.area_ha:.1f} ha, region {region_of(lat, lon)})."
+        head += f' The user has the field "{focus.name}" open ({focus.area_ha:.1f} ha, region {region_of(lat, lon)}).'
     content: list[dict] = []
     for media, data in (images or [])[:3]:
         content.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": base64.b64encode(data).decode()}})
@@ -773,8 +1046,15 @@ def ask(db: Session, org_id: uuid.UUID, *, key: str, model: str, question: str, 
                     if card["headline"]:
                         return {"answer": render(card, ar), "card": card, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
                 retried = True
-                results.append({"type": "tool_result", "tool_use_id": fin.get("id"), "is_error": True,
-                                "content": "These numbers are in no tool result: " + ", ".join(bad[:12]) +
-                                           ". Use the tools' numbers as they are, look the data up, or move the point to `missing`; then call answer again."})
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": fin.get("id"),
+                        "is_error": True,
+                        "content": "These numbers are in no tool result: "
+                        + ", ".join(bad[:12])
+                        + ". Use the tools' numbers as they are, look the data up, or move the point to `missing`; then call answer again.",
+                    }
+                )
             clean.append({"role": "user", "content": results})
     raise RuntimeError("The advisor needed too many steps")

@@ -1,6 +1,7 @@
 """FieldClimate (METOS) sensors: HMAC signing, connect (keys checked, stored encrypted), station sync with latest
 readings and automatic field linking, station data series (both response shapes), manual field link, disconnect,
 org isolation and permissions."""
+
 import hashlib
 import hmac
 
@@ -20,10 +21,14 @@ def test_hmac_signature():
 
 
 def test_parse_data_both_shapes():
-    listed = {"dates": ["2026-11-08 06:00:00", "2026-11-08 07:00:00"], "data": [
-        {"name": "Precipitation", "unit": "mm", "ch": 5, "code": 6, "values": {"sum": [0, 1.2]}},
-        {"name": "HC Air temperature", "unit": "°C", "ch": 1, "code": 506, "values": {"avg": [21.5, 23.0], "max": [22, 24], "min": [21, 22]}},
-        {"name": "Soil moisture", "unit": "%", "ch": 8, "code": 1, "depth": "30 cm", "values": {"avg": [31.0, None]}}]}
+    listed = {
+        "dates": ["2026-11-08 06:00:00", "2026-11-08 07:00:00"],
+        "data": [
+            {"name": "Precipitation", "unit": "mm", "ch": 5, "code": 6, "values": {"sum": [0, 1.2]}},
+            {"name": "HC Air temperature", "unit": "°C", "ch": 1, "code": 506, "values": {"avg": [21.5, 23.0], "max": [22, 24], "min": [21, 22]}},
+            {"name": "Soil moisture", "unit": "%", "ch": 8, "code": 1, "depth": "30 cm", "values": {"avg": [31.0, None]}},
+        ],
+    }
     d = fc.parse_data(listed)
     assert [s["kind"] for s in d["series"]] == ["air_temp", "rain", "soil_moisture"]
     assert d["series"][0]["values"] == [21.5, 23.0] and d["series"][1]["agg"] == "sum" and d["series"][2]["values"] == [31.0, None]
@@ -35,12 +40,18 @@ def test_parse_data_both_shapes():
 def fake_fc():
     calls = []
     lon, lat = FIELD["coordinates"][0][0]
-    state = {"stations": [
-        {"name": {"original": "00206C61", "custom": "Pivot station"}, "info": {"device_name": "iMetos 3.3"},
-         "dates": {"last_communication": "2026-11-08 06:55:00"}, "position": {"geo": {"coordinates": [lon + 0.0005, lat + 0.0005]}, "altitude": 120},
-         "meta": {"airTemp": 28.4, "rh": 41, "rain_last": 0, "rain24h": {"vals": [0, 0.4], "sum": 0.4}, "windSpeed": 3.1, "battery": 6450}},
-        {"name": {"original": "00FAR001"}, "dates": {}, "position": {"geo": {"coordinates": [lon + 1, lat + 1]}}, "meta": {}},
-    ]}
+    state = {
+        "stations": [
+            {
+                "name": {"original": "00206C61", "custom": "Pivot station"},
+                "info": {"device_name": "iMetos 3.3"},
+                "dates": {"last_communication": "2026-11-08 06:55:00"},
+                "position": {"geo": {"coordinates": [lon + 0.0005, lat + 0.0005]}, "altitude": 120},
+                "meta": {"airTemp": 28.4, "rh": 41, "rain_last": 0, "rain24h": {"vals": [0, 0.4], "sum": 0.4}, "windSpeed": 3.1, "battery": 6450},
+            },
+            {"name": {"original": "00FAR001"}, "dates": {}, "position": {"geo": {"coordinates": [lon + 1, lat + 1]}}, "meta": {}},
+        ]
+    }
 
     def t(method, path, headers):
         calls.append((method, path, headers))

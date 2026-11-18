@@ -1,4 +1,5 @@
 """WhatsApp alerts (verified numbers, Arabic wording, minimum severity) and the daily weather brief."""
+
 import json
 import re
 import uuid
@@ -30,11 +31,12 @@ def _forecast(db, lat, lon):
     today = date.today()
     days = [(today + timedelta(days=i)).isoformat() for i in range(7)]
     hours = [f"{days[0]}T{h:02d}:00" for h in range(24)]
-    return {"provider": "test", "step_hours": 1,
-            "daily": {"time": days, "temperature_2m_max": [47, 38] + [35] * 5, "temperature_2m_min": [29, 26] + [24] * 5,
-                      "wind_speed_10m_max": [12, 45] + [10] * 5, "precipitation_sum": [0] * 7},
-            "hourly": {"time": hours, "wind_speed_10m": [8] * 24, "precipitation": [0] * 24, "precipitation_probability": [0] * 24,
-                       "temperature_2m": [22 if 5 <= h <= 9 else 35 for h in range(24)]}}
+    return {
+        "provider": "test",
+        "step_hours": 1,
+        "daily": {"time": days, "temperature_2m_max": [47, 38] + [35] * 5, "temperature_2m_min": [29, 26] + [24] * 5, "wind_speed_10m_max": [12, 45] + [10] * 5, "precipitation_sum": [0] * 7},
+        "hourly": {"time": hours, "wind_speed_10m": [8] * 24, "precipitation": [0] * 24, "precipitation_probability": [0] * 24, "temperature_2m": [22 if 5 <= h <= 9 else 35 for h in range(24)]},
+    }
 
 
 def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypatch):
@@ -54,8 +56,9 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     assert client.post("/api/v1/alerts/whatsapp/verify", headers=a.h, json={"phone": "+971501234567"}).status_code == 400
 
     # admin connects Meta; the token is never returned
-    cfg = client.put("/api/v1/admin/whatsapp", headers=owner.h, json={"provider": "meta", "meta_phone_number_id": "1055", "secret": "EAAG-token",
-                                                                     "template_ar": "agrosyntra_alert", "template_en": "agrosyntra_alert"}).json()
+    cfg = client.put(
+        "/api/v1/admin/whatsapp", headers=owner.h, json={"provider": "meta", "meta_phone_number_id": "1055", "secret": "EAAG-token", "template_ar": "agrosyntra_alert", "template_en": "agrosyntra_alert"}
+    ).json()
     assert cfg["configured"] and cfg["has_secret"] and "secret" not in cfg and "secret_enc" not in cfg
     assert client.put("/api/v1/admin/whatsapp", headers=a.h, json={}).status_code == 403
     assert client.post("/api/v1/admin/whatsapp/test", headers=owner.h, json={"to": "+971 50 000 0000"}).json()["ok"]
@@ -83,13 +86,30 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     from app.services.fleet.alerts import org_timezone
 
     tomorrow = (datetime.now(org_timezone(db, org)).date() + timedelta(days=1)).isoformat()  # the farm's tomorrow
-    db.add_all([
-        Alert(org_id=org, kind="heat", severity="critical", title="Extreme heat tomorrow: 47 °C", body="Pivot A. Irrigate early.", dedupe_key=f"h{uuid.uuid4()}",
-              data={"date": tomorrow, "value": 47.2, "fields": "Pivot A"}),
-        Alert(org_id=org, field_id=uuid.UUID(fid), kind="new_image", severity="info", title="New clear image", body="", dedupe_key=f"i{uuid.uuid4()}", data={}),
-        Alert(org_id=org, field_id=uuid.UUID(fid), kind="vegetation_drop", severity="warning", title="Vegetation dropped in Pivot A", body="Scout",
-              dedupe_key=f"v{uuid.uuid4()}", data={"date": date.today().isoformat(), "mean_delta": -0.14, "area_ha": 3.2, "share_pct": 12}),
-    ])
+    db.add_all(
+        [
+            Alert(
+                org_id=org,
+                kind="heat",
+                severity="critical",
+                title="Extreme heat tomorrow: 47 °C",
+                body="Pivot A. Irrigate early.",
+                dedupe_key=f"h{uuid.uuid4()}",
+                data={"date": tomorrow, "value": 47.2, "fields": "Pivot A"},
+            ),
+            Alert(org_id=org, field_id=uuid.UUID(fid), kind="new_image", severity="info", title="New clear image", body="", dedupe_key=f"i{uuid.uuid4()}", data={}),
+            Alert(
+                org_id=org,
+                field_id=uuid.UUID(fid),
+                kind="vegetation_drop",
+                severity="warning",
+                title="Vegetation dropped in Pivot A",
+                body="Scout",
+                dedupe_key=f"v{uuid.uuid4()}",
+                data={"date": date.today().isoformat(), "mean_delta": -0.14, "area_ha": 3.2, "share_pct": 12},
+            ),
+        ]
+    )
     db.commit()
     n = len(SENT)
     assert notify.dispatch_alerts(db)["sent"] == 2
@@ -126,8 +146,7 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     db.close()
 
     # Twilio, then unlink
-    client.put("/api/v1/admin/whatsapp", headers=owner.h, json={"provider": "twilio", "twilio_sid": "AC1", "twilio_from": "+14155238886", "secret": "tok",
-                                                               "mode": "text"})
+    client.put("/api/v1/admin/whatsapp", headers=owner.h, json={"provider": "twilio", "twilio_sid": "AC1", "twilio_from": "+14155238886", "secret": "tok", "mode": "text"})
     assert client.post("/api/v1/alerts/whatsapp/test", headers=a.h).json()["ok"]
     f = SENT[-1]["form"]
     assert SENT[-1]["url"].endswith("/Accounts/AC1/Messages.json") and "whatsapp%3A%2B971501234567" in f["To"] and "Body" in f

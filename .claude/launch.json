@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "web", "url": "http://127.0.0.1:5173", "port": 5173 },
-    { "name": "homepage", "url": "http://127.0.0.1:5174", "port": 5174 },
+    { "name": "landing", "url": "http://127.0.0.1:5174", "port": 5174 },
     { "name": "api", "url": "http://127.0.0.1:8000", "port": 8000 }
   ]
 }

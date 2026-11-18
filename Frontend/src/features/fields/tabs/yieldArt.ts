@@ -143,5 +143,4 @@ export const LOADS: Record<LoadKind, Load> = {
   },
 };
 
-export const LOAD_KINDS = Object.keys(LOADS) as LoadKind[];
 export const isLoadKind = (k: unknown): k is LoadKind => typeof k === "string" && k in LOADS;

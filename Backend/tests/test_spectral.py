@@ -1,4 +1,5 @@
 """Spectral lab (bands, composites, formulas, change) and the Sentinel Hub → Earth Search fallback."""
+
 import base64
 
 import httpx
@@ -46,8 +47,7 @@ def test_spectral_lab_end_to_end(client, make_account, fake_sentinel):
     again = client.post(f"/api/v1/fields/{fid}/spectral", headers=a.h, json={"scene_id": s1, "mode": "index", "preset": "ndvi"}).json()
     assert again["meta"]["cached"] is True and bal() == before - 2  # looking again is free
 
-    cmp_ = client.post(f"/api/v1/fields/{fid}/spectral", headers=a.h,
-                       json={"scene_id": s1, "scene_b": s2, "mode": "compare", "preset": "ndvi"}).json()
+    cmp_ = client.post(f"/api/v1/fields/{fid}/spectral", headers=a.h, json={"scene_id": s1, "scene_b": s2, "mode": "compare", "preset": "ndvi"}).json()
     ch = cmp_["change"]
     assert ch["mean_a"] is not None and abs((ch["mean_b"] - ch["mean_a"]) - cmp_["stats"]["mean"]) < 0.01
     assert abs(ch["rose_pct"] + ch["fell_pct"] + ch["steady_pct"] - 100) < 0.2 and cmp_["meta"]["scene_b"]["scene_id"] == s2
@@ -70,22 +70,28 @@ def test_sentinel_hub_failure_falls_back_to_earth_search(monkeypatch):
 
     def broken(*a, **k):
         raise UpstreamError("quota exceeded")
+
     monkeypatch.setattr(sentinel_hub, "search_scenes", broken)
     monkeypatch.setattr(sentinel_hub, "get_scene", broken)
     monkeypatch.setattr(sentinel, "earth_search_scenes", lambda *a, **k: [{"id": "S2B_40RCN_20260802_0_L2A", "date": "2026-08-02"}])
     from datetime import date
+
     assert sentinel.search_scenes(None, date(2026, 8, 1), date(2026, 8, 3))[0]["id"] == "S2B_40RCN_20260802_0_L2A"
     assert any("quota exceeded" in e["detail"] for e in imagery_config.recent_events())
 
     # a Sentinel Hub product name resolves to the same acquisition on Earth Search
-    item = {"id": "S2B_40RCN_20260802_0_L2A", "properties": {"datetime": "2026-08-02T06:50:00Z", "eo:cloud_cover": 3, "grid:code": "MGRS-40RCN"},
-            "assets": {"red": {"href": "https://x/B04.tif", "raster:bands": [{"scale": 0.0001, "offset": -0.1}]}}}
+    item = {
+        "id": "S2B_40RCN_20260802_0_L2A",
+        "properties": {"datetime": "2026-08-02T06:50:00Z", "eo:cloud_cover": 3, "grid:code": "MGRS-40RCN"},
+        "assets": {"red": {"href": "https://x/B04.tif", "raster:bands": [{"scale": 0.0001, "offset": -0.1}]}},
+    }
     seen = []
 
     def fake_get(url, **k):
         seen.append(url)
         ok = url.endswith("/S2B_40RCN_20260802_0_L2A")
         return httpx.Response(200 if ok else 404, json=item if ok else {}, request=httpx.Request("GET", url))
+
     monkeypatch.setattr(sentinel.httpx, "get", fake_get)
     sc = sentinel.get_scene("S2B_MSIL2A_20260802T063619_N0511_R120_T40RCN_20260802T091458")
     assert sc["id"] == "S2B_40RCN_20260802_0_L2A" and sc["assets"]["red"]["href"].endswith("B04.tif")

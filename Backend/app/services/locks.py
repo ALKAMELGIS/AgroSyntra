@@ -3,6 +3,7 @@
 A Session hands its connection back to the pool at every commit, so a lock taken through the Session could be released on a
 different connection (and stay held forever). Background jobs that commit as they go take the lock here instead.
 """
+
 from __future__ import annotations
 
 import threading

@@ -1,4 +1,5 @@
 """Operations, scouting notes, weather, decision support, reports and analytics."""
+
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
@@ -41,8 +42,7 @@ def _check_refs(ctx: OrgContext, body: OperationIn) -> None:
 
 
 @router.get("/operations", response_model=list[OperationOut])
-def list_operations(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None,
-                    status: str | None = None, kind: str | None = None):
+def list_operations(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None, status: str | None = None, kind: str | None = None):
     stmt = select(Operation).where(Operation.org_id == ctx.org.id)
     if field_id:
         stmt = stmt.where(Operation.field_id == field_id)
@@ -82,10 +82,26 @@ def delete_operation(op_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.op
 def note_out(n: Note, names: dict | None = None) -> NoteOut:
     p = geo.from_db(n.geom)
     names = names or {}
-    return NoteOut(id=n.id, field_id=n.field_id, author_id=n.author_id, lon=p.x, lat=p.y, color=n.color, category=n.category,
-                   subcategory=n.subcategory, text=n.text, photos=[f"/api/v1/notes/{n.id}/photos/{i}" for i in range(len(n.photos))],
-                   observed_at=n.observed_at, created_at=n.created_at, status=n.status, resolved_at=n.resolved_at, severity=n.severity,
-                   client_id=n.client_id, author_name=names.get(("u", n.author_id), ""), field_name=names.get(("f", n.field_id), ""))
+    return NoteOut(
+        id=n.id,
+        field_id=n.field_id,
+        author_id=n.author_id,
+        lon=p.x,
+        lat=p.y,
+        color=n.color,
+        category=n.category,
+        subcategory=n.subcategory,
+        text=n.text,
+        photos=[f"/api/v1/notes/{n.id}/photos/{i}" for i in range(len(n.photos))],
+        observed_at=n.observed_at,
+        created_at=n.created_at,
+        status=n.status,
+        resolved_at=n.resolved_at,
+        severity=n.severity,
+        client_id=n.client_id,
+        author_name=names.get(("u", n.author_id), ""),
+        field_name=names.get(("f", n.field_id), ""),
+    )
 
 
 def _names(ctx: OrgContext, notes: list[Note]) -> dict:
@@ -102,8 +118,7 @@ def _names(ctx: OrgContext, notes: list[Note]) -> dict:
 
 
 @router.get("/notes", response_model=list[NoteOut])
-def list_notes(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None,
-               status: str | None = Query(default=None, pattern="^(open|resolved)$")):
+def list_notes(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: uuid.UUID | None = None, status: str | None = Query(default=None, pattern="^(open|resolved)$")):
     stmt = select(Note).where(Note.org_id == ctx.org.id)
     if field_id:
         stmt = stmt.where(Note.field_id == field_id)
@@ -210,15 +225,21 @@ def field_weather(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fi
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     lat, lon = _centroid(f)
     fc = weather.forecast(ctx.db, lat, lon)
-    return {"location": {"lat": lat, "lon": lon}, "provider": fc.get("provider"), "step_hours": fc.get("step_hours", 1),
-            "current": fc.get("current"), "current_units": fc.get("current_units"),
-            "daily": fc.get("daily"), "daily_units": fc.get("daily_units"), "hourly": fc.get("hourly"),
-            "spray_windows": weather.spray_windows(fc)}
+    return {
+        "location": {"lat": lat, "lon": lon},
+        "provider": fc.get("provider"),
+        "step_hours": fc.get("step_hours", 1),
+        "current": fc.get("current"),
+        "current_units": fc.get("current_units"),
+        "daily": fc.get("daily"),
+        "daily_units": fc.get("daily_units"),
+        "hourly": fc.get("hourly"),
+        "spray_windows": weather.spray_windows(fc),
+    }
 
 
 @router.get("/fields/{field_id}/weather/season")
-def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: date | None = None,
-                         base_temp: float = Query(default=10, ge=0, le=15)):
+def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: date | None = None, base_temp: float = Query(default=10, ge=0, le=15)):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     lat, lon = _centroid(f)
     start = start or date(date.today().year, 1, 1)
@@ -229,11 +250,12 @@ def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 # ------------------------------------------------------------------ insights & reports
 def _series(ctx: OrgContext, field_id, index: str) -> list[dict]:
-    rows = ctx.db.scalars(select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id,
-                                                         IndexObservation.index == index, IndexObservation.valid_fraction >= 0.5)
-                          .order_by(IndexObservation.acquired_on))
-    return [{"date": o.acquired_on.isoformat(), "mean": o.mean, "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90,
-             "valid_fraction": o.valid_fraction} for o in rows]
+    rows = ctx.db.scalars(
+        select(IndexObservation)
+        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id == field_id, IndexObservation.index == index, IndexObservation.valid_fraction >= 0.5)
+        .order_by(IndexObservation.acquired_on)
+    )
+    return [{"date": o.acquired_on.isoformat(), "mean": o.mean, "median": o.median, "std": o.std, "p10": o.p10, "p90": o.p90, "valid_fraction": o.valid_fraction} for o in rows]
 
 
 def _latest_zones(ctx: OrgContext, field_id) -> list[dict]:
@@ -242,8 +264,7 @@ def _latest_zones(ctx: OrgContext, field_id) -> list[dict]:
 
 
 def _soil_recs(ctx: OrgContext, field_id) -> list[dict]:
-    plan = ctx.db.scalars(select(SamplingPlan).where(SamplingPlan.org_id == ctx.org.id, SamplingPlan.field_id == field_id)
-                          .order_by(SamplingPlan.created_at.desc())).first()
+    plan = ctx.db.scalars(select(SamplingPlan).where(SamplingPlan.org_id == ctx.org.id, SamplingPlan.field_id == field_id).order_by(SamplingPlan.created_at.desc())).first()
     return sampling.recommendations([p.results for p in plan.points if p.results]) if plan else []
 
 
@@ -251,18 +272,26 @@ def _soil_recs(ctx: OrgContext, field_id) -> list[dict]:
 def field_insights(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     ndvi = _series(ctx, field_id, "ndvi")
-    return {"method": "statistical-and-rule-based", "observations": len(ndvi), "trend_ndvi_per_10d": insights.growth_trend(ndvi),
-            "recommendations": insights.field_insights(ndvi, _series(ctx, field_id, "ndmi"), _latest_zones(ctx, field_id), _soil_recs(ctx, field_id))}
+    return {
+        "method": "statistical-and-rule-based",
+        "observations": len(ndvi),
+        "trend_ndvi_per_10d": insights.growth_trend(ndvi),
+        "recommendations": insights.field_insights(ndvi, _series(ctx, field_id, "ndmi"), _latest_zones(ctx, field_id), _soil_recs(ctx, field_id)),
+    }
 
 
-REPORT_MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+REPORT_MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
 
 @router.get("/fields/{field_id}/report")
 @router.get("/fields/{field_id}/report.pdf", include_in_schema=False)
-def field_report(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.reports_create)), season_id: uuid.UUID | None = None,
-                 format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"), lang: str = Query(default="en", pattern="^(en|ar)$")):  # noqa: A002
+def field_report(
+    field_id: uuid.UUID,
+    ctx: OrgContext = Depends(require(Perm.reports_create)),
+    season_id: uuid.UUID | None = None,
+    format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"),
+    lang: str = Query(default="en", pattern="^(en|ar)$"),
+):  # noqa: A002
     """Field report for the farmer: today's condition, the season curve, what to do, zones, soil and operations — PDF, Word or Excel."""
     import re as _re
 
@@ -290,16 +319,36 @@ def analytics(ctx: OrgContext = Depends(require(Perm.fields_read)), season_id: u
     crops = [{"crop": c, "fields": n, "area_ha": round(float(a or 0), 2)} for c, n, a in ctx.db.execute(crop_q.group_by(FieldSeason.crop))]
     ops = {s: n for s, n in ctx.db.execute(select(Operation.status, func.count()).where(Operation.org_id == org).group_by(Operation.status))}
     since = date.today() - timedelta(days=30)
-    usage = [{"action": a, "count": n, "credits": int(c or 0)} for a, n, c in ctx.db.execute(
-        select(UsageEvent.action, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.org_id == org, UsageEvent.created_at >= since).group_by(UsageEvent.action))]
-    spent = ctx.db.scalar(select(func.coalesce(func.sum(CreditTransaction.amount), 0)).where(
-        CreditTransaction.org_id == org, CreditTransaction.kind.in_(["charge", "refund"]), CreditTransaction.created_at >= since))
-    sub = (select(IndexObservation.field_id, IndexObservation.mean, IndexObservation.acquired_on,
-                  func.row_number().over(partition_by=IndexObservation.field_id, order_by=IndexObservation.acquired_on.desc()).label("rn"))
-           .where(IndexObservation.org_id == org, IndexObservation.index == "ndvi", IndexObservation.mean.is_not(None)).subquery())
-    vigor = [{"field_id": str(fid), "name": name, "ndvi": round(m, 3), "date": d.isoformat(), "area_ha": ha}
-             for fid, m, d, name, ha in ctx.db.execute(select(sub.c.field_id, sub.c.mean, sub.c.acquired_on, Field.name, Field.area_ha)
-                                                       .join(Field, Field.id == sub.c.field_id).where(sub.c.rn == 1).order_by(sub.c.mean))]
-    return {"fields": n_fields, "area_ha": round(float(total_ha), 2), "crops": crops, "operations": ops,
-            "credits_spent_30d": -int(spent), "usage_30d": usage, "field_vigor": vigor,
-            "wallet_balance": credits.get_wallet(ctx.db, org).balance}
+    usage = [
+        {"action": a, "count": n, "credits": int(c or 0)}
+        for a, n, c in ctx.db.execute(select(UsageEvent.action, func.count(), func.sum(UsageEvent.credits)).where(UsageEvent.org_id == org, UsageEvent.created_at >= since).group_by(UsageEvent.action))
+    ]
+    spent = ctx.db.scalar(
+        select(func.coalesce(func.sum(CreditTransaction.amount), 0)).where(CreditTransaction.org_id == org, CreditTransaction.kind.in_(["charge", "refund"]), CreditTransaction.created_at >= since)
+    )
+    sub = (
+        select(
+            IndexObservation.field_id,
+            IndexObservation.mean,
+            IndexObservation.acquired_on,
+            func.row_number().over(partition_by=IndexObservation.field_id, order_by=IndexObservation.acquired_on.desc()).label("rn"),
+        )
+        .where(IndexObservation.org_id == org, IndexObservation.index == "ndvi", IndexObservation.mean.is_not(None))
+        .subquery()
+    )
+    vigor = [
+        {"field_id": str(fid), "name": name, "ndvi": round(m, 3), "date": d.isoformat(), "area_ha": ha}
+        for fid, m, d, name, ha in ctx.db.execute(
+            select(sub.c.field_id, sub.c.mean, sub.c.acquired_on, Field.name, Field.area_ha).join(Field, Field.id == sub.c.field_id).where(sub.c.rn == 1).order_by(sub.c.mean)
+        )
+    ]
+    return {
+        "fields": n_fields,
+        "area_ha": round(float(total_ha), 2),
+        "crops": crops,
+        "operations": ops,
+        "credits_spent_30d": -int(spent),
+        "usage_30d": usage,
+        "field_vigor": vigor,
+        "wallet_balance": credits.get_wallet(ctx.db, org).balance,
+    }

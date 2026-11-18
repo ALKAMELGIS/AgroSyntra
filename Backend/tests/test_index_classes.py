@@ -1,4 +1,5 @@
 """The index colour standard: one definition shared by the API and the web app, classes that cover every value."""
+
 from pathlib import Path
 
 from app.services import index_classes as ic

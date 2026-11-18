@@ -9,6 +9,7 @@ Checked every fleet cycle (about a minute) from each machine's latest position:
   * used outside working hours – a machine (not a worker's phone) moves at night, in the organisation's time zone.
 Alerts de-duplicate per episode (key = machine + the moment the episode started).
 """
+
 from __future__ import annotations
 
 import logging
@@ -55,11 +56,33 @@ def farm_zone(db: Session, org_id: uuid.UUID, margin_m: float):
 
 
 COUNTRY_TZ = {
-    "AE": "Asia/Dubai", "SA": "Asia/Riyadh", "OM": "Asia/Muscat", "QA": "Asia/Qatar", "KW": "Asia/Kuwait", "BH": "Asia/Bahrain",
-    "EG": "Africa/Cairo", "JO": "Asia/Amman", "IQ": "Asia/Baghdad", "LB": "Asia/Beirut", "SY": "Asia/Damascus", "YE": "Asia/Aden",
-    "MA": "Africa/Casablanca", "DZ": "Africa/Algiers", "TN": "Africa/Tunis", "LY": "Africa/Tripoli", "SD": "Africa/Khartoum",
-    "TR": "Europe/Istanbul", "UA": "Europe/Kyiv", "PK": "Asia/Karachi", "IN": "Asia/Kolkata", "GB": "Europe/London",
-    "DE": "Europe/Berlin", "FR": "Europe/Paris", "ES": "Europe/Madrid", "IT": "Europe/Rome", "NL": "Europe/Amsterdam",
+    "AE": "Asia/Dubai",
+    "SA": "Asia/Riyadh",
+    "OM": "Asia/Muscat",
+    "QA": "Asia/Qatar",
+    "KW": "Asia/Kuwait",
+    "BH": "Asia/Bahrain",
+    "EG": "Africa/Cairo",
+    "JO": "Asia/Amman",
+    "IQ": "Asia/Baghdad",
+    "LB": "Asia/Beirut",
+    "SY": "Asia/Damascus",
+    "YE": "Asia/Aden",
+    "MA": "Africa/Casablanca",
+    "DZ": "Africa/Algiers",
+    "TN": "Africa/Tunis",
+    "LY": "Africa/Tripoli",
+    "SD": "Africa/Khartoum",
+    "TR": "Europe/Istanbul",
+    "UA": "Europe/Kyiv",
+    "PK": "Asia/Karachi",
+    "IN": "Asia/Kolkata",
+    "GB": "Europe/London",
+    "DE": "Europe/Berlin",
+    "FR": "Europe/Paris",
+    "ES": "Europe/Madrid",
+    "IT": "Europe/Rome",
+    "NL": "Europe/Amsterdam",
 }
 
 
@@ -87,8 +110,7 @@ def outside_hours(local: datetime, start_h: float, end_h: float) -> bool:
 
 def _idle_since(db: Session, a: FleetAsset) -> datetime | None:
     """Start of the current stop with the engine running: just after the last moving / engine-off position."""
-    last_active = db.execute(positions_sql("SELECT max(ts) AS t FROM fleet_positions WHERE asset_id = :a AND (speed_kmh >= :v OR engine_on IS FALSE)"),
-                             {"a": a.id, "v": MOVING_KMH}).scalar()
+    last_active = db.execute(positions_sql("SELECT max(ts) AS t FROM fleet_positions WHERE asset_id = :a AND (speed_kmh >= :v OR engine_on IS FALSE)"), {"a": a.id, "v": MOVING_KMH}).scalar()
     q = "SELECT min(ts) AS t FROM fleet_positions WHERE asset_id = :a" + (" AND ts > :ts" if last_active else "")
     return db.execute(positions_sql(q), {"a": a.id, "ts": last_active}).scalar()
 
@@ -129,10 +151,16 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
                 if st.get("zone") == "in" and not inside and th["fleet_geofence"]:
                     d_km = zone[1].distance(Point(*zone[2](lon, lat))) / 1000
                     sp = last.get("speed_kmh")
-                    if _add(db, org_id, f"fleet_geofence:{a.id}:{seen}", kind="fleet_geofence", severity="critical",
-                            title=f"{a.name} left the farm",
-                            body=f"{d_km:.1f} km from the nearest field" + (f", moving at {sp:.0f} km/h" if sp else "") + ". Open it to follow it live.",
-                            data=data):
+                    if _add(
+                        db,
+                        org_id,
+                        f"fleet_geofence:{a.id}:{seen}",
+                        kind="fleet_geofence",
+                        severity="critical",
+                        title=f"{a.name} left the farm",
+                        body=f"{d_km:.1f} km from the nearest field" + (f", moving at {sp:.0f} km/h" if sp else "") + ". Open it to follow it live.",
+                        data=data,
+                    ):
                         n += 1
                 st["zone"] = "in" if inside else "out"
 
@@ -144,10 +172,17 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
             mins = (now - since).total_seconds() / 60 if since else 0
             if since and mins >= float(th["fleet_idle_min"]):
                 st["idle_alerted"] = True
-                if _add(db, org_id, f"fleet_idle:{a.id}:{since.isoformat()}", field_id=fid, kind="fleet_idle", severity="warning",
-                        title=f"{a.name} idle for {_fmt_min(mins)} with the engine on",
-                        body=(f"Stopped in {last['field_name']}" if last.get("field_name") else "Stopped outside your fields")
-                        + " — check whether the engine can be switched off.", data=data):
+                if _add(
+                    db,
+                    org_id,
+                    f"fleet_idle:{a.id}:{since.isoformat()}",
+                    field_id=fid,
+                    kind="fleet_idle",
+                    severity="warning",
+                    title=f"{a.name} idle for {_fmt_min(mins)} with the engine on",
+                    body=(f"Stopped in {last['field_name']}" if last.get("field_name") else "Stopped outside your fields") + " — check whether the engine can be switched off.",
+                    data=data,
+                ):
                     n += 1
 
         # low fuel (once per tank)
@@ -155,9 +190,17 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
         if fuel is not None:
             lim = float(th["fleet_fuel_pct"])
             if fuel < lim and st.get("fuel_armed", True):
-                if th["fleet_fuel"] and _add(db, org_id, f"fleet_fuel:{a.id}:{seen}", field_id=fid, kind="fleet_fuel",
-                                             severity="critical" if fuel < 5 else "warning", title=f"{a.name} fuel low: {fuel:.0f}%",
-                                             body="Plan refuelling before it stops in the field.", data=data):
+                if th["fleet_fuel"] and _add(
+                    db,
+                    org_id,
+                    f"fleet_fuel:{a.id}:{seen}",
+                    field_id=fid,
+                    kind="fleet_fuel",
+                    severity="critical" if fuel < 5 else "warning",
+                    title=f"{a.name} fuel low: {fuel:.0f}%",
+                    body="Plan refuelling before it stops in the field.",
+                    data=data,
+                ):
                     n += 1
                 st["fuel_armed"] = False
             elif fuel >= lim + 10:
@@ -166,10 +209,18 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
         # stopped reporting while working / driving
         if cur == "offline" and st.get("status") in ("working", "moving") and th["fleet_offline"]:
             was = "working" if st["status"] == "working" else "driving"
-            if _add(db, org_id, f"fleet_offline:{a.id}:{seen}", field_id=fid, kind="fleet_offline", severity="warning",
-                    title=f"{a.name} stopped reporting while {was}",
-                    body=(f"Last position in {last['field_name']}" if last.get("field_name") else "Last position outside your fields")
-                    + " — tracker unplugged, no mobile coverage or the machine was switched off abruptly.", data=data):
+            if _add(
+                db,
+                org_id,
+                f"fleet_offline:{a.id}:{seen}",
+                field_id=fid,
+                kind="fleet_offline",
+                severity="warning",
+                title=f"{a.name} stopped reporting while {was}",
+                body=(f"Last position in {last['field_name']}" if last.get("field_name") else "Last position outside your fields")
+                + " — tracker unplugged, no mobile coverage or the machine was switched off abruptly.",
+                data=data,
+            ):
                 n += 1
         # used outside working hours (one alert per machine per night)
         if cur in ("working", "moving") and a.kind != "worker" and th["fleet_after_hours"]:
@@ -177,10 +228,17 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
             if outside_hours(local, start_h, end_h):
                 night = (local - timedelta(hours=start_h)).date().isoformat()
                 sp = last.get("speed_kmh")
-                if _add(db, org_id, f"fleet_after_hours:{a.id}:{night}", field_id=fid, kind="fleet_after_hours", severity="critical",
-                        title=f"{a.name} moving outside working hours ({local:%H:%M})",
-                        body=(f"In {last['field_name']}" if last.get("field_name") else "Outside your fields")
-                        + (f" at {sp:.0f} km/h" if sp else "") + f". Working hours are {_hhmm(start_h)}–{_hhmm(end_h)}.", data=data):
+                if _add(
+                    db,
+                    org_id,
+                    f"fleet_after_hours:{a.id}:{night}",
+                    field_id=fid,
+                    kind="fleet_after_hours",
+                    severity="critical",
+                    title=f"{a.name} moving outside working hours ({local:%H:%M})",
+                    body=(f"In {last['field_name']}" if last.get("field_name") else "Outside your fields") + (f" at {sp:.0f} km/h" if sp else "") + f". Working hours are {_hhmm(start_h)}–{_hhmm(end_h)}.",
+                    data=data,
+                ):
                     n += 1
         st["status"] = cur
         if st != (a.alert_state or {}):
@@ -189,6 +247,7 @@ def check_org(db: Session, org_id: uuid.UUID, now: datetime | None = None) -> in
     if n:
         try:
             from app.services.monitoring import send_emails
+
             send_emails(db, org_id)
         except Exception:  # noqa: BLE001 - mail problems never break tracking
             log.exception("fleet alert e-mail failed")

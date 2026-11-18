@@ -1,4 +1,5 @@
 """Geometry helpers: validation, conversion, geodesic area, projection to local UTM."""
+
 import io
 import json
 import zipfile
@@ -102,8 +103,7 @@ def parse_upload(filename: str, data: bytes) -> list[dict]:
         feats = doc.get("features") if doc.get("type") == "FeatureCollection" else [doc if doc.get("type") == "Feature" else {"type": "Feature", "geometry": doc, "properties": {}}]
         for i, f in enumerate(feats or []):
             props = f.get("properties") or {}
-            out.append({"name": str(props.get("name") or props.get("Name") or f"Field {i + 1}"), "geometry": f.get("geometry"),
-                        "properties": props})
+            out.append({"name": str(props.get("name") or props.get("Name") or f"Field {i + 1}"), "geometry": f.get("geometry"), "properties": props})
     elif name.endswith(".zip"):
         try:
             zf = zipfile.ZipFile(io.BytesIO(data))
@@ -134,7 +134,6 @@ def parse_upload(filename: str, data: bytes) -> list[dict]:
     if not out:
         raise GeometryError("No features found")
     return out
-
 
 
 def generate_trial_strips(field_geom, direction_deg: float, orientation: str, n_strips: int, control_width_m: float) -> dict:
@@ -180,11 +179,13 @@ def generate_trial_strips(field_geom, direction_deg: float, orientation: str, n_
         for g in geoms:
             if g.is_empty or g.area <= 0:
                 continue
-            features.append({
-                "type": "Feature",
-                "geometry": mapping(g),
-                "properties": {"index": i, "role": role, "area_ha": round(area_ha(g), 4)},
-            })
+            features.append(
+                {
+                    "type": "Feature",
+                    "geometry": mapping(g),
+                    "properties": {"index": i, "role": role, "area_ha": round(area_ha(g), 4)},
+                }
+            )
     return {"type": "FeatureCollection", "features": features}
 
 
@@ -199,7 +200,7 @@ def split_by_line(mp: MultiPolygon, line_geojson: dict[str, Any]) -> list[Polygo
     if line.geom_type not in ("LineString", "MultiLineString") or line.is_empty:
         raise GeometryError("Split needs a LineString")
     pieces: list[Polygon] = []
-    for poly in (mp.geoms if isinstance(mp, MultiPolygon) else [mp]):
+    for poly in mp.geoms if isinstance(mp, MultiPolygon) else [mp]:
         parts = split(poly, line)
         pieces.extend(g for g in parts.geoms if isinstance(g, Polygon) and not g.is_empty)
     if len(pieces) < 2:

@@ -1,4 +1,5 @@
 """Errors reach Admin → Errors: the API's unexpected errors and the ones reported by browsers, grouped per day."""
+
 import uuid
 
 from fastapi.testclient import TestClient
@@ -9,8 +10,7 @@ BASE = "/api/v1"
 def test_browser_errors_are_grouped_and_listed_for_the_owner_only(client, owner, make_account):
     msg = f"TypeError: x is undefined {uuid.uuid4().hex[:6]}"
     for fid in ("1f0e0b9e-0000-4000-8000-000000000001", "1f0e0b9e-0000-4000-8000-000000000002"):
-        r = client.post(f"{BASE}/client-errors", json={"kind": "TypeError", "message": msg, "stack": "at a (app.js:1:2)",
-                                                       "url": f"https://app.example.com/fields/{fid}?token=secret", "release": "abc123"})
+        r = client.post(f"{BASE}/client-errors", json={"kind": "TypeError", "message": msg, "stack": "at a (app.js:1:2)", "url": f"https://app.example.com/fields/{fid}?token=secret", "release": "abc123"})
         assert r.status_code == 204
     items = client.get(f"{BASE}/admin/errors?source=browser", headers=owner.h).json()["items"]
     mine = [e for e in items if e["message"] == msg]

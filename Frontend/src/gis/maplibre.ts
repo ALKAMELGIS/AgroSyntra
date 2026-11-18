@@ -17,7 +17,7 @@ export function foldAttribution(m: maplibregl.Map) {
 }
 
 /** Copernicus licence: any product made from Sentinel data must say so ("Contains modified Copernicus Sentinel data [year]"). */
-export const SENTINEL_CREDIT = `Contains modified Copernicus Sentinel data ${new Date().getFullYear()}`;
+const SENTINEL_CREDIT = `Contains modified Copernicus Sentinel data ${new Date().getFullYear()}`;
 /** The attribution control every map uses: compact (an ⓘ), with the Sentinel credit next to the basemap's. */
 export const ATTRIBUTION = { compact: true, customAttribution: SENTINEL_CREDIT } as const;
 
