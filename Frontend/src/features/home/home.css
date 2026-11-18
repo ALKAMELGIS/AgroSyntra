@@ -96,12 +96,28 @@
   .wg-et .wg-wisp { opacity: .7; }
   .wg-rainy.is-wet .wg-rdrop { opacity: 1; }
 }
-[data-theme="dark"] .hm-wxbar { --wx-glow: rgba(232, 168, 32, .12); box-shadow: none; }
-[data-theme="dark"] .hm-wxbar.is-cloud, [data-theme="dark"] .hm-wxbar.is-rain { --wx-glow: rgba(140, 165, 200, .12); }
-[data-theme="dark"] .hm-wx-stat.is-hum { --wg: #5FB4E6; } [data-theme="dark"] .hm-wx-stat.is-rain { --wg: #8EA6D4; }
-[data-theme="dark"] .hm-wx-stat.is-wind { --wg: #8CC0B5; } [data-theme="dark"] .hm-wx-stat.is-et { --wg: #4CC58C; } [data-theme="dark"] .hm-wx-stat.is-sunarc { --wg: #F0B445; }
-[data-theme="dark"] .wg-sky .wg-cloud { fill: #2A3240; stroke: #8FA3BF; } [data-theme="dark"] .wg-sky .wg-cloud-2 { fill: #222A36; }
-[data-theme="dark"] .wg-arc .wg-arc-sun { stroke: #0E1210; }
+/* dark: no colour and no glow. Graphite tiles with a hairline, every drawing in one quiet ink; the motion carries it */
+[data-theme="dark"] .hm-wxbar { box-shadow: none; background: #121614; border-color: rgba(255, 255, 255, .07); }
+[data-theme="dark"] .hm-wxbar::before { display: none; }
+[data-theme="dark"] .hm-wx-stats { border-inline-start-color: rgba(255, 255, 255, .07); }
+[data-theme="dark"] .hm-wx-stat { --wg: #B9C0BB; --wg-soft: rgba(255, 255, 255, .035); }
+[data-theme="dark"] .hm-wx-g { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+[data-theme="dark"] .wg-sky .wg-sun { filter: none; }
+[data-theme="dark"] .wg-sky .wg-sun-disc { fill: #E4E7E5; }
+[data-theme="dark"] .wg-sky .wg-rays { stroke: #8E9792; }
+[data-theme="dark"] .wg-sky .wg-moon { fill: #D7DBD8; stroke: none; animation: none; }
+[data-theme="dark"] .wg-sky .wg-cloud { fill: #1B201D; stroke: #8E9792; }
+[data-theme="dark"] .wg-sky .wg-cloud-2 { fill: #161A18; }
+[data-theme="dark"] .wg-sky .wg-rain line { stroke: #B9C0BB; }
+[data-theme="dark"] .wg-hum .wg-wave path { opacity: .55; }
+[data-theme="dark"] .wg-rainy .wg-rcloud { fill: transparent; }
+[data-theme="dark"] .wg-et .wg-leaf { fill: transparent; }
+[data-theme="dark"] .wg-arc .wg-arc-path { stroke: rgba(255, 255, 255, .22); }
+[data-theme="dark"] .wg-arc .wg-horizon { stroke: rgba(255, 255, 255, .16); }
+[data-theme="dark"] .wg-arc .wg-arc-sun { fill: #E4E7E5; stroke: #121614; animation: none; }
+[data-theme="dark"] .hm-spray, [data-theme="dark"] .hm-spray.is-ok { background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); color: #D5DAD7; }
+[data-theme="dark"] .hm-spray i { background: #E5867B; }
+[data-theme="dark"] .hm-spray.is-ok i { background: #5FBF8C; }
 
 /* what to do */
 .hm-todo ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
@@ -194,7 +210,6 @@
 }
 [data-theme="dark"] .hm-task.is-act { background: #2B1A0C; border-color: #5A3410; }
 [data-theme="dark"] .hm-task.is-act .hm-task-t small { color: #F7B26A; }
-[data-theme="dark"] .hm-spray { background: #3A1512; color: #FDA29B; } [data-theme="dark"] .hm-spray.is-ok { background: #0F3020; color: #6FD9A0; }
 [data-theme="dark"] .hm-chip.is-irrigate { background: #3A2210; color: #F7B26A; }
 [data-theme="dark"] .hm-chip.is-soon, [data-theme="dark"] .hm-chip.is-look { background: #33290C; color: #F5D06A; }
 [data-theme="dark"] .hm-chip.is-ok { background: #0F3020; color: #6FD9A0; }
