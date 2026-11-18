@@ -105,6 +105,7 @@ function Move-Layout {
       $l.IconLocation = $l.IconLocation.Replace("$root\scripts\", "$root\Platform\scripts\")
       $l.Save()
     }
+    Write-Host "Shortcut $(Split-Path -Leaf (Split-Path -Parent $lnkPath)): $($l.Arguments)"
   }
 }
 try { Move-Layout } catch { }
