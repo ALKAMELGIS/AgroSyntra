@@ -415,7 +415,7 @@ const FLEET: Record<string, string> = {
   "Send a test to": "أرسل رسالة تجربة إلى",
   "Send test e-mail": "إرسال رسالة تجربة",
   "E-mail server saved": "تم حفظ خادم البريد",
-  "Field report (PDF, Word, Excel), share link and exports": "تقرير الحقل (PDF وWord وExcel) ورابط المشاركة والتصدير",
+  "Field and weather reports (PDF, Word, Excel), share links and exports": "تقارير الحقل والطقس (PDF وWord وExcel) وروابط المشاركة والتصدير",
   "Notifications": "الإشعارات",
   "Get important alerts and the daily weather on WhatsApp — the app farmers already use every day.": "استلم التنبيهات المهمة وطقس اليوم على واتساب — التطبيق الذي يستخدمه المزارعون كل يوم.",
   "WhatsApp alerts": "تنبيهات واتساب",

@@ -306,7 +306,8 @@ def _canvas_class(r: R, lang: str):
 
 
 def branded_doc(buf, r: R, title: str, subtitle: str, running: str, footer_text: str) -> BaseDocTemplate:
-    """A4 document with the brand band on page 1 (logo, title, subtitle), a thin running band after, and the footer line."""
+    """A4 document: the AgroSyntra logo and the brand band with the title on page 1, a running header with the logo after,
+    and the footer line."""
 
     def footer(c):
         c.setStrokeColor(C["LINE"])
@@ -317,32 +318,41 @@ def branded_doc(buf, r: R, title: str, subtitle: str, running: str, footer_text:
         a = r.s(footer_text)
         (c.drawRightString(W - M, 8 * mm, a) if r.rtl else c.drawString(M, 8 * mm, a))
 
+    logo = ImageReader(str(tx.LOGO_FULL))
+    lw, lh = logo.getSize()
+
+    def wordmark(c, h: float, y: float):
+        """The AgroSyntra logo as it is (mark and name), at the reading side's margin."""
+        w = h * lw / lh
+        c.drawImage(logo, (W - M - w) if r.rtl else M, y, w, h, mask="auto")
+
     def first_page(c, doc):
         c.saveState()
+        # white strip with the logo, then the brand band with the title
+        wordmark(c, 7.5 * mm, H - 12.5 * mm)
         c.setFillColor(C["BRAND"])
-        c.rect(0, H - 38 * mm, W, 38 * mm, fill=1, stroke=0)
-        lx = W - M - 20 * mm if r.rtl else M
-        c.drawImage(ImageReader(str(tx.LOGO_WHITE)), lx, H - 29 * mm, 20 * mm, 20 * mm, mask="auto")
+        c.rect(0, H - 46 * mm, W, 30 * mm, fill=1, stroke=0)
         c.setFillColor(colors.white)
-        tx_ = lx - 6 * mm if r.rtl else M + 26 * mm
+        tx_ = (W - M) if r.rtl else M
         draw = c.drawRightString if r.rtl else c.drawString
         c.setFont("Plex-B", 22)
-        draw(tx_, H - 19.5 * mm, r.s(title))
+        draw(tx_, H - 30 * mm, r.s(title))
         c.setFont("Plex", 10)
         c.setFillColor(colors.HexColor("#CFE3D6"))
-        draw(tx_, H - 26.5 * mm, r.s(subtitle))
+        draw(tx_, H - 37.5 * mm, r.s(subtitle))
         footer(c)
         c.restoreState()
 
     def later_pages(c, doc):
         c.saveState()
-        c.setFillColor(C["BRAND"])
-        c.rect(0, H - 10 * mm, W, 10 * mm, fill=1, stroke=0)
-        c.drawImage(ImageReader(str(tx.LOGO_WHITE)), (W - M - 6 * mm) if r.rtl else M, H - 8 * mm, 6 * mm, 6 * mm, mask="auto")
-        c.setFillColor(colors.white)
-        c.setFont("Plex-SB", 8.5)
+        wordmark(c, 4.2 * mm, H - 9.5 * mm)
+        c.setFillColor(C["MUTED"])
+        c.setFont("Plex-SB", 8)
         txt = r.s(running)
-        (c.drawRightString(W - M - 9 * mm, H - 6.3 * mm, txt) if r.rtl else c.drawString(M + 9 * mm, H - 6.3 * mm, txt))
+        (c.drawString(M, H - 8.4 * mm, txt) if r.rtl else c.drawRightString(W - M, H - 8.4 * mm, txt))
+        c.setStrokeColor(C["LINE"])
+        c.setLineWidth(0.5)
+        c.line(M, H - 12 * mm, W - M, H - 12 * mm)
         footer(c)
         c.restoreState()
 

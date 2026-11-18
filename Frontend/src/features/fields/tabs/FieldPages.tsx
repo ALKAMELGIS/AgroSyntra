@@ -451,7 +451,7 @@ export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; s
     { id: "operations", label: "Operations", hint: "Planting, spraying, fertilising, harvest records", icon: ClipboardList, act: () => setView("operations") },
     { id: "sampling", label: "Soil sampling", hint: "Sampling plans, points and lab results — on the map", icon: FlaskConical, act: () => onTool("sampling") },
     { id: "notes", label: "Scouting notes", hint: "Geotagged notes and photos — on the map", icon: MapPin, act: () => onTool("notes") },
-    { id: "reports", label: "Reports", hint: "Field report (PDF, Word, Excel), share link and exports", icon: FileText, act: () => setView("reports") },
+    { id: "reports", label: "Reports", hint: "Field and weather reports (PDF, Word, Excel), share links and exports", icon: FileText, act: () => setView("reports") },
   ] as const;
   return (
     <div className="fp">

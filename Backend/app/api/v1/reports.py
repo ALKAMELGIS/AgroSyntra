@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from fastapi import Path as PathParam
@@ -173,8 +173,12 @@ def send_schedule_now(schedule_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 
 class ShareIn(BaseModel):
-    kind: str = PField(pattern="^(season|field)$")
+    kind: str = PField(pattern="^(season|field|weather)$")
     field_id: uuid.UUID | None = None
+    # weather reports: the period and the elements
+    start: date | None = None
+    end: date | None = None
+    elements: list[str] = PField(default_factory=list, max_length=30)
     season_id: uuid.UUID | None = None
     format: str = PField(default="pdf", pattern="^(pdf|docx|xlsx)$")
     lang: str = PField(default="ar", pattern="^(en|ar)$")
@@ -188,8 +192,17 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
     from app.services import credits
     from app.services.report_delivery import new_token, share_url
 
-    title = "Season report" if body.kind == "season" else "Field report"
-    if body.kind == "field":
+    title = {"season": "Season report", "field": "Field report", "weather": "Weather report"}[body.kind]
+    if body.kind == "weather":
+        from app.services.weather_report import catalog
+
+        if not (body.field_id and body.start and body.end):
+            raise BadRequest("Choose a field and a period")
+        if body.end < body.start:
+            raise BadRequest("The period ends before it starts")
+        if not catalog.pick(body.elements or None):
+            raise BadRequest("Pick at least one weather element")
+    if body.kind in ("field", "weather"):
         if not body.field_id:
             raise BadRequest("Choose a field")
         f = get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
@@ -204,6 +217,8 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
         "field_id": str(body.field_id) if body.field_id else None,
         "prices": {k.strip().lower(): v for k, v in body.prices.items() if v and v > 0},
     }
+    if body.kind == "weather":
+        params |= {"start": body.start.isoformat(), "end": body.end.isoformat(), "elements": catalog.pick(body.elements or None)}
     sh = ReportShare(org_id=ctx.org.id, created_by=ctx.user.id, token=new_token(), kind=body.kind, params=params, title=title, expires_at=datetime.now(UTC) + timedelta(days=body.days))
     ctx.db.add(sh)
     ctx.db.commit()

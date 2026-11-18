@@ -253,21 +253,17 @@ def _footer(doc: Doc, v: dict, lang: str):
 
 
 def band(doc: Doc, title: str, subtitle: str):
-    """Brand band with the logo (unchanged), title and subtitle — page 1 of every report."""
-    tb = doc.table(doc.d, 1, 2, [28, PAGE_W - 28])
-    _cell_margins(tb, 3.5, 3.5)
-    for c in tb.rows[0].cells:
-        _shade(c, tx.BRAND)
-        c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-    lc, tc = tb.rows[0].cells
-    logo = PILImage.open(tx.LOGO_WHITE)
-    logo.thumbnail((240, 240))
-    lb = io.BytesIO()
-    logo.save(lb, "PNG")
-    lb.seek(0)
-    lp = lc.paragraphs[0]
-    lp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    lp.add_run().add_picture(lb, width=Mm(18))
+    """The AgroSyntra logo as it is (mark and name), then the brand band with the title and subtitle — page 1 of every
+    report."""
+    lp = doc.d.paragraphs[0] if doc.d.paragraphs and not doc.d.paragraphs[0].text else doc.d.add_paragraph()
+    lp.alignment = WD_ALIGN_PARAGRAPH.RIGHT if doc.rtl else WD_ALIGN_PARAGRAPH.LEFT
+    lp.paragraph_format.space_after = Pt(8)
+    lp.add_run().add_picture(str(tx.LOGO_FULL), height=Mm(7.5))
+    tb = doc.table(doc.d, 1, 1, [PAGE_W])
+    _cell_margins(tb, 5, 5)
+    tc = tb.rows[0].cells[0]
+    _shade(tc, tx.BRAND)
+    tc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
     doc.cell(tc, title, 22, True, "FFFFFF", after=2)
     doc.para(tc, subtitle, 10, False, "#CFE3D6")
     return tb

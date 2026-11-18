@@ -66,6 +66,24 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
         v = view(d, lang)
         out.append({"name": f"season-report.{fmt}", "data": body, "mime": MEDIA[fmt], "summary": {"kpis": v["kpis"], "actions": v["actions"][:3], "results": v["results"], "title": v["title"]}})
         return out
+    if kind == "weather":
+        from datetime import date as _date
+
+        from app.services.weather_report import data as wdata
+        from app.services.weather_report import docx as wdocx
+        from app.services.weather_report import pdf as wpdf
+        from app.services.weather_report import xlsx as wxlsx
+        from app.services.weather_report.view import build as wview
+
+        f = db.get(Field, uuid.UUID(params["field_id"]))
+        if f is None or f.org_id != org.id:
+            return out
+        d = wdata.collect(ctx, f.id, _date.fromisoformat(params["start"]), _date.fromisoformat(params["end"]), params.get("elements") or [])
+        body = {"pdf": wpdf.render, "docx": wdocx.render, "xlsx": wxlsx.render}[fmt](d, lang)
+        v = wview(d, lang)
+        safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f.name).strip("-") or "field"
+        out.append({"name": f"weather-report-{safe}.{fmt}", "data": body, "mime": MEDIA[fmt], "summary": {"field": f.name, "lead": v["lead"], "title": v["title"]}})
+        return out
     from app.services.field_report import data as fdata
     from app.services.field_report import docx as fdocx
     from app.services.field_report import pdf as fpdf

@@ -162,8 +162,10 @@ export const RANGE_PRESETS: RangePreset[] = [
 
 /** A date range: the pill shows it; clicking opens the "Custom period" dialog — start and end each on their own month
  *  (month / year selects + arrows), quick presets, Cancel / Apply. A bottom sheet on phones. */
-export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, className }: {
+export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, className, max }: {
   value: [string, string]; onChange: (r: [string, string], label?: string) => void; presets?: RangePreset[]; align?: "start" | "end"; className?: string;
+  /** the latest day that can be picked (today when not given; later for forecasts) */
+  max?: string;
 }) {
   const [open, setOpen] = useState(false);
   const active = presets.find((p) => { const [a, b] = p.range(); return a === value[0] && b === value[1]; });
@@ -174,7 +176,7 @@ export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, clas
         {active && <b>{active.label}</b>}
         <span className="num" data-no-i18n>{fmtDay(value[0])} – {fmtDay(value[1])}</span>
       </button>
-      {open && createPortal(<RangeDialog value={value} presets={presets} onClose={() => setOpen(false)}
+      {open && createPortal(<RangeDialog value={value} presets={presets} max={max} onClose={() => setOpen(false)}
         onApply={(r, label) => { onChange(r, label); setOpen(false); }} />, document.body)}
     </div>
   );
@@ -182,10 +184,10 @@ export function DateRangePicker({ value, onChange, presets = RANGE_PRESETS, clas
 
 const sundayFirst = () => (currentLang() === "ar" ? 6 : 0); // Saturday first in Arabic, Sunday elsewhere
 
-function RangeDialog({ value, presets, onClose, onApply }: {
-  value: [string, string]; presets: RangePreset[]; onClose: () => void; onApply: (r: [string, string], label?: string) => void;
+function RangeDialog({ value, presets, max, onClose, onApply }: {
+  value: [string, string]; presets: RangePreset[]; max?: string; onClose: () => void; onApply: (r: [string, string], label?: string) => void;
 }) {
-  const today = todayYmd();
+  const today = max ?? todayYmd();
   const [start, setStart] = useState(value[0]);
   const [end, setEnd] = useState(value[1]);
   const [label, setLabel] = useState<string | undefined>(presets.find((p) => { const [a, b] = p.range(); return a === value[0] && b === value[1]; })?.label);

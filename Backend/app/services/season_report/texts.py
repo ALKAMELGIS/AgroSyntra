@@ -9,6 +9,8 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets"
 FONT_DIR = ASSETS / "fonts"
 LOGO = ASSETS / "brand" / "agrosyntra-mark.png"
 LOGO_WHITE = ASSETS / "brand" / "agrosyntra-mark-white.png"
+# the full logo (mark and name, as on the site) for PDF and Word reports
+LOGO_FULL = ASSETS / "brand" / "agrosyntra-logo.png"
 
 # palette (logo green + app accents)
 BRAND = "#1B4329"

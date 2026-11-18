@@ -1696,3 +1696,39 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .ylo-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .ylo-cards .ylo-art { flex-basis: 100%; }
 }
+
+/* ---------- weather report (tabs/WeatherReport.tsx): period, elements, format */
+.wr { display: flex; flex-direction: column; gap: 14px; }
+.wr-head { display: flex; flex-direction: column; gap: 4px; }
+.wr-head p { margin: 0; font-size: 13px; line-height: 1.6; }
+.wr-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.wr-row > :nth-child(n+3) { grid-column: 2; }
+.wr-row--top { align-items: start; }
+.wr .dp { min-width: 0; max-width: 100%; justify-self: start; }
+.wr .dp-trigger--pill { max-width: 100%; height: auto; min-height: 36px; padding-block: 6px; flex-wrap: wrap; row-gap: 2px; text-align: start; }
+.wr-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.wr-row--top .wr-label { padding-top: 8px; }
+.wr-els-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wr-els { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-el { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); font-size: 12.5px; color: var(--text-2); cursor: pointer; user-select: none; }
+.wr-el input { position: absolute; opacity: 0; pointer-events: none; }
+.wr-el small { font-size: 11px; color: var(--text-3); }
+.wr-el:hover { border-color: var(--border-strong); }
+.wr-el.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.wr-el:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wr-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; }
+.wr-quick button { border: none; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.wr-quick button:hover { text-decoration: underline; }
+.wr-formats { max-width: 420px; }
+.wr-formats .sr-fmt { padding: 10px 8px; flex-direction: row; justify-content: center; }
+.wr-lang { max-width: 180px; }
+.wr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wr-warn { margin: 0; font-size: 12px; color: var(--c-danger); }
+@media (max-width: 640px) {
+  .wr-row { grid-template-columns: 1fr; }
+  .wr-row > :nth-child(n+3) { grid-column: 1; }
+  .wr-row--top .wr-label { padding-top: 0; }
+  .wr-formats, .wr-lang { max-width: none; }
+  .wr-actions .btn { flex: 1 1 auto; }
+}

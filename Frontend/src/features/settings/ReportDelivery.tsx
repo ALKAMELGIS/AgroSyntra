@@ -260,7 +260,7 @@ export function ShareReportModal({ body, title, onClose }: { body: Record<string
             <select className="select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {[1, 7, 14, 30, 90].map((d) => <option key={d} value={d} data-no-i18n>{d === 1 ? L("1 day", "يوم واحد") : L(`${d} days`, `${d} يوماً`)}</option>)}
             </select></Field>
-          {body.kind === "field" && <p className="subtle">Creating the link uses 2 credits; opening it is free.</p>}
+          {(body.kind === "field" || body.kind === "weather") && <p className="subtle">Creating the link uses 2 credits; opening it is free.</p>}
         </div>
       ) : (
         <div className="col gap-3">

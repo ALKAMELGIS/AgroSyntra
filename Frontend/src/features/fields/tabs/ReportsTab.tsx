@@ -5,6 +5,7 @@ import { download, type FieldT, type Prescription, type Season, type ZoneMapT } 
 import { currentLang } from "@/lib/i18n";
 import "@/features/fleet/fleet.css";
 import { ShareReportModal } from "@/features/settings/ReportDelivery";
+import { WeatherReportCard } from "./WeatherReport";
 
 type Fmt = "pdf" | "docx" | "xlsx";
 const FORMATS: { id: Fmt; icon: ReactNode; title: string; who: string }[] = [
@@ -66,6 +67,7 @@ export function ReportsTab({ field }: { field: FieldT }) {
           </div>
         ) : <p className="subtle">Your role cannot generate reports.</p>}
       </section>
+      <WeatherReportCard field={field} />
       <section className="ov-card">
         <h3>Boundary</h3>
         <div className="row wrap">

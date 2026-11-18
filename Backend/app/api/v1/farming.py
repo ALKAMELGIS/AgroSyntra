@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_owned, require
 from app.core.config import get_settings
-from app.core.errors import BadRequest, NotFound
+from app.core.errors import BadRequest, NotFound, UpstreamError
 from app.core.permissions import Perm
 from app.models import (
     CreditTransaction,
@@ -305,6 +305,47 @@ def field_report(
         d = fr_data.collect(ctx, f.id, season_id)
         body = {"pdf": fr_pdf.render, "docx": fr_docx.render, "xlsx": fr_xlsx.render}[format](d, lang)
     name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-field-report-{f.name}-{d['season'] or d['generated']}").strip("-")[:90]
+    return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
+
+
+@router.get("/weather-report/elements")
+def weather_report_elements(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The weather elements a report can show, for the app's picker."""
+    from app.services.weather_report import catalog
+
+    return {"elements": catalog.public(), "max_days": catalog.MAX_DAYS, "ahead_days": 15}
+
+
+@router.get("/fields/{field_id}/weather-report")
+def field_weather_report(
+    field_id: uuid.UUID,
+    start: date,
+    end: date,
+    ctx: OrgContext = Depends(require(Perm.reports_create)),
+    elements: str | None = None,
+    format: str = Query(default="pdf", pattern="^(pdf|docx|xlsx)$"),
+    lang: str = Query(default="en", pattern="^(en|ar)$"),
+):  # noqa: A002
+    """Weather report for any period (past, the coming 15 days, or both): the chosen elements with a chart each, the
+    days that matter and advice on weather, irrigation, the crop, the soil and diseases — PDF, Word or Excel."""
+    import re as _re
+
+    from app.services.weather_report import catalog
+    from app.services.weather_report import data as wr_data
+    from app.services.weather_report import docx as wr_docx
+    from app.services.weather_report import pdf as wr_pdf
+    from app.services.weather_report import xlsx as wr_xlsx
+
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    keys = catalog.pick(elements.split(",") if elements else None)
+    if not keys:
+        raise BadRequest("Pick at least one weather element")
+    with credits.metered(ctx.db, ctx.org.id, "report_pdf", user_id=ctx.user.id, reference=f"weather:{f.id}", platform=ctx.platform):
+        d = wr_data.collect(ctx, f.id, start, end, keys)
+        if not d["days"]:
+            raise UpstreamError("No weather data came back for this period; try again in a moment")
+        body = {"pdf": wr_pdf.render, "docx": wr_docx.render, "xlsx": wr_xlsx.render}[format](d, lang)
+    name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-weather-{f.name}-{start}-{end}").strip("-")[:90]
     return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
