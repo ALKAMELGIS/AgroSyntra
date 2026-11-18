@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, BellRing, Cloud, CloudRain, CloudSun, FileUp, Map as MapIcon, Moon, PenTool, Plus, Satellite, Search, Sun } from "lucide-react";
+import { ArrowRight, Bell, BellRing, FileUp, Map as MapIcon, PenTool, Plus, Satellite, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FieldThumb } from "@/features/fields/FieldExplorer";
@@ -10,6 +10,7 @@ import { ha, ndviColor, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import type { FieldWeather } from "@/lib/weather";
+import { EtGlyph, HumidityGlyph, RainGlyph, SkyGlyph, SunArcGlyph, WindGlyph, skyOf } from "./WeatherGlyphs";
 import "./home.css";
 
 /**
@@ -35,13 +36,6 @@ function sunTimes(lat: number, lon: number, day = new Date()): { rise: Date; set
 }
 const hhmm = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-function WeatherIcon({ cloud, rain, night, size = 36 }: { cloud: number; rain: number; night: boolean; size?: number }) {
-  if (rain > 0.2) return <CloudRain size={size} strokeWidth={1.5} className="hm-wx-ic is-rain" aria-hidden />;
-  if (cloud > 70) return <Cloud size={size} strokeWidth={1.5} className="hm-wx-ic is-cloud" aria-hidden />;
-  if (night) return <Moon size={size} strokeWidth={1.5} className="hm-wx-ic is-moon" aria-hidden />;
-  if (cloud > 25) return <CloudSun size={size} strokeWidth={1.5} className="hm-wx-ic is-sun" aria-hidden />;
-  return <Sun size={size} strokeWidth={1.5} className="hm-wx-ic is-sun" aria-hidden />;
-}
 
 type Water = { field_id: string; name?: string; status?: "ok" | "irrigate_soon" | "irrigate_now" | "stress"; soil_water_pct?: number | null; net_mm?: number; gross_mm?: number; volume_m3?: number; pump_hours?: number | null; error?: string };
 type Status = { key: "irrigate" | "soon" | "look" | "ok" | "none"; label: string };
@@ -140,20 +134,25 @@ export default function HomePage() {
 
       <div className="hm-body">
         {first && (
-          <section className="hm-wxbar" aria-label="Today's weather">
+          <section className={`hm-wxbar is-${c ? skyOf(c.cloud_cover ?? 0, c.precipitation, night) : "sun"}`} aria-label="Today's weather">
             <div className="hm-wx-now">
-              {c ? <WeatherIcon cloud={c.cloud_cover ?? 0} rain={c.precipitation} night={night} /> : <Sun size={36} className="hm-wx-ic is-sun" aria-hidden />}
+              <span className="hm-wx-sky"><SkyGlyph sky={c ? skyOf(c.cloud_cover ?? 0, c.precipitation, night) : "sun"} /></span>
               <b className="num">{c ? `${Math.round(c.temperature_2m)}°` : "—"}</b>
               <span className="num">{d ? L(`H ${Math.round(d.temperature_2m_max[0])}° · L ${Math.round(d.temperature_2m_min[0])}°`, `العظمى ${Math.round(d.temperature_2m_max[0])}° · الصغرى ${Math.round(d.temperature_2m_min[0])}°`) : ""}<small>{first.name}</small></span>
             </div>
             <dl className="hm-wx-stats">
-              <div><dt>Humidity</dt><dd className="num">{c ? `${Math.round(c.relative_humidity_2m)}%` : "—"}</dd></div>
-              <div><dt>Rain today</dt><dd className="num">{d ? `${num(d.precipitation_sum[0], 1)} ${L("mm", "مم")}` : "—"}</dd></div>
-              <div><dt>Wind</dt><dd className="num">{c ? `${num(c.wind_speed_10m / 3.6, 1)} ${L("m/s", "م/ث")}` : "—"}</dd></div>
-              <div><dt>ET₀</dt><dd className="num">{d?.et0_fao_evapotranspiration ? `${num(d.et0_fao_evapotranspiration[0], 1)} ${L("mm", "مم")}` : "—"}</dd></div>
-              {sun && <div><dt>{L("Sun", "الشمس")}</dt><dd className="num">{hhmm(sun.rise)} – {hhmm(sun.set)}</dd></div>}
+              <div className="hm-wx-stat is-hum"><span className="hm-wx-g"><HumidityGlyph pct={c?.relative_humidity_2m ?? 0} /></span>
+                <span><dt>Humidity</dt><dd className="num">{c ? `${Math.round(c.relative_humidity_2m)}%` : "—"}</dd></span></div>
+              <div className="hm-wx-stat is-rain"><span className="hm-wx-g"><RainGlyph mm={d?.precipitation_sum[0] ?? 0} /></span>
+                <span><dt>Rain today</dt><dd className="num">{d ? `${num(d.precipitation_sum[0], 1)} ${L("mm", "مم")}` : "—"}</dd></span></div>
+              <div className="hm-wx-stat is-wind"><span className="hm-wx-g"><WindGlyph ms={c ? c.wind_speed_10m / 3.6 : 0} /></span>
+                <span><dt>Wind</dt><dd className="num">{c ? `${num(c.wind_speed_10m / 3.6, 1)} ${L("m/s", "م/ث")}` : "—"}</dd></span></div>
+              <div className="hm-wx-stat is-et"><span className="hm-wx-g"><EtGlyph mm={d?.et0_fao_evapotranspiration?.[0] ?? 0} /></span>
+                <span><dt>ET₀</dt><dd className="num">{d?.et0_fao_evapotranspiration ? `${num(d.et0_fao_evapotranspiration[0], 1)} ${L("mm", "مم")}` : "—"}</dd></span></div>
+              {sun && <div className="hm-wx-stat is-sunarc"><span className="hm-wx-g"><SunArcGlyph rise={sun.rise} set={sun.set} now={now} /></span>
+                <span><dt>{L("Sun", "الشمس")}</dt><dd className="num">{hhmm(sun.rise)} – {hhmm(sun.set)}</dd></span></div>}
             </dl>
-            {sprayNow && <span className={`hm-spray ${sprayNow.suitable ? "is-ok" : ""}`}>{sprayNow.suitable ? L("Spraying OK now", "الرش مناسب الآن") : L("No spraying now", "لا رش الآن")}</span>}
+            {sprayNow && <span className={`hm-spray ${sprayNow.suitable ? "is-ok" : ""}`}><i aria-hidden />{sprayNow.suitable ? L("Spraying OK now", "الرش مناسب الآن") : L("No spraying now", "لا رش الآن")}</span>}
           </section>
         )}
 
