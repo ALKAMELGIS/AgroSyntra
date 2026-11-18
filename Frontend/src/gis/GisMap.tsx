@@ -7,7 +7,7 @@ import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
 import {
-  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId,
+  ALL_BASEMAPS, ESRI_BASEMAPS, isBasemapAvailable, MAPBOX_BASEMAPS, currentBasemapId, FALLBACK_BASEMAP_ID, pickBasemapId, basemapThumb,
 } from "./basemaps";
 import { applyBasemap, keepToolsOnTop, setThreeD, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
@@ -1201,12 +1201,18 @@ export function GisMap(p: Props) {
                 <p className="gis-basemap-heading">Basemap</p>
                 {basemapTileError && <p className="gis-basemap-hint gis-basemap-hint-error">{basemapTileError}</p>}
                 <ul className="gis-basemap-grid">
-                  {[...MAPBOX_BASEMAPS.filter(isBasemapAvailable), ...ESRI_BASEMAPS].map((b) => (
-                    <li key={b.id}>
-                      <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined}
-                        title={b.group === "mapbox" ? `${b.label} · Mapbox` : `${b.label} · Esri`} onClick={() => pickBasemap(b.id)}>{b.label}</button>
-                    </li>
-                  ))}
+                  {[...MAPBOX_BASEMAPS.filter(isBasemapAvailable), ...ESRI_BASEMAPS].map((b) => {
+                    const thumb = basemapThumb(b);
+                    return (
+                      <li key={b.id}>
+                        <button type="button" aria-pressed={basemapId === b.id} className={basemapId === b.id ? "selected" : undefined}
+                          title={b.group === "mapbox" ? `${b.label} · Mapbox` : `${b.label} · Esri`} onClick={() => pickBasemap(b.id)}>
+                          <span className="gis-bm-thumb">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => e.currentTarget.classList.add("is-broken")} />}</span>
+                          <span className="gis-bm-name">{b.short ?? b.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

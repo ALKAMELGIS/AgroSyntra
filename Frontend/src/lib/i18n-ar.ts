@@ -74,7 +74,7 @@ const W: Record<string, string> = {
   // ---------------------------------------------------------------- map
   "Map layer": "طبقة الخريطة", "Map settings": "إعدادات الخريطة", "Map info": "معلومات الخريطة", "Map tool": "أداة الخريطة", "Layers and basemap": "الطبقات والخريطة الأساسية",
   "Basemap · Mapbox (recommended)": "الخريطة الأساسية · Mapbox (موصى به)", "Basemap · Esri": "الخريطة الأساسية · Esri", "Satellite": "قمر صناعي", "Streets": "الشوارع",
-  "Outdoors": "تضاريس", "World Imagery": "صور العالم", "World Street Map": "خريطة شوارع العالم", "World Topo Map": "الخريطة الطبوغرافية", "Light Gray Canvas": "رمادي فاتح",
+  "Outdoors": "تضاريس", "World Imagery": "صور العالم", "Imagery": "صور فضائية", "Street map": "شوارع", "Topo": "طبوغرافية", "Gray": "رمادي", "Dark gray": "رمادي داكن", "Ocean": "محيطات", "NatGeo": "ناشيونال جيوغرافيك", "World Street Map": "خريطة شوارع العالم", "World Topo Map": "الخريطة الطبوغرافية", "Light Gray Canvas": "رمادي فاتح",
   "Dark Gray Canvas": "رمادي داكن", "Ocean Basemap": "خريطة المحيطات", "NatGeo World Map": "خريطة ناشيونال جيوغرافيك", "Satellite image": "صورة القمر الصناعي",
   "Satellite imagery": "صور الأقمار الصناعية", "Field boundaries": "حدود الحقول", "Filling": "التعبئة", "No filling": "بدون تعبئة", "Without values": "بدون قيم",
   "Contrasted": "متباين", "Absolute": "مطلق", "Colour scale": "مقياس الألوان", "Farm map": "خريطة المزرعة", "Clouds": "سحب", "Satellite timeline": "الخط الزمني للأقمار الصناعية",

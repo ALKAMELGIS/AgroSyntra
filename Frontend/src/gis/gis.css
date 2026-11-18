@@ -314,14 +314,23 @@
   .gis-layer-list input[type="range"] { opacity: 0; transition: opacity 120ms; }
   .gis-layer-list li:hover input[type="range"], .gis-layer-list li:focus-within input[type="range"] { opacity: 1; }
 }
-.gis-basemap-grid { list-style: none; margin: 0; padding: 2px 10px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+/* basemap gallery: small previews of the same farmland, four to a row, the name under each */
+.gis-basemap-grid { list-style: none; margin: 0; padding: 4px 10px 2px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .gis-basemap-grid button {
-  width: 100%; height: 30px; text-align: start; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); color: #cbd5e1;
-  border-radius: 8px; padding: 0 9px; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 0; border: 0; background: none; color: #a9b4c4; cursor: pointer; font: inherit;
 }
-.gis-basemap-grid button:hover { background: rgba(255,255,255,.08); color: #fff; }
-.gis-basemap-grid button.selected { background: rgba(22,163,74,.3); border-color: rgba(59,203,127,.55); color: #fff; }
-.gis-basemap-grid button:focus-visible { outline: 2px solid #6FD9A0; outline-offset: 1px; }
+.gis-bm-thumb { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: #1c2320;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: box-shadow .15s, transform .15s; }
+.gis-bm-thumb img.is-broken { visibility: hidden; }
+.gis-bm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.35); transition: transform .3s ease; }
+.gis-bm-name { font-size: 10.5px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gis-basemap-grid button:hover .gis-bm-thumb img { transform: scale(1.5); }
+.gis-basemap-grid button:hover { color: #fff; }
+.gis-basemap-grid button.selected { color: #fff; }
+.gis-basemap-grid button.selected .gis-bm-thumb { box-shadow: 0 0 0 2px #3BCB7F, inset 0 0 0 1px rgba(0,0,0,.2); }
+.gis-basemap-grid button:focus-visible { outline: none; }
+.gis-basemap-grid button:focus-visible .gis-bm-thumb { box-shadow: 0 0 0 2px #6FD9A0; }
+@media (prefers-reduced-motion: reduce) { .gis-bm-thumb img { transition: none; } }
 
 /* ---------- hover tooltip + HTML labels */
 .gis-hover {
