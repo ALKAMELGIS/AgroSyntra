@@ -462,4 +462,3 @@
   .adv-answer.is-fresh .adv-card > *, .adv-answer.is-fresh .adv-fact, .adv-live-found { animation: none; }
   .adv-live-bar i, .adv-lchip { transition: none; }
 }
-.adv-via { color: var(--text-3); }

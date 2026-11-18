@@ -203,7 +203,7 @@ export function ScopePicker({ value, onChange }: { value: string | null; onChang
 /* ---------- live progress while the Advisor works (style 2: one live line, sources lighting up, a thin bar) */
 export type LiveStep = { id: string; tool: string; field?: string | null; state: "run" | "done"; finding?: string; as_of?: string | null; empty?: boolean };
 export type Live = { phase: "think" | "read" | "check" | "fix"; turn: number; steps: LiveStep[]; t0: number };
-export type Trace = { secs: number; steps: LiveStep[]; checked?: boolean; via?: string };
+export type Trace = { secs: number; steps: LiveStep[]; checked?: boolean };
 export type StreamEvent =
   | { type: "think"; turn: number } | ({ type: "step" } & LiveStep) | { type: "check" } | { type: "checked"; ok: boolean; retry: boolean }
   | { type: "fallback" } | { type: "error" } | { type: "end" } | ({ type: "answer" } & Record<string, unknown>);
@@ -307,7 +307,6 @@ export function TraceLine({ trace }: { trace: Trace }) {
         <Check size={14} aria-hidden />
         {L(`Thought ${trace.secs} s · ${n} sources`, `فكّر ${trace.secs} ث · ${n} مصادر`)}
         {trace.checked && <span>{L(" · numbers matched", " · الأرقام مطابقة")}</span>}
-        {trace.via && <span className="adv-via" dir="ltr"> · {trace.via}</span>}
         <ChevronDown size={14} aria-hidden className={open ? "is-open" : ""} />
       </button>
       {open && (

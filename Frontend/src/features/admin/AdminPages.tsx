@@ -662,94 +662,62 @@ function ImageryCard() {
 }
 
 type Prov = "anthropic" | "gemini";
-type AsstCfg = { provider: "" | Prov; model: string; has_secret: boolean; configured: boolean; chain: Prov[];
+type AsstCfg = { source: "env" | "admin"; provider: "" | Prov; model: string; configured: boolean; chain: Prov[];
   providers: Record<Prov, { has_secret: boolean; model: string; label: string }> };
 type KeyTest = { ok: boolean; ms: number; models: string[] };
-const PROV_TEXT: Record<"" | Prov, [string, string]> = {
-  "": ["Built-in only", "No key: answers straight from the farm data"],
-  anthropic: ["Claude", "Anthropic"],
-  gemini: ["Gemini", "Google AI Studio"],
-};
-const KEY_HINT: Record<Prov, string> = { anthropic: "sk-ant-…", gemini: "Gemini API key" };
 
-/** The farm assistant's language model: Claude or Gemini (same tools, same answer card, same number check), with the
- * other provider and then the built-in advisor behind it. Keys are write-only; "Test" checks a key and lists its models. */
+/** The farm assistant's language model. Keys live in the server's .env (GEMINI_API_KEY, ANTHROPIC_API_KEY, AI_PROVIDER),
+ * never in the app: this card only shows what answers and checks that the key works. */
 function AssistantCard() {
-  const toast = useToast();
   const cfg = useApi<AsstCfg>("/admin/assistant");
-  const [prov, setProv] = useState<"" | Prov | null>(null);
-  const [secret, setSecret] = useState("");
-  const [model, setModel] = useState<string | null>(null);
   const [test, setTest] = useState<KeyTest | { error: string } | null>(null);
-  const [busy, setBusy] = useState<"" | "save" | "test">("");
+  const [busy, setBusy] = useState(false);
   if (!cfg.data) return null;
   const c = cfg.data;
-  const p = prov ?? c.provider;
-  const info = p ? c.providers[p] : null;
-  const m = model ?? info?.model ?? "";
-  const dirty = prov !== null && prov !== c.provider || secret !== "" || (model !== null && model !== info?.model);
-  const pick = (x: "" | Prov) => { setProv(x); setSecret(""); setModel(null); setTest(null); };
-  const save = async () => {
-    setBusy("save");
-    try {
-      await api("/admin/assistant", { method: "PUT", body: { provider: p, ...(p ? { model: m } : {}), ...(secret ? { secret } : {}) } });
-      toast("Assistant saved"); setProv(null); setSecret(""); setModel(null); cfg.reload();
-    } catch (e) { toast(errorMessage(e), true); } finally { setBusy(""); }
-  };
+  const ar = currentLang() === "ar";
+  const first = c.chain[0];
   const check = async () => {
-    if (!p) return;
-    setBusy("test"); setTest(null);
-    try { setTest(await api<KeyTest>("/admin/assistant/test", { method: "POST", body: { provider: p, ...(secret ? { secret } : {}) } })); }
-    catch (e) { setTest({ error: errorMessage(e) }); } finally { setBusy(""); }
-  };
-  const removeKey = async (x: Prov) => {
-    try { await api("/admin/assistant", { method: "PUT", body: { provider: c.provider === x ? "" : c.provider, remove_key: x } }); toast("Key removed"); cfg.reload(); }
-    catch (e) { toast(errorMessage(e), true); }
+    if (!first) return;
+    setBusy(true); setTest(null);
+    try { setTest(await api<KeyTest>("/admin/assistant/test", { method: "POST", body: { provider: first } })); }
+    catch (e) { setTest({ error: errorMessage(e) }); } finally { setBusy(false); }
   };
   const order: ("" | Prov)[] = [...c.chain, ""];
   return (
     <div className="card col gap-3 asst-admin">
       <div className="row between wrap gap-2">
         <div><h3>AI assistant</h3><p className="subtle">Answers farmers' questions from their own fields, water balance and weather. Every model uses the same data tools and the same number check.</p></div>
-        <Badge tone={c.configured ? "green" : "navy"}>{c.configured ? `${c.providers[c.chain[0]].label} connected` : "Built-in advisor"}</Badge>
+        <span data-no-i18n><Badge tone={c.configured ? "green" : "navy"}>{c.configured ? (ar ? `${c.providers[first].label} متصل` : `${c.providers[first].label} connected`) : (ar ? "المستشار المدمج" : "Built-in advisor")}</Badge></span>
       </div>
-      <div className="aa-provs" role="radiogroup" aria-label="Provider">
-        {(["", "anthropic", "gemini"] as const).map((x) => (
-          <button key={x || "builtin"} type="button" role="radio" aria-checked={p === x} className={`aa-prov${p === x ? " on" : ""}`} onClick={() => pick(x)}>
-            <b>{PROV_TEXT[x][0]}</b><span>{PROV_TEXT[x][1]}</span>
-            {x && c.providers[x].has_secret && <small className="aa-saved">Key saved</small>}
-          </button>
-        ))}
-      </div>
-      {p && info && (
-        <>
-          <div className="grid grid-2">
-            <Field label={`${info.label} API key`} hint={info.has_secret ? "Saved — leave empty to keep it" : undefined}>
-              <Input type="password" autoComplete="new-password" dir="ltr" placeholder={info.has_secret ? "••••••••" : KEY_HINT[p]} value={secret} onChange={(e) => { setSecret(e.target.value); setTest(null); }} /></Field>
-            <Field label="Model" hint={test && "models" in test ? "From this key's list" : "Test the key to list its models"}>
-              <Input dir="ltr" list="aa-models" value={m} onChange={(e) => setModel(e.target.value)} />
-              <datalist id="aa-models">{(test && "models" in test ? test.models : []).map((x) => <option key={x} value={x} />)}</datalist></Field>
-          </div>
-          <div className="row wrap gap-2">
-            <Button loading={busy === "test"} disabled={!secret && !info.has_secret} onClick={check}>Test the key and list models</Button>
-            {test && "ok" in test && <span className="aa-ok" role="status" data-no-i18n>{currentLang() === "ar"
-              ? `المفتاح يعمل · ${(test.ms / 1000).toFixed(1)} ث · ${test.models.length} نماذج`
-              : `The key works · ${(test.ms / 1000).toFixed(1)} s · ${test.models.length} models`}</span>}
-            {test && "error" in test && <span className="aa-err" role="alert">{test.error}</span>}
-            {info.has_secret && <Button variant="ghost" onClick={() => removeKey(p)}>Remove this key</Button>}
-          </div>
-          {test && "models" in test && test.models.length > 0 && (
-            <div className="aa-models">{test.models.slice(0, 12).map((x) => (
-              <button key={x} type="button" className={`aa-model${x === m ? " on" : ""}`} dir="ltr" onClick={() => setModel(x)}>{x}</button>))}</div>
-          )}
-          {p === "gemini" && <p className="aa-note">A free Gemini key may let Google use the requests to improve its products. For customers' farm data use a key whose project has billing on.</p>}
-        </>
+      {c.configured ? (
+        <div className="aa-now" data-no-i18n>
+          <span><small>{ar ? "النموذج" : "Model"}</small><b dir="ltr">{c.providers[first].label} · {c.providers[first].model}</b></span>
+          <span><small>{ar ? "المصدر" : "Set in"}</small><b dir="ltr">{c.source === "env" ? "server .env" : "admin settings"}</b></span>
+        </div>
+      ) : (
+        <p className="aa-note" data-no-i18n>{ar
+          ? "لتشغيل الذكاء الاصطناعي أضف GEMINI_API_KEY (أو ANTHROPIC_API_KEY) إلى ملف ‎.env‎ في الخادم ثم أعد تشغيله. المفتاح لا يُدخل من التطبيق ولا يظهر فيه."
+          : "To turn the AI on, add GEMINI_API_KEY (or ANTHROPIC_API_KEY) to the server's .env file and restart it. The key is never entered in, or shown by, the app."}</p>
+      )}
+      {c.configured && (
+        <div className="row wrap gap-2">
+          <Button loading={busy} onClick={check}>Test the connection</Button>
+          {test && "ok" in test && <span className="aa-ok" role="status" data-no-i18n>{ar
+            ? `يعمل · ${(test.ms / 1000).toFixed(1)} ث · ${test.models.length} نماذج متاحة`
+            : `Working · ${(test.ms / 1000).toFixed(1)} s · ${test.models.length} models available`}</span>}
+          {test && "error" in test && <span className="aa-err" role="alert">{test.error}</span>}
+        </div>
+      )}
+      {test && "models" in test && test.models.length > 0 && (
+        <details className="aa-list"><summary className="subtle">Models this key can use</summary>
+          <div className="aa-models">{test.models.slice(0, 24).map((x) => <span key={x} className={`aa-model${x === c.providers[first].model ? " on" : ""}`} dir="ltr">{x}</span>)}</div>
+          <p className="subtle" data-no-i18n>{ar ? "لتغيير النموذج عدّل GEMINI_MODEL في ‎.env‎." : "To change the model, set GEMINI_MODEL in .env."}</p>
+        </details>
       )}
       <div className="aa-order">
         <span className="subtle">When a provider fails</span>
         <ol>{order.map((x, i) => <li key={x || "builtin"}><b>{i + 1}</b>{x ? c.providers[x].label : "Built-in advisor"}<small>{i === 0 && x ? "primary" : x ? "backup" : "always"}</small></li>)}</ol>
       </div>
-      <div className="row"><Button variant="primary" loading={busy === "save"} disabled={!dirty} onClick={save}>Save</Button></div>
     </div>
   );
 }

@@ -312,3 +312,32 @@ def test_gemini_answers_with_the_same_tools_and_check(client, make_account, owne
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
     assert r["source"] == "builtin"
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})
+
+
+def test_keys_in_env_take_over_and_the_app_cannot_change_them(client, make_account, owner, monkeypatch):
+    from app.core.config import get_settings
+    from app.services import assistant
+
+    s = get_settings()
+    monkeypatch.setattr(s, "gemini_api_key", "gem-key")
+    monkeypatch.setattr(s, "anthropic_api_key", "sk-ant-test")
+    monkeypatch.setattr(s, "ai_provider", "")
+    monkeypatch.setattr(s, "gemini_model", "")
+    monkeypatch.setattr(assistant, "_TRANSPORT", {"transport": httpx.MockTransport(_gemini_script)})
+    cfg = client.get("/api/v1/admin/assistant", headers=owner.h).json()
+    # Gemini first by default, Claude behind it; no key ever leaves the server
+    assert cfg["source"] == "env" and cfg["chain"] == ["gemini", "anthropic"] and cfg["model"] == "gemini-flash-latest"
+    assert "gem-key" not in json.dumps(cfg) and "sk-ant" not in json.dumps(cfg)
+    monkeypatch.setattr(s, "ai_provider", "anthropic")
+    assert client.get("/api/v1/admin/assistant", headers=owner.h).json()["chain"] == ["anthropic", "gemini"]
+    # the app cannot set or change them
+    r = client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "gemini", "secret": "other"})
+    assert r.status_code == 400 and ".env" in r.text
+    # the saved key check uses the server's key
+    assert client.post("/api/v1/admin/assistant/test", headers=owner.h, json={"provider": "gemini"}).json()["models"][0] == "gemini-flash-latest"
+    monkeypatch.setattr(s, "ai_provider", "gemini")
+    a = make_account()
+    client.post("/api/v1/fields", headers=a.h, json={"name": "Pivot B", "geometry": FIELD})
+    monkeypatch.setattr(s, "gemini_model", "gemini-fail-test")  # Gemini down: Claude answers
+    r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How are my fields?"}).json()
+    assert r["provider"] == "anthropic" and r["answer"] == "Claude answered."

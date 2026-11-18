@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     open_meteo_url: str = "https://api.open-meteo.com/v1"
     open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1"
     openweather_api_key: str | None = None
+    # the Advisor's language model, set on the server only (never in the app): a key turns that provider on.
+    # AI_PROVIDER picks the primary when both have keys; the other backs it up, then the built-in advisor.
+    ai_provider: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = ""
+    anthropic_api_key: str = ""
+    anthropic_model: str = ""
     openweather_url: str = "https://api.openweathermap.org/data/2.5"
     weather_provider: str | None = None  # "openweathermap" | "open-meteo"; default: OWM when a key is set
 

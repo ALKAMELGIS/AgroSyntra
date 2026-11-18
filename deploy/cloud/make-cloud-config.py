@@ -8,7 +8,7 @@ Creates (both private, never committed: .local is ignored by git)
   .local/cloud/cloud-config.yaml            paste into the provider's "Cloud config" / "User data" box
 and prints only the public key, for GitHub -> repository Settings -> Deploy keys.
 
-The server gets this computer's service keys (weather, Sentinel Hub, Mapbox, Stripe) but makes its own JWT secret and
+The server gets this computer's service keys (weather, Sentinel Hub, Mapbox, Stripe, the Advisor's AI) but makes its own JWT secret and
 database password on first boot (deploy/cloud/setup.sh). Nothing secret is printed.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ REPO = "git@github.com:ALKAMELGIS/AgroSyntra.git"
 # service keys the server needs; secrets of this computer's own install (JWT, database) are made fresh on the server
 CARRY = ("OPENWEATHER_API_KEY", "WEATHER_PROVIDER", "STAC_URL", "STAC_COLLECTION", "OPEN_METEO_URL", "OPEN_METEO_ARCHIVE_URL",
          "SENTINEL_HUB_CLIENT_ID", "SENTINEL_HUB_CLIENT_SECRET", "SENTINEL_HUB_INSTANCE_ID", "VITE_MAPBOX_ACCESS_TOKEN",
-         "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
+         "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "AI_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")
 
 root = Path(__file__).resolve().parents[2]
 out = root / ".local" / "cloud"

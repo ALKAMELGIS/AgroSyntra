@@ -452,6 +452,7 @@ const FLEET: Record<string, string> = {
   "Test the key and list models": "اختبر المفتاح واعرض النماذج", "Remove this key": "احذف هذا المفتاح", "Key removed": "حُذف المفتاح", "Assistant saved": "حُفظ المساعد",
   "When a provider fails": "عند تعطل المزوّد", "primary": "أساسي", "backup": "احتياطي", "always": "دائماً",
   "A free Gemini key may let Google use the requests to improve its products. For customers' farm data use a key whose project has billing on.": "مفتاح Gemini المجاني قد يسمح لـ Google باستخدام الطلبات لتحسين منتجاتها. لبيانات مزارع العملاء استخدم مفتاحاً مشروعه مفعّل عليه الدفع.",
+  "Test the connection": "اختبر الاتصال", "Models this key can use": "النماذج المتاحة لهذا المفتاح",
   "Provider": "المزوّد",
   "— Off —": "— متوقف —",
   "Messages": "الرسائل",

@@ -19,6 +19,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import Alert, Field, FieldEnvProfile, IndexObservation, Operation, PlantDetection, SamplePoint, SamplingPlan, SensorStation
 from app.services import docs_ai, geo, irrigation, llm, weather
 from app.services.fleet.secrets import seal, unseal
@@ -43,11 +44,26 @@ def _cfg(db: Session) -> dict:
 # Stored as {"provider": the primary ("" = built-in only), "keys": {provider: sealed key}, "models": {provider: model}}.
 # Settings saved before Gemini came (one Anthropic key in "secret_enc", its model in "model") are read the same way.
 
+def _env_key(prov: str) -> str:
+    s = get_settings()
+    return ((s.gemini_api_key if prov == "gemini" else s.anthropic_api_key) or "").strip()
+
+
+def from_env() -> bool:
+    """Keys in the server's .env take over: the app then has nothing to set (and shows no key field)."""
+    return any(_env_key(p) for p in llm.PROVIDERS)
+
+
 def _sealed(c: dict, prov: str) -> str | None:
+    if from_env():
+        return "env" if _env_key(prov) else None
     return (c.get("keys") or {}).get(prov) or (c.get("secret_enc") if prov == "anthropic" else None)
 
 
 def _model(c: dict, prov: str) -> str:
+    if from_env():
+        s = get_settings()
+        return ((s.gemini_model if prov == "gemini" else s.anthropic_model) or "").strip() or llm.DEFAULT_MODEL[prov]
     m = (c.get("models") or {}).get(prov)
     if not m and prov == "anthropic" and (c.get("provider") in ("anthropic", "") or not c.get("models")):
         m = c.get("model")
@@ -55,6 +71,8 @@ def _model(c: dict, prov: str) -> str:
 
 
 def key_of(db: Session, prov: str) -> str | None:
+    if from_env():
+        return _env_key(prov) or None
     s = _sealed(_cfg(db), prov)
     return (unseal(s) or {}).get("s") if s else None
 
@@ -62,6 +80,10 @@ def key_of(db: Session, prov: str) -> str | None:
 def chain(db: Session) -> list[str]:
     """The providers to ask, in order: the primary, then the other one when it has a key (the built-in advisor after)."""
     c = _cfg(db)
+    if from_env():
+        want = (get_settings().ai_provider or "").strip().lower()
+        have = [p for p in llm.PROVIDERS if _env_key(p)]
+        return sorted(have, key=lambda p: (p != want, p != "gemini"))
     first = c.get("provider") or ""
     if first not in llm.PROVIDERS or not _sealed(c, first):
         return []
@@ -74,8 +96,8 @@ def configured(db: Session) -> bool:
 
 def public_config(db: Session) -> dict:
     c = _cfg(db)
-    prov = c.get("provider") or ""
-    return {"provider": prov, "model": _model(c, prov) if prov in llm.PROVIDERS else DEFAULT_MODEL,
+    prov = (chain(db) or [""])[0] if from_env() else (c.get("provider") or "")
+    return {"source": "env" if from_env() else "admin", "provider": prov, "model": _model(c, prov) if prov in llm.PROVIDERS else DEFAULT_MODEL,
             "has_secret": bool(prov in llm.PROVIDERS and _sealed(c, prov)), "configured": configured(db),
             "providers": {p: {"has_secret": bool(_sealed(c, p)), "model": _model(c, p), "label": llm.LABEL[p]} for p in llm.PROVIDERS},
             "chain": chain(db)}
@@ -84,6 +106,8 @@ def public_config(db: Session) -> dict:
 def save_config(db: Session, body: dict) -> None:
     """``provider``: the primary ("" = the built-in advisor only); ``secret`` and ``model`` are that provider's (a key is
     kept until replaced or removed with ``remove_key``)."""
+    if from_env():
+        raise AssistantError("The AI provider is set in the server's .env file")
     cur = _cfg(db)
     prov = body.get("provider") or ""
     if prov not in ("", *llm.PROVIDERS):

@@ -39,3 +39,10 @@
 [dir="rtl"] .aa-order li { padding: 0 6px 0 12px; }
 .aa-order li b { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2, var(--surface-sunken)); font-size: 12px; }
 .aa-order li small { color: var(--text-3); font-size: 12px; }
+.aa-now { display: flex; flex-wrap: wrap; gap: 10px; }
+.aa-now span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2, var(--surface-sunken)); }
+.aa-now small { font-size: 12px; color: var(--text-3); }
+.aa-now b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.aa-list summary { cursor: pointer; padding: 4px 0; }
+.aa-list .aa-models { margin: 8px 0; }
+span.aa-model { display: inline-flex; align-items: center; cursor: default; }
