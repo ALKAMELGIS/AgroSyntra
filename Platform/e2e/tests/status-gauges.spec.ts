@@ -29,22 +29,27 @@ async function expectApart(page: Page, sel: string) {
 }
 
 for (const ar of [false, true]) {
-  test(`status gauges (${ar ? "AR" : "EN"}): four gauges with drawings, the field's own map in VRA, crop and actions beside; nothing overlaps`, async ({ page }) => {
+  test(`status gauges (${ar ? "AR" : "EN"}): one slim bar: four readings with live icons, the actions at its end; nothing overlaps`, async ({ page }) => {
     await openStatus(page, ar);
     const cards = page.locator(".sg-card");
     await expect(cards).toHaveCount(4);
     for (const label of ar ? ["ماء التربة", "NDVI", "المعدل المتغير", "الطقس الآن"] : ["Soil water", "NDVI", "VRA potential", "Weather now"]) {
       await expect(page.locator(".sg-label", { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
     }
-    // every gauge draws its arc, its end dot and a picture of its state
-    for (const card of await cards.all()) expect(await card.locator(".sg-art path").count()).toBeGreaterThan(5);
-    // the VRA gauge shows the field itself, from above
-    await expect(page.locator(".sg-card").nth(2).locator("image")).toHaveCount(1, { timeout: 20_000 });
+    // each reading has its live icon, drawn from the reading itself
+    for (const kind of ["soil", "ndvi", "vra", "sky"]) await expect(page.locator(`.sg-icon[data-kind="${kind}"]`)).toHaveCount(1);
+    await expect(page.locator('.sg-icon[data-kind="vra"]')).toHaveAttribute("data-zones", /^[1-3]$/, { timeout: 20_000 });
+    await expect(page.locator('.sg-icon[data-kind="sky"]')).toHaveAttribute("data-sky", /^(sun|cloud|rain|wind)$/);
     await expect(page.locator(".sg-add, .sg-crop")).toHaveCount(1);
     await expect(page.locator(".fv")).toHaveCount(0); // the old sentence banner is gone
     await expectApart(page, ".sg-card");
     await expectApart(page, ".sg-side > button");
-    for (const card of await page.locator(".sg-main").all()) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "gauge spills").toBeLessThanOrEqual(1);
+    for (const card of await page.locator(".sg-main").all()) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "reading spills").toBeLessThanOrEqual(1);
+    // compact: the readings in one row on a wide screen, never taller than the readings two by two plus the actions
+    const h = await page.locator(".sg").evaluate((e) => e.getBoundingClientRect().height);
+    expect(h).toBeLessThanOrEqual(page.viewportSize()!.width >= 1100 ? 140 : 220);
+    // the actions answer by name even when only their icon shows
+    await expect(page.getByRole("button", { name: ar ? "اسأل عن هذا الحقل" : "Ask about this field" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     if (process.env.SHOT) await page.locator(".sg").screenshot({ path: `${process.env.SHOT}/${test.info().project.name}-${ar ? "ar" : "en"}.png` });
     // VRA opens its explanation; soil water opens the Irrigation page
