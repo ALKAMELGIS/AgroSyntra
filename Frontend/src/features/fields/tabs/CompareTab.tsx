@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
-import { INDEX_GROUPS, INDEX_INFO, classOf, featureOf, indexFamily, indexRampCss, type FieldIndex } from "../indices";
+import { INDEX_GROUPS, INDEX_INFO, classOf, featureOf, indexChipCss, indexFamily, type FieldIndex } from "../indices";
 
 const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -94,7 +94,7 @@ function SideControls({ side, pick, scenes, stats, menu, setMenu, onIndex, onSce
         <Menu open={menu === ixKey} setOpen={(o) => setMenu(o ? ixKey : "")} label={L("Index", "المؤشر")}
           trigger={
             <button type="button" className="cmp-pill" aria-haspopup="menu" aria-expanded={menu === ixKey} onClick={() => toggle(ixKey)}>
-              <span className="cmp-swatch" style={{ background: indexRampCss(pick.ix, false, currentLang() === "ar" ? "to left" : "90deg") }} aria-hidden />
+              <span className="cmp-swatch" style={{ background: indexChipCss(pick.ix) }} aria-hidden />
               <b className="num" data-no-i18n>{INDEX_INFO[pick.ix].label}</b>
               <ChevronDown size={14} aria-hidden />
             </button>
@@ -111,7 +111,7 @@ function SideControls({ side, pick, scenes, stats, menu, setMenu, onIndex, onSce
                         if (lock) { toast(L(`${INDEX_INFO[k].label} is included in the Basic plan and above`, `${INDEX_INFO[k].label} متاح في الباقة الأساسية وما فوق`)); return; }
                         onIndex(k); setMenu("");
                       }}>
-                      <span className="cmp-swatch cmp-swatch--sm" style={{ background: indexRampCss(k, false, currentLang() === "ar" ? "to left" : "90deg") }} aria-hidden />
+                      <span className="cmp-swatch cmp-swatch--sm" style={{ background: indexChipCss(k) }} aria-hidden />
                       <span className="num" data-no-i18n>{INDEX_INFO[k].label}</span>
                       {lock && <Lock size={12} aria-hidden />}
                     </button>
@@ -226,7 +226,7 @@ export function CompareTab({ field }: { field: FieldT }) {
   };
   const legend = (p: Pick): ReactNode => {
     const fam = indexFamily(p.ix);
-    return <span className="cmp-legend" dir={ar ? "rtl" : "ltr"}><span data-no-i18n>{L(fam.en, fam.ar)}</span><IndexScale ix={p.ix} /></span>;
+    return <span className="cmp-legend" dir={ar ? "rtl" : "ltr"}><span data-no-i18n>{L(fam.en, fam.ar)}</span><span dir="ltr" className="cmp-legend-bar"><IndexScale ix={p.ix} /></span></span>;
   };
   const sideOf = (p: Pick, t: Layer, st: Stats): SwipeSide => ({ tiles: t ?? undefined, label: label(p, st), legend: legend(p) });
 

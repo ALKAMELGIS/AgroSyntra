@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { IndexScale } from "@/gis/IndexScale";
-import { INDEX_GROUPS, INDEX_INFO, indexColor, indexRampCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
 import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite } from "./workspace";
@@ -196,7 +196,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
         {comp ? (
           <div className="ixd-legend"><span className="num">{COMPOSITES.find((c) => c.id === comp)!.bands}</span><span className="subtle">{COMPOSITES.find((c) => c.id === comp)!.desc}</span></div>
         ) : (
-          <div className="ixd-legend" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
+          <div className="ixd-legend" dir="ltr" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
             <span className="num">{legendLabels[0]}</span>
             <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" />
             <span className="num">{legendLabels[1]}</span>
@@ -251,7 +251,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
               <p>{g.label}</p>
               {g.indices.map((k) => (
                 <button key={k} type="button" role="menuitemradio" aria-checked={!comp && k === ix} aria-disabled={locked(k) || undefined} className={locked(k) ? "is-locked" : undefined} onClick={() => pick(k)}>
-                  <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
+                  <span className="ixd-menu-ramp" style={{ background: indexChipCss(k) }} />
                   <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
                   {locked(k) ? <Lock size={13} aria-label="Not in your plan" /> : !comp && k === ix && <Check size={15} />}
                 </button>

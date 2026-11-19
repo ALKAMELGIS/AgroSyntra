@@ -1471,7 +1471,20 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .wx-top-search-list { position: fixed; top: calc(var(--wx-top-h, 52px) + 6px); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 140px); overflow-y: auto; }
 }
 .ix-legend .ix-scale { box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
-.ix-legend-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 10.5px; color: #a9b4ac; }
+.ix-legend-fam { font-weight: 500; color: #a9b4ac; }
+.ix-legend-bar { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.ix-legend-bar .ix-scale { width: 100%; }
+.ix-ticks { position: relative; height: 13px; margin-top: 2px; font-size: 9.5px; color: #a9b4ac; }
+.ix-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ix-ticks span::before { content: ""; position: absolute; left: 50%; top: -4px; width: 1px; height: 3px; background: rgba(255,255,255,.45); }
+.ix-legend-classes summary { cursor: pointer; font-size: 11px; font-weight: 600; color: #cfd8d2; list-style: none; }
+.ix-legend-classes summary::-webkit-details-marker { display: none; }
+.ix-legend-classes summary::after { content: " ▾"; font-size: 9px; }
+.ix-legend-classes[open] summary::after { content: " ▴"; }
+.ix-legend-classes ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.ix-legend-classes li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 11px; }
+.ix-legend-classes li i { width: 12px; height: 10px; border-radius: 3px; }
+.ix-legend-classes li .num { color: #a9b4ac; }
 
 [dir="rtl"] .wx-legends { left: auto; right: 12px; align-items: flex-end; } /* the Advisor button sits bottom-left in Arabic */
 

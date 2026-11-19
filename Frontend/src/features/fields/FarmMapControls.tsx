@@ -2,7 +2,7 @@ import { Check, ChevronDown, Hash } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
-import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, type FieldIndex } from "./indices";
 
 export type FarmFill = { index: FieldIndex | null; contrast: boolean };
 export type FarmValue = "none" | "index" | "area" | "crop";
@@ -31,7 +31,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
   return (
     <div className="fmc" role="toolbar" aria-label="Farm map">
       <Pill label="Filling" button={<>
-        {ix ? <span className="fmc-swatch" style={{ background: indexRampCss(ix, fill.contrast) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
+        {ix ? <span className="fmc-swatch" style={{ background: indexChipCss(ix) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
         <b>{ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
         <ChevronDown size={14} aria-hidden />
       </>}>
@@ -51,7 +51,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
                     ))}
                   </ul>
                 ) : (
-                  <div className="fmc-smooth"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
+                  <div className="fmc-smooth" dir="ltr"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
                 )}
               </div>
             )}
@@ -66,7 +66,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
                 <p>{g.label}</p>
                 {g.indices.map((k) => (
                   <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => { setFill({ ...fill, index: k }); close(); }}>
-                    <span className="ixd-menu-ramp" style={{ background: indexRampCss(k) }} />
+                    <span className="ixd-menu-ramp" style={{ background: indexChipCss(k) }} />
                     <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
                     {k === ix && <Check size={15} />}
                   </button>

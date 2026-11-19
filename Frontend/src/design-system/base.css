@@ -429,11 +429,11 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .plan-gate-t { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 
 /* index colour scale (gis/IndexScale.tsx): class bands, or the smooth ramp */
-.ix-scale { display: inline-flex; flex: 1 1 auto; min-width: 40px; height: 8px; border-radius: 99px; overflow: hidden; gap: 1px;
+.ix-scale { display: inline-flex; flex: 1 1 auto; min-width: 40px; height: 8px; border-radius: 99px; overflow: hidden; direction: ltr;
   box-shadow: inset 0 0 0 1px rgba(14, 18, 16, .08); }
 .ix-scale-band { flex-basis: 0; min-width: 2px; height: 100%; }
 .ix-scale--v { flex-direction: column-reverse; width: 10px; height: 80px; min-width: 0; flex: none; }
-[dir="rtl"] .ix-scale--smooth:not(.ix-scale--v) { transform: scaleX(-1); } /* low values start on the right, like the bands */
+/* a colour scale reads low → high from the left in both languages, as on any map */
 
 /* a screen that failed to draw (ErrorBoundary) */
 .crash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 20px; text-align: center; }

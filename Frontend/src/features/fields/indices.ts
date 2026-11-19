@@ -129,6 +129,12 @@ export function indexRampCss(ix: FieldIndex, contrast = false, dir = "90deg"): s
   return `linear-gradient(${dir}, ${cl.map((c) => `${c.color} ${pct(c.lo, 0)}% ${pct(c.hi, 100)}%`).join(", ")})`;
 }
 
+/** A small swatch of an index (menus, the layer button): its family's smooth ramp, low on the left. Class bands are
+ *  for the map legend, where there is room to read them. */
+export function indexChipCss(ix: FieldIndex): string {
+  return `linear-gradient(90deg, ${INDEX_INFO[ix].colors.join(", ")})`;
+}
+
 /** Colour of one value: its class colour, else its place on the smooth ramp. */
 export function indexColor(ix: FieldIndex, v: number | null | undefined): string {
   if (v == null) return "#C3CAD4";
