@@ -1,0 +1,22 @@
+# AgroSyntra on the cloud server: one address, like the computer's online link (Platform/scripts/online-server.mjs)
+#   /           the landing page (the app's demo, /?demo=1, opens the app)
+#   /site/...   the landing page's files and pages (privacy, terms, cookies)
+#   the rest    the web app, with /api forwarded to the API by its own server
+{$DOMAIN} {
+	encode zstd gzip
+
+	@front {
+		path /
+		not query demo=*
+	}
+	handle @front {
+		rewrite * /index.html
+		reverse_proxy landing:80
+	}
+	handle_path /site/* {
+		reverse_proxy landing:80
+	}
+	handle {
+		reverse_proxy web:80
+	}
+}

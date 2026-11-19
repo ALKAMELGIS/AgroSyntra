@@ -9,4 +9,5 @@ The phone app (Mobile/android/) and any browser use this server; no computer has
    cloud-config (deploy key + service keys) into "Cloud config". Nothing else to do.
 3. First boot (~10 min): Docker, clone, `.env` (fresh JWT and database passwords), HTTPS for `<ip>.sslip.io`
    (Caddy, Let's Encrypt), build and start. The address is announced on the phone app's channel.
+3b. The address opens the landing page at `/` (Caddyfile), the app on the same address behind it.
 4. Every 2 minutes `update.sh` follows `main`: a push redeploys by itself. Log: `/var/log/agrosyntra-update.log`.

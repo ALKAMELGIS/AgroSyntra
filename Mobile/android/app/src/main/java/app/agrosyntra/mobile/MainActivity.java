@@ -54,7 +54,9 @@ import android.view.WindowInsetsController;
 import android.webkit.MimeTypeMap;
 
 import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
+import android.webkit.WebResourceResponse;
 import androidx.webkit.WebViewFeature;
 
 import java.io.File;
@@ -98,6 +100,14 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private Uri photoUri;
     private String server;
+    /** The page of the app to open once the server is found (the landing page's "Sign in", "Start free"…). */
+    private String pendingPath;
+    private WebViewAssetLoader assets;
+
+    /** The landing page is inside the app (assets/site, built from Landing/ by the APK workflow), so it opens at once
+     *  and without the computer or the cloud server; its links into the app use this made-up host. */
+    private static final String SITE = "https://appassets.androidplatform.net/site/";
+    private static final String APP_LINK_HOST = "app.agrosyntra.invalid";
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -110,7 +120,25 @@ public class MainActivity extends Activity {
         fitSystemBars();
         askPermissions();
         server = prefs().getString(KEY_SERVER, null);
-        connect(null);
+        openSite();
+        lookAhead();
+    }
+
+    /** Finds the server in the background while the landing page shows, so "Sign in" opens the app at once. */
+    private void lookAhead() {
+        new Thread(() -> {
+            String announced = announced();
+            String found = announced != null && answers(announced) ? announced : server != null && answers(server) ? server : null;
+            if (found != null) main.post(() -> { server = found; prefs().edit().putString(KEY_SERVER, found).apply(); });
+        }).start();
+    }
+
+    /** The landing page from inside the app. */
+    private void openSite() {
+        ensureWeb();
+        root.removeAllViews();
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.loadUrl(SITE);
     }
 
     /** Android 15 draws apps under the status and navigation bars: keep the app clear of them (and of the keyboard),
@@ -145,7 +173,8 @@ public class MainActivity extends Activity {
                 if (url != null) {
                     server = url;
                     prefs().edit().putString(KEY_SERVER, url).apply();
-                    openApp();
+                    openApp(pendingPath != null ? pendingPath : "/dashboard");
+                    pendingPath = null;
                 } else {
                     showSetup(typed != null
                             ? "Could not reach AgroSyntra at " + Uri.parse(typed).getHost() + "."
@@ -263,6 +292,10 @@ public class MainActivity extends Activity {
         Button retry = button("Try again", true);
         col.addView(retry, full(28));
         retry.setOnClickListener(v -> connect(null));
+
+        Button home = button("Back to the home page", false);
+        col.addView(home, full(12));
+        home.setOnClickListener(v -> openSite());
 
         Button find = button("Find my computer on this Wi-Fi", false);
         col.addView(find, full(12));
@@ -421,9 +454,35 @@ public class MainActivity extends Activity {
             "f.onload=function(){var s=String(f.result);AgsNative.saveFile(a.getAttribute('download')||'file',b.type||'',s.slice(s.indexOf(',')+1));};" +
             "f.readAsDataURL(b);});};})();";
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    private void openApp() {
+    /** The app itself, at ``path`` on the server. */
+    private void openApp(String path) {
+        ensureWeb();
         root.removeAllViews();
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.loadUrl(server + path);
+    }
+
+    /** Serves assets/site at https://appassets.androidplatform.net/site/…; a page path without a file (/site/privacy)
+     *  gets the site's index.html, as on the web server. */
+    private WebResourceResponse sitePath(String path) {
+        String p = path.isEmpty() ? "index.html" : path;
+        String last = p.substring(p.lastIndexOf('/') + 1);
+        if (!last.contains(".")) p = "index.html";
+        try {
+            java.io.InputStream in = getAssets().open("site/" + p);
+            String ext = p.substring(p.lastIndexOf('.') + 1).toLowerCase();
+            String mime = "js".equals(ext) || "mjs".equals(ext) ? "text/javascript" : "css".equals(ext) ? "text/css" : "svg".equals(ext) ? "image/svg+xml"
+                    : "woff2".equals(ext) ? "font/woff2" : "woff".equals(ext) ? "font/woff" : "json".equals(ext) ? "application/json" : "html".equals(ext) ? "text/html"
+                    : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "html".equals(ext) || "js".equals(ext) || "css".equals(ext) ? "utf-8" : null, in);
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void ensureWeb() {
+        if (assets == null) assets = new WebViewAssetLoader.Builder().addPathHandler("/site/", this::sitePath).build();
         if (web == null) {
             web = new WebView(this);
             WebSettings s = web.getSettings();
@@ -447,8 +506,21 @@ public class MainActivity extends Activity {
             }
             web.setWebViewClient(new WebViewClient() {
                 @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                    return assets.shouldInterceptRequest(req.getUrl());
+                }
+
+                @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                     Uri u = req.getUrl();
+                    if ("appassets.androidplatform.net".equals(u.getHost())) return false; // the landing page's own pages
+                    if (APP_LINK_HOST.equals(u.getHost())) { // a landing-page link into the app
+                        String path = (u.getEncodedPath() == null || u.getEncodedPath().isEmpty() ? "/" : u.getEncodedPath()) + (u.getEncodedQuery() != null ? "?" + u.getEncodedQuery() : "");
+                        if (server != null) view.loadUrl(server + path);
+                        else { pendingPath = path; connect(null); }
+                        return true;
+                    }
+                    if (server == null) { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { } return true; }
                     String host = Uri.parse(server).getHost();
                     if (host != null && host.equals(u.getHost())) return false; // the app and the site (other port) stay inside
                     try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
@@ -463,7 +535,12 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                    if (req.isForMainFrame()) connect(null); // the computer restarted (new address) or went offline: look again
+                    // the computer restarted (new address) or went offline: look again (the landing page needs nothing)
+                    if (req.isForMainFrame() && !"appassets.androidplatform.net".equals(req.getUrl().getHost())) {
+                        String p = req.getUrl().getEncodedPath();
+                        pendingPath = p == null || p.isEmpty() || "/".equals(p) ? null : p;
+                        connect(null);
+                    }
                 }
             });
             web.setWebChromeClient(new WebChromeClient() {
@@ -510,8 +587,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.loadUrl(server + "/"); // the landing page first; its "Open the app" / "Sign in" go on to the app on the same address
     }
 
     @Override

@@ -5,8 +5,10 @@ RUN npm ci
 COPY . .
 ARG VITE_API_URL=""
 ARG VITE_APP_URL=""
+# "/site/" on the cloud server, where the landing page shares one address with the app (Platform/deploy/cloud)
+ARG VITE_BASE="/"
 ENV VITE_API_URL=$VITE_API_URL VITE_APP_URL=$VITE_APP_URL
-RUN npm run build
+RUN npx tsc -b && npx vite build --base "$VITE_BASE"
 
 FROM nginx:1.27-alpine
 COPY --from=build /app/dist /usr/share/nginx/html

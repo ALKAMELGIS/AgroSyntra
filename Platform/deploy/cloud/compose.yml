@@ -11,14 +11,20 @@ services:
       args:
         VITE_SITE_URL: ""
     ports: !reset []
+  # the landing page at / (built for /site/, its links into the app on the same address)
   landing:
-    profiles: ["site"]
+    build:
+      args:
+        VITE_API_URL: ""
+        VITE_APP_URL: "/"
+        VITE_BASE: "/site/"
+    ports: !reset []
   caddy:
     image: caddy:2
-    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN}", "--to", "web:80"]
+    environment: { DOMAIN: "${DOMAIN}" }
     ports: ["80:80", "443:443"]
-    volumes: [caddydata:/data, caddyconfig:/config]
-    depends_on: [web]
+    volumes: [./Platform/deploy/cloud/Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data, caddyconfig:/config]
+    depends_on: [web, landing]
     restart: unless-stopped
 volumes:
   caddydata:
