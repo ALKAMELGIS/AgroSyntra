@@ -3,7 +3,7 @@
 //   /site/...    the site's files and its pages (privacy, terms, cookies)
 //   /api/...     forwarded to the API on this computer (streams too: the Advisor's live progress)
 //   anything else  the web app (Frontend/dist-phone), its routes falling back to its index.html
-// The phone app opens /dashboard directly, so it never sees the landing page.
+// The phone app opens / too: the landing page first, then the app from its buttons.
 // Usage: node Platform/scripts/online-server.mjs <port> [api origin]
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, request } from "node:http";

@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
             });
         }
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.loadUrl(server + "/dashboard");
+        web.loadUrl(server + "/"); // the landing page first; its "Open the app" / "Sign in" go on to the app on the same address
     }
 
     @Override
