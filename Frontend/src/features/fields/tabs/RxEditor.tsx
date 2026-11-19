@@ -21,7 +21,9 @@ export const KINDS = [
 ] as const;
 export type RxKind = (typeof KINDS)[number]["id"];
 
-const RATE_RAMP = ["#F3E8FF", "#E4C9F5", "#D0A3EC", "#B87BE0", "#9A4FD1", "#7A2EB8", "#5A1A94"];
+/** Crops sown by weight (kg/ha), not by seed count: alfalfa, clovers, grasses, small grains, rice, sesame. */
+const SOWN_BY_WEIGHT = /alfalfa|lucerne|berseem|clover|rhodes|grass|wheat|barley|oat|rice|sesame|millet|برسيم|حجازي|قمح|شعير|شوفان|أرز|رز|سمسم|دخن|حشيش|ثيل/i;
+export const RATE_RAMP = ["#F3E8FF", "#E4C9F5", "#D0A3EC", "#B87BE0", "#9A4FD1", "#7A2EB8", "#5A1A94"];
 export function rateColorFor(v: number, lo: number, hi: number): string {
   if (!(hi > lo)) return RATE_RAMP[3];
   const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
@@ -318,7 +320,7 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
               </div>
             )}
             {kind === "planting"
-              ? <CropSelect value={p.name} onChange={(v) => upd({ name: v })} invalid={!!fieldErr.name} />
+              ? <CropSelect value={p.name} onChange={(v) => upd({ name: v, ...(p.unit === "seeds/ha" && SOWN_BY_WEIGHT.test(v) ? { unit: "kg/ha" } : {}) })} invalid={!!fieldErr.name} />
               : <input className={`input vra-in ${fieldErr.name ? "is-invalid" : ""}`} value={p.name} onChange={(e) => upd({ name: e.target.value })} placeholder="Product name" />}
             {fieldErr.name && <p className="vra-err">{fieldErr.name}</p>}
             {kind === "planting" && (

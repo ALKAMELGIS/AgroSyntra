@@ -17,7 +17,7 @@ import { OperationsTab } from "./OperationsTab";
 import { partName, ProductivitySummary } from "./ProductivitySummary";
 import { chosenMask, renderView, sharesOf, useZoneGrid, useZoneView, whereFromShapes, whereOf, zoneShapes, type Where, type ZoneViewState } from "./zoneView";
 import { ReportsTab } from "./ReportsTab";
-import { KINDS, rateColorFor, rxColor } from "./RxEditor";
+import { KINDS, RATE_RAMP, rateColorFor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
 
 const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
@@ -361,6 +361,8 @@ function project(fc: GeoJSON.FeatureCollection, w: number, h: number, pad = 10) 
   return (g: GeoJSON.Geometry): string => g.type === "Polygon" ? g.coordinates.map(ring).join("") : g.type === "MultiPolygon" ? g.coordinates.flatMap((p) => p.map(ring)).join("") : "";
 }
 
+/** The prescription at a glance: each zone in its rate's colour (light = less, dark = more) and nothing else, so the
+ *  picture says what the machine will do. One rate everywhere is one colour; trial check strips are hatched. */
 function RxThumb({ id }: { id: string }) {
   const d = useApi<Prescription>(`/prescriptions/${id}`, [id]);
   const p = d.data;
@@ -370,14 +372,37 @@ function RxThumb({ id }: { id: string }) {
   const vals = p.geojson.features.map(rate);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const path = project(p.geojson, 300, 190);
-  const nz = Math.max(1, ...p.geojson.features.map((f) => Number(f.properties?.zone) || 0));
   const strips = p.trial_geojson && p.trial?.enabled ? p.trial_geojson : null;
   return (
     <svg className="fp-rx-thumb" viewBox="0 0 300 190" aria-hidden>
-      <defs><pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0E1210" strokeWidth="1.2" strokeOpacity=".55" /></pattern></defs>
-      {p.geojson.features.map((f, i) => f.geometry && <path key={i} d={path(f.geometry)} fill={f.properties?.role === "control" ? rateColorFor(rate(f), lo, hi) : rxColor(Number(f.properties?.zone), nz, rate(f), lo, hi)} stroke="#0E1210" strokeOpacity=".7" strokeWidth={0.8} />)}
-      {strips?.features.map((f, i) => f.geometry && f.properties?.role === "control" && <path key={`s${i}`} d={path(f.geometry)} fill={`url(#hatch-${id})`} stroke="#0E1210" strokeWidth={0.8} />)}
+      <defs>
+        <pattern id={`hatch-${id}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity=".75" /></pattern>
+        <filter id={`lift-${id}`} x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" floodColor="#0E1210" floodOpacity=".25" /></filter>
+      </defs>
+      <g filter={`url(#lift-${id})`}>
+        {p.geojson.features.map((f, i) => {
+          if (!f.geometry) return null;
+          const c = rateColorFor(rate(f), lo, hi);
+          return <path key={i} d={path(f.geometry)} fill={c} stroke={c} strokeWidth={0.6} strokeLinejoin="round" />;
+        })}
+      </g>
+      {strips?.features.map((f, i) => f.geometry && f.properties?.role === "control" && <path key={`s${i}`} d={path(f.geometry)} fill={`url(#hatch-${id})`} stroke="#FFFFFF" strokeOpacity=".9" strokeWidth={1} />)}
     </svg>
+  );
+}
+
+/** Under the picture: the rate scale (lowest to highest, in the map's colours), or the one rate used everywhere. */
+function RxKey({ lo, hi, unit, fmt }: { lo: number; hi: number; unit: string; fmt: (v: number) => string }) {
+  const ar = currentLang() === "ar";
+  if (!(hi > lo)) {
+    return <span className="fp-rx-key"><i style={{ background: rateColorFor(lo, lo, hi) }} /><span className="num" data-no-i18n>{fmt(lo)} {unit}</span><span className="subtle">{ar ? "· نفس المعدل في كل الحقل" : "· the same rate everywhere"}</span></span>;
+  }
+  return (
+    <span className="fp-rx-key" dir="ltr">
+      <span className="num" data-no-i18n>{fmt(lo)}</span>
+      <i className="fp-rx-ramp" style={{ background: `linear-gradient(90deg, ${RATE_RAMP.join(", ")})` }} />
+      <span className="num" data-no-i18n>{fmt(hi)} {unit}</span>
+    </span>
   );
 }
 
@@ -420,9 +445,15 @@ export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; z
                     <small className="subtle">{currentLang() === "ar" ? "مبنية على " : "Based on "}{zm ? (zm.source === "productivity" ? t("Productivity map") : zm.source === "vegetation" ? t("Vegetation map") : zm.name) : t("zones")}</small>
                     <RxThumb id={p.id} />
                     <span className="fp-rx-lines">
-                      {p.summary.products.map((s) => {
+                      {p.summary.products.map((s, si) => {
                         const rates = s.per_zone.map((z) => z.rate);
-                        return <span key={s.name} className="num">{s.name} {rates.length ? `${fmt(Math.min(...rates))}–${fmt(Math.max(...rates))}` : fmt(s.avg_rate)} {s.unit}</span>;
+                        const lo = rates.length ? Math.min(...rates) : s.avg_rate, hi = rates.length ? Math.max(...rates) : s.avg_rate;
+                        return (
+                          <span key={s.name} className="fp-rx-prod">
+                            <b>{s.name}</b>
+                            {si === 0 ? <RxKey lo={lo} hi={hi} unit={s.unit} fmt={fmt} /> : <span className="num" data-no-i18n>{hi > lo ? `${fmt(lo)}–${fmt(hi)}` : fmt(lo)} {s.unit}</span>}
+                          </span>
+                        );
                       })}
                     </span>
                   </button>
