@@ -985,7 +985,7 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/dashboard`);
-  await expect(page.getByText("Alerts about your fields will appear here.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set up your farm in three steps" })).toBeVisible(); // a new farm: the home page shows the first steps
   await page.goto(`${APP}/operations`);
   await expect(page.getByRole("heading", { name: "Add a field first" })).toBeVisible();
   await page.goto(`${APP}/fields`);

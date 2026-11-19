@@ -208,7 +208,7 @@ export default function HomePage() {
                     ))}
                   </ul>
                 ) : !alerts.data ? <div className="hm-loading" aria-busy="true"><span className="spinner" /></div>
-                  : <p className="hm-calm">No alerts — your fields look fine.</p>}
+                  : <p className="hm-calm">{list.length ? "No alerts — your fields look fine." : "Alerts about your fields will appear here."}</p>}
               </section>
             </div>
 

@@ -226,7 +226,7 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
   const toast = useToast();
   const locked = (k: FieldIndex) => !has(featureOf(k));
   const pick = (k: FieldIndex) => {
-    if (locked(k)) { toast(`${INDEX_INFO[k].label} is included in the Basic plan and above — see Billing to upgrade`); return; }
+    if (locked(k)) { toast(`${INDEX_INFO[k].label} is included in the Basic plan and above — see Billing to upgrade`); setMenu(false); return; }
     setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); setMenu(false);
   };
   const pickComposite = (c: Composite) => { setMapLayer({ kind: "satellite", composite: c }); setIndexLayerVisible(true); setMenu(false); };
