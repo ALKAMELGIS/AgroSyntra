@@ -45,6 +45,13 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+import android.content.ContentValues;
+import android.os.Environment;
+import android.util.Base64;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.MimeTypeMap;
 
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewCompat;
@@ -98,10 +105,27 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0F3D27"));
         setContentView(root);
+        fitSystemBars();
         askPermissions();
         server = prefs().getString(KEY_SERVER, null);
         connect(null);
+    }
+
+    /** Android 15 draws apps under the status and navigation bars: keep the app clear of them (and of the keyboard),
+     *  with the brand green behind the bars and light bar icons. */
+    private void fitSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return WindowInsets.CONSUMED;
+            });
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
     }
 
     /** Where AgroSyntra is now: the address the computer announced (works on mobile data and any Wi-Fi), else the
@@ -386,6 +410,17 @@ public class MainActivity extends Activity {
             "clearWatch:function(id){clearInterval(watches[id]);delete watches[id];delete cb[id];}};" +
             "try{Object.defineProperty(navigator,'geolocation',{value:g,configurable:true});}catch(x){}})();";
 
+    /** The web app saves reports and exports by clicking a link to a blob; a WebView ignores those, so the file is read
+     *  in the page and handed to AgsNative.saveFile, which keeps it in Downloads and opens it. */
+    private static final String SAVE_SHIM =
+            "(function(){if(window.__agsSaveShim||!window.AgsNative)return;window.__agsSaveShim=1;" +
+            "var click=HTMLAnchorElement.prototype.click;" +
+            "HTMLAnchorElement.prototype.click=function(){var a=this,h=a.href||'';" +
+            "if(!(a.hasAttribute('download')&&(h.indexOf('blob:')===0||h.indexOf('data:')===0)))return click.call(a);" +
+            "fetch(h).then(function(r){return r.blob();}).then(function(b){var f=new FileReader();" +
+            "f.onload=function(){var s=String(f.result);AgsNative.saveFile(a.getAttribute('download')||'file',b.type||'',s.slice(s.indexOf(',')+1));};" +
+            "f.readAsDataURL(b);});};})();";
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void openApp() {
         root.removeAllViews();
@@ -408,6 +443,7 @@ public class MainActivity extends Activity {
                 Set<String> any = new HashSet<>();
                 any.add("*");
                 WebViewCompat.addDocumentStartJavaScript(web, GEO_SHIM, any);
+                WebViewCompat.addDocumentStartJavaScript(web, SAVE_SHIM, any);
             }
             web.setWebViewClient(new WebViewClient() {
                 @Override
@@ -422,6 +458,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     view.evaluateJavascript(GEO_SHIM, null);
+                    view.evaluateJavascript(SAVE_SHIM, null);
                 }
 
                 @Override
@@ -531,6 +568,50 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void locate(int id) {
             main.post(() -> locateNow(id));
+        }
+
+        /** A report or export from the web app (base64): kept in Downloads (Android 10+) and opened in a viewer. */
+        @JavascriptInterface
+        public void saveFile(String name, String mime, String base64) {
+            new Thread(() -> saveAndOpen(name, mime, base64)).start();
+        }
+    }
+
+    private void saveAndOpen(String rawName, String mime, String base64) {
+        String name = rawName.replaceAll("[\\\\/:*?\"<>|]+", "_");
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            if (mime == null || mime.isEmpty()) {
+                String ext = MimeTypeMap.getFileExtensionFromUrl(name.replace(' ', '_'));
+                mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext == null ? "" : ext.toLowerCase());
+                if (mime == null) mime = "application/octet-stream";
+            }
+            boolean inDownloads = false;
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AgroSyntra");
+                Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (u != null) {
+                    try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (o != null) { o.write(bytes); inDownloads = true; } }
+                }
+            }
+            File dir = new File(getCacheDir(), "reports");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            File f = new File(dir, name);
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes); }
+            Uri open = FileProvider.getUriForFile(this, "app.agrosyntra.mobile.files", f);
+            final String type = mime;
+            final boolean saved = inDownloads;
+            main.post(() -> {
+                Toast.makeText(this, saved ? "Saved in Downloads/AgroSyntra: " + name : name, Toast.LENGTH_LONG).show();
+                Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(open, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(Intent.createChooser(view, name)); } catch (ActivityNotFoundException ignored) { }
+            });
+        } catch (Exception e) {
+            main.post(() -> Toast.makeText(this, "Could not save " + name, Toast.LENGTH_LONG).show());
         }
     }
 

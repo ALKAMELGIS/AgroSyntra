@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace "app.agrosyntra.mobile"
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "app.agrosyntra.mobile"
         minSdk 24
-        targetSdk 34
+        targetSdk 35
         versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
-        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         // the channel the computer announces its address on (Platform/scripts/phone-link.ps1 reads the same file)
         buildConfigField "String", "CHANNEL", "\"" + file("../channel.txt").text.trim() + "\""
     }
@@ -48,6 +48,6 @@ android {
 }
 
 dependencies {
-    implementation "androidx.core:core:1.12.0"
-    implementation "androidx.webkit:webkit:1.8.0"
+    implementation "androidx.core:core:1.13.1"
+    implementation "androidx.webkit:webkit:1.12.1"
 }
