@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark";
 
@@ -57,9 +57,31 @@ export function Badge({ tone, children }: { tone?: "green" | "warn" | "danger" |
   return <span className={`badge ${tone ? `badge-${tone}` : ""}`}>{children}</span>;
 }
 
+/** A row of tabs. When they don't fit (a phone), the row scrolls sideways: the chosen tab is kept in view, and a soft
+ *  fade shows on whichever side has more tabs (the left in Arabic, the right in English). */
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const fades = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const pos = Math.abs(el.scrollLeft); // negative in a right-to-left row
+    const rtl = getComputedStyle(el).direction === "rtl";
+    const moreStart = max > 2 && pos > 2, moreEnd = max > 2 && pos < max - 2;
+    el.style.setProperty("--fade-l", (rtl ? moreEnd : moreStart) ? "28px" : "0px");
+    el.style.setProperty("--fade-r", (rtl ? moreStart : moreEnd) ? "28px" : "0px");
+  }, []);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    fades();
+    const ro = new ResizeObserver(fades);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, fades]);
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={row} onScroll={fades}>
       {tabs.map((t) => (
         <button key={t.id} role="tab" className="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}>{t.label}</button>
       ))}

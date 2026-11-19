@@ -1,3 +1,4 @@
+import { currentLang, t } from "@/lib/i18n";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Trash2, Upload, X } from "lucide-react";
@@ -182,7 +183,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
             <div className="grow" style={{ minWidth: 0 }}>
               <h2 className="fdx-title truncate" title={field.name}>{side && tool ? `${TOOL_TITLE[tool.kind]} · ${field.name}` : field.name}</h2>
               <div className="fdx-meta num">
-                <span>{ha(field.area_ha, 2)}{crop ? `, ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}` : ", No crop"}</span>
+                <span>{ha(field.area_ha, 2)}{crop ? `, ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}` : (currentLang() === "ar" ? "، " : ", ") + t("No crop")}</span>
                 {season && <span>{season.name}</span>}
                 {farm && <span className="fdx-hide-sm">{farm.name}</span>}
                 {field.status !== "active" && <Badge tone={field.status === "archived" ? "danger" : "warn"}>{STATUS_LABEL[field.status]}</Badge>}

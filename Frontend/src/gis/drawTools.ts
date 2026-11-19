@@ -110,10 +110,11 @@ export function simplify(pts: LngLat[], proj: Projector, tolPx = 2.5): LngLat[] 
   while (stack.length) {
     const [s, e] = stack.pop()!;
     const a = px[s], b = px[e];
-    const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy) || 1;
+    const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy);
     let far = -1, fd = 0;
     for (let i = s + 1; i < e; i++) {
-      const d = Math.abs(vy * (px[i].x - a.x) - vx * (px[i].y - a.y)) / len;
+      // a loop that ends where it began (a freehand ring) has no chord: measure from the start point instead
+      const d = len < 1e-9 ? Math.hypot(px[i].x - a.x, px[i].y - a.y) : Math.abs(vy * (px[i].x - a.x) - vx * (px[i].y - a.y)) / len;
       if (d > fd) { fd = d; far = i; }
     }
     if (far > 0 && fd > tolPx) { keep[far] = 1; stack.push([s, far], [far, e]); }

@@ -1,5 +1,5 @@
 import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
-import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
+import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent, type MapTouchEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -132,6 +132,8 @@ function labelPoint(g: GeoJSON.Geometry): [number, number] | null {
   return [cx / (3 * a2), cy / (3 * a2)];
 }
 
+/** A finger, not a mouse (phones, tablets, the Android and iPhone apps): bigger corners to grab. */
+const COARSE = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 /** Below this zoom a click while drawing zooms toward the spot instead of adding a corner. */
 const MIN_DRAW_ZOOM = 12;
 /** First view for an account without fields: the Gulf, where AgroSyntra's farms are (fields, once added, are fitted). */
@@ -408,7 +410,7 @@ export function GisMap(p: Props) {
       m.addLayer({ id: "edit-fill", type: "fill", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#6FD9A0", "fill-opacity": 0.18 } });
       m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#6FD9A0", "line-width": 2 } });
       m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0E1210", "circle-opacity": 0.7, "circle-stroke-color": "#6FD9A0", "circle-stroke-width": 1.5 } });
-      m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
+      m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": COARSE ? 9 : 6, "circle-color": "#ffffff", "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
       m.addSource("aoi", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "aoi-fill", type: "fill", source: "aoi", paint: { "fill-color": "#6FD9A0", "fill-opacity": 0.12 } });
       m.addLayer({ id: "aoi-casing", type: "line", source: "aoi", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0A0E0C", "line-width": 7, "line-opacity": 0.75 } });
@@ -444,7 +446,7 @@ export function GisMap(p: Props) {
 
     const proj = m as unknown as Projector;
     /** The point a click / move means: snapped to a field's vertex or edge (or the first corner, to close), or kept at 45° with Shift. */
-    const pointFor = (e: MapMouseEvent): { ll: LngLat; snap: SnapKind | null } => {
+    const pointFor = (e: MapMouseEvent | MapTouchEvent): { ll: LngLat; snap: SnapKind | null } => {
       const L = live.current;
       const raw: LngLat = [e.lngLat.lng, e.lngLat.lat];
       const shift = e.originalEvent.shiftKey;
@@ -532,48 +534,64 @@ export function GisMap(p: Props) {
       if ((cbs.current.drawing && live.current.shape === "polygon") || toolRef.current?.kind === "line") finishRef.current(null);
     });
     // a press while the camera is still flying (opening fit, a search jump) stops it where it is, as the map's own drag did
-    m.on("mousedown", () => { if ((cbs.current.drawing || toolRef.current) && m.isMoving()) m.stop(); });
+    // Every press, drag and release below is handled for a mouse and for one finger alike (phones and tablets:
+    // the Android and iPhone apps), so freehand, rectangle, circle and boundary editing work by touch too.
+    type PE = MapMouseEvent | MapTouchEvent;
+    const isTouch = (e: PE) => !(e.originalEvent instanceof MouseEvent);
+    /** The left mouse button, or a single finger (two fingers pinch-zoom the map). */
+    const primary = (e: PE) => (isTouch(e) ? (e as MapTouchEvent).points.length === 1 : (e.originalEvent as MouseEvent).button === 0);
+    const shiftOf = (e: PE) => !!(e.originalEvent as MouseEvent).shiftKey;
+    const both = (type: "down" | "move" | "up", fn: (e: PE) => void, layer?: string) => {
+      const [mouse, touch] = type === "down" ? ["mousedown", "touchstart"] : type === "move" ? ["mousemove", "touchmove"] : ["mouseup", "touchend"];
+      if (layer) { m.on(mouse as "mousedown", layer, fn); m.on(touch as "touchstart", layer, fn); } else { m.on(mouse as "mousedown", fn); m.on(touch as "touchstart", fn); }
+    };
+    both("down", () => { if ((cbs.current.drawing || toolRef.current) && m.isMoving()) m.stop(); });
     // rectangle / circle: press-and-drag draws it in one gesture (a click, release, click still works)
-    m.on("mousedown", (e) => {
+    both("down", (e) => {
       const L = live.current;
       if (!cbs.current.drawing || L.mode !== "draw" || (L.shape !== "rectangle" && L.shape !== "circle") || L.draft.length
-        || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
+        || !primary(e) || m.getZoom() < MIN_DRAW_ZOOM) return;
       e.preventDefault();
       e.originalEvent.stopPropagation();
       shapeDrag.current = { x: e.point.x, y: e.point.y };
       setDraft([pointFor(e).ll]);
     });
     // freehand: press and drag around the field
-    m.on("mousedown", (e) => {
-      if (!cbs.current.drawing || live.current.mode !== "draw" || live.current.shape !== "freehand" || e.originalEvent.button !== 0 || m.getZoom() < MIN_DRAW_ZOOM) return;
+    both("down", (e) => {
+      if (!cbs.current.drawing || live.current.mode !== "draw" || live.current.shape !== "freehand" || !primary(e) || m.getZoom() < MIN_DRAW_ZOOM) return;
       e.preventDefault();
       e.originalEvent.stopPropagation();
+      if (isTouch(e)) e.originalEvent.preventDefault(); // the finger draws: no page scroll, no copied mouse events
       m.dragPan.disable();
       freehand.current = [[e.lngLat.lng, e.lngLat.lat]];
       setDraft([...freehand.current]);
     });
     // move the whole boundary
-    m.on("mousedown", "edit-fill", (e) => {
-      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "move" || !editRef.current) return;
+    both("down", (e) => {
+      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "move" || !editRef.current || !primary(e)) return;
       e.preventDefault();
+      if (isTouch(e)) e.originalEvent.preventDefault();
       pushHist(editRef.current);
       moveFrom.current = [e.lngLat.lng, e.lngLat.lat];
       m.dragPan.disable();
       m.getCanvas().style.cursor = "move";
-    });
+    }, "edit-fill");
     m.on("mouseout", () => setCursor(null));
 
     // vertex dragging / deleting
-    m.on("mousedown", "edit-vertex", (e) => {
-      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "vertices") return;
+    both("down", (e) => {
+      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "vertices" || !primary(e)) return;
+      const f = (e as PE & { features?: GeoJSON.Feature[] }).features?.[0];
+      if (!f) return;
       e.preventDefault();
-      const { p: pi, r, i } = e.features![0].properties as { p: number; r: number; i: number };
+      if (isTouch(e)) e.originalEvent.preventDefault();
+      const { p: pi, r, i } = f.properties as { p: number; r: number; i: number };
       dragging.current = { p: pi, r, i };
       if (editRef.current) pushHist(editRef.current);
       m.dragPan.disable();
       m.getCanvas().style.cursor = "grabbing";
-    });
-    m.on("mousemove", (e) => {
+    }, "edit-vertex");
+    both("move", (e) => {
       const d = dragging.current;
       if (d && editRef.current) {
         const { ll: pt, snap } = pointFor(e);
@@ -596,10 +614,10 @@ export function GisMap(p: Props) {
       }
       if ((cbs.current.drawing && live.current.mode === "draw") || toolRef.current?.kind === "line") {
         const r = pointFor(e);
-        setCursor({ ll: r.ll, px: m.project(r.ll), snap: r.snap, shift: e.originalEvent.shiftKey });
+        setCursor({ ll: r.ll, px: m.project(r.ll), snap: r.snap, shift: shiftOf(e) });
       }
     });
-    m.on("mouseup", (e) => {
+    both("up", (e) => {
       if (shapeDrag.current) {
         const start = shapeDrag.current; shapeDrag.current = null;
         suppressClick.current = true; // the click that follows this release is part of the same gesture
@@ -607,7 +625,7 @@ export function GisMap(p: Props) {
         const L = live.current;
         if (Math.hypot(e.point.x - start.x, e.point.y - start.y) < 6 || !L.draft.length) return; // a plain click: the next click finishes it
         const a = L.draft[0], pt = pointFor(e).ll;
-        finishRef.current(L.shape === "rectangle" ? rectangle(a, pt, proj, e.originalEvent.shiftKey) : circle(a, distanceM(a, pt)));
+        finishRef.current(L.shape === "rectangle" ? rectangle(a, pt, proj, shiftOf(e)) : circle(a, distanceM(a, pt)));
         return;
       }
       if (freehand.current) {

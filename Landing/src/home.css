@@ -391,6 +391,8 @@ em { font-style: normal; color: var(--ink-3); }
    itself (none, to hide a strip) keeps it. */
 :root { --sb-thumb: rgba(14, 18, 16, .3); --sb-thumb-hover: rgba(14, 18, 16, .48); --sb-rim: rgba(255, 255, 255, .6); --sb-shine: rgba(255, 255, 255, .28); }
 :root[data-theme="dark"] { --sb-thumb: rgba(255, 255, 255, .16); --sb-thumb-hover: rgba(255, 255, 255, .3); --sb-rim: rgba(255, 255, 255, .14); --sb-shine: rgba(255, 255, 255, .12); }
+/* only with a mouse: on phones and tablets the system's own bars appear while scrolling and then fade away */
+@media (hover: hover) and (pointer: fine) {
 ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
@@ -402,4 +404,5 @@ em { font-style: normal; color: var(--ink-3); }
 ::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, var(--sb-shine), transparent 70%); }
 ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--sb-thumb-hover); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--sb-thumb-hover); }
+}
 @supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--sb-thumb) transparent; } }

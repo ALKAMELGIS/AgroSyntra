@@ -417,7 +417,7 @@ export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; z
                   <button key={p.id} type="button" className="fp-rx" onClick={() => onOpen(p.id)}>
                     <span className="fp-rx-top subtle"><k.icon size={14} /> {date(p.application_date ?? p.created_at)}{p.summary.valid === false || zm?.stale ? <span className="fp-rx-warn">Check</span> : null}</span>
                     <b className="fp-rx-title">{p.name || k.label}</b>
-                    <small className="subtle">Based on {zm ? (zm.source === "productivity" ? "Productivity map" : zm.source === "vegetation" ? "Vegetation map" : zm.name) : "zones"}</small>
+                    <small className="subtle">{currentLang() === "ar" ? "مبنية على " : "Based on "}{zm ? (zm.source === "productivity" ? t("Productivity map") : zm.source === "vegetation" ? t("Vegetation map") : zm.name) : t("zones")}</small>
                     <RxThumb id={p.id} />
                     <span className="fp-rx-lines">
                       {p.summary.products.map((s) => {

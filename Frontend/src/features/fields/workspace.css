@@ -866,7 +866,6 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
   .fp-rx--new { min-height: 0; flex-direction: row; gap: 10px; padding: 14px; }
   .fp-rx--new small { display: none; }
   .fp-rx-thumb { height: 140px; }
-  .fdx--page .fdx-tabs .tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
   .fdx--page .fdx-tabs .tab { flex: none; }
 }
 
