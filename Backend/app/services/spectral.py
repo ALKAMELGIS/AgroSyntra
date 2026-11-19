@@ -514,7 +514,7 @@ def geotiff(scene: dict, geom4326, *, bands: list[str] | None = None, expr: str 
     }
     with MemoryFile() as mem:
         with mem.open(**profile) as dst:
-            for i, (arr, name) in enumerate(zip(layers, names), start=1):
+            for i, (arr, name) in enumerate(zip(layers, names, strict=False), start=1):
                 dst.write(arr, i)
                 dst.set_band_description(i, name[:200])
             dst.update_tags(

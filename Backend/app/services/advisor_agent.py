@@ -1,3 +1,4 @@
+# ruff: noqa: E501 - the model's prompts and tool descriptions stay whole, one per line
 """The Advisor as an agent: Claude answers by calling tools that read the organization's real data when it needs it.
 
 Tools read the database and the platform's data services directly — satellite index history, weather (forecast, past
@@ -14,8 +15,8 @@ from __future__ import annotations
 
 import base64
 import json
-import time
 import re
+import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
