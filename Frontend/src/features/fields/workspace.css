@@ -1612,7 +1612,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .sm-bar > :first-child { flex: 1; min-width: 0; }
 .sm-form { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .sm-form h3 { margin: 0; font-size: 15px; }
-.sm-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sm-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .sm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-2); }
 .sm-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sm-view { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }

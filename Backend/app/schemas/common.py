@@ -426,6 +426,7 @@ class SamplingZonesIn(BaseModel):
     name: str = "Soil sampling map"
     zone_size_ha: float = Field(default=5, ge=0.5, le=50)
     complexity: str = Field(default="medium", pattern="^(low|medium|high)$")
+    shape: str = Field(default="natural", pattern="^(natural|compact)$")
     match_vra: bool = False
     source_zone_map_id: uuid.UUID | None = None
 

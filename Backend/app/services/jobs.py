@@ -229,7 +229,7 @@ def _sampling_zones(db, job: Job) -> dict:
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
-    out = zoning.adaptive_zones(g, field.area_ha, p["zone_size_ha"], complexity=p["complexity"], on_progress=_progress(db, job), crop_windows=crop_windows(db, field.id))
+    out = zoning.adaptive_zones(g, field.area_ha, p["zone_size_ha"], complexity=p["complexity"], shape=p.get("shape", "natural"), on_progress=_progress(db, job), crop_windows=crop_windows(db, field.id))
     zm = save_zone_map(db, job, field, out, source="sampling", method="adaptive", n_zones=out["stats"]["count"], params=p)
     return {"zone_map_id": str(zm.id), "scenes": len(out["scenes"]), **out["stats"]}
 

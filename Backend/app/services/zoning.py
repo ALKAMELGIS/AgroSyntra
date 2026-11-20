@@ -603,6 +603,114 @@ def _superpixel_labels(pi: np.ndarray, valid: np.ndarray, n_target: int, value_p
 
 COMPLEXITY_WEIGHTS = {"low": 0.12, "medium": 0.4, "high": 0.85}
 
+# natural zones: how much the productivity is smoothed first (pixels) and how many value bands it is cut into
+NATURAL_SETTINGS = {"low": (3, 3), "medium": (2, 4), "high": (1, 5)}
+
+
+def _box_blur(a: np.ndarray, valid: np.ndarray, r: int) -> np.ndarray:
+    """Mean over a (2r+1)² window, counting only valid pixels (summed-area tables, no SciPy)."""
+    if r <= 0:
+        return a.copy()
+    v = np.where(valid, a, 0.0).astype(np.float64)
+    c = valid.astype(np.float64)
+    def win(x: np.ndarray) -> np.ndarray:
+        p = np.pad(x, r + 1, mode="constant")
+        s = p.cumsum(0).cumsum(1)
+        n = 2 * r + 1
+        return s[n:, n:] - s[:-n, n:] - s[n:, :-n] + s[:-n, :-n]
+    num, den = win(v), win(c)
+    h, w = a.shape
+    num, den = num[:h, :w], den[:h, :w]
+    return np.where(den > 0, num / np.maximum(den, 1), 0.0)
+
+
+def _components(classes: np.ndarray, valid: np.ndarray) -> tuple[np.ndarray, int]:
+    """4-connected regions of equal class (flood fill)."""
+    h, w = classes.shape
+    lab = np.zeros((h, w), dtype=np.int32)
+    n = 0
+    for y0, x0 in zip(*np.nonzero(valid), strict=True):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        c = classes[y0, x0]
+        lab[y0, x0] = n
+        stack = [(y0, x0)]
+        while stack:
+            y, x = stack.pop()
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < h and 0 <= xx < w and valid[yy, xx] and not lab[yy, xx] and classes[yy, xx] == c:
+                    lab[yy, xx] = n
+                    stack.append((yy, xx))
+    return lab, n
+
+
+def _split(ys: np.ndarray, xs: np.ndarray, k: int) -> np.ndarray:
+    """Cuts one patch into k parts by position (k-means seeded far apart), so a large patch becomes k zones of similar size."""
+    pts = np.stack([ys, xs], 1).astype(np.float64)
+    cen = [pts[np.argmin(((pts - pts.mean(0)) ** 2).sum(1))]]
+    for _ in range(1, k):
+        d = np.min([((pts - c) ** 2).sum(1) for c in cen], axis=0)
+        cen.append(pts[int(np.argmax(d))])
+    cen = np.array(cen)
+    lab = np.zeros(len(pts), dtype=np.int64)
+    for _ in range(15):
+        lab = np.argmin(((pts[:, None, :] - cen[None]) ** 2).sum(2), 1)
+        for i in range(k):
+            m = lab == i
+            if m.any():
+                cen[i] = pts[m].mean(0)
+    return lab
+
+
+def _natural_labels(pi: np.ndarray, valid: np.ndarray, n_target: int, complexity: str) -> np.ndarray:
+    """Zones that follow the field itself: the productivity is cut into a few value bands, every connected patch of a
+    band is a zone, patches much larger than the target size are split, and slivers join the neighbour they touch most.
+    Shapes come from the data (wet corners, sandy streaks, headlands), not from a grid."""
+    ys, xs = np.nonzero(valid)
+    if xs.size < n_target * 4:
+        raise BadRequest("Not enough valid pixels for this zone size — pick a larger zone size")
+    radius, bands = NATURAL_SETTINGS.get(complexity, NATURAL_SETTINGS["medium"])
+    sm = _box_blur(pi.astype(np.float64), valid, radius)
+    edges = np.quantile(sm[valid], np.linspace(0, 1, bands + 1)[1:-1])
+    classes = np.where(valid, np.searchsorted(edges, sm) + 1, 0).astype(np.int32)
+    comp, n = _components(classes, valid)
+    target = xs.size / n_target
+    out = np.zeros_like(comp)
+    nxt = 0
+    for i in range(1, n + 1):
+        cy, cx = np.nonzero(comp == i)
+        k = max(1, round(cy.size / target))
+        parts = _split(cy, cx, k) if k > 1 else np.zeros(cy.size, dtype=np.int64)
+        out[cy, cx] = parts + nxt + 1
+        nxt += k
+    # slivers (under a third of the target size) join the neighbour they share the longest edge with
+    h, w = out.shape
+    for _ in range(3):
+        ids, counts = np.unique(out[valid], return_counts=True)
+        small = [int(z) for z, c in zip(ids, counts, strict=True) if c < target / 3]
+        if not small:
+            break
+        for z in small:
+            zy, zx = np.nonzero(out == z)
+            if not zy.size:
+                continue
+            nb: dict[int, int] = {}
+            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                yy, xx = np.clip(zy + dy, 0, h - 1), np.clip(zx + dx, 0, w - 1)
+                for v in out[yy, xx]:
+                    if v and v != z:
+                        nb[int(v)] = nb.get(int(v), 0) + 1
+            if nb:
+                out[zy, zx] = max(nb, key=nb.get)
+    # renumber 1..N, ordered top-left to bottom-right so sample numbers read across the field
+    ids = [int(z) for z in np.unique(out[valid]) if z]
+    order = sorted(ids, key=lambda z: tuple(np.round(np.argwhere(out == z).mean(0) / max(h, w) * 8)))
+    final = np.zeros_like(out)
+    for j, z in enumerate(order, 1):
+        final[out == z] = j
+    return final
+
 
 def adaptive_zones(
     geom4326,
@@ -615,6 +723,7 @@ def adaptive_zones(
     today: date | None = None,
     on_progress: "Callable[[float], None] | None" = None,
     crop_windows: list[tuple[date, date]] | None = None,
+    shape: str = "natural",
 ) -> dict[str, Any]:
     """Soil-sampling zones sized to a target hectare count, following the field's own productivity texture
     rather than fixed squares — each zone also gets a homogeneity score (how uniform it is internally)."""
@@ -628,7 +737,10 @@ def adaptive_zones(
     n_target = max(2, round(field_area_ha / zone_size_ha))
     if n_target > MAX_ADAPTIVE_ZONES:
         raise BadRequest(f"That zone size would need about {n_target} zones; raise it (max {MAX_ADAPTIVE_ZONES} zones per field)")
-    labels = _superpixel_labels(pi, valid, n_target, COMPLEXITY_WEIGHTS.get(complexity, 0.4))
+    if shape == "compact":
+        labels = _superpixel_labels(pi, valid, n_target, COMPLEXITY_WEIGHTS.get(complexity, 0.4))
+    else:
+        labels = _natural_labels(pi, valid, n_target, complexity)
     n_actual = int(labels.max())
     zones = vectorize(labels, valid, ref.transform, ref.crs, ref.geom_proj, n_actual, pi, min_pixels=4, tolerance=2.0)
     global_spread = float(np.percentile(pi[valid], 90) - np.percentile(pi[valid], 10)) or 1.0

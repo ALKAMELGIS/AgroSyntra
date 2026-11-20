@@ -124,7 +124,7 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
   const toast = useToast();
   const [matchVra, setMatchVra] = useState(false);
   const [vraId, setVraId] = useState(vraMaps[0]?.id ?? "");
-  const [f, setF] = useState({ name: "Soil sampling map", zone_size_ha: 5, start_number: 1, complexity: "medium" as "low" | "medium" | "high" });
+  const [f, setF] = useState({ name: "Soil sampling map", zone_size_ha: 5, start_number: 1, complexity: "medium" as "low" | "medium" | "high", shape: "natural" as "natural" | "compact" });
   const [withPoints, setWithPoints] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const job = useJob(jobId, (j) => {
@@ -152,7 +152,7 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
         toast(`${zm.zones.length} zones matched from VRA map`);
         await finish(zm.id);
       } else {
-        const r = await api<Job & { async?: boolean }>(`/fields/${field.id}/sampling-zones`, { body: { name: f.name, zone_size_ha: f.zone_size_ha, complexity: f.complexity } });
+        const r = await api<Job & { async?: boolean }>(`/fields/${field.id}/sampling-zones`, { body: { name: f.name, zone_size_ha: f.zone_size_ha, complexity: f.complexity, shape: f.shape } });
         setJobId(r.id);
       }
     } catch (e) { toast(errorMessage(e), true); }
@@ -190,8 +190,9 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
             ) : <Alert tone="warning"><Layers size={16} /> No productivity zone map yet — build one in the Productivity tab first, or uncheck this to build fresh zones.</Alert>
           ) : (
             <div className="sm-fields">
+              <Field label="Zone shape"><Select value={f.shape} onChange={(e) => setF({ ...f, shape: e.target.value as typeof f.shape })} options={[{ value: "natural", label: "Natural" }, { value: "compact", label: "Compact" }]} /></Field>
               <Field label="Zone size (ha)"><Input type="number" min={0.5} max={50} step={0.5} value={f.zone_size_ha} onChange={(e) => setF({ ...f, zone_size_ha: Number(e.target.value) })} /></Field>
-              <Field label="Zone complexity"><Select value={f.complexity} onChange={(e) => setF({ ...f, complexity: e.target.value as typeof f.complexity })} options={[{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]} /></Field>
+              <Field label="Detail"><Select value={f.complexity} onChange={(e) => setF({ ...f, complexity: e.target.value as typeof f.complexity })} options={[{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]} /></Field>
               <Field label="Numbering starts at"><Input type="number" min={0} value={f.start_number} onChange={(e) => setF({ ...f, start_number: Number(e.target.value) })} /></Field>
             </div>
           )}
