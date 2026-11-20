@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { zonePalette } from "@/gis/mapStyle";
 import { Alert, Badge, Button, Empty, Field, Input, Modal, Progress, Segmented, Select, Spinner, useToast } from "@/design-system/components";
+import { addLayers, patchLayer, type GisLayer } from "@/features/gis/store";
 import { api, download, type FieldT, type Job, type SamplePointT, type SamplingPlanT, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, ha } from "@/lib/format";
@@ -209,54 +210,170 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
 
       {!samplingMaps.length && !jobId && <Empty icon={<Grid3x3 size={28} />} title="No soil sampling maps" text="Build one above to get productivity-aware zones ready for lab sampling." />}
 
-      {sel && (
-        <div className="sm-view">
-          <SamplingZonesMap field={field} zm={sel} />
-          <aside className="sm-side">
-            {sel.stats && (
-              <dl className="sm-stats">
-                <div><dt>Zones</dt><dd>{sel.stats.count}</dd></div>
-                <div><dt>Average size</dt><dd>{ha(sel.stats.avg_ha)}</dd></div>
-                <div><dt>Smallest / largest</dt><dd>{ha(sel.stats.min_ha)} / {ha(sel.stats.max_ha)}</dd></div>
-              </dl>
-            )}
-            {!!sel.scenes.length && (
-              <div className="sm-scenes">
-                <span>Built from {sel.scenes.length} clear scenes</span>
-                <p>{sel.scenes.map((s) => date(s.date)).join(" · ")}</p>
-              </div>
-            )}
-            <div className="sm-actions">
-              <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${sel.id}/export?format=geojson`, "sampling-zones.geojson")}>GeoJSON</Button>
-              <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${sel.id}/export?format=csv`, "sampling-zones.csv")}>CSV</Button>
-              {can("prescriptions:write") && <Button variant="ghost" size="sm" icon={<Trash2 size={14} />} onClick={() => remove(sel.id)}>Delete</Button>}
-            </div>
-          </aside>
-        </div>
-      )}
+      {sel && <SamplingReport field={field} zm={sel} canDelete={can("prescriptions:write")} onDelete={() => remove(sel.id)} />}
     </div>
   );
 }
 
-/** Sampling zones on their own map, each zone coloured by how productive it was (5 classes, low red to high green). */
+/** Sampling zones coloured by how productive each was, 5 classes from low (red) to high (green). */
 const SAMPLING_CLASSES = 5;
-function SamplingZonesMap({ field, zm }: { field: FieldT; zm: ZoneMapT }) {
+const LEVELS = ["Low", "Below average", "Average", "Above average", "High"];
+
+/** A point well inside a polygon (the zone's label spot): the grid point farthest from the edges. */
+function insidePoint(g: GeoJSON.Geometry): [number, number] | null {
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  if (!polys.length) return null;
+  const area = (r: number[][]) => Math.abs(r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0));
+  const poly = polys.reduce((m, p) => (area(p[0]) > area(m[0]) ? p : m));
+  const ring = poly[0];
+  const inside = (x: number, y: number) => poly.reduce((acc, r) => {
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return acc !== c;
+  }, false);
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let best: [number, number] | null = null, bestD = -1;
+  for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) {
+    const x = x0 + ((x1 - x0) * i) / 16, y = y0 + ((y1 - y0) * j) / 16;
+    if (!inside(x, y)) continue;
+    let d = Infinity;
+    for (const r of poly) for (const p of r) d = Math.min(d, (p[0] - x) ** 2 + (p[1] - y) ** 2);
+    if (d > bestD) { bestD = d; best = [x, y]; }
+  }
+  return best ?? [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+type ZoneLine = { id: string; no: number; cls: number; color: string; area: number; pct: number; uniform: number | null; center: [number, number] | null };
+
+function SamplingReport({ field, zm, canDelete, onDelete }: { field: FieldT; zm: ZoneMapT; canDelete: boolean; onDelete: () => void }) {
+  const toast = useToast();
   const pal = zonePalette(SAMPLING_CLASSES);
-  const fc = useMemo(() => {
+  const [selZone, setSelZone] = useState<string | null>(null);
+  const [show, setShow] = useState<"zones" | "points">("zones");
+  const plans = useApi<SamplingPlanT[]>(`/fields/${field.id}/sampling-plans`, [zm.id]);
+  const planId = plans.data?.find((p) => p.zone_map_id === zm.id)?.id ?? null;
+  const plan = useApi<SamplingPlanT>(planId ? `/sampling-plans/${planId}` : null);
+  const start = Number(zm.params?.start_number ?? 1);
+
+  const { fc, rows } = useMemo(() => {
     const feats = zm.geojson?.features ?? [];
     const vals = feats.map((f) => f.properties?.mean_value).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
     const classOf = (v: unknown) => {
       if (typeof v !== "number" || !vals.length) return 3;
-      const rank = vals.findIndex((x) => x >= v);
-      return Math.min(SAMPLING_CLASSES, Math.floor((rank / vals.length) * SAMPLING_CLASSES) + 1);
+      return Math.min(SAMPLING_CLASSES, Math.floor((vals.findIndex((x) => x >= v) / vals.length) * SAMPLING_CLASSES) + 1);
     };
-    return { type: "FeatureCollection", features: feats.map((f) => ({ ...f, properties: { ...f.properties, color: pal[classOf(f.properties?.mean_value) - 1] } })) } as GeoJSON.FeatureCollection;
-  }, [zm.geojson, pal]);
+    const total = feats.reduce((a, f) => a + (Number(f.properties?.area_ha) || 0), 0) || 1;
+    const rows: ZoneLine[] = feats.map((f) => {
+      const cls = classOf(f.properties?.mean_value);
+      return { id: String(f.properties?.zone_id), no: Number(f.properties?.zone) + start - 1, cls, color: pal[cls - 1], area: Number(f.properties?.area_ha) || 0,
+        pct: ((Number(f.properties?.area_ha) || 0) / total) * 100, uniform: f.properties?.homogeneity_pct ?? null, center: insidePoint(f.geometry) };
+    }).sort((a, b) => a.no - b.no);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const fc = { type: "FeatureCollection", features: feats.map((f) => {
+      const r = byId.get(String(f.properties?.zone_id))!;
+      return { ...f, properties: { ...f.properties, color: r.color, label: r.no, center: r.center, level: LEVELS[r.cls - 1] } };
+    }) } as GeoJSON.FeatureCollection;
+    return { fc, rows };
+  }, [zm.geojson, pal, start]);
+
+  const pts = useMemo(() => (plan.data?.points?.length ? { type: "FeatureCollection", features: plan.data.points.map((p) => ({ type: "Feature",
+    geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { label: p.number, done: p.status !== "pending", zone: p.zone_class, lat: p.lat, lon: p.lon } })) } as GeoJSON.FeatureCollection : null), [plan.data]);
+
+  const [adding, setAdding] = useState(false);
+  const addToMap = async () => {
+    setAdding(true);
+    try {
+      const made: GisLayer[] = [];
+      const send = async (data: GeoJSON.FeatureCollection, name: string, file: string) => {
+        const form = new FormData();
+        form.append("file", new Blob([JSON.stringify(data)], { type: "application/geo+json" }), file);
+        form.append("name", name);
+        made.push(...(await api<GisLayer[]>("/gis/layers/file", { form })));
+      };
+      const flat = { ...fc, features: fc.features.map((f) => ({ ...f, properties: { zone: f.properties?.label, level: f.properties?.level, area_ha: f.properties?.area_ha, color: f.properties?.color } })) };
+      await send(flat, `${field.name} · soil sampling zones`, "soil-sampling-zones.geojson");
+      if (pts) await send({ ...pts, features: pts.features.map((f) => ({ ...f, properties: { point: f.properties?.label, zone: f.properties?.zone, lat: f.properties?.lat, lon: f.properties?.lon } })) }, `${field.name} · sampling points`, "sampling-points.geojson");
+      await addLayers(made);
+      const [zl, pl] = made;
+      if (zl) await patchLayer(zl.id, { style: { fill_opacity: 0.85, stroke: "#ffffff", width: 1.2, label_field: "zone" } });
+      if (pl) await patchLayer(pl.id, { style: { color: "#ffffff", symbol: "circle", size: 10, label_field: "point" } });
+      toast(made.length > 1 ? "Zones and sampling points added to the map layers" : "Zones added to the map layers");
+    } catch (e) { toast(errorMessage(e), true); } finally { setAdding(false); }
+  };
+
   if (!zm.geojson) return null;
+  const st = zm.stats;
   const ramp = `linear-gradient(90deg,${pal.map((c, i) => `${c} ${(i / pal.length) * 100}% ${((i + 1) / pal.length) * 100}%`).join(",")})`;
+  const shapeName = zm.params?.shape === "compact" ? "Compact cells" : zm.method?.startsWith("vra:") ? "Matched to productivity zones" : "Natural";
+  const done = plan.data?.points?.filter((p) => p.status !== "pending").length ?? 0;
+  const ll = (c: [number, number] | null) => (c ? <><span>{c[1].toFixed(5)},</span> <span>{c[0].toFixed(5)}</span></> : "—");
   return (
-    <div className="sm-map">
-      <FieldScenePreview field={field} label={zm.name} overlayUrl={null} corners={null} zones={fc} ramp={ramp} rampLabels={["Low", "High"]} showLegend />
+    <div className="sm-report">
+      <div className="sm-left">
+        <div className="sm-map">
+          <FieldScenePreview field={field} label={zm.name} overlayUrl={null} corners={null} zones={fc} ramp={ramp} rampLabels={["Low", "High"]} showLegend
+            zoneLabels={show === "zones"} points={show === "points" ? pts : null} selectedZone={selZone} onZoneClick={setSelZone} />
+        </div>
+        <div className="sm-tools" role="toolbar" aria-label="Soil sampling map">
+          <div className="zvb-modes" role="group" aria-label="Show">
+            <button type="button" aria-pressed={show === "zones"} onClick={() => setShow("zones")}>Zones</button>
+            <button type="button" aria-pressed={show === "points"} onClick={() => setShow("points")} disabled={!pts} title={pts ? undefined : "No sampling points on this map yet"}>Points</button>
+          </div>
+          <span className="grow" />
+          <Button size="sm" icon={<Layers size={14} />} loading={adding} onClick={addToMap}>Add to map layers</Button>
+          <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${zm.id}/export?format=geojson`, "sampling-zones.geojson")}>GeoJSON</Button>
+          <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${zm.id}/export?format=csv`, "sampling-zones.csv")}>CSV</Button>
+          {canDelete && <button type="button" className="sm-del" onClick={onDelete} aria-label="Delete soil sampling map" title="Delete soil sampling map"><Trash2 size={15} /></button>}
+        </div>
+      </div>
+
+      <div className="sm-right">
+        <div className="sm-kpis">
+          <div className="sm-kpi">
+            <b>{st?.count ?? rows.length}</b><span>Zones</span>
+            <p>{ha(st?.avg_ha ?? 0)} on average, {ha(st?.min_ha ?? 0)} to {ha(st?.max_ha ?? 0)}. One composite soil sample per zone.</p>
+          </div>
+          <div className="sm-kpi">
+            <b>{plan.data?.point_count ?? 0}{plan.data ? <small>/{done} collected</small> : null}</b><span>Sampling points</span>
+            <p>{plan.data ? `${plan.data.params?.points_per_zone ?? "—"} per zone, ${plan.data.params?.buffer_m ?? "—"} m from zone edges. Coordinates below.` : "None placed yet. Use Sampling plan to place points on these zones."}</p>
+          </div>
+        </div>
+
+        <section className="sm-card">
+          <header><h3>Soil sampling zones</h3><span>{shapeName} split · {zm.scenes.length} clear scenes</span></header>
+          <div className="sm-table" role="table" aria-label="Soil sampling zones">
+            <div role="row" className="sm-tr sm-th"><span role="columnheader">Zone</span><span role="columnheader">Area</span><span role="columnheader">Productivity</span><span role="columnheader" className="sm-opt">Uniform</span><span role="columnheader">Centre (lat, lon)</span></div>
+            {rows.map((r) => (
+              <button type="button" role="row" key={r.id} className={`sm-tr${selZone === r.id ? " is-sel" : ""}`} onClick={() => setSelZone(selZone === r.id ? null : r.id)} aria-pressed={selZone === r.id}>
+                <span role="cell"><i style={{ background: r.color }} aria-hidden /><b>{r.no}</b></span>
+                <span role="cell" className="num">{r.area.toFixed(2)} ha <small>{r.pct.toFixed(1)}%</small></span>
+                <span role="cell">{LEVELS[r.cls - 1]}</span>
+                <span role="cell" className="num sm-opt">{r.uniform == null ? "—" : `${Math.round(r.uniform)}%`}</span>
+                <span role="cell" className="num sm-ll" dir="ltr">{ll(r.center)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {show === "points" && plan.data?.points?.length ? (
+          <section className="sm-card">
+            <header><h3>Sampling points</h3><span>{plan.data.name}</span></header>
+            <div className="sm-table" role="table" aria-label="Sampling points">
+              <div role="row" className="sm-tr sm-tr--pts sm-th"><span role="columnheader">Point</span><span role="columnheader">Zone</span><span role="columnheader">Latitude, longitude</span><span role="columnheader">Status</span></div>
+              {plan.data.points.map((p) => (
+                <div role="row" key={p.id} className="sm-tr sm-tr--pts">
+                  <span role="cell"><b>{p.number}</b></span><span role="cell">{p.zone_class == null ? "—" : p.zone_class + start - 1}</span>
+                  <span role="cell" className="num sm-ll" dir="ltr">{p.lat.toFixed(6)}, {p.lon.toFixed(6)}</span><span role="cell">{p.status === "pending" ? "To collect" : "Collected"}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

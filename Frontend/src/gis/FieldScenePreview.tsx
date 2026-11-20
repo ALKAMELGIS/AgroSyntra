@@ -46,6 +46,13 @@ type Props = {
   edges?: GeoJSON.FeatureCollection | null;
   /** Colour of each zone class (index 0 = class 1), for the outlines. */
   zoneColors?: string[];
+  /** The zone (by `zone_id`) drawn selected; a click on a zone reports its id (null = outside any zone). */
+  selectedZone?: string | null;
+  onZoneClick?: (zoneId: string | null) => void;
+  /** Number each zone at its centre (feature property `label`). */
+  zoneLabels?: boolean;
+  /** Sampling points: numbered markers (property `label`, optional `done` = collected). */
+  points?: GeoJSON.FeatureCollection | null;
 };
 
 export function FieldScenePreview({
@@ -73,6 +80,10 @@ export function FieldScenePreview({
   zones,
   edges,
   zoneColors,
+  selectedZone,
+  onZoneClick,
+  zoneLabels,
+  points,
   tiles,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -191,7 +202,56 @@ export function FieldScenePreview({
     m.addSource("zones", { type: "geojson", data: zones });
     m.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.92 } }, "field-line");
     m.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#ffffff", "line-width": 1.2, "line-opacity": 0.9 } }, "field-line");
+    m.addLayer({ id: "zones-sel", type: "line", source: "zones", filter: ["==", ["get", "zone_id"], ""], paint: { "line-color": "#ffffff", "line-width": 3.5 } });
   }, [ready, zones]);
+
+  // the selected zone: a bold white outline, the others dimmed a little
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !m.getLayer("zones-sel")) return;
+    m.setFilter("zones-sel", ["==", ["get", "zone_id"], selectedZone ?? ""]);
+    m.setPaintProperty("zones-fill", "fill-opacity", selectedZone ? ["case", ["==", ["get", "zone_id"], selectedZone], 0.95, 0.5] : 0.92);
+  }, [ready, zones, selectedZone]);
+
+  const clickRef = useRef(onZoneClick);
+  clickRef.current = onZoneClick;
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !onZoneClick) return;
+    const click = (e: maplibregl.MapMouseEvent) => {
+      const hit = m.getLayer("zones-fill") ? m.queryRenderedFeatures(e.point, { layers: ["zones-fill"] })[0] : undefined;
+      clickRef.current?.((hit?.properties?.zone_id as string | undefined) ?? null);
+    };
+    const enter = () => { m.getCanvas().style.cursor = "pointer"; };
+    const leave = () => { m.getCanvas().style.cursor = ""; };
+    m.on("click", click);
+    m.on("mouseenter", "zones-fill", enter);
+    m.on("mouseleave", "zones-fill", leave);
+    return () => { m.off("click", click); m.off("mouseenter", "zones-fill", enter); m.off("mouseleave", "zones-fill", leave); };
+  }, [ready, !!onZoneClick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // zone numbers and sampling points as HTML markers (the preview style carries no fonts)
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const made: maplibregl.Marker[] = [];
+    if (zoneLabels) for (const f of zones?.features ?? []) {
+      const c = f.properties?.center as [number, number] | undefined;
+      if (!c) continue;
+      const d = document.createElement("span");
+      d.className = "fd-zone-no";
+      d.textContent = String(f.properties?.label ?? "");
+      made.push(new maplibregl.Marker({ element: d }).setLngLat(c).addTo(m));
+    }
+    for (const f of points?.features ?? []) {
+      if (f.geometry.type !== "Point") continue;
+      const d = document.createElement("span");
+      d.className = `fd-sample-pt${f.properties?.done ? " is-done" : ""}`;
+      d.textContent = String(f.properties?.label ?? "");
+      made.push(new maplibregl.Marker({ element: d }).setLngLat(f.geometry.coordinates as [number, number]).addTo(m));
+    }
+    return () => made.forEach((x) => x.remove());
+  }, [ready, zones, zoneLabels, points]);
 
   const hasEdges = !!edges?.features.length;
   useEffect(() => {

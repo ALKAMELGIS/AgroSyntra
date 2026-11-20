@@ -102,7 +102,8 @@ function draw(map: maplibregl.Map, l: GisLayer, fc: GeoJSON.FeatureCollection | 
   if (!map.getLayer(k.pt)) map.addLayer({ id: k.pt, type: "symbol", source: k.src, filter: pts, layout: { "icon-allow-overlap": true, "icon-ignore-placement": true } }, belowTools(map));
   if (!map.getLayer(k.label)) map.addLayer({ id: k.label, type: "symbol", source: k.src, layout: { "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", "text-optional": true },
     paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,.75)", "text-halo-width": 1.4 } }, belowTools(map));
-  map.setPaintProperty(k.fill, "fill-color", color);
+  // a feature that carries its own colour (soil sampling zones, prescription zones) keeps it
+  map.setPaintProperty(k.fill, "fill-color", ["to-color", ["get", "color"], color]);
   map.setPaintProperty(k.fill, "fill-opacity", (s.fill_opacity ?? 0.28) * op);
   map.setPaintProperty(k.line, "line-color", s.stroke || color);
   map.setPaintProperty(k.line, "line-width", s.width ?? 1.5);
