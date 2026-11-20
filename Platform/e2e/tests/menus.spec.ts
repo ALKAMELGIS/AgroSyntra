@@ -39,11 +39,11 @@ const CASES: Case[] = [
   { name: "status date", open: (p) => p.locator(".fp .dd-date").first().click(), menu: ".dp-pop" },
   { name: "status period", open: (p) => p.locator(".fp-period button[aria-haspopup]").first().click(), menu: ".rp, .dp-pop" },
   { name: "compare index", tab: /^(Yield analysis|تحليل الإنتاج)$/, open: async (p) => {
-    await p.getByRole("button", { name: /^(Compare dates|مقارنة التواريخ)$/ }).click();
+    await p.getByRole("button", { name: /^(Compare & trends|المقارنة والاتجاهات)$/ }).click();
     await p.locator(".cmp-side").last().locator(".cmp-pill").first().click();
   }, menu: ".cmp-pop" },
   { name: "compare date", tab: /^(Yield analysis|تحليل الإنتاج)$/, open: async (p) => {
-    await p.getByRole("button", { name: /^(Compare dates|مقارنة التواريخ)$/ }).click();
+    await p.getByRole("button", { name: /^(Compare & trends|المقارنة والاتجاهات)$/ }).click();
     await p.locator(".cmp-side").last().locator(".cmp-pill").nth(1).click();
   }, menu: ".cmp-pop" },
   { name: "top bar farm", open: (p) => p.locator(".dd-btn:visible").first().click(), menu: ".dd-pop" },
