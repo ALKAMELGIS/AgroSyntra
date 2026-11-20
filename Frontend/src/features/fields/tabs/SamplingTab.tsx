@@ -289,6 +289,7 @@ function SamplingReport({ field, zm, canDelete, onDelete }: { field: FieldT; zm:
     geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { label: p.number, done: p.status !== "pending", zone: p.zone_class, lat: p.lat, lon: p.lon } })) } as GeoJSON.FeatureCollection : null), [plan.data]);
 
   const [adding, setAdding] = useState(false);
+  const [exp, setExp] = useState(false);
   const addToMap = async () => {
     setAdding(true);
     try {
@@ -318,41 +319,54 @@ function SamplingReport({ field, zm, canDelete, onDelete }: { field: FieldT; zm:
   const done = plan.data?.points?.filter((p) => p.status !== "pending").length ?? 0;
   const ll = (c: [number, number] | null) => (c ? <><span>{c[1].toFixed(5)},</span> <span>{c[0].toFixed(5)}</span></> : "—");
   return (
-    <div className="sm-report">
-      <div className="sm-left">
+    <section className="sm-panel">
+      <header className="sm-head">
+        <div className="sm-stat">
+          <Grid3x3 size={16} aria-hidden />
+          <b className="num">{st?.count ?? rows.length}</b>
+          <span data-no-i18n>{L(`zones · ${ha(st?.avg_ha ?? 0)} avg (${(st?.min_ha ?? 0).toFixed(1)}–${(st?.max_ha ?? 0).toFixed(1)})`, `منطقة · متوسط ${n2(st?.avg_ha ?? 0)} هكتار (${n2(st?.min_ha ?? 0)}–${n2(st?.max_ha ?? 0)})`)}</span>
+        </div>
+        <div className="sm-stat">
+          <MapPinned size={16} aria-hidden />
+          <b className="num">{plan.data?.point_count ?? 0}</b>
+          <span data-no-i18n>{plan.data ? L(`points · ${done} collected`, `نقطة · جُمع ${n2(done, 0)}`) : L("points · none placed yet", "نقطة · لم توضع بعد")}</span>
+        </div>
+        <span className="grow" />
+        <div className="zvb-modes" role="group" aria-label="Show">
+          <button type="button" aria-pressed={show === "zones"} onClick={() => setShow("zones")}>{L("Zones", "المناطق")}</button>
+          <button type="button" aria-pressed={show === "points"} onClick={() => setShow("points")} disabled={!pts} title={pts ? undefined : L("No sampling points on this map yet", "لا توجد نقاط على هذه الخريطة بعد")}>{L("Points", "النقاط")}</button>
+        </div>
+        <Button size="sm" icon={<Layers size={14} />} loading={adding} onClick={addToMap}>{L("Add to map layers", "إضافة إلى طبقات الخريطة")}</Button>
+        <div className="sm-exp">
+          <Button size="sm" icon={<Download size={14} />} aria-expanded={exp} aria-haspopup="menu" onClick={() => setExp((v) => !v)}>{L("Export", "تصدير")}</Button>
+          {exp && (
+            <div className="sm-exp-menu" role="menu" onMouseLeave={() => setExp(false)}>
+              <button type="button" role="menuitem" onClick={() => { setExp(false); download(`/zone-maps/${zm.id}/export?format=geojson`, "sampling-zones.geojson"); }}>GeoJSON <small>{L("zones for GIS", "المناطق لبرامج GIS")}</small></button>
+              <button type="button" role="menuitem" onClick={() => { setExp(false); download(`/zone-maps/${zm.id}/export?format=csv`, "sampling-zones.csv"); }}>CSV <small>{L("table for Excel", "جدول لـ Excel")}</small></button>
+            </div>
+          )}
+        </div>
+        {canDelete && <button type="button" className="sm-del" onClick={onDelete} aria-label="Delete soil sampling map" title="Delete soil sampling map"><Trash2 size={15} /></button>}
+      </header>
+
+      <div className="sm-body">
         <div className="sm-map">
           <FieldScenePreview field={field} label={zm.name} overlayUrl={null} corners={null} zones={fc} ramp={ramp} rampLabels={["Low", "High"]} showLegend
             zoneLabels={show === "zones"} points={show === "points" ? pts : null} selectedZone={selZone} onZoneClick={setSelZone} />
         </div>
-        <div className="sm-tools" role="toolbar" aria-label="Soil sampling map">
-          <div className="zvb-modes" role="group" aria-label="Show">
-            <button type="button" aria-pressed={show === "zones"} onClick={() => setShow("zones")}>Zones</button>
-            <button type="button" aria-pressed={show === "points"} onClick={() => setShow("points")} disabled={!pts} title={pts ? undefined : "No sampling points on this map yet"}>Points</button>
+        {show === "points" && plan.data?.points?.length ? (
+          <div className="sm-table" role="table" aria-label="Sampling points">
+            <div role="row" className="sm-tr sm-tr--pts sm-th"><span role="columnheader">{L("Point", "النقطة")}</span><span role="columnheader">{L("Zone", "المنطقة")}</span><span role="columnheader">{L("Latitude, longitude", "خط العرض، خط الطول")}</span><span role="columnheader">{L("Status", "الحالة")}</span></div>
+            {plan.data.points.map((p) => (
+              <div role="row" key={p.id} className="sm-tr sm-tr--pts">
+                <span role="cell"><b>{p.number}</b></span><span role="cell">{p.zone_class == null ? "—" : p.zone_class + start - 1}</span>
+                <span role="cell" className="num sm-ll" dir="ltr">{p.lat.toFixed(6)}, {p.lon.toFixed(6)}</span><span role="cell">{p.status === "pending" ? L("To collect", "للجمع") : L("Collected", "جُمعت")}</span>
+              </div>
+            ))}
           </div>
-          <span className="grow" />
-          <Button size="sm" icon={<Layers size={14} />} loading={adding} onClick={addToMap}>{L("Add to map layers", "إضافة إلى طبقات الخريطة")}</Button>
-          <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${zm.id}/export?format=geojson`, "sampling-zones.geojson")}>GeoJSON</Button>
-          <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${zm.id}/export?format=csv`, "sampling-zones.csv")}>CSV</Button>
-          {canDelete && <button type="button" className="sm-del" onClick={onDelete} aria-label="Delete soil sampling map" title="Delete soil sampling map"><Trash2 size={15} /></button>}
-        </div>
-      </div>
-
-      <div className="sm-right">
-        <div className="sm-kpis">
-          <div className="sm-kpi">
-            <b>{st?.count ?? rows.length}</b><span>{L("Zones", "المناطق")}</span>
-            <p data-no-i18n>{L(`${ha(st?.avg_ha ?? 0)} on average, ${ha(st?.min_ha ?? 0)} to ${ha(st?.max_ha ?? 0)}. One composite soil sample per zone.`, `متوسط ${n2(st?.avg_ha ?? 0)} هكتار، من ${n2(st?.min_ha ?? 0)} إلى ${n2(st?.max_ha ?? 0)} هكتار. عينة تربة مركّبة واحدة لكل منطقة.`)}</p>
-          </div>
-          <div className="sm-kpi">
-            <b data-no-i18n>{plan.data?.point_count ?? 0}{plan.data ? <small>{L(`${done} collected`, `جُمع ${n2(done, 0)}`)}</small> : null}</b><span>{L("Sampling points", "نقاط العينات")}</span>
-            <p data-no-i18n>{plan.data ? L(`${plan.data.params?.points_per_zone ?? "—"} per zone, ${plan.data.params?.buffer_m ?? "—"} m from zone edges. Coordinates below.`, `${n2(Number(plan.data.params?.points_per_zone ?? 0), 0)} لكل منطقة، على بعد ${n2(Number(plan.data.params?.buffer_m ?? 0), 0)} م من حدود المنطقة. الإحداثيات في الأسفل.`) : L("None placed yet. Use Sampling plan to place points on these zones.", "لا توجد نقاط بعد. استخدم خطة العينات لوضع نقاط على هذه المناطق.")}</p>
-          </div>
-        </div>
-
-        <section className="sm-card">
-          <header><h3>{L("Soil sampling zones", "مناطق عينات التربة")}</h3><span data-no-i18n>{L(`${shapeName} split · ${zm.scenes.length} clear scenes`, `تقسيم ${shapeAr} · ${n2(zm.scenes.length, 0)} صور صافية`)}</span></header>
+        ) : (
           <div className="sm-table" role="table" aria-label="Soil sampling zones">
-            <div role="row" className="sm-tr sm-th"><span role="columnheader">Zone</span><span role="columnheader">Area</span><span role="columnheader">{L("Productivity", "الإنتاجية")}</span><span role="columnheader" className="sm-opt">{L("Uniform", "التجانس")}</span><span role="columnheader">{L("Centre (lat, lon)", "المركز (عرض، طول)")}</span></div>
+            <div role="row" className="sm-tr sm-th"><span role="columnheader">{L("Zone", "المنطقة")}</span><span role="columnheader">{L("Area", "المساحة")}</span><span role="columnheader">{L("Productivity", "الإنتاجية")}</span><span role="columnheader" className="sm-opt">{L("Uniform", "التجانس")}</span><span role="columnheader">{L("Centre (lat, lon)", "المركز (عرض، طول)")}</span></div>
             {rows.map((r) => (
               <button type="button" role="row" key={r.id} className={`sm-tr${selZone === r.id ? " is-sel" : ""}`} onClick={() => setSelZone(selZone === r.id ? null : r.id)} aria-pressed={selZone === r.id}>
                 <span role="cell"><i style={{ background: r.color }} aria-hidden /><b>{r.no}</b></span>
@@ -363,24 +377,10 @@ function SamplingReport({ field, zm, canDelete, onDelete }: { field: FieldT; zm:
               </button>
             ))}
           </div>
-        </section>
-
-        {show === "points" && plan.data?.points?.length ? (
-          <section className="sm-card">
-            <header><h3>{L("Sampling points", "نقاط العينات")}</h3><span>{plan.data.name}</span></header>
-            <div className="sm-table" role="table" aria-label="Sampling points">
-              <div role="row" className="sm-tr sm-tr--pts sm-th"><span role="columnheader">{L("Point", "النقطة")}</span><span role="columnheader">{L("Zone", "المنطقة")}</span><span role="columnheader">{L("Latitude, longitude", "خط العرض، خط الطول")}</span><span role="columnheader">{L("Status", "الحالة")}</span></div>
-              {plan.data.points.map((p) => (
-                <div role="row" key={p.id} className="sm-tr sm-tr--pts">
-                  <span role="cell"><b>{p.number}</b></span><span role="cell">{p.zone_class == null ? "—" : p.zone_class + start - 1}</span>
-                  <span role="cell" className="num sm-ll" dir="ltr">{p.lat.toFixed(6)}, {p.lon.toFixed(6)}</span><span role="cell">{p.status === "pending" ? L("To collect", "للجمع") : L("Collected", "جُمعت")}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
+        )}
       </div>
-    </div>
+      <p className="sm-foot" data-no-i18n>{L(`${shapeName} split · ${zm.scenes.length} clear scenes: `, `تقسيم ${shapeAr} · ${n2(zm.scenes.length, 0)} صور صافية: `)}<span className="num">{zm.scenes.map((x) => date(x.date)).join(" · ")}</span></p>
+    </section>
   );
 }
 

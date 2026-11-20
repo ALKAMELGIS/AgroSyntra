@@ -39,7 +39,7 @@ for (const ar of [false, true]) {
     await expect(rows.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(rows.nth(0).locator(".sm-ll")).toHaveText(/\d+\.\d{5},\s*\d+\.\d{5}/);
 
-    await page.locator(".sm-tools .zvb-modes button").nth(1).click();
+    await page.locator(".sm-head .zvb-modes button").nth(1).click();
     await expect(page.locator(".fd-sample-pt")).toHaveCount(plan.point_count);
     await expect(page.locator(".sm-tr--pts:not(.sm-th)")).toHaveCount(plan.point_count);
     await expect(page.locator(".sm-tr--pts:not(.sm-th)").first().locator(".sm-ll")).toHaveText(/\d+\.\d{6}, \d+\.\d{6}/);
