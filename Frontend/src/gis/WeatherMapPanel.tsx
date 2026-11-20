@@ -33,7 +33,7 @@ const SKY_WORDS: Record<Kind, string> = {
   clear: "Clear sky", partly: "Partly cloudy", cloud: "Overcast", fog: "Fog", drizzle: "Drizzle", rain: "Rain", snow: "Snow", storm: "Thunderstorm",
 };
 function SkyIcon({ kind, night, size = 20 }: { kind: Kind; night?: boolean; size?: number }) {
-  const p = { size, "aria-hidden": true, strokeWidth: 1.75 } as const;
+  const p = { size, "aria-hidden": true, strokeWidth: 1.5 } as const;
   const icon: Record<Kind, ReactNode> = {
     clear: night ? <Moon {...p} /> : <Sun {...p} />, partly: <CloudSun {...p} />, cloud: <Cloud {...p} />, fog: <CloudFog {...p} />,
     drizzle: <CloudDrizzle {...p} />, rain: <CloudRain {...p} />, snow: <CloudSnow {...p} />, storm: <CloudLightning {...p} />,
@@ -110,19 +110,19 @@ function HoursChart({ h, from, hours }: { h: NonNullable<FieldWeather["hourly"]>
   );
 }
 
-/** Each reading's own icon and tint, so the tiles are found by eye before they are read. */
-const TILE_ICON: Record<string, [LucideIcon, string]> = {
-  Wind: [Wind, "wind"], Humidity: [Droplets, "water"], "Rain next 24 h": [CloudRain, "water"], "Cloud cover": [Cloud, "sky"],
-  Pressure: [Gauge, "air"], "UV index": [SunMedium, "sun"], "ET₀ today": [Sprout, "crop"], VPD: [Leaf, "crop"],
-  "Soil temperature": [Thermometer, "soil"], "Soil moisture": [Droplet, "soil"], Daylight: [Sunrise, "sun"], Visibility: [Eye, "sky"],
+/** One line icon per reading, in the label's colour (one set, one size, one stroke). */
+const TILE_ICON: Record<string, LucideIcon> = {
+  Wind: Wind, Humidity: Droplets, "Rain next 24 h": CloudRain, "Cloud cover": Cloud,
+  Pressure: Gauge, "UV index": SunMedium, "ET₀ today": Sprout, VPD: Leaf,
+  "Soil temperature": Thermometer, "Soil moisture": Droplet, Daylight: Sunrise, Visibility: Eye,
 };
 
 function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
-  const [Icon, tone] = TILE_ICON[label] ?? [Gauge, "sky"];
+  const Icon = TILE_ICON[label] ?? Gauge;
   return (
     <div className="wxp-tile">
       <span className="wxp-tile-head">
-        <span className={`wxp-tile-icon is-${tone}`} aria-hidden><Icon size={16} strokeWidth={1.9} /></span>
+        <span className="wxp-tile-icon" aria-hidden><Icon size={15} strokeWidth={1.5} /></span>
         <span className="wxp-tile-label">{label}</span>
       </span>
       <b className="wxp-tile-value num">{value}</b>
