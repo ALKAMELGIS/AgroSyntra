@@ -60,7 +60,10 @@ export function MapSwipe({ left, right, bbox, outline, mode = "swipe" }: {
     const fit = () => ms.forEach((m) => m.resize());
     const r = requestAnimationFrame(fit);
     const t = window.setTimeout(fit, 300);
-    return () => { cancelAnimationFrame(r); window.clearTimeout(t); };
+    // and whenever the box itself changes size (a window that grows, a rotated phone)
+    const ro = wrap.current ? new ResizeObserver(() => fit()) : null;
+    if (wrap.current) ro?.observe(wrap.current);
+    return () => { cancelAnimationFrame(r); window.clearTimeout(t); ro?.disconnect(); };
   }, [mode, loaded]);
 
   const keyOf = (s: SwipeSide) => (s?.tiles ? s.tiles.tiles[0] : s?.image?.url ?? "");

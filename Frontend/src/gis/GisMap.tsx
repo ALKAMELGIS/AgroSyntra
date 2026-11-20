@@ -1,7 +1,7 @@
 import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent, type MapTouchEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, Search, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
+import { Box, Check, Columns2, Search, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
@@ -70,6 +70,8 @@ type Props = {
   remainingHa?: number | null;
   /** When set, shows field weather chip + panel (centroid forecast). */
   weatherField?: { id: string; name: string } | null;
+  /** Opens the split view (two dates or indices of the selected field side by side); the button shows only with it. */
+  onSplitView?: () => void;
   /** Labels for each field (empty string = hidden); rendered as HTML so any script (Arabic, …) shows. */
   fieldLabels?: { id: string; text: string; sub?: string }[];
   /** Index raster legend — anchored on the map canvas (bottom-left). */
@@ -1257,6 +1259,9 @@ export function GisMap(p: Props) {
               <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
               <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
                 aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D globe: the Earth, terrain and tilt — right-drag to turn"}><Box size={16} /></button>
+              {p.onSplitView && (
+                <button type="button" onClick={p.onSplitView} aria-label="Split view" title="Split view: compare two dates side by side"><Columns2 size={16} /></button>
+              )}
               <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
               <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
               <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}

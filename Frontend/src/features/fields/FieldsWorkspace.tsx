@@ -30,6 +30,7 @@ import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
 import { INDEX_INFO, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
+import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
 import {
   defaultLayerState, emptyLayers, mapLayerForIndex, Workspace,
@@ -86,6 +87,7 @@ export default function FieldsWorkspace() {
   const [layers, setLayersState] = useState<MapLayers>(emptyLayers);
   const [tool, setToolState] = useState<MapTool | null>(null);
   const [drawing, setDrawing] = useState<{ farmId?: string } | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
   const [newGeom, setNewGeom] = useState<{ geometry: GeoJSON.Polygon; farmId?: string } | null>(null);
   // the outline of a just-drawn AOI stays on the map from the end of drawing until the saved field is drawn in its place
   const [savedAoi, setSavedAoi] = useState<{ id: string; geometry: GeoJSON.Polygon } | null>(null);
@@ -485,6 +487,7 @@ export default function FieldsWorkspace() {
                 aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
                 fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : fleetMode && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
+                onSplitView={selected ? () => setSplitOpen(true) : undefined}
                 fieldLabels={vra ? [] : mapFieldLabels}
                 layerState={layerState}
                 onLayerStateChange={setLayerState}
@@ -493,6 +496,7 @@ export default function FieldsWorkspace() {
                 onReady={(m) => { setMainMap(m); if (import.meta.env.DEV) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
                 layersPanelTop={<GisLayersPanel onZoom={zoomTo} />}
               />
+              {splitOpen && selected && <SplitView field={selected} onClose={() => setSplitOpen(false)} />}
               <GisLayersOnMap map={mainMap} />
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}

@@ -161,7 +161,7 @@ function SideControls({ side, pick, scenes, stats, menu, setMenu, onIndex, onSce
 }
 
 /** Two dates — and two indices if wanted — of one field on the live index layers: swipe, side by side, or the change. */
-export function CompareTab({ field }: { field: FieldT }) {
+export function CompareTab({ field, initialMode = "swipe" }: { field: FieldT; initialMode?: "swipe" | "side" | "diff" }) {
   const cfg = useLiveConfig();
   const range = useMemo(() => { const end = new Date(); return [ymd(new Date(end.getTime() - 400 * 864e5)), ymd(end)]; }, []);
   const res = useApi<Scene[]>(`/fields/${field.id}/scenes?start=${range[0]}&end=${range[1]}&max_cloud=60`, [field.id]);
@@ -173,7 +173,7 @@ export function CompareTab({ field }: { field: FieldT }) {
 
   const [picks, setPicks] = useState<Record<SideKey, Pick> | null>(null);
   const [linked, setLinked] = useState(true);
-  const [mode, setMode] = useState<"swipe" | "side" | "diff">("swipe");
+  const [mode, setMode] = useState<"swipe" | "side" | "diff">(initialMode);
   const [menu, setMenu] = useState("");
   useEffect(() => {
     if (picks || !scenes.length) return;
