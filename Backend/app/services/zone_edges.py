@@ -10,8 +10,9 @@ from __future__ import annotations
 from collections import OrderedDict
 
 from shapely import STRtree
-from shapely.geometry import GeometryCollection, LineString, MultiLineString, mapping
-from shapely.ops import linemerge
+from shapely.geometry import GeometryCollection, LineString, MultiLineString, MultiPolygon, Polygon, mapping
+from shapely.geometry.polygon import orient
+from shapely.ops import linemerge, unary_union
 
 # ~10 cm in degrees: neighbours built from the same pixels share their vertices exactly, edited ones nearly
 _TOL = 1e-6
@@ -27,10 +28,24 @@ def _lines(g) -> list[LineString]:
     return []
 
 
+def _outline(g) -> MultiLineString | None:
+    """The rings of a zone, outer ones counter-clockwise and holes clockwise: the zone always lies on the left of its
+    line, so the map can draw the outline just inside the zone."""
+    polys = [g] if isinstance(g, Polygon) else list(g.geoms) if isinstance(g, MultiPolygon) else []
+    rings = []
+    for p in polys:
+        if p.is_empty:
+            continue
+        p = orient(p, 1.0)
+        rings.append(LineString(p.exterior.coords))
+        rings.extend(LineString(r.coords) for r in p.interiors)
+    return MultiLineString(rings) if rings else None
+
+
 def edges(zones: list[tuple[int, object]]) -> dict:
     """``zones``: (class, shapely polygon) pairs. Returns a FeatureCollection with one MultiLineString per step
     (properties ``step``: 1, 2 or 3 = three classes or more), the shared boundaries between zones of different
-    classes."""
+    classes, and one outline per class (properties ``zone``: the class) to draw each zone's edge in its own colour."""
     geoms = [g for _, g in zones]
     classes = [c for c, _ in zones]
     tree = STRtree(geoms)
@@ -53,6 +68,11 @@ def edges(zones: list[tuple[int, object]]) -> dict:
             continue
         merged = linemerge(parts)
         features.append({"type": "Feature", "geometry": mapping(merged), "properties": {"step": step}})
+    for cls in sorted(set(classes)):
+        shape = unary_union([g.buffer(0) for c, g in zones if c == cls and not g.is_empty])
+        line = _outline(shape)
+        if line is not None:
+            features.append({"type": "Feature", "geometry": mapping(line), "properties": {"zone": cls}})
     return {"type": "FeatureCollection", "features": features}
 
 

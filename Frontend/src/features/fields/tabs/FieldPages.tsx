@@ -265,6 +265,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
         <div className="fp-report-map">
           <FieldScenePreview field={field} neighbours={neighbours} label={zm.source === "productivity" ? "Productivity map" : zm.name}
             overlayUrl={shapes ? null : overlay ?? src} corners={zm.corners} zones={shapes} edges={edges}
+            zoneColors={Array.from({ length: zm.n_zones }, (_, i) => zoneColor(i + 1, zm.n_zones))}
             ramp={zv.view.mode === "classes" || zv.view.season >= 0 || shapes ? zoneRampCss(zm.n_zones) : PRODUCTIVITY_RAMP} rampLabels={["Low", "High"]} showLegend overlayOpacity={1}
             placeholder={zm.image_url && !src && !overlay ? <span className="spinner" /> : undefined}
             topLeft={<ZoneViewCaption zm={zm} view={zv.view} where={where} season={grid?.seasons[zv.view.season]?.label ?? null} />} />

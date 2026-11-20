@@ -9,13 +9,6 @@ import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { followBasemap, satelliteStyle } from "./mapStyle";
 import { currentLang } from "@/lib/i18n";
 
-/** Zone boundaries by how many classes apart the two neighbours are: one violet (the opposite of the zones' green,
- *  yellow and red, so it shows over all of them), lighter and thinner for a small step, darker and thicker for a big one. */
-export const EDGE_STEPS = [
-  { step: 1, color: "#EFE7FF", width: 0.8, en: "1 class apart", ar: "فرق درجة" },
-  { step: 2, color: "#B286FF", width: 1.2, en: "2 classes", ar: "فرق درجتين" },
-  { step: 3, color: "#4A1A9E", width: 1.8, en: "3 or more", ar: "فرق كبير" },
-] as const;
 
 const FIT = { padding: { top: 52, bottom: 68, left: 58, right: 48 }, maxZoom: 16.5, duration: 0 };
 
@@ -49,8 +42,10 @@ type Props = {
   tiles?: string[] | null;
   /** Vector zones drawn over the field: each feature carries its own `color` property. */
   zones?: GeoJSON.FeatureCollection | null;
-  /** Zone boundaries with a `step` property (classes apart, 1–3), drawn in EDGE_STEPS colours with a small key. */
+  /** Zone boundaries from the API: per-zone outlines (`zone` property) are drawn just inside each zone in its colour. */
   edges?: GeoJSON.FeatureCollection | null;
+  /** Colour of each zone class (index 0 = class 1), for the outlines. */
+  zoneColors?: string[];
 };
 
 export function FieldScenePreview({
@@ -77,6 +72,7 @@ export function FieldScenePreview({
   emptyText,
   zones,
   edges,
+  zoneColors,
   tiles,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -210,12 +206,14 @@ export function FieldScenePreview({
     if (src) src.setData(edges);
     else {
       m.addSource("edges", { type: "geojson", data: edges });
-      const by = (k: "color" | "width") => ["match", ["get", "step"], ...EDGE_STEPS.flatMap((e) => [e.step, e[k]]), EDGE_STEPS[0][k]];
-      m.addLayer({ id: "zone-edges", type: "line", source: "edges", layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": by("color") as never, "line-width": by("width") as never, "line-opacity": 0.95 } }, "field-line");
+      // each zone outlined in its own colour, the line set just inside the zone (outlines run with the zone on their left)
+      const cols = zoneColors?.length ? zoneColors : ["#ffffff"];
+      const color = ["match", ["get", "zone"], ...cols.flatMap((c, i) => [i + 1, c]), "#ffffff"];
+      m.addLayer({ id: "zone-edges", type: "line", source: "edges", filter: ["has", "zone"], layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": color as never, "line-width": 1.6, "line-offset": -0.8, "line-opacity": 1 } }, "field-line");
     }
     m.setLayoutProperty("zone-edges", "visibility", edgesOn ? "visible" : "none");
-  }, [ready, edges, edgesOn, hasEdges, zones]);
+  }, [ready, edges, edgesOn, hasEdges, zones, zoneColors]);
 
   useEffect(() => {
     if (!ready || !mapRef.current || !el.current) return;
@@ -275,9 +273,7 @@ export function FieldScenePreview({
       {hasEdges && (
         <div className={`fd-edges-key${showLegend && ramp && (overlayUrl || tiles?.length) ? " fd-edges-key--up" : ""}${edgesOn ? "" : " is-off"}`}>
           <span className="fd-edges-title">{ar ? "حدود المناطق" : "Zone borders"}</span>
-          {edgesOn && EDGE_STEPS.map((e) => (
-            <span key={e.step} className="fd-edges-item"><i style={{ background: e.color, height: Math.max(2, e.width * 1.8) }} aria-hidden />{ar ? e.ar : e.en}</span>
-          ))}
+          {edgesOn && zoneColors?.map((c, i) => <i key={i} className="fd-edges-swatch" style={{ background: c }} aria-hidden />)}
           <button type="button" onClick={() => setEdgesOn((v) => !v)} aria-pressed={edgesOn}
             aria-label={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}>
             {edgesOn ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
