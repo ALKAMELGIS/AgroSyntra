@@ -37,7 +37,7 @@ AgroSyntra/
 ├── Platform/                everything that runs, ships or checks the product
 │   ├── scripts/             Windows launcher, auto-update, online link (start-all.ps1, phone-link.ps1 …)
 │   ├── deploy/              cloud server (deploy/cloud) and backups (deploy/backup)
-│   ├── docs/                architecture, API, deployment, security, testing
+│   ├── docs/                architecture, API, deployment, security, testing, launch and scaling plans
 │   ├── e2e/                 Playwright tests (desktop, tablet, phone; English and Arabic)
 │   └── ml/                  training of the plant-disease models shipped in Frontend/public/models
 │

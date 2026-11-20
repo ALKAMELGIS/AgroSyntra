@@ -43,6 +43,7 @@ cd Landing && npm install && npm run dev
 
 ## Documentation
 - [Phased plan & status](Platform/docs/PHASES.md)
+- [Launch plan: Hostinger, Supabase, blockers, cost](Platform/docs/LAUNCH_PLAN.md) · [Scaling plan: isolation, owner centre, capacity, risks, code tree](Platform/docs/SCALING_PLAN.md) (Arabic)
 - [Architecture, tenancy, RBAC, credits](Platform/docs/ARCHITECTURE.md)
 - [API reference](Platform/docs/API.md) · machine-readable [`openapi.json`](Platform/docs/openapi.json)
 - [Deployment](Platform/docs/DEPLOYMENT.md) · [Testing](Platform/docs/TESTING.md) · [Security](Platform/docs/SECURITY.md)
