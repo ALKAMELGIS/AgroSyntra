@@ -230,6 +230,15 @@ export function FieldScenePreview({
     return () => ro.disconnect();
   }, [ready, field.bbox, expanded]);
 
+  const hasLegend = !!(showLegend && ramp && (overlayUrl || tiles?.length));
+  // the zone borders' toggle lives in the layer's own legend; without a legend it stands alone
+  const edgesToggle = hasEdges ? (
+    <button type="button" className="fd-edges-toggle" onClick={() => setEdgesOn((v) => !v)} aria-pressed={edgesOn}
+      aria-label={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}
+      title={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}>
+      {edgesOn ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
+    </button>
+  ) : null;
   const shell = (
     <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
       <div ref={el} className="fd-preview-map" aria-hidden />
@@ -270,21 +279,12 @@ export function FieldScenePreview({
           </button>
         </div>
       )}
-      {hasEdges && (
-        <div className={`fd-edges-key${showLegend && ramp && (overlayUrl || tiles?.length) ? " fd-edges-key--up" : ""}${edgesOn ? "" : " is-off"}`}>
-          <span className="fd-edges-title">{ar ? "حدود المناطق" : "Zone borders"}</span>
-          {edgesOn && zoneColors?.map((c, i) => <i key={i} className="fd-edges-swatch" style={{ background: c }} aria-hidden />)}
-          <button type="button" onClick={() => setEdgesOn((v) => !v)} aria-pressed={edgesOn}
-            aria-label={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}>
-            {edgesOn ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
-          </button>
-        </div>
-      )}
-      {showLegend && ramp && (overlayUrl || tiles?.length) && (
+      {hasLegend ? (
         <div className="fd-preview-legend" title={legendTitle ?? label}>
           <span className="num">{rampLabels[0]}</span><i style={{ background: ramp }} /><span className="num">{rampLabels[1]}</span>
+          {edgesToggle}
         </div>
-      )}
+      ) : hasEdges && <div className="fd-edges-key">{edgesToggle}</div>}
     </div>
   );
 
