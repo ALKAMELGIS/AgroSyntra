@@ -19,16 +19,19 @@ export function parseCoords(q: string): Place | null {
 }
 
 /** Places by name (OpenStreetMap / Photon — free, no key): a new farm is found without panning across the world. */
-export function usePlaces(q: string): Place[] {
+/** `near` ([lon, lat]) ranks places close to what is on screen first, as map search does; the whole world still answers. */
+export function usePlaces(q: string, near?: [number, number] | null, limit = 5): Place[] {
   const [out, setOut] = useState<Place[]>([]);
   useEffect(() => {
     const s = q.trim();
-    if (s.length < 3 || parseCoords(s)) { setOut([]); return; }
+    if (s.length < 2 || parseCoords(s)) { setOut([]); return; }
     const ctl = new AbortController();
     const t = window.setTimeout(() => {
-      fetch(`https://photon.komoot.io/api/?limit=5&lang=${getLang() === "ar" ? "default" : "en"}&q=${encodeURIComponent(s)}`, { signal: ctl.signal })
+      const bias = near ? `&lon=${near[0].toFixed(3)}&lat=${near[1].toFixed(3)}&location_bias_scale=0.2` : "";
+      fetch(`https://photon.komoot.io/api/?limit=${limit}&lang=${getLang() === "ar" ? "default" : "en"}${bias}&q=${encodeURIComponent(s)}`, { signal: ctl.signal })
         .then((r) => (r.ok ? r.json() : null))
         .then((j: { features?: { geometry: { coordinates: [number, number] }; properties: Record<string, string | number[] | undefined> }[] } | null) => {
+          const seen = new Set<string>();
           setOut((j?.features ?? []).map((f, i) => {
             const pr = f.properties;
             const [lon, lat] = f.geometry.coordinates;
@@ -37,12 +40,12 @@ export function usePlaces(q: string): Place[] {
             const bbox: [number, number, number, number] = ext && ext.length === 4 ? [ext[0], ext[3], ext[2], ext[1]] : [lon - d, lat - d, lon + d, lat + d];
             const sub = [pr.city, pr.state, pr.country].filter((x) => typeof x === "string" && x && x !== pr.name).join(", ");
             return { key: `p:${i}:${lon},${lat}`, name: String(pr.name ?? s), sub, bbox };
-          }));
+          }).filter((p) => { const k = `${p.name}|${p.sub}`; if (seen.has(k)) return false; seen.add(k); return true; }));
         })
         .catch(() => { /* offline or blocked: only fields and coordinates */ });
     }, 350);
     return () => { window.clearTimeout(t); ctl.abort(); };
-  }, [q]);
+  }, [q, near?.[0], near?.[1], limit]); // eslint-disable-line react-hooks/exhaustive-deps
   return out;
 }
 

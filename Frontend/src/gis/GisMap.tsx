@@ -270,6 +270,7 @@ export function GisMap(p: Props) {
   cbs.current = p;
   const panelRef = useRef<HTMLDivElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchNear, setSearchNear] = useState<[number, number] | null>(null);
   const searchPin = useRef<maplibregl.Marker | null>(null);
   const ls = p.layerState ?? defaultLayerState;
 
@@ -1206,7 +1207,7 @@ export function GisMap(p: Props) {
       {p.showControls !== false && (
         <div className="gis-map-tools">
           <div className="gis-tools-col" ref={panelRef}>
-            {searchOpen && <MapSearch onPick={goToPlace} onClose={() => setSearchOpen(false)} />}
+            {searchOpen && <MapSearch onPick={goToPlace} onClose={() => setSearchOpen(false)} near={searchNear} />}
             {layersOpen && (
               <div className="gis-layer-panel" role="dialog" aria-label="Layers">
                 {/* what is on the map first, the organisation's own data next, the basemap last */}
@@ -1250,7 +1251,7 @@ export function GisMap(p: Props) {
               </div>
             )}
             <div className="gis-controls">
-              <button type="button" onClick={() => { setLayersOpen(false); setSearchOpen((o) => !o); }} aria-label="Search a place" title="Search a place"
+              <button type="button" onClick={() => { const c = map.current?.getCenter(); setSearchNear(c ? [c.lng, c.lat] : null); setLayersOpen(false); setSearchOpen((o) => !o); }} aria-label="Search a place" title="Search a place"
                 aria-expanded={searchOpen} className={searchOpen ? "active" : undefined}><Search size={16} /></button>
               <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
