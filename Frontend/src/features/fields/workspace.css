@@ -1606,9 +1606,36 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 /* ---------- productivity report: one shared view (tabs/zoneView.ts). The map shows zones in the zone colours; a choice in
    the cards or the table stays bright and the rest fades; a box on the map says how much and where. Under the map:
    colours (zones / gradient), what is shown, Undo and Default. */
-/* soil sampling: the zones map above its info */
-.sm-map .fd-preview { aspect-ratio: 16 / 8; min-height: 280px; border-radius: 14px; }
-@media (max-width: 720px) { .sm-map .fd-preview { aspect-ratio: 4 / 3.4; min-height: 0; } }
+/* soil sampling map page: picker and "New map" on one line, the build form folded, the map with its facts beside it */
+.sm { display: flex; flex-direction: column; gap: 16px; }
+.sm-bar { display: flex; gap: 8px; align-items: center; }
+.sm-bar > :first-child { flex: 1; min-width: 0; }
+.sm-form { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.sm-form h3 { margin: 0; font-size: 15px; }
+.sm-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-2); }
+.sm-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sm-view { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+.sm-map .fd-preview { aspect-ratio: 4 / 3; min-height: 320px; border-radius: 14px; }
+.sm-side { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.sm-stats { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.sm-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sm-stats dt { font-size: 13px; color: var(--text-3); }
+.sm-stats dd { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sm-scenes { padding-top: 12px; border-top: 1px solid var(--border); }
+.sm-scenes span { font-size: 13px; color: var(--text-2); }
+.sm-scenes p { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sm-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sm-actions > :nth-child(3) { margin-inline-start: auto; }
+@media (max-width: 900px) {
+  .sm-view { grid-template-columns: 1fr; }
+  .sm-side { padding: 12px 16px; }
+}
+@media (max-width: 600px) {
+  .sm-fields { grid-template-columns: 1fr; }
+  .sm-map .fd-preview { aspect-ratio: 1 / 1; min-height: 0; }
+  .sm-form-foot > button { width: 100%; }
+}
 .fp-report-map { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .fp-report-map .fd-preview { flex: 1 1 auto; }
 /* phone: the whole map, key included, fits the half-open panel, so the key never hides under the bottom bar */

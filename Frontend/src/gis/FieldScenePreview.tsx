@@ -247,7 +247,7 @@ export function FieldScenePreview({
     <div className={`fd-preview ${expanded ? "fd-preview--expanded" : ""}`}>
       <div ref={el} className="fd-preview-map" aria-hidden />
       {!ready && placeholder && <div className="fd-preview-placeholder fd-preview-placeholder--overlay">{placeholder}</div>}
-      {ready && !overlayUrl && !tiles?.length && !placeholder && (emptyText || baseOff) && (
+      {ready && !overlayUrl && !tiles?.length && !zones?.features.length && !placeholder && (emptyText || baseOff) && (
         <div className="fd-preview-empty"><ImageOff size={16} aria-hidden /><span>{emptyText ?? "Map imagery is offline"}</span></div>
       )}
       {topLeft ? <div className="fd-preview-tl">{topLeft}</div> : <span className="fd-preview-cap">{label}</span>}

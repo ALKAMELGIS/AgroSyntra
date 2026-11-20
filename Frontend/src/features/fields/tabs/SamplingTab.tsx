@@ -1,5 +1,5 @@
 import { askConfirm } from "@/design-system/confirm";
-import { Download, FlaskConical, Grid3x3, Layers, MapPinned } from "lucide-react";
+import { Download, FlaskConical, Grid3x3, Layers, MapPinned, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { zonePalette } from "@/gis/mapStyle";
@@ -135,6 +135,7 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
 
   const finish = async (zoneMapId: string) => {
     onBuilt(zoneMapId);
+    setOpen(false);
     if (withPoints) {
       try {
         const p = await api<SamplingPlanT>(`/fields/${field.id}/sampling-plans`, { body: { name: `${f.name} points`, strategy: "zones", zone_map_id: zoneMapId, points_per_zone: 3, buffer_m: 8, start_number: f.start_number } });
@@ -163,12 +164,23 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
     onSelect("");
   };
 
+  // the build form stays folded once a map exists; "New map" opens it
+  const [open, setOpen] = useState(false);
+  const showForm = can("analysis:run") && (open || !samplingMaps.length);
   return (
-    <>
-      {can("analysis:run") && (
-        <div className="card-flat col gap-3">
+    <div className="sm">
+      {!!samplingMaps.length && (
+        <div className="sm-bar">
+          <Select value={selId ?? ""} onChange={(e) => onSelect(e.target.value)} aria-label="Soil sampling map"
+            options={samplingMaps.map((z) => ({ value: z.id, label: `${z.name} · ${date(z.created_at)}` }))} />
+          {can("analysis:run") && <Button variant={open ? "secondary" : "primary"} icon={open ? <X size={15} /> : <Plus size={15} />} onClick={() => setOpen((v) => !v)}>{open ? "Close" : "New map"}</Button>}
+        </div>
+      )}
+
+      {showForm && (
+        <div className="sm-form">
           <h3>Build soil sampling map</h3>
-          <label className="row" style={{ gap: 8 }}>
+          <label className="sm-check">
             <input type="checkbox" checked={matchVra} onChange={(e) => setMatchVra(e.target.checked)} disabled={!vraMaps.length} />
             Match with VRA zones
           </label>
@@ -177,49 +189,51 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
               <Field label="VRA zone map"><Select value={vraId} onChange={(e) => setVraId(e.target.value)} options={vraMaps.map((z) => ({ value: z.id, label: z.name }))} /></Field>
             ) : <Alert tone="warning"><Layers size={16} /> No productivity zone map yet — build one in the Productivity tab first, or uncheck this to build fresh zones.</Alert>
           ) : (
-            <div className="grid grid-3">
+            <div className="sm-fields">
               <Field label="Zone size (ha)"><Input type="number" min={0.5} max={50} step={0.5} value={f.zone_size_ha} onChange={(e) => setF({ ...f, zone_size_ha: Number(e.target.value) })} /></Field>
               <Field label="Zone complexity"><Select value={f.complexity} onChange={(e) => setF({ ...f, complexity: e.target.value as typeof f.complexity })} options={[{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]} /></Field>
               <Field label="Numbering starts at"><Input type="number" min={0} value={f.start_number} onChange={(e) => setF({ ...f, start_number: Number(e.target.value) })} /></Field>
             </div>
           )}
-          <label className="row" style={{ gap: 8 }}>
-            <input type="checkbox" checked={withPoints} onChange={(e) => setWithPoints(e.target.checked)} />
-            Also place sampling points on these zones
-          </label>
-          <Button variant="primary" icon={<MapPinned size={15} />} loading={!!jobId} onClick={build}>Build sampling map</Button>
+          <div className="sm-form-foot">
+            <label className="sm-check">
+              <input type="checkbox" checked={withPoints} onChange={(e) => setWithPoints(e.target.checked)} />
+              Also place sampling points on these zones
+            </label>
+            <Button variant="primary" icon={<MapPinned size={15} />} loading={!!jobId} onClick={build}>Build sampling map</Button>
+          </div>
           {job && job.status !== "succeeded" && <><Progress value={job.status === "running" ? 0.5 : 0.1} /><span className="subtle">{job.status}… reading imagery and segmenting zones can take a minute.</span></>}
         </div>
       )}
 
       {!samplingMaps.length && !jobId && <Empty icon={<Grid3x3 size={28} />} title="No soil sampling maps" text="Build one above to get productivity-aware zones ready for lab sampling." />}
 
-      {!!samplingMaps.length && (
-        <Select value={selId ?? ""} onChange={(e) => onSelect(e.target.value)} options={samplingMaps.map((z) => ({ value: z.id, label: `${z.name} · ${date(z.created_at)}` }))} />
-      )}
-
       {sel && (
-        <>
+        <div className="sm-view">
           <SamplingZonesMap field={field} zm={sel} />
-          <div className="row between">
-            <h4 style={{ margin: 0 }}>Map info</h4>
-            <div className="row">
-              <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${sel.id}/export?format=geojson`, "sampling-zones.geojson")}>Export GeoJSON</Button>
+          <aside className="sm-side">
+            {sel.stats && (
+              <dl className="sm-stats">
+                <div><dt>Zones</dt><dd>{sel.stats.count}</dd></div>
+                <div><dt>Average size</dt><dd>{ha(sel.stats.avg_ha)}</dd></div>
+                <div><dt>Smallest / largest</dt><dd>{ha(sel.stats.min_ha)} / {ha(sel.stats.max_ha)}</dd></div>
+              </dl>
+            )}
+            {!!sel.scenes.length && (
+              <div className="sm-scenes">
+                <span>Built from {sel.scenes.length} clear scenes</span>
+                <p>{sel.scenes.map((s) => date(s.date)).join(" · ")}</p>
+              </div>
+            )}
+            <div className="sm-actions">
+              <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${sel.id}/export?format=geojson`, "sampling-zones.geojson")}>GeoJSON</Button>
               <Button size="sm" icon={<Download size={14} />} onClick={() => download(`/zone-maps/${sel.id}/export?format=csv`, "sampling-zones.csv")}>CSV</Button>
+              {can("prescriptions:write") && <Button variant="ghost" size="sm" icon={<Trash2 size={14} />} onClick={() => remove(sel.id)}>Delete</Button>}
             </div>
-          </div>
-          {sel.stats && (
-            <div className="kv">
-              <div><span>Zones</span><b>{sel.stats.count}</b></div>
-              <div><span>Avg size</span><b>{ha(sel.stats.avg_ha)}</b></div>
-              <div><span>Min / max</span><b>{ha(sel.stats.min_ha)} / {ha(sel.stats.max_ha)}</b></div>
-            </div>
-          )}
-          <div className="row wrap">{sel.scenes.map((s) => <Badge key={s.id}>{date(s.date)}</Badge>)}</div>
-          {can("prescriptions:write") && <Button variant="ghost" size="sm" icon={<Grid3x3 size={14} />} onClick={() => remove(sel.id)}>Delete soil sampling map</Button>}
-        </>
+          </aside>
+        </div>
       )}
-    </>
+    </div>
   );
 }
 
