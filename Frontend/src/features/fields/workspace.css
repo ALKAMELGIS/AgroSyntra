@@ -1600,6 +1600,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
    colours (zones / gradient), what is shown, Undo and Default. */
 .fp-report-map { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .fp-report-map .fd-preview { flex: 1 1 auto; }
+/* phone: the whole map, key included, fits the half-open panel, so the key never hides under the bottom bar */
+@media (max-width: 720px) { .fp-report .fd-preview { min-height: 0; height: 300px; } }
 .zv-cap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(320px, 70vw); }
 .zv-cap .fd-preview-cap { position: static; }
 .zv-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.96); color: #141A16;
