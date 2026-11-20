@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     # seconds the AI may take for one answer (all its look-ups); past it the built-in advisor answers
     ai_time_budget: float = 10.0
     openweather_url: str = "https://api.openweathermap.org/data/2.5"
-    weather_provider: str | None = None  # "openweathermap" | "open-meteo"; default: OWM when a key is set
+    weather_provider: str | None = None  # "openweathermap" | "open-meteo"; default: Open-Meteo
 
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
@@ -126,7 +126,7 @@ class Settings(BaseSettings):
         p = (self.weather_provider or "").strip().lower()
         if p in ("openweathermap", "open-meteo"):
             return p
-        return "openweathermap" if self.openweather_api_key else "open-meteo"
+        return "open-meteo"  # hourly, free of keys and richer; OpenWeatherMap only when WEATHER_PROVIDER says so
 
     @property
     def stripe_enabled(self) -> bool:

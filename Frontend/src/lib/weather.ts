@@ -13,6 +13,13 @@ export type FieldWeather = {
     cloud_cover?: number | null;
     description?: string;
     weather_code?: number | null;
+    apparent_temperature?: number | null;
+    dew_point_2m?: number | null;
+    wind_gusts_10m?: number | null;
+    pressure_msl?: number | null;
+    uv_index?: number | null;
+    visibility?: number | null;
+    is_day?: number | null;
   } | null;
   hourly?: {
     time: string[];
@@ -23,6 +30,19 @@ export type FieldWeather = {
     relative_humidity_2m?: number[];
     cloud_cover?: number[];
     wind_direction_10m?: number[];
+    apparent_temperature?: number[];
+    dew_point_2m?: number[];
+    weather_code?: number[];
+    pressure_msl?: number[];
+    wind_gusts_10m?: number[];
+    uv_index?: number[];
+    et0_fao_evapotranspiration?: number[];
+    vapour_pressure_deficit?: number[];
+    soil_temperature_0cm?: number[];
+    soil_temperature_6cm?: number[];
+    soil_moisture_0_to_1cm?: number[];
+    soil_moisture_3_to_9cm?: number[];
+    is_day?: number[];
   };
   daily: {
     time: string[];
@@ -32,7 +52,16 @@ export type FieldWeather = {
     precipitation_probability_max?: number[];
     wind_speed_10m_max?: number[];
     et0_fao_evapotranspiration?: number[];
+    weather_code?: number[];
+    sunrise?: string[];
+    sunset?: string[];
+    precipitation_hours?: number[];
+    wind_gusts_10m_max?: number[];
+    wind_direction_10m_dominant?: number[];
+    relative_humidity_2m_mean?: number[];
+    uv_index_max?: number[];
   };
+  timezone?: string;
   spray_windows?: { time: string; suitable: boolean }[];
 };
 

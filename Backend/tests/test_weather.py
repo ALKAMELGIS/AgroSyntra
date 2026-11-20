@@ -92,6 +92,8 @@ def test_provider_selection(monkeypatch):
     monkeypatch.setattr(s, "openweather_api_key", None)
     assert s.active_weather_provider == "open-meteo"
     monkeypatch.setattr(s, "openweather_api_key", "k")
+    assert s.active_weather_provider == "open-meteo"  # a key alone no longer switches: Open-Meteo is hourly and richer
+    monkeypatch.setattr(s, "weather_provider", "openweathermap")
     assert s.active_weather_provider == "openweathermap"
     monkeypatch.setattr(s, "weather_provider", "open-meteo")
     assert s.active_weather_provider == "open-meteo"
@@ -201,3 +203,21 @@ def test_openweather_key_accepts_pasted_sample_url():
     url = f"api.openweathermap.org/data/2.5/weather?q=London,uk&APPID={k}"
     assert Settings(openweather_api_key=url).openweather_api_key == k
     assert Settings(openweather_api_key="").openweather_api_key is None
+
+
+def test_open_meteo_asks_for_everything_the_page_shows(monkeypatch):
+    from tests import weather_fake
+    seen = {}
+
+    def fake_get(url, params, provider):
+        seen.update(params)
+        return weather_fake.forecast(params)
+
+    monkeypatch.setattr(weather, "_get", fake_get)
+    fc = weather._open_meteo(24.45, 54.38)
+    assert fc["provider"] == "open-meteo" and fc["step_hours"] == 1
+    for k in ("apparent_temperature", "wind_gusts_10m", "uv_index", "soil_temperature_0cm", "soil_moisture_0_to_1cm", "et0_fao_evapotranspiration"):
+        assert k in seen["hourly"] and len(fc["hourly"][k]) == 7 * 24
+    for k in ("sunrise", "sunset", "weather_code", "wind_gusts_10m_max", "precipitation_hours", "uv_index_max"):
+        assert k in seen["daily"] and len(fc["daily"][k]) == 7
+    assert {"apparent_temperature", "wind_gusts_10m", "pressure_msl", "weather_code"} <= fc["current"].keys()

@@ -152,23 +152,32 @@ def _openweathermap(lat: float, lon: float) -> dict:
 # ------------------------------------------------------------------ Open-Meteo
 
 
+# Everything the field page shows comes from one Open-Meteo call (hourly steps, 7 days, the field's own time zone).
+OM_CURRENT = (
+    "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,is_day,cloud_cover,"
+    "pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility"
+)
+OM_HOURLY = (
+    "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,weather_code,"
+    "cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,et0_fao_evapotranspiration,"
+    "vapour_pressure_deficit,soil_temperature_0cm,soil_temperature_6cm,soil_moisture_0_to_1cm,soil_moisture_3_to_9cm,is_day"
+)
+OM_DAILY = (
+    "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_hours,"
+    "precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,"
+    "et0_fao_evapotranspiration,relative_humidity_2m_mean,shortwave_radiation_sum,sunshine_duration,uv_index_max"
+)
+
+
 def _open_meteo(lat: float, lon: float) -> dict:
     s = get_settings()
     data = _get(
         f"{s.open_meteo_url}/forecast",
-        {
-            "latitude": lat,
-            "longitude": lon,
-            "timezone": "auto",
-            "forecast_days": 7,
-            "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover",
-            "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,relative_humidity_2m,cloud_cover,wind_direction_10m",
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,"
-            "relative_humidity_2m_mean,shortwave_radiation_sum,sunshine_duration,uv_index_max",
-        },
+        {"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7, "current": OM_CURRENT, "hourly": OM_HOURLY, "daily": OM_DAILY},
         "Open-Meteo",
     )
-    return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in ("current", "current_units", "hourly", "daily", "daily_units")}}
+    keep = ("current", "current_units", "hourly", "hourly_units", "daily", "daily_units", "timezone", "utc_offset_seconds", "elevation")
+    return {"provider": "open-meteo", "step_hours": 1, **{k: data.get(k) for k in keep}}
 
 
 def forecast(db: Session, lat: float, lon: float) -> dict:
@@ -186,8 +195,13 @@ def spray_windows(fc: dict, horizon_hours: int = 72) -> list[dict]:
     no rain, rain probability < 30%, 8–28 °C."""
     h = fc.get("hourly") or {}
     step = int(fc.get("step_hours") or 1)
+    times = h.get("time", [])
+    # Open-Meteo's hours start at local midnight: begin at the current hour, not hours already gone
+    now = ((fc.get("current") or {}).get("time") or "")[:13]
+    start = next((i for i, t in enumerate(times) if t[:13] >= now), 0) if now else 0
     out = []
-    for i, t in enumerate(h.get("time", [])[: max(1, horizon_hours // step)]):
+    for i in range(start, min(len(times), start + max(1, horizon_hours // step))):
+        t = times[i]
         hour = int(t[11:13]) if len(t) >= 13 and t[11:13].isdigit() else 12
         ok = (
             5 <= hour < 20

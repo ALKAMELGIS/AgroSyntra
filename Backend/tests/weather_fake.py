@@ -46,3 +46,77 @@ def hourly(params: dict) -> dict:
             else:
                 out[k].append(vals.get(k))
     return {"hourly": out}
+
+
+WMO_CYCLE = (0, 0, 1, 2, 3, 0, 61)  # a clear week with one cloudy day and one light rain
+
+
+def forecast(params: dict) -> dict:
+    """An Open-Meteo /forecast answer for every variable asked: 7 days of hours from local midnight, the days, and now."""
+    today = date.today()
+    t0 = datetime(today.year, today.month, today.day)
+    names = params["hourly"].split(",")
+    raw = hourly({"start_date": today.isoformat(), "end_date": (today + timedelta(days=6)).isoformat(), "hourly": ",".join(names)})["hourly"]
+    for i, ts in enumerate(raw["time"]):
+        t = datetime.fromisoformat(ts)
+        day = (t - t0).days
+        code = WMO_CYCLE[day % 7]
+        cloud = {0: 4, 1: 20, 2: 45, 3: 85, 61: 90}[code]
+        extra = {
+            "apparent_temperature": round(raw.get("temperature_2m", [25])[i] + 1.5, 1) if "temperature_2m" in raw else 26.0,
+            "precipitation_probability": 70 if code == 61 and 4 <= t.hour < 10 else (10 if code == 3 else 0),
+            "weather_code": code if 6 <= t.hour < 19 else (0 if code < 3 else code),
+            "cloud_cover": cloud,
+            "pressure_msl": round(1012 + 3 * math.sin(i / 20), 1),
+            "wind_direction_10m": (300 + 7 * i) % 360,
+            "uv_index": round(max(0.0, 9 * math.sin(math.pi * (t.hour - 6) / 13)) if 6 <= t.hour <= 19 else 0.0, 1),
+            "is_day": 1 if 6 <= t.hour < 18 else 0,
+            "visibility": 24000.0,
+        }
+        for k, v in extra.items():
+            if k in raw:
+                raw[k][i] = v
+        if "precipitation" in raw and code == 61 and 4 <= t.hour < 8:
+            raw["precipitation"][i] = 1.2
+    now = datetime.now().replace(minute=0, second=0, microsecond=0)
+    j = min(len(raw["time"]) - 1, int((now - t0).total_seconds() // 3600))
+    current = {"time": raw["time"][j], "interval": 900}
+    for k in params["current"].split(","):
+        if k in raw:
+            current[k] = raw[k][j]
+    days = [(today + timedelta(days=d)).isoformat() for d in range(7)]
+    by_day = lambda k: [raw[k][d * 24:(d + 1) * 24] for d in range(7)]  # noqa: E731
+    daily: dict[str, list] = {"time": days}
+    for k in params["daily"].split(","):
+        if k == "weather_code":
+            daily[k] = [WMO_CYCLE[d % 7] for d in range(7)]
+        elif k == "temperature_2m_max":
+            daily[k] = [max(v) for v in by_day("temperature_2m")]
+        elif k == "temperature_2m_min":
+            daily[k] = [min(v) for v in by_day("temperature_2m")]
+        elif k in ("sunrise", "sunset"):
+            daily[k] = [f"{d}T{'06:21' if k == 'sunrise' else '17:34'}" for d in days]
+        elif k == "precipitation_sum":
+            daily[k] = [round(sum(v), 1) for v in by_day("precipitation")]
+        elif k == "precipitation_hours":
+            daily[k] = [float(sum(1 for x in v if x > 0)) for v in by_day("precipitation")]
+        elif k == "precipitation_probability_max":
+            daily[k] = [max(v) for v in by_day("precipitation_probability")]
+        elif k == "wind_speed_10m_max":
+            daily[k] = [max(v) for v in by_day("wind_speed_10m")]
+        elif k == "wind_gusts_10m_max":
+            daily[k] = [max(v) for v in by_day("wind_gusts_10m")]
+        elif k == "wind_direction_10m_dominant":
+            daily[k] = [raw["wind_direction_10m"][d * 24 + 12] for d in range(7)]
+        elif k == "et0_fao_evapotranspiration":
+            daily[k] = [round(sum(v), 2) for v in by_day("et0_fao_evapotranspiration")]
+        elif k == "relative_humidity_2m_mean":
+            daily[k] = [round(sum(v) / 24) for v in by_day("relative_humidity_2m")]
+        elif k == "shortwave_radiation_sum":
+            daily[k] = [17.5] * 7
+        elif k == "sunshine_duration":
+            daily[k] = [36000.0] * 7
+        elif k == "uv_index_max":
+            daily[k] = [max(v) for v in by_day("uv_index")]
+    return {"timezone": "Asia/Dubai", "utc_offset_seconds": 14400, "elevation": 560.0, "current": current, "hourly": raw, "daily": daily,
+            "current_units": {}, "hourly_units": {}, "daily_units": {}}

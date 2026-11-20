@@ -1,0 +1,102 @@
+/* ---------- field weather (Open-Meteo): the sky now, 48 hours as one chart, spraying hours, readings, 7 days.
+   Quiet surfaces from the theme; colour only where it means something (warm line = temperature, blue = rain, green = good to spray). */
+.gis-weather-panel.wxp { max-height: min(100%, 860px); }
+.wxp { --wxp-temp: #D9480F; --wxp-rain: #1C7ED6; --wxp-good: var(--c-green-500, #1F8A55); }
+:root[data-theme="dark"] .gis-weather-panel.wxp { max-height: min(100%, 860px); }
+.wxp { --wxp-temp: #FF8A4C; --wxp-rain: #4DABF7; }
+
+.wxp-head { position: relative; display: flex; align-items: center; gap: 24px; padding: 20px 64px 18px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.wxp-now { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1; }
+.wxp-field { margin: 0; font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxp-temp { margin: 2px 0 0; font-size: 40px; line-height: 1.05; font-weight: 500; letter-spacing: 0; color: var(--text); }
+.wxp-cond { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.wxp-dot { margin: 0 6px; color: var(--text-3); }
+.wxp-head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.wxp-range { margin: 0; font-size: 14px; color: var(--text); }
+.wxp-range > span:not(.wxp-dot) { color: var(--text-3); font-size: 12px; }
+.wxp-sun { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.wxp-sun svg { color: var(--text-3); }
+.wxp-sun svg + svg, .wxp-sun svg:nth-of-type(2) { margin-inline-start: 8px; }
+.wxp-close { position: absolute; top: 14px; inset-inline-end: 14px; width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: var(--text-2); display: grid; place-items: center; cursor: pointer; }
+.wxp-close:hover { background: var(--surface-sunken); color: var(--text); }
+.wxp-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wxp-sky { display: inline-grid; place-items: center; flex: none; color: var(--text-3); }
+.wxp-sky-clear { color: #F59F00; }
+.wxp-sky-clear.is-night { color: #748FFC; }
+.wxp-sky-partly { color: #E8A317; }
+.wxp-sky-rain, .wxp-sky-drizzle, .wxp-sky-storm { color: var(--wxp-rain); }
+
+.wxp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+.wxp-body.center { display: grid; place-items: center; min-height: 160px; }
+.wxp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.wxp-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.wxp-card-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.wxp-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.wxp-key i { display: inline-block; }
+.wxp-key-line { width: 14px; height: 2px; border-radius: 1px; background: var(--wxp-temp); }
+.wxp-key-bar { width: 8px; height: 10px; border-radius: 2px; background: var(--wxp-rain); margin-inline-start: 8px; opacity: .7; }
+
+/* 48-hour chart: one column per hour, line in the top part, rain bars from the floor */
+.wxp-chart { position: relative; }
+.wxp-chart-plot { position: relative; height: 150px; direction: ltr; }
+.wxp-chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wxp-chart-line { fill: none; stroke: var(--wxp-temp); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.wxp-chart-day { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; }
+.wxp-chart-cursor { stroke: var(--text-3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wxp-chart-bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 1px; border-bottom: 1px solid var(--border); }
+.wxp-chart-bars span { flex: 1; min-height: 0; background: var(--wxp-rain); opacity: .65; border-radius: 2px 2px 0 0; }
+.wxp-chart-hit { position: absolute; inset: 0; display: flex; }
+.wxp-chart-hit button { flex: 1; height: 100%; border: 0; padding: 0; background: transparent; cursor: crosshair; }
+.wxp-chart-mark { position: absolute; transform: translate(-50%, -150%); font-size: 12px; font-weight: 600; color: var(--text); pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wxp-chart-mark.is-low { transform: translate(-50%, 60%); color: var(--text-2); font-weight: 500; }
+.wxp-chart-axis { position: relative; height: 22px; direction: ltr; }
+.wxp-chart-axis span { position: absolute; top: 6px; transform: translateX(-50%); font-size: 11.5px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wxp-chart-axis span:first-child { transform: none; color: var(--text-2); font-weight: 500; }
+.wxp-tip { position: absolute; top: 0; transform: translateX(10px); z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--text); color: var(--surface); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.wxp-tip { direction: ltr; text-align: left; }
+.wxp-tip.is-left { transform: translateX(calc(-100% - 10px)); }
+.wxp-tip b { font-weight: 600; }
+
+/* spraying: 24 hour cells, green where the hour suits */
+.wxp-spray-verdict { font-size: 13px; color: var(--text-2); }
+.wxp-spray-verdict .is-good { color: var(--wxp-good); font-weight: 600; }
+.wxp-spray-verdict b { color: var(--text); font-weight: 600; }
+.wxp-spray-strip { display: flex; gap: 2px; height: 14px; direction: ltr; }
+.wxp-spray-strip span { flex: 1; border-radius: 3px; background: var(--surface-sunken); }
+.wxp-spray-strip span.is-good { background: var(--wxp-good); }
+.wxp-spray-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--text-3); direction: ltr; }
+
+/* readings now: numbers on quiet tiles */
+.wxp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.wxp-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.wxp-tile-label { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxp-tile-value { font-size: 18px; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wxp-tile-sub { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* 7 days: a row per day, temperature as a range bar on the week's scale */
+.wxp-week { list-style: none; margin: 0; padding: 0; }
+.wxp-week li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 28px minmax(150px, 2.4fr) minmax(70px, 1fr) minmax(80px, 1fr) minmax(56px, .8fr); align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text); }
+.wxp-week li.wxp-week-head { min-height: 28px; border-top: 0; font-size: 11.5px; color: var(--text-3); }
+.wxp-week small { color: var(--text-3); font-size: 11.5px; }
+.wxp-week-day { display: flex; flex-direction: column; line-height: 1.25; }
+.wxp-week-day b { font-weight: 600; }
+.wxp-week-temp { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; }
+.wxp-week-lo { color: var(--text-2); text-align: end; }
+.wxp-week-bar { position: relative; height: 6px; border-radius: 3px; background: var(--surface-sunken); direction: ltr; }
+.wxp-week-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #F2C14E, var(--wxp-temp)); }
+.wxp-wet { color: var(--wxp-rain); font-weight: 600; }
+
+.wxp-foot { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text-3); }
+
+@media (max-width: 720px) {
+  .wxp-head { flex-wrap: wrap; gap: 10px; padding: 16px 60px 14px 16px; }
+  .wxp-head-side { flex-direction: row; align-items: center; gap: 16px; width: 100%; }
+  .wxp-temp { font-size: 34px; }
+  .wxp-body { padding: 12px 12px 16px; }
+  .wxp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wxp-week li { grid-template-columns: minmax(52px, 1fr) 22px minmax(96px, 2.2fr) minmax(46px, .9fr) minmax(54px, 1fr); gap: 8px; font-size: 12.5px; }
+  .wxp-week .wxp-opt { display: none; }
+  .wxp-week-temp { grid-template-columns: 34px 1fr 34px; gap: 6px; }
+  .wxp-chart-plot { height: 130px; }
+}
