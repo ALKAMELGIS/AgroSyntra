@@ -41,12 +41,12 @@ export type IndexGroup = "vegetation" | "chlorophyll" | "water" | "soil";
  *  colours over the field. Indices without published breaks use their family's smooth ramp in both. */
 
 export type IndexClass = { en: string; ar: string; color: string; lo: number | null; hi: number | null };
-type Scheme = { family: string; familyEn: string; familyAr: string; smooth: string[]; classes: IndexClass[] | null; range: [number, number] | null };
+type Scheme = { family: string; familyEn: string; familyAr: string; smooth: string[]; classes: IndexClass[] | null; range: [number, number] | null; stops: [number, string][] | null };
 type Std = { families: Record<string, { en: string; ar: string; classes: { en: string; ar: string; color: string }[]; smooth: string[] }>;
-  indices: Record<string, { family: string; breaks?: number[]; reverse?: boolean }> };
+  indices: Record<string, { family: string; breaks?: number[]; reverse?: boolean; stops?: [number, string][] }> };
 
-const SCHEMES: Record<string, Scheme> = Object.fromEntries(Object.entries((STANDARD as Std).indices).map(([k, spec]) => {
-  const fam = (STANDARD as Std).families[spec.family];
+const SCHEMES: Record<string, Scheme> = Object.fromEntries(Object.entries((STANDARD as unknown as Std).indices).map(([k, spec]) => {
+  const fam = (STANDARD as unknown as Std).families[spec.family];
   const smooth = spec.reverse ? [...fam.smooth].reverse() : fam.smooth;
   let classes: IndexClass[] | null = null, range: [number, number] | null = null;
   const b = spec.breaks;
@@ -56,7 +56,10 @@ const SCHEMES: Record<string, Scheme> = Object.fromEntries(Object.entries((STAND
     classes = cl.map((c, i) => ({ ...c, lo: edges[i], hi: edges[i + 1] }));
     range = [+(b[0] - (b[1] - b[0])).toFixed(4), +(b[b.length - 1] + (b[b.length - 1] - b[b.length - 2])).toFixed(4)];
   }
-  return [k, { family: spec.family, familyEn: fam.en, familyAr: fam.ar, smooth, classes, range }];
+  // published colour stops (NDMI, NDWI: Sentinel Hub's scripts) set the range and are drawn as that continuous ramp
+  const stops = spec.stops?.length ? spec.stops : null;
+  if (stops) range = [stops[0][0], stops[stops.length - 1][0]];
+  return [k, { family: spec.family, familyEn: fam.en, familyAr: fam.ar, smooth, classes, range, stops }];
 }));
 
 const IX: Record<string, string[]> = Object.fromEntries(Object.entries(SCHEMES).map(([k, v]) => [k, v.smooth]));
@@ -122,11 +125,31 @@ export function classOf(ix: FieldIndex, v: number | null | undefined): IndexClas
 /** CSS gradient of the scale: hard-edged class bands (each as wide as its share of the display range) or, for Contrast
  *  and indices without classes, the family's smooth ramp. */
 export function indexRampCss(ix: FieldIndex, contrast = false, dir = "90deg"): string {
+  const st = SCHEMES[ix]?.stops;
+  if (st && !contrast) {
+    const [lo, hi] = [st[0][0], st[st.length - 1][0]];
+    return `linear-gradient(${dir}, ${st.map(([v, c]) => `${c} ${Math.round(((v - lo) / (hi - lo)) * 1000) / 10}%`).join(", ")})`;
+  }
   const cl = indexClasses(ix);
   if (contrast || !cl) return `linear-gradient(${dir}, ${INDEX_INFO[ix].colors.join(", ")})`;
   const [lo, hi] = INDEX_INFO[ix].range.map(Number);
   const pct = (v: number | null, end: number) => (v == null ? end : Math.round(((v - lo) / (hi - lo)) * 1000) / 10);
   return `linear-gradient(${dir}, ${cl.map((c) => `${c.color} ${pct(c.lo, 0)}% ${pct(c.hi, 100)}%`).join(", ")})`;
+}
+
+/** Colour of a value on a ramp of (value, colour) stops, blended between its neighbours. */
+function colorAt(stops: [number, string][], v: number): string {
+  if (v <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    const [b, cb] = stops[i];
+    if (v <= b) {
+      const [a, ca] = stops[i - 1];
+      const t = b > a ? (v - a) / (b - a) : 0;
+      const p = (c: string, k: number) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+      return `#${[0, 1, 2].map((k) => Math.round(p(ca, k) + (p(cb, k) - p(ca, k)) * t).toString(16).padStart(2, "0")).join("")}`;
+    }
+  }
+  return stops[stops.length - 1][1];
 }
 
 /** A small swatch of an index (menus, the layer button): its family's smooth ramp, low on the left. Class bands are
@@ -138,6 +161,8 @@ export function indexChipCss(ix: FieldIndex): string {
 /** Colour of one value: its class colour, else its place on the smooth ramp. */
 export function indexColor(ix: FieldIndex, v: number | null | undefined): string {
   if (v == null) return "#C3CAD4";
+  const st = SCHEMES[ix]?.stops;
+  if (st) return colorAt(st, v);
   const c = classOf(ix, v);
   if (c) return c.color;
   const info = INDEX_INFO[ix];
@@ -149,6 +174,8 @@ export function indexColor(ix: FieldIndex, v: number | null | undefined): string
 /** Value → colour stops for a renderer that blends between stops: classes as flat bands (two stops per class),
  *  else the smooth ramp spread over [lo, hi]. */
 export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boolean): [number, string][] {
+  const st = SCHEMES[ix]?.stops;
+  if (st && !contrast) return st.map(([v, c]) => [v, c]);
   const cl = indexClasses(ix);
   if (contrast || !cl) {
     const cols = INDEX_INFO[ix].colors;
@@ -159,4 +186,4 @@ export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boo
 }
 
 /** Part of every index tile address: a new colour standard must never be served from tiles the browser kept. */
-export const COLOUR_STANDARD = "c1";
+export const COLOUR_STANDARD = "c2";

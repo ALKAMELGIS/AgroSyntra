@@ -3,6 +3,8 @@ index. The map tiles, stored images, legends, reports and the advisor all read i
 
 - Classes (the default "absolute" view): every pixel takes the colour of its class.
 - Contrast: the family's colours as a smooth ramp stretched over the field's own values.
+- Indices with published colour stops (NDMI, NDWI: the Sentinel Hub scripts) are drawn as that continuous ramp in the
+  absolute view, exactly as Sentinel Hub draws them; their classes still name the values for legends and the advisor.
 Indices without published breaks (RECI, CIgreen, VARI…) use their family's smooth ramp in both views.
 """
 
@@ -29,7 +31,8 @@ def scheme(index: str) -> dict | None:
         return None
     fam = t["families"][spec["family"]]
     smooth = list(reversed(fam["smooth"])) if spec.get("reverse") else list(fam["smooth"])
-    out = {"family": spec["family"], "family_en": fam["en"], "family_ar": fam["ar"], "smooth": smooth, "classes": None, "range": None}
+    out = {"family": spec["family"], "family_en": fam["en"], "family_ar": fam["ar"], "smooth": smooth, "classes": None, "range": None,
+           "stops": [(float(v), c) for v, c in spec["stops"]] if spec.get("stops") else None}
     b = spec.get("breaks")
     if b:
         cl = list(reversed(fam["classes"])) if spec.get("reverse") else list(fam["classes"])
@@ -40,7 +43,25 @@ def scheme(index: str) -> dict | None:
         lo = b[0] - (b[1] - b[0])
         hi = b[-1] + (b[-1] - b[-2])
         out["range"] = (round(lo, 4), round(hi, 4))
+    if out["stops"]:
+        out["range"] = (out["stops"][0][0], out["stops"][-1][0])
     return out
+
+
+def _hex(c: str) -> tuple[int, int, int]:
+    return int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)
+
+
+def at_stops(stops: list[tuple[float, str]], v: float) -> str:
+    """The colour of a value on a ramp of (value, colour) stops, blended between its two neighbours."""
+    if v <= stops[0][0]:
+        return stops[0][1]
+    for (a, ca), (b, cb) in zip(stops, stops[1:], strict=False):
+        if v <= b:
+            t = (v - a) / (b - a) if b > a else 0.0
+            x, y = _hex(ca), _hex(cb)
+            return "#" + "".join(f"{round(x[i] + (y[i] - x[i]) * t):02X}" for i in range(3))
+    return stops[-1][1]
 
 
 def classify(index: str, value: float | None) -> dict | None:
@@ -63,7 +84,7 @@ def stepped(index: str, n: int = 255) -> list[str] | None:
     out = []
     for i in range(n):
         v = lo + (hi - lo) * i / (n - 1)
-        out.append(classify(index, v)["color"])
+        out.append(at_stops(s["stops"], v) if s["stops"] else classify(index, v)["color"])
     return out
 
 

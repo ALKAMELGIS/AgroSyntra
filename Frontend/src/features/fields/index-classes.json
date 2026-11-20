@@ -1,5 +1,5 @@
 {
- "about": "Index colour standard: four families of named classes (ColorBrewer RdYlGn, BrBG, Blues, YlOrBr). Breaks from Sentinel Hub NDVI/NDWI scripts, EOS NDMI table, Alabama Extension ANR-3180 and McFeeters (1996); SAVI/MSAVI and MNDWI scaled from NDVI and NDWI. Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical.",
+ "about": "Index colour standard: four families of named classes (ColorBrewer RdYlGn and YlOrBr; Sentinel Hub NDMI and NDWI ramps for moisture and water). Breaks from Sentinel Hub NDVI/NDWI scripts, EOS NDMI table, Alabama Extension ANR-3180 and McFeeters (1996); SAVI/MSAVI and MNDWI scaled from NDVI and NDWI. Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical. NDMI and NDWI are drawn as Sentinel Hub draws them: a continuous ramp through the script's own stops (custom-scripts.sentinel-hub.com, sentinel-2/ndmi and sentinel-2/ndwi); their classes keep the names for legends and the advisor.",
  "families": {
   "vigour": {
    "en": "Plant vigour",
@@ -69,47 +69,46 @@
     {
      "en": "Very dry · bare",
      "ar": "جاف جداً · مكشوف",
-     "color": "#8C510A"
+     "color": "#F10000"
     },
     {
      "en": "High water stress",
      "ar": "إجهاد مائي شديد",
-     "color": "#D8B365"
+     "color": "#FFAC00"
     },
     {
      "en": "Water stress",
      "ar": "إجهاد مائي",
-     "color": "#F6E8C3"
+     "color": "#00E9FF"
     },
     {
      "en": "Mild stress",
      "ar": "إجهاد خفيف",
-     "color": "#C7EAE5"
+     "color": "#006EFF"
     },
     {
      "en": "Adequate",
      "ar": "كافٍ",
-     "color": "#5AB4AC"
+     "color": "#0000F1"
     },
     {
      "en": "Good",
      "ar": "جيد",
-     "color": "#01665E"
+     "color": "#0000C4"
     },
     {
      "en": "Very wet",
      "ar": "رطب جداً",
-     "color": "#003C30"
+     "color": "#000097"
     }
    ],
    "smooth": [
-    "#8C510A",
-    "#D8B365",
-    "#F6E8C3",
-    "#C7EAE5",
-    "#5AB4AC",
-    "#01665E",
-    "#003C30"
+    "#800000",
+    "#FF0000",
+    "#FFFF00",
+    "#00FFFF",
+    "#0000FF",
+    "#000080"
    ]
   },
   "water": {
@@ -117,37 +116,35 @@
    "ar": "المياه السطحية",
    "classes": [
     {
-     "en": "Dry land · vegetation",
-     "ar": "أرض جافة · نبات",
-     "color": "#E8E4DA"
+     "en": "Vegetation · dry land",
+     "ar": "نبات · أرض جافة",
+     "color": "#70B870"
     },
     {
-     "en": "Moist soil",
-     "ar": "تربة رطبة",
-     "color": "#C9D7DE"
+     "en": "Sparse vegetation · dry soil",
+     "ar": "نبات متفرق · تربة جافة",
+     "color": "#CFE7CF"
     },
     {
-     "en": "Wet · flood risk",
-     "ar": "مبتلة · خطر غمر",
-     "color": "#9ECAE1"
+     "en": "Moist soil · flooding",
+     "ar": "تربة رطبة · غمر",
+     "color": "#DFDFF9"
     },
     {
      "en": "Shallow water",
      "ar": "ماء ضحل",
-     "color": "#4292C6"
+     "color": "#8F8FE9"
     },
     {
      "en": "Open water",
      "ar": "مياه مفتوحة",
-     "color": "#08519C"
+     "color": "#3030D6"
     }
    ],
    "smooth": [
-    "#E8E4DA",
-    "#C9D7DE",
-    "#9ECAE1",
-    "#4292C6",
-    "#08519C"
+    "#008000",
+    "#FFFFFF",
+    "#0000CC"
    ]
   },
   "soil": {
@@ -296,6 +293,32 @@
     0.2,
     0.4,
     0.6
+   ],
+   "stops": [
+    [
+     -0.8,
+     "#800000"
+    ],
+    [
+     -0.24,
+     "#FF0000"
+    ],
+    [
+     -0.032,
+     "#FFFF00"
+    ],
+    [
+     0.032,
+     "#00FFFF"
+    ],
+    [
+     0.24,
+     "#0000FF"
+    ],
+    [
+     0.8,
+     "#000080"
+    ]
    ]
   },
   "ndii": {
@@ -339,6 +362,20 @@
     0,
     0.2,
     0.5
+   ],
+   "stops": [
+    [
+     -0.8,
+     "#008000"
+    ],
+    [
+     0,
+     "#FFFFFF"
+    ],
+    [
+     0.8,
+     "#0000CC"
+    ]
    ]
   },
   "mndwi": {
