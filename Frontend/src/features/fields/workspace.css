@@ -1606,6 +1606,9 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 /* ---------- productivity report: one shared view (tabs/zoneView.ts). The map shows zones in the zone colours; a choice in
    the cards or the table stays bright and the rest fades; a box on the map says how much and where. Under the map:
    colours (zones / gradient), what is shown, Undo and Default. */
+/* soil sampling: the zones map above its info */
+.sm-map .fd-preview { aspect-ratio: 16 / 8; min-height: 280px; border-radius: 14px; }
+@media (max-width: 720px) { .sm-map .fd-preview { aspect-ratio: 4 / 3.4; min-height: 0; } }
 .fp-report-map { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .fp-report-map .fd-preview { flex: 1 1 auto; }
 /* phone: the whole map, key included, fits the half-open panel, so the key never hides under the bottom bar */

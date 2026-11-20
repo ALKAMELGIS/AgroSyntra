@@ -1,7 +1,7 @@
 import { currentLang, t } from "@/lib/i18n";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
-import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Trash2, Upload, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
@@ -192,7 +192,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
             </div>
             <div className="fdx-actions" ref={menuRef}>
               {!side && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={gated("prescriptions", "Professional", "Prescription maps", () => { setPage("rx"); newRx(); })}><MapIcon size={18} /><span>Prescription map</span></button>}
-              {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={gated("sampling", "Professional", "Soil sampling", () => { setPage("data"); openTool({ kind: "sampling" }); })}><FlaskConical size={18} /><span>Soil sampling map</span></button>}
+              {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={gated("sampling", "Professional", "Soil sampling", () => { setPage("data"); openTool({ kind: "sampling" }); })}><Shovel size={18} /><span>Soil sampling map</span></button>}
               {!side && write && <button type="button" className="fdx-act" onClick={gated("zones", "Professional", "Productivity zones", () => { setPage("report"); openTool({ kind: "zones" }); })}><Upload size={18} /><span>Upload data</span></button>}
               <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
               <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>

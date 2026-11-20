@@ -1,6 +1,8 @@
 import { askConfirm } from "@/design-system/confirm";
 import { Download, FlaskConical, Grid3x3, Layers, MapPinned } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { FieldScenePreview } from "@/gis/FieldScenePreview";
+import { zonePalette } from "@/gis/mapStyle";
 import { Alert, Badge, Button, Empty, Field, Input, Modal, Progress, Segmented, Select, Spinner, useToast } from "@/design-system/components";
 import { api, download, type FieldT, type Job, type SamplePointT, type SamplingPlanT, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -198,6 +200,7 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
 
       {sel && (
         <>
+          <SamplingZonesMap field={field} zm={sel} />
           <div className="row between">
             <h4 style={{ margin: 0 }}>Map info</h4>
             <div className="row">
@@ -217,6 +220,29 @@ function SamplingMapBuilder({ field, vraMaps, samplingMaps, selId, onSelect, sel
         </>
       )}
     </>
+  );
+}
+
+/** Sampling zones on their own map, each zone coloured by how productive it was (5 classes, low red to high green). */
+const SAMPLING_CLASSES = 5;
+function SamplingZonesMap({ field, zm }: { field: FieldT; zm: ZoneMapT }) {
+  const pal = zonePalette(SAMPLING_CLASSES);
+  const fc = useMemo(() => {
+    const feats = zm.geojson?.features ?? [];
+    const vals = feats.map((f) => f.properties?.mean_value).filter((v): v is number => typeof v === "number").sort((a, b) => a - b);
+    const classOf = (v: unknown) => {
+      if (typeof v !== "number" || !vals.length) return 3;
+      const rank = vals.findIndex((x) => x >= v);
+      return Math.min(SAMPLING_CLASSES, Math.floor((rank / vals.length) * SAMPLING_CLASSES) + 1);
+    };
+    return { type: "FeatureCollection", features: feats.map((f) => ({ ...f, properties: { ...f.properties, color: pal[classOf(f.properties?.mean_value) - 1] } })) } as GeoJSON.FeatureCollection;
+  }, [zm.geojson, pal]);
+  if (!zm.geojson) return null;
+  const ramp = `linear-gradient(90deg,${pal.map((c, i) => `${c} ${(i / pal.length) * 100}% ${((i + 1) / pal.length) * 100}%`).join(",")})`;
+  return (
+    <div className="sm-map">
+      <FieldScenePreview field={field} label={zm.name} overlayUrl={null} corners={null} zones={fc} ramp={ramp} rampLabels={["Low", "High"]} showLegend />
+    </div>
   );
 }
 

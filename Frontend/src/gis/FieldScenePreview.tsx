@@ -234,7 +234,7 @@ export function FieldScenePreview({
     return () => ro.disconnect();
   }, [ready, field.bbox, expanded]);
 
-  const hasLegend = !!(showLegend && ramp && (overlayUrl || tiles?.length));
+  const hasLegend = !!(showLegend && ramp && (overlayUrl || tiles?.length || zones?.features.length));
   // the zone borders' toggle lives in the layer's own legend; without a legend it stands alone
   const edgesToggle = hasEdges ? (
     <button type="button" className="fd-edges-toggle" onClick={() => { setEdgesOn((v) => !v); setFocusZone(null); }} aria-pressed={edgesOn}
