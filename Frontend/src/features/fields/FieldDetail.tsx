@@ -193,7 +193,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
             <div className="fdx-actions" ref={menuRef}>
               {!side && can("prescriptions:write") && <button type="button" className="fdx-act" onClick={gated("prescriptions", "Professional", "Prescription maps", () => { setPage("rx"); newRx(); })}><MapIcon size={18} /><span>Prescription map</span></button>}
               {!side && can("analysis:run") && <button type="button" className="fdx-act" onClick={gated("sampling", "Professional", "Soil sampling", () => { setPage("data"); openTool({ kind: "sampling" }); })}><Shovel size={18} /><span>Soil sampling map</span></button>}
-              {!side && write && <button type="button" className="fdx-act" onClick={gated("zones", "Professional", "Productivity zones", () => { setPage("report"); openTool({ kind: "zones" }); })}><Upload size={18} /><span>Upload data</span></button>}
+              {!side && write && <button type="button" className="fdx-act" onClick={() => { setToolMode(null); setPage("data"); }} title="Import EC, soil lab results, as-applied or yield files"><Upload size={18} /><span>Upload data</span></button>}
               <button type="button" className="wx-icon-btn" title="Show the field on the map" aria-label="Show on map" onClick={onClose}><MapIcon size={17} /></button>
               <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>

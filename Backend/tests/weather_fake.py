@@ -88,7 +88,7 @@ def forecast(params: dict) -> dict:
     days = [(today + timedelta(days=d)).isoformat() for d in range(nd)]
     by_day = lambda k: [raw[k][d * 24:(d + 1) * 24] for d in range(nd)]  # noqa: E731
     daily: dict[str, list] = {"time": days}
-    for k in params["daily"].split(","):
+    for k in filter(None, params.get("daily", "").split(",")):
         if k == "weather_code":
             daily[k] = [WMO_CYCLE[d % 7] for d in range(nd)]
         elif k == "temperature_2m_max":
