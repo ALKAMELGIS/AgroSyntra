@@ -336,9 +336,9 @@ function SamplingReport({ field, zm, canDelete, onDelete }: { field: FieldT; zm:
           <button type="button" aria-pressed={show === "zones"} onClick={() => setShow("zones")}>{L("Zones", "المناطق")}</button>
           <button type="button" aria-pressed={show === "points"} onClick={() => setShow("points")} disabled={!pts} title={pts ? undefined : L("No sampling points on this map yet", "لا توجد نقاط على هذه الخريطة بعد")}>{L("Points", "النقاط")}</button>
         </div>
-        <Button size="sm" icon={<Layers size={14} />} loading={adding} onClick={addToMap}>{L("Add to map layers", "إضافة إلى طبقات الخريطة")}</Button>
+        <Button size="sm" className="sm-ib" icon={<Layers size={15} />} loading={adding} onClick={addToMap} aria-label={L("Add to map layers", "إضافة إلى طبقات الخريطة")} title={L("Add to map layers", "إضافة إلى طبقات الخريطة")}><span className="sm-lbl">{L("Add to map layers", "إضافة إلى طبقات الخريطة")}</span></Button>
         <div className="sm-exp">
-          <Button size="sm" icon={<Download size={14} />} aria-expanded={exp} aria-haspopup="menu" onClick={() => setExp((v) => !v)}>{L("Export", "تصدير")}</Button>
+          <Button size="sm" className="sm-ib" icon={<Download size={15} />} aria-expanded={exp} aria-haspopup="menu" aria-label={L("Export", "تصدير")} title={L("Export", "تصدير")} onClick={() => setExp((v) => !v)}><span className="sm-lbl">{L("Export", "تصدير")}</span></Button>
           {exp && (
             <div className="sm-exp-menu" role="menu" onMouseLeave={() => setExp(false)}>
               <button type="button" role="menuitem" onClick={() => { setExp(false); download(`/zone-maps/${zm.id}/export?format=geojson`, "sampling-zones.geojson"); }}>GeoJSON <small>{L("zones for GIS", "المناطق لبرامج GIS")}</small></button>
