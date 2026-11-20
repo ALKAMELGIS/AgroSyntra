@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { imageUrl, releaseImageUrl, type Observation } from "@/lib/api";
 import type { VraInfo } from "../tabs/Vra";
 
 /**
@@ -96,37 +97,61 @@ function cutFor(f: number) {
   return 48 - lo * Math.SQRT2;
 }
 
-const EARS: [number, number, number][] = [[5, 38, 0.95], [11, 32, 1.05], [18, 28, 1.1], [26, 25, 1.05], [33, 24, 0.95], [12, 44, 0.9]];
-const GRAINS = [[0, 0, 0], [-2, 4, -28], [2, 5.5, 28], [-2, 8.5, -28], [2, 10, 28], [-2, 13, -28], [2, 14.5, 28]];
 
-/** VRA potential: a round crop badge whose colours are the field's own zones, weak (red) to strong (green), in the
- * share of the field each one covers; an even field is one green disc, a field without an analysis is grey. */
-export function VraBadge({ v, live }: { v: VraInfo | null; live: boolean }) {
+/** The latest clear image of the field, stretched within the field (2–98 %), loaded once and shared. */
+function useFieldImage(obs: Observation | null): string | null {
+  const path = obs ? obs.contrast_url || obs.image_url : null;
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!path) { setUrl(null); return; }
+    let alive = true;
+    imageUrl(path).then((u) => { if (alive) setUrl(u); }).catch(() => { if (alive) setUrl(null); });
+    return () => { alive = false; releaseImageUrl(path); };
+  }, [path]);
+  return url;
+}
+
+/**
+ * VRA potential: the field itself, as its latest clear image shows it, read in three classes like a zone map —
+ * red where the crop is weaker than the rest of the field, yellow near its middle, green where it is stronger — as a
+ * dotted round badge. Without an image yet it falls back to bands drawn from the analysis (or grey without one).
+ */
+export function VraBadge({ v, obs, live }: { v: VraInfo | null; obs: Observation | null; live: boolean }) {
   const id = useUid();
+  const img = useFieldImage(obs);
   const bands = vraBands(v);
-  // the strongest band fills the disc, then each weaker one is laid from the top-left corner down to its cut
   let acc = 0;
   const cuts = bands.map((b) => { acc += b.share; return cutFor(acc); });
   const layers = bands.map((b, i) => ({ fill: b.fill, c: cuts[i] })).reverse();
   return (
-    <Svg kind="vra" data-zones={v ? bands.length : 0} data-colors={bands.map((b) => b.fill).join(" ")}>
+    <Svg kind="vra" data-zones={v ? bands.length : 0} data-colors={bands.map((b) => b.fill).join(" ")} data-source={img ? "image" : "zones"}>
       <defs>
         <clipPath id={`c${id}`}><circle cx="24" cy="24" r="21" /></clipPath>
-        <g id={`s${id}`}>
-          <path d="M0 30V1" stroke="#F59F00" strokeWidth="0.9" strokeLinecap="round" />
-          {GRAINS.map(([x, y, r], i) => <ellipse key={i} cx={x} cy={y} rx="1.15" ry="2.5" transform={`rotate(${r} ${x} ${y})`} fill="#FFD43B" stroke="#E67700" strokeWidth="0.4" />)}
-          <path d="M0 -2.5V-7M-1.2 -2V-6M1.2 -2V-6" stroke="#FFD43B" strokeWidth="0.5" strokeLinecap="round" />
-        </g>
+        {/* three classes from the image's colours: red (weak) · yellow (middle) · green (strong) */}
+        <filter id={`f${id}`} colorInterpolationFilters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="discrete" tableValues="0.17 0.84" />
+            <feFuncG type="discrete" tableValues="0.16 0.62 0.62" />
+            <feFuncB type="discrete" tableValues="0.2" />
+          </feComponentTransfer>
+        </filter>
+        <pattern id={`d${id}`} width="1.7" height="1.7" patternUnits="userSpaceOnUse">
+          <circle cx="0.85" cy="0.85" r="0.42" fill="#FFF3BF" opacity="0.5" />
+        </pattern>
       </defs>
       <ellipse cx="24" cy="47" rx="13" ry="2" fill="#0E1210" opacity="0.16" />
       <circle cx="24" cy="24" r="22.5" fill="#FFFFFF" />
       <g clipPath={`url(#c${id})`}>
-        {layers.map((l, i) => i === 0
+        {img ? (
+          <>
+            <rect x="0" y="0" width="48" height="48" fill="#B9A27F" />
+            <g className="sgi-zone"><image href={img} x="3" y="3" width="42" height="42" preserveAspectRatio="xMidYMid slice"
+              filter={`url(#f${id})`} style={{ imageRendering: "pixelated" }} /></g>
+          </>
+        ) : layers.map((l, i) => i === 0
           ? <rect key={i} x="0" y="0" width="48" height="48" fill={l.fill} />
           : <path key={i} className={`sgi-zone sgi-d${i % 3}`} fill={l.fill} d={`M-10 -10L${l.c + 10} -10Q${l.c / 2 + 5} ${l.c / 2 - 3} -10 ${l.c + 10}Z`} />)}
-        {v && EARS.map(([x, y, k], i) => (
-          <g key={i} transform={`translate(${x} ${y}) rotate(32) scale(${k})`}><use className={`sgi-stalk sgi-d${i % 3}`} href={`#s${id}`} /></g>
-        ))}
+        {v && <rect x="0" y="0" width="48" height="48" fill={`url(#d${id})`} />}
       </g>
       <circle cx="24" cy="24" r="21" fill="none" stroke="#0E1210" strokeOpacity="0.12" />
       {live && <circle className="sgi-live" cx="41" cy="7" r="4.5" fill="#12B76A" stroke="#FFFFFF" strokeWidth="1.6" />}
