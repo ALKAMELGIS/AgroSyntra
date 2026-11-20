@@ -22,9 +22,10 @@ for (const ar of [false, true]) {
 
     const sum = page.locator(".ir-sum");
     await expect(sum).toBeVisible({ timeout: 20_000 });
-    await expect(sum.locator(".ir-big > b")).toHaveText(/^\d+$/);
+    await expect(sum.locator(".ir-big-n > b")).toHaveText(/^\d+$/);
     expect(await sum.locator(".ir-seg").count()).toBeGreaterThanOrEqual(2);
-    await expect(sum.locator(".ir-bal-key > span")).toHaveCount(5); // rain, crop, refill, losses, Kc
+    await expect(sum.locator(".ir-bal-key > li")).toHaveCount(4); // rain, crop, refill, losses — same order and colours as the bar
+    await expect(sum.locator(".ir-big p").first()).toBeVisible(); // the description sits under the number
     await expect(sum.locator(".ir-m:not(.ir-m--name):not(.ir-m--act)")).toHaveCount(4);
     // the line never runs off the side
     const box = (await sum.boundingBox())!;

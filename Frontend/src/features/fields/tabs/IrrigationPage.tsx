@@ -46,25 +46,29 @@ function IrrigationSummary({ p, canLog, canSet, onLog, onSettings }: { p: Plan; 
     { k: "refill", v: w.refill_mm, label: L("Refill soil", "تعويض التربة"), c: "var(--ir-refill)" },
     { k: "loss", v: losses, label: L("Losses", "الفاقد"), c: "var(--ir-loss)" },
   ];
-  const total = parts.reduce((a, x) => a + x.v, 0) || 1;
   const sys = SYSTEMS.find(([k]) => k === p.config.system)?.[1] ?? p.config.system;
   const need = (t: string) => <em className="ir-need">{t}</em>;
   return (
     <section className="ir-sum">
       <div className="ir-hero">
         <div className="ir-big">
-          <Droplets size={18} aria-hidden />
-          <b className="num">{num(w.gross_mm, 0)}</b>
-          <span data-no-i18n>{L(`mm to apply in the next ${w.days} days`, `مم للري في الأيام الـ${ltr(String(w.days))} القادمة`)} · <span className="num">{ltr(`${num(w.volume_m3, 0)} m³`)}</span>{w.pump_hours != null ? <> · <span className="num">{ltr(num(w.pump_hours, 1))}</span> {L("pump hours", "ساعة ضخ")}</> : null}</span>
+          <div className="ir-big-n"><Droplets size={18} aria-hidden /><b className="num">{num(w.gross_mm, 0)}</b><span>{L("mm", "مم")}</span></div>
+          <p data-no-i18n>{L(`to apply in the next ${w.days} days`, `للري في الأيام الـ${ltr(String(w.days))} القادمة`)}</p>
+          <p className="ir-big-sub" data-no-i18n><span className="num">{ltr(`${num(w.volume_m3, 0)} m³`)}</span>{w.pump_hours != null ? <> · <span className="num">{ltr(num(w.pump_hours, 1))}</span> {L("pump hours", "ساعة ضخ")}</> : null} · Kc <span className="num">{num(p.kc, 2)}</span></p>
         </div>
-        <div className="ir-bal" title={L("Where the water goes", "أين يذهب الماء")}>
+        <div className="ir-bal">
           <div className="ir-bal-bar" role="img" aria-label={parts.filter((x) => x.v > 0).map((x) => `${x.label} ${num(x.v, 0)} mm`).join(", ")}>
-            {parts.filter((x) => x.v > 0).map((x) => <i key={x.k} className={`ir-seg ir-seg--${x.k}`} style={{ width: `${(x.v / total) * 100}%`, background: x.c }} />)}
+            {parts.filter((x) => x.v > 0).map((x) => <i key={x.k} className={`ir-seg ir-seg--${x.k}`} style={{ flexGrow: x.v, background: x.c }} />)}
           </div>
-          <div className="ir-bal-key" data-no-i18n>
-            {parts.map((x) => <span key={x.k} style={{ ["--c" as string]: x.c }}>{x.label} <b className="num">{ltr(num(x.v, 0))}</b> {L("mm", "مم")}</span>)}
-            <span className="ir-kc">Kc <b className="num">{num(p.kc, 2)}</b></span>
-          </div>
+          <ul className="ir-bal-key" data-no-i18n>
+            {parts.map((x) => (
+              <li key={x.k} className={x.v > 0 ? undefined : "is-zero"}>
+                <i className={`ir-seg--${x.k}`} style={{ background: x.c }} aria-hidden />
+                <b className="num">{ltr(num(x.v, 0))}<small>{L("mm", "مم")}</small></b>
+                <span>{x.label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
