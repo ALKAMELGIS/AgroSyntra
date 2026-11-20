@@ -110,9 +110,9 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
           onClick={onShowMap} warn={drop} />
 
         <Reading label={L("VRA potential", "المعدل المتغير")}
-          about={L("How much the field differs from place to place, so how much a variable rate can save. The badge shows the zones it would treat apart.",
-            "مقدار اختلاف الحقل من مكان لآخر، أي ما يمكن أن يوفّره المعدل المتغير. تُظهر الشارة المناطق التي سيعاملها بشكل مختلف.")}
-          icon={<VraBadge pct={vra?.pct ?? null} live={!!vra} />}
+          about={L("How much the field differs from place to place, so how much a variable rate can save. The badge shows the field's own zones, weak in red to strong in green, by the share of the field each covers.",
+            "مقدار اختلاف الحقل من مكان لآخر، أي ما يمكن أن يوفّره المعدل المتغير. تُظهر الشارة مناطق الحقل نفسه، الضعيفة بالأحمر حتى القوية بالأخضر، بحسب مساحة كل منها.")}
+          icon={<VraBadge v={vra} live={!!vra} />}
           tag={vra ? (vra.pct >= 70 ? L("Excellent", "ممتاز") : vra.pct >= 40 ? L("Good", "جيد") : L("Low", "منخفض")) : undefined}
           tagColor={vra && vra.pct >= 40 ? C.green : C.grey}
           value={vra ? `${vra.pct}%` : "—"} note={vra ? (vra.source === "zones" ? L("From the productivity map", "من خريطة الإنتاجية") : L("From the latest NDVI", "من آخر NDVI")) : L("Needs a clear image", "يحتاج صورة صافية")}

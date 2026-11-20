@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { VraInfo } from "../tabs/Vra";
 
 /**
  * Small 3D icons for the field's Status bar. Each one is drawn from the field's latest reading, so it shows the field
@@ -63,38 +64,71 @@ export function VigourLeaf({ ndvi }: { ndvi: number | null }) {
 
 /** How many rate zones the VRA potential supports: one rate when the field is even. */
 export const vraZones = (pct: number | null) => (pct == null ? 0 : pct < 35 ? 1 : pct < 70 ? 2 : 3);
-const ZONES: Record<number, { d: string; fill: string }[]> = {
-  0: [{ d: "M0 0H48V48H0z", fill: "#C9CFCB" }],
-  1: [{ d: "M0 0H48V48H0z", fill: "#2F9E44" }],
-  2: [{ d: "M0 0H48L0 48z", fill: "#FAB005" }, { d: "M48 0V48H0z", fill: "#2F9E44" }],
-  3: [{ d: "M0 0H30L0 30z", fill: "#E8590C" }, { d: "M30 0H48V18L18 48H0V30z", fill: "#FAB005" }, { d: "M48 18V48H18z", fill: "#2F9E44" }],
-};
-const GRAINS = [[0, 0, 0], [-2, 4, -30], [2, 6, 30], [-2, 9, -30], [2, 11, 30], [-2, 14, -30], [2, 16, 30]];
 
-/** VRA potential: a round crop badge split into the zones a variable rate would treat differently. */
-export function VraBadge({ pct, live }: { pct: number | null; live: boolean }) {
+const LOW = "#C92A2A", MID = "#F08C00", HIGH = "#2B8A3E", NONE = "#C9CFCB";
+/** Colour of a zone from how far it sits from the field mean: below it red, near it amber, above it green. */
+const zoneColor = (rel: number) => (rel <= -5 ? LOW : rel >= 5 ? HIGH : MID);
+
+type Band = { share: number; fill: string };
+/** The bands of the badge, weakest first: the real zones of the analysis (their area and how they yield), or, without
+ * a zone map, as many equal bands as the potential supports. */
+export function vraBands(v: VraInfo | null): Band[] {
+  if (!v) return [{ share: 1, fill: NONE }];
+  const real = v.zones.filter((z) => z.rel != null && z.share > 0);
+  if (v.source === "zones" && real.length) {
+    const total = real.reduce((s, z) => s + z.share, 0);
+    const bands = [...real].sort((a, b) => (a.rel as number) - (b.rel as number)).map((z) => ({ share: z.share / total, fill: zoneColor(z.rel as number) }));
+    // neighbours of one colour read as one zone
+    return bands.reduce<Band[]>((out, b) => { const l = out[out.length - 1]; if (l && l.fill === b.fill) l.share += b.share; else out.push({ ...b }); return out; }, []);
+  }
+  const n = vraZones(v.pct);
+  const fills = n === 3 ? [LOW, MID, HIGH] : n === 2 ? [MID, HIGH] : [HIGH];
+  return fills.map((fill) => ({ share: 1 / fills.length, fill }));
+}
+
+/** Where to cut the disc (x + y = c) so the part on the top-left of the cut holds `f` of its area. */
+function cutFor(f: number) {
+  if (f >= 1) return 200;
+  const r = 21;
+  const cap = (t: number) => (r * r * Math.acos(t / r) - t * Math.sqrt(r * r - t * t)) / (Math.PI * r * r); // disc area beyond distance t
+  let lo = -r, hi = r;
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (cap(m) > f) lo = m; else hi = m; }
+  return 48 - lo * Math.SQRT2;
+}
+
+const EARS: [number, number, number][] = [[5, 38, 0.95], [11, 32, 1.05], [18, 28, 1.1], [26, 25, 1.05], [33, 24, 0.95], [12, 44, 0.9]];
+const GRAINS = [[0, 0, 0], [-2, 4, -28], [2, 5.5, 28], [-2, 8.5, -28], [2, 10, 28], [-2, 13, -28], [2, 14.5, 28]];
+
+/** VRA potential: a round crop badge whose colours are the field's own zones, weak (red) to strong (green), in the
+ * share of the field each one covers; an even field is one green disc, a field without an analysis is grey. */
+export function VraBadge({ v, live }: { v: VraInfo | null; live: boolean }) {
   const id = useUid();
-  const n = vraZones(pct);
+  const bands = vraBands(v);
+  // the strongest band fills the disc, then each weaker one is laid from the top-left corner down to its cut
+  let acc = 0;
+  const cuts = bands.map((b) => { acc += b.share; return cutFor(acc); });
+  const layers = bands.map((b, i) => ({ fill: b.fill, c: cuts[i] })).reverse();
   return (
-    <Svg kind="vra" data-zones={n}>
+    <Svg kind="vra" data-zones={v ? bands.length : 0} data-colors={bands.map((b) => b.fill).join(" ")}>
       <defs>
         <clipPath id={`c${id}`}><circle cx="24" cy="24" r="21" /></clipPath>
-        <radialGradient id={`g${id}`} cx="35%" cy="28%" r="80%">
-          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.45" /><stop offset="0.55" stopColor="#FFFFFF" stopOpacity="0" /><stop offset="1" stopColor="#000000" stopOpacity="0.3" />
-        </radialGradient>
         <g id={`s${id}`}>
-          <path d="M0 40V2" stroke="#B07D1A" strokeWidth="1.3" strokeLinecap="round" />
-          {GRAINS.map(([x, y, r], i) => <ellipse key={i} cx={x} cy={y} rx="1.4" ry="2.6" transform={`rotate(${r} ${x} ${y})`} fill="#FFE066" stroke="#B8860B" strokeWidth="0.5" />)}
+          <path d="M0 30V1" stroke="#F59F00" strokeWidth="0.9" strokeLinecap="round" />
+          {GRAINS.map(([x, y, r], i) => <ellipse key={i} cx={x} cy={y} rx="1.15" ry="2.5" transform={`rotate(${r} ${x} ${y})`} fill="#FFD43B" stroke="#E67700" strokeWidth="0.4" />)}
+          <path d="M0 -2.5V-7M-1.2 -2V-6M1.2 -2V-6" stroke="#FFD43B" strokeWidth="0.5" strokeLinecap="round" />
         </g>
       </defs>
-      <ellipse cx="24" cy="47" rx="13" ry="2" fill="#0E1210" opacity="0.18" />
+      <ellipse cx="24" cy="47" rx="13" ry="2" fill="#0E1210" opacity="0.16" />
+      <circle cx="24" cy="24" r="22.5" fill="#FFFFFF" />
       <g clipPath={`url(#c${id})`}>
-        {ZONES[n].map((z, i) => <path key={i} className={n > 1 ? `sgi-zone sgi-d${i}` : undefined} d={z.d} fill={z.fill} />)}
-        {n > 0 && [[15, 16], [24, 10], [33, 15]].map(([x, y], i) => <use key={i} className={`sgi-stalk sgi-d${i}`} href={`#s${id}`} x={x} y={y} />)}
-        <circle cx="24" cy="24" r="21" fill={`url(#g${id})`} />
+        {layers.map((l, i) => i === 0
+          ? <rect key={i} x="0" y="0" width="48" height="48" fill={l.fill} />
+          : <path key={i} className={`sgi-zone sgi-d${i % 3}`} fill={l.fill} d={`M-10 -10L${l.c + 10} -10Q${l.c / 2 + 5} ${l.c / 2 - 3} -10 ${l.c + 10}Z`} />)}
+        {v && EARS.map(([x, y, k], i) => (
+          <g key={i} transform={`translate(${x} ${y}) rotate(32) scale(${k})`}><use className={`sgi-stalk sgi-d${i % 3}`} href={`#s${id}`} /></g>
+        ))}
       </g>
-      <circle cx="24" cy="24" r="21" fill="none" stroke="#0E1210" strokeOpacity="0.18" />
-      <path d="M10 12a17 17 0 0 1 14-6" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+      <circle cx="24" cy="24" r="21" fill="none" stroke="#0E1210" strokeOpacity="0.12" />
       {live && <circle className="sgi-live" cx="41" cy="7" r="4.5" fill="#12B76A" stroke="#FFFFFF" strokeWidth="1.6" />}
     </Svg>
   );
