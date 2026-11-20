@@ -1849,3 +1849,11 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixt-note > svg { color: var(--text-3); flex: none; }
 .ixt .cmp-map { height: clamp(280px, 40vh, 400px); }
 @container (max-width: 600px) { .ixt .cmp-map { height: 300px; } .ixt-range { width: 100%; } .ixt-range .dp-input, .ixt-range input { max-width: none; } }
+
+/* new scouting note: its own small map to place the note (the main map is under the field panel) */
+.nm-map { display: flex; flex-direction: column; gap: 6px; }
+.nm-map .fd-preview { height: 220px; aspect-ratio: auto; min-height: 0; border-radius: 12px; }
+.nm-map-hint { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.nm-err { margin: 0; font-size: 12.5px; color: var(--danger, #B42318); }
+.fd-pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #1F8A55; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); pointer-events: none; }
+@media (max-width: 600px) { .nm-map .fd-preview { height: 200px; } }

@@ -53,6 +53,9 @@ type Props = {
   zoneLabels?: boolean;
   /** Sampling points: numbered markers (property `label`, optional `done` = collected). */
   points?: GeoJSON.FeatureCollection | null;
+  /** A single pin (e.g. a new scouting note); a click anywhere on the map reports the spot through `onMapClick`. */
+  pin?: [number, number] | null;
+  onMapClick?: (lngLat: [number, number]) => void;
 };
 
 export function FieldScenePreview({
@@ -84,6 +87,8 @@ export function FieldScenePreview({
   onZoneClick,
   zoneLabels,
   points,
+  pin,
+  onMapClick,
   tiles,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -229,6 +234,26 @@ export function FieldScenePreview({
     m.on("mouseleave", "zones-fill", leave);
     return () => { m.off("click", click); m.off("mouseenter", "zones-fill", enter); m.off("mouseleave", "zones-fill", leave); };
   }, [ready, !!onZoneClick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a single pin, and clicks anywhere reported as a spot
+  const mapClickRef = useRef(onMapClick);
+  mapClickRef.current = onMapClick;
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !onMapClick) return;
+    const click = (e: maplibregl.MapMouseEvent) => mapClickRef.current?.([e.lngLat.lng, e.lngLat.lat]);
+    m.on("click", click);
+    m.getCanvas().style.cursor = "crosshair";
+    return () => { m.off("click", click); m.getCanvas().style.cursor = ""; };
+  }, [ready, !!onMapClick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !pin) return;
+    const d = document.createElement("span");
+    d.className = "fd-pin";
+    const mk = new maplibregl.Marker({ element: d, anchor: "bottom" }).setLngLat(pin).addTo(m);
+    return () => { mk.remove(); };
+  }, [ready, pin?.[0], pin?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // zone numbers and sampling points as HTML markers (the preview style carries no fonts)
   useEffect(() => {

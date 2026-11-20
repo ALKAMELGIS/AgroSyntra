@@ -1,5 +1,5 @@
 import { PlanGate } from "@/features/billing/PlanGate";
-import { Activity, Check, ClipboardList, FileText, FlaskConical, MapPin, Pencil, Plus, RotateCcw, Shapes, Sprout, TestTubes, Tractor, Undo2, X } from "lucide-react";
+import { Activity, Check, ClipboardList, FileText, MapPin, Pencil, Plus, RotateCcw, Shapes, Sprout, TestTubes, Tractor, Undo2, X, ArrowLeft, Shovel } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -471,8 +471,10 @@ export function RxGallery({ field, zoneMaps, onOpen, onNew }: { field: FieldT; z
 /* ------------------------------------------------------------------ Data */
 
 type DataView = "operations" | "reports" | "ec" | "soil" | "as_applied";
+/** The Data hub: cards for what you can bring in or record. Each card opens its own page ("← Data / …"), so the
+ *  result of a click is always in view; Operations, the everyday record, stays listed under the cards. */
 export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; seasons: Season[]; onTool: (t: "sampling" | "notes") => void; onYield?: () => void }) {
-  const [view, setView] = useState<DataView>("operations");
+  const [view, setView] = useState<DataView | null>(null);
   const imports = [
     { id: "ec", label: "Electrical conductivity", hint: "Veris, EM38 or Shapefile surveys → soil EC map", icon: Activity, act: () => setView("ec") },
     { id: "soil", label: "Soil analysis results", hint: "Lab results per point → a map for each property", icon: TestTubes, act: () => setView("soil") },
@@ -481,16 +483,31 @@ export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; s
   ] as const;
   const tiles = [
     { id: "operations", label: "Operations", hint: "Planting, spraying, fertilising, harvest records", icon: ClipboardList, act: () => setView("operations") },
-    { id: "sampling", label: "Soil sampling", hint: "Sampling plans, points and lab results — on the map", icon: FlaskConical, act: () => onTool("sampling") },
+    { id: "sampling", label: "Soil sampling", hint: "Sampling plans, points and lab results — on the map", icon: Shovel, act: () => onTool("sampling") },
     { id: "notes", label: "Scouting notes", hint: "Geotagged notes and photos — on the map", icon: MapPin, act: () => onTool("notes") },
     { id: "reports", label: "Reports", hint: "Field and weather reports (PDF, Word, Excel), share links and exports", icon: FileText, act: () => setView("reports") },
   ] as const;
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.scrollIntoView({ block: "start" }); }, [view]);
+  if (view) {
+    const t = [...imports, ...tiles].find((x) => x.id === view)!;
+    return (
+      <div className="fp" ref={top}>
+        <nav className="fdx-crumbs" aria-label="Breadcrumb">
+          <button type="button" className="fdx-back" onClick={() => setView(null)}><ArrowLeft size={15} /> Data</button>
+          <span aria-hidden>/</span><b>{t.label}</b>
+        </nav>
+        {view === "operations" ? <OperationsTab field={field} seasons={seasons} />
+          : view === "reports" ? <ReportsTab field={field} /> : <FieldLayers field={field} kind={view} />}
+      </div>
+    );
+  }
   return (
-    <div className="fp">
+    <div className="fp" ref={top}>
       <h4 className="fp-group">Import field data</h4>
       <div className="fp-tiles">
         {imports.map((t) => (
-          <button key={t.id} type="button" className="fp-tile" aria-pressed={view === t.id} onClick={t.act}>
+          <button key={t.id} type="button" className="fp-tile" onClick={t.act}>
             <t.icon size={18} /><b>{t.label}</b><small>{t.hint}</small>
           </button>
         ))}
@@ -498,15 +515,12 @@ export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; s
       <h4 className="fp-group">Records</h4>
       <div className="fp-tiles">
         {tiles.map((t) => (
-          <button key={t.id} type="button" className="fp-tile" aria-pressed={view === t.id} onClick={t.act}>
+          <button key={t.id} type="button" className="fp-tile" onClick={t.act}>
             <t.icon size={18} /><b>{t.label}</b><small>{t.hint}</small>
           </button>
         ))}
       </div>
-      <div className="fp-box">
-        {view === "operations" ? <OperationsTab field={field} seasons={seasons} />
-          : view === "reports" ? <ReportsTab field={field} /> : <FieldLayers field={field} kind={view} />}
-      </div>
+      <div className="fp-box"><OperationsTab field={field} seasons={seasons} /></div>
     </div>
   );
 }

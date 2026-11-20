@@ -1,3 +1,4 @@
+import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { askConfirm } from "@/design-system/confirm";
 import {
   Bug, Camera, CheckCircle2, CloudDownload, CloudOff, Crosshair, Droplets, ExternalLink, FlaskConical, Leaf, LocateFixed, MapPin, MoreHorizontal,
@@ -44,18 +45,17 @@ type Filter = "open" | "resolved" | "all";
 export function NotesTab({ field }: { field: FieldT }) {
   const { can } = useAuth();
   const toast = useToast();
-  const { setLayers, pickPoint, zoomTo } = useWorkspace();
+  const { setLayers, zoomTo } = useWorkspace();
   const notes = useApi<Note[]>(`/notes?field_id=${field.id}`);
   const pending = useOutbox(field.id);
   const [filter, setFilter] = useState<Filter>("open");
   const [sel, setSel] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ at: [number, number]; acc?: number } | null>(null);
+  const [draft, setDraft] = useState<{ at: [number, number] | null; acc?: number; gps?: boolean } | null>(null);
   const [navTo, setNavTo] = useState<Note | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+    const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const canWrite = can("notes:write");
   // GPS: distances in the list, instant "at my location", live while navigating
   const geo = useGeolocation(true);
@@ -132,18 +132,14 @@ export function NotesTab({ field }: { field: FieldT }) {
     try { await api(`/notes/${n.id}`, { method: "DELETE" }); if (navTo?.id === n.id) setNavTo(null); notes.reload(); }
     catch (e) { toast(errorMessage(e), true); }
   };
-  const addHere = async () => {
+  // Both ways open the form at once, with its own small map: "At my location" fills in the GPS spot when the phone
+  // has one (a fresh fix from the live watch is instant); "Pin on the map" waits for a tap on that map.
+  const addHere = () => {
     setAddOpen(false);
-    setLocating(true);
-    try {
-      // a fresh fix from the live GPS watch is instant; otherwise ask once
-      const f = geo.fix && Date.now() - geo.fix.ts < 15_000 ? geo.fix : await currentPosition();
-      setDraft({ at: [f.lon, f.lat], acc: f.acc });
-    }
-    catch (e) { toast(errorMessage(e), true); }
-    finally { setLocating(false); }
+    const fresh = geo.fix && Date.now() - geo.fix.ts < 15_000 ? geo.fix : null;
+    setDraft(fresh ? { at: [fresh.lon, fresh.lat], acc: fresh.acc } : { at: null, gps: true });
   };
-  const addOnMap = () => { setAddOpen(false); pickPoint?.((l) => setDraft({ at: l })); };
+  const addOnMap = () => { setAddOpen(false); setDraft({ at: null }); };
 
   if (notes.loading && !offlineList) return <Spinner />;
   return (
@@ -170,8 +166,8 @@ export function NotesTab({ field }: { field: FieldT }) {
         </div>
         {canWrite && (
           <div className="nt-add">
-            <button type="button" className="nt-add-btn" aria-haspopup="menu" aria-expanded={addOpen} onClick={() => setAddOpen((o) => !o)} disabled={locating}>
-              {locating ? <span className="spinner" /> : <Plus size={15} />} Add note
+            <button type="button" className="nt-add-btn" aria-haspopup="menu" aria-expanded={addOpen} onClick={() => setAddOpen((o) => !o)}>
+              <Plus size={15} /> Add note
             </button>
             {addOpen && (
               <div className="nt-menu" role="menu" onMouseLeave={() => setAddOpen(false)}>
@@ -241,7 +237,7 @@ export function NotesTab({ field }: { field: FieldT }) {
       </button>
 
       {draft && (
-        <NoteModal field={field} at={draft.at} acc={draft.acc} onClose={() => setDraft(null)} onMove={(at, acc) => setDraft({ at, acc })}
+        <NoteModal field={field} at={draft.at} acc={draft.acc} gps={draft.gps} live={geo.fix} liveErr={geo.error} onClose={() => setDraft(null)} onMove={(at, acc) => setDraft({ at, acc })}
           onSaved={(n, queued) => {
             setDraft(null);
             setSel(n.id);
@@ -290,8 +286,8 @@ function Navigator({ note, me, error, onStop }: { note: Note; me: ReturnType<typ
   );
 }
 
-function NoteModal({ field, at, acc, onClose, onMove, onSaved }: {
-  field: FieldT; at: [number, number]; acc?: number; onClose: () => void; onMove: (at: [number, number], acc?: number) => void; onSaved: (n: Note, queued: boolean) => void;
+function NoteModal({ field, at, acc, gps, live, liveErr, onClose, onMove, onSaved }: {
+  field: FieldT; at: [number, number] | null; acc?: number; gps?: boolean; live?: { lon: number; lat: number; acc: number; ts: number } | null; liveErr?: string | null; onClose: () => void; onMove: (at: [number, number], acc?: number) => void; onSaved: (n: Note, queued: boolean) => void;
 }) {
   const toast = useToast();
   const [category, setCategory] = useState("pest");
@@ -305,11 +301,32 @@ function NoteModal({ field, at, acc, onClose, onMove, onSaved }: {
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
   const t = typeOf(category);
 
+  const [gpsErr, setGpsErr] = useState<string | null>(null);
   const useGps = async () => {
+    if (live && Date.now() - live.ts < 30_000) { onMove([live.lon, live.lat], live.acc); setGpsErr(null); return; }
     setLocating(true);
-    try { const f = await currentPosition(); onMove([f.lon, f.lat], f.acc); } catch (e) { toast(errorMessage(e), true); } finally { setLocating(false); }
+    setGpsErr(null);
+    try { const f = await currentPosition(); onMove([f.lon, f.lat], f.acc); }
+    catch (e) { setGpsErr(errorMessage(e)); }
+    finally { setLocating(false); }
   };
+  // "At my location": ask the GPS as soon as the form opens; the map stays usable meanwhile
+  // "At my location": the page already follows the GPS, so its next fix places the note; a phone or computer
+  // without location gets a message after a few seconds and the map stays there to tap
+  const [waiting, setWaiting] = useState(!!gps);
+  useEffect(() => {
+    if (!waiting || !live) return;
+    onMove([live.lon, live.lat], live.acc);
+    setWaiting(false);
+  }, [waiting, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!waiting) return;
+    if (liveErr) { setWaiting(false); setGpsErr(`${liveErr}. Tap the map where you are instead.`); return; }
+    const t = window.setTimeout(() => { setWaiting(false); setGpsErr("No location from this device yet. Tap the map where you are."); }, 12_000);
+    return () => window.clearTimeout(t);
+  }, [waiting, liveErr]);
   const save = async () => {
+    if (!at) { setGpsErr("Tap the map to place the note first"); return; }
     setBusy(true);
     try {
       const { note, queued } = await submitNote({ field_id: field.id, lon: at[0], lat: at[1], color: t.color, category, subcategory: sub.trim(), text: text.trim(),
@@ -319,8 +336,14 @@ function NoteModal({ field, at, acc, onClose, onMove, onSaved }: {
     finally { setBusy(false); }
   };
   return (
-    <Modal title="New note" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save note</Button></>}>
+    <Modal title="New note" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!at} onClick={save}>Save note</Button></>}>
       <div className="nm">
+        <div className="nm-map">
+          <FieldScenePreview field={field} label="" overlayUrl={null} corners={null} pin={at} onMapClick={(l) => { onMove(l); setGpsErr(null); setWaiting(false); }} />
+          <p className="nm-map-hint" aria-live="polite">
+            {locating || waiting ? <><span className="spinner" /> Finding your location… or tap the map</> : at ? "Tap the map to move the note" : "Tap the map where you saw it"}
+          </p>
+        </div>
         <div className="nm-types" role="radiogroup" aria-label="Note type">
           {NOTE_TYPES.map((x) => (
             <button key={x.id} type="button" role="radio" aria-checked={category === x.id} onClick={() => setCategory(x.id)} style={{ ["--c" as string]: x.color }}>
@@ -346,9 +369,10 @@ function NoteModal({ field, at, acc, onClose, onMove, onSaved }: {
             </label>
           )}
         </div>
+        {gpsErr && <p className="nm-err" role="alert">{gpsErr}</p>}
         <div className="nm-loc">
           <Crosshair size={14} />
-          <span className="num">{at[1].toFixed(6)}, {at[0].toFixed(6)}{acc ? ` · ±${Math.round(acc)} m` : ""}</span>
+          <span className="num">{at ? `${at[1].toFixed(6)}, ${at[0].toFixed(6)}${acc ? ` · ±${Math.round(acc)} m` : ""}` : "No spot yet"}</span>
           <button type="button" onClick={useGps} disabled={locating}>{locating ? <span className="spinner" /> : <LocateFixed size={13} />} Use my location</button>
         </div>
       </div>

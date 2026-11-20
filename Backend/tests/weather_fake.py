@@ -82,7 +82,7 @@ def forecast(params: dict) -> dict:
     now = datetime.now().replace(minute=0, second=0, microsecond=0)
     j = min(len(raw["time"]) - 1, int((now - t0).total_seconds() // 3600))
     current = {"time": raw["time"][j], "interval": 900}
-    for k in params["current"].split(","):
+    for k in filter(None, params.get("current", "").split(",")):
         if k in raw:
             current[k] = raw[k][j]
     days = [(today + timedelta(days=d)).isoformat() for d in range(nd)]
