@@ -1,4 +1,5 @@
-import { Droplets, Gauge, Info, Plus, Settings2, Timer, Waves } from "lucide-react";
+import { Clock, Droplets, Gauge, Info, Plus, Repeat, Ruler, Settings2, Timer, Waves } from "lucide-react";
+import { currentLang } from "@/lib/i18n";
 import { useState } from "react";
 import { DateInput, todayYmd } from "@/design-system/DatePicker";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -31,6 +32,65 @@ const STATUS: Record<Plan["status"], { label: string; tone: string }> = {
 };
 const SYSTEMS = [["drip", "Drip"], ["pivot", "Centre pivot"], ["sprinkler", "Sprinkler"], ["flood", "Flood / basin"], ["furrow", "Furrow"], ["bubbler", "Bubbler (palms)"]];
 
+const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
+const ltr = (x: string) => `\u2066${x}\u2069`;
+
+/** Water to apply with a bar of where it goes (crop use not covered by rain, soil refill, application losses),
+ *  then one line for the pivot or the daily schedule with its buttons. */
+function IrrigationSummary({ p, canLog, canSet, onLog, onSettings }: { p: Plan; canLog: boolean; canSet: boolean; onLog: () => void; onSettings: () => void }) {
+  const w = p.week, s = p.schedule;
+  const crop = Math.max(w.etc_mm - w.eff_rain_mm, 0), losses = Math.max(w.gross_mm - w.net_mm, 0), rain = Math.min(w.eff_rain_mm, w.etc_mm);
+  const parts = [
+    { k: "rain", v: rain, label: L("Covered by rain", "يغطيه المطر"), c: "var(--ir-rain)" },
+    { k: "crop", v: crop, label: L("Crop use", "استهلاك المحصول"), c: "var(--ir-crop)" },
+    { k: "refill", v: w.refill_mm, label: L("Refill soil", "تعويض التربة"), c: "var(--ir-refill)" },
+    { k: "loss", v: losses, label: L("Losses", "الفاقد"), c: "var(--ir-loss)" },
+  ];
+  const total = parts.reduce((a, x) => a + x.v, 0) || 1;
+  const sys = SYSTEMS.find(([k]) => k === p.config.system)?.[1] ?? p.config.system;
+  const need = (t: string) => <em className="ir-need">{t}</em>;
+  return (
+    <section className="ir-sum">
+      <div className="ir-hero">
+        <div className="ir-big">
+          <Droplets size={18} aria-hidden />
+          <b className="num">{num(w.gross_mm, 0)}</b>
+          <span data-no-i18n>{L(`mm to apply in the next ${w.days} days`, `مم للري في الأيام الـ${ltr(String(w.days))} القادمة`)} · <span className="num">{ltr(`${num(w.volume_m3, 0)} m³`)}</span>{w.pump_hours != null ? <> · <span className="num">{ltr(num(w.pump_hours, 1))}</span> {L("pump hours", "ساعة ضخ")}</> : null}</span>
+        </div>
+        <div className="ir-bal" title={L("Where the water goes", "أين يذهب الماء")}>
+          <div className="ir-bal-bar" role="img" aria-label={parts.filter((x) => x.v > 0).map((x) => `${x.label} ${num(x.v, 0)} mm`).join(", ")}>
+            {parts.filter((x) => x.v > 0).map((x) => <i key={x.k} className={`ir-seg ir-seg--${x.k}`} style={{ width: `${(x.v / total) * 100}%`, background: x.c }} />)}
+          </div>
+          <div className="ir-bal-key" data-no-i18n>
+            {parts.map((x) => <span key={x.k} style={{ ["--c" as string]: x.c }}>{x.label} <b className="num">{ltr(num(x.v, 0))}</b> {L("mm", "مم")}</span>)}
+            <span className="ir-kc">Kc <b className="num">{num(p.kc, 2)}</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div className="ir-line">
+        <div className="ir-m ir-m--name">{s.type === "pivot" ? <Gauge size={16} aria-hidden /> : <Timer size={16} aria-hidden />}
+          <div><b>{s.type === "pivot" ? L("Pivot", "المحور") : sys}</b><small>{s.type === "pivot" ? L("this week", "هذا الأسبوع") : L("every day", "يومياً")}</small></div></div>
+        {s.type === "pivot" ? (<>
+          <div className="ir-m"><Repeat size={16} aria-hidden /><div><small>{L("Passes", "الدورات")}</small><b className="num">{s.passes ?? 0}</b></div></div>
+          <div className="ir-m"><Ruler size={16} aria-hidden /><div><small>{L("Depth / pass", "العمق / دورة")}</small><b className="num">{num(s.gross_mm_per_pass, 1)}<em>mm</em></b></div></div>
+          <div className="ir-m"><Gauge size={16} aria-hidden /><div><small>{L("Speed", "السرعة")}</small><b className="num">{s.speed_pct != null ? `${num(s.speed_pct, 0)}%` : "—"}</b>{s.speed_pct == null && need(L("set mm at 100 %", "حدد مم عند 100٪"))}</div></div>
+          <div className="ir-m"><Clock size={16} aria-hidden /><div><small>{L("Hours / pass", "ساعات / دورة")}</small><b className="num">{s.hours_per_pass != null ? num(s.hours_per_pass, 1) : "—"}</b>{s.hours_per_pass == null && need(L("set the pump flow", "حدد تدفق المضخة"))}</div></div>
+        </>) : (<>
+          <div className="ir-m"><Droplets size={16} aria-hidden /><div><small>{L("Per day", "يومياً")}</small><b className="num">{num(s.gross_mm_per_day, 1)}<em>mm</em></b></div></div>
+          <div className="ir-m"><Waves size={16} aria-hidden /><div><small>{L("Volume / day", "الحجم / يوم")}</small><b className="num">{num(s.m3_per_day, 0)}<em>m³</em></b></div></div>
+          <div className="ir-m"><Clock size={16} aria-hidden /><div><small>{L("Pump time / day", "زمن الضخ / يوم")}</small><b className="num">{s.hours_per_day != null ? `${Math.floor(s.hours_per_day)} h ${Math.round((s.hours_per_day % 1) * 60)} min` : "—"}</b>{s.hours_per_day == null && need(L("set the pump flow", "حدد تدفق المضخة"))}</div></div>
+          <div className="ir-m"><Settings2 size={16} aria-hidden /><div><small>{L("Efficiency", "الكفاءة")}</small><b className="num">{num(p.config.efficiency * 100, 0)}%</b></div></div>
+        </>)}
+        <div className="ir-m ir-m--act">
+          {canLog && <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={onLog}>{L("Log irrigation", "تسجيل ري")}</Button>}
+          {canSet && <button type="button" className="ir-icon" aria-label="Irrigation settings" title="Irrigation settings" onClick={onSettings}><Settings2 size={16} /></button>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
 
 export function IrrigationPage({ field }: { field: FieldT }) {
@@ -62,39 +122,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
     <div className="ir">
       <RootZone days={[...p.history.slice(-7), ...p.forecast]} today={p.today} tawMm={p.soil.taw_mm} rawMm={p.soil.raw_mm} rootDepthM={p.config.root_depth_m}
         soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} />
-      <div className="ir-top ir-top--kpis">
-        <div className="ir-kpis">
-          <div className="ir-kpi ir-kpi--main"><small>Water to apply, next {p.week.days} days</small><strong className="num">{num(p.week.gross_mm, 0)} <span>mm</span></strong>
-            <em className="num">{num(p.week.volume_m3, 0)} m³{p.week.pump_hours != null ? ` · ${num(p.week.pump_hours, 1)} pump hours` : ""}</em></div>
-          <div className="ir-kpi"><small>Crop water use ({p.week.days} d)</small><strong className="num">{num(p.week.etc_mm, 0)} <span>mm</span></strong></div>
-          <div className="ir-kpi"><small>Effective rain</small><strong className="num">{num(p.week.eff_rain_mm, 0)} <span>mm</span></strong></div>
-          <div className="ir-kpi"><small>Refill now</small><strong className="num">{num(p.week.refill_mm, 0)} <span>mm</span></strong></div>
-          <div className="ir-kpi"><small>Crop coefficient</small><strong className="num">{num(p.kc, 2)}</strong></div>
-        </div>
-      </div>
-
-      <div className="ir-card ir-sched">
-        <div className="ir-title"><b>{s.type === "pivot" ? <><Gauge size={15} /> Pivot schedule</> : <><Timer size={15} /> Daily schedule</>}</b>
-          <span className="grow" />
-          {can("operations:write") && <button type="button" className="nt-add-btn" onClick={() => setLogOpen(true)}><Plus size={15} /> Log irrigation</button>}
-          {can("fields:write") && <button type="button" className="ir-icon" aria-label="Irrigation settings" title="Irrigation settings" onClick={() => setCfgOpen(true)}><Settings2 size={16} /></button>}
-        </div>
-        {s.type === "pivot" ? (
-          <div className="ir-sched-grid">
-            <div><small>Passes this week</small><strong className="num">{s.passes ?? 0}</strong></div>
-            <div><small>Depth per pass</small><strong className="num">{num(s.gross_mm_per_pass, 1)} <span>mm gross</span></strong></div>
-            <div><small>Speed setting</small><strong className="num">{s.speed_pct != null ? `${num(s.speed_pct, 0)}%` : "—"}</strong>{s.speed_pct == null && <em>set “mm at 100 %” in settings</em>}</div>
-            <div><small>Hours per pass</small><strong className="num">{s.hours_per_pass != null ? num(s.hours_per_pass, 1) : "—"}</strong>{s.hours_per_pass == null && <em>set the pump flow</em>}</div>
-          </div>
-        ) : (
-          <div className="ir-sched-grid">
-            <div><small>Per day</small><strong className="num">{num(s.gross_mm_per_day, 1)} <span>mm</span></strong></div>
-            <div><small>Volume per day</small><strong className="num">{num(s.m3_per_day, 0)} <span>m³</span></strong></div>
-            <div><small>Pump time per day</small><strong className="num">{s.hours_per_day != null ? `${Math.floor(s.hours_per_day)} h ${Math.round((s.hours_per_day % 1) * 60)} min` : "—"}</strong>{s.hours_per_day == null && <em>set the pump flow</em>}</div>
-            <div><small>System efficiency</small><strong className="num">{num(p.config.efficiency * 100, 0)}%</strong><em>{SYSTEMS.find(([k]) => k === p.config.system)?.[1] ?? p.config.system}</em></div>
-          </div>
-        )}
-      </div>
+      <IrrigationSummary p={p} canLog={can("operations:write")} canSet={can("fields:write")} onLog={() => setLogOpen(true)} onSettings={() => setCfgOpen(true)} />
 
       <div className="ir-card">
         <div className="ir-title"><b><Waves size={15} /> Water balance</b><small>last 7 days · next {p.forecast.length} days (forecast)</small></div>
