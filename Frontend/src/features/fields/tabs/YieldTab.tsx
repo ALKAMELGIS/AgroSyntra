@@ -12,12 +12,12 @@ import { YieldMaps } from "./YieldMaps";
  * shown as indicators only — they are never presented as yield. */
 export function YieldTab({ field, seasons, onEditCrop, onOpenRx }: { field: FieldT; seasons: Season[]; onEditCrop: () => void; onOpenRx?: (id: string) => void }) {
   const { can } = useAuth();
-  const [view, setView] = useState<"maps" | "yield" | "trends" | "compare">("maps");
+  const [view, setView] = useState<"maps" | "yield" | "compare">("maps");
   const rows = [...field.crops].sort((a, b) => (b.sowing_date ?? "").localeCompare(a.sowing_date ?? ""));
   const seasonName = (id: string) => seasons.find((s) => s.id === id)?.name ?? "—";
   return (
     <div className="col gap-4">
-      <Segmented options={[{ id: "maps", label: "Yield maps" }, { id: "yield", label: "Seasons" }, { id: "trends", label: "Index trends" }, { id: "compare", label: "Compare dates" }]} value={view} onChange={setView} />
+      <Segmented options={[{ id: "maps", label: "Yield maps" }, { id: "yield", label: "Seasons" }, { id: "compare", label: "Compare & trends" }]} value={view} onChange={setView} />
       {view === "maps" && <YieldMaps field={field} seasons={seasons} onOpenRx={onOpenRx} />}
       {view === "yield" && (
         <>
@@ -52,8 +52,12 @@ export function YieldTab({ field, seasons, onEditCrop, onOpenRx }: { field: Fiel
           
         </>
       )}
-      {view === "trends" && <TimeSeriesTab field={field} />}
-      {view === "compare" && <CompareTab field={field} />}
+      {view === "compare" && (
+        <div className="ixt">
+          <CompareTab field={field} />
+          <TimeSeriesTab field={field} />
+        </div>
+      )}
     </div>
   );
 }

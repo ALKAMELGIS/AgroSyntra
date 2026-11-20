@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X } from "lucide-react";
+import { Bell, CheckCheck, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X, Activity } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import "./alerts.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ type Prefs = Record<string, boolean | number>;
 const KIND: Record<string, { icon: ReactNode; label: string }> = {
   new_image: { icon: <ImageIcon size={15} />, label: "New clear satellite image" },
   vegetation_drop: { icon: <TrendingDown size={15} />, label: "Vegetation dropped" },
+  insight: { icon: <Activity size={15} />, label: "Index trend findings" },
   moisture_drop: { icon: <Droplets size={15} />, label: "Canopy moisture dropped" },
   irrigation: { icon: <Waves size={15} />, label: "Irrigation needed (soil water)" },
   heat: { icon: <Flame size={15} />, label: "Extreme heat" },

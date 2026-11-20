@@ -24,7 +24,7 @@ async function openCompare(page: import("@playwright/test").Page, ar = false) {
   // tablets and phones: the field opens as a sheet peeking at the bottom; open it fully
   await openSheet(page);
   await page.getByRole("tab", { name: ar ? "تحليل الإنتاج" : "Yield analysis" }).click();
-  await page.getByRole("button", { name: ar ? "مقارنة التواريخ" : "Compare dates" }).click();
+  await page.getByRole("button", { name: ar ? "المقارنة والاتجاهات" : "Compare & trends" }).click();
 }
 
 test("compare: each side picks its own index and date; linked by default, two indices when unlinked; change view needs one index", async ({ page }, info) => {

@@ -272,12 +272,31 @@ def _soil_recs(ctx: OrgContext, field_id) -> list[dict]:
 def field_insights(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     ndvi = _series(ctx, field_id, "ndvi")
+    recs = insights.field_insights(ndvi, _series(ctx, field_id, "ndmi"), _latest_zones(ctx, field_id), _soil_recs(ctx, field_id))
     return {
         "method": "statistical-and-rule-based",
         "observations": len(ndvi),
         "trend_ndvi_per_10d": insights.growth_trend(ndvi),
-        "recommendations": insights.field_insights(ndvi, _series(ctx, field_id, "ndmi"), _latest_zones(ctx, field_id), _soil_recs(ctx, field_id)),
+        "recommendations": recs,
+        "notified": _notify_insights(ctx, field_id, recs),
     }
+
+
+def _notify_insights(ctx: OrgContext, field_id, recs: list[dict]) -> int:
+    """Findings go to the notifications (the bell), each once: the page itself only says how many there are."""
+    from app.services import monitoring
+
+    f = ctx.db.get(Field, field_id)
+    made = 0
+    for r in recs:
+        key = f"insight:{field_id}:{r.get('topic')}:{r.get('date') or 'now'}"
+        title = r["message"].split(". ")[0].rstrip(".")
+        if monitoring._add(ctx.db, ctx.org.id, key, field_id=field_id, kind="insight", severity=r.get("severity", "info"),
+                           title=f"{f.name}: {title}" if f else title, body=r["message"], data={"topic": r.get("topic"), "date": r.get("date")}):
+            made += 1
+    if made:
+        ctx.db.commit()
+    return len(recs)
 
 
 REPORT_MEDIA = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
