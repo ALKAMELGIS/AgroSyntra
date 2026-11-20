@@ -1,7 +1,7 @@
 import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
 import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapMouseEvent, type MapTouchEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Check, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
+import { Box, Check, Search, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
@@ -12,6 +12,8 @@ import {
 import { applyBasemap, keepToolsOnTop, setThreeD, productivityColorExpr, rateColorExpr, satelliteStyle, zoneColorExpr } from "./mapStyle";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
+import type { Place } from "@/lib/places";
+import { MapSearch } from "./MapSearch";
 import type { FieldWeather } from "@/lib/weather";
 import { formatTemp, formatWindMs, windArrow } from "@/lib/weather";
 import { IndexMapLegend } from "./IndexMapLegend";
@@ -267,6 +269,8 @@ export function GisMap(p: Props) {
   const cbs = useRef(p);
   cbs.current = p;
   const panelRef = useRef<HTMLDivElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchPin = useRef<maplibregl.Marker | null>(null);
   const ls = p.layerState ?? defaultLayerState;
 
   // ---- boundary editing state (MultiPolygon rings without the closing vertex)
@@ -1011,15 +1015,15 @@ export function GisMap(p: Props) {
   }, [ready, basemapId]);
 
   useEffect(() => {
-    if (!layersOpen) return;
+    if (!layersOpen && !searchOpen) return;
     const close = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (t?.closest?.("[data-keep-layer-panel]")) return; // a menu or dialog opened from the panel
-      if (panelRef.current && !panelRef.current.contains(t as Node)) setLayersOpen(false);
+      if (panelRef.current && !panelRef.current.contains(t as Node)) { setLayersOpen(false); setSearchOpen(false); }
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
-  }, [layersOpen]);
+  }, [layersOpen, searchOpen]);
 
   useEffect(() => { if (!p.weatherField?.id) setWeatherOpen(false); }, [p.weatherField?.id]);
 
@@ -1149,6 +1153,16 @@ export function GisMap(p: Props) {
     const b = p.fields.reduce((acc, f) => [Math.min(acc[0], f.bbox[0]), Math.min(acc[1], f.bbox[1]), Math.max(acc[2], f.bbox[2]), Math.max(acc[3], f.bbox[3])], [180, 90, -180, -90]);
     map.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, duration: 600 });
   };
+  /** A place from the search: fly to it and leave a pin there until the next search. */
+  const goToPlace = (pl: Place) => {
+    const m = map.current; if (!m) return;
+    const [w, s0, e, n] = pl.bbox;
+    m.fitBounds([[w, s0], [e, n]], { padding: 48, maxZoom: 16, duration: 1200 });
+    searchPin.current?.remove();
+    searchPin.current = new maplibregl.Marker({ color: "#167046", className: "gis-search-pin" }).setLngLat([(w + e) / 2, (s0 + n) / 2]).addTo(m);
+    setSearchOpen(false);
+  };
+  useEffect(() => () => { searchPin.current?.remove(); }, []);
   const locate = () => navigator.geolocation?.getCurrentPosition((pos) => map.current?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14 }));
   const setLayer = (k: LayerKey, patch: Partial<{ visible: boolean; opacity: number }>) =>
     p.onLayerStateChange?.({ ...ls, [k]: { ...ls[k], ...patch } });
@@ -1192,6 +1206,7 @@ export function GisMap(p: Props) {
       {p.showControls !== false && (
         <div className="gis-map-tools">
           <div className="gis-tools-col" ref={panelRef}>
+            {searchOpen && <MapSearch onPick={goToPlace} onClose={() => setSearchOpen(false)} />}
             {layersOpen && (
               <div className="gis-layer-panel" role="dialog" aria-label="Layers">
                 {/* what is on the map first, the organisation's own data next, the basemap last */}
@@ -1235,6 +1250,8 @@ export function GisMap(p: Props) {
               </div>
             )}
             <div className="gis-controls">
+              <button type="button" onClick={() => { setLayersOpen(false); setSearchOpen((o) => !o); }} aria-label="Search a place" title="Search a place"
+                aria-expanded={searchOpen} className={searchOpen ? "active" : undefined}><Search size={16} /></button>
               <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
               <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
@@ -1242,7 +1259,7 @@ export function GisMap(p: Props) {
               <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
               <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
               <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}
-                onClick={() => { setWeatherOpen(false); setLayersOpen((o) => !o); }}>
+                onClick={() => { setWeatherOpen(false); setSearchOpen(false); setLayersOpen((o) => !o); }}>
                 <Layers size={16} />
               </button>
             </div>

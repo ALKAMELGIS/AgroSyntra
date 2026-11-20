@@ -32,7 +32,7 @@ const W: Record<string, string> = {
   "Min – max": "الأدنى – الأعلى", "Value": "القيمة", "Unit": "الوحدة", "Amount": "الكمية", "Cost": "التكلفة", "Currency": "العملة", "Action": "الإجراء", "Role": "الدور",
   "Roles": "الأدوار", "Member": "عضو", "Members": "الأعضاء", "Results": "النتائج", "Observations": "الملاحظات", "Observed": "تمت المراقبة", "Starts": "يبدأ", "Ends": "ينتهي",
   "From": "من", "To": "إلى", "Day": "اليوم", "Today": "اليوم", "Earlier": "سابقاً", "Monthly": "شهري", "Period": "الفترة", "Source": "المصدر", "Method": "الطريقة",
-  "Objective": "الهدف", "Layer": "الطبقة", "Layers": "الطبقات", "Labels": "التسميات", "Zoom in": "تكبير", "Zoom out": "تصغير", "My location": "موقعي",
+  "Objective": "الهدف", "Layer": "الطبقة", "Layers": "الطبقات", "Labels": "التسميات", "Zoom in": "تكبير", "Zoom out": "تصغير", "My location": "موقعي", "Search a place": "ابحث عن مكان", "Search a place or coordinates": "ابحث عن مكان أو إحداثيات", "Close search": "إغلاق البحث", "Searching…": "جارٍ البحث…", "No places found": "لم يُعثر على أماكن", "A town, a region or “24.45, 54.38”": "مدينة أو منطقة أو «24.45, 54.38»",
   "Clear search": "مسح البحث", "Clear selection": "إلغاء التحديد", "Enter name…": "أدخل الاسم…", "Download PDF": "تنزيل PDF", "Download report": "تنزيل التقرير",
   "Download invoice": "تنزيل الفاتورة", "Export CSV": "تصدير CSV", "Export GeoJSON": "تصدير GeoJSON", "Export Shapefile": "تصدير Shapefile", "Export failed": "فشل التصدير",
   "Export data": "تصدير البيانات", "More actions": "إجراءات أخرى", "More options": "خيارات أخرى", "Show on map": "عرض على الخريطة", "Show the field on the map": "عرض الحقل على الخريطة",

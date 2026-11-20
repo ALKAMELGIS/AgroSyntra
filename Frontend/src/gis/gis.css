@@ -5,7 +5,7 @@
   z-index: 10; pointer-events: none;
 }
 /* an open layer panel sits above everything else on the map: the image dates strip and the field's bottom sheet */
-.gis-map-tools:has(.gis-layer-panel) { z-index: 50; }
+.gis-map-tools:has(.gis-layer-panel), .gis-map-tools:has(.gis-search-panel) { z-index: 50; }
 .gis-tools-col {
   position: relative;
   flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -421,3 +421,27 @@
 
 /* while a map tool is open its bar owns the bottom of the screen: the assistant button steps aside */
 body:has(.gis-drawbar) .asst-fab:not(.on) { opacity: 0; pointer-events: none; transform: scale(.8); }
+
+/* ---------- place search, opened from the top button of the map controls (same card as the layer panel) */
+.gis-search-panel {
+  position: absolute; top: 0; right: calc(100% + 10px); z-index: 31; pointer-events: auto;
+  width: min(320px, calc(100vw - 88px));
+  background: rgba(14, 18, 16, .95); color: #e8eef8; border-radius: 14px; padding: 6px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .4); backdrop-filter: blur(10px);
+  animation: gis-wx-rise 180ms var(--motion-ease, ease-out);
+}
+.gis-search-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .06); color: #9fb0a7; }
+.gis-search-box input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; }
+.gis-search-box input::placeholder { color: #8a988f; }
+.gis-search-box input::-webkit-search-cancel-button { display: none; }
+.gis-search-box:focus-within { box-shadow: 0 0 0 2px var(--c-green-500, #1F8A55); }
+.gis-controls .gis-search-close, .gis-search-close { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #9fb0a7; display: grid; place-items: center; cursor: pointer; }
+.gis-search-close:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.gis-search-results { list-style: none; margin: 6px 0 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.gis-search-results button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: #e8eef8; font: inherit; text-align: start; cursor: pointer; }
+.gis-search-results button.is-hi, .gis-search-results button:hover { background: rgba(255, 255, 255, .08); }
+.gis-search-results svg { flex: none; color: #4fbf85; }
+.gis-search-results span { display: flex; flex-direction: column; min-width: 0; }
+.gis-search-results b { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gis-search-results small { font-size: 12px; color: #9fb0a7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gis-search-hint { margin: 8px 10px 4px; font-size: 12px; color: #9fb0a7; }
