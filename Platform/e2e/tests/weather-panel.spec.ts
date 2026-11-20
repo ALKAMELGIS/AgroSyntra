@@ -20,7 +20,7 @@ async function openWeather(page: Page, ar: boolean) {
 }
 
 for (const ar of [false, true]) {
-  test(`weather panel (${ar ? "AR" : "EN"}): Open-Meteo hourly — 48-hour chart from now, spraying hours, every reading, 7 days; inside the window`, async ({ page }) => {
+  test(`weather panel (${ar ? "AR" : "EN"}): Open-Meteo hourly — 48-hour chart from now, spraying hours, every reading with its icon, 16 days; inside the window`, async ({ page }) => {
     await openWeather(page, ar);
     const panel = page.locator(".gis-weather-panel");
     // the chart starts at the current hour and has a column per hour
@@ -30,7 +30,9 @@ for (const ar of [false, true]) {
     for (const label of ar ? ["الضغط", "مؤشر الأشعة فوق البنفسجية", "حرارة التربة", "رطوبة التربة"] : ["Pressure", "UV index", "Soil temperature", "Soil moisture"]) {
       await expect(page.locator(".wxp-tile-label", { hasText: label })).toHaveCount(1);
     }
-    await expect(page.locator(".wxp-week li:not(.wxp-week-head)")).toHaveCount(7);
+    await expect(page.locator(".wxp-week li:not(.wxp-week-head)")).toHaveCount(16);
+    // every reading carries its own icon
+    expect(await page.locator(".wxp-tile").count()).toBe(await page.locator(".wxp-tile .wxp-tile-icon svg").count());
     await expect(page.locator(".wxp-foot")).toContainText("Open-Meteo");
     // hovering an hour shows its reading
     await page.locator(".wxp-chart-hit button").nth(10).hover();

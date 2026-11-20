@@ -215,9 +215,9 @@ def test_open_meteo_asks_for_everything_the_page_shows(monkeypatch):
 
     monkeypatch.setattr(weather, "_get", fake_get)
     fc = weather._open_meteo(24.45, 54.38)
-    assert fc["provider"] == "open-meteo" and fc["step_hours"] == 1
+    assert fc["provider"] == "open-meteo" and fc["step_hours"] == 1 and seen["forecast_days"] == 16
     for k in ("apparent_temperature", "wind_gusts_10m", "uv_index", "soil_temperature_0cm", "soil_moisture_0_to_1cm", "et0_fao_evapotranspiration"):
-        assert k in seen["hourly"] and len(fc["hourly"][k]) == 7 * 24
+        assert k in seen["hourly"] and len(fc["hourly"][k]) == 16 * 24
     for k in ("sunrise", "sunset", "weather_code", "wind_gusts_10m_max", "precipitation_hours", "uv_index_max"):
-        assert k in seen["daily"] and len(fc["daily"][k]) == 7
+        assert k in seen["daily"] and len(fc["daily"][k]) == 16
     assert {"apparent_temperature", "wind_gusts_10m", "pressure_msl", "weather_code"} <= fc["current"].keys()

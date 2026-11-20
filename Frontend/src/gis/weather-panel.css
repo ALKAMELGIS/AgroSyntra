@@ -70,15 +70,26 @@
 /* readings now: numbers on quiet tiles */
 .wxp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .wxp-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.wxp-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 2px; }
+.wxp-tile-icon { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; }
+.wxp-tile-icon.is-wind { color: #0C8599; background: rgba(12, 133, 153, .12); }
+.wxp-tile-icon.is-water { color: #1C7ED6; background: rgba(28, 126, 214, .12); }
+.wxp-tile-icon.is-sky { color: #5C7080; background: rgba(92, 112, 128, .13); }
+.wxp-tile-icon.is-air { color: #7048E8; background: rgba(112, 72, 232, .12); }
+.wxp-tile-icon.is-sun { color: #E67700; background: rgba(245, 159, 0, .15); }
+.wxp-tile-icon.is-crop { color: #2B8A3E; background: rgba(43, 138, 62, .13); }
+.wxp-tile-icon.is-soil { color: #9C5B2E; background: rgba(156, 91, 46, .14); }
+:root[data-theme="dark"] .wxp-tile-icon { filter: brightness(1.35); }
 .wxp-tile-label { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wxp-tile-value { font-size: 18px; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wxp-tile-sub { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
 /* 7 days: a row per day, temperature as a range bar on the week's scale */
 .wxp-week { list-style: none; margin: 0; padding: 0; }
-.wxp-week li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 28px minmax(150px, 2.4fr) minmax(70px, 1fr) minmax(80px, 1fr) minmax(56px, .8fr); align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text); }
+.wxp-week li { display: grid; grid-template-columns: minmax(76px, 1fr) 28px minmax(150px, 2.4fr) minmax(76px, 1fr) minmax(124px, 1.3fr) minmax(56px, .7fr); align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text); }
 .wxp-week li.wxp-week-head { min-height: 28px; border-top: 0; font-size: 11.5px; color: var(--text-3); }
 .wxp-week small { color: var(--text-3); font-size: 11.5px; }
+.wxp-week li > span { white-space: nowrap; }
 .wxp-week-day { display: flex; flex-direction: column; line-height: 1.25; }
 .wxp-week-day b { font-weight: 600; }
 .wxp-week-temp { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; }
@@ -97,6 +108,7 @@
   .wxp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wxp-week li { grid-template-columns: minmax(52px, 1fr) 22px minmax(96px, 2.2fr) minmax(46px, .9fr) minmax(54px, 1fr); gap: 8px; font-size: 12.5px; }
   .wxp-week .wxp-opt { display: none; }
+  .wxp-week li > :nth-child(4) small { display: block; }
   .wxp-week-temp { grid-template-columns: 34px 1fr 34px; gap: 6px; }
   .wxp-chart-plot { height: 130px; }
 }

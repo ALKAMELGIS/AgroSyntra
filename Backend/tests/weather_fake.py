@@ -52,11 +52,12 @@ WMO_CYCLE = (0, 0, 1, 2, 3, 0, 61)  # a clear week with one cloudy day and one l
 
 
 def forecast(params: dict) -> dict:
-    """An Open-Meteo /forecast answer for every variable asked: 7 days of hours from local midnight, the days, and now."""
+    """An Open-Meteo /forecast answer for every variable asked: the days asked of hours from local midnight, the days, and now."""
     today = date.today()
+    nd = int(params.get("forecast_days", 7))
     t0 = datetime(today.year, today.month, today.day)
     names = params["hourly"].split(",")
-    raw = hourly({"start_date": today.isoformat(), "end_date": (today + timedelta(days=6)).isoformat(), "hourly": ",".join(names)})["hourly"]
+    raw = hourly({"start_date": today.isoformat(), "end_date": (today + timedelta(days=nd - 1)).isoformat(), "hourly": ",".join(names)})["hourly"]
     for i, ts in enumerate(raw["time"]):
         t = datetime.fromisoformat(ts)
         day = (t - t0).days
@@ -84,12 +85,12 @@ def forecast(params: dict) -> dict:
     for k in params["current"].split(","):
         if k in raw:
             current[k] = raw[k][j]
-    days = [(today + timedelta(days=d)).isoformat() for d in range(7)]
-    by_day = lambda k: [raw[k][d * 24:(d + 1) * 24] for d in range(7)]  # noqa: E731
+    days = [(today + timedelta(days=d)).isoformat() for d in range(nd)]
+    by_day = lambda k: [raw[k][d * 24:(d + 1) * 24] for d in range(nd)]  # noqa: E731
     daily: dict[str, list] = {"time": days}
     for k in params["daily"].split(","):
         if k == "weather_code":
-            daily[k] = [WMO_CYCLE[d % 7] for d in range(7)]
+            daily[k] = [WMO_CYCLE[d % 7] for d in range(nd)]
         elif k == "temperature_2m_max":
             daily[k] = [max(v) for v in by_day("temperature_2m")]
         elif k == "temperature_2m_min":
@@ -107,15 +108,15 @@ def forecast(params: dict) -> dict:
         elif k == "wind_gusts_10m_max":
             daily[k] = [max(v) for v in by_day("wind_gusts_10m")]
         elif k == "wind_direction_10m_dominant":
-            daily[k] = [raw["wind_direction_10m"][d * 24 + 12] for d in range(7)]
+            daily[k] = [raw["wind_direction_10m"][d * 24 + 12] for d in range(nd)]
         elif k == "et0_fao_evapotranspiration":
             daily[k] = [round(sum(v), 2) for v in by_day("et0_fao_evapotranspiration")]
         elif k == "relative_humidity_2m_mean":
             daily[k] = [round(sum(v) / 24) for v in by_day("relative_humidity_2m")]
         elif k == "shortwave_radiation_sum":
-            daily[k] = [17.5] * 7
+            daily[k] = [17.5] * nd
         elif k == "sunshine_duration":
-            daily[k] = [36000.0] * 7
+            daily[k] = [36000.0] * nd
         elif k == "uv_index_max":
             daily[k] = [max(v) for v in by_day("uv_index")]
     return {"timezone": "Asia/Dubai", "utc_offset_seconds": 14400, "elevation": 560.0, "current": current, "hourly": raw, "daily": daily,

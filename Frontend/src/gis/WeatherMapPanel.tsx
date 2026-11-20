@@ -1,6 +1,6 @@
 import "./gis.css";
 import "./weather-panel.css";
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Moon, Sun, Sunrise, Sunset, X } from "lucide-react";
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplet, Droplets, Eye, Gauge, Leaf, Moon, Sprout, Sun, SunMedium, Sunrise, Sunset, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Spinner } from "@/design-system/components";
 import { currentLang } from "@/lib/i18n";
@@ -9,7 +9,7 @@ import { WEATHER_PROVIDER_LABEL, dewPointC, formatTemp, formatWindMs, windArrow 
 import { num } from "@/lib/format";
 
 /**
- * Field weather, read from one Open-Meteo forecast (hourly, 7 days, in the field's own time zone).
+ * Field weather, read from one Open-Meteo forecast (hourly, 16 days, in the field's own time zone).
  * Top: the sky now. Then the next 48 hours as one chart (temperature line over rain bars, hover for the hour),
  * the spraying hours, every reading of the hour as quiet tiles, and the week as rows.
  * Readings the provider does not give (OpenWeatherMap has no soil, UV or gusts) are simply left out.
@@ -110,10 +110,21 @@ function HoursChart({ h, from, hours }: { h: NonNullable<FieldWeather["hourly"]>
   );
 }
 
+/** Each reading's own icon and tint, so the tiles are found by eye before they are read. */
+const TILE_ICON: Record<string, [LucideIcon, string]> = {
+  Wind: [Wind, "wind"], Humidity: [Droplets, "water"], "Rain next 24 h": [CloudRain, "water"], "Cloud cover": [Cloud, "sky"],
+  Pressure: [Gauge, "air"], "UV index": [SunMedium, "sun"], "ET₀ today": [Sprout, "crop"], VPD: [Leaf, "crop"],
+  "Soil temperature": [Thermometer, "soil"], "Soil moisture": [Droplet, "soil"], Daylight: [Sunrise, "sun"], Visibility: [Eye, "sky"],
+};
+
 function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  const [Icon, tone] = TILE_ICON[label] ?? [Gauge, "sky"];
   return (
     <div className="wxp-tile">
-      <span className="wxp-tile-label">{label}</span>
+      <span className="wxp-tile-head">
+        <span className={`wxp-tile-icon is-${tone}`} aria-hidden><Icon size={16} strokeWidth={1.9} /></span>
+        <span className="wxp-tile-label">{label}</span>
+      </span>
       <b className="wxp-tile-value num">{value}</b>
       {sub != null && <span className="wxp-tile-sub">{sub}</span>}
     </div>
@@ -166,7 +177,7 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
 
   const week = useMemo(() => {
     if (!d?.time?.length) return { rows: [], lo: 0, hi: 1 };
-    const rows = d.time.slice(0, 7).map((day, i) => ({
+    const rows = d.time.slice(0, 16).map((day, i) => ({
       day, i,
       kind: skyKind(d.weather_code?.[i], d.precipitation_sum[i] ?? 0, null),
       lo: d.temperature_2m_min[i], hi: d.temperature_2m_max[i],
@@ -251,7 +262,7 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
 
           {week.rows.length > 0 && (
             <section className="wxp-card">
-              <div className="wxp-card-head"><h3>7 days</h3></div>
+              <div className="wxp-card-head"><h3>{week.rows.length} days</h3><span className="wxp-key">{dayDate(week.rows[0].day)} – {dayDate(week.rows[week.rows.length - 1].day)}</span></div>
               <ul className="wxp-week">
                 <li className="wxp-week-head" aria-hidden>
                   <span /><span /><span>Temperature</span><span>Rain</span><span>Wind</span><span className="wxp-opt">ET₀</span>

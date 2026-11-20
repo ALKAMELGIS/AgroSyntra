@@ -152,7 +152,8 @@ def _openweathermap(lat: float, lon: float) -> dict:
 # ------------------------------------------------------------------ Open-Meteo
 
 
-# Everything the field page shows comes from one Open-Meteo call (hourly steps, 7 days, the field's own time zone).
+# Everything the field page shows comes from one Open-Meteo call (hourly steps, 16 days — the most it gives, the field's own time zone).
+FORECAST_DAYS = 16
 OM_CURRENT = (
     "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,weather_code,is_day,cloud_cover,"
     "pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility"
@@ -173,7 +174,7 @@ def _open_meteo(lat: float, lon: float) -> dict:
     s = get_settings()
     data = _get(
         f"{s.open_meteo_url}/forecast",
-        {"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7, "current": OM_CURRENT, "hourly": OM_HOURLY, "daily": OM_DAILY},
+        {"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": FORECAST_DAYS, "current": OM_CURRENT, "hourly": OM_HOURLY, "daily": OM_DAILY},
         "Open-Meteo",
     )
     keep = ("current", "current_units", "hourly", "hourly_units", "daily", "daily_units", "timezone", "utc_offset_seconds", "elevation")

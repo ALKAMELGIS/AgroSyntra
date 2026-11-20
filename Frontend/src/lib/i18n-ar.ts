@@ -324,7 +324,7 @@ const FLEET: Record<string, string> = {
   "No machines yet": "لا آلات بعد", "Connect a source": "ربط مصدر",
   "Connect John Deere, Trimble, a Traccar server with any GPS tracker, or send positions from phones and gateways — machines appear here and on the map live.":
     "اربط John Deere أو Trimble أو خادم Traccar مع أي جهاز تتبع GPS، أو أرسل المواقع من الهواتف والبوابات — تظهر الآلات هنا وعلى الخريطة مباشرة.",
-  "Yesterday": "أمس", "24 h": "24 ساعة", "7 days": "7 أيام", "Distance": "المسافة", "Avg speed": "متوسط السرعة", "Speed": "السرعة",
+  "Yesterday": "أمس", "24 h": "24 ساعة", "7 days": "7 أيام", "16 days": "16 يوماً", "days": "يوماً", "Distance": "المسافة", "Avg speed": "متوسط السرعة", "Speed": "السرعة",
   "implement up": "المعدّة مرفوعة", "Work by field": "العمل حسب الحقل", "Record as operation": "تسجيل كعملية", "Operation recorded": "تم تسجيل العملية",
   "No time inside your fields in this period.": "لم تقضِ الآلة وقتاً داخل حقولك في هذه الفترة.",
   "Set the implement width (Edit machine) to see the area covered.": "حدّد عرض المعدّة (تعديل الآلة) لعرض المساحة المغطاة.",
@@ -1352,7 +1352,7 @@ const ROT: Record<string, string> = {
   "Stored encrypted; only used to sign requests to FieldClimate.": "يُخزَّن مشفّراً، ويُستخدم فقط لتوقيع الطلبات إلى FieldClimate.",
   "AgroSyntra reads your METOS stations and their measurements from FieldClimate with an API key pair. It never changes anything in FieldClimate.": "يقرأ AgroSyntra محطات METOS وقياساتها من FieldClimate بزوج مفاتيح API، ولا يغيّر شيئاً في FieldClimate.",
   "Paste the public and the private key here.": "الصق المفتاح العام والمفتاح الخاص هنا.", "All stations": "كل المحطات", "No data received yet": "لم تصل بيانات بعد",
-  "Field of this station": "حقل هذه المحطة", "Automatic (nearest field)": "تلقائي (أقرب حقل)", "Period": "الفترة", "24 h": "24 ساعة", "7 days": "7 أيام", "30 days": "30 يوماً", "90 days": "90 يوماً",
+  "Field of this station": "حقل هذه المحطة", "Automatic (nearest field)": "تلقائي (أقرب حقل)", "Period": "الفترة", "24 h": "24 ساعة", "7 days": "7 أيام", "16 days": "16 يوماً", "days": "يوماً", "30 days": "30 يوماً", "90 days": "90 يوماً",
   "No measurements in this period.": "لا توجد قياسات في هذه الفترة.", "Station linked to the field": "رُبطت المحطة بالحقل", "Field set automatically": "حُدد الحقل تلقائياً",
   "FieldClimate disconnected": "أُلغي ربط FieldClimate", "Not synced yet": "لم تتم المزامنة بعد", "just now": "الآن", "Sensor network": "شبكة الحساسات",
   "HC Air temperature": "حرارة الهواء", "HC Relative humidity": "الرطوبة النسبية", "Precipitation": "الهطول", "Leaf wetness": "ابتلال الأوراق", "Solar radiation": "الإشعاع الشمسي",
