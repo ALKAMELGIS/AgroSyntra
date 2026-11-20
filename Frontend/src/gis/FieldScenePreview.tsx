@@ -80,6 +80,7 @@ export function FieldScenePreview({
   const [ready, setReady] = useState(false);
   const [baseOff, setBaseOff] = useState(false); // basemap tiles unreachable (offline, blocked network)
   const [edgesOn, setEdgesOn] = useState(true);
+  const [focusZone, setFocusZone] = useState<number | null>(null); // a zone picked in the legend: only its outline, drawn bolder
   const ar = currentLang() === "ar";
 
   useEffect(() => {
@@ -213,7 +214,10 @@ export function FieldScenePreview({
         paint: { "line-color": color as never, "line-width": 1.6, "line-offset": -0.8, "line-opacity": 1 } }, "field-line");
     }
     m.setLayoutProperty("zone-edges", "visibility", edgesOn ? "visible" : "none");
-  }, [ready, edges, edgesOn, hasEdges, zones, zoneColors]);
+    m.setFilter("zone-edges", focusZone ? ["==", ["get", "zone"], focusZone] : ["has", "zone"]);
+    m.setPaintProperty("zone-edges", "line-width", focusZone ? 2.6 : 1.6);
+    m.setPaintProperty("zone-edges", "line-offset", focusZone ? -1.3 : -0.8);
+  }, [ready, edges, edgesOn, hasEdges, zones, zoneColors, focusZone]);
 
   useEffect(() => {
     if (!ready || !mapRef.current || !el.current) return;
@@ -233,7 +237,7 @@ export function FieldScenePreview({
   const hasLegend = !!(showLegend && ramp && (overlayUrl || tiles?.length));
   // the zone borders' toggle lives in the layer's own legend; without a legend it stands alone
   const edgesToggle = hasEdges ? (
-    <button type="button" className="fd-edges-toggle" onClick={() => setEdgesOn((v) => !v)} aria-pressed={edgesOn}
+    <button type="button" className="fd-edges-toggle" onClick={() => { setEdgesOn((v) => !v); setFocusZone(null); }} aria-pressed={edgesOn}
       aria-label={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}
       title={edgesOn ? (ar ? "إخفاء حدود المناطق" : "Hide zone borders") : (ar ? "إظهار حدود المناطق" : "Show zone borders")}>
       {edgesOn ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
@@ -281,7 +285,21 @@ export function FieldScenePreview({
       )}
       {hasLegend ? (
         <div className="fd-preview-legend" title={legendTitle ?? label}>
-          <span className="num">{rampLabels[0]}</span><i style={{ background: ramp }} /><span className="num">{rampLabels[1]}</span>
+          <span className="num">{rampLabels[0]}</span>
+          {hasEdges && zoneColors?.length ? (
+            <span className="fd-zone-keys" role="group" aria-label={ar ? "المناطق" : "Zones"}>
+              {zoneColors.map((c, i) => {
+                const z = i + 1, on = focusZone === z;
+                const name = ar ? `المنطقة ${z}` : `Zone ${z}`;
+                return (
+                  <button key={z} type="button" className={on ? "is-on" : focusZone ? "is-dim" : undefined} style={{ background: c }}
+                    aria-pressed={on} aria-label={name} title={on ? (ar ? "إظهار كل المناطق" : "Show all zones") : name}
+                    onClick={() => { setFocusZone(on ? null : z); setEdgesOn(true); }} />
+                );
+              })}
+            </span>
+          ) : <i style={{ background: ramp }} />}
+          <span className="num">{rampLabels[1]}</span>
           {edgesToggle}
         </div>
       ) : hasEdges && <div className="fd-edges-key">{edgesToggle}</div>}
