@@ -34,6 +34,15 @@ for (const ar of [false, true]) {
       expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
       expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
     }
+    // water balance: one column per day, bar over the day's numbers; today is in view and the card stays inside the page
+    const wb = page.locator(".wb");
+    await expect(wb.locator(".wb-h.is-today")).toContainText(ar ? "اليوم" : "Today");
+    await expect(wb.locator(".wb-rl", { hasText: ar ? "ماء التربة" : "Soil water" })).toBeVisible();
+    await expect(wb.locator(".wb-bar--crop").first()).toBeVisible();
+    await wb.scrollIntoViewIfNeeded();
+    await expect(wb.locator(".wb-h.is-today")).toBeInViewport();
+    const wbox = (await wb.boundingBox())!;
+    expect(wbox.x + wbox.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 2000) + 1);
     await sum.getByRole("button", { name: ar ? "تسجيل ري" : "Log irrigation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   });

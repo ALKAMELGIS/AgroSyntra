@@ -1,9 +1,7 @@
 import { Clock, Droplets, Gauge, Info, Plus, Repeat, Ruler, Settings2, Timer, Waves } from "lucide-react";
 import { currentLang } from "@/lib/i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateInput, todayYmd } from "@/design-system/DatePicker";
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axis, bar, ChartLegend, ChartTip, cursorBand, cursorLine, grid, line } from "@/design-system/charts";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -97,6 +95,84 @@ function IrrigationSummary({ p, canLog, canSet, onLog, onSettings }: { p: Plan; 
 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
 
+/** Water balance: one column per day, the bar on top and that day's numbers under it, so the chart is the table. */
+function WaterBalance({ days, today, line }: { days: Day[]; today: string; line: number }) {
+  const ar = currentLang() === "ar";
+  const loc = ar ? "ar" : "en";
+  const top = Math.max(3, ...days.map((d) => Math.max(d.etc, d.eff_rain, d.irrigation)));
+  const hasRain = days.some((d) => d.rain > 0), hasIrr = days.some((d) => d.irrigation > 0);
+  const now = days.find((d) => d.date === today) ?? days[days.length - 1];
+  const low = !!now && now.soil_water_pct < line;
+  let k = now ? days.indexOf(now) : 0;
+  while (low && k > 0 && days[k - 1].soil_water_pct < line) k--;
+  const since = days[k] ? new Date(days[k].date).toLocaleDateString(loc, { weekday: "short", day: "numeric" }) : "";
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => { // open on today: on a phone the strip starts with the last days
+    const box = scroller.current, cell = box?.querySelector<HTMLElement>(".wb-h.is-today");
+    if (!box || !cell || box.scrollWidth <= box.clientWidth) return;
+    const b = box.getBoundingClientRect(), c = cell.getBoundingClientRect();
+    box.scrollLeft += c.left - b.left - (b.width - c.width) / 2;
+  }, [days.length, today]);
+  const h = (v: number) => `${Math.max(2, Math.round((v / top) * 88))}px`;
+  const fc = (d: Day) => (d.forecast || d.date === today ? " is-fc" : "");
+  const row = (label: string, cell: (d: Day) => ReactNode) => (
+    <>
+      <div className="wb-rl">{label}</div>
+      {days.map((d) => <div key={d.date} className={"wb-c" + fc(d)}>{cell(d)}</div>)}
+    </>
+  );
+  const mm = (v: number) => (v > 0 ? <span className="num">{num(v, 1)}</span> : <span className="wb-nil">—</span>);
+  return (
+    <div className="ir-card wb" data-no-i18n>
+      <div className="wb-hd">
+        <b><Waves size={15} /> {L("Water balance", "الموازنة المائية")}</b>
+        <small>{L("mm per day · last 7 days and forecast", "مم في اليوم · آخر 7 أيام والتوقعات")}</small>
+        <span className="wb-sp" />
+        <span className={"wb-flag" + (low ? " is-low" : "")}><i />{low
+          ? (k === days.indexOf(now!) ? L("Below the irrigation line", "تحت حد الري") : L(`Below the irrigation line since ${since}`, `تحت حد الري منذ ${since}`))
+          : L("Above the irrigation line", "فوق حد الري")}</span>
+      </div>
+      <div className="wb-scroll" ref={scroller}>
+        <div className="wb-grid" style={{ gridTemplateColumns: `84px repeat(${days.length}, minmax(46px, 1fr))` }}>
+          <div className="wb-rl wb-h" />
+          {days.map((d) => {
+            const dt = new Date(d.date);
+            return (
+              <div key={d.date} className={"wb-c wb-h" + fc(d) + (d.date === today ? " is-today" : "")}>
+                <b className="num">{dt.toLocaleDateString(loc, { day: "numeric" })}</b>
+                <span>{d.date === today ? L("Today", "اليوم") : dt.toLocaleDateString(loc, { weekday: "short" })}</span>
+              </div>
+            );
+          })}
+          <div className="wb-rl wb-bars" />
+          {days.map((d) => (
+            <div key={d.date} className={"wb-c wb-bars" + fc(d)}
+              title={`${L("Crop use", "استهلاك المحصول")} ${num(d.etc, 1)} mm${d.eff_rain ? ` · ${L("Rain", "مطر")} ${num(d.eff_rain, 1)} mm` : ""}${d.irrigation ? ` · ${L("Irrigation", "ري")} ${num(d.irrigation, 1)} mm` : ""}`}>
+              <i className="wb-bar wb-bar--crop" style={{ height: h(d.etc) }} />
+              {d.eff_rain > 0 && <i className="wb-bar wb-bar--rain" style={{ height: h(d.eff_rain) }} />}
+              {d.irrigation > 0 && <i className="wb-bar wb-bar--irr" style={{ height: h(d.irrigation) }} />}
+            </div>
+          ))}
+          {row(L("Crop use", "استهلاك المحصول"), (d) => <span className="num wb-strong">{num(d.etc, 1)}</span>)}
+          {row("ET0", (d) => <span className="num">{num(d.et0, 1)}</span>)}
+          {row(L("Rain", "المطر"), (d) => mm(d.rain))}
+          {hasIrr && row(L("Irrigation", "الري"), (d) => mm(d.irrigation))}
+          {row(L("Soil water", "ماء التربة"), (d) => (
+            <span className={"wb-soil num" + (d.soil_water_pct < line ? " is-low" : "")}>{num(d.soil_water_pct, 0)}%</span>
+          ))}
+        </div>
+      </div>
+      <ul className="wb-key">
+        <li><i className="wb-sw wb-sw--crop" />{L("Crop water use", "استهلاك المحصول")}</li>
+        {hasRain && <li><i className="wb-sw wb-sw--rain" />{L("Rain", "المطر")}</li>}
+        {hasIrr && <li><i className="wb-sw wb-sw--irr" />{L("Irrigation", "الري")}</li>}
+        <li><i className="wb-sw wb-sw--low" />{L(`Soil water below ${line}%`, `ماء التربة تحت ${line}%`)}</li>
+        <li><i className="wb-sw wb-sw--fc" />{L("Forecast", "توقعات")}</li>
+      </ul>
+    </div>
+  );
+}
+
 export function IrrigationPage({ field }: { field: FieldT }) {
   const { can } = useAuth();
   const plan = useApi<Plan>(`/fields/${field.id}/irrigation`, [field.id]);
@@ -120,7 +196,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
     ? (p.next_irrigation ? `Next irrigation ${p.next_irrigation === p.today ? "today" : fmtDay(p.next_irrigation)}` : "No irrigation needed this week")
     : "Refill the root zone now";
   const rawLine = Math.round(100 * (1 - p.soil.raw_mm / p.soil.taw_mm));
-  const chart = [...p.history.slice(-7), ...p.forecast].map((d) => ({ ...d, label: fmtDay(d.date), rainBar: d.eff_rain || null, irrBar: d.irrigation || null }));
+  const chart = [...p.history.slice(-7), ...p.forecast];
   const s = p.schedule;
   return (
     <div className="ir">
@@ -128,50 +204,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
         soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} />
       <IrrigationSummary p={p} canLog={can("operations:write")} canSet={can("fields:write")} onLog={() => setLogOpen(true)} onSettings={() => setCfgOpen(true)} />
 
-      <div className="ir-card">
-        <div className="ir-title"><b><Waves size={15} /> Water balance</b><small>last 7 days · next {p.forecast.length} days (forecast)</small></div>
-        {/* one measure per chart: water flows in mm above, the soil water it leaves (%) below, on the same days */}
-        <div className="ir-chart">
-          <ResponsiveContainer width="100%" height={200}>
-            <ComposedChart data={chart} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barGap={2}>
-              <CartesianGrid {...grid} />
-              <XAxis dataKey="label" {...axis} interval={0} hide />
-              <YAxis {...axis} unit=" mm" width={56} />
-              <Tooltip cursor={cursorBand} content={<ChartTip fmt={(v) => `${num(v, 1)} mm`} />} />
-              <ReferenceLine x={chart.find((d) => d.forecast)?.label} stroke="var(--text-3)" strokeDasharray="3 3" label={{ value: "today", fontSize: 10, fill: "var(--text-3)", position: "insideTopLeft" }} />
-              <Bar dataKey="etc" name="Crop water use" fill="var(--viz-3)" {...bar} maxBarSize={12} isAnimationActive={false} />
-              <Bar dataKey="rainBar" name="Effective rain" fill="var(--viz-2)" {...bar} maxBarSize={12} isAnimationActive={false} />
-              <Bar dataKey="irrBar" name="Irrigation (net)" fill="var(--viz-1)" {...bar} maxBarSize={12} isAnimationActive={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-          <ResponsiveContainer width="100%" height={130}>
-            <ComposedChart data={chart} margin={{ top: 14, right: 8, left: -8, bottom: 0 }}>
-              <CartesianGrid {...grid} />
-              <XAxis dataKey="label" {...axis} interval={0} scale="band" />
-              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} {...axis} unit="%" width={56} />
-              <Tooltip cursor={cursorLine} content={<ChartTip fmt={(v) => `${num(v, 0)}%`} />} />
-              <ReferenceLine x={chart.find((d) => d.forecast)?.label} stroke="var(--text-3)" strokeDasharray="3 3" />
-              <ReferenceLine y={rawLine} stroke="var(--c-danger, #D92D20)" strokeDasharray="4 3" />
-              <Line dataKey="soil_water_pct" name="Soil water" stroke="var(--text)" {...line} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-        <ChartLegend items={[{ label: "Crop water use", color: "var(--viz-3)" }, { label: "Rain", color: "var(--viz-2)" }, { label: "Irrigation", color: "var(--viz-1)" },
-          { label: "Soil water", color: "var(--text)" }, { label: "Irrigate below", color: "var(--c-danger, #D92D20)", dashed: true }]} />
-        <div className="table-wrap">
-          <table className="table ir-table">
-            <thead><tr><th>Day</th><th className="num">ET0</th><th className="num">Crop use</th><th className="num">Rain</th><th className="num">Soil water</th></tr></thead>
-            <tbody>
-              {p.forecast.map((d) => (
-                <tr key={d.date} className={d.depletion >= p.soil.raw_mm ? "is-low" : ""}>
-                  <td>{fmtDay(d.date)}</td><td className="num">{num(d.et0, 1)}</td><td className="num">{num(d.etc, 1)}</td>
-                  <td className="num">{d.rain ? num(d.rain, 1) : "—"}</td><td className="num"><b>{num(d.soil_water_pct, 0)}%</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <WaterBalance days={chart} today={p.today} line={rawLine} />
 
       <p className="ir-note"><Info size={13} /> Kc: {p.kc_source}. Soil holds {num(p.soil.taw_mm, 0)} mm in the root zone ({num(p.config.awc_mm_m, 0)} mm/m × {num(p.config.root_depth_m, 1)} m);
         irrigate before {num(p.soil.raw_mm, 0)} mm are used. Start: {p.soil.start_assumption}. Log every irrigation to keep the balance accurate.</p>
