@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
+import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
 import { COMPARE_COLORS, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
@@ -83,7 +84,7 @@ function ChartCard({ icon, title, subtitle, actions, kpis, children, legend }: {
   );
 }
 
-export type Kpi = { label: string; value: ReactNode; unit?: string; hint?: ReactNode; delta?: ReactNode };
+export type Kpi = { label: string; value: ReactNode; unit?: string; hint?: ReactNode; delta?: ReactNode; word?: string };
 
 function Key({ color, label, kind = "ring" }: { color: string; label: string; kind?: "ring" | "band" | "dash" | "bar" }) {
   return <span className="fc-key"><i className={`fc-key-${kind}`} style={{ color, background: kind === "band" || kind === "bar" ? color : undefined }} />{label}</span>;
@@ -198,15 +199,18 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   const spanDays = (t1 - t0) / DAY;
   const quick = period.end >= today ? QUICK.find((m) => Math.abs(spanDays - m * 30.44) <= 4) : undefined;
   const latestLabel = curRow && curRow !== withMean[withMean.length - 1] ? `On ${shortDate(curRow.date)}` : "Latest";
+  // one plain word under each figure: the class of that value, as named on the map legend ("Good", "Sparse"…)
+  const word = (v: number | null | undefined) => { const c = classOf(ix, v); return c ? (currentLang() === "ar" ? c.ar : c.en).split(" · ")[0] : undefined; };
   const kpis: Kpi[] = [
-    { label: "Period average", value: avg != null ? num(avg) : "—", hint: `${rows.length} clear dates` },
-    { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", hint: peak ? shortDate(peak.date) : undefined },
-    { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", hint: low ? shortDate(low.date) : undefined },
-    { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—",
+    { label: "Period average", value: avg != null ? num(avg) : "—", word: word(avg), hint: `${rows.length} clear dates` },
+    { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", word: word(peak?.mean), hint: peak ? shortDate(peak.date) : undefined },
+    { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", word: word(low?.mean), hint: low ? shortDate(low.date) : undefined },
+    { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—", word: word(cur?.mean),
       hint: curRow ? <>{shortDate(curRow.date)}{change != null && <> · <span className={`num ${Math.abs(change) < 0.005 ? "" : change < 0 ? "is-down" : "is-up"}`}>{Math.abs(change) < 0.005 ? "±" : change > 0 ? "+" : "−"}{num(Math.abs(change))}</span></>}</> : undefined },
   ];
   const Fig = ({ k }: { k: Kpi }) => (
-    <div className="ixc-kpi"><dt>{k.label}</dt><dd className="num" style={{ color: tone }}>{k.value}</dd>{k.hint && <span>{k.hint}</span>}</div>
+    <div className="ixc-kpi"><dt>{k.label}</dt><dd className="num" style={{ color: tone }}>{k.value}</dd>
+      {k.word && <em className="ixc-word" style={{ color: tone }} data-no-i18n>{k.word}</em>}{k.hint && <span>{k.hint}</span>}</div>
   );
   const is3d = view === "sky" || view === "ring";
   const has = rows.length >= 2;
