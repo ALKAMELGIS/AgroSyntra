@@ -4,6 +4,7 @@ import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { currentCrop } from "../crops";
 import { cropStagesFor } from "../cropStages";
 import { analyse } from "../analyse";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { DataDatePicker, DateRangePicker, fmtDay, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
@@ -300,10 +301,12 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
         </div>
       </div>
 
-      {wxOpen && (
+      {/* on the page body, over everything: the whole app (top bar included) dims behind the card */}
+      {wxOpen && createPortal(
         <div className="fd-weather-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setWxOpen(false); }}>
           <WeatherMapPanel fieldName={field.name} data={wx.data} loading={wx.loading} error={wx.error?.message ?? null} onClose={() => setWxOpen(false)} />
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

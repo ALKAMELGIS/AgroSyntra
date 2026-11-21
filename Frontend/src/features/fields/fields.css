@@ -176,10 +176,10 @@
 .fd-meta-weather:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--surface); }
 .fd-meta-weather:focus-visible { outline: none; box-shadow: var(--focus); }
 .fd-weather-overlay {
-  position: fixed; inset: 0; z-index: 80;
+  /* portalled to the body: above the top bar and the bottom tabs, so the whole app dims evenly behind the card */
+  position: fixed; inset: 0; z-index: 1000;
   display: flex; align-items: center; justify-content: center;
-  /* the app's top bar stays above this layer: keep windows below it so their heading is never hidden */
-  padding: 68px 16px 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
   background: rgba(14, 18, 16, .42);
   backdrop-filter: blur(3px);
   pointer-events: auto;
@@ -342,7 +342,7 @@
 }
 .gis-legend-sub { display: block; font-size: 10.5px; color: #a9b8d0; margin-bottom: 4px; }
 @media (max-width: 720px) {
-  .fd-weather-overlay { padding: 60px 8px calc(62px + env(safe-area-inset-bottom) + 8px); }
+  .fd-weather-overlay { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
 }
 
 /* phone: above the field list and the bottom tabs; the round add / assistant buttons step aside meanwhile */

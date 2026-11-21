@@ -25,6 +25,8 @@ for (const ar of [false, true]) {
     const panel = page.locator(".gis-weather-panel");
     // the card: now, six hours from now, the week as temperature bars (today with a dot at the current temperature)
     await expect(page.locator(".wxc-temp")).toContainText("°C");
+    // the whole app dims behind the card: the top bar is under the overlay too
+    expect(await page.evaluate(() => !!document.elementFromPoint(window.innerWidth / 2, 6)?.closest(".fd-weather-overlay, .gis-weather-overlay"))).toBe(true);
     await expect(page.locator(".wxc-hours li")).toHaveCount(6);
     await expect(page.locator(".wxc-hours li").first()).toContainText(ar ? "الآن" : "Now");
     await expect(page.locator(".wxc-days li")).toHaveCount(7);
