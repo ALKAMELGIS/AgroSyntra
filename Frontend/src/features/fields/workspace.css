@@ -1963,7 +1963,7 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixv-cal { --ixv-cell-min: 0px; }
 .ixv-cal-scroll { overflow-x: auto; scrollbar-width: thin; }
 .ixv-cal-wd { position: sticky; left: 0; background: var(--surface); z-index: 1; }
-.ixv-cal-grid { width: max-content; min-width: 100%; display: grid; grid-template-rows: auto repeat(7, auto); gap: 3px; }
+.ixv-cal-grid { display: grid; grid-template-rows: auto repeat(7, auto); gap: 3px; }
 .ixv-cal-m { grid-row: 1; font-size: 11px; color: var(--text-3); white-space: nowrap; padding-bottom: 2px; }
 .ixv-cal-wd { grid-column: 1; font-size: 11px; color: var(--text-3); padding-inline-end: 6px; align-self: center; }
 .ixv-cal-cell { aspect-ratio: 1; min-width: 0; max-height: 26px; border-radius: 4px; background: var(--ink, var(--ixv-nil)); cursor: default; }
@@ -1987,20 +1987,63 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixv-read b { color: var(--text); font-weight: 500; }
 .ixv-read-hint { color: var(--text-3); }
 [dir="rtl"] .ixv-read { direction: rtl; }
-.ixv-sky3-foot { display: flex; align-items: center; gap: 2px; margin-top: 6px; }
-.ixv-sky3-hint { margin-inline-start: 8px; font-size: 11.5px; color: var(--text-3); }
-.ixv-sky3-deg { margin-inline-start: auto; font-size: 11.5px; color: var(--text-3); }
-[dir="rtl"] .ixv-sky3-foot { direction: rtl; }
+.ixv-sky3-hint { margin: 4px 0 0; text-align: end; font-size: 11.5px; color: var(--text-3); min-height: 18px; }
+.ixv-sky3-hint b { color: var(--text-2); font-weight: 500; }
 .ixv-contrast { gap: 6px; }
 .ixv-contrast i { width: 88px; height: 8px; border-radius: 4px; }
 .ixv-contrast b { font-weight: 500; color: var(--text-2); }
 .ixv-key-est, .ixv-key-cur { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .ixv-key-est { background: color-mix(in srgb, #3E9A5C 50%, var(--surface)); }
 .ixv-key-cur { box-shadow: inset 0 0 0 1.5px var(--text); }
-@media (max-width: 640px) { .ixv-cal { --ixv-cell-min: 13px; } .ixv-cal-grid { gap: 2px; } .ixv-cal-cell { border-radius: 2px; } .ixv-cal-wd { font-size: 10px; } .ixv-contrast i { width: 56px; } }
+@media (max-width: 640px) { .ixv-cal { --ixv-cell-min: 13px; } .ixv-cal-grid { width: max-content; min-width: 100%; } .ixv-cal-grid { gap: 2px; } .ixv-cal-cell { border-radius: 2px; } .ixv-cal-wd { font-size: 10px; } .ixv-contrast i { width: 56px; } }
 @media (max-width: 640px) {
   .fc-card:has(.ixv-switch) .fc-head { flex-wrap: wrap; }
   .fc-card:has(.ixv-switch) .fc-actions { order: 3; flex-basis: 100%; justify-content: flex-start; }
 }
 .ixv-disc { fill: color-mix(in srgb, var(--text-3) 8%, transparent); stroke: var(--border); stroke-width: 1; }
 .ixv-hub { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; }
+
+/* Index card laid out like the map's Time series tool: one quiet bar, a legend line, the chart, the figures */
+.ixc { container-type: inline-size; gap: 10px; }
+.ixc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ixc-name { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ixc-name i { align-self: center; width: 10px; height: 10px; border-radius: 3px; }
+.ixc-name b { font-size: 14px; font-weight: 600; color: var(--text); }
+.ixc-name span { font-size: 12px; color: var(--text-3); }
+.ixc-sp { flex: 1; }
+.ixc-range { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ixc-range button { min-width: 40px; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.ixc-range button:hover { color: var(--text); }
+.ixc-range button[aria-pressed="true"] { background: var(--surface-sunken); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); font-weight: 500; }
+.ixc-actions { display: inline-flex; gap: 2px; }
+.ixc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12px; color: var(--text-2); }
+.ixc-legend .ixc-dash { width: 14px !important; height: 2px !important; border-radius: 1px !important; }
+.ixc-body { position: relative; min-width: 0; }
+.ixc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.ixc-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ixc-kpi dt { font-size: 12px; color: var(--text-3); }
+.ixc-kpi dd { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ixc-kpi > span { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ixc-kpi .is-up { color: var(--c-success, #1F7A45); }
+.ixc-kpi .is-down { color: var(--c-danger, #B42318); }
+/* 3D: the figures sit in the empty corners of the scene, as in the Time series tool */
+.ixc-corner { position: absolute; display: flex; gap: 20px; margin: 0; pointer-events: none; }
+.ixc-corner.is-tr { top: 0; inset-inline-end: 0; text-align: end; }
+.ixc-corner.is-bl { bottom: 26px; inset-inline-start: 0; }
+.ixc-corner.is-tr .ixc-kpi { align-items: flex-end; }
+.ixc .ixv-sky3-hint { padding-inline-start: 50%; }
+@container (max-width: 700px) {
+  .ixc-corner { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); margin-top: 6px; }
+  .ixc-corner.is-tr { text-align: start; } .ixc-corner.is-tr .ixc-kpi { align-items: flex-start; }
+  .ixc-corner.is-bl { border-top: 0; padding-top: 0; margin-top: 12px; }
+  .ixc .ixv-sky3-hint { padding-inline-start: 0; text-align: start; }
+  .ixc-kpis { grid-template-columns: 1fr 1fr; }
+  .ixc-kpi dd { font-size: 22px; }
+}
+@container (max-width: 560px) {
+  .ixc-bar .ixc-sp { flex-basis: 100%; height: 0; }
+  .ixc-range button { min-width: 0; padding: 0 7px; }
+  .ixv-switch button { width: 28px; }
+  .ixc-kpis { row-gap: 12px; }
+}
+.ixc .ixv-read { background: transparent; padding: 0; min-height: 20px; margin-top: 6px; font-size: 12px; }

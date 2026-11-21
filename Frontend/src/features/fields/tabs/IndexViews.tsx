@@ -1,4 +1,3 @@
-import { LocateFixed, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
@@ -23,6 +22,12 @@ export function rampColor(v: number, lo: number, hi: number): string {
   return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * f)).join(",")})`;
 }
 export const rampCss = `linear-gradient(90deg, ${RAMP.join(", ")})`;
+
+/** The calendar starts a week before the first clear date of the period, so no empty months lead it. */
+export function dataStart(rows: IxRow[], t0: number): number {
+  const first = rows.reduce((m, r) => (r.mean != null && r.t < m ? r.t : m), Infinity);
+  return Number.isFinite(first) ? Math.max(t0, first - 7 * DAY) : t0;
+}
 
 export type IxDay = { t: number; iso: string; v: number | null; est: boolean; row: IxRow | null };
 
@@ -67,6 +72,12 @@ function calendar(days: IxDay[]): Cal {
 
 type ViewProps = { ix: FieldIndex; rows: IxRow[]; t0: number; t1: number; lo: number; hi: number; cur: IxRow | null; onPick: (o: Observation) => void };
 
+/** The day under the pointer as one short line of text. */
+function DayLine({ ix, d }: { ix: FieldIndex; d: IxDay }) {
+  const cls = classOf(ix, d.v);
+  return <><b>{date(d.iso)}</b>{" · "}{d.v == null ? "No clear date" : <>{d.est ? "Estimated" : "Field average"} <b className="num">{num(d.v)}</b>{cls ? <>{" · "}{cls.en}</> : null}</>}</>;
+}
+
 /** One fixed line under the chart for the day under the pointer (or the date on the map): nothing floats over the chart. */
 function Readout({ ix, d, lo, hi }: { ix: FieldIndex; d: IxDay | null; lo: number; hi: number }) {
   const cls = d ? classOf(ix, d.v) : null;
@@ -88,7 +99,7 @@ function Readout({ ix, d, lo, hi }: { ix: FieldIndex; d: IxDay | null; lo: numbe
 /* ------------------------------------------------------------------ heatmap: a calendar of days */
 
 export function IndexHeatmap({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps) {
-  const days = useMemo(() => dailySeries(rows, t0, t1), [rows, t0, t1]);
+  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
   const { weeks, months } = useMemo(() => calendar(days), [days]);
   const [hot, setHot] = useState<IxDay | null>(null);
   const curIso = cur ? iso(dayStart(cur.t)) : null;
@@ -125,7 +136,7 @@ const TAU = Math.PI * 2;
 /** The calendar as a 3D skyline: a straight strip of weeks, or bent into a pivot circle (`ring`): one ring per
     weekday (Monday inside), the weeks around it clockwise from the top, the same prisms, colours and read-out. */
 export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = false }: ViewProps & { ring?: boolean }) {
-  const days = useMemo(() => dailySeries(rows, t0, t1), [rows, t0, t1]);
+  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
   const { weeks, months } = useMemo(() => calendar(days), [days]);
   const wrap = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
@@ -141,7 +152,6 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
   const [dragging, setDragging] = useState(false);
   const [hot, setHot] = useState<IxDay | null>(null);
   const curIso = cur ? iso(dayStart(cur.t)) : null;
-  const curDay = days.find((d) => d.iso === curIso) ?? null;
   const nW = weeks.length, cx = nW / 2, cy = 3.5;
   const R0 = 3.4, zTop = ring ? 4.5 : Z_MAX; // pivot: hub radius; rings one cell wide
   /** Calendar cell coordinates (week x, weekday y) to ground coordinates around the centre. */
@@ -161,7 +171,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
   // one frame that holds the whole calendar (and its month labels) at every angle: turning never clips or rescales it
   const frame = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (let a = 0; a < TAU; a += TAU / 48)
+    for (const a of ring ? Array.from({ length: 24 }, (_, i) => (i / 24) * TAU) : [yaw])
       for (const [gx, gy] of ring
         ? Array.from({ length: 24 }, (_, i) => [(R0 + 9.2) * Math.cos((i / 24) * TAU), (R0 + 9.2) * Math.sin((i / 24) * TAU)])
         : [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, 10.2], [-0.6, 10.2]].map(([x, y]) => ground(x, y)))
@@ -170,11 +180,11 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
           minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minY = Math.min(minY, p.py); maxY = Math.max(maxY, p.py);
         }
     const pad = ring ? 30 : 8, k = (W - pad * 2) / (maxX - minX); // pivot: room for the month names at the sides
-    const H = Math.round(Math.min(Math.max((maxY - minY) * k + pad * 2 + 10, 200), 420));
+    const H = ring ? Math.round(Math.min(Math.max((maxY - minY) * k + pad * 2 + 10, 200), 380)) : W < 520 ? 220 : 280;
     const k2 = Math.min(k, (H - pad * 2 - 10) / (maxY - minY));
     return { k: k2, H, ox: W / 2 - ((minX + maxX) / 2) * k2, oy: H / 2 - ((minY + maxY) / 2) * k2 - 4 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nW, W, ring]);
+  }, [nW, W, ring, ring ? 0 : yaw]);
 
   const scene = useMemo(() => {
     const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * zTop;
@@ -235,14 +245,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
         })}
         {scene.labels.map((l) => <text key={l.label + l.x} x={l.x} y={l.y} className="ixv-sky3-m" textAnchor="middle">{l.label}</text>)}
       </svg>
-      <Readout ix={ix} d={hot ?? curDay} lo={lo} hi={hi} />
-      <div className="ixv-sky3-foot">
-        <button type="button" className="wx-icon-btn" aria-label="Turn left" title="Turn left" onClick={() => turn(-TAU / 12)}><RotateCcw size={15} /></button>
-        <button type="button" className="wx-icon-btn" aria-label="Turn right" title="Turn right" onClick={() => turn(TAU / 12)}><RotateCw size={15} /></button>
-        <button type="button" className="wx-icon-btn" aria-label="Reset view" title="Reset view" onClick={() => setYaw(YAW0)} disabled={deg === 0}><LocateFixed size={15} /></button>
-        <span className="ixv-sky3-hint">Drag to turn 360° · double-click to reset</span>
-        <span className="ixv-sky3-deg num" aria-hidden>{deg}°</span>
-      </div>
+      <p className="ixv-sky3-hint" aria-live="polite">{hot ? <DayLine ix={ix} d={hot} /> : <>{"Drag to turn 360° · double-click to reset"}</>}</p>
     </div>
   );
 }

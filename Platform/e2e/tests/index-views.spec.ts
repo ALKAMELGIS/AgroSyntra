@@ -28,8 +28,8 @@ for (const ar of [false, true]) {
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
     await expect(card.locator(".fc-plot")).toBeAttached();
     // the same figures as the map's Time series panel
-    await expect(card.locator(".fc-kpi dt")).toHaveText(ar ? ["متوسط الفترة", "الذروة", "الأدنى", "الأحدث"] : ["Period average", "Peak", "Lowest", "Latest"]);
-    const dates = Number((await card.locator(".fc-kpi").first().locator(".fc-kpi-hint").innerText()).match(/\d+/)![0]);
+    await expect(card.locator(".ixc-kpis .ixc-kpi dt")).toHaveText(ar ? ["متوسط الفترة", "الذروة", "الأدنى", "الأحدث"] : ["Period average", "Peak", "Lowest", "Latest"]);
+    const dates = Number((await card.locator(".ixc-kpi > span").first().innerText()).match(/\d+/)![0]);
 
     // heatmap: a calendar of days; every clear date is one full square, the days between them estimated
     await tabs.nth(1).evaluate((e: HTMLElement) => e.click());
@@ -38,8 +38,8 @@ for (const ar of [false, true]) {
     expect(await clear.count()).toBeLessThanOrEqual(dates);
     expect(await clear.count()).toBeGreaterThan(0);
     await expect(card.locator(".ixv-cal-cell.is-cur")).toHaveCount(1);
-    await expect(card.locator(".fc-legend")).toContainText(ar ? "تقديري" : "Estimated");
-    await expect(card.locator(".fc-legend")).toContainText(ar ? "التباين" : "contrast");
+    await expect(card.locator(".ixc-legend")).toContainText(ar ? "تقديري" : "Estimated");
+    await expect(card.locator(".ixc-legend")).toContainText(ar ? "التباين" : "contrast");
 
     // 3D skyline: the same days as prisms, turned by dragging
     await tabs.nth(2).evaluate((e: HTMLElement) => e.click());
@@ -50,7 +50,9 @@ for (const ar of [false, true]) {
     const box = (await card.boundingBox())!;
     expect(svg.width).toBeGreaterThan(box.width * 0.8); // fills the card on every screen
     // nothing floats over the chart: the day reads in a line under it, and the whole shape stays inside the card at any angle
-    await expect(card.locator(".ixv-read")).toBeVisible();
+    await expect(card.locator(".ixv-sky3-hint")).toBeVisible();
+    // 3D: the figures sit in the corners (wide card) or in rows under the scene (narrow card) — never over the bars
+    await expect(card.locator(".ixc-corner .ixc-kpi")).toHaveCount(4);
     const inside = async () => {
       const r = (await sky.boundingBox())!;
       const pts = await card.locator(".ixv-p polygon").evaluateAll((ps) => ps.flatMap((p) => { const b = (p as SVGGraphicsElement).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }));
@@ -60,7 +62,8 @@ for (const ar of [false, true]) {
       expect(Math.max(...pts.filter((_, i) => i % 4 === 3))).toBeLessThanOrEqual(r.y + r.height + 1);
     };
     await inside();
-    for (let k = 0; k < 3; k++) await card.getByRole("button", { name: ar ? "تدوير لليمين" : "Turn right" }).click();
+    await sky.focus();
+    for (let k = 0; k < 6; k++) await page.keyboard.press("ArrowRight");
     await inside(); // 90°
     const before = await card.locator(".ixv-p polygon").first().getAttribute("points");
     // a finger (or mouse) drag across the chart turns it
@@ -75,9 +78,14 @@ for (const ar of [false, true]) {
     expect(await card.locator(".ixv-sky3.is-ring .ixv-p").count()).toBeGreaterThan(0);
     await card.locator(".ixv-sky3.is-ring > svg").scrollIntoViewIfNeeded();
     await inside();
-    for (let k = 0; k < 2; k++) await card.getByRole("button", { name: ar ? "تدوير لليمين" : "Turn right" }).click();
+    await card.locator(".ixv-sky3.is-ring > svg").focus();
+    for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowRight");
     await inside();
     await tabs.nth(2).evaluate((e: HTMLElement) => e.click());
+
+    // quick periods like the Time series tool: 3M sets the last three months
+    await card.locator(".ixc-range button", { hasText: "3M" }).click();
+    await expect(page.locator(".ixc-range button", { hasText: "3M" })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
 
     // the choice is remembered
     await page.reload();

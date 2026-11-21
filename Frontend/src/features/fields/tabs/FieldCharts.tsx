@@ -1,4 +1,4 @@
-import { Box, ChartLine, CloudRain, Disc3, Grid2x2, Sprout, Thermometer } from "lucide-react";
+import { Box, ChartLine, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
@@ -116,9 +116,12 @@ const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
 
 export type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }: {
+const QUICK = [3, 6, 12, 24] as const;
+const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
+
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
-  actions?: ReactNode; empty: ReactNode;
+  actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void;
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -147,36 +150,57 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
   // the line takes the colour standard's class colours at each height (the same as the map and its legend)
   const stops = indexStops(ix, lo, hi, false).map(([v, col]) => ({ col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) }));
 
+  const tone = indexColor(ix, lo + (hi - lo) * 0.85); // the index's own colour, as on its legend swatch
+  const today = isoDay(Date.now());
+  const spanDays = (t1 - t0) / DAY;
+  const quick = period.end >= today ? QUICK.find((m) => Math.abs(spanDays - m * 30.44) <= 4) : undefined;
+  const latestLabel = curRow && curRow !== withMean[withMean.length - 1] ? `On ${shortDate(curRow.date)}` : "Latest";
+  const kpis: Kpi[] = [
+    { label: "Period average", value: avg != null ? num(avg) : "—", hint: `${rows.length} clear dates` },
+    { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", hint: peak ? shortDate(peak.date) : undefined },
+    { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", hint: low ? shortDate(low.date) : undefined },
+    { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—",
+      hint: curRow ? <>{shortDate(curRow.date)}{change != null && <> · <span className={`num ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "+" : "−"}{num(Math.abs(change))}</span></>}</> : undefined },
+  ];
+  const Fig = ({ k }: { k: Kpi }) => (
+    <div className="ixc-kpi"><dt>{k.label}</dt><dd className="num" style={{ color: tone }}>{k.value}</dd>{k.hint && <span>{k.hint}</span>}</div>
+  );
+  const is3d = view === "sky" || view === "ring";
+  const has = rows.length >= 2;
+
   return (
-    <ChartCard icon={<Sprout size={17} />} title={`${info.label} over time`}
-      subtitle={`Average of the field on each clear Sentinel-2 date · ${info.desc}`}
-      actions={<>
-        {rows.length >= 2 && (
+    <section className={`fc-card ixc is-${view}`}>
+      <header className="ixc-bar">
+        <span className="ixc-name" title={`Average of the field on each clear Sentinel-2 date · ${info.desc}`}>
+          <i style={{ background: tone }} /><b>{info.label}</b><span className="num">{rows.length} clear dates</span>
+        </span>
+        <span className="ixc-sp" />
+        {has && (
           <div className="ixv-switch" role="tablist" aria-label="Chart view">
             {IX_VIEWS.map((v) => (
               <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-label={v.label} title={v.label} onClick={() => choose(v.key)}>{v.icon}</button>
             ))}
           </div>
         )}
-        {actions}
-      </>}
-      kpis={[
-        { label: "Period average", value: avg != null ? num(avg) : "—", hint: `${rows.length} clear dates` },
-        { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", hint: peak ? shortDate(peak.date) : undefined },
-        { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", hint: low ? shortDate(low.date) : undefined },
-        { label: curRow && curRow !== withMean[withMean.length - 1] ? `On ${shortDate(curRow.date)}` : "Latest", value: cur?.mean != null ? num(cur.mean) : "—",
-          delta: change != null ? <em className={`fc-delta ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "▲" : "▼"} {num(Math.abs(change))}</em> : undefined,
-          hint: curRow ? (prev ? `${shortDate(curRow.date)} · vs ${shortDate(prev.date)}` : shortDate(curRow.date)) : undefined },
-      ]}
-      legend={rows.length >= 2 ? view !== "line" ? <>
-        <span className="fc-key ixv-contrast">{info.label}<span>·</span><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
-        <span className="fc-key"><i className="ixv-key-est" />Estimated</span>
-        <span className="fc-key"><i className="ixv-key-cur" />Date on the map</span>
-      </> : <>
-        <Key color={indexColor(ix, (lo + hi) * 0.62)} label="Field average" />
-        <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />
-        <Key color="var(--text-2)" label="Selected date" kind="dash" />
-      </> : undefined}>
+        {onRange && (
+          <div className="ixc-range" role="group" aria-label="Period">
+            {QUICK.map((m) => <button key={m} type="button" aria-pressed={quick === m} onClick={() => onRange(m)}>{quickLabel(m)}</button>)}
+          </div>
+        )}
+        <div className="ixc-actions">{actions}</div>
+      </header>
+      {has && (
+        <div className="ixc-legend">{view !== "line" ? <>
+          <span className="fc-key ixv-contrast"><i className="ixc-dash" style={{ background: tone }} /><b>{info.label}</b><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
+          <span className="fc-key"><i className="ixv-key-est" />Estimated</span>
+          <span className="fc-key"><i className="ixv-key-cur" />Date on the map</span>
+        </> : <>
+          <Key color={indexColor(ix, (lo + hi) * 0.62)} label="Field average" />
+          <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />
+          <Key color="var(--text-2)" label="Selected date" kind="dash" />
+        </>}</div>
+      )}
+      <div className="ixc-body">
       {rows.length >= 2 && view === "heat" ? <IndexHeatmap {...viewProps} />
       : rows.length >= 2 && view === "sky" ? <IndexSkyline {...viewProps} />
       : rows.length >= 2 && view === "ring" ? <IndexSkyline key="ring" {...viewProps} ring />
@@ -217,7 +241,13 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
           </ResponsiveContainer>
         </div>
       ) : <Empty>{empty}</Empty>}
-    </ChartCard>
+        {has && is3d && <>
+          <dl className="ixc-corner is-tr"><Fig k={kpis[0]} /><Fig k={kpis[1]} /></dl>
+          <dl className="ixc-corner is-bl"><Fig k={kpis[2]} /><Fig k={kpis[3]} /></dl>
+        </>}
+      </div>
+      {has && !is3d && <dl className="ixc-kpis">{kpis.map((k) => <Fig key={k.label} k={k} />)}</dl>}
+    </section>
   );
 }
 
