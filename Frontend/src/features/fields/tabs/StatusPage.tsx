@@ -3,7 +3,7 @@ import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { currentCrop } from "../crops";
 import { analyse } from "../analyse";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { DataDatePicker, DateRangePicker, fmtDay, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -16,7 +16,7 @@ import { date, iso } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
 import { IndexPicker } from "../IndexDock";
-import { INDEX_INFO, indexRampCss, observationImage, observationMapReady } from "../indices";
+import { INDEX_INFO, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
 import { HeatCard, IndexTrendCard, RainCard, type IxRow, type WxDay } from "./FieldCharts";
@@ -191,6 +191,18 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       band: [o.p10 ?? o.min ?? o.mean ?? 0, o.p90 ?? o.max ?? o.mean ?? 0] as [number, number], o,
     }));
   }, [inPeriod]);
+  // any other index over the same period, one clear point per day: for "Compare indices" on the line chart
+  const seriesOf = useCallback((k: FieldIndex): IxRow[] => {
+    const byDay = new Map<string, Observation>();
+    for (const o of obs.pick(k).data ?? []) {
+      if (o.mean == null || o.valid_fraction < CLEAR || o.date < period.start || o.date > period.end) continue;
+      const c = byDay.get(o.date); if (!c || o.valid_fraction > c.valid_fraction) byDay.set(o.date, o);
+    }
+    return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).map((o) => ({
+      t: Date.parse(`${o.date}T00:00:00`), date: o.date, mean: o.mean,
+      band: [o.p10 ?? o.min ?? o.mean ?? 0, o.p90 ?? o.max ?? o.mean ?? 0] as [number, number], o,
+    }));
+  }, [obs, period.start, period.end]);
   const wxDays: WxDay[] = season.data?.days ?? [];
 
   const exportCsv = () => {
@@ -228,6 +240,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fc-stack">
         <IndexTrendCard ix={ix} rows={rows} cur={cur} period={period} onPick={(o) => { setActiveObservation(o); setIndexLayerVisible(true); }}
+          seriesOf={seriesOf}
           onRange={(m) => { const e = new Date(); const s = new Date(e); s.setMonth(s.getMonth() - m); setPeriod({ range: [ymd(s), ymd(e)] }); }}
           empty={jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}
           actions={<>

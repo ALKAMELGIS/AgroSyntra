@@ -5,6 +5,7 @@ import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
+import { COMPARE_COLORS, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
 import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
 
 /* Field analytics cards (Status tab): one card per subject — a header with the title and a one-line explanation, a
@@ -138,20 +139,45 @@ function wxDays(rows: { date: string; v: number | null }[]): IxDay[] {
 const QUICK = [3, 6, 12, 24] as const;
 const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange }: {
+type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
+
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
-  actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void;
+  actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
-  const { ticks, fmt } = useMemo(() => timeTicks(period.start, period.end), [period]);
   const t0 = Date.parse(`${period.start}T00:00:00`), t1 = Date.parse(`${period.end}T00:00:00`);
+  const [opts, setOpts] = useIxOpts();
+  const [win, setWin] = useState<[number, number]>([0, 1]);
+  useEffect(() => setWin([0, 1]), [period.start, period.end]);
+  const [view, setView] = useState<IxView>(() => { try { return (localStorage.getItem("ags.ixView") as IxView) || "line"; } catch { return "line"; } });
+  const choose = (v: IxView) => { setView(v); try { localStorage.setItem("ags.ixView", v); } catch { /* private mode */ } };
+  // compared indices: picked in the ⋯ menu, drawn only in the line view and only when they have dates in the period
+  const others = useMemo(() => (opts.compare && view === "line" && seriesOf ? opts.with.filter((k) => k !== ix).map((k) => ({ k, rows: seriesOf(k) })).filter((x) => x.rows.length >= 2) : []),
+    [opts.compare, opts.with, view, seriesOf, ix]);
+  const colorOfCmp = (k: FieldIndex) => COMPARE_COLORS[Math.max(0, opts.with.filter((x) => x !== ix).indexOf(k))];
+  const lineData = useMemo<LinePoint[]>(() => {
+    if (!others.length) return rows as LinePoint[];
+    const m = new Map<number, LinePoint>(rows.map((r) => [r.t, { ...r } as LinePoint]));
+    for (const { k, rows: rr } of others) for (const r of rr) {
+      const e = m.get(r.t) ?? { t: r.t, date: r.date };
+      e[`c_${k}`] = r.mean;
+      m.set(r.t, e);
+    }
+    return [...m.values()].sort((a, b) => a.t - b.t);
+  }, [rows, others]);
+  // the period strip's window: the line chart shows that part of the period
+  const zoomed = opts.strip && view === "line";
+  const [zt0, zt1] = zoomed ? [t0 + win[0] * (t1 - t0), t0 + win[1] * (t1 - t0)] : [t0, t1];
+  const { ticks, fmt } = useMemo(() => timeTicks(isoDay(zt0), isoDay(zt1)), [zt0, zt1]);
   const yTicks = useMemo(() => {
-    const v = rows.flatMap((r) => [r.band[0], r.band[1], r.mean]).filter((x): x is number => x != null && Number.isFinite(x));
+    const v = [...rows.flatMap((r) => [...(opts.band ? r.band : []), r.mean]), ...others.flatMap((x) => x.rows.map((r) => r.mean))]
+      .filter((x): x is number => x != null && Number.isFinite(x));
     if (!v.length) return niceTicks(lo, hi);
     const a = Math.min(...v), b = Math.max(...v), pad = Math.max((b - a) * 0.08, 0.02);
     return niceTicks(a - pad, b + pad, 5);
-  }, [rows, lo, hi]);
+  }, [rows, lo, hi, others, opts.band]);
   const yDomain: [number, number] = [yTicks[0], yTicks[yTicks.length - 1]];
   const digits = yTicks.length > 1 && Math.abs(yTicks[1] - yTicks[0]) < 0.1 ? 2 : 1;
   const curRow = cur ? rows.find((r) => r.o.scene_id === cur.scene_id || r.date === cur.date) ?? null : null;
@@ -161,11 +187,9 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   const peak = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? -9) > (a.mean ?? -9) ? r : a), null);
   const avg = withMean.length ? withMean.reduce((s, r) => s + (r.mean ?? 0), 0) / withMean.length : null;
   const gid = `fc-ix-${ix}`;
-  const [view, setView] = useState<IxView>(() => { try { return (localStorage.getItem("ags.ixView") as IxView) || "line"; } catch { return "line"; } });
-  const choose = (v: IxView) => { setView(v); try { localStorage.setItem("ags.ixView", v); } catch { /* private mode */ } };
   const low = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? 9) < (a.mean ?? 9) ? r : a), null);
   const [cLo, cHi] = [low?.mean ?? lo, peak?.mean ?? hi];
-  const viewProps = { ix, rows, t0, t1, lo: cLo, hi: cHi, cur: curRow, onPick: (o: Observation) => onPick(o) };
+  const viewProps = { ix, rows, t0, t1, lo: cLo, hi: cHi, cur: curRow, onPick: (o: Observation) => onPick(o), est: opts.est };
   // the line takes the colour standard's class colours at each height (the same as the map and its legend)
   const stops = indexStops(ix, lo, hi, false).map(([v, col]) => ({ col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) }));
 
@@ -206,16 +230,18 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
             {QUICK.map((m) => <button key={m} type="button" aria-pressed={quick === m} onClick={() => onRange(m)}>{quickLabel(m)}</button>)}
           </div>
         )}
+        {has && <IndexChartOptions ix={ix} opts={opts} set={setOpts} view={view} has={(k) => k === ix || (seriesOf?.(k).length ?? 0) >= 2} />}
         <div className="ixc-actions">{actions}</div>
       </header>
       {has && (
         <div className="ixc-legend">{view !== "line" ? <>
           <span className="fc-key ixv-contrast"><i className="ixc-dash" style={{ background: tone }} /><b>{info.label}</b><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
-          <span className="fc-key"><i className="ixv-key-est" />Estimated</span>
+          {opts.est && <span className="fc-key"><i className="ixv-key-est" />Estimated</span>}
           <span className="fc-key"><i className="ixv-key-cur" />Date on the map</span>
         </> : <>
-          <Key color={indexColor(ix, (lo + hi) * 0.62)} label="Field average" />
-          <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />
+          <Key color={indexColor(ix, (lo + hi) * 0.62)} label={others.length ? info.label : "Field average"} />
+          {others.map(({ k }) => <span key={k} className="fc-key"><i className="ixc-dash" style={{ background: colorOfCmp(k) }} />{INDEX_INFO[k].label}</span>)}
+          {opts.band && <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />}
           <Key color="var(--text-2)" label="Selected date" kind="dash" />
         </>}</div>
       )}
@@ -226,8 +252,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
       : rows.length >= 2 ? (
         <div className="fc-plot fc-plot--lg">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} margin={MARGIN} style={{ cursor: "pointer" }}
-              onClick={(e) => { const o = (e?.activePayload?.[0]?.payload as IxRow | undefined)?.o; if (o) onPick(o); }}>
+            <ComposedChart data={lineData} margin={MARGIN} style={{ cursor: "pointer" }}
+              onClick={(e) => { const o = (e?.activePayload?.[0]?.payload as LinePoint | undefined)?.o; if (o) onPick(o); }}>
               <defs>
                 <linearGradient id={gid} x1="0" y1="1" x2="0" y2="0">{stops.map((s, k) => <stop key={k} offset={`${s.off * 100}%`} stopColor={s.col} />)}</linearGradient>
                 <linearGradient id={`${gid}-fill`} x1="0" y1="0" x2="0" y2="1">
@@ -236,23 +262,30 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={[t0, t1]} ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={10} minTickGap={20} />
+              <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={10} minTickGap={20} />
               <YAxis domain={yDomain} ticks={yTicks} {...axis} width={Y_W} tickFormatter={(v: number) => v.toFixed(digits)} />
               <Tooltip cursor={cursorLine} content={({ active, payload }) => {
-                const r = payload?.[0]?.payload as IxRow | undefined;
-                if (!active || !r || r.mean == null) return null;
-                return <Tip title={date(r.date)} hint="Click to show this date on the map" rows={[
-                  { color: indexColor(ix, r.mean), label: "Field average", value: num(r.mean) },
-                  ...(classOf(ix, r.mean) ? [{ color: "transparent", label: "Class", value: classOf(ix, r.mean)!.en }] : []),
-                  { color: "color-mix(in srgb, var(--text-3) 35%, transparent)", label: "Most of the field", value: `${num(r.band[0])} – ${num(r.band[1])}` },
-                  { color: "transparent", label: "Cloud-free", value: `${Math.round(r.o.valid_fraction * 100)} %` },
+                const r = payload?.[0]?.payload as LinePoint | undefined;
+                if (!active || !r) return null;
+                const cmp = others.filter(({ k }) => r[`c_${k}`] != null).map(({ k }) => ({ color: colorOfCmp(k), label: INDEX_INFO[k].label, value: num(r[`c_${k}`] as number) }));
+                if (r.mean == null && !cmp.length) return null;
+                return <Tip title={date(r.date)} hint={r.o ? "Click to show this date on the map" : undefined} rows={[
+                  ...(r.mean != null ? [{ color: indexColor(ix, r.mean), label: others.length ? info.label : "Field average", value: num(r.mean) }] : []),
+                  ...(r.mean != null && classOf(ix, r.mean) ? [{ color: "transparent", label: "Class", value: classOf(ix, r.mean)!.en }] : []),
+                  ...(opts.band && r.band ? [{ color: "color-mix(in srgb, var(--text-3) 35%, transparent)", label: "Most of the field", value: `${num(r.band[0])} – ${num(r.band[1])}` }] : []),
+                  ...cmp,
+                  ...(r.o ? [{ color: "transparent", label: "Cloud-free", value: `${Math.round(r.o.valid_fraction * 100)} %` }] : []),
                 ]} />;
               }} />
-              <Area type="monotone" dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.09} isAnimationActive={false} activeDot={false} />
-              <Area type="monotone" dataKey="mean" stroke="none" fill={`url(#${gid}-fill)`} isAnimationActive={false} activeDot={false} baseValue={yDomain[0]} />
+              {opts.band && <Area type="monotone" dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.09} isAnimationActive={false} activeDot={false} connectNulls />}
+              {others.map(({ k }) => (
+                <Line key={k} type="monotone" dataKey={`c_${k}`} name={INDEX_INFO[k].label} stroke={colorOfCmp(k)} strokeWidth={1.8} connectNulls isAnimationActive={false}
+                  dot={{ r: 2, fill: "var(--surface)", stroke: colorOfCmp(k), strokeWidth: 1.4 }} activeDot={{ r: 4.5, stroke: "var(--surface)", strokeWidth: 2 }} />
+              ))}
+              {!others.length && <Area type="monotone" dataKey="mean" stroke="none" fill={`url(#${gid}-fill)`} isAnimationActive={false} activeDot={false} baseValue={yDomain[0]} connectNulls />}
               {curRow && <ReferenceLine x={curRow.t} stroke="var(--text-2)" strokeDasharray="3 4" strokeOpacity={0.55} />}
               <Line type="monotone" dataKey="mean" stroke={`url(#${gid})`} strokeWidth={2.5} strokeLinecap="round" connectNulls isAnimationActive={false}
-                dot={(d: { cx?: number; cy?: number; payload?: IxRow; index?: number }) => d.cx == null || d.cy == null || d.payload?.mean == null ? <g key={d.index} />
+                dot={(d: { cx?: number; cy?: number; payload?: LinePoint; index?: number }) => d.cx == null || d.cy == null || d.payload?.mean == null ? <g key={d.index} />
                   : <circle key={d.index} cx={d.cx} cy={d.cy} r={rows.length > 60 ? 1.8 : 2.8} fill="var(--surface)" stroke={indexColor(ix, d.payload.mean)} strokeWidth={1.6} />}
                 activeDot={{ r: 5.5, stroke: "var(--surface)", strokeWidth: 2.5 }} />
               {curRow?.mean != null && <ReferenceDot x={curRow.t} y={curRow.mean} r={6} fill={indexColor(ix, curRow.mean)} stroke="var(--surface)" strokeWidth={2.5} />}
@@ -260,6 +293,10 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
           </ResponsiveContainer>
         </div>
       ) : <Empty>{empty}</Empty>}
+        {has && zoomed && (
+          <PeriodStrip win={win} onChange={setWin} color={tone}
+            points={rows.filter((r) => r.mean != null).map((r) => ({ f: (r.t - t0) / Math.max(1, t1 - t0), v: r.mean as number }))} />
+        )}
         {has && is3d && <>
           <dl className="ixc-corner is-tr"><Fig k={kpis[0]} /><Fig k={kpis[1]} /></dl>
           <dl className="ixc-corner is-bl"><Fig k={kpis[2]} /><Fig k={kpis[3]} /></dl>

@@ -87,7 +87,7 @@ function calendar(days: IxDay[]): Cal {
   return { weeks, months };
 }
 
-type ViewProps = { ix: FieldIndex; rows: IxRow[]; t0: number; t1: number; lo: number; hi: number; cur: IxRow | null; onPick: (o: Observation) => void };
+type ViewProps = { ix: FieldIndex; rows: IxRow[]; t0: number; t1: number; lo: number; hi: number; cur: IxRow | null; onPick: (o: Observation) => void; est?: boolean };
 
 /** What a calendar view needs: one entry per day, a colour per value, a short description of a day. */
 export type DayViewProps = {
@@ -270,8 +270,9 @@ function describeIndex(ix: FieldIndex) {
     </>}</>;
   };
 }
-function useIndexViewProps({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps): DayViewProps {
-  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
+function useIndexViewProps({ ix, rows, t0, t1, lo, hi, cur, onPick, est = true }: ViewProps): DayViewProps {
+  // estimated days off: only the clear dates keep a value
+  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1).map((d) => (est || !d.est ? d : { ...d, v: null, est: false })), [rows, t0, t1, est]);
   const colorOf = useMemo(() => (v: number) => rampColor(v, lo, hi), [lo, hi]);
   return { days, lo, hi, colorOf, describe: describeIndex(ix), curIso: cur ? iso(dayStart(cur.t)) : null,
     onPickDay: (d) => { if (d.row) onPick(d.row.o); }, label: "Index per day" };
