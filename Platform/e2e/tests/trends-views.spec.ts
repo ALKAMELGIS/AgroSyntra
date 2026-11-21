@@ -28,7 +28,8 @@ for (const ar of [false, true]) {
     const trends = page.locator(".ixt-trends");
     const charts = trends.locator(".ixt-chart");
     await expect(charts.first()).toBeAttached({ timeout: 30_000 });
-    const n = await charts.count();
+    await expect(charts).toHaveCount(3, { timeout: 30_000 }); // NDVI, NDMI and NDWI
+    const n = 3;
     const tabs = trends.locator(".ixt-head .ixv-switch [role=tab]");
     await expect(tabs).toHaveCount(4);
 
@@ -53,6 +54,6 @@ for (const ar of [false, true]) {
     await expectNoHorizontalScroll(page);
     await tabs.nth(0).evaluate((e: HTMLElement) => e.click());
     await expect(trends.locator(".ixt-chart .recharts-wrapper, .ixt-chart .recharts-responsive-container").first()).toBeAttached();
-    expect(errors()).toEqual([]);
+    expect(errors).toEqual([]);
   });
 }
