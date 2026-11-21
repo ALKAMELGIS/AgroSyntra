@@ -139,6 +139,71 @@ function wxDays(rows: { date: string; v: number | null }[]): IxDay[] {
   return trimLead(rows.map((r) => { const t = dayStart(Date.parse(`${r.date}T00:00:00`)); return { t, iso: iso(t), v: r.v, est: false, row: null }; }));
 }
 
+export type WxNormals = { years: number[]; days: { date: string; rain_mean: number; rain_lo: number; rain_hi: number; gdd_mean: number; gdd_lo: number; gdd_hi: number }[] };
+
+/** Per day ↔ season total, shown in the line view of a weather card when normals exist. */
+function TotalSwitch({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return (
+    <div className="ixc-range" role="group" aria-label="Amounts">
+      <button type="button" aria-pressed={!on} onClick={() => set(false)}>Per period</button>
+      <button type="button" aria-pressed={on} onClick={() => set(true)}>Season total</button>
+    </div>
+  );
+}
+
+/** This season accumulated, against the average of the same days in earlier years and their range (lowest–highest year). */
+function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0 }: {
+  cur: { date: string; v: number }[]; norm: { date: string; mean: number; lo: number; hi: number }[]; years: number[];
+  unit: string; color: string; label: string; digits?: number;
+}) {
+  const data = useMemo(() => {
+    const m = new Map<string, Record<string, unknown>>();
+    for (const n of norm) m.set(n.date, { date: n.date, t: Date.parse(`${n.date}T00:00:00`), mean: n.mean, range: [n.lo, n.hi] });
+    for (const c of cur) { const e = m.get(c.date) ?? { date: c.date, t: Date.parse(`${c.date}T00:00:00`) }; e.cur = c.v; m.set(c.date, e); }
+    return [...m.values()].sort((a, b) => (a.t as number) - (b.t as number));
+  }, [cur, norm]);
+  const last = cur[cur.length - 1], n = norm.find((x) => x.date === last?.date) ?? norm[norm.length - 1];
+  const diff = last && n ? last.v - n.mean : null, pct = diff != null && n && n.mean > 0 ? (diff / n.mean) * 100 : null;
+  const yr = years.length ? `${years[0]}–${years[years.length - 1]}` : "";
+  const t = useMemo(() => (data.length ? timeTicks(data[0].date as string, data[data.length - 1].date as string) : { ticks: [], fmt: (x: number) => String(x) }), [data]);
+  return (
+    <>
+      {last && n && diff != null && (() => {
+        const ar = currentLang() === "ar", close = Math.abs(pct ?? 0) < 10, N = years.length;
+        const amount = <b className="num">{num(last.v, digits)} {unit}</b>;
+        const gap = <span className={`num ${close ? "" : diff > 0 ? "is-up" : "is-down"}`}>{num(Math.abs(diff), digits)} {unit}</span>;
+        const avg = <span className="num">{num(n.mean, digits)}</span>, range = <span className="num">{num(n.lo, digits)}–{num(n.hi, digits)}</span>;
+        return (
+          <p className="ixc-verdict" data-no-i18n>{ar
+            ? <>{amount} {label === "rain" ? "مطر حتى الآن" : "درجات نمو حتى الآن"} · {close ? <>قريب من متوسط {N} سنوات</> : <>{gap} {diff > 0 ? "فوق" : "تحت"} متوسط {N} سنوات</>} ({avg}؛ أدنى–أعلى سنة {range})</>
+            : <>{amount} {label === "rain" ? "of rain so far" : "of warmth so far"} · {close ? <>close to the {N}-year average</> : <>{gap} {diff > 0 ? "above" : "below"} the {N}-year average</>} ({avg}; lowest–highest year {range})</>}</p>
+        );
+      })()}
+      <div className="fc-plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={MARGIN}>
+            <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
+            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={t.ticks} tickFormatter={t.fmt} {...axis} tickMargin={10} />
+            <YAxis {...axis} width={Y_W} domain={[0, "auto"]} />
+            <Tooltip cursor={cursorLine} content={({ active, payload }) => {
+              const r = payload?.[0]?.payload as { date: string; cur?: number; mean?: number; range?: [number, number] } | undefined;
+              if (!active || !r) return null;
+              return <Tip title={date(r.date)} rows={[
+                ...(r.cur != null ? [{ color, label: "This season", value: `${num(r.cur, digits)} ${unit}` }] : []),
+                ...(r.mean != null ? [{ color: "var(--text-2)", label: `Average ${yr}`, value: `${num(r.mean, digits)} ${unit}` }] : []),
+                ...(r.range ? [{ color: "color-mix(in srgb, var(--text-3) 35%, transparent)", label: "Lowest–highest year", value: `${num(r.range[0], digits)}–${num(r.range[1], digits)}` }] : []),
+              ]} />;
+            }} />
+            <Area type="monotone" dataKey="range" stroke="none" fill="var(--text-3)" fillOpacity={0.12} isAnimationActive={false} activeDot={false} />
+            <Line type="monotone" dataKey="mean" stroke="var(--text-2)" strokeWidth={1.6} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="cur" stroke={color} strokeWidth={2.4} dot={false} connectNulls isAnimationActive={false} activeDot={{ r: 4.5, stroke: "var(--surface)", strokeWidth: 2 }} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </>
+  );
+}
+
 const QUICK = [3, 6, 12, 24] as const;
 /** Earlier seasons: neutral greys, newest darkest, dashed, so this season stays the line you read. */
 const PAST_COLORS = ["#6B7570", "#9AA19D", "#C2C7C4"];
@@ -366,7 +431,9 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
 
 export type WxDay = { date: string; tmax: number | null; tmin: number | null; precipitation: number | null; gdd_cum: number | null };
 
-export function RainCard({ days, period, loading, error }: { days: WxDay[]; period: { start: string; end: string }; loading: boolean; error?: string | null }) {
+export function RainCard({ days, period, loading, error, normals }: { days: WxDay[]; period: { start: string; end: string }; loading: boolean; error?: string | null; normals?: WxNormals | null }) {
+  const [amt, setAmt] = useCardView("rain-total", "line"); // "line" = per period, "table" = season total (reuses the stored-view helper)
+  const cum = amt === "table" && !!normals?.days.length;
   const { ticks, fmt } = useMemo(() => timeTicks(period.start, period.end), [period]);
   const rows = useMemo(() => days.map((d) => ({ t: Date.parse(`${d.date}T00:00:00`), date: d.date, mm: d.precipitation != null && Number.isFinite(d.precipitation) ? d.precipitation : null })), [days]);
   // long periods: one bar per week (daily bars would be hair-thin), short ones: per day
@@ -405,20 +472,26 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
   const calProps = { days: calDays, lo: 0, hi: rHi, colorOf: rainColor, describe: rainDay, label: "Rain per day" };
   return (
     <ChartCard icon={<CloudRain size={17} />} title="Rainfall" subtitle="Precipitation over the field from weather models (ERA5 history, forecast for today)"
-      actions={known.length > 1 ? <ViewSwitch view={view} onChange={setView} /> : undefined}
+      actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
         { label: "Total", value: num(total, 0), unit: "mm", hint: `${days.length} days` },
         { label: "Rainy days", value: String(rainy.length), hint: "≥ 1 mm" },
         { label: "Wettest day", value: wettest?.mm ? num(wettest.mm, 1) : "—", unit: wettest?.mm ? "mm" : undefined, hint: wettest?.mm ? shortDate(wettest.date) : undefined },
         { label: "Last rain", value: last ? shortDate(last.date) : "—", hint: dry != null ? (dry === 0 ? "today" : `${dry} dry ${dry === 1 ? "day" : "days"} since`) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? view === "line" ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} /> : <>
+      legend={known.length > 1 ? view === "line" ? cum ? <>
+        <Key color="var(--fc-rain)" label="This season" />
+        <span className="fc-key"><i className="ixc-dash is-past" style={{ borderColor: "var(--text-2)" }} />{`Average ${normals!.years[0]}–${normals!.years[normals!.years.length - 1]}`}</span>
+        <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Lowest–highest year" kind="band" />
+      </> : <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} /> : <>
         <span className="fc-key ixv-contrast"><span>Rain per day, mm</span><b className="num">0</b><i style={{ background: cssRamp(RAIN) }} /><b className="num">{num(rHi, 0)}</b></span>
         <span className="fc-key"><i className="ixv-key-dry" />No rain</span>
       </> : undefined}>
       {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
       : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />
       : known.length > 1 && view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
+      : known.length > 1 && cum ? <CumulativeVsNormal cur={(() => { let a = 0; return rows.filter((r) => r.mm != null).map((r) => ({ date: r.date, v: (a += r.mm as number) })); })()}
+          norm={normals!.days.map((n) => ({ date: n.date, mean: n.rain_mean, lo: n.rain_lo, hi: n.rain_hi }))} years={normals!.years} unit="mm" color="var(--fc-rain)" label="rain" />
       : known.length > 1 ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">
@@ -455,7 +528,9 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
 const HEAT = ["#FEF0D9", "#FDD49E", "#FDBB84", "#FC8D59", "#E34A33", "#B30000"];
 const RAIN = ["#D6E9F7", "#9CCBEA", "#5AAFE0", "#2E7FC0", "#1B4F8A"];
 
-export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp: number; loading: boolean }) {
+export function HeatCard({ days, baseTemp, loading, normals }: { days: WxDay[]; baseTemp: number; loading: boolean; normals?: WxNormals | null }) {
+  const [amt, setAmt] = useCardView("heat-total", "line");
+  const cum = amt === "table" && !!normals?.days.length;
   const heatTicks = useMemo(() => (days.length ? timeTicks(days[0].date, days[days.length - 1].date) : { ticks: [], fmt: (t: number) => String(t) }), [days]);
   const cells = useMemo(() => {
     let prev: number | null = null;
@@ -515,19 +590,25 @@ export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp:
   return (
     <ChartCard icon={<Thermometer size={17} />} title="Heat units (growing degree-days)"
       subtitle={`How much the daily mean temperature was above ${baseTemp} °C each day — the warmth that drives crop growth`}
-      actions={known.length > 1 ? <ViewSwitch view={view} onChange={setView} /> : undefined}
+      actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
         { label: "Accumulated", value: `+${num(total, 0)}`, unit: "°C·d", hint: `${days.length} days` },
         { label: "Last 7 days", value: `+${num(last7, 0)}`, unit: "°C·d", hint: `≈ ${num(last7 / Math.min(7, known.length), 1)} a day` },
         { label: "Daily average", value: num(total / known.length, 1), unit: "°C·d" },
         { label: "Hottest day", value: hottest?.tmax != null ? `${num(hottest.tmax, 0)}°` : "—", hint: hottest ? shortDate(hottest.date) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? view === "line" ? <Key color="var(--fc-heat)" label="Degree-days per day" /> : (
+      legend={known.length > 1 ? view === "line" ? cum ? <>
+        <Key color="var(--fc-heat)" label="This season" />
+        <span className="fc-key"><i className="ixc-dash is-past" style={{ borderColor: "var(--text-2)" }} />{`Average ${normals!.years[0]}–${normals!.years[normals!.years.length - 1]}`}</span>
+        <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Lowest–highest year" kind="band" />
+      </> : <Key color="var(--fc-heat)" label="Degree-days per day" /> : (
         <span className="fc-key ixv-contrast"><span>Cooler</span><b className="num">{num(mn, 0)}</b><i style={{ background: cssRamp(HEAT) }} /><b className="num">{num(mx, 0)}</b><span>Warmer</span></span>
       ) : undefined}>
       {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
       : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />
       : known.length > 1 && view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
+      : known.length > 1 && view === "line" && cum ? <CumulativeVsNormal cur={(() => { let a = 0; return cells.filter((c) => c.gdd != null).map((c) => ({ date: c.date, v: (a += c.gdd as number) })); })()}
+          norm={normals!.days.map((n) => ({ date: n.date, mean: n.gdd_mean, lo: n.gdd_lo, hi: n.gdd_hi }))} years={normals!.years} unit="°C·d" color="var(--fc-heat)" label="heat" />
       : known.length > 1 && view === "line" ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">

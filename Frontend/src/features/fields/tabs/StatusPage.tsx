@@ -19,7 +19,7 @@ import { IndexPicker } from "../IndexDock";
 import { INDEX_INFO, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
-import { HeatCard, IndexTrendCard, RainCard, type IxRow, type WxDay } from "./FieldCharts";
+import { HeatCard, IndexTrendCard, RainCard, type IxRow, type WxDay, type WxNormals } from "./FieldCharts";
 
 type SeasonWx = {
   start: string; end: string; precipitation_mm: number; gdd: number; base_temp: number;
@@ -218,6 +218,9 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     return out;
   }, [obs, ix, period.start, period.end]);
   const wxDays: WxDay[] = season.data?.days ?? [];
+  // the same days in the last five years (ERA5): average and range of accumulated rain and degree-days
+  const wxEnd = wxDays.length ? wxDays[wxDays.length - 1].date : null;
+  const normals = useApi<WxNormals>(wxEnd ? `/fields/${field.id}/weather/normals/cumulative?start=${period.start}&end=${wxEnd}&base_temp=${season.data?.base_temp ?? 10}` : null, [field.id, period.start, wxEnd]);
 
   const exportCsv = () => {
     const csv = ["date,scene_id,index,mean,p10,p90,min,max,clear_fraction", ...inPeriod.map((o) => [o.date, o.scene_id, ix, o.mean, o.p10, o.p90, o.min, o.max, o.valid_fraction].join(","))].join("\n");
@@ -266,8 +269,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
             <button type="button" className="wx-icon-btn" title="Export CSV" aria-label="Export CSV" onClick={exportCsv} disabled={!inPeriod.length}><Download size={15} /></button>
           </>} />
         <div className="fc-pair">
-          <RainCard days={wxDays} period={period} loading={season.loading} error={season.error?.message ?? null} />
-          <HeatCard days={wxDays} baseTemp={season.data?.base_temp ?? 10} loading={season.loading} />
+          <RainCard days={wxDays} period={period} loading={season.loading} error={season.error?.message ?? null} normals={normals.data ?? null} />
+          <HeatCard days={wxDays} baseTemp={season.data?.base_temp ?? 10} loading={season.loading} normals={normals.data ?? null} />
         </div>
       </div>
 

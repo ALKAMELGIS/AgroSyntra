@@ -310,6 +310,66 @@ def climate_normals(db: Session, lat: float, lon: float, years: int = 5) -> dict
     return {"years": f"{start.year}-{end.year}", "lat": lat, "lon": lon, "months": months, "provider": "open-meteo-archive (ERA5)"}
 
 
+def _shift_year(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:  # 29 Feb in a year without it
+        return d.replace(year=d.year - years, day=28)
+
+
+def cumulative_normals(db: Session, lat: float, lon: float, start: date, end: date, base_temp: float = 10.0, years: int = 5) -> dict:
+    """Rain and growing degree-days accumulated over the same calendar days as ``start``..``end`` in each of the last
+    ``years`` full years: per day the average of those years and their range (lowest and highest year). The same ERA5
+    archive as :func:`climate_normals`, so one download serves both."""
+    lat2, lon2 = round(lat, 2), round(lon, 2)
+    last = date(date.today().year - 1, 12, 31)
+    first = date(last.year - years + 1, 1, 1)
+    s = get_settings()
+
+    def fetch():
+        return _get(
+            f"{s.open_meteo_archive_url}/archive",
+            {"latitude": lat2, "longitude": lon2, "timezone": "auto", "start_date": first.isoformat(), "end_date": last.isoformat(),
+             "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum"},
+            "Open-Meteo archive",
+        )
+
+    data = _cached(db, f"normals:{lat2}:{lon2}:{first}:{last}", timedelta(days=30), fetch)
+    d = data.get("daily", {})
+    by_day: dict[date, tuple[float, float]] = {}
+    for i, day in enumerate(d.get("time", [])):
+        tmax, tmin, p = d["temperature_2m_max"][i], d["temperature_2m_min"][i], d["precipitation_sum"][i]
+        if tmax is None or tmin is None:
+            continue
+        by_day[date.fromisoformat(day)] = (p or 0.0, max(0.0, (tmax + tmin) / 2 - base_temp))
+    n = (end - start).days + 1
+    curves = []  # one per past year that covers the whole window
+    for k in range(1, years + 2):
+        s0 = _shift_year(start, k)
+        vals = [by_day.get(s0 + timedelta(days=j)) for j in range(n)]
+        if any(v is None for v in vals):
+            continue
+        r = g = 0.0
+        cur = []
+        for v in vals:
+            r += v[0]
+            g += v[1]
+            cur.append((r, g))
+        curves.append((s0.year, cur))
+        if len(curves) == years:
+            break
+    out = []
+    if curves:
+        for j in range(n):
+            rs = [c[j][0] for _, c in curves]
+            gs = [c[j][1] for _, c in curves]
+            out.append({"date": (start + timedelta(days=j)).isoformat(),
+                        "rain_mean": round(sum(rs) / len(rs), 1), "rain_lo": round(min(rs), 1), "rain_hi": round(max(rs), 1),
+                        "gdd_mean": round(sum(gs) / len(gs), 1), "gdd_lo": round(min(gs), 1), "gdd_hi": round(max(gs), 1)})
+    return {"start": start.isoformat(), "end": end.isoformat(), "base_temp": base_temp, "years": sorted(y for y, _ in curves),
+            "days": out, "provider": "open-meteo-archive (ERA5)"}
+
+
 def day_conditions(fc: dict, i: int) -> dict:
     """Day ``i`` of a forecast in plain numbers: temperature, humidity, wind, sun, rain, ET0 (whatever the provider gives)."""
     d = fc.get("daily") or {}

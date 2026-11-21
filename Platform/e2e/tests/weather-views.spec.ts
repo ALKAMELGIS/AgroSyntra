@@ -30,6 +30,14 @@ for (const ar of [false, true]) {
       await expect(tabs).toHaveCount(4);
       await tabs.nth(0).evaluate((e: HTMLElement) => e.click());
       await expect(card.locator(".fc-plot")).toBeAttached();
+      // season total: this season against the average and range of the same days in earlier years
+      const tot = card.getByRole("button", { name: ar ? "مجموع الموسم" : "Season total" });
+      if (await tot.count()) {
+        await tot.click();
+        await expect(card.locator(".ixc-verdict")).toBeVisible();
+        await expect(card.locator(".fc-plot .recharts-line")).toHaveCount(2); // this season + the average
+        await card.getByRole("button", { name: ar ? "لكل فترة" : "Per period" }).click();
+      }
       await tabs.nth(1).evaluate((e: HTMLElement) => e.click());
       expect(await card.locator(".ixv-cal-cell:not(.is-pad)").count()).toBeGreaterThan(20);
       for (const [i, sel] of [[2, ".ixv-sky3:not(.is-ring) > svg"], [3, ".ixv-sky3.is-ring > svg"]] as const) {
