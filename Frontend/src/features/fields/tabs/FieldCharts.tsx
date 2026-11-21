@@ -1,10 +1,11 @@
-import { CloudRain, Sprout, Thermometer } from "lucide-react";
+import { Box, ChartLine, CloudRain, Grid2x2, Sprout, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
+import { IndexHeatmap, IndexSkyline, rampCss } from "./IndexViews";
 
 /* Field analytics cards (Status tab): one card per subject — a header with the title and a one-line explanation, a
    row of headline figures, the chart, and a centred legend. One y axis per chart, quiet grid, text in text colours. */
@@ -105,6 +106,13 @@ const Y_W = 40;
 
 /* ------------------------------------------------------------------ vegetation index over time */
 
+type IxView = "line" | "heat" | "sky";
+const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
+  { key: "line", label: "Line", icon: <ChartLine size={15} /> },
+  { key: "heat", label: "Heatmap", icon: <Grid2x2 size={15} /> },
+  { key: "sky", label: "3D skyline", icon: <Box size={15} /> },
+];
+
 export type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
 
 export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }: {
@@ -130,26 +138,47 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
   const peak = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? -9) > (a.mean ?? -9) ? r : a), null);
   const avg = withMean.length ? withMean.reduce((s, r) => s + (r.mean ?? 0), 0) / withMean.length : null;
   const gid = `fc-ix-${ix}`;
+  const [view, setView] = useState<IxView>(() => { try { return (localStorage.getItem("ags.ixView") as IxView) || "line"; } catch { return "line"; } });
+  const choose = (v: IxView) => { setView(v); try { localStorage.setItem("ags.ixView", v); } catch { /* private mode */ } };
+  const low = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? 9) < (a.mean ?? 9) ? r : a), null);
+  const [cLo, cHi] = [low?.mean ?? lo, peak?.mean ?? hi];
+  const viewProps = { ix, rows, t0, t1, lo: cLo, hi: cHi, cur: curRow, onPick: (o: Observation) => onPick(o) };
   // the line takes the colour standard's class colours at each height (the same as the map and its legend)
   const stops = indexStops(ix, lo, hi, false).map(([v, col]) => ({ col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) }));
 
   return (
     <ChartCard icon={<Sprout size={17} />} title={`${info.label} over time`}
-      subtitle={`Average of the field on each clear Sentinel-2 date · ${info.desc}`} actions={actions}
+      subtitle={`Average of the field on each clear Sentinel-2 date · ${info.desc}`}
+      actions={<>
+        {rows.length >= 2 && (
+          <div className="ixv-switch" role="tablist" aria-label="Chart view">
+            {IX_VIEWS.map((v) => (
+              <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-label={v.label} title={v.label} onClick={() => choose(v.key)}>{v.icon}</button>
+            ))}
+          </div>
+        )}
+        {actions}
+      </>}
       kpis={[
-        { label: curRow ? `On ${shortDate(curRow.date)}` : "Latest", value: cur?.mean != null ? num(cur.mean) : "—",
-          delta: change != null ? <em className={`fc-delta ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "▲" : "▼"} {num(Math.abs(change))}</em> : undefined,
-          hint: prev ? `vs ${shortDate(prev.date)}` : undefined },
+        { label: "Period average", value: avg != null ? num(avg) : "—", hint: `${rows.length} clear dates` },
         { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", hint: peak ? shortDate(peak.date) : undefined },
-        { label: "Period average", value: avg != null ? num(avg) : "—" },
-        { label: "Clear dates", value: String(rows.length), hint: "cloud-free over the field" },
+        { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", hint: low ? shortDate(low.date) : undefined },
+        { label: curRow && curRow !== withMean[withMean.length - 1] ? `On ${shortDate(curRow.date)}` : "Latest", value: cur?.mean != null ? num(cur.mean) : "—",
+          delta: change != null ? <em className={`fc-delta ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "▲" : "▼"} {num(Math.abs(change))}</em> : undefined,
+          hint: curRow ? (prev ? `${shortDate(curRow.date)} · vs ${shortDate(prev.date)}` : shortDate(curRow.date)) : undefined },
       ]}
-      legend={rows.length >= 2 ? <>
+      legend={rows.length >= 2 ? view !== "line" ? <>
+        <span className="fc-key ixv-contrast">{info.label}<span>·</span><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
+        <span className="fc-key"><i className="ixv-key-est" />Estimated</span>
+        <span className="fc-key"><i className="ixv-key-cur" />Date on the map</span>
+      </> : <>
         <Key color={indexColor(ix, (lo + hi) * 0.62)} label="Field average" />
         <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />
         <Key color="var(--text-2)" label="Selected date" kind="dash" />
       </> : undefined}>
-      {rows.length >= 2 ? (
+      {rows.length >= 2 && view === "heat" ? <IndexHeatmap {...viewProps} />
+      : rows.length >= 2 && view === "sky" ? <IndexSkyline {...viewProps} />
+      : rows.length >= 2 ? (
         <div className="fc-plot fc-plot--lg">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={MARGIN} style={{ cursor: "pointer" }}

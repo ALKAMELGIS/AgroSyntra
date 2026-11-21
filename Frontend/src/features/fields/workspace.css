@@ -1952,3 +1952,41 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .wb-sw--low { background: var(--wb-lowbg); box-shadow: inset 0 0 0 1px var(--wb-low); }
 .wb-sw--fc { background: var(--wb-fc); box-shadow: inset 0 0 0 1px var(--border-strong); }
 [dir="rtl"] .wb { --wb-dir: -1; }
+
+/* Index chart views: line / calendar heatmap / 3D skyline — same series, contrast ramp and figures as the map's Time series */
+.ixv-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-inline-end: 4px; }
+.ixv-switch button { display: grid; place-items: center; width: 30px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--text-3); cursor: pointer; }
+.ixv-switch button:hover { color: var(--text); }
+.ixv-switch button[aria-selected="true"] { background: var(--surface-sunken); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.ixv-switch button:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+.ixv-cal, .ixv-sky3 { --ixv-nil: color-mix(in srgb, var(--text-3) 14%, transparent); position: relative; direction: ltr; }
+.ixv-cal { --ixv-cell-min: 0px; }
+.ixv-cal-scroll { overflow-x: auto; scrollbar-width: thin; }
+.ixv-cal-wd { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.ixv-cal-grid { display: grid; grid-template-rows: auto repeat(7, auto); gap: 3px; }
+.ixv-cal-m { grid-row: 1; font-size: 11px; color: var(--text-3); white-space: nowrap; padding-bottom: 2px; }
+.ixv-cal-wd { grid-column: 1; font-size: 11px; color: var(--text-3); padding-inline-end: 6px; align-self: center; }
+.ixv-cal-cell { aspect-ratio: 1; min-width: 0; max-height: 26px; border-radius: 4px; background: var(--ink, var(--ixv-nil)); cursor: default; }
+.ixv-cal-cell.is-nil { background: var(--ixv-nil); }
+.ixv-cal-cell.is-pad { background: transparent; }
+.ixv-cal-cell.is-est { background: color-mix(in srgb, var(--ink) 55%, var(--surface)); }
+.ixv-cal-cell:not(.is-nil):not(.is-pad):not(.is-est) { cursor: pointer; }
+.ixv-cal-cell:hover:not(.is-pad) { box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.ixv-cal-cell.is-cur { box-shadow: inset 0 0 0 2px var(--text); }
+.ixv-cal-tip { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 8px)); pointer-events: none; }
+.ixv-cal-tip .viz-tip { white-space: nowrap; }
+[dir="rtl"] .ixv-cal-tip { direction: rtl; }
+.ixv-sky3 svg { display: block; width: 100%; height: auto; cursor: grab; touch-action: pan-y; user-select: none; }
+.ixv-sky3 svg.is-drag { cursor: grabbing; }
+.ixv-p polygon { stroke: color-mix(in srgb, var(--surface) 35%, transparent); stroke-width: .5; }
+.ixv-p.is-cur polygon { stroke: var(--text); stroke-width: 1.5; }
+.ixv-p:hover polygon { stroke: var(--text-2); stroke-width: 1; }
+.ixv-sky3-m { font-size: 11px; fill: var(--text-3); }
+.ixv-sky3-hint { position: absolute; inset-inline-end: 0; bottom: 0; font-size: 11px; color: var(--text-3); }
+.ixv-contrast { gap: 6px; }
+.ixv-contrast i { width: 88px; height: 8px; border-radius: 4px; }
+.ixv-contrast b { font-weight: 500; color: var(--text-2); }
+.ixv-key-est, .ixv-key-cur { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.ixv-key-est { background: color-mix(in srgb, #3E9A5C 50%, var(--surface)); }
+.ixv-key-cur { box-shadow: inset 0 0 0 1.5px var(--text); }
+@media (max-width: 640px) { .ixv-cal { --ixv-cell-min: 13px; } .ixv-cal-grid { gap: 2px; } .ixv-cal-cell { border-radius: 2px; } .ixv-cal-wd { font-size: 10px; } .ixv-contrast i { width: 56px; } }
