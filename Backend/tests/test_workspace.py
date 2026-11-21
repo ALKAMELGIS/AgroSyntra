@@ -170,7 +170,7 @@ def test_field_management_split_merge_favorite_groups_status(client, pro):
 def test_boundary_edit_invalidates_observations_and_marks_zones_stale(client, pro, fake_sentinel):
     field = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "S", "geometry": FIELD}).json()
     fid = field["id"]
-    client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-08-31"})
+    client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-07-29"})
     assert client.get(f"{BASE}/fields/{fid}/observations", headers=pro.h).json()
     zm = _zones(client, pro, fid)
     assert zm["stale"] is False
@@ -265,7 +265,7 @@ def test_zone_map_import_custom_layer(client, pro):
 def test_timeseries_all_indices_and_batch_observations(client, pro, fake_sentinel):
     fid = client.post(f"{BASE}/fields", headers=pro.h, json={"name": "T", "geometry": FIELD}).json()["id"]
     ixs = ["ndvi", "ndre", "ndmi", "savi", "ndwi", "evi", "msi", "bsi", "ndti", "si"]
-    r = client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ixs})
+    r = client.post(f"{BASE}/fields/{fid}/timeseries", headers=pro.h, json={"start": "2026-04-01", "end": "2026-07-29", "indices": ixs})
     job = client.get(f"{BASE}/jobs/{r.json()['id']}", headers=pro.h).json()
     assert job["status"] == "succeeded" and job["result"]["processed"] == 6, job
     every = client.get(f"{BASE}/fields/{fid}/observations?indices=all", headers=pro.h).json()

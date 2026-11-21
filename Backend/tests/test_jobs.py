@@ -34,7 +34,7 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     _pro(client, a, owner)
     fid = client.post("/api/v1/fields", headers=a.h, json={"name": "TS", "geometry": FIELD}).json()["id"]
     before = _balance(client, a)
-    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"], "max_cloud": 50, "max_scenes": 24})
+    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-07-29", "indices": ["ndvi", "ndmi"], "max_cloud": 50, "max_scenes": 24})
     assert r.status_code == 202, r.text
     job = client.get(f"/api/v1/jobs/{r.json()['id']}", headers=a.h).json()  # TestClient runs background tasks before returning
     assert job["status"] == "succeeded", job
@@ -50,7 +50,7 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     # NDVI (the default layer) gets map + timeline thumbnail images; other indices store statistics only
     assert ndvi[0]["image_url"] and ndvi[0]["contrast_url"] and ndmi[0]["image_url"] is None
     # re-running reuses stored observations instead of recomputing
-    r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31", "indices": ["ndvi", "ndmi"]}).json()
+    r2 = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-07-29", "indices": ["ndvi", "ndmi"]}).json()
     assert client.get(f"/api/v1/jobs/{r2['id']}", headers=a.h).json()["status"] == "succeeded"
     assert len(client.get(f"/api/v1/fields/{fid}/observations?index=ndvi", headers=a.h).json()) == 6
     ins = client.get(f"/api/v1/fields/{fid}/insights", headers=a.h).json()
@@ -72,7 +72,7 @@ def test_timeseries_job_skips_bad_scenes(client, make_account, owner, fake_senti
         return fake_read_bands(scene, g, names)
 
     monkeypatch.setattr(indices, "read_bands", flaky)
-    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31"}).json()
+    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-07-29"}).json()
     job = client.get(f"/api/v1/jobs/{r['id']}", headers=a.h).json()
     assert job["status"] == "succeeded" and job["result"]["skipped"] == 3 and job["result"]["processed"] == 3
 
@@ -87,7 +87,7 @@ def test_timeseries_job_failure_refunds_credits(client, make_account, owner, mon
 
     monkeypatch.setattr(sentinel, "search_scenes", down)
     before = _balance(client, a)
-    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31"}).json()
+    r = client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-07-29"}).json()
     job = client.get(f"/api/v1/jobs/{r['id']}", headers=a.h).json()
     assert job["status"] == "failed" and "catalog unavailable" in job["error"] and job["finished_at"]
     assert _balance(client, a) == before
@@ -98,7 +98,7 @@ def test_timeseries_job_failure_refunds_credits(client, make_account, owner, mon
 def test_timeseries_requires_plan_and_valid_input(client, make_account, fake_sentinel):
     a = make_account()  # free plan: no time series
     fid = client.post("/api/v1/fields", headers=a.h, json={"name": "F", "geometry": FIELD}).json()["id"]
-    assert client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-08-31"}).status_code == 403
+    assert client.post(f"/api/v1/fields/{fid}/timeseries", headers=a.h, json={"start": "2026-04-01", "end": "2026-07-29"}).status_code == 403
     b = make_account()
     assert client.get(f"/api/v1/jobs/{'0' * 8}-0000-0000-0000-{'0' * 12}", headers=b.h).status_code == 404
 

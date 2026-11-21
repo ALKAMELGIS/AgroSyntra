@@ -581,6 +581,7 @@ const FLEET: Record<string, string> = {
   "Point at a day to read it": "أشر إلى يوم لقراءة قيمته",
   "Turn left": "تدوير لليسار",
   "Chart options": "خيارات الرسم",
+  "Read them": "اقرأها",
   "Field by class": "الحقل حسب الفئة",
   "Share of the field in each legend class": "نسبة الحقل في كل فئة من المفتاح",
   "Share of the field in each legend class on every clear date": "نسبة الحقل في كل فئة من المفتاح في كل تاريخ صافٍ",
@@ -1088,6 +1089,8 @@ const DEERE: Record<string, string> = {
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // sensors
   [/^FieldClimate · (.+)$/, (m) => `FieldClimate · ${m[1]}`],
+  [/^Reading (.+) – (.+) · (\d+) %$/, (m) => `جارٍ قراءة صور ${m[1]} – ${m[2]} · ${m[3]} %`],
+  [/^No images read (.+) – (.+)$/, (m) => `لم تُقرأ صور ${m[1]} – ${m[2]}`],
   [/^Updated (.+)$/, (m) => `حُدّث ${trRel(m[1])}`],
   [/^(\d+) min ago$/, (m) => `قبل ${m[1]} دقيقة`],
   [/^(\d+) h ago$/, (m) => `قبل ${m[1]} ساعة`],

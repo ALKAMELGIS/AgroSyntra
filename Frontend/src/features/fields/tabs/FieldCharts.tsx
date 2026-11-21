@@ -252,10 +252,12 @@ const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
 type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa, loading = false }: {
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa, loading = false, filling = null }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
   actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
   seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[]; areaHa?: number | null; loading?: boolean;
+  /** older images being read for this period (a line), or a stretch still without images (with a button to read it) */
+  filling?: string | { label: string; run: () => void } | null;
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -362,6 +364,9 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
         {has && <IndexChartOptions ix={ix} opts={opts} set={setOpts} view={view} has={(k) => k === ix || (seriesOf?.(k).length ?? 0) >= 2} />}
         <div className="ixc-actions">{actions}</div>
       </header>
+      {filling && has && (typeof filling === "string"
+        ? <p className="ixc-fill" role="status"><span className="ixc-fill-dot" aria-hidden />{filling}</p>
+        : <p className="ixc-fill">{filling.label}<button type="button" className="ixc-fill-btn" onClick={filling.run}>Read them</button></p>)}
       {/* the figures lead: read first, then the chart that explains them (3D keeps them in the scene's corners) */}
       {has && !is3d && <dl className="ixc-kpis">{kpis.map((k) => <Fig key={k.label} k={k} />)}</dl>}
       {has && (

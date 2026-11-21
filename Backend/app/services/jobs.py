@@ -129,6 +129,29 @@ def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method:
 THUMB_INDICES = {"ndvi"}
 
 
+def _search_range(g, start: date, end: date, max_cloud: float) -> list[dict]:
+    """Every scene of a range: searched in windows of 120 days, so no part of a long range is cut by the search limit."""
+    out: dict[str, dict] = {}
+    a = start
+    while a <= end:
+        b = min(end, a + timedelta(days=119))
+        for sc in sentinel.search_scenes(g, a, b, max_cloud=max_cloud, limit=100):
+            out[sc["id"]] = sc
+        a = b + timedelta(days=1)
+    return sorted(out.values(), key=lambda s: s["date"])
+
+
+def _spread(items: list, n: int) -> list:
+    """At most n items, evenly spread over the list's order (dates): the first and last are always kept."""
+    items = sorted(items, key=lambda w: w[0]["date"])
+    if len(items) <= n:
+        return items
+    if n <= 1:
+        return items[-1:]
+    step = (len(items) - 1) / (n - 1)
+    return [items[round(i * step)] for i in range(n)]
+
+
 def _has_classes(ix: str) -> bool:
     from app.services import index_classes
 
@@ -143,8 +166,7 @@ def _timeseries(db, job: Job) -> dict:
     p = job.params
     field = db.get(Field, uuid.UUID(p["field_id"]))
     g = geo.from_db(field.geom)
-    scenes = sentinel.search_scenes(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), max_cloud=p["max_cloud"], limit=100)
-    scenes = sorted(scenes, key=lambda s: s["date"])[-p["max_scenes"] :]
+    scenes = _search_range(g, date.fromisoformat(p["start"]), date.fromisoformat(p["end"]), p["max_cloud"])
     # images: true → map / thumbnail images for every date; false → statistics only (charts: several times faster);
     # unset → NDVI thumbnails only
     with_images = set(p["indices"]) if p.get("images") else set() if p.get("images") is False else THUMB_INDICES
@@ -171,8 +193,11 @@ def _timeseries(db, job: Job) -> dict:
             continue  # stats only so far, image cut off, clouds drawn the old way or noise stretched: redo its image
         existing.setdefault(sid, set()).add(ix)
     work = [(sc, [ix for ix in p["indices"] if ix not in existing.get(sc["id"], set())]) for sc in scenes]
+    # only what is still missing, then at most max_scenes of it spread evenly over the whole range (not the newest
+    # ones: a long range would otherwise re-read its last months on every run and never reach its start)
+    todo = _spread([(sc, ixs) for sc, ixs in work if ixs], p["max_scenes"])
     # newest first: the dates in view (the strip opens on the latest) fill before the old ones
-    todo = sorted([(sc, ixs) for sc, ixs in work if ixs], key=lambda w: w[0]["date"], reverse=True)
+    todo.sort(key=lambda w: w[0]["date"], reverse=True)
     _progress(db, job)(0.02)
 
     def compute(item):

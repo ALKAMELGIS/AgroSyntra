@@ -2151,3 +2151,11 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 @keyframes ixc-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .ixc-skel-kpis i, .ixc-skel-kpis b, .ixc-skel path { animation: none; } }
 @media (max-width: 640px) { .ixc-skel-kpis { grid-template-columns: 1fr 1fr; } .ixc-skel svg { height: 150px; } }
+
+/* older images being read for the chosen period: one quiet line under the card header */
+.ixc-fill { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+.ixc-fill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #2E7FC0); animation: ixc-fill 1.2s ease-in-out infinite; }
+@keyframes ixc-fill { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .ixc-fill-dot { animation: none; } }
+.ixc-fill-btn { margin-inline-start: auto; border: 1px solid var(--border, rgba(0,0,0,.12)); background: transparent; color: var(--text-1); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.ixc-fill-btn:hover { background: var(--surface-2, rgba(0,0,0,.04)); }

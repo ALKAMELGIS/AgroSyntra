@@ -172,20 +172,38 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const idxSrc = usePath(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
-  const startHistory = async (auto: boolean) => {
-    const key = `${field.id}:${ix}:${period.start}`;
+  // months of the period with no image read yet (cloudy images count as read): the start of the period before the
+  // first image, any stretch over 25 days between two, and the end after the last
+  const gap = useMemo(() => {
+    const days = [...new Set(list.filter((o) => o.date >= period.start && o.date <= period.end).map((o) => o.date))].sort();
+    const d = (s: string) => Date.parse(`${s}T00:00:00`), iso = (t: number) => new Date(t).toISOString().slice(0, 10), DAY = 864e5;
+    const edges = [d(period.start) - DAY, ...days.map(d), d(period.end) + DAY];
+    let best: { start: string; end: string; days: number } | null = null;
+    for (let i = 1; i < edges.length; i++) {
+      const n = (edges[i] - edges[i - 1]) / DAY - 1;
+      if (n > 25 && (!best || n > best.days)) best = { start: iso(edges[i - 1] + DAY), end: iso(edges[i] - DAY), days: n };
+    }
+    return best;
+  }, [list, period.start, period.end]);
+  const [reading, setReading] = useState<{ start: string; end: string } | null>(null);
+  const startHistory = async (auto: boolean, range?: { start: string; end: string }) => {
+    const r = range ?? { start: period.start, end: period.end };
+    const key = `${field.id}:${ix}:${r.start}:${r.end}`;
     if (auto && historyRequested.has(key)) return;
     historyRequested.add(key);
     try {
-      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start: period.start, end: period.end, indices: [ix], max_cloud: 60, max_scenes: 80, images: false } }); // the chart needs numbers only: several times faster
+      // the server reads the missing images spread over the whole range (at most 80 per run; a second run fills the rest)
+      const j = await api<Job>(`/fields/${field.id}/timeseries`, { body: { start: r.start, end: r.end, indices: [ix], max_cloud: 60, max_scenes: 80, images: false } }); // the chart needs numbers only: several times faster
+      setReading(r);
       setJobId(j.id);
     } catch (e) { if (!auto) toast(errorMessage(e), true); }
   };
-  // OneSoil fills the season curve by itself: one background job per field / index / period
+  // OneSoil fills the season curve by itself: one background job per field / index / missing stretch
   useEffect(() => {
     if (!obs.all.data || jobId || !can("analysis:run") || !has("timeseries")) return;
     if (inPeriod.length < 4) void startHistory(true);
-  }, [obs.all.data, ix, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (gap) void startHistory(true, gap);
+  }, [obs.all.data, ix, period.start, period.end, gap?.start, gap?.end]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // one point per day (two tiles / satellites on one date would draw a vertical jump): the clearer one
   const rows = useMemo<IxRow[]>(() => {
@@ -262,6 +280,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fc-stack">
         <IndexTrendCard ix={ix} rows={rows} cur={cur} period={period} onPick={(o) => { setActiveObservation(o); setIndexLayerVisible(true); }}
+          filling={jobId && reading ? `Reading ${date(reading.start)} – ${date(reading.end)} · ${Math.round((job?.progress ?? 0) * 100)} %`
+            : gap && !jobId && can("analysis:run") && has("timeseries") ? { label: `No images read ${date(gap.start)} – ${date(gap.end)}`, run: () => void startHistory(false, gap) } : null}
           seriesOf={seriesOf} seasons={seasons} areaHa={field.area_ha ?? null} loading={!obs.all.data}
           onRange={(m) => { const e = new Date(); const s = new Date(e); s.setMonth(s.getMonth() - m); setPeriod({ range: [ymd(s), ymd(e)] }); }}
           empty={jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}
