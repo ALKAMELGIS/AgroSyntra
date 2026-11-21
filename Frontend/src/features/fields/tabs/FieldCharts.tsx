@@ -5,7 +5,7 @@ import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
-import { IndexHeatmap, IndexSkyline, rampCss } from "./IndexViews";
+import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
 
 /* Field analytics cards (Status tab): one card per subject — a header with the title and a one-line explanation, a
    row of headline figures, the chart, and a centred legend. One y axis per chart, quiet grid, text in text colours. */
@@ -115,6 +115,25 @@ const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
 ];
 
 export type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
+
+/** The chosen view of a card, remembered per card in this browser. */
+function useCardView(key: string, def: IxView): [IxView, (v: IxView) => void] {
+  const [v, setV] = useState<IxView>(() => { try { return (localStorage.getItem(`ags.view.${key}`) as IxView) || def; } catch { return def; } });
+  return [v, (x) => { setV(x); try { localStorage.setItem(`ags.view.${key}`, x); } catch { /* private mode */ } }];
+}
+function ViewSwitch({ view, onChange }: { view: IxView; onChange: (v: IxView) => void }) {
+  return (
+    <div className="ixv-switch" role="tablist" aria-label="Chart view">
+      {IX_VIEWS.map((v) => (
+        <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-label={v.label} title={v.label} onClick={() => onChange(v.key)}>{v.icon}</button>
+      ))}
+    </div>
+  );
+}
+/** A daily weather series as calendar days (weather has no gaps to estimate). */
+function wxDays(rows: { date: string; v: number | null }[]): IxDay[] {
+  return trimLead(rows.map((r) => { const t = dayStart(Date.parse(`${r.date}T00:00:00`)); return { t, iso: iso(t), v: r.v, est: false, row: null }; }));
+}
 
 const QUICK = [3, 6, 12, 24] as const;
 const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
@@ -286,16 +305,29 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
   const last = [...known].reverse().find((r) => (r.mm ?? 0) >= 0.5) ?? null;
   const dry = last ? Math.max(0, Math.round((Date.parse(`${period.end}T00:00:00`) - last.t) / DAY)) : null;
   const yTicks = niceTicks(0, Math.max(5, ...bars.map((b) => b.mm ?? 0)), 4);
+  const [view, setView] = useCardView("rain", "line");
+  const calDays = useMemo(() => wxDays(rows.map((r) => ({ date: r.date, v: r.mm }))), [rows]);
+  const rHi = Math.max(5, ...known.map((r) => r.mm ?? 0));
+  const rainColor = useMemo(() => { const f = rampOf(RAIN); return (v: number) => (v < 0.1 ? "var(--fc-dry)" : f(Math.sqrt(v), 0, Math.sqrt(rHi))); }, [rHi]);
+  const rainDay = (d: IxDay) => <><b>{date(d.iso)}</b><span>{d.v == null ? "No data" : d.v < 0.1 ? "No rain" : <>Rain <b className="num">{num(d.v, 1)}</b> mm</>}</span></>;
+  const calProps = { days: calDays, lo: 0, hi: rHi, colorOf: rainColor, describe: rainDay, label: "Rain per day" };
   return (
     <ChartCard icon={<CloudRain size={17} />} title="Rainfall" subtitle="Precipitation over the field from weather models (ERA5 history, forecast for today)"
+      actions={known.length > 1 ? <ViewSwitch view={view} onChange={setView} /> : undefined}
       kpis={known.length > 1 ? [
         { label: "Total", value: num(total, 0), unit: "mm", hint: `${days.length} days` },
         { label: "Rainy days", value: String(rainy.length), hint: "≥ 1 mm" },
         { label: "Wettest day", value: wettest?.mm ? num(wettest.mm, 1) : "—", unit: wettest?.mm ? "mm" : undefined, hint: wettest?.mm ? shortDate(wettest.date) : undefined },
         { label: "Last rain", value: last ? shortDate(last.date) : "—", hint: dry != null ? (dry === 0 ? "today" : `${dry} dry ${dry === 1 ? "day" : "days"} since`) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} /> : undefined}>
-      {known.length > 1 ? (
+      legend={known.length > 1 ? view === "line" ? <Key color="var(--fc-rain)" label={`Rain per ${bucket}, mm`} /> : <>
+        <span className="fc-key ixv-contrast"><span>Rain per day, mm</span><b className="num">0</b><i style={{ background: cssRamp(RAIN) }} /><b className="num">{num(rHi, 0)}</b></span>
+        <span className="fc-key"><i className="ixv-key-dry" />No rain</span>
+      </> : undefined}>
+      {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
+      : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />
+      : known.length > 1 && view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
+      : known.length > 1 ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={bars} margin={MARGIN}>
@@ -329,8 +361,10 @@ export function RainCard({ days, period, loading, error }: { days: WxDay[]; peri
 /* ------------------------------------------------------------------ heat: calendar of daily degree-days */
 
 const HEAT = ["#FEF0D9", "#FDD49E", "#FDBB84", "#FC8D59", "#E34A33", "#B30000"];
+const RAIN = ["#D6E9F7", "#9CCBEA", "#5AAFE0", "#2E7FC0", "#1B4F8A"];
 
 export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp: number; loading: boolean }) {
+  const heatTicks = useMemo(() => (days.length ? timeTicks(days[0].date, days[days.length - 1].date) : { ticks: [], fmt: (t: number) => String(t) }), [days]);
   const cells = useMemo(() => {
     let prev: number | null = null;
     return days.map((d) => {
@@ -347,7 +381,7 @@ export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp:
   const hottest = cells.reduce<(typeof cells)[number] | null>((a, c) => (c.tmax != null && (!a || (c.tmax ?? -99) > (a.tmax ?? -99)) ? c : a), null);
   // colours spread over this period's own range (a hot season would otherwise be one colour)
   const vals = known.map((c) => c.gdd ?? 0);
-  const mn = Math.min(...vals, 0), mx = Math.max(...vals, 1);
+  const mn = vals.length ? Math.min(...vals) : 0, mx = Math.max(...vals, mn + 1);
   const step = (v: number | null) => (v == null ? -1 : Math.min(HEAT.length - 1, Math.floor(((v - mn) / Math.max(mx - mn, 1e-6)) * HEAT.length)));
 
   // weeks as columns (Monday first), weekdays as rows — like a contribution calendar
@@ -376,20 +410,59 @@ export function HeatCard({ days, baseTemp, loading }: { days: WxDay[]; baseTemp:
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [grid.cols.length]);
   const [hover, setHover] = useState<{ c: (typeof cells)[number]; x: number; y: number } | null>(null);
+  const [view, setView] = useCardView("heatunits", "heat");
+  const calDays = useMemo(() => wxDays(cells.map((c) => ({ date: c.date, v: c.gdd }))), [cells]);
+  const byIso = useMemo(() => new Map(cells.map((c) => [c.date, c])), [cells]);
+  const heatColor = useMemo(() => { const f = rampOf(HEAT); return (v: number) => f(v, mn, mx); }, [mn, mx]);
+  const heatDay = (d: IxDay) => { const c = byIso.get(d.iso); return <><b>{date(d.iso)}</b>{d.v == null ? <span>No data</span> : <>
+    <span>Degree-days <b className="num">+{num(d.v, 1)}</b></span>
+    {c?.tmin != null && c?.tmax != null && <span>Min / max <b className="num">{num(c.tmin, 0)}° / {num(c.tmax, 0)}°</b></span>}</>}</>; };
+  const calProps = { days: calDays, lo: mn, hi: mx, colorOf: heatColor, describe: heatDay, label: "Degree-days per day" };
+  const lineRows = useMemo(() => cells.map((c) => ({ t: Date.parse(`${c.date}T00:00:00`), date: c.date, gdd: c.gdd, tmin: c.tmin, tmax: c.tmax })), [cells]);
 
   return (
     <ChartCard icon={<Thermometer size={17} />} title="Heat units (growing degree-days)"
-      subtitle={`Each square is one day: how much the daily mean temperature was above ${baseTemp} °C — the warmth that drives crop growth`}
+      subtitle={`How much the daily mean temperature was above ${baseTemp} °C each day — the warmth that drives crop growth`}
+      actions={known.length > 1 ? <ViewSwitch view={view} onChange={setView} /> : undefined}
       kpis={known.length > 1 ? [
         { label: "Accumulated", value: `+${num(total, 0)}`, unit: "°C·d", hint: `${days.length} days` },
         { label: "Last 7 days", value: `+${num(last7, 0)}`, unit: "°C·d", hint: `≈ ${num(last7 / Math.min(7, known.length), 1)} a day` },
         { label: "Daily average", value: num(total / known.length, 1), unit: "°C·d" },
         { label: "Hottest day", value: hottest?.tmax != null ? `${num(hottest.tmax, 0)}°` : "—", hint: hottest ? shortDate(hottest.date) : undefined },
       ] : undefined}
-      legend={known.length > 1 ? (
-        <span className="fc-scale"><span>Cooler</span>{HEAT.map((c) => <i key={c} style={{ background: c }} />)}<span>Warmer</span><span className="fc-scale-nd"><i />No data</span></span>
+      legend={known.length > 1 ? view === "line" ? <Key color="var(--fc-heat)" label="Degree-days per day" /> : (
+        <span className="fc-key ixv-contrast"><span>Cooler</span><b className="num">{num(mn, 0)}</b><i style={{ background: cssRamp(HEAT) }} /><b className="num">{num(mx, 0)}</b><span>Warmer</span></span>
       ) : undefined}>
-      {known.length > 1 ? (
+      {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
+      : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />
+      : known.length > 1 && view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
+      : known.length > 1 && view === "line" ? (
+        <div className="fc-plot">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={lineRows} margin={MARGIN}>
+              <defs>
+                <linearGradient id="fc-heat-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--fc-heat)" stopOpacity={0.28} />
+                  <stop offset="100%" stopColor="var(--fc-heat)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
+              <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={heatTicks.ticks} tickFormatter={heatTicks.fmt} {...axis} tickMargin={10} minTickGap={20} />
+              <YAxis {...axis} width={Y_W} domain={[0, "auto"]} />
+              <Tooltip cursor={cursorLine} content={({ active, payload }) => {
+                const r = payload?.[0]?.payload as (typeof lineRows)[number] | undefined;
+                if (!active || !r) return null;
+                return <Tip title={date(r.date)} rows={[
+                  { color: "var(--fc-heat)", label: "Degree-days", value: r.gdd == null ? "—" : `+${num(r.gdd, 1)}` },
+                  ...(r.tmin != null && r.tmax != null ? [{ color: "transparent", label: "Min / max", value: `${num(r.tmin, 0)}° / ${num(r.tmax, 0)}°` }] : []),
+                ]} />;
+              }} />
+              <Area type="monotone" dataKey="gdd" stroke="var(--fc-heat)" strokeWidth={2} fill="url(#fc-heat-fill)" connectNulls isAnimationActive={false} baseValue={0}
+                dot={false} activeDot={{ r: 5, fill: "var(--fc-heat)", stroke: "var(--surface)", strokeWidth: 2.5 }} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      ) : known.length > 1 ? (
         <div className="fc-cal" onMouseLeave={() => setHover(null)}>
           <div className="fc-cal-scroll" ref={scroller}>
             <div className="fc-cal-grid" style={{ gridTemplateColumns: `auto repeat(${grid.cols.length}, minmax(var(--fc-cell), 1fr))`, maxWidth: `calc(32px + ${grid.cols.length} * 26px)` }} role="grid" aria-label="Daily degree-days">

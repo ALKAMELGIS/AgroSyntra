@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { classOf, type FieldIndex } from "../indices";
@@ -14,13 +14,18 @@ const DAY = 864e5;
 const RAMP = ["#C9372C", "#F08A4B", "#F6D77A", "#A8D27A", "#3E9A5C", "#1F6B45"];
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-/** Colour of a value on the contrast ramp between lo and hi. */
-export function rampColor(v: number, lo: number, hi: number): string {
-  const t = Math.max(0, Math.min(1, (v - lo) / Math.max(hi - lo, 1e-6))) * (RAMP.length - 1);
-  const i = Math.min(RAMP.length - 2, Math.floor(t)), f = t - i;
-  const [a, b] = [hex(RAMP[i]), hex(RAMP[i + 1])];
-  return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * f)).join(",")})`;
+/** A colour scale through `colors`, from lo to hi. */
+export function rampOf(colors: string[]) {
+  return (v: number, lo: number, hi: number): string => {
+    const t = Math.max(0, Math.min(1, (v - lo) / Math.max(hi - lo, 1e-6))) * (colors.length - 1);
+    const i = Math.min(colors.length - 2, Math.floor(t)), f = t - i;
+    const [a, b] = [hex(colors[i]), hex(colors[i + 1])];
+    return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * f)).join(",")})`;
+  };
 }
+/** Colour of a value on the index contrast ramp between lo and hi. */
+export const rampColor = rampOf(RAMP);
+export const cssRamp = (colors: string[]) => `linear-gradient(90deg, ${colors.join(", ")})`;
 export const rampCss = `linear-gradient(90deg, ${RAMP.join(", ")})`;
 
 /** The calendar starts a week before the first clear date of the period, so no empty months lead it. */
@@ -31,8 +36,14 @@ export function dataStart(rows: IxRow[], t0: number): number {
 
 export type IxDay = { t: number; iso: string; v: number | null; est: boolean; row: IxRow | null };
 
-const iso = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const dayStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** Leading days without a value are dropped (a week of them is kept), so no empty months lead a calendar. */
+export function trimLead(days: IxDay[]): IxDay[] {
+  const i = days.findIndex((d) => d.v != null);
+  return i < 0 ? days : days.slice(Math.max(0, i - 7));
+}
+
+export const iso = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const dayStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /** One entry per calendar day of the period: clear dates as measured, days between two clear dates estimated. */
 export function dailySeries(rows: IxRow[], t0: number, t1: number): IxDay[] {
@@ -72,25 +83,19 @@ function calendar(days: IxDay[]): Cal {
 
 type ViewProps = { ix: FieldIndex; rows: IxRow[]; t0: number; t1: number; lo: number; hi: number; cur: IxRow | null; onPick: (o: Observation) => void };
 
-/** The day under the pointer as one short line of text. */
-function DayLine({ ix, d }: { ix: FieldIndex; d: IxDay }) {
-  const cls = classOf(ix, d.v);
-  return <><b>{date(d.iso)}</b>{" · "}{d.v == null ? "No clear date" : <>{d.est ? "Estimated" : "Field average"} <b className="num">{num(d.v)}</b>{cls ? <>{" · "}{cls.en}</> : null}</>}</>;
-}
+/** What a calendar view needs: one entry per day, a colour per value, a short description of a day. */
+export type DayViewProps = {
+  days: IxDay[]; lo: number; hi: number; colorOf: (v: number) => string; describe: (d: IxDay) => ReactNode;
+  curIso?: string | null; onPickDay?: (d: IxDay) => void; label: string; ring?: boolean;
+};
 
-/** One fixed line under the chart for the day under the pointer (or the date on the map): nothing floats over the chart. */
-function Readout({ ix, d, lo, hi }: { ix: FieldIndex; d: IxDay | null; lo: number; hi: number }) {
-  const cls = d ? classOf(ix, d.v) : null;
+/** One fixed line under the chart for the day under the pointer (or the selected one): nothing floats over the chart. */
+function Readout({ d, colorOf, describe }: { d: IxDay | null; colorOf: (v: number) => string; describe: (d: IxDay) => ReactNode }) {
   return (
     <div className="ixv-read" aria-live="polite">
       {!d ? <span className="ixv-read-hint">Point at a day to read it</span> : <>
-        <i style={{ background: d.v != null ? rampColor(d.v, lo, hi) : "var(--ixv-nil)" }} />
-        <b>{date(d.iso)}</b>
-        {d.v == null ? <span>No clear date</span> : <>
-          <span>{d.est ? "Estimated" : "Field average"} <b className="num">{num(d.v)}</b></span>
-          {cls && <span>{cls.en}</span>}
-          {d.row && <span>Most of the field <b className="num">{num(d.row.band[0])} – {num(d.row.band[1])}</b></span>}
-        </>}
+        <i style={{ background: d.v != null ? colorOf(d.v) : "var(--ixv-nil)" }} />
+        {describe(d)}
       </>}
     </div>
   );
@@ -98,36 +103,34 @@ function Readout({ ix, d, lo, hi }: { ix: FieldIndex; d: IxDay | null; lo: numbe
 
 /* ------------------------------------------------------------------ heatmap: a calendar of days */
 
-export function IndexHeatmap({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps) {
-  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
+export function DayHeatmap({ days, colorOf, describe, curIso = null, onPickDay, label }: DayViewProps) {
   const { weeks, months } = useMemo(() => calendar(days), [days]);
   const [hot, setHot] = useState<IxDay | null>(null);
-  const curIso = cur ? iso(dayStart(cur.t)) : null;
   const curDay = days.find((d) => d.iso === curIso) ?? null;
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [weeks.length]); // phones: open on the latest weeks
   return (
     <div className="ixv-cal" onMouseLeave={() => setHot(null)}>
       <div className="ixv-cal-scroll" ref={scroller}>
-      <div className="ixv-cal-grid" role="grid" aria-label="Index per day" style={{ gridTemplateColumns: `auto repeat(${weeks.length}, minmax(var(--ixv-cell-min), 1fr))` }}>
+      <div className="ixv-cal-grid" role="grid" aria-label={label} style={{ gridTemplateColumns: `auto repeat(${weeks.length}, minmax(var(--ixv-cell-min), 1fr))` }}>
         {months.map((m) => <span key={m.col} className="ixv-cal-m" style={{ gridColumn: `${m.col + 2} / span 3` }}>{m.label}</span>)}
         {["Mon", "Wed", "Fri"].map((d, k) => <span key={d} className="ixv-cal-wd" style={{ gridRow: 2 + 2 * k }}>{d}</span>)}
         {weeks.map((w, c) => w.map((d, r) => (
           <span key={`${c}-${r}`} role="gridcell"
             className={`ixv-cal-cell${!d ? " is-pad" : d.v == null ? " is-nil" : d.est ? " is-est" : ""}${d && d.iso === curIso ? " is-cur" : ""}`}
-            style={{ gridColumn: c + 2, gridRow: r + 2, ["--ink" as string]: d?.v != null ? rampColor(d.v, lo, hi) : undefined }}
-            aria-label={d ? `${date(d.iso)}: ${d.v == null ? "no clear date" : `${num(d.v)}${d.est ? " estimated" : ""}`}` : undefined}
+            style={{ gridColumn: c + 2, gridRow: r + 2, ["--ink" as string]: d?.v != null ? colorOf(d.v) : undefined }}
+            aria-label={d ? `${date(d.iso)}: ${d.v == null ? "no data" : `${num(d.v)}${d.est ? " estimated" : ""}`}` : undefined}
             onPointerEnter={d ? () => setHot(d) : undefined}
-            onClick={d ? () => { setHot(d); if (d.row) onPick(d.row.o); } : undefined} />
+            onClick={d ? () => { setHot(d); onPickDay?.(d); } : undefined} />
         )))}
       </div>
       </div>
-      <Readout ix={ix} d={hot ?? curDay} lo={lo} hi={hi} />
+      <Readout d={hot ?? curDay} colorOf={colorOf} describe={describe} />
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ 3D skyline of the same calendar */
+/* ------------------------------------------------------------------ 3D skyline / pivot of the same calendar */
 
 const YAW0 = 0;
 const Z_MAX = 6; // height of the highest prism, in cell units
@@ -135,8 +138,7 @@ const TAU = Math.PI * 2;
 
 /** The calendar as a 3D skyline: a straight strip of weeks, or bent into a pivot circle (`ring`): one ring per
     weekday (Monday inside), the weeks around it clockwise from the top, the same prisms, colours and read-out. */
-export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = false }: ViewProps & { ring?: boolean }) {
-  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
+export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onPickDay, label, ring = false }: DayViewProps) {
   const { weeks, months } = useMemo(() => calendar(days), [days]);
   const wrap = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
@@ -151,7 +153,6 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
   const drag = useRef<{ x: number; yaw: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [hot, setHot] = useState<IxDay | null>(null);
-  const curIso = cur ? iso(dayStart(cur.t)) : null;
   const nW = weeks.length, cx = nW / 2, cy = 3.5;
   const R0 = 3.4, zTop = ring ? 4.5 : Z_MAX; // pivot: hub radius; rings one cell wide
   /** Calendar cell coordinates (week x, weekday y) to ground coordinates around the centre. */
@@ -211,7 +212,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
       const p = project(m.col + 0.5, ring ? 8.3 : 9.4, back ? zTop + 1.1 : 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
     return { items, labels, base };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weeks, months, yaw, lo, hi, frame, ring]);
+  }, [weeks, months, yaw, lo, hi, frame, ring, colorOf]);
   const P = (p: { px: number; py: number }) => `${(p.px * frame.k + frame.ox).toFixed(1)},${(p.py * frame.k + frame.oy).toFixed(1)}`;
   // the scene follows the hand: a drag (or arrow key) to the right turns the near side to the right
   const turn = (d: number) => setYaw((a) => a + d);
@@ -219,7 +220,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
 
   return (
     <div className={`ixv-sky3${ring ? " is-ring" : ""}`} ref={wrap}>
-      <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`Index per day in 3D${ring ? ", pivot circle" : ""}, turned ${deg}°`}
+      <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`${label} in 3D${ring ? ", pivot circle" : ""}, turned ${deg}°`}
         className={dragging ? "is-drag" : undefined}
         onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetic or ended pointer */ } drag.current = { x: e.clientX, yaw, moved: false }; setDragging(true); }}
         onPointerMove={(e) => { const g = drag.current; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.moved = true; setYaw(g.yaw - ((e.clientX - g.x) / W) * TAU); }}
@@ -231,12 +232,12 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
           <polygon className="ixv-hub" points={scene.base.hub.map(P).join(" ")} />
         </>}
         {scene.items.map((it) => {
-          const col = it.d.v == null ? "var(--ixv-nil)" : it.d.est ? `color-mix(in srgb, ${rampColor(it.d.v, lo, hi)} 58%, var(--surface))` : rampColor(it.d.v, lo, hi);
+          const col = it.d.v == null ? "var(--ixv-nil)" : it.d.est ? `color-mix(in srgb, ${colorOf(it.d.v)} 58%, var(--surface))` : colorOf(it.d.v);
           const cls = `ixv-p${it.d.iso === curIso ? " is-cur" : ""}${hot && hot.iso === it.d.iso ? " is-hot" : ""}`;
           return (
             <g key={it.d.iso} data-day={it.d.iso} className={cls}
               onPointerEnter={() => !drag.current && setHot(it.d)}
-              onClick={() => { if (drag.current?.moved) return; setHot(it.d); if (it.d.row) onPick(it.d.row.o); }}>
+              onClick={() => { if (drag.current?.moved) return; setHot(it.d); onPickDay?.(it.d); }}>
               {it.faces.map((f, i) => (
                 <polygon key={i} points={f.pts.map(P).join(" ")}
                   style={{ fill: f.shade === 1 ? col : `color-mix(in srgb, ${col} ${Math.round(f.shade * 100)}%, #000)` }} />
@@ -246,7 +247,28 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
         })}
         {scene.labels.map((l) => <text key={l.label + l.x} x={l.x} y={l.y} className="ixv-sky3-m" textAnchor="middle">{l.label}</text>)}
       </svg>
-      <p className="ixv-sky3-hint" aria-live="polite">{hot ? <DayLine ix={ix} d={hot} /> : <>{"Drag to turn 360° · double-click to reset"}</>}</p>
+      <p className="ixv-sky3-hint" aria-live="polite">{hot ? describe(hot) : <>{"Drag to turn 360° · double-click to reset"}</>}</p>
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ the index series in these views */
+
+function describeIndex(ix: FieldIndex) {
+  return (d: IxDay) => {
+    const cls = classOf(ix, d.v);
+    return <><b>{date(d.iso)}</b>{d.v == null ? <span>No clear date</span> : <>
+      <span>{d.est ? "Estimated" : "Field average"} <b className="num">{num(d.v)}</b></span>
+      {cls && <span>{cls.en}</span>}
+      {d.row && <span>Most of the field <b className="num">{num(d.row.band[0])} – {num(d.row.band[1])}</b></span>}
+    </>}</>;
+  };
+}
+function useIndexViewProps({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps): DayViewProps {
+  const days = useMemo(() => dailySeries(rows, dataStart(rows, t0), t1), [rows, t0, t1]);
+  const colorOf = useMemo(() => (v: number) => rampColor(v, lo, hi), [lo, hi]);
+  return { days, lo, hi, colorOf, describe: describeIndex(ix), curIso: cur ? iso(dayStart(cur.t)) : null,
+    onPickDay: (d) => { if (d.row) onPick(d.row.o); }, label: "Index per day" };
+}
+export function IndexHeatmap(p: ViewProps) { return <DayHeatmap {...useIndexViewProps(p)} />; }
+export function IndexSkyline({ ring, ...p }: ViewProps & { ring?: boolean }) { return <DaySkyline {...useIndexViewProps(p)} ring={ring} />; }
