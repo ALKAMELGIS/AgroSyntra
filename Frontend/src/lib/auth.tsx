@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (s) await api("/auth/logout", { body: { refresh_token: s.refresh_token } }).catch(() => {});
         setSession(null);
         setMe(null);
+        try { indexedDB.deleteDatabase("ags-obs"); } catch { /* no IndexedDB */ } // the browser's copy of field charts leaves with the account
       },
       switchOrg: (id) => { setOrg(id); setOrgId(id); },
       reload,

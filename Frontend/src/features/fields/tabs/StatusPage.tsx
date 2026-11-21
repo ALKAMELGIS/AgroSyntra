@@ -262,7 +262,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fc-stack">
         <IndexTrendCard ix={ix} rows={rows} cur={cur} period={period} onPick={(o) => { setActiveObservation(o); setIndexLayerVisible(true); }}
-          seriesOf={seriesOf} seasons={seasons} areaHa={field.area_ha ?? null}
+          seriesOf={seriesOf} seasons={seasons} areaHa={field.area_ha ?? null} loading={!obs.all.data}
           onRange={(m) => { const e = new Date(); const s = new Date(e); s.setMonth(s.getMonth() - m); setPeriod({ range: [ymd(s), ymd(e)] }); }}
           empty={jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}
           actions={<>

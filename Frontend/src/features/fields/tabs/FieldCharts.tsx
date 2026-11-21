@@ -233,6 +233,16 @@ function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0, 
   );
 }
 
+/** The shape of the chart while its first data loads: quiet, no message that the data is missing. */
+function ChartSkeleton() {
+  return (
+    <div className="ixc-skel" aria-busy="true" aria-label="Loading">
+      <div className="ixc-skel-kpis">{[0, 1, 2, 3].map((i) => <span key={i}><i /><b /></span>)}</div>
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden><path d="M0 110 C80 100 120 60 180 64 S300 120 360 112 S480 50 600 58" /></svg>
+    </div>
+  );
+}
+
 const QUICK = [3, 6, 12, 24] as const;
 /** Earlier seasons: neutral greys, newest darkest, dashed, so this season stays the line you read. */
 const PAST_COLORS = ["#6B7570", "#9AA19D", "#C2C7C4"];
@@ -242,10 +252,10 @@ const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
 type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa }: {
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa, loading = false }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
   actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
-  seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[]; areaHa?: number | null;
+  seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[]; areaHa?: number | null; loading?: boolean;
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -334,7 +344,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
     <section className={`fc-card ixc is-${view}`}>
       <header className="ixc-bar">
         <span className="ixc-name" title={`Average of the field on each clear Sentinel-2 date · ${info.desc}`}>
-          <i style={{ background: tone }} /><b>{info.label}</b><span className="num">{rows.length} clear dates</span>
+          <i style={{ background: tone }} /><b>{info.label}</b>{!(loading && !has) && <span className="num">{rows.length} clear dates</span>}
         </span>
         <span className="ixc-sp" />
         {has && (
@@ -422,7 +432,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-      ) : <Empty>{empty}</Empty>}
+      ) : loading ? <ChartSkeleton /> : <Empty>{empty}</Empty>}
         {has && view === "line" && opts.shares && (
           <div className="ixc-cv">
             <div className="ixc-cv-hd"><b>Field by class</b><span>Share of the field in each legend class on every clear date</span></div>

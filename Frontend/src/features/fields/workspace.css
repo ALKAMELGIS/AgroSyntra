@@ -2140,3 +2140,14 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixc-stages .ixc-note { margin: 10px 0 0; }
 .ixc-stages .ixc-note a { color: var(--text-2); }
 .ixc-stage-note { margin: 8px 0 0; }
+/* index card while its first data loads */
+.ixc-skel { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 6px; }
+.ixc-skel-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.ixc-skel-kpis span { display: flex; flex-direction: column; gap: 8px; }
+.ixc-skel-kpis i, .ixc-skel-kpis b { display: block; border-radius: 6px; background: var(--surface-sunken); animation: ixc-pulse 1.4s ease-in-out infinite; }
+.ixc-skel-kpis i { width: 60%; height: 10px; } .ixc-skel-kpis b { width: 40%; height: 24px; }
+.ixc-skel svg { width: 100%; height: 200px; }
+.ixc-skel path { fill: none; stroke: var(--surface-sunken); stroke-width: 6; stroke-linecap: round; vector-effect: non-scaling-stroke; animation: ixc-pulse 1.4s ease-in-out infinite; }
+@keyframes ixc-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .ixc-skel-kpis i, .ixc-skel-kpis b, .ixc-skel path { animation: none; } }
+@media (max-width: 640px) { .ixc-skel-kpis { grid-template-columns: 1fr 1fr; } .ixc-skel svg { height: 150px; } }

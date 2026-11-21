@@ -1,6 +1,7 @@
 import { Columns2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { trackSegments, type FleetLive, type TrackT } from "@/features/fleet/types";
 import type { FleetLayer } from "@/gis/GisMap";
@@ -62,6 +63,7 @@ function Legend({ spec }: { spec: LegendSpec }) {
 
 export default function FieldsWorkspace() {
   const { fieldId, assetId } = useParams();
+  prefetchFieldObservations(fieldId); // the field's charts data starts now, with the rest of the page (once per field)
   const nav = useNavigate();
   const path = useLocation().pathname;
   const fleetMode = path.startsWith("/fleet");
