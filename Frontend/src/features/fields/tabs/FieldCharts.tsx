@@ -1,4 +1,4 @@
-import { Box, ChartLine, CloudRain, Grid2x2, Sprout, Thermometer } from "lucide-react";
+import { Box, ChartLine, CloudRain, Disc3, Grid2x2, Sprout, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
@@ -106,11 +106,12 @@ const Y_W = 40;
 
 /* ------------------------------------------------------------------ vegetation index over time */
 
-type IxView = "line" | "heat" | "sky";
+type IxView = "line" | "heat" | "sky" | "ring";
 const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
   { key: "line", label: "Line", icon: <ChartLine size={15} /> },
   { key: "heat", label: "Heatmap", icon: <Grid2x2 size={15} /> },
   { key: "sky", label: "3D skyline", icon: <Box size={15} /> },
+  { key: "ring", label: "3D pivot circle", icon: <Disc3 size={15} /> },
 ];
 
 export type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
@@ -178,6 +179,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty }
       </> : undefined}>
       {rows.length >= 2 && view === "heat" ? <IndexHeatmap {...viewProps} />
       : rows.length >= 2 && view === "sky" ? <IndexSkyline {...viewProps} />
+      : rows.length >= 2 && view === "ring" ? <IndexSkyline key="ring" {...viewProps} ring />
       : rows.length >= 2 ? (
         <div className="fc-plot fc-plot--lg">
           <ResponsiveContainer width="100%" height="100%">

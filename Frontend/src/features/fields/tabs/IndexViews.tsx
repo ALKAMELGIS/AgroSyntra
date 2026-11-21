@@ -122,7 +122,9 @@ const YAW0 = 0;
 const Z_MAX = 6; // height of the highest prism, in cell units
 const TAU = Math.PI * 2;
 
-export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps) {
+/** The calendar as a 3D skyline: a straight strip of weeks, or bent into a pivot circle (`ring`): one ring per
+    weekday (Monday inside), the weeks around it clockwise from the top, the same prisms, colours and read-out. */
+export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = false }: ViewProps & { ring?: boolean }) {
   const days = useMemo(() => dailySeries(rows, t0, t1), [rows, t0, t1]);
   const { weeks, months } = useMemo(() => calendar(days), [days]);
   const wrap = useRef<HTMLDivElement>(null);
@@ -141,30 +143,41 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
   const curIso = cur ? iso(dayStart(cur.t)) : null;
   const curDay = days.find((d) => d.iso === curIso) ?? null;
   const nW = weeks.length, cx = nW / 2, cy = 3.5;
-  const project = (x: number, y: number, z: number, a: number) => {
+  const R0 = 3.4, zTop = ring ? 4.5 : Z_MAX; // pivot: hub radius; rings one cell wide
+  /** Calendar cell coordinates (week x, weekday y) to ground coordinates around the centre. */
+  const ground = (x: number, y: number): [number, number] => {
+    if (!ring) return [x - cx, y - cy];
+    const th = (x / Math.max(nW, 1)) * TAU - Math.PI / 2, r = R0 + y;
+    return [r * Math.cos(th), r * Math.sin(th)];
+  };
+  const view = (gx: number, gy: number, z: number, a: number) => {
     const c = Math.cos(a), s = Math.sin(a);
-    const X = (x - cx) * c - (y - cy) * s, Y = (x - cx) * s + (y - cy) * c;
+    const X = gx * c - gy * s, Y = gx * s + gy * c;
     return { px: (X - Y) * 0.866, py: (X + Y) * 0.5 - z, depth: X + Y };
   };
+  const project = (x: number, y: number, z: number, a: number) => { const [gx, gy] = ground(x, y); return view(gx, gy, z, a); };
+  const circle = (r: number, a: number, n = 72) => Array.from({ length: n }, (_, i) => view(r * Math.cos((i / n) * TAU), r * Math.sin((i / n) * TAU), 0, a));
 
   // one frame that holds the whole calendar (and its month labels) at every angle: turning never clips or rescales it
   const frame = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let a = 0; a < TAU; a += TAU / 48)
-      for (const [x, y] of [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, 10.2], [-0.6, 10.2]])
-        for (const z of [0, Z_MAX + 0.3]) {
-          const p = project(x, y, z, a);
+      for (const [gx, gy] of ring
+        ? Array.from({ length: 24 }, (_, i) => [(R0 + 9.2) * Math.cos((i / 24) * TAU), (R0 + 9.2) * Math.sin((i / 24) * TAU)])
+        : [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, 10.2], [-0.6, 10.2]].map(([x, y]) => ground(x, y)))
+        for (const z of [0, zTop + (ring ? 1.6 : 0.3)]) {
+          const p = view(gx, gy, z, a);
           minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minY = Math.min(minY, p.py); maxY = Math.max(maxY, p.py);
         }
-    const pad = 8, k = (W - pad * 2) / (maxX - minX);
+    const pad = ring ? 30 : 8, k = (W - pad * 2) / (maxX - minX); // pivot: room for the month names at the sides
     const H = Math.round(Math.min(Math.max((maxY - minY) * k + pad * 2 + 10, 200), 420));
     const k2 = Math.min(k, (H - pad * 2 - 10) / (maxY - minY));
     return { k: k2, H, ox: W / 2 - ((minX + maxX) / 2) * k2, oy: H / 2 - ((minY + maxY) / 2) * k2 - 4 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nW, W]);
+  }, [nW, W, ring]);
 
   const scene = useMemo(() => {
-    const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * Z_MAX;
+    const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * zTop;
     const items: { d: IxDay; depth: number; faces: { pts: { px: number; py: number }[]; shade: number }[] }[] = [];
     weeks.forEach((w, x) => w.forEach((d, y) => {
       if (!d) return;
@@ -181,23 +194,31 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
       items.push({ d, depth: project(x + 0.5, y + 0.5, 0, yaw).depth, faces });
     }));
     items.sort((a, b) => a.depth - b.depth);
-    const labels = months.map((m) => { const p = project(m.col + 0.5, 9.4, 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
-    return { items, labels };
+    const base = ring ? { disc: circle(R0 + 7.35, yaw), hub: circle(R0 - 0.25, yaw, 48) } : null;
+    const labels = months.map((m) => {
+      // pivot: a month on the far side would sit behind its own bars, so it floats just above the tallest one there
+      const back = ring && project(m.col + 0.5, 8.3, 0, yaw).depth < -2;
+      const p = project(m.col + 0.5, ring ? 8.3 : 9.4, back ? zTop + 1.1 : 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
+    return { items, labels, base };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weeks, months, yaw, lo, hi, frame]);
+  }, [weeks, months, yaw, lo, hi, frame, ring]);
   const P = (p: { px: number; py: number }) => `${(p.px * frame.k + frame.ox).toFixed(1)},${(p.py * frame.k + frame.oy).toFixed(1)}`;
   const turn = (d: number) => setYaw((a) => a + d);
   const deg = Math.round((((yaw % TAU) + TAU) % TAU) * 180 / Math.PI);
 
   return (
-    <div className="ixv-sky3" ref={wrap}>
-      <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`Index per day in 3D, turned ${deg}°`}
+    <div className={`ixv-sky3${ring ? " is-ring" : ""}`} ref={wrap}>
+      <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`Index per day in 3D${ring ? ", pivot circle" : ""}, turned ${deg}°`}
         className={dragging ? "is-drag" : undefined}
         onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetic or ended pointer */ } drag.current = { x: e.clientX, yaw, moved: false }; setDragging(true); }}
         onPointerMove={(e) => { const g = drag.current; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.moved = true; setYaw(g.yaw + ((e.clientX - g.x) / W) * TAU); }}
         onPointerUp={() => { drag.current = null; setDragging(false); }} onPointerCancel={() => { drag.current = null; setDragging(false); }}
         onDoubleClick={() => setYaw(YAW0)} onMouseLeave={() => setHot(null)}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); turn(-TAU / 24); } else if (e.key === "ArrowRight") { e.preventDefault(); turn(TAU / 24); } else if (e.key === "Home") setYaw(YAW0); }}>
+        {scene.base && <>
+          <polygon className="ixv-disc" points={scene.base.disc.map(P).join(" ")} />
+          <polygon className="ixv-hub" points={scene.base.hub.map(P).join(" ")} />
+        </>}
         {scene.items.map((it) => {
           const col = it.d.v == null ? "var(--ixv-nil)" : it.d.est ? `color-mix(in srgb, ${rampColor(it.d.v, lo, hi)} 58%, var(--surface))` : rampColor(it.d.v, lo, hi);
           const cls = `ixv-p${it.d.iso === curIso ? " is-cur" : ""}${hot && hot.iso === it.d.iso ? " is-hot" : ""}`;

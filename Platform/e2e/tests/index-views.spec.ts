@@ -24,7 +24,7 @@ for (const ar of [false, true]) {
     const card = page.locator(".fc-card").filter({ has: page.locator(".ixv-switch") }).first();
     await expect(card).toBeAttached({ timeout: 30_000 });
     const tabs = card.locator(".ixv-switch [role=tab]");
-    await expect(tabs).toHaveCount(3);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
     await expect(card.locator(".fc-plot")).toBeAttached();
     // the same figures as the map's Time series panel
@@ -69,6 +69,16 @@ for (const ar of [false, true]) {
     for (const dx of [30, 60, 90]) await sky.dispatchEvent("pointermove", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0 + dx, clientY: y0, bubbles: true });
     await sky.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0 + 90, clientY: y0, bubbles: true });
     expect(await card.locator(".ixv-p polygon").first().getAttribute("points")).not.toBe(before);
+    // pivot circle: the same days as rings, whole at any angle, turned by a drag
+    await tabs.nth(3).evaluate((e: HTMLElement) => e.click());
+    await expect(card.locator(".ixv-sky3.is-ring > svg .ixv-disc")).toBeAttached();
+    expect(await card.locator(".ixv-sky3.is-ring .ixv-p").count()).toBeGreaterThan(0);
+    await card.locator(".ixv-sky3.is-ring > svg").scrollIntoViewIfNeeded();
+    await inside();
+    for (let k = 0; k < 2; k++) await card.getByRole("button", { name: ar ? "تدوير لليمين" : "Turn right" }).click();
+    await inside();
+    await tabs.nth(2).evaluate((e: HTMLElement) => e.click());
+
     // the choice is remembered
     await page.reload();
     await open();

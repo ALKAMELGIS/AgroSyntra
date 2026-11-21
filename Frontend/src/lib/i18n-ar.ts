@@ -580,6 +580,7 @@ const FLEET: Record<string, string> = {
   "Drag to turn 360° · double-click to reset": "اسحب للتدوير 360° · انقر مرتين للإعادة",
   "Point at a day to read it": "أشر إلى يوم لقراءة قيمته",
   "Turn left": "تدوير لليسار",
+  "3D pivot circle": "دائرة محورية ثلاثية الأبعاد",
   "Mon": "اثن",
   "Wed": "أرب",
   "Fri": "جمع",

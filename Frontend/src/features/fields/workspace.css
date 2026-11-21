@@ -2002,3 +2002,5 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .fc-card:has(.ixv-switch) .fc-head { flex-wrap: wrap; }
   .fc-card:has(.ixv-switch) .fc-actions { order: 3; flex-basis: 100%; justify-content: flex-start; }
 }
+.ixv-disc { fill: color-mix(in srgb, var(--text-3) 8%, transparent); stroke: var(--border); stroke-width: 1; }
+.ixv-hub { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; }
