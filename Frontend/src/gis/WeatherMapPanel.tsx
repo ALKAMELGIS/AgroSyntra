@@ -1,6 +1,6 @@
 import "./gis.css";
 import "./weather-panel.css";
-import { ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplet, Droplets, Eye, Gauge, Leaf, Moon, Sprout, Sun, SunMedium, Sunrise, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, CloudRain, Droplet, Droplets, Eye, Gauge, Leaf, Sprout, SunMedium, Sunrise, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Spinner } from "@/design-system/components";
 import { currentLang } from "@/lib/i18n";
@@ -32,14 +32,6 @@ function skyKind(code: number | null | undefined, rainMm = 0, cloud: number | nu
 const SKY_WORDS: Record<Kind, string> = {
   clear: "Clear sky", partly: "Partly cloudy", cloud: "Overcast", fog: "Fog", drizzle: "Drizzle", rain: "Rain", snow: "Snow", storm: "Thunderstorm",
 };
-function SkyIcon({ kind, night, size = 20 }: { kind: Kind; night?: boolean; size?: number }) {
-  const p = { size, "aria-hidden": true, strokeWidth: 1.5 } as const;
-  const icon: Record<Kind, ReactNode> = {
-    clear: night ? <Moon {...p} /> : <Sun {...p} />, partly: <CloudSun {...p} />, cloud: <Cloud {...p} />, fog: <CloudFog {...p} />,
-    drizzle: <CloudDrizzle {...p} />, rain: <CloudRain {...p} />, snow: <CloudSnow {...p} />, storm: <CloudLightning {...p} />,
-  };
-  return <span className={`wxp-sky wxp-sky-${kind}${night && kind === "clear" ? " is-night" : ""}`}>{icon[kind]}</span>;
-}
 
 /** Left-to-right isolate: signs, units and times keep their order inside Arabic text. */
 const ltr = (x: string) => `\u2066${x}\u2069`;
@@ -334,13 +326,6 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
               </button>
               {more && (
                 <div className="wxp wxc-more-body">
-                  <section className="wxp-card">
-                    <div className="wxp-card-head">
-                      <h3>Next 48 hours</h3>
-                      <span className="wxp-key"><i className="wxp-key-line" />Temperature<i className="wxp-key-bar" />Rain</span>
-                    </div>
-                    <HoursChart h={h} from={now} hours={Math.ceil(48 / step)} />
-                  </section>
                   {spray.length > 0 && (
                     <section className="wxp-card wxp-spray">
                       <div className="wxp-card-head">
@@ -365,32 +350,32 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
                     <Tile label="Cloud cover" value={pct(c?.cloud_cover)} />
                     {c?.pressure_msl != null && <Tile label="Pressure" value={`${Math.round(c.pressure_msl)} hPa`} />}
                     {uv != null && <Tile label="UV index" value={num(uv, 1)} sub={<span>{uvWord(uv)}</span>} />}
-                    {d?.et0_fao_evapotranspiration?.[0] != null && <Tile label="ET₀ today" value={`${num(d.et0_fao_evapotranspiration[0], 1)} mm`} sub={<span>Crop water use reference</span>} />}
+                    {d?.et0_fao_evapotranspiration?.[0] != null && <Tile label="ET₀ today" value={`${num(d.et0_fao_evapotranspiration[0], 1)} mm`} sub={<span>FAO-56 reference</span>} />}
                     {vpd != null && <Tile label="VPD" value={`${num(vpd, 2)} kPa`} sub={<span>{vpd > 1.6 ? "Plants under stress" : vpd < 0.4 ? "Disease risk" : "Comfortable"}</span>} />}
                     {soilT0 != null && <Tile label="Soil temperature" value={temp(soilT0)} sub={soilT6 != null ? <><span>{ltr("6 cm")}</span> {temp(soilT6)}</> : undefined} />}
                     {soilM1 != null && <Tile label="Soil moisture" value={pct(soilM1 * 100)} sub={soilM9 != null ? <><span>{ltr("3–9 cm")}</span> {pct(soilM9 * 100)}</> : undefined} />}
                     {daylight != null && <Tile label="Daylight" value={`${num(daylight, 1)} h`} />}
                     {c?.visibility != null && <Tile label="Visibility" value={`${num(c.visibility / 1000, 0)} km`} />}
                   </section>
-                  {week.rows.length > 7 && (
-                    <section className="wxp-card">
+                  <section className="wxp-card">
+                    <div className="wxp-card-head">
+                      <h3>Next 48 hours</h3>
+                      <span className="wxp-key"><i className="wxp-key-line" />Temperature<i className="wxp-key-bar" />Rain</span>
+                    </div>
+                    <HoursChart h={h} from={now} hours={Math.ceil(48 / step)} />
+                  </section>
+                  {week.rows.length > 4 && (
+                    <section className="wxp-card wxc-sec">
                       <div className="wxp-card-head"><h3>{week.rows.length} days</h3><span className="wxp-key">{dayDate(week.rows[0].day)} – {dayDate(week.rows[week.rows.length - 1].day)}</span></div>
-                      <ul className="wxp-week">
-                        <li className="wxp-week-head" aria-hidden>
-                          <span /><span /><span>Temperature</span><span>Rain</span><span>Wind</span><span className="wxp-opt">ET₀</span>
-                        </li>
+                      <ul className="wxp-week wxc-days wxc-days-16">
                         {week.rows.map((r) => (
                           <li key={r.day}>
-                            <span className="wxp-week-day"><b>{dayName(r.day, r.i)}</b><small>{dayDate(r.day)}</small></span>
-                            <SkyIcon kind={r.kind} />
-                            <span className="wxp-week-temp num">
-                              <span className="wxp-week-lo">{temp(r.lo)}</span>
-                              <span className="wxp-week-bar"><i style={{ insetInlineStart: `${((r.lo - week.lo) / wspan) * 100}%`, width: `${Math.max(4, ((r.hi - r.lo) / wspan) * 100)}%` }} /></span>
-                              <span>{temp(r.hi)}</span>
-                            </span>
-                            <span className={`num${r.rain >= 0.1 ? " wxp-wet" : ""}`}>{mm(r.rain)}{r.pop != null && r.pop > 0 ? <small> {pct(r.pop)}</small> : null}</span>
-                            <span className="num">{r.wind != null ? <>{windArrow(r.dir)} {wind(r.wind)}</> : "—"}{r.gust != null && <small className="wxp-opt"> ↑{wind(r.gust)}</small>}</span>
-                            <span className="num wxp-opt">{r.et0 != null ? `${num(r.et0, 1)} mm` : "—"}</span>
+                            <span className="wxc-day">{dayName(r.day, r.i)}</span>
+                            <AnimatedSky kind={r.kind} size={16} />
+                            <span className="wxc-pop num">{r.rain >= 0.1 ? mm(r.rain) : ""}</span>
+                            <span className="wxc-lo num">{deg(r.lo)}</span>
+                            <span className="wxc-bar"><i style={{ insetInlineStart: `${((r.lo - week.lo) / wspan) * 100}%`, width: `${Math.max(4, ((r.hi - r.lo) / wspan) * 100)}%`, background: tempGradient(r.lo, r.hi) }} /></span>
+                            <span className="wxc-hi num">{deg(r.hi)}</span>
                           </li>
                         ))}
                       </ul>

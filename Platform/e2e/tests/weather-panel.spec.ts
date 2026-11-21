@@ -39,7 +39,7 @@ for (const ar of [false, true]) {
     const box = (await panel.boundingBox())!;
     if (test.info().project.name !== "phone") expect(box.width).toBeGreaterThan(box.height);
     await page.locator(".wxc-more-btn").click();
-    await expect(page.locator(".wxc-days")).toHaveCount(0); // the details take the card's place
+    await expect(page.locator(".wxc-days:not(.wxc-days-16)")).toHaveCount(0); // the details take the card's place
     await expect(page.locator(".wxp-chart-hit button")).toHaveCount(48);
     await expect(page.locator(".wxp-spray-strip span")).toHaveCount(24);
     for (const label of ar ? ["الضغط", "مؤشر الأشعة فوق البنفسجية", "حرارة التربة", "رطوبة التربة"] : ["Pressure", "UV index", "Soil temperature", "Soil moisture"]) {
@@ -50,6 +50,10 @@ for (const ar of [false, true]) {
     await expect(page.locator(".wxp-foot")).toContainText("Open-Meteo");
     await page.locator(".wxp-chart-hit button").nth(10).hover();
     await expect(page.locator(".wxp-tip")).toBeVisible();
+    await page.locator(".wxp-chart-hit button").first().hover({ position: { x: 1, y: 1 } }).catch(() => {});
+    await page.mouse.move(2, 2);
+    await page.locator(".wxc-more-btn").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/weather-card-${ar ? "ar" : "en"}-${test.info().project.name}-farm.png` });
     await page.locator(".wxc-more-btn").click(); // back to the card
     await expect(page.locator(".wxc-days li")).toHaveCount(4);
     // the panel fits the window and scrolls inside itself

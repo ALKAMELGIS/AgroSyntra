@@ -154,12 +154,8 @@
 /* farm details replace the card's content (same width, the card scrolls) instead of making it taller */
 .wxc-more.is-open { border-block-start: 0; }
 .wxc-more.is-open .wxc-more-btn { padding-inline-end: 52px; border-block-end: 1px solid var(--border); }
-.wxc-more.is-open .wxc-more-body { padding-block-start: 12px; }
 .gis-weather-panel.wxc:has(.wxc-more.is-open) { max-height: min(100%, 620px); }
-.wxc-more-body { padding: 0 12px 12px; display: grid; gap: 12px; }
-.wxc-more-body .wxp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wxc-more-body .wxp-week li { grid-template-columns: 64px 24px minmax(120px, 1fr) 64px; }
-.wxc-more-body .wxp-week .wxp-opt, .wxc-more-body .wxp-week li > span:nth-child(5) { display: none; }
+.wxc-more-body { padding: 0; display: block; }
 
 /* animated icons */
 .wxa { display: inline-grid; place-items: center; line-height: 0; }
@@ -195,3 +191,32 @@
   .wxc-days li { grid-template-columns: 44px 22px 36px 30px 1fr 30px; gap: 6px; }
 }
 .wxc-hours:not(.has-pop) .wxc-pop { display: none; }
+
+/* farm details: the same flat card language — sections on hairlines, no boxes inside the box */
+.wxc-more-body .wxp-card { margin: 0; padding: 14px 20px; border: 0; border-block-end: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+.wxc-more-body .wxp-card-head { margin: 0 0 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.wxc-more-body .wxp-card-head h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--text); }
+.wxc-more-body .wxp-key, .wxc-more-body .wxp-spray-verdict { font-size: 12px; color: var(--text-3); }
+.wxc-more-body .wxp-spray-verdict b { color: var(--text); font-weight: 500; }
+.wxc-more-body .wxp-spray-strip { gap: 2px; }
+.wxc-more-body .wxp-spray-strip span { height: 10px; border-radius: 3px; }
+.wxc-more-body .wxp-spray-axis { margin-block-start: 6px; font-size: 11px; color: var(--text-3); }
+.wxc-more-body .wxp-chart-plot { height: 96px; }
+.wxc-more-body .wxp-chart-axis { font-size: 11px; }
+/* readings: four to a row like the hours, label and icon quiet, value plain */
+.wxc-more-body .wxp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; padding: 4px 12px; border-block-end: 1px solid var(--border); }
+.wxc-more-body .wxp-tile { min-width: 0; padding: 10px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; display: grid; gap: 3px; align-content: start; }
+.wxc-more-body .wxp-tile-head { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-3); min-width: 0; }
+.wxc-more-body .wxp-tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxc-more-body .wxp-tile-icon svg { width: 13px; height: 13px; }
+.wxc-more-body .wxp-tile-value { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; }
+.wxc-more-body .wxp-tile-sub { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxc-more-body .wxc-days-16 { padding: 0; }
+.wxc-more-body .wxc-days-16 li { min-height: 30px; grid-template-columns: 52px 22px 52px 32px 1fr 32px; gap: 8px; border-top: 0; font-size: 13px; }
+.wxc-more-body .wxp-foot { margin: 0; padding: 10px 20px 14px; font-size: 11px; color: var(--text-3); }
+.gis-weather-panel.wxc:has(.wxc-more.is-open) { height: min(100%, 520px); }
+.wxc-more.is-open .wxc-more-btn { position: sticky; top: 0; z-index: 1; background: var(--surface, var(--bg)); }
+@media (max-width: 480px) {
+  .wxc-more-body .wxp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 8px; }
+  .wxc-more-body .wxp-card { padding: 12px 16px; }
+}
