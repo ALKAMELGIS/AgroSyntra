@@ -104,7 +104,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const baseTemp = stages?.base ?? 10;
   const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}&base_temp=${baseTemp}`, [field.id, period.start, baseTemp]);
   const [jobId, setJobId] = useState<string | null>(null);
-  const job = useJob(jobId, (j) => { setJobId(null); void obs.all.reloadSilent(); if (j.status !== "succeeded") toast(j.error ?? "History update failed", true); }, 1500);
+  const job = useJob(jobId, (j) => { setJobId(null); void obs.all.reloadSilent(); if (j.status !== "succeeded") toast(j.error ?? "History update failed", true); }, 1000);
   useEffect(() => { if (jobId && job?.status === "running") void obs.all.reloadSilent(); }, [jobId, job?.progress]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the page shows an index: make sure the map layer is one (the map drives hydration of the selected date)

@@ -131,14 +131,39 @@ THUMB_INDICES = {"ndvi"}
 
 def _search_range(g, start: date, end: date, max_cloud: float) -> list[dict]:
     """Every scene of a range: searched in windows of 120 days, so no part of a long range is cut by the search limit."""
-    out: dict[str, dict] = {}
-    a = start
+    wins, a = [], start
     while a <= end:
         b = min(end, a + timedelta(days=119))
-        for sc in sentinel.search_scenes(g, a, b, max_cloud=max_cloud, limit=100):
-            out[sc["id"]] = sc
+        wins.append((a, b))
         a = b + timedelta(days=1)
+    out: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=min(6, len(wins) or 1)) as pool:  # the windows are searched at the same time
+        for found in pool.map(lambda w: sentinel.search_scenes(g, w[0], w[1], max_cloud=max_cloud, limit=100), wins):
+            for sc in found:
+                out[sc["id"]] = sc
     return sorted(out.values(), key=lambda s: s["date"])
+
+
+def _coarse_to_fine(items: list) -> list:
+    """The same items in the order that draws the whole range first and then fills it in: last, first, middle,
+    quarters, eighths… A chart refreshed while they are read shows the full period's shape after a few dates."""
+    n = len(items)
+    if n <= 2:
+        return items[::-1]
+    order, seen, spans = [n - 1, 0], {n - 1, 0}, [(0, n - 1)]
+    while spans:
+        nxt = []
+        for a, b in spans:
+            if b - a < 2:
+                continue
+            m = (a + b) // 2
+            if m not in seen:
+                seen.add(m)
+                order.append(m)
+            nxt += [(a, m), (m, b)]
+        spans = nxt
+    order += [i for i in range(n) if i not in seen]
+    return [items[i] for i in order]
 
 
 def _spread(items: list, n: int) -> list:
@@ -196,8 +221,8 @@ def _timeseries(db, job: Job) -> dict:
     # only what is still missing, then at most max_scenes of it spread evenly over the whole range (not the newest
     # ones: a long range would otherwise re-read its last months on every run and never reach its start)
     todo = _spread([(sc, ixs) for sc, ixs in work if ixs], p["max_scenes"])
-    # newest first: the dates in view (the strip opens on the latest) fill before the old ones
-    todo.sort(key=lambda w: w[0]["date"], reverse=True)
+    # newest date first, then the whole range from coarse to fine: the chart shows the period's shape almost at once
+    todo = _coarse_to_fine(sorted(todo, key=lambda w: w[0]["date"]))
     _progress(db, job)(0.02)
 
     def compute(item):
@@ -227,7 +252,7 @@ def _timeseries(db, job: Job) -> dict:
 
     done, skipped = len(work) - len(todo), 0
     on_progress = _progress(db, job)
-    with ThreadPoolExecutor(max_workers=min(12 if not with_images else 8, max(1, len(todo)))) as pool:
+    with ThreadPoolExecutor(max_workers=min(24 if not with_images else 8, max(1, len(todo)))) as pool:
         # each date is saved the moment it is ready (not in order), so the app shows it straight away
         for i, (sc, stats) in enumerate(f.result() for f in as_completed([pool.submit(compute, w) for w in todo])):
             if stats is None:
