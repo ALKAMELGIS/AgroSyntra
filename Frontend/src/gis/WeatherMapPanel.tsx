@@ -1,6 +1,6 @@
 import "./gis.css";
 import "./weather-panel.css";
-import { ChevronDown, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplet, Droplets, Eye, Gauge, Leaf, Moon, Sprout, Sun, SunMedium, Sunrise, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplet, Droplets, Eye, Gauge, Leaf, Moon, Sprout, Sun, SunMedium, Sunrise, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Spinner } from "@/design-system/components";
 import { currentLang } from "@/lib/i18n";
@@ -259,7 +259,7 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
       night: (h.is_day?.[i] ?? 1) === 0, t: h.temperature_2m[i], pop: h.precipitation_probability?.[i] ?? null,
     }));
   }, [h, now, step]);
-  const days = week.rows.slice(0, 7);
+  const days = week.rows.slice(0, 4); // today and the next three days, like a phone's weather card
   const dLo = days.length ? Math.min(...days.map((r) => r.lo)) : 0, dHi = days.length ? Math.max(...days.map((r) => r.hi)) : 1, dSpan = dHi - dLo || 1;
   const [more, setMore] = useState(false);
 
@@ -270,6 +270,7 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
       {error && <p className="wx-error wxc-wait">{error}</p>}
       {data && (
         <div className="wxc-scroll">
+          {!more && <>
           <header className="wxc-head">
             <div className="wxc-now">
               <p className="wxc-place"><b data-no-i18n>{fieldName}</b>{c?.time && <span><span>Updated</span> <span className="num">{ltr(hourOf(c.time))}</span></span>}</p>
@@ -319,15 +320,17 @@ export function WeatherMapPanel({ fieldName, data, loading, error, onClose }: {
             </ul>
           )}
 
+          </>}
           {h?.time?.length ? (
-            <section className="wxc-more">
+            <section className={`wxc-more${more ? " is-open" : ""}`}>
               <button type="button" className="wxc-more-btn" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+                {more && <ChevronLeft size={15} aria-hidden className="wxc-back" />}
                 <span>Farm details</span>
                 <span className="wxc-more-sum num">
                   {firstGood ? <><span>{spray[0]?.suitable ? "Spray now" : "Spray at"}</span>{!spray[0]?.suitable && <> {ltr(hourOf(firstGood.time))}</>}</> : spray.length ? <span>No spray hour</span> : null}
                   {d?.et0_fao_evapotranspiration?.[0] != null && <><span className="wxp-dot" aria-hidden>·</span>ET₀ {ltr(`${num(d.et0_fao_evapotranspiration[0], 1)} mm`)}</>}
                 </span>
-                <ChevronDown size={15} aria-hidden className="wxc-chev" />
+                {!more && <ChevronRight size={15} aria-hidden className="wxc-chev" />}
               </button>
               {more && (
                 <div className="wxp wxc-more-body">

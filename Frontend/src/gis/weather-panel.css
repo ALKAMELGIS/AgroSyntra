@@ -116,11 +116,11 @@
 .wxc-close:hover { background: var(--surface-2, rgba(0,0,0,.05)); color: var(--text); }
 .wxc-close:focus-visible { outline: 1px solid var(--accent, #2E7FC0); }
 
-.wxc-head { display: flex; justify-content: space-between; gap: 16px; padding: 20px 20px 16px; }
+.wxc-head { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px 14px; }
 .wxc-now { min-width: 0; }
 .wxc-place { margin: 0; display: flex; gap: 6px; align-items: baseline; font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
 .wxc-place b { color: var(--text-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.wxc-temp { margin: 4px 0 0; font-size: 56px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; color: var(--text); }
+.wxc-temp { margin: 2px 0 0; font-size: 52px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; color: var(--text); }
 .wxc-temp sup { font-size: 20px; font-weight: 400; letter-spacing: 0; color: var(--text-2); vertical-align: top; position: relative; top: 4px; margin-inline-start: 2px; }
 .wxc-cond { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--text); }
 .wxc-hl { color: var(--text-2); }
@@ -128,14 +128,14 @@
 .wxc-side > .wxa { margin-block-end: 6px; }
 .wxc-side svg.lucide { vertical-align: -2px; color: var(--text-3); }
 
-.wxc-hours { list-style: none; margin: 0; padding: 14px 12px; display: grid; grid-template-columns: repeat(6, 1fr); border-block: 1px solid var(--border); }
+.wxc-hours { list-style: none; margin: 0; padding: 12px 12px; display: grid; grid-template-columns: repeat(6, 1fr); border-block: 1px solid var(--border); }
 .wxc-hours li { display: grid; justify-items: center; gap: 6px; font-size: 12px; }
 .wxc-hr { color: var(--text-3); }
 .wxc-hours b { font-size: 14px; font-weight: 500; color: var(--text); }
 .wxc-pop { color: var(--wxc-rain); font-size: 12px; min-height: 16px; }
 
-.wxc-days { list-style: none; margin: 0; padding: 8px 20px 12px; }
-.wxc-days li { display: grid; grid-template-columns: 52px 24px 40px 32px 1fr 32px; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; }
+.wxc-days { list-style: none; margin: 0; padding: 6px 20px 8px; }
+.wxc-days li { display: grid; grid-template-columns: 52px 24px 40px 32px 1fr 32px; align-items: center; gap: 8px; min-height: 34px; font-size: 13px; }
 .wxc-day { color: var(--text); }
 .wxc-lo { color: var(--text-2); text-align: end; }
 .wxc-hi { color: var(--text); text-align: end; }
@@ -145,12 +145,17 @@
   background: var(--text); box-shadow: 0 0 0 2px var(--surface, var(--bg)); }
 
 .wxc-more { border-block-start: 1px solid var(--border); }
-.wxc-more-btn { width: 100%; display: flex; align-items: center; gap: 8px; padding: 12px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: start; }
+.wxc-more-btn { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: start; }
 .wxc-more-btn:hover { background: var(--surface-2, rgba(0,0,0,.03)); }
 .wxc-more-btn:focus-visible { outline: 1px solid var(--accent, #2E7FC0); outline-offset: -1px; }
 .wxc-more-sum { margin-inline-start: auto; color: var(--text-3); font-size: 12px; display: inline-flex; gap: 4px; }
-.wxc-chev { color: var(--text-3); transition: transform 160ms ease; }
-.wxc-more-btn[aria-expanded="true"] .wxc-chev { transform: rotate(180deg); }
+.wxc-chev, .wxc-back { color: var(--text-3); flex: none; }
+[dir="rtl"] .wxc-chev, [dir="rtl"] .wxc-back { transform: scaleX(-1); }
+/* farm details replace the card's content (same width, the card scrolls) instead of making it taller */
+.wxc-more.is-open { border-block-start: 0; }
+.wxc-more.is-open .wxc-more-btn { padding-inline-end: 52px; border-block-end: 1px solid var(--border); }
+.wxc-more.is-open .wxc-more-body { padding-block-start: 12px; }
+.gis-weather-panel.wxc:has(.wxc-more.is-open) { max-height: min(100%, 620px); }
 .wxc-more-body { padding: 0 12px 12px; display: grid; gap: 12px; }
 .wxc-more-body .wxp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wxc-more-body .wxp-week li { grid-template-columns: 64px 24px minmax(120px, 1fr) 64px; }

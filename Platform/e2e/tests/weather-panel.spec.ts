@@ -29,12 +29,17 @@ for (const ar of [false, true]) {
     expect(await page.evaluate(() => !!document.elementFromPoint(window.innerWidth / 2, 6)?.closest(".fd-weather-overlay, .gis-weather-overlay"))).toBe(true);
     await expect(page.locator(".wxc-hours li")).toHaveCount(6);
     await expect(page.locator(".wxc-hours li").first()).toContainText(ar ? "الآن" : "Now");
-    await expect(page.locator(".wxc-days li")).toHaveCount(7);
+    await expect(page.locator(".wxc-days li")).toHaveCount(4);
     await expect(page.locator(".wxc-days li").first().locator(".wxc-bar em")).toHaveCount(1);
-    expect(await page.locator(".wxc .wxa svg").count()).toBeGreaterThan(13); // every hour and day has its (moving) icon
+    expect(await page.locator(".wxc .wxa svg").count()).toBeGreaterThan(10); // every hour and day has its (moving) icon
     // farm details: closed at first, then the 48-hour chart, spraying hours, every reading with its icon, 16 days
     await expect(page.locator(".wxp-chart")).toHaveCount(0);
+    // a wide card like a phone's weather widget, not a tall column
+    await page.screenshot({ path: `test-results/weather-card-${ar ? "ar" : "en"}-${test.info().project.name}-card.png` });
+    const box = (await panel.boundingBox())!;
+    if (test.info().project.name !== "phone") expect(box.width).toBeGreaterThan(box.height);
     await page.locator(".wxc-more-btn").click();
+    await expect(page.locator(".wxc-days")).toHaveCount(0); // the details take the card's place
     await expect(page.locator(".wxp-chart-hit button")).toHaveCount(48);
     await expect(page.locator(".wxp-spray-strip span")).toHaveCount(24);
     for (const label of ar ? ["الضغط", "مؤشر الأشعة فوق البنفسجية", "حرارة التربة", "رطوبة التربة"] : ["Pressure", "UV index", "Soil temperature", "Soil moisture"]) {
@@ -45,7 +50,8 @@ for (const ar of [false, true]) {
     await expect(page.locator(".wxp-foot")).toContainText("Open-Meteo");
     await page.locator(".wxp-chart-hit button").nth(10).hover();
     await expect(page.locator(".wxp-tip")).toBeVisible();
-    await page.screenshot({ path: `test-results/weather-card-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
+    await page.locator(".wxc-more-btn").click(); // back to the card
+    await expect(page.locator(".wxc-days li")).toHaveCount(4);
     // the panel fits the window and scrolls inside itself
     const r = (await panel.boundingBox())!;
     const v = page.viewportSize()!;
