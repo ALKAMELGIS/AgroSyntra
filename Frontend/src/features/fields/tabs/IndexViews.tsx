@@ -15,7 +15,7 @@ const RAMP = ["#C9372C", "#F08A4B", "#F6D77A", "#A8D27A", "#3E9A5C", "#1F6B45"];
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** A colour scale through `colors`, from lo to hi. */
-export function rampOf(colors: string[]) {
+export function rampOf(colors: readonly string[]) {
   return (v: number, lo: number, hi: number): string => {
     const t = Math.max(0, Math.min(1, (v - lo) / Math.max(hi - lo, 1e-6))) * (colors.length - 1);
     const i = Math.min(colors.length - 2, Math.floor(t)), f = t - i;
@@ -25,7 +25,7 @@ export function rampOf(colors: string[]) {
 }
 /** Colour of a value on the index contrast ramp between lo and hi. */
 export const rampColor = rampOf(RAMP);
-export const cssRamp = (colors: string[]) => `linear-gradient(90deg, ${colors.join(", ")})`;
+export const cssRamp = (colors: readonly string[]) => `linear-gradient(90deg, ${colors.join(", ")})`;
 export const rampCss = `linear-gradient(90deg, ${RAMP.join(", ")})`;
 
 /** The calendar starts a week before the first clear date of the period, so no empty months lead it. */
@@ -78,6 +78,12 @@ function calendar(days: IxDay[]): Cal {
     const m = new Date(d.t).getMonth();
     if (m !== last) { if (months.length && c - months[months.length - 1].col < 3) months.pop(); months.push({ col: c, label: new Date(d.t).toLocaleDateString(undefined, { month: "short" }) }); last = m; }
   });
+  // a period a little over a year starts and ends in the same month: name both with their year
+  if (months.length > 1 && months[0].label === months[months.length - 1].label) {
+    const y = (c: number) => { const d = weeks[c].find(Boolean)!; return `${months.find((m) => m.col === c)!.label} ’${String(new Date(d.t).getFullYear()).slice(2)}`; };
+    const a = months[0], b = months[months.length - 1];
+    months[0] = { ...a, label: y(a.col) }; months[months.length - 1] = { ...b, label: y(b.col) };
+  }
   return { weeks, months };
 }
 

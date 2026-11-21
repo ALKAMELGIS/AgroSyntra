@@ -106,7 +106,7 @@ const Y_W = 40;
 
 /* ------------------------------------------------------------------ vegetation index over time */
 
-type IxView = "line" | "heat" | "sky" | "ring";
+export type IxView = "line" | "heat" | "sky" | "ring";
 const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
   { key: "line", label: "Line", icon: <ChartLine size={15} /> },
   { key: "heat", label: "Heatmap", icon: <Grid2x2 size={15} /> },
@@ -117,11 +117,11 @@ const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
 export type IxRow = { t: number; date: string; mean: number | null; band: [number, number]; o: Observation };
 
 /** The chosen view of a card, remembered per card in this browser. */
-function useCardView(key: string, def: IxView): [IxView, (v: IxView) => void] {
+export function useCardView(key: string, def: IxView): [IxView, (v: IxView) => void] {
   const [v, setV] = useState<IxView>(() => { try { return (localStorage.getItem(`ags.view.${key}`) as IxView) || def; } catch { return def; } });
   return [v, (x) => { setV(x); try { localStorage.setItem(`ags.view.${key}`, x); } catch { /* private mode */ } }];
 }
-function ViewSwitch({ view, onChange }: { view: IxView; onChange: (v: IxView) => void }) {
+export function ViewSwitch({ view, onChange }: { view: IxView; onChange: (v: IxView) => void }) {
   return (
     <div className="ixv-switch" role="tablist" aria-label="Chart view">
       {IX_VIEWS.map((v) => (
