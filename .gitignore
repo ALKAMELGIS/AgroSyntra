@@ -46,6 +46,7 @@ Thumbs.db
 
 # e2e runs
 Platform/e2e/test-results/
+Frontend/test-results/
 Platform/e2e/playwright-report/
 Mobile/android/.gradle/
 Mobile/android/build/
