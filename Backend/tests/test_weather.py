@@ -176,6 +176,13 @@ def test_field_weather_season_summary(client, make_account, monkeypatch):
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["gdd"] == 4 + 8 and d["precipitation_mm"] == 2.5 and len(d["days"]) == 2
+    # a two-year period of the field calendar (e.g. 2Y from January last year) is answered, not refused
+    from datetime import date, timedelta
+    old = (date.today() - timedelta(days=700)).isoformat()
+    r = client.get(f"/api/v1/fields/{fid}/weather/season?start={old}&base_temp=10", headers=a.h)
+    assert r.status_code == 200, r.text
+    r = client.get(f"/api/v1/fields/{fid}/weather/season?start={(date.today() - timedelta(days=1200)).isoformat()}", headers=a.h)
+    assert r.status_code == 400
 
 
 # ------------------------------------------------------------------ live (real OpenWeatherMap)
