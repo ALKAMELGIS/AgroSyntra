@@ -213,6 +213,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weeks, months, yaw, lo, hi, frame, ring]);
   const P = (p: { px: number; py: number }) => `${(p.px * frame.k + frame.ox).toFixed(1)},${(p.py * frame.k + frame.oy).toFixed(1)}`;
+  // the scene follows the hand: a drag (or arrow key) to the right turns the near side to the right
   const turn = (d: number) => setYaw((a) => a + d);
   const deg = Math.round((((yaw % TAU) + TAU) % TAU) * 180 / Math.PI);
 
@@ -221,10 +222,10 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
       <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`Index per day in 3D${ring ? ", pivot circle" : ""}, turned ${deg}°`}
         className={dragging ? "is-drag" : undefined}
         onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetic or ended pointer */ } drag.current = { x: e.clientX, yaw, moved: false }; setDragging(true); }}
-        onPointerMove={(e) => { const g = drag.current; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.moved = true; setYaw(g.yaw + ((e.clientX - g.x) / W) * TAU); }}
+        onPointerMove={(e) => { const g = drag.current; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.moved = true; setYaw(g.yaw - ((e.clientX - g.x) / W) * TAU); }}
         onPointerUp={() => { drag.current = null; setDragging(false); }} onPointerCancel={() => { drag.current = null; setDragging(false); }}
         onDoubleClick={() => setYaw(YAW0)} onMouseLeave={() => setHot(null)}
-        onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); turn(-TAU / 24); } else if (e.key === "ArrowRight") { e.preventDefault(); turn(TAU / 24); } else if (e.key === "Home") setYaw(YAW0); }}>
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); turn(TAU / 24); } else if (e.key === "ArrowRight") { e.preventDefault(); turn(-TAU / 24); } else if (e.key === "Home") setYaw(YAW0); }}>
         {scene.base && <>
           <polygon className="ixv-disc" points={scene.base.disc.map(P).join(" ")} />
           <polygon className="ixv-hub" points={scene.base.hub.map(P).join(" ")} />
@@ -233,7 +234,7 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick, ring = fal
           const col = it.d.v == null ? "var(--ixv-nil)" : it.d.est ? `color-mix(in srgb, ${rampColor(it.d.v, lo, hi)} 58%, var(--surface))` : rampColor(it.d.v, lo, hi);
           const cls = `ixv-p${it.d.iso === curIso ? " is-cur" : ""}${hot && hot.iso === it.d.iso ? " is-hot" : ""}`;
           return (
-            <g key={it.d.iso} className={cls}
+            <g key={it.d.iso} data-day={it.d.iso} className={cls}
               onPointerEnter={() => !drag.current && setHot(it.d)}
               onClick={() => { if (drag.current?.moved) return; setHot(it.d); if (it.d.row) onPick(it.d.row.o); }}>
               {it.faces.map((f, i) => (

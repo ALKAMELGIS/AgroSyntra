@@ -66,6 +66,17 @@ for (const ar of [false, true]) {
     for (let k = 0; k < 6; k++) await page.keyboard.press("ArrowRight");
     await inside(); // 90°
     const before = await card.locator(".ixv-p polygon").first().getAttribute("points");
+    // the turn follows the hand: drag right and the nearest prism (drawn last) moves right on screen
+    const near = await card.locator(".ixv-p").last().getAttribute("data-day");
+    const nx = async () => { const b = (await card.locator(`.ixv-p[data-day="${near}"] polygon`).last().boundingBox())!; return b.x + b.width / 2; };
+    const xBefore = await nx();
+    {
+      const cx = svg.x + svg.width / 2, cy = svg.y + svg.height / 2;
+      await sky.dispatchEvent("pointerdown", { pointerId: 9, pointerType: "mouse", isPrimary: true, clientX: cx, clientY: cy, bubbles: true });
+      await sky.dispatchEvent("pointermove", { pointerId: 9, pointerType: "mouse", isPrimary: true, clientX: cx + 25, clientY: cy, bubbles: true });
+      await sky.dispatchEvent("pointerup", { pointerId: 9, pointerType: "mouse", isPrimary: true, clientX: cx + 25, clientY: cy, bubbles: true });
+    }
+    expect(await nx()).toBeGreaterThan(xBefore);
     // a finger (or mouse) drag across the chart turns it
     const x0 = svg.x + svg.width / 2, y0 = svg.y + svg.height / 2;
     await sky.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0, clientY: y0, bubbles: true });
