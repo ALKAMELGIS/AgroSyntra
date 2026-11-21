@@ -36,6 +36,7 @@ def save_observation(db, org_id, field_id, scene: dict, index: str, result: dict
     obs.mean, obs.median, obs.std = st["mean"], st["median"], st["std"]
     obs.p10, obs.p90, obs.min, obs.max = st["p10"], st["p90"], st["min"], st["max"]
     obs.valid_fraction, obs.scene_cloud_cover = st["valid_fraction"], scene.get("cloud_cover")
+    obs.class_shares = st.get("class_shares")
     db.flush()
     return obs
 
@@ -128,6 +129,13 @@ def save_zone_map(db, job: Job, field: Field, out: dict, *, source: str, method:
 THUMB_INDICES = {"ndvi"}
 
 
+def _has_classes(ix: str) -> bool:
+    from app.services import index_classes
+
+    sc = index_classes.scheme(ix)
+    return bool(sc and sc.get("classes"))
+
+
 def _timeseries(db, job: Job) -> dict:
     """Index statistics for every clear scene in a date range. Scenes are read concurrently (each read is several
     ranged HTTP requests); every requested index of a scene comes from that one read. Already stored (scene, index)
@@ -142,11 +150,13 @@ def _timeseries(db, job: Job) -> dict:
     with_images = set(p["indices"]) if p.get("images") else set() if p.get("images") is False else THUMB_INDICES
     existing: dict[str, set[str]] = {}
     rows = db.execute(
-        select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction, IndexObservation.p10, IndexObservation.p90).where(
+        select(IndexObservation.scene_id, IndexObservation.index, IndexObservation.image_key, IndexObservation.valid_fraction, IndexObservation.class_shares).where(
             IndexObservation.field_id == field.id
         )
     )
-    for sid, ix, key, vf, _p10, _p90 in rows:
+    for sid, ix, key, vf, shares in rows:
+        if vf and vf >= 0.05 and shares is None and _has_classes(ix):
+            continue  # analysed before class shares were counted: read it once more
         if (
             ix in with_images
             and vf
@@ -177,7 +187,7 @@ def _timeseries(db, job: Job) -> dict:
         out = {}
         for ix in ixs:
             values = indices.compute(ix, stack.bands)
-            r: dict = {"stats": indices.statistics(values, stack.valid, stack.inside)}
+            r: dict = {"stats": indices.statistics(values, stack.valid, stack.inside, ix)}
             if ix in with_images and stack.valid.any():
                 # the default layer gets map/thumbnail images straight away (the timeline cards show the real raster)
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]

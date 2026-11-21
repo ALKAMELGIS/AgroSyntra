@@ -5,7 +5,7 @@ import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
-import { classOf, INDEX_INFO, indexColor, indexStops, type FieldIndex } from "../indices";
+import { classOf, INDEX_INFO, indexClasses, indexColor, indexStops, type FieldIndex } from "../indices";
 import { COMPARE_COLORS, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
 import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
 
@@ -213,10 +213,10 @@ const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
 type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons }: {
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
   actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
-  seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[];
+  seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[]; areaHa?: number | null;
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -249,6 +249,10 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   // field uniformity: coefficient of variation (std ÷ mean) of each clear date, in %
   const cvRows = useMemo(() => rows.filter((r) => r.o.std != null && r.mean != null && Math.abs(r.mean) > 0.05)
     .map((r) => ({ t: r.t, date: r.date, cv: (Math.abs(r.o.std as number) / Math.abs(r.mean as number)) * 100 })), [rows]);
+  // share of the field in each legend class, counted from the pixels when each image was analysed
+  const classes = indexClasses(ix);
+  const shareRows = useMemo(() => (classes ? rows.filter((r) => Array.isArray(r.o.class_shares) && r.o.class_shares.length === classes.length)
+    .map((r) => ({ t: r.t, date: r.date, ...Object.fromEntries((r.o.class_shares as number[]).map((v, i) => [`s${i}`, v * 100])) })) : []), [rows, classes]);
   const cvTop = Math.max(30, Math.ceil(Math.max(0, ...cvRows.map((r) => r.cv)) / 10) * 10);
   // the period strip's window: the line chart shows that part of the period
   const zoomed = opts.strip && view === "line";
@@ -390,6 +394,37 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
           </ResponsiveContainer>
         </div>
       ) : <Empty>{empty}</Empty>}
+        {has && view === "line" && opts.shares && (
+          <div className="ixc-cv">
+            <div className="ixc-cv-hd"><b>Field by class</b><span>Share of the field in each legend class on every clear date</span></div>
+            {!classes ? <p className="ixc-note">This index has no named classes</p>
+            : shareRows.length < 2 ? <p className="ixc-note">Counted from the next image analysis on — refresh the series to fill it</p> : (
+            <div className="ixc-cv-plot ixc-share-plot">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={shareRows} margin={{ ...MARGIN, top: 4 }}>
+                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={8} />
+                  <YAxis {...axis} width={Y_W} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v: number) => `${v}%`} />
+                  <Tooltip cursor={cursorLine} content={({ active, payload }) => {
+                    const r = payload?.[0]?.payload as Record<string, number | string> | undefined;
+                    if (!active || !r) return null;
+                    const ar = currentLang() === "ar";
+                    return <Tip title={date(r.date as string)} rows={classes!.map((c, i) => ({ c, v: r[`s${i}`] as number })).filter((x) => x.v >= 0.5).reverse().map(({ c, v }) => ({
+                      color: c.color, label: ar ? c.ar : c.en, value: `${num(v, 0)} %${areaHa ? ` · ${num((v / 100) * areaHa, 1)} ha` : ""}` }))} />;
+                  }} />
+                  {classes.map((c, i) => (
+                    <Area key={i} type="linear" dataKey={`s${i}`} stackId="cls" stroke="none" fill={c.color} fillOpacity={0.92} isAnimationActive={false} activeDot={false} />
+                  ))}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>)}
+            {classes && shareRows.length >= 2 && (
+              <div className="ixc-cv-key" data-no-i18n>
+                {classes.map((c, i) => ({ c, i })).filter(({ i }) => shareRows.some((r) => Number((r as unknown as Record<string, unknown>)[`s${i}`] ?? 0) >= 0.5)).reverse()
+                  .map(({ c, i }) => <span key={i}><i style={{ background: c.color }} />{currentLang() === "ar" ? c.ar : c.en}</span>)}
+              </div>
+            )}
+          </div>
+        )}
         {has && view === "line" && opts.cv && (
           <div className="ixc-cv">
             <div className="ixc-cv-hd"><b>Field uniformity</b><span>How much the field differs inside · CV = spread ÷ average</span></div>

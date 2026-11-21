@@ -45,6 +45,8 @@ def test_timeseries_job_success(client, make_account, owner, fake_sentinel):
     assert len(ndvi) == 6 and len(ndmi) == 6
     assert [o["date"] for o in ndvi] == sorted(o["date"] for o in ndvi)
     assert all(0.2 < o["mean"] < 0.95 and o["valid_fraction"] == 1.0 for o in ndvi)
+    # every clear date carries the share of the field in each legend class (they add up to the whole field)
+    assert all(o["class_shares"] and abs(sum(o["class_shares"]) - 1) < 0.01 for o in ndvi + ndmi)
     # NDVI (the default layer) gets map + timeline thumbnail images; other indices store statistics only
     assert ndvi[0]["image_url"] and ndvi[0]["contrast_url"] and ndmi[0]["image_url"] is None
     # re-running reuses stored observations instead of recomputing

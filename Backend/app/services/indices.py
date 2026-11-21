@@ -448,13 +448,29 @@ def composite_png(bands: dict[str, np.ndarray], inside: np.ndarray, layer: str, 
     return buf.getvalue()
 
 
-def statistics(values: np.ndarray, valid: np.ndarray, inside: np.ndarray) -> dict[str, float | None]:
+def class_shares(index: str | None, v: np.ndarray) -> list[float] | None:
+    """Share of the field's clear pixels in each class of the index colour standard (low to high values), the same
+    breaks as the map legend; None for an index without published classes."""
+    if not index or v.size == 0:
+        return None
+    from app.services import index_classes  # local: the standard is a data file, read once
+
+    sc = index_classes.scheme(index)
+    if not sc or not sc.get("classes"):
+        return None
+    breaks = [c["lo"] for c in sc["classes"][1:]]  # inner edges, ascending
+    counts = np.bincount(np.digitize(v, breaks), minlength=len(sc["classes"]))
+    return [round(float(c) / v.size, 4) for c in counts]
+
+
+def statistics(values: np.ndarray, valid: np.ndarray, inside: np.ndarray, index: str | None = None) -> dict[str, float | None]:
     n_inside = int(inside.sum())
     v = values[valid]
     if v.size == 0:
-        return {"mean": None, "median": None, "std": None, "p10": None, "p90": None, "min": None, "max": None, "valid_fraction": 0.0, "pixels": n_inside}
+        return {"mean": None, "median": None, "std": None, "p10": None, "p90": None, "min": None, "max": None, "valid_fraction": 0.0, "pixels": n_inside, "class_shares": None}
     p10, med, p90 = np.percentile(v, [10, 50, 90])
     return {
+        "class_shares": class_shares(index, v),
         "mean": round(float(v.mean()), 4),
         "median": round(float(med), 4),
         "std": round(float(v.std()), 4),
@@ -677,7 +693,7 @@ def analyze(scene: dict, geom4326, index: str, stretch: str = "absolute") -> dic
         raise BadRequest(f"Unknown layer '{index}'. Use one of {LAYERS}")
     stack = read_bands_cached(scene, geom4326, list(INDEX_BANDS[index]))
     values = compute(index, stack.bands)
-    stats = statistics(values, stack.valid, stack.inside)
+    stats = statistics(values, stack.valid, stack.inside, index)
     ramp = RAMPS[INDEX_DEFS[index]["ramp"]]
     vmin, vmax = render_range(index, values, stack.valid, stretch)
     cmin, cmax = render_range(index, values, stack.valid, "relative")

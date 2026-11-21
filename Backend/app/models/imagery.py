@@ -27,6 +27,7 @@ class IndexObservation(IdMixin, TimestampMixin, TenantMixin, Base):
     scene_cloud_cover: Mapped[float | None] = mapped_column(Float)
     image_key: Mapped[str | None] = mapped_column(String(300))
     corners: Mapped[list | None] = mapped_column(JSONB)  # [[lon,lat] x4] TL,TR,BR,BL
+    class_shares: Mapped[list | None] = mapped_column(JSONB)  # share of clear pixels per legend class, low to high
 
 
 class Job(IdMixin, TimestampMixin, TenantMixin, Base):

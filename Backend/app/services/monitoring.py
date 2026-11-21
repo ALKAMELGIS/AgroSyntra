@@ -151,7 +151,7 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
         res = {}
         for ix in ("ndvi", "ndmi"):
             v = indices.compute(ix, stack.bands)
-            r: dict = {"stats": indices.statistics(v, stack.valid, stack.inside)}
+            r: dict = {"stats": indices.statistics(v, stack.valid, stack.inside, ix)}
             if ix == "ndvi" and stack.valid.any():
                 ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
                 cmin, cmax = indices.render_range(ix, v, stack.valid, "relative")

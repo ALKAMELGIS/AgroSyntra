@@ -61,6 +61,7 @@ def _obs_out(o: IndexObservation) -> dict:
         "std": o.std,
         "p10": o.p10,
         "p90": o.p90,
+        "class_shares": o.class_shares,
         "min": o.min,
         "max": o.max,
         "valid_fraction": o.valid_fraction,
