@@ -43,19 +43,35 @@ for (const ar of [false, true]) {
 
     // 3D skyline: the same days as prisms, turned by dragging
     await tabs.nth(2).evaluate((e: HTMLElement) => e.click());
-    const sky = card.locator(".ixv-sky3 svg");
+    const sky = card.locator(".ixv-sky3 > svg");
     await sky.scrollIntoViewIfNeeded();
     expect(await card.locator(".ixv-p").count()).toBeGreaterThanOrEqual(await clear.count().catch(() => 0));
     const svg = (await sky.boundingBox())!;
     const box = (await card.boundingBox())!;
     expect(svg.width).toBeGreaterThan(box.width * 0.8); // fills the card on every screen
+    // nothing floats over the chart: the day reads in a line under it, and the whole shape stays inside the card at any angle
+    await expect(card.locator(".ixv-read")).toBeVisible();
+    const inside = async () => {
+      const r = (await sky.boundingBox())!;
+      const pts = await card.locator(".ixv-p polygon").evaluateAll((ps) => ps.flatMap((p) => { const b = (p as SVGGraphicsElement).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }));
+      expect(Math.min(...pts.filter((_, i) => i % 4 === 0))).toBeGreaterThanOrEqual(r.x - 1);
+      expect(Math.max(...pts.filter((_, i) => i % 4 === 1))).toBeLessThanOrEqual(r.x + r.width + 1);
+      expect(Math.min(...pts.filter((_, i) => i % 4 === 2))).toBeGreaterThanOrEqual(r.y - 1);
+      expect(Math.max(...pts.filter((_, i) => i % 4 === 3))).toBeLessThanOrEqual(r.y + r.height + 1);
+    };
+    await inside();
+    for (let k = 0; k < 3; k++) await card.getByRole("button", { name: ar ? "تدوير لليمين" : "Turn right" }).click();
+    await inside(); // 90°
     const before = await card.locator(".ixv-p polygon").first().getAttribute("points");
-    await page.mouse.move(svg.x + svg.width / 2, svg.y + svg.height / 2);
-    await page.mouse.down(); await page.mouse.move(svg.x + svg.width / 2 + 120, svg.y + svg.height / 2, { steps: 4 }); await page.mouse.up();
+    // a finger (or mouse) drag across the chart turns it
+    const x0 = svg.x + svg.width / 2, y0 = svg.y + svg.height / 2;
+    await sky.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0, clientY: y0, bubbles: true });
+    for (const dx of [30, 60, 90]) await sky.dispatchEvent("pointermove", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0 + dx, clientY: y0, bubbles: true });
+    await sky.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x0 + 90, clientY: y0, bubbles: true });
     expect(await card.locator(".ixv-p polygon").first().getAttribute("points")).not.toBe(before);
     // the choice is remembered
     await page.reload();
     await open();
-    await expect(page.locator(".ixv-sky3 svg")).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator(".ixv-sky3 > svg")).toBeAttached({ timeout: 30_000 });
   });
 }

@@ -1,3 +1,4 @@
+import { LocateFixed, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
@@ -66,16 +67,19 @@ function calendar(days: IxDay[]): Cal {
 
 type ViewProps = { ix: FieldIndex; rows: IxRow[]; t0: number; t1: number; lo: number; hi: number; cur: IxRow | null; onPick: (o: Observation) => void };
 
-function DayTip({ ix, d }: { ix: FieldIndex; d: IxDay }) {
-  const cls = classOf(ix, d.v);
+/** One fixed line under the chart for the day under the pointer (or the date on the map): nothing floats over the chart. */
+function Readout({ ix, d, lo, hi }: { ix: FieldIndex; d: IxDay | null; lo: number; hi: number }) {
+  const cls = d ? classOf(ix, d.v) : null;
   return (
-    <div className="viz-tip">
-      <div className="viz-tip-title">{date(d.iso)}</div>
-      {d.v == null ? <div className="viz-tip-hint">No clear date</div> : <>
-        <div className="viz-tip-row"><i style={{ background: "transparent" }} /><span className="viz-tip-name">{d.est ? "Estimated" : "Field average"}</span><b className="num">{num(d.v)}</b></div>
-        {cls && <div className="viz-tip-row"><i style={{ background: "transparent" }} /><span className="viz-tip-name">Class</span><b>{cls.en}</b></div>}
-        {d.row && <div className="viz-tip-row"><i style={{ background: "transparent" }} /><span className="viz-tip-name">Most of the field</span><b className="num">{num(d.row.band[0])} – {num(d.row.band[1])}</b></div>}
-        <div className="viz-tip-hint">{d.est ? "Between two clear dates" : "Click to show this date on the map"}</div>
+    <div className="ixv-read" aria-live="polite">
+      {!d ? <span className="ixv-read-hint">Point at a day to read it</span> : <>
+        <i style={{ background: d.v != null ? rampColor(d.v, lo, hi) : "var(--ixv-nil)" }} />
+        <b>{date(d.iso)}</b>
+        {d.v == null ? <span>No clear date</span> : <>
+          <span>{d.est ? "Estimated" : "Field average"} <b className="num">{num(d.v)}</b></span>
+          {cls && <span>{cls.en}</span>}
+          {d.row && <span>Most of the field <b className="num">{num(d.row.band[0])} – {num(d.row.band[1])}</b></span>}
+        </>}
       </>}
     </div>
   );
@@ -86,14 +90,14 @@ function DayTip({ ix, d }: { ix: FieldIndex; d: IxDay }) {
 export function IndexHeatmap({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps) {
   const days = useMemo(() => dailySeries(rows, t0, t1), [rows, t0, t1]);
   const { weeks, months } = useMemo(() => calendar(days), [days]);
-  const [tip, setTip] = useState<{ d: IxDay; x: number; y: number } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [hot, setHot] = useState<IxDay | null>(null);
   const curIso = cur ? iso(dayStart(cur.t)) : null;
+  const curDay = days.find((d) => d.iso === curIso) ?? null;
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [weeks.length]); // phones: open on the latest weeks
   return (
-    <div className="ixv-cal" ref={box} onMouseLeave={() => setTip(null)}>
-      <div className="ixv-cal-scroll" ref={scroller} onScroll={() => setTip(null)}>
+    <div className="ixv-cal" onMouseLeave={() => setHot(null)}>
+      <div className="ixv-cal-scroll" ref={scroller}>
       <div className="ixv-cal-grid" role="grid" aria-label="Index per day" style={{ gridTemplateColumns: `auto repeat(${weeks.length}, minmax(var(--ixv-cell-min), 1fr))` }}>
         {months.map((m) => <span key={m.col} className="ixv-cal-m" style={{ gridColumn: `${m.col + 2} / span 3` }}>{m.label}</span>)}
         {["Mon", "Wed", "Fri"].map((d, k) => <span key={d} className="ixv-cal-wd" style={{ gridRow: 2 + 2 * k }}>{d}</span>)}
@@ -102,12 +106,12 @@ export function IndexHeatmap({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
             className={`ixv-cal-cell${!d ? " is-pad" : d.v == null ? " is-nil" : d.est ? " is-est" : ""}${d && d.iso === curIso ? " is-cur" : ""}`}
             style={{ gridColumn: c + 2, gridRow: r + 2, ["--ink" as string]: d?.v != null ? rampColor(d.v, lo, hi) : undefined }}
             aria-label={d ? `${date(d.iso)}: ${d.v == null ? "no clear date" : `${num(d.v)}${d.est ? " estimated" : ""}`}` : undefined}
-            onMouseEnter={d ? (e) => { const a = e.currentTarget.getBoundingClientRect(), b = box.current!.getBoundingClientRect(); setTip({ d, x: a.left - b.left + a.width / 2, y: a.top - b.top }); } : undefined}
-            onClick={d?.row ? () => onPick(d.row!.o) : undefined} />
+            onPointerEnter={d ? () => setHot(d) : undefined}
+            onClick={d ? () => { setHot(d); if (d.row) onPick(d.row.o); } : undefined} />
         )))}
       </div>
       </div>
-      {tip && <div className="ixv-cal-tip" style={{ left: tip.x, top: tip.y }}><DayTip ix={ix} d={tip.d} /></div>}
+      <Readout ix={ix} d={hot ?? curDay} lo={lo} hi={hi} />
     </div>
   );
 }
@@ -115,6 +119,8 @@ export function IndexHeatmap({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
 /* ------------------------------------------------------------------ 3D skyline of the same calendar */
 
 const YAW0 = 0;
+const Z_MAX = 6; // height of the highest prism, in cell units
+const TAU = Math.PI * 2;
 
 export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProps) {
   const days = useMemo(() => dailySeries(rows, t0, t1), [rows, t0, t1]);
@@ -124,31 +130,47 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const H = W < 520 ? 240 : 290;
   const [yaw, setYaw] = useState(YAW0);
-  const drag = useRef<{ x: number; yaw: number } | null>(null);
-  const [hot, setHot] = useState<{ d: IxDay; x: number; y: number } | null>(null);
+  const drag = useRef<{ x: number; yaw: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [hot, setHot] = useState<IxDay | null>(null);
   const curIso = cur ? iso(dayStart(cur.t)) : null;
+  const curDay = days.find((d) => d.iso === curIso) ?? null;
+  const nW = weeks.length, cx = nW / 2, cy = 3.5;
+  const project = (x: number, y: number, z: number, a: number) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    const X = (x - cx) * c - (y - cy) * s, Y = (x - cx) * s + (y - cy) * c;
+    return { px: (X - Y) * 0.866, py: (X + Y) * 0.5 - z, depth: X + Y };
+  };
+
+  // one frame that holds the whole calendar (and its month labels) at every angle: turning never clips or rescales it
+  const frame = useMemo(() => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let a = 0; a < TAU; a += TAU / 48)
+      for (const [x, y] of [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, 10.2], [-0.6, 10.2]])
+        for (const z of [0, Z_MAX + 0.3]) {
+          const p = project(x, y, z, a);
+          minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minY = Math.min(minY, p.py); maxY = Math.max(maxY, p.py);
+        }
+    const pad = 8, k = (W - pad * 2) / (maxX - minX);
+    const H = Math.round(Math.min(Math.max((maxY - minY) * k + pad * 2 + 10, 200), 420));
+    const k2 = Math.min(k, (H - pad * 2 - 10) / (maxY - minY));
+    return { k: k2, H, ox: W / 2 - ((minX + maxX) / 2) * k2, oy: H / 2 - ((minY + maxY) / 2) * k2 - 4 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nW, W]);
 
   const scene = useMemo(() => {
-    const nW = weeks.length, cx = nW / 2, cy = 3.5;
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    const zMax = 6; // height of the highest prism, in cell units
-    const raw = (x: number, y: number, z: number) => {
-      const X = (x - cx) * c - (y - cy) * s, Y = (x - cx) * s + (y - cy) * c;
-      return { px: (X - Y) * 0.866, py: (X + Y) * 0.5 - z, depth: X + Y };
-    };
-    const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * zMax;
-    const items: { d: IxDay; depth: number; faces: { pts: { px: number; py: number }[]; shade: number }[]; top: { px: number; py: number } }[] = [];
+    const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * Z_MAX;
+    const items: { d: IxDay; depth: number; faces: { pts: { px: number; py: number }[]; shade: number }[] }[] = [];
     weeks.forEach((w, x) => w.forEach((d, y) => {
       if (!d) return;
       const h = d.v == null ? 0.08 : z(d.v), g = 0.1, x0 = x + g, x1 = x + 1 - g, y0 = y + g, y1 = y + 1 - g;
-      const b = [raw(x0, y0, 0), raw(x1, y0, 0), raw(x1, y1, 0), raw(x0, y1, 0)];
-      const t = [raw(x0, y0, h), raw(x1, y0, h), raw(x1, y1, h), raw(x0, y1, h)];
+      const b = [project(x0, y0, 0, yaw), project(x1, y0, 0, yaw), project(x1, y1, 0, yaw), project(x0, y1, 0, yaw)];
+      const t = [project(x0, y0, h, yaw), project(x1, y0, h, yaw), project(x1, y1, h, yaw), project(x0, y1, h, yaw)];
       const faces: { pts: { px: number; py: number }[]; shade: number }[] = [];
       for (let i = 0; i < 4; i++) {
         const j = (i + 1) % 4, pts = [b[i], b[j], t[j], t[i]];
@@ -156,35 +178,35 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
         if (area < 0) faces.push({ pts, shade: i % 2 ? 0.72 : 0.84 });
       }
       faces.push({ pts: t, shade: 1 });
-      items.push({ d, depth: raw(x + 0.5, y + 0.5, 0).depth, faces, top: raw(x + 0.5, y + 0.5, h) });
+      items.push({ d, depth: project(x + 0.5, y + 0.5, 0, yaw).depth, faces });
     }));
     items.sort((a, b) => a.depth - b.depth);
-    // fit to the box
-    const all = items.flatMap((it) => it.faces.flatMap((f) => f.pts));
-    const minX = Math.min(...all.map((p) => p.px)), maxX = Math.max(...all.map((p) => p.px));
-    const minY = Math.min(...all.map((p) => p.py)), maxY = Math.max(...all.map((p) => p.py));
-    const k = Math.min((W - 24) / Math.max(1, maxX - minX), (H - 40) / Math.max(1, maxY - minY));
-    const ox = (W - (maxX - minX) * k) / 2 - minX * k, oy = (H - 22 - (maxY - minY) * k) / 2 - minY * k + 4;
-    const P = (p: { px: number; py: number }) => `${(p.px * k + ox).toFixed(1)},${(p.py * k + oy).toFixed(1)}`;
-    const labels = months.map((m) => { const p = raw(m.col + 0.5, 7.6, 0); return { label: m.label, x: p.px * k + ox, y: p.py * k + oy + 12 }; });
-    return { items, P, labels, k, ox, oy };
-  }, [weeks, months, yaw, lo, hi, W, H]);
+    const labels = months.map((m) => { const p = project(m.col + 0.5, 9.4, 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
+    return { items, labels };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeks, months, yaw, lo, hi, frame]);
+  const P = (p: { px: number; py: number }) => `${(p.px * frame.k + frame.ox).toFixed(1)},${(p.py * frame.k + frame.oy).toFixed(1)}`;
+  const turn = (d: number) => setYaw((a) => a + d);
+  const deg = Math.round((((yaw % TAU) + TAU) % TAU) * 180 / Math.PI);
 
   return (
     <div className="ixv-sky3" ref={wrap}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Index per day in 3D" className={drag.current ? "is-drag" : undefined}
-        onPointerDown={(e) => { (e.currentTarget as Element).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, yaw }; }}
-        onPointerMove={(e) => { if (drag.current) setYaw(drag.current.yaw + (e.clientX - drag.current.x) * 0.008); }}
-        onPointerUp={() => { drag.current = null; }} onDoubleClick={() => setYaw(YAW0)} onMouseLeave={() => setHot(null)}>
+      <svg width={W} height={frame.H} viewBox={`0 0 ${W} ${frame.H}`} role="img" tabIndex={0} aria-label={`Index per day in 3D, turned ${deg}°`}
+        className={dragging ? "is-drag" : undefined}
+        onPointerDown={(e) => { try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetic or ended pointer */ } drag.current = { x: e.clientX, yaw, moved: false }; setDragging(true); }}
+        onPointerMove={(e) => { const g = drag.current; if (!g) return; if (Math.abs(e.clientX - g.x) > 3) g.moved = true; setYaw(g.yaw + ((e.clientX - g.x) / W) * TAU); }}
+        onPointerUp={() => { drag.current = null; setDragging(false); }} onPointerCancel={() => { drag.current = null; setDragging(false); }}
+        onDoubleClick={() => setYaw(YAW0)} onMouseLeave={() => setHot(null)}
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); turn(-TAU / 24); } else if (e.key === "ArrowRight") { e.preventDefault(); turn(TAU / 24); } else if (e.key === "Home") setYaw(YAW0); }}>
         {scene.items.map((it) => {
           const col = it.d.v == null ? "var(--ixv-nil)" : it.d.est ? `color-mix(in srgb, ${rampColor(it.d.v, lo, hi)} 58%, var(--surface))` : rampColor(it.d.v, lo, hi);
-          const cls = `ixv-p${it.d.est ? " is-est" : ""}${it.d.iso === curIso ? " is-cur" : ""}`;
+          const cls = `ixv-p${it.d.iso === curIso ? " is-cur" : ""}${hot && hot.iso === it.d.iso ? " is-hot" : ""}`;
           return (
             <g key={it.d.iso} className={cls}
-              onPointerEnter={() => !drag.current && setHot({ d: it.d, x: it.top.px * scene.k + scene.ox, y: it.top.py * scene.k + scene.oy })}
-              onClick={() => it.d.row && onPick(it.d.row.o)}>
+              onPointerEnter={() => !drag.current && setHot(it.d)}
+              onClick={() => { if (drag.current?.moved) return; setHot(it.d); if (it.d.row) onPick(it.d.row.o); }}>
               {it.faces.map((f, i) => (
-                <polygon key={i} points={f.pts.map(scene.P).join(" ")}
+                <polygon key={i} points={f.pts.map(P).join(" ")}
                   style={{ fill: f.shade === 1 ? col : `color-mix(in srgb, ${col} ${Math.round(f.shade * 100)}%, #000)` }} />
               ))}
             </g>
@@ -192,8 +214,14 @@ export function IndexSkyline({ ix, rows, t0, t1, lo, hi, cur, onPick }: ViewProp
         })}
         {scene.labels.map((l) => <text key={l.label + l.x} x={l.x} y={l.y} className="ixv-sky3-m" textAnchor="middle">{l.label}</text>)}
       </svg>
-      {hot && <div className="ixv-cal-tip" style={{ left: hot.x, top: hot.y }}><DayTip ix={ix} d={hot.d} /></div>}
-      <span className="ixv-sky3-hint">Drag to turn · double-click to reset</span>
+      <Readout ix={ix} d={hot ?? curDay} lo={lo} hi={hi} />
+      <div className="ixv-sky3-foot">
+        <button type="button" className="wx-icon-btn" aria-label="Turn left" title="Turn left" onClick={() => turn(-TAU / 12)}><RotateCcw size={15} /></button>
+        <button type="button" className="wx-icon-btn" aria-label="Turn right" title="Turn right" onClick={() => turn(TAU / 12)}><RotateCw size={15} /></button>
+        <button type="button" className="wx-icon-btn" aria-label="Reset view" title="Reset view" onClick={() => setYaw(YAW0)} disabled={deg === 0}><LocateFixed size={15} /></button>
+        <span className="ixv-sky3-hint">Drag to turn 360° · double-click to reset</span>
+        <span className="ixv-sky3-deg num" aria-hidden>{deg}°</span>
+      </div>
     </div>
   );
 }
