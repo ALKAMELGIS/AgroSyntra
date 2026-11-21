@@ -7,6 +7,7 @@ import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexClasses, indexColor, indexStops, type FieldIndex } from "../indices";
 import { COMPARE_COLORS, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
+import type { CropStages } from "../cropStages";
 import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
 
 /* Field analytics cards (Status tab): one card per subject — a header with the title and a one-line explanation, a
@@ -152,9 +153,35 @@ function TotalSwitch({ on, set }: { on: boolean; set: (v: boolean) => void }) {
 }
 
 /** This season accumulated, against the average of the same days in earlier years and their range (lowest–highest year). */
-function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0 }: {
+/** Where the crop is: each stage of its published table, reached on a date or still some degree-days away. */
+function CropStageList({ stages, cur, fromSowing }: { stages: CropStages; cur: { date: string; v: number }[]; fromSowing: boolean }) {
+  const ar = currentLang() === "ar";
+  if (!fromSowing) return <p className="ixc-note ixc-stage-note" data-no-i18n>{ar ? "اختر الفترة «هذا الموسم» (من تاريخ الزراعة) لرؤية مراحل المحصول" : "Choose This season (from sowing) to see the crop's stages"}</p>;
+  const now = cur[cur.length - 1]?.v ?? 0;
+  return (
+    <div className="ixc-stages" data-no-i18n>
+      <ol>
+        {stages.stages.map((s) => {
+          const hit = cur.find((c) => c.v >= s.gdd);
+          return (
+            <li key={s.key} className={hit ? "is-done" : ""}>
+              <i aria-hidden />
+              <b>{ar ? s.ar : s.en}</b>
+              <span className="num">{num(s.gdd, 0)} °C·d</span>
+              <span>{hit ? (ar ? `تحقق ${date(hit.date)}` : `reached ${date(hit.date)}`) : (ar ? `باقي ${num(s.gdd - now, 0)} °C·d` : `${num(s.gdd - now, 0)} °C·d to go`)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="ixc-note">{ar ? `القاعدة ${num(stages.base, stages.base % 1 ? 1 : 0)} °C · من تاريخ الزراعة · متوسط لصنف نموذجي، يتغير بالصنف والإجهاد · المصدر: ` : `Base ${num(stages.base, stages.base % 1 ? 1 : 0)} °C · from sowing · a typical variety; shifts with variety and stress · Source: `}
+        <a href={stages.source.url} target="_blank" rel="noopener noreferrer">{stages.source.label}</a></p>
+    </div>
+  );
+}
+
+function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0, marks }: {
   cur: { date: string; v: number }[]; norm: { date: string; mean: number; lo: number; hi: number }[]; years: number[];
-  unit: string; color: string; label: string; digits?: number;
+  unit: string; color: string; label: string; digits?: number; marks?: { y: number; label: string }[];
 }) {
   const data = useMemo(() => {
     const m = new Map<string, Record<string, unknown>>();
@@ -195,6 +222,8 @@ function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0 }
               ]} />;
             }} />
             <Area type="monotone" dataKey="range" stroke="none" fill="var(--text-3)" fillOpacity={0.12} isAnimationActive={false} activeDot={false} />
+            {/* stage thresholds: faint lines only — their names and dates are in the list under the chart */}
+            {marks?.map((m) => <ReferenceLine key={m.label} y={m.y} stroke="var(--text-3)" strokeOpacity={0.5} strokeDasharray="2 4" ifOverflow="extendDomain" />)}
             <Line type="monotone" dataKey="mean" stroke="var(--text-2)" strokeWidth={1.6} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
             <Line type="monotone" dataKey="cur" stroke={color} strokeWidth={2.4} dot={false} connectNulls isAnimationActive={false} activeDot={{ r: 4.5, stroke: "var(--surface)", strokeWidth: 2 }} />
           </ComposedChart>
@@ -563,7 +592,9 @@ export function RainCard({ days, period, loading, error, normals }: { days: WxDa
 const HEAT = ["#FEF0D9", "#FDD49E", "#FDBB84", "#FC8D59", "#E34A33", "#B30000"];
 const RAIN = ["#D6E9F7", "#9CCBEA", "#5AAFE0", "#2E7FC0", "#1B4F8A"];
 
-export function HeatCard({ days, baseTemp, loading, normals }: { days: WxDay[]; baseTemp: number; loading: boolean; normals?: WxNormals | null }) {
+export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing = false }: {
+  days: WxDay[]; baseTemp: number; loading: boolean; normals?: WxNormals | null; stages?: CropStages | null; fromSowing?: boolean;
+}) {
   const [amt, setAmt] = useCardView("heat-total", "line");
   const cum = amt === "table" && !!normals?.days.length;
   const heatTicks = useMemo(() => (days.length ? timeTicks(days[0].date, days[days.length - 1].date) : { ticks: [], fmt: (t: number) => String(t) }), [days]);
@@ -642,8 +673,16 @@ export function HeatCard({ days, baseTemp, loading, normals }: { days: WxDay[]; 
       {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
       : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />
       : known.length > 1 && view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
-      : known.length > 1 && view === "line" && cum ? <CumulativeVsNormal cur={(() => { let a = 0; return cells.filter((c) => c.gdd != null).map((c) => ({ date: c.date, v: (a += c.gdd as number) })); })()}
-          norm={normals!.days.map((n) => ({ date: n.date, mean: n.gdd_mean, lo: n.gdd_lo, hi: n.gdd_hi }))} years={normals!.years} unit="°C·d" color="var(--fc-heat)" label="heat" />
+      : known.length > 1 && view === "line" && cum ? (() => {
+        let a = 0;
+        const curCum = cells.filter((c) => c.gdd != null).map((c) => ({ date: c.date, v: (a += c.gdd as number) }));
+        const show = !!stages && fromSowing;
+        return <>
+          <CumulativeVsNormal cur={curCum} marks={show ? stages!.stages.map((s) => ({ y: s.gdd, label: currentLang() === "ar" ? s.ar : s.en })) : undefined}
+            norm={normals!.days.map((n) => ({ date: n.date, mean: n.gdd_mean, lo: n.gdd_lo, hi: n.gdd_hi }))} years={normals!.years} unit="°C·d" color="var(--fc-heat)" label="heat" />
+          {stages && <CropStageList stages={stages} cur={curCum} fromSowing={fromSowing} />}
+        </>;
+      })()
       : known.length > 1 && view === "line" ? (
         <div className="fc-plot">
           <ResponsiveContainer width="100%" height="100%">

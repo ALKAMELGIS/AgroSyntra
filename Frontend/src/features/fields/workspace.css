@@ -2129,3 +2129,14 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixc-verdict .is-down { color: var(--c-danger, #B42318); font-weight: 500; }
 .fc-card .fc-actions .ixc-range { margin-inline-end: 6px; }
 .fc-key .ixc-dash { display: inline-block; width: 14px; height: 2px; border-radius: 1px; }
+/* crop stages on the season total of heat units */
+.ixc-stages { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.ixc-stages ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 16px; }
+.ixc-stages li { display: grid; grid-template-columns: 12px 1fr; column-gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--text-2); }
+.ixc-stages li > i { grid-row: span 3; align-self: start; margin-top: 4px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text-3); }
+.ixc-stages li.is-done > i { background: var(--fc-heat); border-color: var(--fc-heat); }
+.ixc-stages li b { color: var(--text); font-weight: 600; }
+.ixc-stages li .num { color: var(--text-3); font-size: 11.5px; }
+.ixc-stages .ixc-note { margin: 10px 0 0; }
+.ixc-stages .ixc-note a { color: var(--text-2); }
+.ixc-stage-note { margin: 8px 0 0; }

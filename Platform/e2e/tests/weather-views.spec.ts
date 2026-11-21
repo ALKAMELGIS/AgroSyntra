@@ -36,6 +36,8 @@ for (const ar of [false, true]) {
         await tot.click();
         await expect(card.locator(".ixc-verdict")).toBeVisible();
         await expect(card.locator(".fc-plot .recharts-line")).toHaveCount(2); // this season + the average
+        // heat units of a crop with a published stage table (Pivot 1: winter wheat): its stages, or how to see them
+        if (k === 2) await expect(card.locator(".ixc-stages, .ixc-stage-note")).toHaveCount(1);
         await card.getByRole("button", { name: ar ? "لكل فترة" : "Per period" }).click();
       }
       await tabs.nth(1).evaluate((e: HTMLElement) => e.click());

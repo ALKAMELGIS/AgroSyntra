@@ -239,7 +239,7 @@ def field_weather(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fi
 
 
 @router.get("/fields/{field_id}/weather/season")
-def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: date | None = None, base_temp: float = Query(default=10, ge=0, le=15)):
+def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), start: date | None = None, base_temp: float = Query(default=10, ge=0, le=16)):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     lat, lon = _centroid(f)
     start = start or date(date.today().year, 1, 1)
@@ -250,7 +250,7 @@ def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 @router.get("/fields/{field_id}/weather/normals/cumulative")
 def field_weather_cumulative_normals(field_id: uuid.UUID, start: date, end: date, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                                     base_temp: float = Query(default=10, ge=0, le=15)):
+                                     base_temp: float = Query(default=10, ge=0, le=16)):
     """Rain and degree-days accumulated over the same days in each of the last five years: average and range."""
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if end < start or (end - start).days > 400:

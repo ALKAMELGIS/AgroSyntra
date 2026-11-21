@@ -2,6 +2,7 @@ import { Download, RefreshCw } from "lucide-react";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { currentCrop } from "../crops";
+import { cropStagesFor } from "../cropStages";
 import { analyse } from "../analyse";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
@@ -97,7 +98,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     const [start, end] = pre ? pre.range() : wsPeriod.range;
     return { start, end, label: wsPeriod.label ?? "" };
   }, [wsPeriod, defPeriod, presets]);
-  const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}`, [field.id, period.start]);
+  // degree-days use the crop's own base temperature when its stage table is known (wheat 0 °C, maize 10 °C, cotton 15.6 °C)
+  const crop = currentCrop(field);
+  const stages = cropStagesFor(crop?.crop);
+  const baseTemp = stages?.base ?? 10;
+  const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}&base_temp=${baseTemp}`, [field.id, period.start, baseTemp]);
   const [jobId, setJobId] = useState<string | null>(null);
   const job = useJob(jobId, (j) => { setJobId(null); void obs.all.reloadSilent(); if (j.status !== "succeeded") toast(j.error ?? "History update failed", true); }, 1500);
   useEffect(() => { if (jobId && job?.status === "running") void obs.all.reloadSilent(); }, [jobId, job?.progress]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -270,7 +275,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
           </>} />
         <div className="fc-pair">
           <RainCard days={wxDays} period={period} loading={season.loading} error={season.error?.message ?? null} normals={normals.data ?? null} />
-          <HeatCard days={wxDays} baseTemp={season.data?.base_temp ?? 10} loading={season.loading} normals={normals.data ?? null} />
+          <HeatCard days={wxDays} baseTemp={season.data?.base_temp ?? baseTemp} loading={season.loading} normals={normals.data ?? null}
+            stages={stages} fromSowing={!!crop?.sowing_date && crop.sowing_date === period.start} />
         </div>
       </div>
 
