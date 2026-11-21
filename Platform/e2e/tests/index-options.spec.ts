@@ -72,6 +72,16 @@ for (const ar of [false, true]) {
     await expect(card.locator(".ixc-legend")).not.toContainText(ar ? "معظم الحقل" : "Most of the field");
     await card.locator(".ixo-btn").click();
 
+    // field uniformity: a CV chart in % under the line; earlier seasons: lines of earlier years or a plain note
+    await card.locator(".ixo-btn").click();
+    await menu.getByRole("menuitemcheckbox", { name: ar ? /تجانس الحقل/ : /Field uniformity/ }).click();
+    await menu.getByRole("menuitemcheckbox", { name: ar ? /المواسم السابقة/ : /Earlier seasons/ }).click();
+    await card.locator(".ixo-btn").click();
+    await expect(card.locator(".ixc-cv .recharts-line")).toBeAttached();
+    const cvTicks = await card.locator(".ixc-cv .recharts-yAxis .recharts-cartesian-axis-tick-value").allTextContents();
+    expect(cvTicks.slice(0, 3).map((t) => t.replace(/[^0-9]/g, ""))).toEqual(["0", "10", "20"]);
+    expect((await card.locator(".ixc-legend .is-past").count()) + (await card.locator(".ixc-legend .ixc-note").count())).toBeGreaterThan(0);
+
     // estimated days off: the heatmap keeps only clear dates
     await card.locator(".ixv-switch [role=tab]").nth(1).evaluate((e: HTMLElement) => e.click());
     expect(await card.locator(".ixv-cal-cell.is-est").count()).toBeGreaterThan(0);

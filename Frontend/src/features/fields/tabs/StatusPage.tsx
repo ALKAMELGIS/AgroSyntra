@@ -203,6 +203,20 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       band: [o.p10 ?? o.min ?? o.mean ?? 0, o.p90 ?? o.max ?? o.mean ?? 0] as [number, number], o,
     }));
   }, [obs, period.start, period.end]);
+  // the same period one to three years earlier, each date moved forward by those years so it lines up with this season
+  const seasons = useMemo(() => {
+    const all = (obs.pick(ix).data ?? []).filter((o) => o.mean != null && o.valid_fraction >= CLEAR);
+    const shift = (d: string, y: number) => `${Number(d.slice(0, 4)) - y}${d.slice(4)}`;
+    const out: { year: number; rows: { t: number; date: string; mean: number }[] }[] = [];
+    for (const y of [1, 2, 3]) {
+      const a = shift(period.start, y), b = shift(period.end, y), byDay = new Map<string, Observation>();
+      for (const o of all) { if (o.date < a || o.date > b) continue; const c = byDay.get(o.date); if (!c || o.valid_fraction > c.valid_fraction) byDay.set(o.date, o); }
+      const rows = [...byDay.values()].sort((p, q) => p.date.localeCompare(q.date))
+        .map((o) => ({ t: Date.parse(`${Number(o.date.slice(0, 4)) + y}${o.date.slice(4)}T00:00:00`), date: o.date, mean: o.mean as number }));
+      if (rows.length >= 4) out.push({ year: Number(period.end.slice(0, 4)) - y, rows }); // fewer than 4 clear dates is not a season to compare with
+    }
+    return out;
+  }, [obs, ix, period.start, period.end]);
   const wxDays: WxDay[] = season.data?.days ?? [];
 
   const exportCsv = () => {
@@ -240,7 +254,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 
       <div className="fc-stack">
         <IndexTrendCard ix={ix} rows={rows} cur={cur} period={period} onPick={(o) => { setActiveObservation(o); setIndexLayerVisible(true); }}
-          seriesOf={seriesOf}
+          seriesOf={seriesOf} seasons={seasons}
           onRange={(m) => { const e = new Date(); const s = new Date(e); s.setMonth(s.getMonth() - m); setPeriod({ range: [ymd(s), ymd(e)] }); }}
           empty={jobId ? `Reading Sentinel-2 history… ${Math.round((job?.progress ?? 0) * 100)}%` : `Not enough clear ${info.label} observations in this period yet.`}
           actions={<>

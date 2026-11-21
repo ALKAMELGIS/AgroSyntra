@@ -2111,3 +2111,14 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .wb-dash { display: inline-block; width: 14px; border-top: 2px dashed #B42318; }
 .wb-sw--est { background: color-mix(in srgb, #2E7FC0 45%, var(--surface)); }
 .wb .ixv-cal, .wb .ixv-sky3 { margin-top: 2px; }
+/* earlier seasons and field uniformity */
+.ixc-dash.is-past { background: transparent !important; height: 0 !important; border-top: 2px dashed; }
+.ixc-note { font-size: 12px; color: var(--text-3); }
+.ixc-cv { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.ixc-cv-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12.5px; }
+.ixc-cv-hd b { font-weight: 600; color: var(--text); }
+.ixc-cv-hd span { color: var(--text-3); font-size: 12px; }
+.ixc-cv-plot { height: 130px; margin-top: 4px; }
+.ixc-cv-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11.5px; color: var(--text-2); }
+.ixc-cv-key span { display: inline-flex; align-items: center; gap: 6px; }
+.ixc-cv-key i { width: 12px; height: 10px; border-radius: 3px; }

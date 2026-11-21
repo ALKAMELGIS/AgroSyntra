@@ -1,6 +1,6 @@
 import { Box, ChartLine, Columns3, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceArea } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
@@ -140,13 +140,18 @@ function wxDays(rows: { date: string; v: number | null }[]): IxDay[] {
 }
 
 const QUICK = [3, 6, 12, 24] as const;
+/** Earlier seasons: neutral greys, newest darkest, dashed, so this season stays the line you read. */
+const PAST_COLORS = ["#6B7570", "#9AA19D", "#C2C7C4"];
+/** Coefficient of variation in words: under 10 % even, 10–20 % moderate, over 20 % uneven (common reading in precision agriculture). */
+const cvWord = (cv: number) => (cv < 10 ? "even" : cv <= 20 ? "moderate" : "uneven");
 const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
 type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf }: {
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
   actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
+  seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[];
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -160,27 +165,37 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   const others = useMemo(() => (opts.compare && view === "line" && seriesOf ? opts.with.filter((k) => k !== ix).map((k) => ({ k, rows: seriesOf(k) })).filter((x) => x.rows.length >= 2) : []),
     [opts.compare, opts.with, view, seriesOf, ix]);
   const colorOfCmp = (k: FieldIndex) => COMPARE_COLORS[Math.max(0, opts.with.filter((x) => x !== ix).indexOf(k))];
+  const past = opts.seasons && view === "line" ? (seasons ?? []) : [];
   const lineData = useMemo<LinePoint[]>(() => {
-    if (!others.length) return rows as LinePoint[];
+    if (!others.length && !past.length) return rows as LinePoint[];
     const m = new Map<number, LinePoint>(rows.map((r) => [r.t, { ...r } as LinePoint]));
+    for (const p of past) for (const r of p.rows) {
+      const e: LinePoint = m.get(r.t) ?? { t: r.t, date: r.date };
+      e[`y_${p.year}`] = r.mean; e[`yd_${p.year}`] = r.date;
+      m.set(r.t, e);
+    }
     for (const { k, rows: rr } of others) for (const r of rr) {
       const e = m.get(r.t) ?? { t: r.t, date: r.date };
       e[`c_${k}`] = r.mean;
       m.set(r.t, e);
     }
     return [...m.values()].sort((a, b) => a.t - b.t);
-  }, [rows, others]);
+  }, [rows, others, past]);
+  // field uniformity: coefficient of variation (std ÷ mean) of each clear date, in %
+  const cvRows = useMemo(() => rows.filter((r) => r.o.std != null && r.mean != null && Math.abs(r.mean) > 0.05)
+    .map((r) => ({ t: r.t, date: r.date, cv: (Math.abs(r.o.std as number) / Math.abs(r.mean as number)) * 100 })), [rows]);
+  const cvTop = Math.max(30, Math.ceil(Math.max(0, ...cvRows.map((r) => r.cv)) / 10) * 10);
   // the period strip's window: the line chart shows that part of the period
   const zoomed = opts.strip && view === "line";
   const [zt0, zt1] = zoomed ? [t0 + win[0] * (t1 - t0), t0 + win[1] * (t1 - t0)] : [t0, t1];
   const { ticks, fmt } = useMemo(() => timeTicks(isoDay(zt0), isoDay(zt1)), [zt0, zt1]);
   const yTicks = useMemo(() => {
-    const v = [...rows.flatMap((r) => [...(opts.band ? r.band : []), r.mean]), ...others.flatMap((x) => x.rows.map((r) => r.mean))]
+    const v = [...rows.flatMap((r) => [...(opts.band ? r.band : []), r.mean]), ...others.flatMap((x) => x.rows.map((r) => r.mean)), ...past.flatMap((p) => p.rows.map((r) => r.mean))]
       .filter((x): x is number => x != null && Number.isFinite(x));
     if (!v.length) return niceTicks(lo, hi);
     const a = Math.min(...v), b = Math.max(...v), pad = Math.max((b - a) * 0.08, 0.02);
     return niceTicks(a - pad, b + pad, 5);
-  }, [rows, lo, hi, others, opts.band]);
+  }, [rows, lo, hi, others, opts.band, past]);
   const yDomain: [number, number] = [yTicks[0], yTicks[yTicks.length - 1]];
   const digits = yTicks.length > 1 && Math.abs(yTicks[1] - yTicks[0]) < 0.1 ? 2 : 1;
   const curRow = cur ? rows.find((r) => r.o.scene_id === cur.scene_id || r.date === cur.date) ?? null : null;
@@ -249,6 +264,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
         </> : <>
           <Key color={indexColor(ix, (lo + hi) * 0.62)} label={others.length ? info.label : "Field average"} />
           {others.map(({ k }) => <span key={k} className="fc-key"><i className="ixc-dash" style={{ background: colorOfCmp(k) }} />{INDEX_INFO[k].label}</span>)}
+          {past.map((p, i) => <span key={p.year} className="fc-key" data-no-i18n><i className="ixc-dash is-past" style={{ borderColor: PAST_COLORS[i] }} /><span className="num">{p.year}</span></span>)}
+          {opts.seasons && !past.length && <span className="fc-key ixc-note">No earlier season with 4+ clear dates in these weeks</span>}
           {opts.band && <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />}
           <Key color="var(--text-2)" label="Selected date" kind="dash" />
         </>}</div>
@@ -275,7 +292,10 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
               <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as LinePoint | undefined;
                 if (!active || !r) return null;
-                const cmp = others.filter(({ k }) => r[`c_${k}`] != null).map(({ k }) => ({ color: colorOfCmp(k), label: INDEX_INFO[k].label, value: num(r[`c_${k}`] as number) }));
+                const cmp = [
+                  ...others.filter(({ k }) => r[`c_${k}`] != null).map(({ k }) => ({ color: colorOfCmp(k), label: INDEX_INFO[k].label, value: num(r[`c_${k}`] as number) })),
+                  ...past.filter((p) => r[`y_${p.year}`] != null).map((p, i) => ({ color: PAST_COLORS[i], label: date(r[`yd_${p.year}`] as string), value: num(r[`y_${p.year}`] as number) })),
+                ];
                 if (r.mean == null && !cmp.length) return null;
                 return <Tip title={date(r.date)} hint={r.o ? "Click to show this date on the map" : undefined} rows={[
                   ...(r.mean != null ? [{ color: indexColor(ix, r.mean), label: others.length ? info.label : "Field average", value: num(r.mean) }] : []),
@@ -286,6 +306,10 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
                 ]} />;
               }} />
               {opts.band && <Area type="monotone" dataKey="band" stroke="none" fill="var(--text-3)" fillOpacity={0.09} isAnimationActive={false} activeDot={false} connectNulls />}
+              {past.map((p, i) => (
+                <Line key={p.year} type="monotone" dataKey={`y_${p.year}`} name={String(p.year)} stroke={PAST_COLORS[i]} strokeWidth={1.6} strokeDasharray="5 4" connectNulls isAnimationActive={false}
+                  dot={false} activeDot={{ r: 3.5, fill: PAST_COLORS[i], stroke: "var(--surface)", strokeWidth: 1.5 }} />
+              ))}
               {others.map(({ k }) => (
                 <Line key={k} type="monotone" dataKey={`c_${k}`} name={INDEX_INFO[k].label} stroke={colorOfCmp(k)} strokeWidth={1.8} connectNulls isAnimationActive={false}
                   dot={{ r: 2, fill: "var(--surface)", stroke: colorOfCmp(k), strokeWidth: 1.4 }} activeDot={{ r: 4.5, stroke: "var(--surface)", strokeWidth: 2 }} />
@@ -301,6 +325,30 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
           </ResponsiveContainer>
         </div>
       ) : <Empty>{empty}</Empty>}
+        {has && view === "line" && opts.cv && (
+          <div className="ixc-cv">
+            <div className="ixc-cv-hd"><b>Field uniformity</b><span>How much the field differs inside · CV = spread ÷ average</span></div>
+            {cvRows.length < 2 ? <p className="ixc-note">No spread recorded for these dates</p> : (
+            <div className="ixc-cv-plot">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={cvRows} margin={{ ...MARGIN, top: 4 }}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
+                  <ReferenceArea y1={0} y2={10} fill="#3E9A5C" fillOpacity={0.06} stroke="none" />
+                  <ReferenceArea y1={20} y2={cvTop} fill="#B42318" fillOpacity={0.05} stroke="none" />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={8} />
+                  <YAxis {...axis} width={Y_W} domain={[0, cvTop]} ticks={Array.from({ length: cvTop / 10 + 1 }, (_, i) => i * 10)} tickFormatter={(v: number) => `${v}%`} />
+                  <Tooltip cursor={cursorLine} content={({ active, payload }) => {
+                    const r = payload?.[0]?.payload as (typeof cvRows)[number] | undefined;
+                    if (!active || !r) return null;
+                    return <Tip title={date(r.date)} rows={[{ color: "var(--text-2)", label: "Uniformity (CV)", value: `${num(r.cv, 0)} % · ${cvWord(r.cv)}` }]} />;
+                  }} />
+                  <Line type="monotone" dataKey="cv" stroke="var(--text-2)" strokeWidth={1.8} isAnimationActive={false} dot={{ r: 2, fill: "var(--surface)", stroke: "var(--text-2)", strokeWidth: 1.4 }} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>)}
+            <div className="ixc-cv-key"><span><i style={{ background: "rgba(62,154,92,.25)" }} />Even, under 10 %</span><span><i style={{ background: "rgba(180,35,24,.2)" }} />Uneven, over 20 %</span></div>
+          </div>
+        )}
         {has && zoomed && (
           <PeriodStrip win={win} onChange={setWin} color={tone}
             points={rows.filter((r) => r.mean != null).map((r) => ({ f: (r.t - t0) / Math.max(1, t1 - t0), v: r.mean as number }))} />

@@ -8,8 +8,8 @@ import { INDEX_GROUPS, INDEX_INFO, indexChipCss, type FieldIndex } from "../indi
    - Most of the field (10–90 %): the band around the line.
    - Estimated days: the days between two clear dates in the heatmap and 3D views. */
 
-export type IxOpts = { strip: boolean; compare: boolean; with: FieldIndex[]; band: boolean; est: boolean };
-const OPTS0: IxOpts = { strip: false, compare: false, with: [], band: true, est: true };
+export type IxOpts = { strip: boolean; compare: boolean; with: FieldIndex[]; band: boolean; est: boolean; seasons: boolean; cv: boolean };
+const OPTS0: IxOpts = { strip: false, compare: false, with: [], band: true, est: true, seasons: false, cv: false };
 const KEY = "ags.ixOpts";
 export const MAX_COMPARE = 5;
 /** Line colours of compared indices, in the order they were picked: distinct hues, none green, so the main index
@@ -104,9 +104,11 @@ export function IndexChartOptions({ ix, opts, set, has, view }: {
               )}
             </div>
           )}
+          <Toggle on={opts.seasons} label="Earlier seasons" hint={line ? "The same weeks one to three years ago" : "In the line view"} disabled={!line} onChange={(v) => set({ seasons: v })} />
+          <Toggle on={opts.cv} label="Field uniformity" hint={line ? "How much the field differs inside (CV)" : "In the line view"} disabled={!line} onChange={(v) => set({ cv: v })} />
           <Toggle on={opts.band} label="Most of the field (10–90 %)" hint={line ? undefined : "In the line view"} disabled={!line} onChange={(v) => set({ band: v })} />
           <Toggle on={opts.est} label="Estimated days" hint="Between two clear dates, in the heatmap and 3D views" disabled={line} onChange={(v) => set({ est: v })} />
-          <button type="button" className="ixo-reset" onClick={() => set({ strip: false, compare: false, with: [], band: true, est: true })}><RotateCcw size={13} /> Reset</button>
+          <button type="button" className="ixo-reset" onClick={() => set({ ...OPTS0 })}><RotateCcw size={13} /> Reset</button>
         </div>
       )}
     </div>
