@@ -683,7 +683,8 @@ export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing 
         <span className="fc-key"><i className="ixc-dash is-past" style={{ borderColor: "var(--text-2)" }} />{`Average ${normals!.years[0]}–${normals!.years[normals!.years.length - 1]}`}</span>
         <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Lowest–highest year" kind="band" />
       </> : <Key color="var(--fc-heat)" label="Degree-days per day" /> : (
-        <span className="fc-key ixv-contrast"><span>Cooler</span><b className="num">{num(mn, 0)}</b><i style={{ background: cssRamp(HEAT) }} /><b className="num">{num(mx, 0)}</b><span>Warmer</span></span>
+        <span className="fc-key ixv-steps" title={`${num(mn, 1)} – ${num(mx, 1)} °C·d a day`}><span>Cooler</span>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => <i key={f} style={{ background: heatColor(mn + (mx - mn) * f) }} />)}<span>Warmer</span></span>
       ) : undefined}>
       {known.length > 1 && view === "heat" ? <DayHeatmap {...calProps} />
       : known.length > 1 && view === "sky" ? <DaySkyline {...calProps} />

@@ -2159,3 +2159,17 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 @media (prefers-reduced-motion: reduce) { .ixc-fill-dot { animation: none; } }
 .ixc-fill-btn { margin-inline-start: auto; border: 1px solid var(--border, rgba(0,0,0,.12)); background: transparent; color: var(--text-1); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; }
 .ixc-fill-btn:hover { background: var(--surface-2, rgba(0,0,0,.04)); }
+
+/* calendar heatmap over more than a year: one calendar year per row, all rows on one 53-week grid */
+.ixv-cal-block + .ixv-cal-block { margin-top: 14px; }
+.ixv-cal-year { display: block; margin: 0 0 2px; font-size: 11px; font-weight: 500; color: var(--text-2); }
+.ixv-cal-block .ixv-cal-grid { gap: 2px; }
+.ixv-cal-block .ixv-cal-cell { border-radius: 2px; max-height: 22px; }
+/* stepped colour key (Less ■■■■■ More), like a contribution graph */
+.ixv-steps { display: inline-flex; align-items: center; gap: 3px; }
+.ixv-steps > span { margin-inline: 4px; }
+.ixv-steps > span:first-child { margin-inline-start: 0; }
+.ixv-steps i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.ixv-cal-year { position: sticky; inset-inline-start: 0; width: max-content; }
+.ixv-cal-wd { left: auto; right: auto; inset-inline-start: 0; align-self: stretch; display: flex; align-items: center; box-shadow: -6px 0 0 var(--surface), 2px 0 0 var(--surface); }
+[dir="rtl"] .ixv-cal-wd { box-shadow: 6px 0 0 var(--surface), -2px 0 0 var(--surface); }

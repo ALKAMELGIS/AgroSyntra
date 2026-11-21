@@ -116,26 +116,49 @@ function Readout({ d, colorOf, describe }: { d: IxDay | null; colorOf: (v: numbe
 /* ------------------------------------------------------------------ heatmap: a calendar of days */
 
 export function DayHeatmap({ days, colorOf, describe, curIso = null, onPickDay, label }: DayViewProps) {
-  const { weeks, months } = useMemo(() => calendar(days), [days]);
+  // a period over a year is drawn one calendar year per row (like a contribution graph), every row on the same
+  // 53-week grid: the squares keep a readable size instead of shrinking to dots in one long scrolling strip
+  const blocks = useMemo(() => {
+    // rows of equal length (two years → two rows of ~53 weeks), each named by its months: no stub row of a
+    // few weeks when the period does not start in January
+    const all = calendar(days);
+    const n = Math.ceil(all.weeks.length / 53), per = Math.ceil(all.weeks.length / Math.max(n, 1));
+    const span = (ds: IxDay[]) => {
+      const f = (d: IxDay) => new Date(d.t).toLocaleDateString(LOC(), { month: "short", year: "numeric" });
+      return `${f(ds[0])} – ${f(ds[ds.length - 1])}`;
+    };
+    const parts = n <= 1 ? [{ year: null as string | null, ...all }] : Array.from({ length: n }, (_, k) => {
+      const ds = all.weeks.slice(k * per, (k + 1) * per).flat().filter((d): d is IxDay => !!d);
+      return { year: span(ds) as string | null, ...calendar(ds) };
+    }).filter((p) => p.weeks.length);
+    return { parts, cols: Math.max(...parts.map((p) => p.weeks.length)) };
+  }, [days]);
   const [hot, setHot] = useState<IxDay | null>(null);
   const curDay = days.find((d) => d.iso === curIso) ?? null;
   const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [weeks.length]); // phones: open on the latest weeks
+  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [blocks.cols]); // phones: open on the latest weeks
   return (
     <div className="ixv-cal" onMouseLeave={() => setHot(null)}>
       <div className="ixv-cal-scroll" ref={scroller}>
-      <div className="ixv-cal-grid" role="grid" aria-label={label} style={{ gridTemplateColumns: `auto repeat(${weeks.length}, minmax(var(--ixv-cell-min), 1fr))` }}>
-        {months.map((m) => <span key={m.col} className="ixv-cal-m" style={{ gridColumn: `${m.col + 2} / span 3` }}>{m.label}</span>)}
-        {WEEKDAYS().map((d, k) => <span key={k} className="ixv-cal-wd" data-no-i18n style={{ gridRow: 2 + 2 * k }}>{d}</span>)}
-        {weeks.map((w, c) => w.map((d, r) => (
-          <span key={`${c}-${r}`} role="gridcell"
-            className={`ixv-cal-cell${!d ? " is-pad" : d.v == null ? " is-nil" : d.est ? " is-est" : ""}${d && d.iso === curIso ? " is-cur" : ""}`}
-            style={{ gridColumn: c + 2, gridRow: r + 2, ["--ink" as string]: d?.v != null ? colorOf(d.v) : undefined }}
-            aria-label={d ? `${date(d.iso)}: ${d.v == null ? "no data" : `${num(d.v)}${d.est ? " estimated" : ""}`}` : undefined}
-            onPointerEnter={d ? () => setHot(d) : undefined}
-            onClick={d ? () => { setHot(d); onPickDay?.(d); } : undefined} />
-        )))}
-      </div>
+        {blocks.parts.map(({ year, weeks, months }) => (
+          <div key={year ?? "all"} className="ixv-cal-block">
+            {year != null && blocks.parts.length > 1 && <span className="ixv-cal-year num">{year}</span>}
+            <div className="ixv-cal-grid" role="grid" aria-label={year != null ? `${label} ${year}` : label}
+              style={{ gridTemplateColumns: `auto repeat(${blocks.cols}, minmax(var(--ixv-cell-min), 1fr))` }}>
+              {months.map((m) => <span key={m.col} className="ixv-cal-m" style={{ gridColumn: `${m.col + 2} / span 3` }}>{m.label}</span>)}
+              {/* a label cell on every row (named on Mon, Wed, Fri): the sticky column hides the squares scrolling under it */}
+              {Array.from({ length: 7 }, (_, r) => <span key={r} className="ixv-cal-wd" data-no-i18n style={{ gridRow: 2 + r }}>{r % 2 === 0 ? WEEKDAYS()[r / 2] : ""}</span>)}
+              {weeks.map((w, c) => w.map((d, r) => (
+                <span key={`${c}-${r}`} role="gridcell"
+                  className={`ixv-cal-cell${!d ? " is-pad" : d.v == null ? " is-nil" : d.est ? " is-est" : ""}${d && d.iso === curIso ? " is-cur" : ""}`}
+                  style={{ gridColumn: c + 2, gridRow: r + 2, ["--ink" as string]: d?.v != null ? colorOf(d.v) : undefined }}
+                  aria-label={d ? `${date(d.iso)}: ${d.v == null ? "no data" : `${num(d.v)}${d.est ? " estimated" : ""}`}` : undefined}
+                  onPointerEnter={d ? () => setHot(d) : undefined}
+                  onClick={d ? () => { setHot(d); onPickDay?.(d); } : undefined} />
+              )))}
+            </div>
+          </div>
+        ))}
       </div>
       <Readout d={hot ?? curDay} colorOf={colorOf} describe={describe} />
     </div>
