@@ -581,6 +581,7 @@ const FLEET: Record<string, string> = {
   "Point at a day to read it": "أشر إلى يوم لقراءة قيمته",
   "Turn left": "تدوير لليسار",
   "Chart options": "خيارات الرسم",
+  "Day columns": "أعمدة الأيام",
   "Vegetation vigour": "قوة النمو",
   "Soil-adjusted vegetation": "نبات معدّل للتربة",
   "Young crops, bare soil between rows": "محاصيل صغيرة وتربة بين الخطوط",

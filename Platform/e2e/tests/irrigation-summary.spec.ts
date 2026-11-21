@@ -6,6 +6,7 @@ for (const ar of [false, true]) {
   test(`irrigation summary (${ar ? "AR" : "EN"}): amount, where it goes, schedule line, log button`, async ({ page }) => {
     test.setTimeout(60_000);
     await login(page);
+    await page.addInitScript(() => { try { localStorage.removeItem("ags.view.waterbalance"); } catch { /* private mode */ } });
     if (ar) await page.addInitScript(() => localStorage.setItem("ags.lang", "ar"));
     const fields = await page.evaluate(async () => {
       const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
@@ -43,6 +44,25 @@ for (const ar of [false, true]) {
     await expect(wb.locator(".wb-h.is-today")).toBeInViewport();
     const wbox = (await wb.boundingBox())!;
     expect(wbox.x + wbox.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 2000) + 1);
+    // the same card in line, heatmap, 3D strip and pivot views (soil water %), back to the day columns
+    const tabs = wb.locator(".ixv-switch [role=tab]");
+    await expect(tabs).toHaveCount(5);
+    await tabs.nth(1).evaluate((e: HTMLElement) => e.click());
+    await expect(wb.locator(".wb-line .recharts-area")).toBeAttached();
+    await tabs.nth(2).evaluate((e: HTMLElement) => e.click());
+    expect(await wb.locator(".ixv-cal-cell:not(.is-pad)").count()).toBeGreaterThanOrEqual(7);
+    for (const i of [3, 4]) {
+      await tabs.nth(i).evaluate((e: HTMLElement) => e.click());
+      const svg = wb.locator(".ixv-sky3 > svg");
+      await svg.scrollIntoViewIfNeeded();
+      const r = (await svg.boundingBox())!;
+      const b = await wb.locator(".ixv-p polygon").evaluateAll((ps) => ps.map((p) => (p as SVGGraphicsElement).getBoundingClientRect()).map((x) => [x.left, x.right]));
+      expect(b.length).toBeGreaterThanOrEqual(7);
+      expect(Math.min(...b.map((x) => x[0]))).toBeGreaterThanOrEqual(r.x - 1);
+      expect(Math.max(...b.map((x) => x[1]))).toBeLessThanOrEqual(r.x + r.width + 1);
+    }
+    await tabs.nth(0).evaluate((e: HTMLElement) => e.click());
+    await expect(wb.locator(".wb-grid")).toBeAttached();
     await sum.getByRole("button", { name: ar ? "تسجيل ري" : "Log irrigation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   });

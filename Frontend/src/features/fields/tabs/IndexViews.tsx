@@ -2,6 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { date, num } from "@/lib/format";
 import type { Observation } from "@/lib/api";
 import { classOf, type FieldIndex } from "../indices";
+import { currentLang } from "@/lib/i18n";
+
+const T = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
+const LOC = () => (currentLang() === "ar" ? "ar" : "en");
+/** Short weekday names for Monday, Wednesday, Friday in the app's language. */
+const WEEKDAYS = () => [1, 3, 5].map((d) => new Date(2024, 0, d).toLocaleDateString(LOC(), { weekday: "short" }));
 import type { IxRow } from "./FieldCharts";
 
 /* The two calendar readings of the index series, as in the map's Time series panel (Layer index ▸ AOI):
@@ -76,7 +82,7 @@ function calendar(days: IxDay[]): Cal {
     const d = w.find(Boolean);
     if (!d) return;
     const m = new Date(d.t).getMonth();
-    if (m !== last) { if (months.length && c - months[months.length - 1].col < 3) months.pop(); months.push({ col: c, label: new Date(d.t).toLocaleDateString(undefined, { month: "short" }) }); last = m; }
+    if (m !== last) { if (months.length && c - months[months.length - 1].col < 3) months.pop(); months.push({ col: c, label: new Date(d.t).toLocaleDateString(LOC(), { month: "short" }) }); last = m; }
   });
   // a period a little over a year starts and ends in the same month: name both with their year
   if (months.length > 1 && months[0].label === months[months.length - 1].label) {
@@ -99,7 +105,7 @@ export type DayViewProps = {
 function Readout({ d, colorOf, describe }: { d: IxDay | null; colorOf: (v: number) => string; describe: (d: IxDay) => ReactNode }) {
   return (
     <div className="ixv-read" aria-live="polite">
-      {!d ? <span className="ixv-read-hint">Point at a day to read it</span> : <>
+      {!d ? <span className="ixv-read-hint">{T("Point at a day to read it", "أشر إلى يوم لقراءة قيمته")}</span> : <>
         <i style={{ background: d.v != null ? colorOf(d.v) : "var(--ixv-nil)" }} />
         {describe(d)}
       </>}
@@ -120,7 +126,7 @@ export function DayHeatmap({ days, colorOf, describe, curIso = null, onPickDay, 
       <div className="ixv-cal-scroll" ref={scroller}>
       <div className="ixv-cal-grid" role="grid" aria-label={label} style={{ gridTemplateColumns: `auto repeat(${weeks.length}, minmax(var(--ixv-cell-min), 1fr))` }}>
         {months.map((m) => <span key={m.col} className="ixv-cal-m" style={{ gridColumn: `${m.col + 2} / span 3` }}>{m.label}</span>)}
-        {["Mon", "Wed", "Fri"].map((d, k) => <span key={d} className="ixv-cal-wd" style={{ gridRow: 2 + 2 * k }}>{d}</span>)}
+        {WEEKDAYS().map((d, k) => <span key={k} className="ixv-cal-wd" data-no-i18n style={{ gridRow: 2 + 2 * k }}>{d}</span>)}
         {weeks.map((w, c) => w.map((d, r) => (
           <span key={`${c}-${r}`} role="gridcell"
             className={`ixv-cal-cell${!d ? " is-pad" : d.v == null ? " is-nil" : d.est ? " is-est" : ""}${d && d.iso === curIso ? " is-cur" : ""}`}
@@ -145,7 +151,14 @@ const TAU = Math.PI * 2;
 /** The calendar as a 3D skyline: a straight strip of weeks, or bent into a pivot circle (`ring`): one ring per
     weekday (Monday inside), the weeks around it clockwise from the top, the same prisms, colours and read-out. */
 export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onPickDay, label, ring = false }: DayViewProps) {
-  const { weeks, months } = useMemo(() => calendar(days), [days]);
+  // up to six weeks reads better as one row of days (a strip, or one ring) than as a few wide week columns
+  const short = days.length <= 42;
+  const { weeks, months } = useMemo(() => {
+    if (!short) return calendar(days);
+    const step = days.length > 21 ? 3 : days.length > 10 ? 2 : 1;
+    return { weeks: days.map((d) => [d]), months: days.map((d, i) => ({ col: i, label: String(new Date(d.t).getDate()) })).filter((_, i) => i % step === 0) };
+  }, [days, short]);
+  const RW = short ? 2.4 : 1, nRows = short ? 1 : 7; // depth of a row, rows of the calendar
   const wrap = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
   useEffect(() => {
@@ -159,12 +172,12 @@ export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onP
   const drag = useRef<{ x: number; yaw: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [hot, setHot] = useState<IxDay | null>(null);
-  const nW = weeks.length, cx = nW / 2, cy = 3.5;
+  const nW = weeks.length, cx = nW / 2, cy = nRows / 2;
   const R0 = 3.4, zTop = ring ? 4.5 : Z_MAX; // pivot: hub radius; rings one cell wide
   /** Calendar cell coordinates (week x, weekday y) to ground coordinates around the centre. */
   const ground = (x: number, y: number): [number, number] => {
-    if (!ring) return [x - cx, y - cy];
-    const th = (x / Math.max(nW, 1)) * TAU - Math.PI / 2, r = R0 + y;
+    if (!ring) return [x - cx, (y - cy) * RW];
+    const th = (x / Math.max(nW, 1)) * TAU - Math.PI / 2, r = R0 + y * RW;
     return [r * Math.cos(th), r * Math.sin(th)];
   };
   const view = (gx: number, gy: number, z: number, a: number) => {
@@ -180,8 +193,8 @@ export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onP
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const a of ring ? Array.from({ length: 24 }, (_, i) => (i / 24) * TAU) : [yaw])
       for (const [gx, gy] of ring
-        ? Array.from({ length: 24 }, (_, i) => [(R0 + 9.2) * Math.cos((i / 24) * TAU), (R0 + 9.2) * Math.sin((i / 24) * TAU)])
-        : [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, 10.2], [-0.6, 10.2]].map(([x, y]) => ground(x, y)))
+        ? Array.from({ length: 24 }, (_, i) => [(R0 + nRows * RW + 2.2) * Math.cos((i / 24) * TAU), (R0 + nRows * RW + 2.2) * Math.sin((i / 24) * TAU)])
+        : [[-0.6, -0.6], [nW + 0.6, -0.6], [nW + 0.6, nRows + (short ? 1.2 : 3.2)], [-0.6, nRows + (short ? 1.2 : 3.2)]].map(([x, y]) => ground(x, y)))
         for (const z of [0, zTop + (ring ? 1.6 : 0.3)]) {
           const p = view(gx, gy, z, a);
           minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minY = Math.min(minY, p.py); maxY = Math.max(maxY, p.py);
@@ -191,7 +204,7 @@ export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onP
     const k2 = Math.min(k, (H - pad * 2 - 10) / (maxY - minY));
     return { k: k2, H, ox: W / 2 - ((minX + maxX) / 2) * k2, oy: H / 2 - ((minY + maxY) / 2) * k2 - 4 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nW, W, ring, ring ? 0 : yaw]);
+  }, [nW, W, ring, ring ? 0 : yaw, short]);
 
   const scene = useMemo(() => {
     const z = (v: number) => 0.25 + ((v - lo) / Math.max(hi - lo, 1e-6)) * zTop;
@@ -211,11 +224,12 @@ export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onP
       items.push({ d, depth: project(x + 0.5, y + 0.5, 0, yaw).depth, faces });
     }));
     items.sort((a, b) => a.depth - b.depth);
-    const base = ring ? { disc: circle(R0 + 7.35, yaw), hub: circle(R0 - 0.25, yaw, 48) } : null;
+    const base = ring ? { disc: circle(R0 + nRows * RW + 0.35, yaw), hub: circle(R0 - 0.25, yaw, 48) } : null;
     const labels = months.map((m) => {
       // pivot: a month on the far side would sit behind its own bars, so it floats just above the tallest one there
-      const back = ring && project(m.col + 0.5, 8.3, 0, yaw).depth < -2;
-      const p = project(m.col + 0.5, ring ? 8.3 : 9.4, back ? zTop + 1.1 : 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
+      const ly = ring ? nRows + (short ? 1 / RW : 1.3) : nRows + (short ? 1.4 / RW : 2.4);
+      const back = ring && project(m.col + 0.5, ly, 0, yaw).depth < -2;
+      const p = project(m.col + 0.5, ly, back ? zTop + 1.1 : 0, yaw); return { label: m.label, x: p.px * frame.k + frame.ox, y: p.py * frame.k + frame.oy + 4 }; });
     return { items, labels, base };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weeks, months, yaw, lo, hi, frame, ring, colorOf]);
@@ -253,7 +267,7 @@ export function DaySkyline({ days, lo, hi, colorOf, describe, curIso = null, onP
         })}
         {scene.labels.map((l) => <text key={l.label + l.x} x={l.x} y={l.y} className="ixv-sky3-m" textAnchor="middle">{l.label}</text>)}
       </svg>
-      <p className="ixv-sky3-hint" aria-live="polite">{hot ? describe(hot) : <>{"Drag to turn 360° · double-click to reset"}</>}</p>
+      <p className="ixv-sky3-hint" aria-live="polite">{hot ? describe(hot) : <>{T("Drag to turn 360° · double-click to reset", "اسحب للتدوير 360° · انقر مرتين للإعادة")}</>}</p>
     </div>
   );
 }

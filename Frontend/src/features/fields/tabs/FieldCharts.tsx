@@ -1,4 +1,4 @@
-import { Box, ChartLine, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
+import { Box, ChartLine, Columns3, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, cursorLine } from "@/design-system/charts";
@@ -108,7 +108,7 @@ const Y_W = 40;
 
 /* ------------------------------------------------------------------ vegetation index over time */
 
-export type IxView = "line" | "heat" | "sky" | "ring";
+export type IxView = "table" | "line" | "heat" | "sky" | "ring";
 const IX_VIEWS: { key: IxView; label: string; icon: ReactNode }[] = [
   { key: "line", label: "Line", icon: <ChartLine size={15} /> },
   { key: "heat", label: "Heatmap", icon: <Grid2x2 size={15} /> },
@@ -123,10 +123,12 @@ export function useCardView(key: string, def: IxView): [IxView, (v: IxView) => v
   const [v, setV] = useState<IxView>(() => { try { return (localStorage.getItem(`ags.view.${key}`) as IxView) || def; } catch { return def; } });
   return [v, (x) => { setV(x); try { localStorage.setItem(`ags.view.${key}`, x); } catch { /* private mode */ } }];
 }
-export function ViewSwitch({ view, onChange }: { view: IxView; onChange: (v: IxView) => void }) {
+/** The day-columns table, offered first by cards whose numbers are the point (water balance). */
+export const TABLE_VIEW = { key: "table" as IxView, label: "Day columns", icon: <Columns3 size={15} /> };
+export function ViewSwitch({ view, onChange, withTable = false }: { view: IxView; onChange: (v: IxView) => void; withTable?: boolean }) {
   return (
     <div className="ixv-switch" role="tablist" aria-label="Chart view">
-      {IX_VIEWS.map((v) => (
+      {(withTable ? [TABLE_VIEW, ...IX_VIEWS] : IX_VIEWS).map((v) => (
         <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-label={v.label} title={v.label} onClick={() => onChange(v.key)}>{v.icon}</button>
       ))}
     </div>

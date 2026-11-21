@@ -46,7 +46,7 @@ function Toggle({ on, label, hint, disabled, onChange }: { on: boolean; label: s
 }
 
 export function IndexChartOptions({ ix, opts, set, has, view }: {
-  ix: FieldIndex; opts: IxOpts; set: (p: Partial<IxOpts>) => void; has: (k: FieldIndex) => boolean; view: "line" | "heat" | "sky" | "ring";
+  ix: FieldIndex; opts: IxOpts; set: (p: Partial<IxOpts>) => void; has: (k: FieldIndex) => boolean; view: "table" | "line" | "heat" | "sky" | "ring";
 }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(false);
