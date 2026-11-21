@@ -203,7 +203,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
     { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", hint: peak ? shortDate(peak.date) : undefined },
     { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", hint: low ? shortDate(low.date) : undefined },
     { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—",
-      hint: curRow ? <>{shortDate(curRow.date)}{change != null && <> · <span className={`num ${change < 0 ? "is-down" : "is-up"}`}>{change >= 0 ? "+" : "−"}{num(Math.abs(change))}</span></>}</> : undefined },
+      hint: curRow ? <>{shortDate(curRow.date)}{change != null && <> · <span className={`num ${Math.abs(change) < 0.005 ? "" : change < 0 ? "is-down" : "is-up"}`}>{Math.abs(change) < 0.005 ? "±" : change > 0 ? "+" : "−"}{num(Math.abs(change))}</span></>}</> : undefined },
   ];
   const Fig = ({ k }: { k: Kpi }) => (
     <div className="ixc-kpi"><dt>{k.label}</dt><dd className="num" style={{ color: tone }}>{k.value}</dd>{k.hint && <span>{k.hint}</span>}</div>
@@ -233,6 +233,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
         {has && <IndexChartOptions ix={ix} opts={opts} set={setOpts} view={view} has={(k) => k === ix || (seriesOf?.(k).length ?? 0) >= 2} />}
         <div className="ixc-actions">{actions}</div>
       </header>
+      {/* the figures lead: read first, then the chart that explains them (3D keeps them in the scene's corners) */}
+      {has && !is3d && <dl className="ixc-kpis">{kpis.map((k) => <Fig key={k.label} k={k} />)}</dl>}
       {has && (
         <div className="ixc-legend">{view !== "line" ? <>
           <span className="fc-key ixv-contrast"><i className="ixc-dash" style={{ background: tone }} /><b>{info.label}</b><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
@@ -302,7 +304,6 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
           <dl className="ixc-corner is-bl"><Fig k={kpis[2]} /><Fig k={kpis[3]} /></dl>
         </>}
       </div>
-      {has && !is3d && <dl className="ixc-kpis">{kpis.map((k) => <Fig key={k.label} k={k} />)}</dl>}
     </section>
   );
 }

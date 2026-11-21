@@ -2019,7 +2019,7 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12px; color: var(--text-2); }
 .ixc-legend .ixc-dash { width: 14px !important; height: 2px !important; border-radius: 1px !important; }
 .ixc-body { position: relative; min-width: 0; }
-.ixc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.ixc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 0; border-block: 1px solid var(--border); }
 .ixc-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ixc-kpi dt { font-size: 12px; color: var(--text-3); }
 .ixc-kpi dd { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
