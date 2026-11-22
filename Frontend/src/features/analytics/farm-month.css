@@ -1,0 +1,38 @@
+/* Farm month in the app: the ranked list carries the colour (one dot per field), everything else stays quiet */
+.fmm { display: grid; gap: 14px; }
+.fmm-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fmm-bar .select { max-width: 220px; }
+.fmm .wbf-lang { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
+.fmm .wbf-lang button { border: 0; background: none; padding: 3px 9px; border-radius: 6px; font: inherit; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.fmm .wbf-lang button.is-on { background: var(--surface-2); color: var(--text); font-weight: 500; }
+.fmm-wait { min-height: 200px; display: grid; place-items: center; }
+.fmm-body { display: grid; gap: 14px; }
+.fmm-lead { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.fmm-lead.is-alert { color: #c4320a; } .fmm-lead.is-watch { color: #b4580f; }
+:root[data-theme="dark"] .fmm-lead.is-alert { color: #f38b7b; } :root[data-theme="dark"] .fmm-lead.is-watch { color: #f0a35e; }
+.fmm-kpis { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--border); }
+.fmm-kpis > div { padding: 9px 12px; min-width: 0; }
+.fmm-kpis > div + div { border-inline-start: 1px solid var(--border); }
+.fmm-kpis > div:first-child { padding-inline-start: 0; }
+.fmm-kpis dt { font-size: 11px; color: var(--text-3); }
+.fmm-kpis dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fmm-kpis > div.is-watch dd { color: #b4580f; } :root[data-theme="dark"] .fmm-kpis > div.is-watch dd { color: #f0a35e; }
+.fmm-kpis span { font-size: 11px; color: var(--text-3); }
+.fmm-rows { list-style: none; margin: 0; padding: 0; }
+.fmm-rows li { --c: #12b76a; display: grid; grid-template-columns: 10px minmax(110px, 1fr) minmax(0, 2fr) 100px 120px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.fmm-rows li.is-watch { --c: #f79009; } .fmm-rows li.is-alert { --c: #f04438; }
+.fmm-rows li > i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.fmm-name { display: grid; min-width: 0; } .fmm-name b { font-size: 13.5px; } .fmm-name small { font-size: 11.5px; color: var(--text-3); }
+.fmm-why { font-size: 13px; color: var(--text); }
+.fmm-num { display: grid; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.fmm-num small { font-size: 10.5px; color: var(--text-3); }
+.fmm-wx { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.55; }
+.fmm-wx b { color: var(--text); margin-inline-end: 6px; }
+@media (max-width: 640px) {
+  .fmm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fmm-kpis > div:nth-child(3) { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--border); }
+  .fmm-kpis > div:nth-child(4) { border-top: 1px solid var(--border); }
+  .fmm-rows li { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .fmm-why { grid-column: 2 / -1; grid-row: 2; }
+  .fmm-num:last-child { display: none; }
+}

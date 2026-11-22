@@ -86,3 +86,10 @@
   [dir="rtl"] .al-pop--rail, [dir="rtl"] body:has(.rail--wide) .al-pop--rail { left: 8px; right: 8px; }
   .al-pop--rail .al-x { display: grid !important; }
 }
+/* drop alerts: the page to take into the field, right under the alert */
+.al-row { display: grid; }
+.al-sheet { justify-self: start; margin: -4px 0 6px 52px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.al-sheet:hover { background: var(--surface-2); color: var(--text); }
+.al-sheet:focus-visible { outline: 1px solid var(--accent); }
+[dir="rtl"] .al-sheet { margin: -4px 52px 6px 0; }

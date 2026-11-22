@@ -8,7 +8,7 @@ import { currentLang } from "@/lib/i18n";
 import "./delivery.css";
 
 export type Schedule = {
-  id: string; name: string; kind: "season" | "field" | "brief"; field_ids: string[]; season_id: string | null; format: Fmt; lang: "en" | "ar";
+  id: string; name: string; kind: "season" | "field" | "brief" | "month"; field_ids: string[]; season_id: string | null; format: Fmt; lang: "en" | "ar";
   frequency: "weekly" | "monthly"; weekday: number; day_of_month: number; hour: number; recipients: string[]; prices: Record<string, number>;
   enabled: boolean; next_run_at: string | null; last_sent_at: string | null; last_status: "sent" | "failed" | null; last_error: string | null;
 };
@@ -26,7 +26,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(current
 
 function describe(s: Schedule) {
   const n = s.field_ids.length;
-  const what = s.kind === "season" ? L("Season report", "تقرير الموسم")
+  const what = s.kind === "season" ? L("Season report", "تقرير الموسم") : s.kind === "month" ? L("Farm month", "شهر المزرعة")
     : s.kind === "brief" ? (n ? L(`Weekly field brief · ${n} fields`, `الموجز الأسبوعي · ${n} حقول`) : L("Weekly field brief · all fields", "الموجز الأسبوعي · كل الحقول"))
     : n ? L(`Field report · ${n} fields`, `تقرير الحقول · ${n} حقول`) : L("Field report · all fields", "تقرير الحقول · كل الحقول");
   const freq = s.frequency === "weekly" ? L(`Every ${DAYS[s.weekday]}`, `كل ${DAYS_AR[s.weekday]}`) : L(`Monthly on day ${s.day_of_month}`, `شهرياً يوم ${s.day_of_month}`);
@@ -166,8 +166,8 @@ function ScheduleModal({ value, timezone, onClose, onSaved }: { value: Schedule 
       <div className="rd-form">
         <Field label="Name"><Input value={s.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Report">
-          <Segmented options={[{ id: "brief", label: "Weekly brief" }, { id: "field", label: "Field report" }, { id: "season", label: "Season report" }]} value={s.kind}
-            onChange={(k) => set({ kind: k, ...(k === "brief" && s.format === "docx" ? { format: "pdf" as Fmt } : {}) })} />
+          <Segmented options={[{ id: "brief", label: "Weekly brief" }, { id: "month", label: "Farm month" }, { id: "field", label: "Field report" }, { id: "season", label: "Season report" }]} value={s.kind}
+            onChange={(k) => set({ kind: k, ...((k === "brief" || k === "month") && s.format === "docx" ? { format: "pdf" as Fmt } : {}), ...(k === "month" ? { frequency: "monthly" as const, day_of_month: 1 } : {}) })} />
         </Field>
         {(s.kind === "field" || s.kind === "brief") && (
           <Field label="Fields">
@@ -183,13 +183,13 @@ function ScheduleModal({ value, timezone, onClose, onSaved }: { value: Schedule 
         <div className="grid grid-3">
           <Field label="Format">
             <select className="select" value={s.format} onChange={(e) => set({ format: e.target.value as Fmt })}>
-              <option value="pdf">PDF (recommended)</option>{s.kind !== "brief" && <option value="docx">Word</option>}<option value="xlsx">Excel</option>
+              <option value="pdf">PDF (recommended)</option>{s.kind !== "brief" && s.kind !== "month" && <option value="docx">Word</option>}<option value="xlsx">Excel</option>
             </select></Field>
           <Field label="Language">
             <select className="select" value={s.lang} onChange={(e) => set({ lang: e.target.value as "en" | "ar" })}>
               <option value="ar">العربية</option><option value="en">English</option>
             </select></Field>
-          {s.kind !== "brief" && <Field label="Season">
+          {s.kind !== "brief" && s.kind !== "month" && <Field label="Season">
             <select className="select" value={s.season_id ?? ""} onChange={(e) => set({ season_id: e.target.value || null })}>
               <option value="">{s.kind === "field" ? "Last 12 months" : "All seasons (latest harvest per field)"}</option>
               {(seasons.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}

@@ -78,6 +78,32 @@ def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: 
     }
 
 
+@router.get("/alerts/{alert_id}/scouting")
+def scouting_sheet(alert_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read)), lang: str = Query(default="en", pattern="^(en|ar)$")):
+    """The page to take into the field after a drop alert: the change map, numbered places with coordinates, a checklist
+    for the shape of the drop and room for notes. Free: it belongs to the alert."""
+    from fastapi import Response
+
+    from app.models import Organization
+    from app.services import scouting_sheet, storage
+
+    a = ctx.db.scalar(select(Alert).where(Alert.id == alert_id, Alert.org_id == ctx.org.id))
+    if a is None or a.kind not in ("vegetation_drop", "moisture_drop"):
+        raise NotFound("Alert")
+    f = ctx.db.get(Field, a.field_id) if a.field_id else None
+    png = None
+    if a.data.get("scout_key"):
+        try:
+            png = storage.get(a.data["scout_key"])
+        except Exception:  # noqa: BLE001 - the sheet still lists the places
+            png = None
+    org = ctx.db.get(Organization, ctx.org.id)
+    body = scouting_sheet.render({"field": f.name if f else "", "org": org.name if org else "", "kind": a.kind, "severity": a.severity,
+                                  "created": a.created_at.date().isoformat(), "data": a.data or {}, "png": png}, lang)
+    name = f"AgroSyntra-scouting-{(f.name if f else 'field')}-{a.data.get('date', '')}".replace(" ", "-")
+    return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
+
+
 @router.post("/alerts/{alert_id}/read")
 def mark_read(alert_id: uuid.UUID, ctx: OrgContext = Depends(get_org_context)):
     a = ctx.db.scalar(select(Alert).where(Alert.id == alert_id, Alert.org_id == ctx.org.id))

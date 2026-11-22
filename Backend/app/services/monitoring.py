@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Alert, AlertPreference, Field, IndexObservation, Membership, MonitoringState, Organization, User
-from app.services import geo, indices, jobs, locks, sentinel, weather
+from app.services import geo, indices, jobs, locks, sentinel, storage, weather
 
 log = logging.getLogger("agrosyntra.monitoring")
 
@@ -122,13 +122,25 @@ def _drop_area(prev, cur, index: str, threshold: float) -> dict | None:
     share = 100.0 * float(drop.sum()) / max(n_in, 1)
     if not drop.any():
         return {"share_pct": 0.0, "area_ha": 0.0, "mean_delta": float((b - a)[both].mean())}
+    from app.services import scouting
+
+    places = scouting.analyse(drop, cur.inside, cur.transform, cur.crs)
     rows, cols = np.nonzero(drop)
     # centre of the largest cluster ≈ median position of dropped pixels (robust to scattered noise)
     r, c = float(np.median(rows)) + 0.5, float(np.median(cols)) + 0.5
     x, y = cur.transform * (c, r)
     pt = geo.project(geo.point(0, 0).__class__(x, y), cur.crs, "EPSG:4326")
     px_ha = abs(cur.transform.a * cur.transform.e) / 10_000
-    return {"share_pct": round(share, 1), "area_ha": round(float(drop.sum()) * px_ha, 2), "mean_delta": round(float((b - a)[both].mean()), 3), "lon": round(pt.x, 6), "lat": round(pt.y, 6)}
+    return {
+        "share_pct": round(share, 1),
+        "area_ha": round(float(drop.sum()) * px_ha, 2),
+        "mean_delta": round(float((b - a)[both].mean()), 3),
+        "lon": round(pt.x, 6),
+        "lat": round(pt.y, 6),
+        "pattern": places["pattern"],
+        "points": [{k: p[k] for k in ("lat", "lon", "area_ha")} for p in places["points"]],
+        "_png": scouting.change_png(drop, cur.inside, places["points"]),
+    }
 
 
 def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
@@ -213,6 +225,12 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
                 if d["share_pct"] < th["drop_area_pct"]:
                     continue
                 sev = "critical" if d["share_pct"] >= 25 or d["mean_delta"] <= -0.12 else "warning"
+                png = d.pop("_png", None)
+                if png:  # the change map for the scouting sheet
+                    try:
+                        d["scout_key"] = storage.put(f"orgs/{f.org_id}/scouting/{f.id}", png, "png")
+                    except Exception:  # noqa: BLE001 - the alert still says where to go
+                        pass
                 where = f" — {d['area_ha']:.1f} ha ({d['share_pct']:.0f}% of the field)" if d["share_pct"] < 99 else ""
                 if _add(
                     db,
@@ -223,7 +241,7 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
                     severity=sev,
                     title=f"{label} dropped in {f.name}{where}",
                     body=f"{ix.upper()} fell by {thr:.2f} or more between {prev.acquired_on:%b %d} and {date.fromisoformat(sc['date']):%b %d}. Field average change {d['mean_delta']:+.2f}. Scout the area.",
-                    data={**d, "index": ix, "scene_id": sc["id"], "date": sc["date"], "prev_scene_id": prev.scene_id, "prev_date": prev.acquired_on.isoformat()},
+                    data={**d, "index": ix, "threshold": round(thr, 2), "scene_id": sc["id"], "date": sc["date"], "prev_scene_id": prev.scene_id, "prev_date": prev.acquired_on.isoformat()},
                 ):
                     out["alerts"] += 1
         db.commit()

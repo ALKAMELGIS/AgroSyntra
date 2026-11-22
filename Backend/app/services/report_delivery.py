@@ -29,6 +29,8 @@ T = {
     "field_subject": {"en": "Field report — {names}", "ar": "تقرير الحقول — {names}"},
     "brief_subject": {"en": "This week on your fields — {names}", "ar": "هذا الأسبوع في حقولك — {names}"},
     "what_brief": {"en": "weekly field brief", "ar": "الموجز الأسبوعي للحقول"},
+    "what_month": {"en": "farm month", "ar": "تقرير شهر المزرعة"},
+    "month_subject": {"en": "Your farm this month — {org}", "ar": "مزرعتك هذا الشهر — {org}"},
     "hello": {"en": "Here is your {what}, made from today's data.", "ar": "إليك {what}، مُعدّاً من بيانات اليوم."},
     "what_season": {"en": "season report", "ar": "تقرير الموسم"},
     "what_field": {"en": "field report", "ar": "تقرير الحقول"},
@@ -85,6 +87,19 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
         v = wview(d, lang)
         safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f.name).strip("-") or "field"
         out.append({"name": f"weather-report-{safe}.{fmt}", "data": body, "mime": MEDIA[fmt], "summary": {"field": f.name, "lead": v["lead"], "title": v["title"]}})
+        return out
+    if kind == "month":
+        from app.services.farm_month import data as mdata
+        from app.services.farm_month import pdf as mpdf
+        from app.services.farm_month import xlsx as mxlsx
+        from app.services.farm_month.view import build as mview
+
+        mfmt = fmt if fmt in ("pdf", "xlsx") else "pdf"
+        d = mdata.collect(ctx, params.get("month"))
+        v = mview(d, lang)
+        body = {"pdf": mpdf.render, "xlsx": mxlsx.render}[mfmt](d, lang)
+        out.append({"name": f"farm-month-{d['month']['first'][:7]}.{mfmt}", "data": body, "mime": MEDIA[mfmt],
+                    "summary": {"title": v["title"], "lead": v["lead"], "kpis": v["kpis"], "rows": [{"field": x["name"], "status": x["status"], "why": x["why"]} for x in v["rows"][:5]]}})
         return out
     if kind == "brief":
         from app.services.weekly_brief import data as bdata
@@ -155,7 +170,22 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
     e = html.escape
     web = get_settings().public_web_url.rstrip("/")
     rows, plain = [], []
-    if kind == "season":
+    if kind == "month":
+        s = files[0]["summary"]
+        subject = tr("month_subject", lang, org=org)
+        trs = []
+        for x in s["rows"]:
+            col, _bg = STATUS_COLORS.get(x["status"], STATUS_COLORS["nodata"])
+            trs.append(
+                f'<tr><td style="padding:9px 8px;border-bottom:1px solid {stx.LINE};width:10px"><span style="display:inline-block;width:9px;height:9px;border-radius:5px;background:{col}"></span></td>'
+                f'<td style="padding:9px 8px;border-bottom:1px solid {stx.LINE};font-weight:700;white-space:nowrap">{e(x["field"])}</td>'
+                f'<td style="padding:9px 8px;border-bottom:1px solid {stx.LINE};font-size:14px">{e(x["why"])}</td></tr>'
+            )
+            plain.append(f"{x['field']}: {x['why']}")
+        rows.append(f'<p style="margin:0 0 10px;font-size:15px;font-weight:700">{e(s["lead"])}</p>'
+                    f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="text-align:{al}">{"".join(trs)}</table>')
+        plain.insert(0, s["lead"])
+    elif kind == "season":
         s = files[0]["summary"]
         subject = tr("season_subject", lang, org=org)
         cells = "".join(
@@ -195,7 +225,7 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
             )
             plain.append(f"{s['field']} — {s['status_label']}: {s['lead']}")
         rows.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="text-align:{al}">{"".join(trs)}</table>')
-    what = tr("what_season" if kind == "season" else "what_brief" if kind == "brief" else "what_field", lang)
+    what = tr({"season": "what_season", "brief": "what_brief", "month": "what_month"}.get(kind, "what_field"), lang)
     body = f"""<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#F2F4F7;font-family:'IBM Plex Sans Arabic',Segoe UI,Tahoma,Arial,sans-serif;color:{stx.INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:20px 10px">

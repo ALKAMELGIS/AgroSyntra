@@ -1,13 +1,14 @@
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, barH, ChartTip, cursorBand, Donut, grid } from "@/design-system/charts";
 import { Link } from "react-router-dom";
-import { FileText , BarChart3} from "lucide-react";
+import { FileText , BarChart3, CalendarRange } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Empty, Skeleton, Stat } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
 import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { SeasonReportModal } from "./SeasonReportModal";
+import { FarmMonthModal } from "./FarmMonthModal";
 import { VraResults } from "./VraResults";
 import "@/features/fleet/fleet.css";
 
@@ -20,13 +21,17 @@ type Overview = {
 export default function AnalyticsPage() {
   const o = useApi<Overview>("/analytics/overview");
   const [report, setReport] = useState(false);
+  const [month, setMonth] = useState(false);
   if (o.loading) return <Skeleton kind="page" />;
   if (o.error) return <Alert tone="error">{o.error.message}</Alert>;
   const d = o.data!;
   return (
     <div className="page">
       <PageHeader title="Analytics" icon={<BarChart3 size={22} />} sub="Fields, crops, operations and credits across the organization"
-        actions={<Button variant="primary" icon={<FileText size={16} />} disabled={!d.fields} title={d.fields ? undefined : "Add a field first"} onClick={() => setReport(true)}>Season report</Button>} />
+        actions={<div className="row" style={{ gap: 8 }}>
+          <Button icon={<CalendarRange size={16} />} disabled={!d.fields} onClick={() => setMonth(true)}>Farm month</Button>
+          <Button variant="primary" icon={<FileText size={16} />} disabled={!d.fields} title={d.fields ? undefined : "Add a field first"} onClick={() => setReport(true)}>Season report</Button></div>} />
+      {month && <FarmMonthModal onClose={() => setMonth(false)} />}
       {report && <SeasonReportModal onClose={() => setReport(false)} />}
       <div className="grid grid-4">
         <Stat label="Fields" value={d.fields} />

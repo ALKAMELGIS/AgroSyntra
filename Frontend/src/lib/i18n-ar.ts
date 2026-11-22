@@ -583,6 +583,8 @@ const FLEET: Record<string, string> = {
   "Point at a day to read it": "أشر إلى يوم لقراءة قيمته",
   "Turn left": "تدوير لليسار",
   "Chart options": "خيارات الرسم",
+  "Farm month": "شهر المزرعة",
+  "Scouting sheet": "ورقة الكشف",
   "Weekly brief": "الموجز الأسبوعي",
   "WhatsApp text": "نص واتساب",
   "Send every Sunday": "أرسله كل أحد",

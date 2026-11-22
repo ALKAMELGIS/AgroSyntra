@@ -1,10 +1,11 @@
-import { Bell, CheckCheck, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X, Activity } from "lucide-react";
+import { Bell, CheckCheck, FileDown, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X, Activity } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import "./alerts.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
-import { api } from "@/lib/api";
+import { api, download } from "@/lib/api";
+import { currentLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/hooks";
 
@@ -182,7 +183,8 @@ export function AlertsBell({ onOpenField, variant = "top", label }: { onOpenFiel
               <div key={label}>
                 <p className="al-group">{label}</p>
                 {list.map((a) => (
-                  <button key={a.id} type="button" className={`al-item al-item--${a.severity} ${a.read ? "" : "is-unread"}`} onClick={() => openAlert(a)}>
+                  <div key={a.id} className="al-row">
+                  <button type="button" className={`al-item al-item--${a.severity} ${a.read ? "" : "is-unread"}`} onClick={() => openAlert(a)}>
                     <span className={`al-ic al-ic--${a.kind}`}>{KIND[a.kind]?.icon ?? <Bell size={15} />}</span>
                     <span className="al-txt">
                       <b>{a.title}</b>
@@ -191,6 +193,12 @@ export function AlertsBell({ onOpenField, variant = "top", label }: { onOpenFiel
                     </span>
                     {!a.read && <i className="al-dot" aria-hidden />}
                   </button>
+                  {(a.kind === "vegetation_drop" || a.kind === "moisture_drop") && (
+                    <button type="button" className="al-sheet" onClick={() => void download(`/alerts/${a.id}/scouting?lang=${currentLang() === "ar" ? "ar" : "en"}`, `scouting-${a.field_name || "field"}.pdf`).catch((e) => toast(errorMessage(e), true))}>
+                      <FileDown size={14} /> Scouting sheet{Array.isArray(a.data.points) && a.data.points.length ? ` · ${a.data.points.length}` : ""}
+                    </button>
+                  )}
+                  </div>
                 ))}
               </div>
             ))}

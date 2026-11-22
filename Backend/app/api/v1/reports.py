@@ -50,10 +50,30 @@ def season_report(
     return Response(body, media_type=MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
+@router.get("/reports/farm-month")
+def farm_month(
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+    format: str = Query(default="pdf", pattern="^(json|pdf|xlsx)$"),
+    lang: str = Query(default="en", pattern="^(en|ar)$"),  # noqa: A002
+):
+    """Farm month: every field ranked by how much it needs the owner (water, drop alerts, vegetation change), the
+    month in four figures and its weather against the 5-year normal. Free, like the season report."""
+    from app.services.farm_month import data, pdf, xlsx
+    from app.services.farm_month.view import build
+
+    d = data.collect(ctx, month)
+    if format == "json":
+        return build(d, lang)
+    body = {"pdf": pdf.render, "xlsx": xlsx.render}[format](d, lang)
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-farm-month-{d['org']}-{d['month']['first'][:7]}").strip("-")[:90]
+    return Response(body, media_type=MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
+
+
 # ------------------------------------------------------------------ delivery: e-mail schedules and share links
 class ScheduleIn(BaseModel):
     name: str = PField(min_length=1, max_length=120)
-    kind: str = PField(pattern="^(season|field|brief)$")
+    kind: str = PField(pattern="^(season|field|brief|month)$")
     field_ids: list[uuid.UUID] = PField(default_factory=list, max_length=500)
     season_id: uuid.UUID | None = None
     format: str = PField(default="pdf", pattern="^(pdf|docx|xlsx)$")
@@ -173,7 +193,7 @@ def send_schedule_now(schedule_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 
 class ShareIn(BaseModel):
-    kind: str = PField(pattern="^(season|field|weather|brief)$")
+    kind: str = PField(pattern="^(season|field|weather|brief|month)$")
     field_id: uuid.UUID | None = None
     # weather reports: the period and the elements
     start: date | None = None
@@ -192,7 +212,7 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
     from app.services import credits
     from app.services.report_delivery import new_token, share_url
 
-    title = {"season": "Season report", "field": "Field report", "weather": "Weather report", "brief": "Weekly field brief"}[body.kind]
+    title = {"season": "Season report", "field": "Field report", "weather": "Weather report", "brief": "Weekly field brief", "month": "Farm month"}[body.kind]
     if body.kind == "weather":
         from app.services.weather_report import catalog
 
