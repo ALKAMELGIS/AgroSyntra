@@ -37,7 +37,16 @@ def _ndvi(db, fid, first: date, last: date) -> tuple[dict | None, dict | None]:
     end = next((o for o in reversed(rows) if o.acquired_on >= first), None)
     start = next((o for o in reversed(rows) if o.acquired_on < first), None) or next((o for o in rows if end and o.acquired_on < end.acquired_on), None)
     pack = lambda o: {"date": o.acquired_on.isoformat(), "mean": o.mean} if o else None  # noqa: E731
-    return pack(start), pack(end)
+    e = pack(end)
+    if e:
+        from app.services.report_maps import _get
+
+        # the field's NDVI picture closest to the month's end, for the map page
+        pic = next((o for o in reversed(rows) if o.acquired_on <= end.acquired_on and o.image_key), None)
+        e["png"] = _get(pic.image_key) if pic else None
+        e["map_id"] = str(pic.id) if pic else None
+        e["map_date"] = pic.acquired_on.isoformat() if pic else None
+    return pack(start), e
 
 
 def collect(ctx, month: str | None = None) -> dict:

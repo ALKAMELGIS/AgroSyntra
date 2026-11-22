@@ -98,8 +98,17 @@ def scouting_sheet(alert_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.f
         except Exception:  # noqa: BLE001 - the sheet still lists the places
             png = None
     org = ctx.db.get(Organization, ctx.org.id)
-    body = scouting_sheet.render({"field": f.name if f else "", "org": org.name if org else "", "kind": a.kind, "severity": a.severity,
-                                  "created": a.created_at.date().isoformat(), "data": a.data or {}, "png": png}, lang)
+    maps = None
+    if f is not None:
+        from app.services import report_maps
+
+        try:
+            maps = report_maps.collect(ctx.db, f)
+        except Exception:  # noqa: BLE001 - page 1 is enough to scout
+            maps = None
+    body = scouting_sheet.render(
+        {"maps": maps, "field": f.name if f else "", "org": org.name if org else "", "kind": a.kind, "severity": a.severity, "created": a.created_at.date().isoformat(), "data": a.data or {}, "png": png}, lang
+    )
     name = f"AgroSyntra-scouting-{(f.name if f else 'field')}-{a.data.get('date', '')}".replace(" ", "-")
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
 

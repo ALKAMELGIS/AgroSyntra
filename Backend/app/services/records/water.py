@@ -92,7 +92,14 @@ def collect(ctx, field_id) -> dict:
     except Exception:  # noqa: BLE001
         plan = None
     org = db.get(Organization, ctx.org.id)
+    from app.services import report_maps
+
+    try:
+        maps = report_maps.collect(db, f)
+    except Exception:  # noqa: BLE001
+        maps = {"index": {}, "zones": None}
     return {
+        "maps": maps,
         "org": getattr(org, "name", ""),
         "field": {"name": f.name, "area_ha": f.area_ha},
         "crop": crop,

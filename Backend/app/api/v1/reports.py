@@ -64,7 +64,12 @@ def farm_month(
 
     d = data.collect(ctx, month)
     if format == "json":
-        return build(d, lang)
+        v = build(d, lang)
+        for x in v["rows"]:
+            e = x.get("ndvi_end") or {}
+            png = e.pop("png", None)
+            x["map_url"] = f"/api/v1/observations/{e['map_id']}/image.png" if png and e.get("map_id") else None
+        return v
     body = {"pdf": pdf.render, "xlsx": xlsx.render}[format](d, lang)
     name = re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-farm-month-{d['org']}-{d['month']['first'][:7]}").strip("-")[:90]
     return Response(body, media_type=MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})

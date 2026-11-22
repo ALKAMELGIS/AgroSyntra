@@ -8,9 +8,10 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 
 from app.services.records.water import summarise
+from app.services.report_blocks import zones_sheet
 
 
-def _book(title: str, head: list[str], rows: list[list], rtl: bool, top: list[str]) -> bytes:
+def _book(title: str, head: list[str], rows: list[list], rtl: bool, top: list[str], zones: dict | None = None) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = title[:31]
@@ -26,6 +27,7 @@ def _book(title: str, head: list[str], rows: list[list], rtl: bool, top: list[st
         ws.append(r)
     for i in range(len(head)):
         ws.column_dimensions[chr(65 + i)].width = 16
+    zones_sheet(wb, zones, "ar" if rtl else "en")
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -41,7 +43,7 @@ def water_xlsx(d: dict, lang: str = "en") -> bytes:
     ]
     head = [L("Date", "التاريخ"), "ET0 mm", "Kc", "ETc mm", L("Rain mm", "المطر مم"), L("Effective rain mm", "المطر الفعّال مم"), L("Applied net mm", "المضاف صافٍ مم")]
     rows = [[x["date"], x["et0"], x["kc"], x["etc"], x["rain"], x["eff_rain"], x["applied"]] for x in d["days"]]
-    return _book(L("Water", "الماء"), head, rows, ar, top)
+    return _book(L("Water", "الماء"), head, rows, ar, top, (d.get("maps") or {}).get("zones"))
 
 
 def spray_xlsx(d: dict, lang: str = "en") -> bytes:

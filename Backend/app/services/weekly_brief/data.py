@@ -141,7 +141,14 @@ def collect(ctx, field_id: uuid.UUID) -> dict:
             if len(days) == 7:
                 break
 
+    from app.services import report_maps
+
+    try:
+        maps = report_maps.collect(db, f)
+    except Exception:  # noqa: BLE001 - the brief without its maps page
+        maps = {"index": {}, "zones": None}
     return {
+        "maps": maps,
         **{k: base[k] for k in ("org", "field", "crop", "advice", "anomalies", "trend", "latest_image")},
         "today": today.isoformat(),
         "week": {"start": today.isoformat(), "end": (today + timedelta(days=6)).isoformat(), "iso": today.isocalendar().week},

@@ -10,9 +10,10 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, Spacer, Table, TableStyle
+from reportlab.platypus import Image, PageBreak, Spacer, Table, TableStyle
 
 from app.services import index_classes
+from app.services.report_blocks import maps_section, zones_section
 from app.services.season_report.pdf import CW, STATUS, TILE_BG, C, R, _badge, _flat_png, _pill, _ramp, _register, _row_of_tiles, _section, _styles, branded_doc
 from app.services.season_report.texts import n
 from app.services.weekly_brief.view import build, ltr
@@ -161,5 +162,11 @@ def render(d: dict, lang: str = "en") -> bytes:
 
     # ---- sources
     story += [Spacer(1, 4 * mm), _flat([[""]], [CW], [("LINEABOVE", (0, 0), (-1, -1), 0.4, C["LINE"])]), Spacer(1, 2), r.P(f"{v['h']['sources']}: {v['sources']}", st["small"], CW)]
+
+    # ---- page 2: the maps of the same indices and the zones compared
+    maps = d.get("maps") or {}
+    page2 = maps_section(r, st, maps.get("index") or {}, lang) + zones_section(r, st, maps.get("zones"), lang)
+    if page2:
+        story += [PageBreak(), *page2]
     doc.build(story)
     return buf.getvalue()

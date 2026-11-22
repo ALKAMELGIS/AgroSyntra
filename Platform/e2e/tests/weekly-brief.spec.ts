@@ -36,7 +36,20 @@ for (const ar of [false, true]) {
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), card.getByRole("button", { name: "PDF" }).click()]);
     expect(dl.suggestedFilename()).toMatch(/weekly-brief\.pdf$/);
     await expectNoHorizontalScroll(page);
+    // maps of the same indices and the zone table, when the field has clear images and zones
+    const maps = card.locator(".rpm-maps figure");
+    if (await maps.count()) await expect(maps.first().locator("img")).toBeVisible({ timeout: 20_000 });
+    const zones = card.locator(".rpm-t tbody tr");
+    if (await zones.count()) {
+      const box = await card.boundingBox(), t = await card.locator(".rpm-zones").boundingBox();
+      expect(t!.x + t!.width).toBeLessThanOrEqual(box!.x + box!.width + 1); // the table stays inside the card
+    }
+    test.info().annotations.push({ type: "maps", description: `${await maps.count()} maps, ${await zones.count()} zones` });
     await card.locator(".wbf-tasks").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/brief-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
+    if (await maps.count()) {
+      await card.locator(".rpm").first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/brief-maps-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
+    }
   });
 }

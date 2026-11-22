@@ -5,9 +5,10 @@ import { download } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { ShareReportModal } from "@/features/settings/ReportDelivery";
+import { AuthImg } from "@/features/fields/tabs/ReportMaps";
 import "./farm-month.css";
 
-type Row = { id: string; name: string; crop_label: string; ndvi_text: string; water_text: string; alerts_text: string; why: string; status: "good" | "watch" | "alert" };
+type Row = { id: string; name: string; crop_label: string; ndvi_text: string; water_text: string; alerts_text: string; why: string; status: "good" | "watch" | "alert"; map_url?: string | null };
 type Month = { title: string; subtitle: string; lead: string; status: string; kpis: { label: string; value: string; sub: string; tone: string | null }[]; rows: Row[]; weather: string; h: Record<string, string> };
 const strip = (s: string) => s.replace(/[⁦-⁩]/g, "");
 
@@ -57,7 +58,7 @@ export function FarmMonthModal({ onClose }: { onClose: () => void }) {
               {v.rows.map((r) => (
                 <li key={r.id} className={`is-${r.status}`}>
                   <i aria-hidden />
-                  <span className="fmm-name"><b>{r.name}</b><small>{r.crop_label}</small></span>
+                  <span className="fmm-name">{r.map_url ? <span className="fmm-map"><AuthImg path={r.map_url} alt="" /></span> : null}<span><b>{r.name}</b><small>{r.crop_label}</small></span></span>
                   <span className="fmm-why">{strip(r.why)}</span>
                   <span className="fmm-num"><small>NDVI</small><bdi dir="ltr">{strip(r.ndvi_text)}</bdi></span>
                   <span className="fmm-num"><small>{v.h.col_water}</small>{strip(r.water_text)}</span>

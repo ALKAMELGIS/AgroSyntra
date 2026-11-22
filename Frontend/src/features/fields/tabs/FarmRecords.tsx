@@ -6,9 +6,10 @@ import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { QuickLog } from "../QuickLog";
+import { ReportZoneTable, type ReportZones } from "./ReportMaps";
 import "./farm-records.css";
 
-type Water = { need_mm: number; applied_mm: number; ratio: number | null; gross_m3: number; irrigations: number; start: string; weeks: { week: string; need: number; applied: number }[] };
+type Water = { need_mm: number; applied_mm: number; ratio: number | null; gross_m3: number; irrigations: number; start: string; weeks: { week: string; need: number; applied: number }[]; zones?: ReportZones | null };
 type Spray = { rows: { date: string; product: string; kind: string }[]; harvest_from: string | null };
 
 /** The field's own records as reports: water use (need vs applied) and the spray record, with one-tap logging. */
@@ -73,6 +74,7 @@ export function FarmRecordsCard({ field }: { field: FieldT }) {
           </div>
         </article>
       </div>
+      {w?.zones && <div className="frc-zones" data-no-i18n><ReportZoneTable zones={w.zones} lang={lang} focus="ndmi" /></div>}
       {log && <QuickLog field={field} onClose={() => setLog(false)} onSaved={reload} />}
     </section>
   );

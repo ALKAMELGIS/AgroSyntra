@@ -255,8 +255,7 @@ def field_weather_season(field_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 
 @router.get("/fields/{field_id}/weather/normals/cumulative")
-def field_weather_cumulative_normals(field_id: uuid.UUID, start: date, end: date, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                                     base_temp: float = Query(default=10, ge=0, le=16)):
+def field_weather_cumulative_normals(field_id: uuid.UUID, start: date, end: date, ctx: OrgContext = Depends(require(Perm.fields_read)), base_temp: float = Query(default=10, ge=0, le=16)):
     """Rain and degree-days accumulated over the same days in each of the last five years: average and range."""
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if end < start or (end - start).days > SEASON_MAX_DAYS:
@@ -308,8 +307,17 @@ def _notify_insights(ctx: OrgContext, field_id, recs: list[dict]) -> int:
     for r in recs:
         key = f"insight:{field_id}:{r.get('topic')}:{r.get('date') or 'now'}"
         title = r["message"].split(". ")[0].rstrip(".")
-        if monitoring._add(ctx.db, ctx.org.id, key, field_id=field_id, kind="insight", severity=r.get("severity", "info"),
-                           title=f"{f.name}: {title}" if f else title, body=r["message"], data={"topic": r.get("topic"), "date": r.get("date")}):
+        if monitoring._add(
+            ctx.db,
+            ctx.org.id,
+            key,
+            field_id=field_id,
+            kind="insight",
+            severity=r.get("severity", "info"),
+            title=f"{f.name}: {title}" if f else title,
+            body=r["message"],
+            data={"topic": r.get("topic"), "date": r.get("date")},
+        ):
             made += 1
     if made:
         ctx.db.commit()
@@ -371,6 +379,17 @@ def quick_log(field_id: uuid.UUID, body: QuickLogIn, ctx: OrgContext = Depends(r
     return quicklog.log(ctx, f, {**body.model_dump(exclude={"day"}), "date": body.day.isoformat() if body.day else None})
 
 
+def _zone_rows(d: dict) -> dict | None:
+    z = (d.get("maps") or {}).get("zones")
+    if not z:
+        return None
+    import base64
+
+    out = {k: z[k] for k in ("name", "n", "colors", "rows", "live", "date", "before")}
+    out["png"] = f"data:image/png;base64,{base64.b64encode(z['png']).decode()}" if z.get("png") else None
+    return out
+
+
 @router.get("/fields/{field_id}/records/{record}")
 def field_record(
     field_id: uuid.UUID,
@@ -391,7 +410,8 @@ def field_record(
     d = (water if record == "water" else spray).collect(ctx, f.id)
     if format == "json":
         if record == "water":
-            return {**water.summarise(d), "events": d["events"], "start": d["start"], "kc_source": d["kc_source"], "efficiency": d["efficiency"], "plan_week": (d.get("plan") or {}).get("week")}
+            plan_week = (d.get("plan") or {}).get("week")
+            return {**water.summarise(d), "zones": _zone_rows(d), "events": d["events"], "start": d["start"], "kc_source": d["kc_source"], "efficiency": d["efficiency"], "plan_week": plan_week}
         return d
     body = {("water", "pdf"): rpdf.water_pdf, ("spray", "pdf"): rpdf.spray_pdf, ("water", "xlsx"): rxlsx.water_xlsx, ("spray", "xlsx"): rxlsx.spray_xlsx}[(record, format)](d, lang)
     name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-{'water-use' if record == 'water' else 'spray-record'}-{f.name}").strip("-")[:90]
@@ -416,10 +436,15 @@ def field_weekly_brief(
 
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     if format in ("json", "txt"):
-        v = wb_view(wb_data.collect(ctx, f.id), lang)
+        d = wb_data.collect(ctx, f.id)
+        v = wb_view(d, lang)
         if format == "txt":
             return Response(v["whatsapp"], media_type="text/plain; charset=utf-8")
         v.pop("latest_image", None)
+        idx = (d.get("maps") or {}).get("index") or {}
+        picks = [idx[ix][i] | {"index": ix} for ix, i in (("ndvi", 1), ("ndvi", 0), ("ndmi", 0)) if len(idx.get(ix) or []) > i]
+        v["maps"] = [{"index": m["index"], "date": m["date"], "mean": m["mean"], "url": f"/api/v1/observations/{m['id']}/image.png"} for m in picks]
+        v["zones"] = _zone_rows(d)
         return v
     ctx.require(Perm.reports_create)
     with credits.metered(ctx.db, ctx.org.id, "report_pdf", user_id=ctx.user.id, reference=f"brief:{f.id}", platform=ctx.platform):

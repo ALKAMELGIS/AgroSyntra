@@ -10,7 +10,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Spacer, Table, TableStyle
 
 from app.services.farm_month.view import build
-from app.services.season_report.pdf import CW, STATUS, C, R, _register, _row_of_tiles, _section, _styles, _table, branded_doc
+from app.services.season_report.pdf import CW, STATUS, TILE_BG, C, R, _register, _row_of_tiles, _section, _styles, _table, branded_doc
 from app.services.weekly_brief.view import ltr
 
 
@@ -58,5 +58,71 @@ def render(d: dict, lang: str = "en") -> bytes:
     rule = Table([[""]], colWidths=[CW], rowHeights=[1])
     rule.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, -1), 0.4, C["LINE"])]))
     story += [rule, Spacer(1, 2), r.P(v["sources"], st["small"], CW)]
+    story += _maps_page(r, st, v, lang)
     doc.build(story)
     return buf.getvalue()
+
+
+MAPS_T = {
+    "h": {"en": "Every field on the map · NDVI", "ar": "كل حقل على الخريطة · NDVI"},
+    "note": {
+        "en": "The clear NDVI image nearest the month's end, fields in the order of the table: the ones that need you first.",
+        "ar": "أقرب صورة NDVI صافية من نهاية الشهر، والحقول بترتيب الجدول: الأحوج إليك أولًا.",
+    },
+}
+
+
+def _pad(left: float, right: float, top: float, bottom: float) -> list:
+    a = ((0, 0), (-1, -1))
+    return [("LEFTPADDING", *a, left), ("RIGHTPADDING", *a, right), ("TOPPADDING", *a, top), ("BOTTOMPADDING", *a, bottom)]
+
+
+def _maps_page(r, st, v: dict, lang: str) -> list:
+    """Page 2: a thumbnail per field (its NDVI picture), four to a row, with name, value and the status dot."""
+    from reportlab.platypus import PageBreak
+
+    from app.services.report_blocks import _img
+    from app.services.season_report import texts as stx
+
+    tiles = [x for x in v["rows"] if (x.get("ndvi_end") or {}).get("png")][:16]
+    if not tiles:
+        return []
+    per, gap = 4, 4 * mm
+    w = (CW - gap * (per - 1)) / per
+    cap = ParagraphStyle("mcap", parent=st["small"], fontName="Plex-SB", textColor=C["INK"], fontSize=8.2, leading=10.5)
+    sub = ParagraphStyle("msub", parent=st["small"], fontSize=7.2, leading=9.5)
+    cells = []
+    for x in tiles:
+        e = x["ndvi_end"]
+        img = Table([[_img(e["png"], w - 8, w - 8)]], colWidths=[w], rowHeights=[w])
+        img.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BACKGROUND", (0, 0), (-1, -1), TILE_BG)]))
+        name = Table([r.row([_dot(x["status"]), r.P(x["name"], cap, w - 6 * mm)])], colWidths=r.row([5 * mm, w - 5 * mm]))
+        name.setStyle(
+            TableStyle(
+                [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]
+            )
+        )
+        line = f"{stx.date(e.get('map_date') or e['date'], lang)} · {x['ndvi_text']}"
+        cells.append([img, name, r.P(ltr(line) if r.rtl else line, sub, w)])
+    grid_rows = []
+    for i in range(0, len(cells), per):
+        chunk = cells[i : i + per] + [""] * (per - len(cells[i : i + per]))
+        row = []
+        for j, c in enumerate(chunk):
+            row.append(c)
+            if j < per - 1:
+                row.append("")
+        grid_rows.append(r.row(row))
+    widths = []
+    for j in range(per):
+        widths.append(w)
+        if j < per - 1:
+            widths.append(gap)
+    g = Table(grid_rows, colWidths=widths)
+    g.setStyle(
+        TableStyle(
+            [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]
+        )
+    )
+    tx = lambda k: MAPS_T[k].get(lang) or MAPS_T[k]["en"]  # noqa: E731
+    return [PageBreak(), *_section(r, st, tx("h")), r.P(tx("note"), st["small"], CW), Spacer(1, 3 * mm), g]

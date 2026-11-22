@@ -8,11 +8,12 @@ from reportlab.graphics.shapes import Drawing, Line, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Spacer, Table, TableStyle
 
 from app.services.records.spray import wind_ok
 from app.services.records.texts import t
 from app.services.records.water import summarise
+from app.services.report_blocks import maps_section, zones_section
 from app.services.season_report import texts as stx
 from app.services.season_report.pdf import CW, STATUS, C, R, _register, _row_of_tiles, _section, _styles, _table, branded_doc
 from app.services.weekly_brief.view import ltr
@@ -112,8 +113,12 @@ def water_pdf(d: dict, lang: str = "en") -> bytes:
         w = p["week"]
         story += _section(r, st, t("next", lang))
         story.append(r.P(t("next_line", lang, g=n(w["gross_mm"], 0), v=n(w["volume_m3"], 0), e=n(w["etc_mm"], 0), r=n(w["eff_rain_mm"], 0)), st["body"], CW))
+    maps = d.get("maps") or {}
+    page2 = maps_section(r, st, maps.get("index") or {}, lang, order=(("ndmi", 1), ("ndmi", 0), ("ndvi", 0))) + zones_section(r, st, maps.get("zones"), lang, focus="ndmi")
     kc = t("kc_ndvi", lang) if d["kc_source"] == "ndvi" else t("kc_manual" if d["kc_source"] == "manual" else "kc_fao", lang, k=n(d["kc_default"], 2))
     story += [Spacer(1, 5 * mm), r.P(t("w_src", lang, kc=kc, e=n(d["efficiency"] * 100, 0)), st["small"], CW)]
+    if page2:
+        story += [PageBreak(), *page2]
     doc.build(story)
     return buf.getvalue()
 

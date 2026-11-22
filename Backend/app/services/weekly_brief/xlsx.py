@@ -7,6 +7,7 @@ import io
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
+from app.services.report_blocks import zones_sheet
 from app.services.weekly_brief.view import build
 
 HEAD = PatternFill("solid", fgColor="F2F4F7")
@@ -71,6 +72,7 @@ def render(d: dict, lang: str = "en") -> bytes:
         [12, 10, 10, 10, 14],
         ar,
     )
+    zones_sheet(wb, (d.get("maps") or {}).get("zones"), lang)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

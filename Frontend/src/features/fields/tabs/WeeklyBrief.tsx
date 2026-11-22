@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { ShareReportModal } from "@/features/settings/ReportDelivery";
+import { ReportMapStrip, ReportZoneTable, type ReportMap, type ReportZones } from "./ReportMaps";
 import "./weekly-brief.css";
 
 type Task = { n: number; when: string; text: string; why: string; figure: string; tone: "water" | "risk" | "watch" | "ok" | null };
@@ -14,7 +15,7 @@ type Tile = { label: string; value: string; sub: string; tone: "good" | "watch" 
 type Day = { date: string; day: string; dom: number; tmax: number | null; tmin: number | null; rain: number | null; et0: number | null; spray_hours: number; spray: string | null };
 type Brief = {
   title: string; subtitle: string; field: string; meta: string; status: "good" | "watch" | "alert" | "nodata"; status_label: string; headline: string; why: string;
-  tasks: Task[]; tiles: Tile[]; week_rows: Day[]; image_caption: string; sources: string; whatsapp: string; h: Record<string, string>;
+  tasks: Task[]; tiles: Tile[]; week_rows: Day[]; image_caption: string; sources: string; whatsapp: string; h: Record<string, string>; maps?: ReportMap[]; zones?: ReportZones | null;
 };
 
 const ICON: Record<string, ReactNode> = { water: <Droplets size={15} />, ok: <SprayCan size={15} />, risk: <TriangleAlert size={15} />, watch: <TriangleAlert size={15} /> };
@@ -93,6 +94,8 @@ export function WeeklyBriefCard({ field }: { field: FieldT }) {
               ))}
             </div>
           )}
+          <ReportMapStrip maps={v.maps ?? []} lang={lang} />
+          <ReportZoneTable zones={v.zones} lang={lang} />
           <p className="wbf-src">{strip(v.sources)}</p>
         </div>
       )}

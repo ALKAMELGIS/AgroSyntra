@@ -8,8 +8,9 @@ import io
 from reportlab.graphics.shapes import Drawing, Rect
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, Spacer, Table, TableStyle
+from reportlab.platypus import Image, PageBreak, Spacer, Table, TableStyle
 
+from app.services.report_blocks import maps_section, zones_section
 from app.services.season_report import texts as stx
 from app.services.season_report.pdf import CW, STATUS, C, R, _badge, _flat_png, _pill, _register, _section, _styles, _table, branded_doc
 from app.services.weekly_brief.view import ltr
@@ -189,5 +190,12 @@ def render(a: dict, lang: str = "en") -> bytes:
     else:
         story.append(r.P(t("no_points", lang), st["body"], CW))
     story += [Spacer(1, 4 * mm), r.P(t("sources", lang, a=dt(d.get("prev_date"), lang), b=dt(d.get("date"), lang)), st["small"], CW)]
+    # page 2: the index maps before and after, and how each zone moved
+    maps = a.get("maps") or {}
+    ix = "ndmi" if a.get("kind") == "moisture_drop" else "ndvi"
+    other = "ndvi" if ix == "ndmi" else "ndmi"
+    page2 = maps_section(r, st, maps.get("index") or {}, lang, order=((ix, 1), (ix, 0), (other, 0))) + zones_section(r, st, maps.get("zones"), lang, focus=ix)
+    if page2:
+        story += [PageBreak(), *page2]
     doc.build(story)
     return buf.getvalue()

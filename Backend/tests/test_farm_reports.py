@@ -152,3 +152,85 @@ def test_farm_reports_api(client, make_account, owner, monkeypatch):
     assert client.get(f"/api/v1/public/reports/{sh.json()['url'].rstrip('/').split('/')[-1]}").content[:4] == b"%PDF"
     s = client.post("/api/v1/reports/schedules", headers=a.h, json={"name": "Month", "kind": "month", "frequency": "monthly", "day_of_month": 1, "recipients": ["o@example.com"]})
     assert s.status_code in (200, 201), s.text
+
+
+@needs_db
+def test_report_maps_and_zones(client, make_account, monkeypatch):
+    """Index pictures, the zone map drawn from its polygons and the zone table (per zone NDVI now / before from two
+    scenes of known values): in the brief and water JSON, the scouting sheet's page 2 and the farm month's map page."""
+    from PIL import Image as PImage
+    from shapely.geometry import MultiPolygon, box, shape
+
+    from app.db.session import SessionLocal
+    from app.models import Alert, Field, IndexObservation, Zone, ZoneMap
+    from app.services import geo, indices, report_maps, sentinel, storage
+
+    monkeypatch.setattr(weather, "forecast", lambda db, lat, lon: (_ for _ in ()).throw(RuntimeError("offline")))
+    monkeypatch.setattr(weather, "season_summary", lambda *a, **k: {"days": [], "gdd": 0})
+    monkeypatch.setattr(weather, "climate_normals", lambda *a, **k: {"months": []})
+    a = make_account()
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Z1", "geometry": FIELD}).json()["id"]
+    org = uuid.UUID(a.org_id)
+    db = SessionLocal()
+    b = io.BytesIO()
+    PImage.new("RGBA", (40, 40), (40, 140, 70, 255)).save(b, "PNG")
+    today = date.today()
+    for i, (sid, mean) in enumerate((("NOW", 0.62), ("BEFORE", 0.55))):
+        key = storage.put(f"orgs/{org}/imagery/{fid}", b.getvalue(), "png")
+        db.add(IndexObservation(org_id=org, field_id=uuid.UUID(fid), scene_id=sid, acquired_on=today - timedelta(days=1 + 5 * i), index="ndvi", mean=mean, valid_fraction=1.0, image_key=key))
+    zm = ZoneMap(org_id=org, field_id=uuid.UUID(fid), name="Productivity", source="productivity", n_zones=2, scenes=[])
+    db.add(zm)
+    db.flush()
+    x0, y0, x1, y1 = shape(FIELD).bounds
+    xm = (x0 + x1) / 2
+    for cls, bb in ((1, box(x0, y0, xm, y1)), (2, box(xm, y0, x1, y1))):
+        mp = MultiPolygon([bb.intersection(shape(FIELD))])
+        db.add(Zone(org_id=org, zone_map_id=zm.id, zone_class=cls, geom=geo.to_db(mp), area_ha=round(geo.area_ha(mp), 2), mean_value=0.5 + 0.2 * cls))
+    db.commit()
+
+    # two scenes on a UTM grid: west half NDVI 0.4 → 0.5, east half 0.8 → 0.7
+    f = db.get(Field, uuid.UUID(fid))
+    g, crs = geo.to_utm(geo.from_db(f.geom))
+    gx0, gy0, gx1, gy1 = g.bounds
+    w, h = int((gx1 - gx0) / 10) + 1, int((gy1 - gy0) / 10) + 1
+    tr = Affine(10, 0, gx0, 0, -10, gy1)
+    xs = gx0 + (np.arange(w) + 0.5) * 10
+    west = np.broadcast_to(xs < (gx0 + gx1) / 2, (h, w))
+
+    def stack(scene, geom, names, superset=True):
+        lo, hi = (0.4, 0.8) if scene["id"] == "NOW" else (0.5, 0.7)
+        ndvi = np.where(west, lo, hi).astype("float32")
+        red = np.full((h, w), 0.1, "float32")
+        nir = red * (1 + ndvi) / (1 - ndvi)
+        ones = np.ones((h, w), bool)
+        return indices.BandStack({"red": red, "nir": nir, "swir16": nir * 0.8}, ones, ones, tr, crs, g)
+
+    monkeypatch.setattr(sentinel, "get_scene", lambda sid: {"id": sid})
+    monkeypatch.setattr(indices, "read_bands_cached", stack)
+    m = report_maps.collect(db, f)
+    assert [x["mean"] for x in m["index"]["ndvi"]] == [0.62, 0.55]
+    z = m["zones"]
+    assert z["png"][:4] == b"\x89PNG" and z["n"] == 2 and z["colors"] == report_maps.ZONE_COLORS[2] and z["live"]
+    r1, r2 = z["rows"]
+    assert abs(r1["ndvi_now"] - 0.4) < 0.01 and abs(r1["ndvi_before"] - 0.5) < 0.01 and abs(r1["d_ndvi"] + 0.1) < 0.01
+    assert abs(r2["ndvi_now"] - 0.8) < 0.01 and abs(r2["d_ndvi"] - 0.1) < 0.01 and r2["ndmi_now"] is not None
+    # the zone map: both class colours drawn, nothing outside the field
+    im = np.asarray(PImage.open(io.BytesIO(z["png"])).convert("RGBA"))
+    seen = {tuple(px[:3]) for px in im.reshape(-1, 4) if px[3] == 255}
+    assert {(0xD9, 0x2D, 0x20), (0x12, 0xB7, 0x6A)} <= seen
+
+    al = Alert(org_id=org, field_id=f.id, kind="vegetation_drop", severity="warning", title="t", body="", dedupe_key=f"t{uuid.uuid4()}",
+               data={"share_pct": 12, "area_ha": 1, "mean_delta": -0.05, "index": "ndvi", "date": today.isoformat(), "prev_date": today.isoformat(), "pattern": "whole", "points": []})
+    db.add(al)
+    db.commit()
+    aid = str(al.id)
+    db.close()
+    sheet = client.get(f"/api/v1/alerts/{aid}/scouting", headers=a.h, params={"lang": "en"})
+    assert sheet.status_code == 200 and len(PdfReader(io.BytesIO(sheet.content)).pages) == 2
+    page2 = PdfReader(io.BytesIO(sheet.content)).pages[1].extract_text()
+    assert "Zones compared" in page2 and "+0.10" in page2
+
+    v = client.get("/api/v1/reports/farm-month", headers=a.h, params={"format": "json", "month": today.strftime("%Y-%m")}).json()
+    assert v["rows"][0]["map_url"].endswith("/image.png") and "png" not in v["rows"][0]["ndvi_end"]
+    mp = client.get("/api/v1/reports/farm-month", headers=a.h, params={"format": "pdf", "month": today.strftime("%Y-%m")})
+    assert len(PdfReader(io.BytesIO(mp.content)).pages) == 2 and "Every field on the map" in PdfReader(io.BytesIO(mp.content)).pages[1].extract_text()
