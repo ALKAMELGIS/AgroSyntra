@@ -37,6 +37,8 @@ function usePhone(q = "(max-width: 720px)") {
   return m;
 }
 
+const px = (el: HTMLElement, v: string, d: number) => parseFloat(getComputedStyle(el).getPropertyValue(v)) || d;
+
 const worst = (notes: RotNote[] | undefined): RotNote["level"] | null =>
   !notes?.length ? null : notes.some((n) => n.level === "risk") ? "risk" : notes.some((n) => n.level === "caution") ? "caution" : "good";
 
@@ -59,6 +61,46 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
   const setSeasonSel = (id: string) => { setSeasonSelRaw(id); try { sessionStorage.setItem("ags.rot.season", id); } catch { /* private mode */ } };
 
   const cols = useMemo(() => [...(rot.data?.seasons ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date)), [rot.data]);
+  // the seasons share the page width (no sideways scroll while they fit); past that, a thin bar and the current season in view
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [colW, setColW] = useState<number | null>(null);
+  const [layoutTick, setLayoutTick] = useState(0);
+  const hasData = !!rot.data;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !cols.length) return;
+    const measure = () => {
+      const free = el.clientWidth - px(el, "--cr-name", 230) - px(el, "--cr-areaw", 84) - 4;
+      setColW(Math.max(px(el, "--cr-col-min", 168), Math.min(320, Math.floor(free / cols.length))));
+      setLayoutTick((t) => t + 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const table = el.querySelector(".cr-table");
+    if (table) ro.observe(table);
+    return () => ro.disconnect();
+  }, [cols.length, hasData, phone]);
+  // bring the current season into view (again after a resize changes the column width, until the user scrolls)
+  const userScrolled = useRef(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !cols.length || colW == null || userScrolled.current || el.scrollWidth <= el.clientWidth + 1) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const i = Math.max(0, cols.findIndex((c) => c.start_date <= today && today <= c.end_date));
+    const cur = cols.findIndex((c) => c.start_date <= today && today <= c.end_date) >= 0 ? i : cols.length - 1;
+    const rtl = getComputedStyle(el).direction === "rtl";
+    const max = el.scrollWidth - el.clientWidth;
+    // the season's offset from the table's start, less what the sticky name / area columns cover
+    const target = Math.min(max, Math.max(0, cur * colW - (el.clientWidth - px(el, "--cr-name", 230) - px(el, "--cr-areaw", 84) - colW)));
+    const end = cur === cols.length - 1 ? max : target;
+    el.scrollLeft = rtl ? -end : end;
+    const mark = () => { userScrolled.current = true; };
+    el.addEventListener("wheel", mark, { passive: true, once: true });
+    el.addEventListener("pointerdown", mark, { passive: true, once: true });
+    el.addEventListener("keydown", mark, { once: true });
+    return () => { el.removeEventListener("wheel", mark); el.removeEventListener("pointerdown", mark); el.removeEventListener("keydown", mark); };
+  }, [cols, colW, layoutTick]);
   const cellMap = useMemo(() => new Map((rot.data?.cells ?? []).map((c) => [`${c.field_id}:${c.season_id}`, c.crops])), [rot.data]);
   const cropsOf = (f: FieldT, s: RotSeason) => cellMap.get(`${f.id}:${s.id}`) ?? [];
   const outOf = (f: FieldT, s: RotSeason) => s.excluded_fields.includes(f.id);
@@ -247,7 +289,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
 
   // ---------------------------------------------------------------- table: fields × seasons
   return (
-    <div className="cr" style={{ ["--cr-extra" as string]: `${maxCrops * 21}px` }}>
+    <div className="cr" style={{ ["--cr-extra" as string]: `${maxCrops * 21}px`, ...(colW ? { ["--cr-col" as string]: `${colW}px` } : {}) }}>
       <div className="cr-head">{header}</div>
       {!rot.data ? <div className="cr-loading" /> : !cols.length ? (
         <div className="fp-empty" style={{ margin: 22 }}>
@@ -256,7 +298,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
           {write && <Button variant="primary" icon={<Plus size={15} />} onClick={() => onSeason("new")}>New season</Button>}
         </div>
       ) : (
-        <div className="cr-scroll">
+        <div className="cr-scroll" ref={scrollRef}>
           <table className="cr-table">
             <thead>
               <tr className="cr-h1">
@@ -275,7 +317,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
               <tr className="cr-h2">
                 <th className="cr-sticky cr-name-h">{sortBtn("name", "Name")}</th>
                 <th className="cr-sticky cr-area-h">{sortBtn("area", "Area")}</th>
-                {cols.map((s) => <th key={s.id} className="cr-crop-h">{sortBtn("crop", "Crop", s.id)}</th>)}
+                {cols.map((s) => <th key={s.id} className="cr-crop-h" data-season={s.id}>{sortBtn("crop", "Crop", s.id)}</th>)}
               </tr>
             </thead>
             <tbody>
