@@ -53,7 +53,7 @@ def season_report(
 # ------------------------------------------------------------------ delivery: e-mail schedules and share links
 class ScheduleIn(BaseModel):
     name: str = PField(min_length=1, max_length=120)
-    kind: str = PField(pattern="^(season|field)$")
+    kind: str = PField(pattern="^(season|field|brief)$")
     field_ids: list[uuid.UUID] = PField(default_factory=list, max_length=500)
     season_id: uuid.UUID | None = None
     format: str = PField(default="pdf", pattern="^(pdf|docx|xlsx)$")
@@ -173,7 +173,7 @@ def send_schedule_now(schedule_id: uuid.UUID, ctx: OrgContext = Depends(require(
 
 
 class ShareIn(BaseModel):
-    kind: str = PField(pattern="^(season|field|weather)$")
+    kind: str = PField(pattern="^(season|field|weather|brief)$")
     field_id: uuid.UUID | None = None
     # weather reports: the period and the elements
     start: date | None = None
@@ -192,7 +192,7 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
     from app.services import credits
     from app.services.report_delivery import new_token, share_url
 
-    title = {"season": "Season report", "field": "Field report", "weather": "Weather report"}[body.kind]
+    title = {"season": "Season report", "field": "Field report", "weather": "Weather report", "brief": "Weekly field brief"}[body.kind]
     if body.kind == "weather":
         from app.services.weather_report import catalog
 
@@ -202,7 +202,7 @@ def create_share(body: ShareIn, ctx: OrgContext = Depends(require(Perm.reports_c
             raise BadRequest("The period ends before it starts")
         if not catalog.pick(body.elements or None):
             raise BadRequest("Pick at least one weather element")
-    if body.kind in ("field", "weather"):
+    if body.kind in ("field", "weather", "brief"):
         if not body.field_id:
             raise BadRequest("Choose a field")
         f = get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")

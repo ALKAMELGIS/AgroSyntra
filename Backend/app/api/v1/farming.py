@@ -342,6 +342,37 @@ def field_report(
     return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
+@router.get("/fields/{field_id}/brief")
+def field_weekly_brief(
+    field_id: uuid.UUID,
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    format: str = Query(default="json", pattern="^(json|pdf|xlsx|txt)$"),
+    lang: str = Query(default="en", pattern="^(en|ar)$"),
+):  # noqa: A002
+    """Weekly field brief: this week's tasks (water, spraying, scouting, the next crop stage), the field now and the next
+    7 days. JSON for the app and the WhatsApp text are free; the PDF and Excel files cost like a field report."""
+    import re as _re
+
+    from app.services.weekly_brief import data as wb_data
+    from app.services.weekly_brief import pdf as wb_pdf
+    from app.services.weekly_brief import xlsx as wb_xlsx
+    from app.services.weekly_brief.view import build as wb_view
+
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if format in ("json", "txt"):
+        v = wb_view(wb_data.collect(ctx, f.id), lang)
+        if format == "txt":
+            return Response(v["whatsapp"], media_type="text/plain; charset=utf-8")
+        v.pop("latest_image", None)
+        return v
+    ctx.require(Perm.reports_create)
+    with credits.metered(ctx.db, ctx.org.id, "report_pdf", user_id=ctx.user.id, reference=f"brief:{f.id}", platform=ctx.platform):
+        d = wb_data.collect(ctx, f.id)
+        body = {"pdf": wb_pdf.render, "xlsx": wb_xlsx.render}[format](d, lang)
+    name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-weekly-brief-{f.name}-{d['today']}").strip("-")[:90]
+    return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
+
+
 @router.get("/weather-report/elements")
 def weather_report_elements(ctx: OrgContext = Depends(require(Perm.fields_read))):
     """The weather elements a report can show, for the app's picker."""

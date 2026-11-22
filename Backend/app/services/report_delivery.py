@@ -27,6 +27,8 @@ STATUS_COLORS = {"good": (stx.GREEN, stx.GREEN_BG), "watch": (stx.AMBER, stx.AMB
 T = {
     "season_subject": {"en": "Season report — {org}", "ar": "تقرير الموسم — {org}"},
     "field_subject": {"en": "Field report — {names}", "ar": "تقرير الحقول — {names}"},
+    "brief_subject": {"en": "This week on your fields — {names}", "ar": "هذا الأسبوع في حقولك — {names}"},
+    "what_brief": {"en": "weekly field brief", "ar": "الموجز الأسبوعي للحقول"},
     "hello": {"en": "Here is your {what}, made from today's data.", "ar": "إليك {what}، مُعدّاً من بيانات اليوم."},
     "what_season": {"en": "season report", "ar": "تقرير الموسم"},
     "what_field": {"en": "field report", "ar": "تقرير الحقول"},
@@ -83,6 +85,33 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
         v = wview(d, lang)
         safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f.name).strip("-") or "field"
         out.append({"name": f"weather-report-{safe}.{fmt}", "data": body, "mime": MEDIA[fmt], "summary": {"field": f.name, "lead": v["lead"], "title": v["title"]}})
+        return out
+    if kind == "brief":
+        from app.services.weekly_brief import data as bdata
+        from app.services.weekly_brief import pdf as bpdf
+        from app.services.weekly_brief import xlsx as bxlsx
+        from app.services.weekly_brief.view import build as bview
+
+        bfmt = fmt if fmt in ("pdf", "xlsx") else "pdf"
+        ids = params.get("field_ids") or ([params["field_id"]] if params.get("field_id") else [])
+        q = select(Field).where(Field.org_id == org.id, Field.status == "active")
+        if ids:
+            q = q.where(Field.id.in_([uuid.UUID(str(i)) for i in ids]))
+        for f in db.scalars(q.order_by(Field.name)):
+
+            def make_b(f=f):
+                d = bdata.collect(ctx, f.id)
+                return d, {"pdf": bpdf.render, "xlsx": bxlsx.render}[bfmt](d, lang)
+
+            if charge:
+                with credits.metered(db, org.id, "report_pdf", user_id=user_id, reference=f"brief:{f.id}", platform=platform):
+                    d, body = make_b()
+            else:
+                d, body = make_b()
+            v = bview(d, lang)
+            safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in f.name).strip("-") or "field"
+            out.append({"name": f"weekly-brief-{safe}.{bfmt}", "data": body, "mime": MEDIA[bfmt],
+                        "summary": {"field": f.name, "status": v["status"], "status_label": v["headline"], "lead": "; ".join(x["text"] for x in v["tasks"][:3]), "title": v["title"]}})
         return out
     from app.services.field_report import data as fdata
     from app.services.field_report import docx as fdocx
@@ -153,7 +182,7 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
             plain += ["", tr("todo", lang)] + [f"{i}. {a}" for i, a in enumerate(s["actions"], 1)]
     else:
         names = ("، " if rtl else ", ").join(f["summary"]["field"] for f in files[:3]) + (" …" if len(files) > 3 else "")
-        subject = tr("field_subject", lang, names=names)
+        subject = tr("brief_subject" if kind == "brief" else "field_subject", lang, names=names)
         trs = []
         for f in files:
             s = f["summary"]
@@ -166,7 +195,7 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
             )
             plain.append(f"{s['field']} — {s['status_label']}: {s['lead']}")
         rows.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="text-align:{al}">{"".join(trs)}</table>')
-    what = tr("what_season" if kind == "season" else "what_field", lang)
+    what = tr("what_season" if kind == "season" else "what_brief" if kind == "brief" else "what_field", lang)
     body = f"""<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#F2F4F7;font-family:'IBM Plex Sans Arabic',Segoe UI,Tahoma,Arial,sans-serif;color:{stx.INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:20px 10px">
@@ -195,7 +224,7 @@ def send_schedule(db: Session, s: ReportSchedule, *, user_id=None) -> dict:
             raise ValueError("No recipients")
         if not mailer.configured(db):
             raise mailer.MailNotConfigured("No e-mail server is set up — an administrator can add one in Admin → E-mail.")
-        files = build(db, org, s.kind, params_of(s), charge=s.kind == "field", user_id=user_id)
+        files = build(db, org, s.kind, params_of(s), charge=s.kind in ("field", "brief"), user_id=user_id)
         if not files:
             raise ValueError("No fields to report on")
         subject, body, txt = email_html(s.kind, files, s.lang, org.name, s.name, s.format)

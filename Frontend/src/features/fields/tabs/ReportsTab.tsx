@@ -6,6 +6,7 @@ import { currentLang } from "@/lib/i18n";
 import "@/features/fleet/fleet.css";
 import { ShareReportModal } from "@/features/settings/ReportDelivery";
 import { WeatherReportCard } from "./WeatherReport";
+import { WeeklyBriefCard } from "./WeeklyBrief";
 
 type Fmt = "pdf" | "docx" | "xlsx";
 const FORMATS: { id: Fmt; icon: ReactNode; title: string; who: string }[] = [
@@ -35,6 +36,7 @@ export function ReportsTab({ field }: { field: FieldT }) {
   const safe = field.name.replace(/[^\p{L}\p{N}_-]+/gu, "_");
   return (
     <div className="col gap-4">
+      <WeeklyBriefCard field={field} />
       <section className="ov-card">
         <h3>Field report</h3>
         {can("reports:create") ? (

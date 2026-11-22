@@ -1,0 +1,71 @@
+/* Weekly field brief in the app: the same page as the PDF, quiet chrome, the verdict and the tasks carry the colour */
+.wbf { gap: 14px; padding: 16px 18px; }
+.wbf-top { display: flex; align-items: center; gap: 10px; }
+.wbf-mark { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); flex: none; }
+.wbf-titles { min-width: 0; flex: 1; }
+.wbf-titles h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.wbf-titles p { margin: 1px 0 0; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbf-lang { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; flex: none; }
+.wbf-lang button { border: 0; background: none; padding: 3px 9px; border-radius: 6px; font: inherit; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.wbf-lang button.is-on { background: var(--surface-2); color: var(--text); font-weight: 500; }
+.wbf-wait { min-height: 160px; display: grid; place-items: center; }
+.wbf-body { display: grid; gap: 14px; }
+
+.wbf-verdict { --c: var(--text-2); --bg: var(--surface-2); display: grid; grid-template-columns: 10px 1fr auto; gap: 12px; align-items: start;
+  padding: 12px 14px; border-radius: 10px; background: var(--bg); border-inline-start: 3px solid var(--c); }
+.wbf-verdict.is-good { --c: #12865a; --bg: color-mix(in srgb, #12b76a 9%, var(--surface)); }
+.wbf-verdict.is-watch { --c: #b4580f; --bg: color-mix(in srgb, #f79009 11%, var(--surface)); }
+.wbf-verdict.is-alert { --c: #c4320a; --bg: color-mix(in srgb, #f04438 10%, var(--surface)); }
+:root[data-theme="dark"] .wbf-verdict.is-good { --c: #4cc78b; } :root[data-theme="dark"] .wbf-verdict.is-watch { --c: #f0a35e; } :root[data-theme="dark"] .wbf-verdict.is-alert { --c: #f38b7b; }
+.wbf-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-top: 5px; }
+.wbf-verdict b { display: block; font-size: 15px; font-weight: 600; color: var(--c); }
+.wbf-verdict p { margin: 2px 0 0; font-size: 13px; color: var(--text); line-height: 1.5; }
+.wbf-pill { font-size: 11px; font-weight: 600; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+
+.wbf-tasks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.wbf-tasks li { --t: var(--text-3); display: grid; grid-template-columns: 24px 92px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.wbf-tasks li.is-water { --t: #1f6fb2; } .wbf-tasks li.is-ok { --t: #12865a; } .wbf-tasks li.is-risk { --t: #c4320a; } .wbf-tasks li.is-watch { --t: #b4580f; }
+:root[data-theme="dark"] .wbf-tasks li.is-water { --t: #6cb4ec; } :root[data-theme="dark"] .wbf-tasks li.is-ok { --t: #4cc78b; } :root[data-theme="dark"] .wbf-tasks li.is-risk { --t: #f38b7b; } :root[data-theme="dark"] .wbf-tasks li.is-watch { --t: #f0a35e; }
+.wbf-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--text); color: var(--surface); align-self: start; }
+.wbf-when { font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wbf-what { display: grid; gap: 2px; min-width: 0; }
+.wbf-what b { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.wbf-what b svg { color: var(--t); flex: none; }
+.wbf-what small { font-size: 12px; color: var(--text-3); line-height: 1.45; }
+.wbf-fig { font-size: 12.5px; font-weight: 600; color: var(--t); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.wbf-tiles { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.wbf-tiles > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.wbf-tiles dt { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbf-tiles dd { margin: 3px 0 1px; font-size: 19px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.wbf-tiles > div.is-good dd { color: #12865a; } .wbf-tiles > div.is-watch dd { color: #b4580f; }
+:root[data-theme="dark"] .wbf-tiles > div.is-good dd { color: #4cc78b; } :root[data-theme="dark"] .wbf-tiles > div.is-watch dd { color: #f0a35e; }
+.wbf-tiles span { display: block; font-size: 11px; color: var(--text-3); line-height: 1.4; }
+
+.wbf-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wbf-week > div { display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 9px; background: var(--surface-2); font-size: 11.5px; }
+.wbf-d { font-weight: 600; color: var(--text-2); display: inline-flex; gap: 4px; }
+.wbf-d em { font-style: normal; color: var(--text-3); font-weight: 400; }
+.wbf-week b { font-size: 15px; font-weight: 600; color: var(--text); }
+.wbf-lo { color: var(--text-3); }
+.wbf-rain { color: var(--text-3); } .wbf-rain.is-wet { color: #1f6fb2; font-weight: 600; }
+.wbf-spray { width: 70%; height: 3px; border-radius: 2px; background: var(--border); margin-top: 4px; }
+.wbf-week > div.is-spray .wbf-spray { background: #12b76a; }
+.wbf-src { margin: 0; font-size: 11px; color: var(--text-3); line-height: 1.5; }
+
+.wbf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wbf-every { margin-inline-start: auto; font-size: 12.5px; font-weight: 600; color: var(--accent-strong, var(--accent)); text-decoration: none; }
+.wbf-every:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .wbf { padding: 14px; }
+  .wbf-verdict { grid-template-columns: 10px 1fr; } .wbf-pill { display: none; }
+  .wbf-tasks li { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; }
+  .wbf-when { grid-column: 2; grid-row: 1; } .wbf-what { grid-column: 2 / -1; grid-row: 2; } .wbf-fig { grid-column: 3; grid-row: 1; }
+  .wbf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wbf-week { gap: 3px; }
+  .wbf-week > div { padding: 7px 0 6px; font-size: 10.5px; }
+  .wbf-week b { font-size: 13px; }
+  .wbf-d { flex-direction: column; align-items: center; gap: 0; line-height: 1.25; }
+  .wbf-every { margin-inline-start: 0; width: 100%; }
+}
