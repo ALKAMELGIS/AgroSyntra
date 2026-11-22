@@ -27,22 +27,25 @@ cp .env.example .env
 | `STAC_URL`, `OPEN_METEO_URL`, `OPEN_METEO_ARCHIVE_URL` |  | Defaults are public endpoints |
 | `OPENWEATHER_API_KEY` | ✔ for weather | OpenWeatherMap key (current weather + 5-day/3-hour forecast). New keys can take up to ~2 h to activate |
 | `WEATHER_PROVIDER` |  | `openweathermap` (default when a key is set) or `open-meteo` |
-| `API_PORT`, `WEB_PORT`, `HOMEPAGE_PORT`, `DB_PORT` |  | Host ports for Compose (defaults 8000 / 5173 / 5174 / 5432) |
 
 Frontend build args: `VITE_API_URL` (empty when served behind the same origin), `VITE_BASEMAP_URL`, `VITE_BASEMAP_ATTRIBUTION`.
 Landing build args: `VITE_API_URL` (public API origin), `VITE_APP_URL` (web app origin).
 
-## 2. Run with Docker Compose
+## 2. Run on a server (no Docker)
+
+[`Platform/deploy/cloud`](../deploy/cloud/README.md) sets up an Ubuntu 24.04 server from cloud-init: PostgreSQL 16 +
+PostGIS, a Python venv for the API (systemd `agrosyntra-api`, `alembic upgrade head` before each start), Node 22 to
+build the web app and landing page, and Caddy for HTTPS and the static files. Every push to `main` redeploys by itself.
 
 ```bash
-docker compose up -d --build              # db, api (runs `alembic upgrade head` on start), renewals, web, landing
-docker compose exec api python -m app.cli create-owner owner@example.com   # prompts for password (≥12 chars)
+sudo systemd-run --pty --wait -p User=agrosyntra -p EnvironmentFile=/opt/agrosyntra/.env -p WorkingDirectory=/opt/agrosyntra/Backend \
+  /opt/agrosyntra-venv/bin/python -m app.cli create-owner owner@example.com    # asks for the password (≥12 chars)
 ```
 
 ### Verify a deployment
 ```bash
-docker compose --profile test run --rm api-test      # full backend suite inside the image
-Backend/.venv/Scripts/python Platform/scripts/smoke_stack.py  # 23 end-to-end checks against the running stack
+cd Backend && .venv/Scripts/python -m pytest -q                # full backend suite (SQLite, or TEST_DATABASE_URL)
+Backend/.venv/Scripts/python Platform/scripts/smoke_stack.py  # end-to-end checks against the running platform
 ```
 
 ## 3. Stripe
@@ -54,8 +57,8 @@ Without Stripe keys, customers can still pay by **bank transfer**: an invoice is
 in *Admin → Invoices*, which activates the plan / credits.
 
 ## 4. Scheduled work
-The `renewals` service runs `python -m app.cli renew` hourly (renews free plans, invoices & charges paid plans,
-marks past-due, downgrades to Free after the 7-day grace period). On Kubernetes use a CronJob instead.
+`agrosyntra-renewals.timer` runs `python -m app.cli renew` hourly (renews free plans, invoices & charges paid plans,
+marks past-due, downgrades to Free after the 7-day grace period).
 
 ## 5. Scaling notes
 - API is stateless except: the login rate limiter (in-process → use Redis when running >1 replica) and
@@ -76,18 +79,16 @@ See [`Mobile/flutter/README.md`](../../Mobile/flutter/README.md). Build with `--
 then `flutter build appbundle` (Play) / `flutter build ipa` (App Store).
 
 ## 8. Backups
-The `backup` service (part of `docker-compose.yml`) dumps the database (`pg_dump -Fc`, checked with `pg_restore --list`
-before it replaces anything) and archives the stored files every day at `BACKUP_HOUR` (UTC, default 2), keeping
-`BACKUP_KEEP_DAYS` days (default 14) in the `backups` volume. `docker compose ps` shows it unhealthy when the last good
-backup is more than 26 hours old.
+`agrosyntra-backup.timer` dumps the database (`pg_dump -Fc`, checked with `pg_restore --list` before it replaces
+anything) and archives the stored files every day at 02:00 UTC, keeping `BACKUP_KEEP_DAYS` days (default 14) in
+`/var/backups/agrosyntra`. `/var/backups/agrosyntra/last-ok` holds the time of the last good backup.
 
-- **Run one now:** `docker compose run --rm backup now`
+- **Run one now:** `systemctl start agrosyntra-backup`
 - **List / restore:** `bash Platform/deploy/backup/restore.sh` lists the backups; `bash Platform/deploy/backup/restore.sh 20261115-0200`
-  stops the API, replaces the database and files with that backup and starts it again (asks for `yes` first). On the
-  cloud server add `COMPOSE_EXTRA="-f Platform/deploy/cloud/compose.yml"`.
+  stops the API, replaces the database and files with that backup and starts it again (asks for `yes` first).
 - **Off the server:** backups on the same disk die with the server. Set `BACKUP_RSYNC_TARGET` (for example a Hetzner
   Storage Box, `u123456@u123456.your-storagebox.de:agrosyntra/`, `BACKUP_RSYNC_PORT=23`) and put a private key allowed
-  there in `.backup-ssh/id_ed25519` next to `docker-compose.yml`; every backup is then copied there. Or turn on the
+  there in `/root/.ssh/id_ed25519` on the server; every backup is then copied there. Or turn on the
   provider's volume snapshots.
 - **Test a restore** on a spare server at least once before launch and after big migrations.
 

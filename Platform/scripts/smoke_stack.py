@@ -1,6 +1,5 @@
-"""End-to-end smoke test against the running Docker Compose stack.
+"""End-to-end smoke test against a running AgroSyntra (start.cmd on Windows, or the server's services).
 
-    docker compose up -d --build --wait
     Backend/.venv/Scripts/python Platform/scripts/smoke_stack.py          # bin/python on macOS/Linux
 
 Talks to the stack exactly like real clients: web app + /api through nginx (:5173), the API directly (:8000),
@@ -17,7 +16,7 @@ import httpx
 
 import os
 
-# 127.0.0.1, not "localhost": another local dev server bound to ::1 would otherwise shadow Docker's port mapping.
+# 127.0.0.1, not "localhost": another local dev server bound to ::1 would otherwise answer instead.
 WEB = f"http://127.0.0.1:{os.environ.get('WEB_PORT', '5173')}"
 API = f"http://127.0.0.1:{os.environ.get('API_PORT', '8000')}"
 HOME = f"http://127.0.0.1:{os.environ.get('HOMEPAGE_PORT', '5174')}"
@@ -32,8 +31,12 @@ def check(name, cond, detail=""):
     return cond
 
 
-def compose(*args, input_=None):
-    return subprocess.run(["docker", "compose", *args], capture_output=True, text=True, input=input_, timeout=180)
+BACKEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Backend")
+
+
+def backend(*args, env=None):
+    """A backend command with this Python, in Backend/ (it reads the same .env and database as the API)."""
+    return subprocess.run([sys.executable, *args], cwd=BACKEND, capture_output=True, text=True, timeout=180, env={**os.environ, **(env or {})})
 
 
 def main() -> int:
@@ -95,10 +98,10 @@ def main() -> int:
     else:
         check("weather", False, f"{r.status_code} {r.text[:160]}")
 
-    # --- owner CLI inside the api container + owner-only admin API
+    # --- owner CLI + owner-only admin API
     owner = f"owner-{uuid.uuid4().hex[:6]}@example.com"
-    p = compose("exec", "-T", "-e", "AGS_OWNER_PASSWORD=owner-password-123", "api", "python", "-m", "app.cli", "create-owner", owner)
-    check("create-owner CLI in container", p.returncode == 0 and "owner ready" in p.stdout, (p.stdout + p.stderr).strip()[-160:])
+    p = backend("-m", "app.cli", "create-owner", owner, env={"AGS_OWNER_PASSWORD": "owner-password-123"})
+    check("create-owner CLI", p.returncode == 0 and "owner ready" in p.stdout, (p.stdout + p.stderr).strip()[-160:])
     ot = c.post(f"{API}/api/v1/auth/login", json={"email": owner, "password": "owner-password-123"}).json().get("access_token")
     oh = {"Authorization": f"Bearer {ot}"}
     ov = c.get(f"{API}/api/v1/admin/overview", headers=oh)
@@ -107,11 +110,11 @@ def main() -> int:
     usage = c.get(f"{API}/api/v1/admin/analytics/usage", headers=oh).json()
     check("usage tagged by platform", any(x["platform"] == "android" for x in usage["by_platform"]) or not ok, json.dumps(usage["by_platform"]))
 
-    # --- renewals worker container
-    logs = compose("logs", "renewals", "--no-log-prefix")
-    check("renewals worker ran", "'renewed'" in logs.stdout and "database ready" in logs.stdout, logs.stdout.strip().splitlines()[-1] if logs.stdout.strip() else logs.stderr[-120:])
-    p = compose("exec", "-T", "api", "alembic", "current")
-    check("alembic at head", "0003_zone_homogeneity (head)" in p.stdout, p.stdout.strip())
+    # --- renewals job and database schema
+    p = backend("-m", "app.cli", "renew")
+    check("renewals run", p.returncode == 0, (p.stdout + p.stderr).strip()[-160:])
+    p = backend("-m", "alembic", "current")
+    check("alembic at head", "(head)" in p.stdout, p.stdout.strip())
 
     failed = [n for n, ok_, _ in results if not ok_]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed" + (f"; failed: {failed}" if failed else ""))

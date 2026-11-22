@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Installs what AgroSyntra needs on an Ubuntu 24.04 server, without Docker, and wires its services. Safe to run again:
+# it only adds what is missing. Run as root from setup.sh (first boot) and deploy.sh (every update).
+#   PostgreSQL 16 + PostGIS   the database, on 127.0.0.1 only
+#   Python venv               the API (uvicorn) and its jobs, as the system user "agrosyntra"
+#   Node 22                   builds the web app and the landing page
+#   Caddy                     HTTPS (Let's Encrypt) in front of everything, serves the built pages
+set -euo pipefail
+cd /opt/agrosyntra
+export DEBIAN_FRONTEND=noninteractive
+env_get() { grep -m1 "^$1=" .env | cut -d= -f2- || true; }
+
+missing=()
+for p in postgresql postgresql-16-postgis-3 python3-venv python3-dev build-essential caddy rsync curl git; do
+  dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+if [ ${#missing[@]} -gt 0 ]; then apt-get update -qq && apt-get install -y -qq "${missing[@]}" >/dev/null; fi
+if ! node -v 2>/dev/null | grep -q '^v22\.'; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null && apt-get install -y -qq nodejs >/dev/null
+fi
+
+id agrosyntra >/dev/null 2>&1 || useradd --system --home-dir /var/lib/agrosyntra --shell /usr/sbin/nologin agrosyntra
+install -d -o agrosyntra -g agrosyntra /var/lib/agrosyntra /var/lib/agrosyntra/storage
+install -d -m 755 /var/www/agrosyntra /var/www/agrosyntra/app /var/www/agrosyntra/site
+install -d -m 700 /var/backups/agrosyntra
+
+# the database: one role and one database, PostGIS on; the password is the one setup.sh wrote into .env
+PW=$(env_get POSTGRES_PASSWORD)
+[ -n "$PW" ] || { echo "POSTGRES_PASSWORD missing in .env"; exit 1; }
+systemctl enable --now postgresql >/dev/null
+psql_root() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtA "$@"; }
+[ "$(psql_root -c "select 1 from pg_roles where rolname='agrosyntra'")" = "1" ] || psql_root -c "create role agrosyntra login password '$PW'"
+[ "$(psql_root -c "select 1 from pg_database where datname='agrosyntra'")" = "1" ] || runuser -u postgres -- createdb -O agrosyntra agrosyntra
+psql_root -d agrosyntra -c "create extension if not exists postgis" >/dev/null
+grep -q '^DATABASE_URL=' .env || echo "DATABASE_URL=postgresql+psycopg://agrosyntra:$PW@127.0.0.1:5432/agrosyntra" >> .env
+grep -q '^STORAGE_DIR=' .env || echo "STORAGE_DIR=/var/lib/agrosyntra/storage" >> .env
+
+# services, timers and the web server
+install -m 644 Platform/deploy/cloud/systemd/* /etc/systemd/system/
+install -m 644 Platform/deploy/cloud/Caddyfile /etc/caddy/Caddyfile
+install -d /etc/systemd/system/caddy.service.d
+printf '[Service]\nEnvironment=DOMAIN=%s\n' "$(env_get DOMAIN)" > /etc/systemd/system/caddy.service.d/agrosyntra.conf
+systemctl daemon-reload
+systemctl enable agrosyntra-api.service agrosyntra-renewals.timer agrosyntra-backup.timer agrosyntra-update.timer >/dev/null 2>&1

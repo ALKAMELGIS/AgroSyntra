@@ -1,17 +1,17 @@
 #!/bin/sh
-# AgroSyntra backups: the database (pg_dump, custom format) and the stored files (rasters, uploads, reports), once a
-# day at BACKUP_HOUR (UTC), kept BACKUP_KEEP_DAYS days. Runs as the `backup` service of docker-compose.yml; also usable
-# once by hand:  docker compose run --rm backup now
+# AgroSyntra backups: the database (pg_dump, custom format) and the stored files (rasters, uploads, reports), kept
+# BACKUP_KEEP_DAYS days. On the server it runs daily from agrosyntra-backup.timer (02:00 UTC); one now, by hand:
+#   systemctl start agrosyntra-backup
 #
-# The backups live in the `backups` volume ON THE SAME SERVER. Copy them off the server too (BACKUP_RSYNC_TARGET, or
+# The backups live in /var/backups/agrosyntra ON THE SAME SERVER. Copy them off the server too (BACKUP_RSYNC_TARGET, or
 # your provider's volume snapshots): a backup that dies with the server is not a backup.
 set -eu
-: "${PGHOST:=db}" "${PGUSER:=agrosyntra}" "${PGDATABASE:=agrosyntra}"
-DEST="${BACKUP_DIR:-/backups}"
+: "${PGHOST:=127.0.0.1}" "${PGUSER:=agrosyntra}" "${PGDATABASE:=agrosyntra}" "${PGPASSWORD:=${POSTGRES_PASSWORD:-}}"
+DEST="${BACKUP_DIR:-/var/backups/agrosyntra}"
 KEEP="${BACKUP_KEEP_DAYS:-14}"
 HOUR="${BACKUP_HOUR:-2}"
-STORAGE="${STORAGE_DIR:-/data/storage}"
-export PGHOST PGUSER PGDATABASE
+STORAGE="${STORAGE_DIR:-/var/lib/agrosyntra/storage}"
+export PGHOST PGUSER PGDATABASE PGPASSWORD
 
 log() { echo "$(date -u +%FT%TZ) backup: $*"; }
 

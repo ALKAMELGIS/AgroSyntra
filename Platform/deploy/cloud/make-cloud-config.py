@@ -76,7 +76,6 @@ write_files:
     content: |
 {block(secrets) if secrets else '      # no service keys'}
 runcmd:
-  - curl -fsSL https://get.docker.com | sh
   - git clone {REPO} /opt/agrosyntra
   - bash /opt/agrosyntra/Platform/deploy/cloud/setup.sh
 """

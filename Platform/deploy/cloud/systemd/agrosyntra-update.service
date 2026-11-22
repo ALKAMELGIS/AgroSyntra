@@ -1,0 +1,8 @@
+[Unit]
+Description=AgroSyntra: follow GitHub main and redeploy
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=40min
+ExecStart=/bin/bash /opt/agrosyntra/Platform/deploy/cloud/update.sh

@@ -1,27 +1,18 @@
 # Testing
 
-## Backend — inside the production image (recommended)
-
-```bash
-docker compose --profile test run --rm api-test      # builds the API image with dev deps, starts db-test, runs pytest
-docker compose --profile test stop db-test
-```
-Runs on Python 3.12 with the exact pinned `requirements.txt` against `postgis/postgis:16-3.4` — the same
-environment as production. Opt-in live tests: `AGS_LIVE=1` (real Sentinel-2) and `OPENWEATHER_API_KEY=…`
-(real OpenWeatherMap) are passed through from your shell / `.env`.
-
 ## Backend — local venv
 
 ```bash
 cd Backend
-docker compose --profile test up -d db-test          # or any PostGIS on localhost:5433, see below
 .venv/Scripts/python -m pytest -q                     # bin/python on macOS/Linux
 .venv/Scripts/ruff check app tests
 ```
 
-Without Docker, any PostgreSQL ≥ 15 with PostGIS ≥ 3.3 works: create database `agrosyntra_test` owned by
+SQLite by default; for the production database, any PostgreSQL ≥ 15 with PostGIS ≥ 3.3 works: create database `agrosyntra_test` owned by
 `agrosyntra`/`agrosyntra` on `localhost:5433`, or point `TEST_DATABASE_URL` at your own. The suite **drops and
-re-creates the `public` schema** of that database on every run — never point it at real data.
+re-creates the `public` schema** of that database on every run — never point it at real data. Because it drops PostGIS with the schema, the test role must be allowed to create the extension again
+(`alter role agrosyntra superuser` on a test-only server); the production role is not a superuser — `install.sh` adds
+PostGIS once as `postgres`.
 
 | File | Needs | Covers |
 |---|---|---|
@@ -34,16 +25,15 @@ re-creates the `public` schema** of that database on every run — never point i
 In `test_jobs.py` only satellite I/O is replaced (`search_scenes`, `read_bands` return synthetic rasters on the field’s
 real UTM grid); the job runner, zoning, vectorization, PostGIS and storage are production code.
 
-## Full stack (Docker Compose)
+## Full stack
 
 ```bash
-docker compose up -d --build --wait
+start.cmd                                            # or the server's services
 Backend/.venv/Scripts/python Platform/scripts/smoke_stack.py
 ```
-23 checks against the running containers: health, OpenAPI, nginx SPA + deep links + security headers, homepage
-production build, `/api` proxy, CORS allow/deny, register → field → credits, **live Sentinel-2 NDVI inside the
-container**, PNG from the storage volume, weather, owner CLI, admin RBAC, per-platform usage, renewals worker,
-Alembic head. Uses `127.0.0.1` because another local dev server on `::1` can shadow Docker’s port mapping.
+Checks against the running platform: health, OpenAPI, SPA + deep links, landing page, `/api` proxy, CORS allow/deny,
+register → field → credits, live Sentinel-2 NDVI, PNG from storage, weather, owner CLI, admin RBAC, per-platform
+usage, renewals, Alembic head.
 
 ## Frontend & Landing
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=AgroSyntra API
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=agrosyntra
+WorkingDirectory=/opt/agrosyntra/Backend
+Environment=WEB_CONCURRENCY=2
+EnvironmentFile=/opt/agrosyntra/.env
+ExecStartPre=/opt/agrosyntra-venv/bin/python -m app.cli wait-db
+ExecStart=/opt/agrosyntra-venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers ${WEB_CONCURRENCY} --timeout-worker-healthcheck 60 --proxy-headers
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=AgroSyntra renewals every hour
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

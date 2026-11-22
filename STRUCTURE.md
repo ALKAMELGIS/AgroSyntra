@@ -42,7 +42,6 @@ AgroSyntra/
 │   └── ml/                  training of the plant-disease models shipped in Frontend/public/models
 │
 ├── start.cmd · stop.cmd · AgroSyntra.vbs   start / stop on Windows (the .vbs also starts it with Windows)
-├── docker-compose.yml                       the whole stack in containers
 ├── .env.example                             every setting, documented (copy to .env)
 └── README.md · STRUCTURE.md
 ```

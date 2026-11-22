@@ -1,0 +1,12 @@
+[Unit]
+Description=AgroSyntra database schema (alembic upgrade head)
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=agrosyntra
+WorkingDirectory=/opt/agrosyntra/Backend
+EnvironmentFile=/opt/agrosyntra/.env
+ExecStart=/opt/agrosyntra-venv/bin/python -m app.cli wait-db
+ExecStart=/opt/agrosyntra-venv/bin/alembic upgrade head

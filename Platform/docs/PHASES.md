@@ -79,6 +79,6 @@ Legend: ✅ built & verified · 🧪 built, not yet verified by a test or live r
 - ⏳ ISOXML, yield-monitor import, background worker process
 
 ## Phase 9 — Hardening (next)
-- ⏳ Run `docker compose --profile test run --rm api-test` in CI (GitHub Actions)
+- ⏳ Run the backend suite against PostgreSQL + PostGIS in CI (GitHub Actions)
 - ⏳ End-to-end browser tests (Playwright) of the workspace and admin panel
 - ⏳ Queue worker for jobs, Redis rate limiter, S3 storage, observability (OpenTelemetry)

@@ -149,7 +149,7 @@ function Test-Lan([int]$port) { [bool](Get-NetTCPConnection -LocalPort $port -St
 if ($Quiet -and -not $installs -and -not $apiStale -and (Test-Api) -and (Test-Port 5173) -and (Test-Port 5174) -and (Test-Lan 5173) -and (Test-Lan 5174)) { Open-App; try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 
 # 1) database: SQLite by default (one file, Backend\storage\agrosyntra.db - nothing to start).
-#    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local, a Windows service, or Docker
+#    PostgreSQL only when DATABASE_URL in Backend\.env points to it: portable PostgreSQL in .local or a Windows service (no Docker)
 $dbUrl = ''
 foreach ($envFile in @("$root\Backend\.env", "$root\.env")) {
   if (Test-Path $envFile) {
@@ -168,7 +168,6 @@ if ($usePg -and -not (Test-Port 5432)) {
     Write-Host "Starting PostgreSQL from $data..."
     Start-Process -FilePath $pgctl -ArgumentList '-D', """$data""", '-l', """$data\server.log""", '-W', 'start' -WindowStyle Hidden
   }
-  elseif (Get-Command docker -ErrorAction SilentlyContinue) { Write-Host 'Starting the database container...'; docker compose up -d db | Out-Null }
   if (-not (Wait-Port 5432 40)) { Fail 'The database is not running on port 5432. Start PostgreSQL, then open AgroSyntra again.' }
 }
 if ($usePg) { Write-Host 'Database: PostgreSQL OK' -ForegroundColor Green } else { Write-Host 'Database: SQLite (Backend\storage\agrosyntra.db)' -ForegroundColor Green }

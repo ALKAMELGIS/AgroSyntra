@@ -10,28 +10,23 @@ with multi-tenant accounts, subscriptions, a credit wallet and an owner admin pa
 | [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel | React 18 · TypeScript · Vite · MapLibre GL |
 | [`Landing/`](Landing) | Public landing page (live pricing, legal pages) | React · TypeScript · Vite |
 | [`Mobile/`](Mobile) | Android app and Flutter field app | Android · Flutter |
-| [`Platform/`](Platform) | Launch scripts, deployment, docs, end-to-end tests, ML training | PowerShell · Docker · Playwright |
+| [`Platform/`](Platform) | Launch scripts, deployment, docs, end-to-end tests, ML training | PowerShell · Bash · Playwright |
 
 The full tree and where to change what: [STRUCTURE.md](STRUCTURE.md).
 
 On Windows, double-click `AgroSyntra.vbs` (or `start.cmd`): it installs what is missing, starts everything and keeps
 the folder updated from GitHub.
 
-## Quick start (Docker)
-
-```bash
-cp .env.example .env          # set JWT_SECRET
-docker compose up -d --build
-docker compose exec api python -m app.cli create-owner you@example.com
-```
+No Docker anywhere: on a computer the database is SQLite by default (one file) or a local PostgreSQL; on a server,
+[`Platform/deploy/cloud`](Platform/deploy/cloud) installs PostgreSQL + PostGIS, the API and Caddy as plain services.
 
 - Web app: http://localhost:5173 · Landing page: http://localhost:5174 · API docs: http://localhost:8000/docs
+- First owner: `cd Backend && .venv/Scripts/python -m app.cli create-owner you@example.com`
 
 ## Local development
 
 ```bash
-# database only
-docker compose up -d db
+# database: nothing to start for SQLite; for PostgreSQL set DATABASE_URL in Backend/.env
 # API
 cd Backend && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt   # (bin/ on macOS/Linux)
 alembic upgrade head && uvicorn app.main:app --reload

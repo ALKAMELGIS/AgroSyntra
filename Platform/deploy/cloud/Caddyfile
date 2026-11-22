@@ -1,22 +1,44 @@
 # AgroSyntra on the cloud server: one address, like the computer's online link (Platform/scripts/online-server.mjs)
 #   /           the landing page (the app's demo, /?demo=1, opens the app)
 #   /site/...   the landing page's files and pages (privacy, terms, cookies)
-#   the rest    the web app, with /api forwarded to the API by its own server
+#   /api/...    the API (uvicorn on 127.0.0.1:8000)
+#   the rest    the web app
 {$DOMAIN} {
 	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
 
 	@front {
 		path /
 		not query demo=*
 	}
 	handle @front {
+		root * /var/www/agrosyntra/site
 		rewrite * /index.html
-		reverse_proxy landing:80
+		file_server
 	}
 	handle_path /site/* {
-		reverse_proxy landing:80
+		root * /var/www/agrosyntra/site
+		try_files {path} /index.html
+		file_server
+	}
+	handle /api/* {
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy 127.0.0.1:8000 {
+			transport http {
+				read_timeout 300s
+			}
+		}
 	}
 	handle {
-		reverse_proxy web:80
+		root * /var/www/agrosyntra/app
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
 	}
 }

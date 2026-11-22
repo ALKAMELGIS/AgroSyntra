@@ -1,0 +1,9 @@
+[Unit]
+Description=AgroSyntra backup (database and stored files)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/opt/agrosyntra/.env
+Environment=PGHOST=127.0.0.1 PGUSER=agrosyntra PGDATABASE=agrosyntra BACKUP_DIR=/var/backups/agrosyntra STORAGE_DIR=/var/lib/agrosyntra/storage
+ExecStart=/bin/sh /opt/agrosyntra/Platform/deploy/backup/backup.sh now
