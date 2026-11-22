@@ -19,11 +19,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** One tap from the field: what was done today (or another day), saved as a finished operation with the numbers the
     weekly brief, the water use report and the spray record need. */
-export function QuickLog({ field, onClose, onSaved }: { field: FieldT; onClose: () => void; onSaved?: () => void }) {
+export function QuickLog({ field, onClose, onSaved, initialKind = null }: { field: FieldT; onClose: () => void; onSaved?: () => void; initialKind?: Kind | null }) {
   const ar = currentLang() === "ar";
   const L = (en: string, a: string) => (ar ? a : en);
   const toast = useToast();
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [kind, setKind] = useState<Kind | null>(initialKind);
   const [f, setF] = useState({ date: today(), amount: "", unit: "", product: "", target: "", phi_days: "", reentry_h: "", notes: "" });
   const [busy, setBusy] = useState(false);
   const k = KINDS.find((x) => x.id === kind);

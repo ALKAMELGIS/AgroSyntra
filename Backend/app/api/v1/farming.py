@@ -393,7 +393,7 @@ def _zone_rows(d: dict) -> dict | None:
 @router.get("/fields/{field_id}/records/{record}")
 def field_record(
     field_id: uuid.UUID,
-    record: str = Path(pattern="^(water|spray)$"),
+    record: str = Path(pattern="^(water|spray|cuts)$"),
     ctx: OrgContext = Depends(require(Perm.fields_read)),
     format: str = Query(default="json", pattern="^(json|pdf|xlsx)$"),  # noqa: A002
     lang: str = Query(default="en", pattern="^(en|ar)$"),
@@ -407,6 +407,16 @@ def field_record(
     from app.services.records import xlsx as rxlsx
 
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if record == "cuts":
+        from app.services.records import cuts, cuts_pdf
+
+        d = cuts.collect(ctx, f.id)
+        if format == "json":
+            status, head, why = cuts_pdf.verdict(d, lang)
+            return {**d, "status": status, "headline": head, "why": why}
+        body = (cuts_pdf.pdf if format == "pdf" else cuts_pdf.xlsx)(d, lang)
+        name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-cut-planner-{f.name}").strip("-")[:90]
+        return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
     d = (water if record == "water" else spray).collect(ctx, f.id)
     if format == "json":
         if record == "water":

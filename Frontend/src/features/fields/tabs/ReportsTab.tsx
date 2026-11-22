@@ -7,6 +7,7 @@ import "@/features/fleet/fleet.css";
 import { ShareReportModal } from "@/features/settings/ReportDelivery";
 import { WeatherReportCard } from "./WeatherReport";
 import { WeeklyBriefCard } from "./WeeklyBrief";
+import { CutPlannerCard } from "./CutPlanner";
 import { FarmRecordsCard } from "./FarmRecords";
 
 type Fmt = "pdf" | "docx" | "xlsx";
@@ -38,6 +39,7 @@ export function ReportsTab({ field }: { field: FieldT }) {
   return (
     <div className="col gap-4">
       <WeeklyBriefCard field={field} />
+      <CutPlannerCard field={field} />
       <FarmRecordsCard field={field} />
       <section className="ov-card">
         <h3>Field report</h3>
