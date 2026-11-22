@@ -3,18 +3,27 @@ import { api, ApiError, type Job } from "./api";
 import { useToast } from "@/design-system/components";
 
 /** Minimal data-fetching hook: re-runs when `path` changes; `null` path disables. */
-export function useApi<T>(path: string | null, deps: unknown[] = []) {
-  const [data, setData] = useState<T | undefined>();
+/** Answers kept for this tab (opt-in): going back to a period shows it at once while it is checked again. */
+const apiCache = new Map<string, unknown>();
+export const clearApiCache = () => apiCache.clear();
+
+export function useApi<T>(path: string | null, deps: unknown[] = [], opts?: { cache?: boolean }) {
+  const cached = opts?.cache && path ? (apiCache.get(path) as T | undefined) : undefined;
+  const [data, setData] = useState<T | undefined>(cached);
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(!!path);
+  const [loading, setLoading] = useState(!!path && cached === undefined);
   const seq = useRef(0);
 
+  const cache = !!opts?.cache;
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     if (!path) { setLoading(false); return; }
     const id = ++seq.current;
-    if (!opts?.silent) setLoading(true);
+    const hit = cache ? (apiCache.get(path) as T | undefined) : undefined;
+    if (hit !== undefined) { setData(hit); setError(null); }
+    if (!opts?.silent && hit === undefined) setLoading(true);
     try {
       const d = await api<T>(path);
+      if (cache) { apiCache.set(path, d); if (apiCache.size > 60) apiCache.delete(apiCache.keys().next().value as string); }
       if (id === seq.current) { setData(d); setError(null); }
     } catch (e) {
       if (id === seq.current) setError(e as ApiError);
@@ -22,7 +31,7 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
       if (id === seq.current && !opts?.silent) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
+  }, [path, cache, ...deps]);
 
   useEffect(() => { load(); }, [load]);
   return { data, error, loading, reload: load, reloadSilent: () => load({ silent: true }), setData };

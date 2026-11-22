@@ -103,7 +103,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const crop = currentCrop(field);
   const stages = cropStagesFor(crop?.crop);
   const baseTemp = stages?.base ?? 10;
-  const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}&base_temp=${baseTemp}`, [field.id, period.start, baseTemp]);
+  const season = useApi<SeasonWx>(`/fields/${field.id}/weather/season?start=${period.start}&base_temp=${baseTemp}`, [field.id, period.start, baseTemp], { cache: true });
   const [jobId, setJobId] = useState<string | null>(null);
   const job = useJob(jobId, (j) => { setJobId(null); void obs.all.reloadSilent(); if (j.status !== "succeeded") toast(j.error ?? "History update failed", true); }, 1000);
   useEffect(() => { if (jobId && job?.status === "running") void obs.all.reloadSilent(); }, [jobId, job?.progress]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,7 +244,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const wxDays: WxDay[] = season.data?.days ?? [];
   // the same days in the last five years (ERA5): average and range of accumulated rain and degree-days
   const wxEnd = wxDays.length ? wxDays[wxDays.length - 1].date : null;
-  const normals = useApi<WxNormals>(wxEnd ? `/fields/${field.id}/weather/normals/cumulative?start=${period.start}&end=${wxEnd}&base_temp=${season.data?.base_temp ?? 10}` : null, [field.id, period.start, wxEnd]);
+  const normals = useApi<WxNormals>(wxEnd ? `/fields/${field.id}/weather/normals/cumulative?start=${period.start}&end=${wxEnd}&base_temp=${season.data?.base_temp ?? 10}` : null, [field.id, period.start, wxEnd], { cache: true });
 
   const exportCsv = () => {
     const csv = ["date,scene_id,index,mean,p10,p90,min,max,clear_fraction", ...inPeriod.map((o) => [o.date, o.scene_id, ix, o.mean, o.p10, o.p90, o.min, o.max, o.valid_fraction].join(","))].join("\n");

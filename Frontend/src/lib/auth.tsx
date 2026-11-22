@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { clearApiCache } from "./hooks";
 import { api, ApiError, getSession, onSession, setOrg, setSession, type Me, type Membership } from "./api";
 
 type AuthState = {
@@ -70,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (s) await api("/auth/logout", { body: { refresh_token: s.refresh_token } }).catch(() => {});
         setSession(null);
         setMe(null);
+        clearApiCache(); // answers kept in memory leave with the account too
         try { indexedDB.deleteDatabase("ags-obs"); } catch { /* no IndexedDB */ } // the browser's copy of field charts leaves with the account
       },
       switchOrg: (id) => { setOrg(id); setOrgId(id); },

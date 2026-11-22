@@ -1,10 +1,14 @@
 import { currentLang } from "./i18n";
 
-export const ha = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d })} ${currentLang() === "ar" ? "هكتار" : "ha"}`);
-export const num = (v: number | null | undefined, d = 2) => (v == null ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }));
+// one Intl formatter per option set: building one per call was a tenth of a second on a two-year chart
+const nf = new Map<string, Intl.NumberFormat>(), df = new Map<string, Intl.DateTimeFormat>();
+const nfmt = (d: number) => { let f = nf.get(String(d)); if (!f) nf.set(String(d), (f = new Intl.NumberFormat(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }))); return f; };
+const dfmt = (o: Intl.DateTimeFormatOptions) => { const k = JSON.stringify(o); let f = df.get(k); if (!f) df.set(k, (f = new Intl.DateTimeFormat(undefined, o))); return f; };
+export const ha = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${nfmt(d).format(v)} ${currentLang() === "ar" ? "هكتار" : "ha"}`);
+export const num = (v: number | null | undefined, d = 2) => (v == null ? "—" : nfmt(d).format(v));
 export const money = (cents: number, currency = "USD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
-export const date = (s: string | null | undefined) => (s ? new Date(s.length === 10 ? `${s}T00:00:00` : s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
-export const dateShort = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+export const date = (s: string | null | undefined) => (s ? dfmt({ day: "numeric", month: "short", year: "numeric" }).format(new Date(s.length === 10 ? `${s}T00:00:00` : s)) : "—");
+export const dateShort = (s: string) => dfmt({ day: "numeric", month: "short" }).format(new Date(`${s}T00:00:00`));
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86400000));
 export const titleCase = (s: string) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());

@@ -1,7 +1,7 @@
 import { Box, ChartLine, Columns3, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceArea } from "recharts";
-import { axis, cursorLine } from "@/design-system/charts";
+import { axisFixed, cursorLine, useChartReveal } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
@@ -34,7 +34,9 @@ function timeTicks(start: string, end: string): { ticks: number[]; fmt: (t: numb
   d.setDate(1);
   if (d.getTime() < Date.parse(`${start}T00:00:00`)) d.setMonth(d.getMonth() + 1);
   while (d.getTime() <= Date.parse(`${end}T00:00:00`)) { months.push(d.getTime()); d.setMonth(d.getMonth() + 1); }
-  const every = days > 600 ? 3 : days > 300 ? 2 : 1;
+  // ticks are shown as given (nothing measured): fewer on a phone so the labels never touch
+  const narrow = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
+  const every = (days > 600 ? 3 : days > 300 ? 2 : 1) * (narrow && days > 120 ? 2 : 1);
   return { ticks: months.filter((_, i) => i % every === 0), fmt: (t) => {
     const x = new Date(t);
     return x.getMonth() === 0 || t === months[0] ? x.toLocaleDateString(undefined, { month: "short", year: "numeric" }) : x.toLocaleDateString(undefined, { month: "short" });
@@ -58,9 +60,12 @@ const shortDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(un
 
 /* ------------------------------------------------------------------ shared pieces */
 
-function ChartCard({ icon, title, subtitle, actions, kpis, children, legend }: {
+function ChartCard({ icon, title, subtitle, actions, kpis, children, legend, reveal }: {
   icon: ReactNode; title: string; subtitle: ReactNode; actions?: ReactNode; kpis?: Kpi[]; children: ReactNode; legend?: ReactNode;
+  /** a new value draws the chart in again (period, view) */
+  reveal?: string;
 }) {
+  const body = useChartReveal<HTMLDivElement>(reveal);
   return (
     <section className="fc-card">
       <header className="fc-head">
@@ -79,7 +84,7 @@ function ChartCard({ icon, title, subtitle, actions, kpis, children, legend }: {
           ))}
         </dl>
       )}
-      <div className="fc-body">{children}</div>
+      <div className="fc-body" ref={body}>{children}</div>
       {legend && <div className="fc-legend">{legend}</div>}
     </section>
   );
@@ -210,8 +215,8 @@ function CumulativeVsNormal({ cur, norm, years, unit, color, label, digits = 0, 
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={MARGIN}>
             <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={t.ticks} tickFormatter={t.fmt} {...axis} tickMargin={10} />
-            <YAxis {...axis} width={Y_W} domain={[0, "auto"]} />
+            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={t.ticks} tickFormatter={t.fmt} {...axisFixed} tickMargin={10} />
+            <YAxis {...axisFixed} width={Y_W} domain={[0, "auto"]} />
             <Tooltip cursor={cursorLine} content={({ active, payload }) => {
               const r = payload?.[0]?.payload as { date: string; cur?: number; mean?: number; range?: [number, number] } | undefined;
               if (!active || !r) return null;
@@ -266,6 +271,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   const [win, setWin] = useState<[number, number]>([0, 1]);
   useEffect(() => setWin([0, 1]), [period.start, period.end]);
   const [view, setView] = useState<IxView>(() => { try { return (localStorage.getItem("ags.ixView") as IxView) || "line"; } catch { return "line"; } });
+  const plotRef = useChartReveal<HTMLDivElement>(`${ix}|${period.start}|${period.end}|${view}|${rows.length > 0}`);
   const choose = (v: IxView) => { setView(v); try { localStorage.setItem("ags.ixView", v); } catch { /* private mode */ } };
   // compared indices: picked in the ⋯ menu, drawn only in the line view and only when they have dates in the period
   const others = useMemo(() => (opts.compare && view === "line" && seriesOf ? opts.with.filter((k) => k !== ix).map((k) => ({ k, rows: seriesOf(k) })).filter((x) => x.rows.length >= 2) : []),
@@ -388,7 +394,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
       : rows.length >= 2 && view === "sky" ? <IndexSkyline {...viewProps} />
       : rows.length >= 2 && view === "ring" ? <IndexSkyline key="ring" {...viewProps} ring />
       : rows.length >= 2 ? (
-        <div className="fc-plot fc-plot--lg">
+        <div className="fc-plot fc-plot--lg" ref={plotRef}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={lineData} margin={MARGIN} style={{ cursor: "pointer" }}
               onClick={(e) => { const o = (e?.activePayload?.[0]?.payload as LinePoint | undefined)?.o; if (o) onPick(o); }}>
@@ -400,8 +406,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={10} minTickGap={20} />
-              <YAxis domain={yDomain} ticks={yTicks} {...axis} width={Y_W} tickFormatter={(v: number) => v.toFixed(digits)} />
+              <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axisFixed} tickMargin={10} />
+              <YAxis domain={yDomain} ticks={yTicks} {...axisFixed} width={Y_W} tickFormatter={(v: number) => v.toFixed(digits)} />
               <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as LinePoint | undefined;
                 if (!active || !r) return null;
@@ -446,8 +452,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
             <div className="ixc-cv-plot ixc-share-plot">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={shareRows} margin={{ ...MARGIN, top: 4 }}>
-                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={8} />
-                  <YAxis {...axis} width={Y_W} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v: number) => `${v}%`} />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axisFixed} tickMargin={8} />
+                  <YAxis {...axisFixed} width={Y_W} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                     const r = payload?.[0]?.payload as Record<string, number | string> | undefined;
                     if (!active || !r) return null;
@@ -479,8 +485,8 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
                   <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
                   <ReferenceArea y1={0} y2={10} fill="#3E9A5C" fillOpacity={0.06} stroke="none" />
                   <ReferenceArea y1={20} y2={cvTop} fill="#B42318" fillOpacity={0.05} stroke="none" />
-                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axis} tickMargin={8} />
-                  <YAxis {...axis} width={Y_W} domain={[0, cvTop]} ticks={Array.from({ length: cvTop / 10 + 1 }, (_, i) => i * 10)} tickFormatter={(v: number) => `${v}%`} />
+                  <XAxis dataKey="t" type="number" scale="time" domain={[zt0, zt1]} allowDataOverflow ticks={ticks} tickFormatter={fmt} {...axisFixed} tickMargin={8} />
+                  <YAxis {...axisFixed} width={Y_W} domain={[0, cvTop]} ticks={Array.from({ length: cvTop / 10 + 1 }, (_, i) => i * 10)} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                     const r = payload?.[0]?.payload as (typeof cvRows)[number] | undefined;
                     if (!active || !r) return null;
@@ -550,7 +556,7 @@ export function RainCard({ days, period, loading, error, normals }: { days: WxDa
   const rainDay = (d: IxDay) => <><b>{date(d.iso)}</b><span>{d.v == null ? "No data" : d.v < 0.1 ? "No rain" : <>Rain <b className="num">{num(d.v, 1)}</b> mm</>}</span></>;
   const calProps = { days: calDays, lo: 0, hi: rHi, colorOf: rainColor, describe: rainDay, label: "Rain per day" };
   return (
-    <ChartCard icon={<CloudRain size={17} />} title="Rainfall" subtitle="Precipitation over the field from weather models (ERA5 history, forecast for today)"
+    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<CloudRain size={17} />} title="Rainfall" subtitle="Precipitation over the field from weather models (ERA5 history, forecast for today)"
       actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
         { label: "Total", value: num(total, 0), unit: "mm", hint: `${days.length} days` },
@@ -582,8 +588,8 @@ export function RainCard({ days, period, loading, error, normals }: { days: WxDa
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="date" type="category" padding={{ left: 6, right: 6 }} ticks={dayTicks} tickFormatter={(d: string) => bucket === "month" ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) : fmt(Date.parse(`${d}T00:00:00`))} {...axis} tickMargin={10} interval="preserveStartEnd" />
-              <YAxis {...axis} width={Y_W} domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} />
+              <XAxis dataKey="date" type="category" padding={{ left: 6, right: 6 }} ticks={dayTicks} tickFormatter={(d: string) => bucket === "month" ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" }) : fmt(Date.parse(`${d}T00:00:00`))} {...axisFixed} tickMargin={10} />
+              <YAxis {...axisFixed} width={Y_W} domain={[0, yTicks[yTicks.length - 1]]} ticks={yTicks} />
               <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as (typeof bars)[number] | undefined;
                 if (!active || !r) return null;
@@ -658,7 +664,7 @@ export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing 
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [grid.cols.length]);
   const [hover, setHover] = useState<{ c: (typeof cells)[number]; x: number; y: number } | null>(null);
-  const [view, setView] = useCardView("heatunits", "heat");
+  const [view, setView] = useCardView("heatunits", "line");
   const calDays = useMemo(() => wxDays(cells.map((c) => ({ date: c.date, v: c.gdd }))), [cells]);
   const byIso = useMemo(() => new Map(cells.map((c) => [c.date, c])), [cells]);
   const heatColor = useMemo(() => { const f = rampOf(HEAT); return (v: number) => f(v, mn, mx); }, [mn, mx]);
@@ -669,7 +675,7 @@ export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing 
   const lineRows = useMemo(() => cells.map((c) => ({ t: Date.parse(`${c.date}T00:00:00`), date: c.date, gdd: c.gdd, tmin: c.tmin, tmax: c.tmax })), [cells]);
 
   return (
-    <ChartCard icon={<Thermometer size={17} />} title="Heat units (growing degree-days)"
+    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<Thermometer size={17} />} title="Heat units (growing degree-days)"
       subtitle={`How much the daily mean temperature was above ${baseTemp} °C each day — the warmth that drives crop growth`}
       actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
@@ -710,8 +716,8 @@ export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing 
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={heatTicks.ticks} tickFormatter={heatTicks.fmt} {...axis} tickMargin={10} minTickGap={20} />
-              <YAxis {...axis} width={Y_W} domain={[0, "auto"]} />
+              <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={heatTicks.ticks} tickFormatter={heatTicks.fmt} {...axisFixed} tickMargin={10} />
+              <YAxis {...axisFixed} width={Y_W} domain={[0, "auto"]} />
               <Tooltip cursor={cursorLine} content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as (typeof lineRows)[number] | undefined;
                 if (!active || !r) return null;

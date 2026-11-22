@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 /**
@@ -10,7 +10,39 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 const VIZ = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)", "var(--viz-4)", "var(--viz-5)", "var(--viz-6)"];
 const vizColor = (i: number) => (i < VIZ.length ? VIZ[i] : "var(--viz-other)");
 
-export const axis = { tick: { fontSize: 11, fill: "var(--text-3)" }, axisLine: false, tickLine: false } as const;
+/** An axis label drawn as plain SVG text. Recharts' own tick measures every label in the page (a forced layout
+    per label, about a second on the field page when the period changes); this one never reads the DOM. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function PlainTick(p: any) {
+  const v = p.payload?.value;
+  const label = p.tickFormatter ? p.tickFormatter(v, p.index) : v;
+  const dy = p.verticalAnchor === "start" ? "0.71em" : p.verticalAnchor === "end" ? "0" : "0.355em";
+  return <text x={p.x} y={p.y} dy={dy} textAnchor={p.textAnchor} fontSize={11} fill="var(--text-3)" className="recharts-cartesian-axis-tick-value">{label}</text>;
+}
+export const axis = { tick: <PlainTick />, axisLine: false, tickLine: false } as const;
+/** For axes whose ticks are already chosen (time ticks, nice ticks): every tick shown, nothing measured. */
+export const axisFixed = { ...axis, interval: 0 } as const;
+
+/** Draws a chart's lines, areas and bars in from the start edge whenever `key` changes (a new period, index or
+    view): one short clip reveal, like the line being traced. Still with prefers-reduced-motion. */
+export function useChartReveal<T extends HTMLElement>(key: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const raf = requestAnimationFrame(() => {
+      const rtl = getComputedStyle(el).direction === "rtl";
+      const from = rtl ? "inset(-8px -8px -8px 100%)" : "inset(-8px 100% -8px -8px)";
+      el.querySelectorAll(".recharts-line, .recharts-area, .recharts-bar, .recharts-scatter").forEach((g) => {
+        g.animate([{ clipPath: from, opacity: 0.4 }, { clipPath: "inset(-8px -8px -8px -8px)", opacity: 1 }],
+          { duration: 750, easing: "cubic-bezier(.22,.8,.24,1)" });
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [key]);
+  return ref;
+}
 export const grid = { stroke: "var(--border)", vertical: false } as const;
 export const bar = { radius: [4, 4, 0, 0] as [number, number, number, number], maxBarSize: 24 };
 export const barH = { radius: [0, 4, 4, 0] as [number, number, number, number], maxBarSize: 20 };
