@@ -3,8 +3,10 @@
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
+from pydantic import Field as PydField
 from sqlalchemy import func, select
 
 from app.api.deps import OrgContext, get_owned, require
@@ -339,6 +341,60 @@ def field_report(
         d = fr_data.collect(ctx, f.id, season_id)
         body = {"pdf": fr_pdf.render, "docx": fr_docx.render, "xlsx": fr_xlsx.render}[format](d, lang)
     name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-field-report-{f.name}-{d['season'] or d['generated']}").strip("-")[:90]
+    return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
+
+
+class QuickLogIn(BaseModel):
+    kind: str = PydField(pattern="^(irrigation|spraying|fertilizing|cut|harvest)$")
+    day: date | None = PydField(default=None, alias="date")
+    amount: float | None = PydField(default=None, ge=0)
+    unit: str | None = PydField(default=None, max_length=12)
+    product: str | None = PydField(default=None, max_length=120)
+    phi_days: int | None = PydField(default=None, ge=0, le=365)
+    reentry_h: int | None = PydField(default=None, ge=0, le=720)
+    target: str | None = PydField(default=None, max_length=120)
+    area_ha: float | None = PydField(default=None, ge=0)
+    notes: str = PydField(default="", max_length=2000)
+
+
+@router.post("/fields/{field_id}/log", response_model=OperationOut, status_code=201)
+def quick_log(field_id: uuid.UUID, body: QuickLogIn, ctx: OrgContext = Depends(require(Perm.operations_write))):
+    """One tap from the field: an irrigation, a spray, a fertiliser, a forage cut or a harvest, saved as a finished
+    operation. A spray logged today keeps the wind, temperature and humidity of the moment."""
+    from app.services.records import quicklog
+
+    if body.unit and body.unit not in quicklog.UNITS[body.kind]:
+        raise BadRequest(f"unit must be one of {', '.join(quicklog.UNITS[body.kind])}")
+    if body.kind == "spraying" and not (body.product or "").strip():
+        raise BadRequest("Name the product sprayed")
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    return quicklog.log(ctx, f, {**body.model_dump(exclude={"day"}), "date": body.day.isoformat() if body.day else None})
+
+
+@router.get("/fields/{field_id}/records/{record}")
+def field_record(
+    field_id: uuid.UUID,
+    record: str = Path(pattern="^(water|spray)$"),
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    format: str = Query(default="json", pattern="^(json|pdf|xlsx)$"),  # noqa: A002
+    lang: str = Query(default="en", pattern="^(en|ar)$"),
+):
+    """The farm's own records as reports: irrigation and water use over the season (need vs applied, week by week),
+    and the spray and application record (with the weather at the time and the pre-harvest dates). Free."""
+    import re as _re
+
+    from app.services.records import pdf as rpdf
+    from app.services.records import spray, water
+    from app.services.records import xlsx as rxlsx
+
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    d = (water if record == "water" else spray).collect(ctx, f.id)
+    if format == "json":
+        if record == "water":
+            return {**water.summarise(d), "events": d["events"], "start": d["start"], "kc_source": d["kc_source"], "efficiency": d["efficiency"], "plan_week": (d.get("plan") or {}).get("week")}
+        return d
+    body = {("water", "pdf"): rpdf.water_pdf, ("spray", "pdf"): rpdf.spray_pdf, ("water", "xlsx"): rxlsx.water_xlsx, ("spray", "xlsx"): rxlsx.spray_xlsx}[(record, format)](d, lang)
+    name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-{'water-use' if record == 'water' else 'spray-record'}-{f.name}").strip("-")[:90]
     return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 

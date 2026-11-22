@@ -1,4 +1,4 @@
-import { MessageCircleQuestion, Plus, Sprout } from "lucide-react";
+import { ClipboardPen, MessageCircleQuestion, Plus, Sprout } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { openAssistant } from "@/features/assistant/Assistant";
 import type { FieldT, Observation, ZoneMapT } from "@/lib/api";
@@ -8,6 +8,7 @@ import { currentLang } from "@/lib/i18n";
 import { formatTemp, type FieldWeather } from "@/lib/weather";
 import { currentCrop } from "../crops";
 import { VraModal, vraPotential } from "../tabs/Vra";
+import { QuickLog } from "../QuickLog";
 import { SkyNow, SoilDrop, VigourLeaf, VraBadge, type Sky } from "./LiveIcons";
 import "./gauges.css";
 
@@ -65,6 +66,7 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
 }) {
   const plan = useApi<Plan>(`/fields/${field.id}/irrigation`, [field.id]);
   const [vraOpen, setVraOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const clear = useMemo(() => (ndvi ?? []).filter((o) => o.valid_fraction >= 0.55 && o.mean != null).sort((a, b) => a.date.localeCompare(b.date)), [ndvi]);
   const last = clear[clear.length - 1];
   const prev = last ? [...clear].reverse().find((o) => (Date.parse(last.date) - Date.parse(o.date)) / 864e5 >= 10) : undefined;
@@ -138,11 +140,15 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
             <Plus size={18} aria-hidden />
           </button>
         )}
+        <button type="button" className="sg-ask sg-log" onClick={() => setLogOpen(true)} aria-label={L("Log work", "سجّل عملاً")} title={L("Log work: irrigation, spray, cut, harvest", "سجّل عملاً: ري، رش، حش، حصاد")}>
+          <ClipboardPen size={18} aria-hidden />
+        </button>
         <button type="button" className="sg-ask" onClick={() => openAssistant(L(`How is ${field.name} doing?`, `كيف حال ${field.name}؟`))}
           aria-label={L("Ask about this field", "اسأل عن هذا الحقل")} title={L("Ask about this field", "اسأل عن هذا الحقل")}>
           <MessageCircleQuestion size={18} aria-hidden />
         </button>
       </div>
+      {logOpen && <QuickLog field={field} onClose={() => setLogOpen(false)} />}
       {vraOpen && vra && <VraModal field={field} v={vra} onClose={() => setVraOpen(false)} onCreateRx={(k) => { setVraOpen(false); onCreateRx(k); }} />}
     </section>
     </div>
