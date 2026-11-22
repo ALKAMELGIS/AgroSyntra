@@ -393,7 +393,7 @@ def _zone_rows(d: dict) -> dict | None:
 @router.get("/fields/{field_id}/records/{record}")
 def field_record(
     field_id: uuid.UUID,
-    record: str = Path(pattern="^(water|spray|cuts)$"),
+    record: str = Path(pattern="^(water|spray|cuts|season)$"),
     ctx: OrgContext = Depends(require(Perm.fields_read)),
     format: str = Query(default="json", pattern="^(json|pdf|xlsx)$"),  # noqa: A002
     lang: str = Query(default="en", pattern="^(en|ar)$"),
@@ -407,6 +407,21 @@ def field_record(
     from app.services.records import xlsx as rxlsx
 
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    if record == "season":
+        import base64
+
+        from app.services.season_close import data as sc_data
+        from app.services.season_close import pdf as sc_pdf
+        from app.services.season_close.view import build as sc_build
+
+        d = sc_data.collect(ctx, f.id)
+        if format == "json":
+            z = d.get("zones")
+            zones = {**z, "png": f"data:image/png;base64,{base64.b64encode(z['png']).decode()}" if z.get("png") else None} if z else None
+            return {**sc_build(d, lang), "zones": zones, "ndvi": d["ndvi"], "ndvi_last_year": d["ndvi_last_year"], "closed": d["closed"], "crop": d["crop"], "production": d["production"]}
+        body = (sc_pdf.pdf if format == "pdf" else sc_pdf.xlsx)(d, lang)
+        name = _re.sub(r"[^A-Za-z0-9_-]+", "-", f"AgroSyntra-season-close-{f.name}").strip("-")[:90]
+        return Response(body, media_type=REPORT_MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
     if record == "cuts":
         from app.services.records import cuts, cuts_pdf
 

@@ -110,7 +110,7 @@ def _swatch(hex_: str) -> Drawing:
     return d
 
 
-def zones_section(r, st, zones: dict | None, lang: str, focus: str = "ndvi") -> list:
+def zones_section(r, st, zones: dict | None, lang: str, focus: str = "ndvi", title: str | None = None) -> list:
     """The zone map and a table comparing the zones; `focus="ndmi"` puts leaf moisture first (water reports)."""
     if not zones or not zones.get("rows"):
         return []
@@ -138,8 +138,8 @@ def zones_section(r, st, zones: dict | None, lang: str, focus: str = "ndvi") -> 
         else:
             vals = [n(x.get("mean_value"), 2), f"{n(x['homogeneity_pct'], 0)} %" if x.get("homogeneity_pct") is not None else "—", f"{n(x['stable_pct'], 0)} %" if x.get("stable_pct") is not None else "—"]
         body.append([name, area, *vals])
-    map_w = 56 * mm
-    tw = CW - map_w - 6 * mm
+    map_w = 56 * mm if zones.get("png") else 0
+    tw = CW - map_w - (6 * mm if map_w else 0)
     widths = [37 * mm, 27 * mm]
     widths += [(tw - sum(widths)) / 3] * 3
     tb = _table(r, st, head, body, widths, num={1, 2, 3, 4}, bold=None)
@@ -167,9 +167,11 @@ def zones_section(r, st, zones: dict | None, lang: str, focus: str = "ndvi") -> 
         t("live", lang, a=stx.date(zones["date"], lang), b=t("and_before", lang, d=stx.date(zones["before"], lang)) if zones.get("before") else "") if live else t("from_map", lang, name=zones.get("name") or "")
     )
     right = [tb, Spacer(1, 5)] + [r.P(x, st["body"], tw) for x in notes] + [Spacer(1, 3), r.P(src, st["small"], tw)]
-    left = [_img(zones["png"], map_w, 62 * mm)] if zones.get("png") else [""]
     _ = ar
-    return _section(r, st, t("zones", lang)) + [_grid(r, [left, "", right], [map_w, 6 * mm, tw])]
+    if not map_w:
+        return _section(r, st, title or t("zones", lang)) + right
+    left = [_img(zones["png"], map_w, 62 * mm)]
+    return _section(r, st, title or t("zones", lang)) + [_grid(r, [left, "", right], [map_w, 6 * mm, tw])]
 
 
 def zones_sheet(wb, zones: dict | None, lang: str) -> None:

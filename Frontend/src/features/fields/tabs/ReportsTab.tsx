@@ -9,6 +9,7 @@ import { WeatherReportCard } from "./WeatherReport";
 import { WeeklyBriefCard } from "./WeeklyBrief";
 import { CutPlannerCard } from "./CutPlanner";
 import { FarmRecordsCard } from "./FarmRecords";
+import { SeasonCloseCard } from "./SeasonClose";
 
 type Fmt = "pdf" | "docx" | "xlsx";
 const FORMATS: { id: Fmt; icon: ReactNode; title: string; who: string }[] = [
@@ -41,6 +42,7 @@ export function ReportsTab({ field }: { field: FieldT }) {
       <WeeklyBriefCard field={field} />
       <CutPlannerCard field={field} />
       <FarmRecordsCard field={field} />
+      <SeasonCloseCard field={field} />
       <section className="ov-card">
         <h3>Field report</h3>
         {can("reports:create") ? (
