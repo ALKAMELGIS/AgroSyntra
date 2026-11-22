@@ -539,6 +539,8 @@ const FLEET: Record<string, string> = {
   "Year": "السنة",
   "Rainfall": "الأمطار",
   "Precipitation over the field from weather models (ERA5 history, forecast for today)": "الهطول فوق الحقل من نماذج الطقس (سجل ERA5، والتوقعات لليوم)",
+  "ERA5 history · forecast for today": "سجل ERA5 · توقعات اليوم",
+  "Heat units": "الوحدات الحرارية",
   "Rainy days": "أيام ممطرة",
   "Wettest day": "أغزر يوم",
   "Last rain": "آخر مطر",
@@ -1089,6 +1091,8 @@ const DEERE: Record<string, string> = {
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   // sensors
   [/^FieldClimate · (.+)$/, (m) => `FieldClimate · ${m[1]}`],
+  [/^Degree-days above (.+) °C$/, (m) => `درجات النمو فوق ${m[1]} °م`],
+  [/^Growing degree-days: how much the daily mean temperature was above (.+) °C each day — the warmth that drives crop growth$/, (m) => `درجات النمو اليومية: بكم زاد متوسط الحرارة اليومي عن ${m[1]} °م كل يوم — الدفء الذي يدفع نمو المحصول`],
   [/^Reading (.+) – (.+) · (\d+) %$/, (m) => `جارٍ قراءة صور ${m[1]} – ${m[2]} · ${m[3]} %`],
   [/^No images read (.+) – (.+)$/, (m) => `لم تُقرأ صور ${m[1]} – ${m[2]}`],
   [/^Updated (.+)$/, (m) => `حُدّث ${trRel(m[1])}`],

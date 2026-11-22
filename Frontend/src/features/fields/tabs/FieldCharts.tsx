@@ -60,8 +60,8 @@ const shortDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(un
 
 /* ------------------------------------------------------------------ shared pieces */
 
-function ChartCard({ icon, title, subtitle, actions, kpis, children, legend, reveal }: {
-  icon: ReactNode; title: string; subtitle: ReactNode; actions?: ReactNode; kpis?: Kpi[]; children: ReactNode; legend?: ReactNode;
+function ChartCard({ icon, title, subtitle, about, actions, kpis, children, legend, reveal }: {
+  icon: ReactNode; title: string; subtitle: ReactNode; about?: string; actions?: ReactNode; kpis?: Kpi[]; children: ReactNode; legend?: ReactNode;
   /** a new value draws the chart in again (period, view) */
   reveal?: string;
 }) {
@@ -70,7 +70,7 @@ function ChartCard({ icon, title, subtitle, actions, kpis, children, legend, rev
     <section className="fc-card">
       <header className="fc-head">
         <span className="fc-ico" aria-hidden>{icon}</span>
-        <div className="fc-titles"><h4>{title}</h4><p>{subtitle}</p></div>
+        <div className="fc-titles"><h4>{title}</h4><p title={about}>{subtitle}</p></div>
         {actions && <div className="fc-actions">{actions}</div>}
       </header>
       {kpis && kpis.length > 0 && (
@@ -556,7 +556,7 @@ export function RainCard({ days, period, loading, error, normals }: { days: WxDa
   const rainDay = (d: IxDay) => <><b>{date(d.iso)}</b><span>{d.v == null ? "No data" : d.v < 0.1 ? "No rain" : <>Rain <b className="num">{num(d.v, 1)}</b> mm</>}</span></>;
   const calProps = { days: calDays, lo: 0, hi: rHi, colorOf: rainColor, describe: rainDay, label: "Rain per day" };
   return (
-    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<CloudRain size={17} />} title="Rainfall" subtitle="Precipitation over the field from weather models (ERA5 history, forecast for today)"
+    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<CloudRain size={17} />} title="Rainfall" subtitle="ERA5 history · forecast for today" about="Precipitation over the field from weather models (ERA5 history, forecast for today)"
       actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
         { label: "Total", value: num(total, 0), unit: "mm", hint: `${days.length} days` },
@@ -675,8 +675,8 @@ export function HeatCard({ days, baseTemp, loading, normals, stages, fromSowing 
   const lineRows = useMemo(() => cells.map((c) => ({ t: Date.parse(`${c.date}T00:00:00`), date: c.date, gdd: c.gdd, tmin: c.tmin, tmax: c.tmax })), [cells]);
 
   return (
-    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<Thermometer size={17} />} title="Heat units (growing degree-days)"
-      subtitle={`How much the daily mean temperature was above ${baseTemp} °C each day — the warmth that drives crop growth`}
+    <ChartCard reveal={`${days[0]?.date}|${days.length}|${view}|${amt}`} icon={<Thermometer size={17} />} title="Heat units"
+      subtitle={`Degree-days above ${baseTemp} °C`} about={`Growing degree-days: how much the daily mean temperature was above ${baseTemp} °C each day — the warmth that drives crop growth`}
       actions={known.length > 1 ? <>{view === "line" && normals?.days.length ? <TotalSwitch on={amt === "table"} set={(v) => setAmt(v ? "table" : "line")} /> : null}<ViewSwitch view={view} onChange={setView} /></> : undefined}
       kpis={known.length > 1 ? [
         { label: "Accumulated", value: `+${num(total, 0)}`, unit: "°C·d", hint: `${days.length} days` },

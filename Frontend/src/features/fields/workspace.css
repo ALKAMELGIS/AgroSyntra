@@ -2173,3 +2173,37 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .ixv-cal-year { position: sticky; inset-inline-start: 0; width: max-content; }
 .ixv-cal-wd { left: auto; right: auto; inset-inline-start: 0; align-self: stretch; display: flex; align-items: center; box-shadow: -6px 0 0 var(--surface), 2px 0 0 var(--surface); }
 [dir="rtl"] .ixv-cal-wd { box-shadow: 6px 0 0 var(--surface), -2px 0 0 var(--surface); }
+
+/* weather cards, compact (approved layout): one-line head, small controls, four figures in one strip */
+.fc-card { gap: 12px; padding: 14px 16px 12px; }
+.fc-head { align-items: center; gap: 10px; }
+.fc-ico { width: 28px; height: 28px; border-radius: 8px; }
+.fc-ico svg { width: 15px; height: 15px; }
+.fc-titles h4 { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-titles p { margin-top: 1px; font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-actions { align-items: center; gap: 6px; }
+.fc-card .fc-actions .ixc-range { margin-inline-end: 0; }
+.fc-card .ixc-range { border-radius: 8px; }
+.fc-card .ixc-range button { height: 24px; min-width: 0; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.fc-card .ixv-switch { border-radius: 8px; margin-inline-end: 0; }
+.fc-card .ixv-switch button { width: 26px; height: 24px; border-radius: 6px; }
+.fc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fc-kpi { padding: 8px 12px 9px; }
+.fc-kpi dt { font-size: 11px; font-weight: 500; }
+.fc-kpi dd { margin-top: 2px; font-size: 20px; }
+.fc-kpi dd small { font-size: 11px; font-weight: 500; }
+.fc-kpi-hint { margin-top: 1px; font-size: 11px; }
+.fc-card .ixc-verdict { font-size: 12px; }
+@container (max-width: 620px) {
+  .fc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fc-kpi:nth-child(odd) { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
+  .fc-kpi:first-child { border-inline-start: 0; padding-inline-start: 0; }
+  .fc-kpi:nth-child(n + 3) { border-top: 0; }
+}
+@container (max-width: 470px) {
+  .fc-head { flex-wrap: wrap; }
+  .fc-actions { width: 100%; justify-content: space-between; }
+  .fc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fc-kpi:nth-child(odd) { border-inline-start: 0; padding-inline-start: 0; }
+  .fc-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
