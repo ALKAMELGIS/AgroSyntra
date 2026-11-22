@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { APP, expectNoHorizontalScroll, login } from "./helpers";
 
 /** Crop rotation stays inside the page: the seasons share its width while they fit; past that only the table scrolls
-    (a thin bar) and the current season is in view. */
+    with a thin bar, nothing frozen. */
 for (const ar of [false, true]) {
   test(`crop rotation fits the page (${ar ? "AR" : "EN"})`, async ({ page }, info) => {
     test.skip(info.project.name === "phone", "phones show one season at a time");
@@ -19,12 +19,13 @@ for (const ar of [false, true]) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(main!.x + main!.width + 1);
     const m = await scroll.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, n: el.querySelectorAll(".cr-crop-h").length }));
     if (m.sw > m.cw + 1) {
-      // too many seasons: the current one (the newest) is scrolled into view
-      const last = page.locator(".cr-crop-h").last();
-      const r = await last.boundingBox();
-      expect(r!.x).toBeGreaterThanOrEqual(box!.x - 1);
-      expect(r!.x + r!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+      // too many seasons: the page opens at the field names (nothing is frozen), the rest is a thin-bar scroll away
+      const name = await page.locator(".cr-name").first().boundingBox();
+      expect(name!.x).toBeGreaterThanOrEqual(box!.x - 1);
+      expect(name!.x + name!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
     }
+    // nothing is frozen: no sticky header rows or columns
+    expect(await page.locator(".cr-table th, .cr-table td").evaluateAll((els) => els.filter((e) => getComputedStyle(e).position === "sticky").length)).toBe(0);
     await page.screenshot({ path: `test-results/rotation-${ar ? "ar" : "en"}-${info.project.name}.png` });
   });
 }

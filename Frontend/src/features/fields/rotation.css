@@ -1,10 +1,10 @@
 /* Crop rotation — fields × seasons table (desktop / tablet), one season at a time on phones */
-.cr { --cr-col: 200px; --cr-col-min: 168px; --cr-name: 230px; --cr-areaw: 84px; --cr-h1: calc(196px + var(--cr-extra, 0px)); position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
+.cr { --cr-col: 200px; --cr-col-min: 168px; --cr-name: 230px; --cr-areaw: 84px; --cr-h1: calc(196px + var(--cr-extra, 0px)); position: relative; display: flex; flex-direction: column; min-height: 100%; background: var(--surface); }
 .cr-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: var(--page-pt) var(--page-px) 4px; }
 .cr-head-start, .cr-head-end { display: flex; align-items: center; gap: 8px; }
 .cr-loading { flex: 1; margin: 22px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-sunken), var(--surface-2), var(--surface-sunken)); background-size: 200% 100%; animation: cr-shimmer 1.4s linear infinite; min-height: 200px; }
 @keyframes cr-shimmer { to { background-position: -200% 0; } }
-.cr-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 24px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+.cr-scroll { flex: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; margin-bottom: 10px; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
 /* one thin bar along the bottom when the seasons do not fit: no track, a slim rounded thumb that darkens on hover */
 .cr-scroll::-webkit-scrollbar { height: 6px; width: 6px; background: transparent; }
 .cr-scroll::-webkit-scrollbar-track { background: transparent; margin-inline: var(--page-px); }
@@ -13,11 +13,9 @@
 .cr-scroll::-webkit-scrollbar-corner { background: transparent; }
 .cr-table { border-collapse: separate; border-spacing: 0; width: max-content; font-size: 13px; }
 .cr-table th, .cr-table td { background: var(--surface); }
-.cr-table thead th { position: sticky; z-index: 3; text-align: start; font-weight: 400; }
+.cr-table thead th { text-align: start; font-weight: 400; }
 .cr-h1 th { top: 0; height: var(--cr-h1); vertical-align: top; padding: 26px 10px 12px; }
 .cr-h2 th { top: var(--cr-h1); height: 36px; padding: 0 10px; vertical-align: middle; border-bottom: 1px solid var(--border); }
-.cr-sticky { position: sticky; z-index: 2; }
-.cr-table thead .cr-sticky { z-index: 5; }
 .cr-corner { inset-inline-start: 0; padding-inline-start: 22px !important; vertical-align: top !important; padding-top: 14px !important; }
 .cr-corner h2 { font-family: var(--font-display); font-size: var(--t-display); font-weight: 750; letter-spacing: -.025em; line-height: 1.15; }
 .cr-corner > small { display: block; margin-top: 6px; }
