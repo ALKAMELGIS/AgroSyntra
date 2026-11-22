@@ -583,6 +583,8 @@ const FLEET: Record<string, string> = {
   "Point at a day to read it": "أشر إلى يوم لقراءة قيمته",
   "Turn left": "تدوير لليسار",
   "Chart options": "خيارات الرسم",
+  "+ Add crop": "+ إضافة محصول",
+  "+ Plan": "+ خطط",
   "Read them": "اقرأها",
   "Field by class": "الحقل حسب الفئة",
   "Share of the field in each legend class": "نسبة الحقل في كل فئة من المفتاح",

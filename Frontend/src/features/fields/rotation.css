@@ -443,3 +443,25 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .fe-olm-lc li small { color: var(--text-3); }
 .fe-olm-lc li.is-now { border-color: var(--accent); }
 .fe-olm-src { margin: 10px 0 0; font-size: 11.5px; color: var(--text-3); }
+
+/* crop history as a season timeline (approved option C): one bar, a segment per season, names underneath */
+.ct { gap: 6px; margin-top: 12px; }
+.ct-head h3 { font-size: 13px; font-weight: 600; margin: 0; }
+.ct-tl { gap: 2px; padding: 3px 0 2px; overflow-x: auto; scrollbar-width: thin; }
+.ct-tl .ct-item { flex: 1 0 104px; gap: 4px; padding: 0; border: 0; border-radius: 0; background: none; }
+.ct-tl .ct-item:hover .ct-bar { filter: brightness(.96); }
+.ct-tl .ct-item:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.ct-tl .ct-bars { position: relative; flex-direction: row; gap: 2px; height: 26px; padding: 2px; border-radius: 8px; background: var(--surface-sunken); }
+.ct-tl .ct-item:first-child .ct-bars { border-start-end-radius: 0; border-end-end-radius: 0; }
+.ct-tl .ct-item + .ct-item .ct-bars { border-radius: 0; }
+.ct-tl .ct-item:last-child .ct-bars { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.ct-tl .ct-item:only-child .ct-bars { border-radius: 8px; }
+.ct-tl .ct-bar { flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; padding: 0 8px; border: 0; border-radius: 6px; font-size: 11.5px; font-weight: 500; color: var(--text); }
+.ct-tl .ct-bar--empty { background: transparent; border: 1px dashed var(--border-strong); color: var(--text-3); font-weight: 400; }
+.ct-tl .ct-item.is-current .ct-bar:not(.ct-bar--empty) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
+.ct-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; border-radius: 2px; background: var(--text); }
+.ct-tl .ct-season { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; font-size: 11px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ct-tl .ct-item.is-current .ct-season { color: var(--text); }
+.ct-dot { width: 6px; height: 6px; border-radius: 50%; }
+.ct-dot--risk { background: #E5484D; } .ct-dot--caution { background: #E2A336; } .ct-dot--good { background: #2E9A5B; }
+.ct-tl .ct-bar--empty { justify-content: center; }
