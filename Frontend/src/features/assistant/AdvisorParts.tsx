@@ -1,9 +1,9 @@
-import { Check, ChevronDown, ClipboardCheck, ClipboardPlus, Download, Droplets, FileText, FlaskConical, LayoutGrid, Loader2, Map as MapIcon, MessageSquarePlus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ClipboardPlus, Download, Droplets, FileText, FlaskConical, LayoutGrid, Loader2, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 
@@ -12,10 +12,9 @@ export type Fact = { label: string; value: string; unit?: string; note?: string;
 export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampling" | "task" | "field" | "none"; field_id?: string; field?: string; op?: string; date?: string };
 export type ReportFile = { format: "pdf" | "xlsx" | "docx"; label: string; url: string; name: string };
 export type Report = { report: string; title: string; field: string | null; field_id: string | null; files: ReportFile[] };
-export type Command = { id: string; action: "log" | "plan"; kind: string; field: string; field_id: string; date: string; summary: string; request: { method: "POST"; path: string; body: Record<string, unknown> } };
 export type Card = {
   headline: string; facts: Fact[]; body?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
-  follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[];
+  follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
 };
 export type Used = { tool: string; field: string | null; as_of: string | null; kind: "farm" | "general"; empty: boolean };
 
@@ -74,7 +73,9 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
       )}
       {card.body && <p className="adv-body">{card.body}</p>}
       {card.files && card.files.length > 0 && <ReportFiles reports={card.files} />}
+      {card.tables?.map((tb) => <FarmTableView key={tb.kind} table={tb} />)}
       {card.commands && card.commands.length > 0 && <Commands items={card.commands} />}
+      {card.memory && card.memory.length > 0 && <MemoryNote facts={card.memory} />}
       {card.actions.length > 0 && (
         <ol className="adv-acts">
           {card.actions.map((a, i) => (
@@ -131,54 +132,6 @@ function ReportFiles({ reports }: { reports: Report[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Records and planned jobs the Advisor prepared: nothing is saved until the user confirms each one. */
-function Commands({ items }: { items: Command[] }) {
-  const toast = useToast();
-  const { can } = useAuth();
-  const allowed = can("operations:write");
-  const [state, setState] = useState<Record<string, "busy" | "done" | "no">>({});
-  const confirm = async (c: Command) => {
-    setState((s) => ({ ...s, [c.id]: "busy" }));
-    try {
-      await api(c.request.path, { method: c.request.method, body: c.request.body });
-      setState((s) => ({ ...s, [c.id]: "done" }));
-    } catch (e) {
-      setState((s) => { const { [c.id]: _x, ...rest } = s; return rest; });
-      toast(errorMessage(e), true);
-    }
-  };
-  const open = items.filter((c) => !state[c.id]).length;
-  return (
-    <div className="adv-cmds">
-      <p className="adv-cmds-h">{L("To confirm", "بانتظار تأكيدك")}{items.length > 1 && open > 0 && allowed && (
-        <button type="button" className="adv-cmds-all" onClick={() => items.filter((c) => !state[c.id]).forEach((c) => void confirm(c))}>{L("Confirm all", "أكّد الكل")}</button>
-      )}</p>
-      <ul>
-        {items.map((c) => {
-          const st = state[c.id];
-          return (
-            <li key={c.id} className={st ? `is-${st}` : ""}>
-              <span className="adv-cmd-ico" aria-hidden>{c.action === "plan" ? <ClipboardPlus size={16} /> : <ClipboardCheck size={16} />}</span>
-              <span className="adv-cmd-t">{c.summary}</span>
-              {st === "done" ? <span className="adv-cmd-s is-done"><Check size={14} aria-hidden />{c.action === "plan" ? L("Planned", "جُدوِل") : L("Saved", "حُفظ")}</span>
-                : st === "no" ? <span className="adv-cmd-s">{L("Cancelled", "أُلغي")}</span>
-                : !allowed ? <span className="adv-cmd-s">{L("Needs edit rights", "يحتاج صلاحية تعديل")}</span>
-                : (
-                  <span className="adv-cmd-b">
-                    <button type="button" className="adv-cmd-ok" disabled={st === "busy"} onClick={() => void confirm(c)}>
-                      {st === "busy" ? <Loader2 size={14} className="spin" aria-hidden /> : <Check size={14} aria-hidden />}{L("Confirm", "تأكيد")}
-                    </button>
-                    <button type="button" className="adv-cmd-x" disabled={st === "busy"} onClick={() => setState((s) => ({ ...s, [c.id]: "no" }))} aria-label={L("Cancel", "إلغاء")} title={L("Cancel", "إلغاء")}><X size={14} /></button>
-                  </span>
-                )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 

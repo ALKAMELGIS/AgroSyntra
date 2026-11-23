@@ -74,6 +74,14 @@ REPORTS: dict[str, dict] = {
         "ar": "تقرير المزرعة الشهري",
         "words": ("month", "monthly", "farm report", "شهر", "شهري", "المزرعة"),
     },
+    "manager_week": {
+        "field": False,
+        "path": "/reports/manager-week",
+        "formats": ("pdf", "xlsx"),
+        "en": "The manager's week",
+        "ar": "أسبوع المدير",
+        "words": ("manager", "management", "summary for the week", "week summary", "المدير", "الادارة", "الإدارة", "ملخص الاسبوع", "ملخص الأسبوع"),
+    },
     "season": {
         "field": False,
         "path": "/reports/season",
@@ -161,10 +169,13 @@ def report(db: Session, org_id: uuid.UUID, kind: str, field_ref: str | None, foc
 
 
 def command(db: Session, org_id: uuid.UUID, a: dict, focus_id: uuid.UUID | None, lang: str) -> dict:
-    """A record (``log``: done work, with today's weather kept for a spray) or a planned job (``plan``), returned for the
-    user to confirm. Nothing is saved here."""
+    """A record (``log``: done work, with today's weather kept for a spray), a planned job (``plan``), a crop for a
+    season (``set_crop``, with the rotation's verdict), a field note (``note``) or a report to e-mail (``send_report``),
+    returned for the user to confirm. Nothing is saved here."""
     ar = lang == "ar"
     action = a.get("action")
+    if action == "send_report":
+        return send_report(db, org_id, a, focus_id, lang)
     f = find_field(db, org_id, a.get("field"), focus_id)
     if f is None:
         return {"error": "Which field?", "fields": [x.name for x in fields(db, org_id)]}
@@ -214,9 +225,101 @@ def command(db: Session, org_id: uuid.UUID, a: dict, focus_id: uuid.UUID | None,
         req = {"method": "POST", "path": "/operations", "body": body}
         what = KIND_AR.get(kind, kind) if ar else kind
         summary = f"جدولة {what} — {f.name} · {day.isoformat()}" if ar else f"Plan {what} — {f.name} · {day.isoformat()}"
+    elif action == "set_crop":
+        return _set_crop(db, org_id, f, a, ar)
+    elif action == "note":
+        text = str(a.get("note") or a.get("text") or "").strip()[:2000]
+        if not text:
+            return {"error": "A note needs its text"}
+        cat = a.get("kind") if a.get("kind") in NOTE_CATEGORIES else "scouting"
+        summary = (f"ملاحظة على {f.name}: {text[:120]}" if ar else f"Note on {f.name}: {text[:120]}")
+        out = {"id": uuid.uuid4().hex[:12], "action": "note", "kind": cat, "field": f.name, "field_id": str(f.id), "date": day.isoformat(), "summary": summary}
+        return {**out, "payload": {"text": text, "category": cat}, "needs_confirm": True}
     else:
-        return {"error": "action is 'log' (work done) or 'plan' (a job to do)"}
+        return {"error": "action is 'log' (work done), 'plan' (a job to do), 'set_crop', 'note' or 'send_report'"}
     return {"id": uuid.uuid4().hex[:12], "action": action, "kind": kind, "field": f.name, "field_id": str(f.id), "date": day.isoformat(), "summary": summary, "request": req, "needs_confirm": True}
+
+
+NOTE_CATEGORIES = ("scouting", "pest", "disease", "weed", "irrigation", "nutrient", "other")
+
+
+def _season_for(db: Session, org_id: uuid.UUID, ref: str | None):
+    """The season named, else the one running today, else the next one."""
+    from app.models import Season
+
+    seasons = list(db.scalars(select(Season).where(Season.org_id == org_id).order_by(Season.start_date)))
+    if ref:
+        r = _norm(str(ref))
+        hit = next((s for s in seasons if _norm(s.name) == r or r in _norm(s.name)), None)
+        if hit:
+            return hit
+    today = date.today()
+    return next((s for s in seasons if s.start_date <= today <= s.end_date), None) or next((s for s in seasons if s.start_date > today), None)
+
+
+def _set_crop(db: Session, org_id: uuid.UUID, f: Field, a: dict, ar: bool) -> dict:
+    """A crop for a field in a season, with the rotation's verdict on it (from the field's own crop history)."""
+    from app.models import FieldSeason, Season
+    from app.services import rotation as R
+
+    crop = str(a.get("crop") or a.get("kind") or "").strip()[:80]
+    if not crop:
+        return {"error": "Which crop?"}
+    s = _season_for(db, org_id, a.get("season"))
+    if s is None:
+        return {"error": "No season to put the crop in: create the season on the Crop rotation page first"}
+    hist = []
+    for fs, ss in db.execute(select(FieldSeason, Season).join(Season, Season.id == FieldSeason.season_id).where(FieldSeason.field_id == f.id, Season.start_date < s.start_date)):
+        hist.append(R.Planting(str(ss.id), fs.sowing_date or ss.start_date, fs.crop))
+    hist.sort(key=lambda p: p.start)
+    hist.append(R.Planting(str(s.id), s.start_date, crop))
+    notes = [n.as_dict() for n in R.check(hist, len(hist) - 1)]
+    worst = next((lv for lv in ("risk", "caution", "good") if any(n["level"] == lv for n in notes)), None)
+    verdict = "; ".join(n["message"] for n in notes)[:200]
+    summary = (f"{crop} في {f.name} لموسم {s.name}" if ar else f"{crop} on {f.name} for season {s.name}") + (f" — {verdict}" if verdict else "")
+    payload = {"season_id": str(s.id), "crop": crop}
+    return {"id": uuid.uuid4().hex[:12], "action": "set_crop", "kind": crop, "field": f.name, "field_id": str(f.id), "date": s.start_date.isoformat(), "summary": summary[:290],
+            "payload": payload, "rotation": worst, "notes": notes, "needs_confirm": True}
+
+
+def send_report(db: Session, org_id: uuid.UUID, a: dict, focus_id: uuid.UUID | None, lang: str) -> dict:
+    """E-mail a report to people of the organisation (by name or e-mail) or to an address given: prepared for the
+    owner or an admin to confirm."""
+    from app.models import Membership, User
+
+    kind = str(a.get("report") or "")
+    if kind not in SENDABLE:
+        return {"error": f"Reports that can be sent: {', '.join(SENDABLE)}"}
+    ar = lang == "ar"
+    f = None
+    if REPORTS[kind]["field"]:
+        f = find_field(db, org_id, a.get("field"), focus_id)
+        if f is None:
+            return {"error": "Which field?", "fields": [x.name for x in fields(db, org_id)]}
+    people = list(db.execute(select(User.email, User.full_name).join(Membership, Membership.user_id == User.id).where(Membership.org_id == org_id)))
+    to, unknown = [], []
+    for raw in a.get("to") or []:
+        r = str(raw).strip()
+        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", r):
+            to.append(r.lower())
+            continue
+        hit = [e for e, n in people if n and (_norm(r) in _norm(n) or _norm(n) in _norm(r))]
+        (to.append(hit[0]) if len(hit) == 1 else unknown.append(r))
+    if unknown:
+        return {"error": "Unknown recipients: " + ", ".join(unknown), "people": [n or e for e, n in people]}
+    if not to:
+        return {"error": "Send to whom? Give a name of the team or an e-mail"}
+    to = list(dict.fromkeys(to))[:10]
+    title = REPORTS[kind]["ar" if ar else "en"]
+    where = f" — {f.name}" if f else ""
+    summary = (f"إرسال {title}{where} إلى {'، '.join(to)}" if ar else f"Send {title}{where} to {', '.join(to)}")
+    payload = {"kind": SENDABLE[kind], "field_ids": [str(f.id)] if f else [], "recipients": to, "lang": lang, "format": "pdf"}
+    return {"id": uuid.uuid4().hex[:12], "action": "send_report", "kind": kind, "field": f.name if f else None, "field_id": str(f.id) if f else None, "date": date.today().isoformat(),
+            "summary": summary[:290], "payload": payload, "needs_confirm": True}
+
+
+# report → the delivery kind that can e-mail it
+SENDABLE = {"brief": "brief", "farm_month": "month", "season": "season", "field": "field", "manager_week": "manager"}
 
 
 # ------------------------------------------------------------------ the built-in advisor: report requests in plain words

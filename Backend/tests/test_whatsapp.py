@@ -129,14 +129,14 @@ def test_whatsapp_alerts_and_weather_brief(client, make_account, owner, monkeypa
     client.put("/api/v1/admin/email", headers=owner.h, json={"host": "smtp.example.com", "user": "mailer", "password": "s3cret", "sender": "x@example.com"})
     client.put("/api/v1/alerts/settings", headers=a.h, json={"lang": "ar", "weather_brief": True, "weather_brief_hour": 6, "weather_brief_email": True})
     prev = client.get("/api/v1/alerts/weather-brief", headers=a.h, params={"lang": "ar"}).json()
-    assert prev["heading"].startswith("طقس اليوم") and "حر شديد" in prev["text"] and "الرش ممكن 05:00–10:00" in prev["text"]
+    assert prev["heading"].startswith("مزرعتك اليوم") and "أولويات اليوم" in prev["text"] and "حر شديد" in prev["text"] and "الرش ممكن 05:00–10:00" in prev["text"]
     from app.services.fleet.alerts import org_timezone
 
     tz = org_timezone(db, org)
     at6 = datetime.now(tz).replace(hour=6, minute=30).astimezone(UTC)
     n, mails = len(SENT), len(FakeSMTP.sent)
     assert notify.send_briefs(db, at6)["sent"] == 2
-    assert _params(SENT[n])[0].startswith("طقس اليوم") and len(FakeSMTP.sent) == mails + 1
+    assert _params(SENT[n])[0].startswith("مزرعتك اليوم") and len(FakeSMTP.sent) == mails + 1
     assert notify.send_briefs(db, at6 + timedelta(minutes=30))["sent"] == 0  # already sent today
     assert notify.send_briefs(db, at6 - timedelta(hours=2))["sent"] == 0  # before the hour (other day) — nothing
     assert client.post("/api/v1/alerts/weather-brief/send", headers=a.h).status_code == 200

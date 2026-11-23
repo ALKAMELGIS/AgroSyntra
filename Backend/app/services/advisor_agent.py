@@ -71,7 +71,12 @@ GIS layers, sensor stations, machinery and trials each have their own tool: use 
 call make_report and say in the headline that it is ready, with what it covers. When they ask to record work ("سجل ري 25 \
 مم لبيفوت 1", "we sprayed Pivot 2 today") or to plan a job ("schedule a cut on Friday"), call propose_command once per \
 record; the card shows it with a Confirm button, so say it is ready to confirm, never that it is saved. Ask (in the \
-headline) for a missing field, kind or amount instead of guessing. Several reports or records in one message are fine."""
+headline) for a missing field, kind or amount instead of guessing. Several reports or records in one message are fine.
+- More you can prepare with propose_command: set_crop (a crop for a field's season; the rotation verdict comes back: \
+say it), note (a field observation to pin on the map), send_report (e-mail a report to team members; only the owner or \
+an admin can confirm it). For a week's irrigation call irrigation_week. For questions about several fields at once call \
+farm_table and keep the headline to the conclusion: the table is shown under it. When the user says to remember \
+something about the farm, call remember. Use the farm memory (<farm> memory) in your answers: prices, quotas, rules."""
 
 ANSWER_TOOL = {
     "name": "answer",
@@ -233,12 +238,12 @@ TOOLS = [
     },
     {
         "name": "make_report",
-        "description": "Make a report the user asked for; it is ready to download at once (the answer card shows its PDF / Excel buttons). Reports: brief (weekly field brief: what changed, what to do, next 7 days), water (water use vs crop need), spray (spray record with weather), cuts (forage cut planner), season_close (yield vs target and three changes for next season), field (full field report), farm_month (all fields this month), season (farm season report). The first six need a field.",
+        "description": "Make a report the user asked for; it is ready to download at once (the answer card shows its PDF / Excel buttons). Reports: brief (weekly field brief: what changed, what to do, next 7 days), water (water use vs crop need), spray (spray record with weather), cuts (forage cut planner), season_close (yield vs target and three changes for next season), field (full field report), farm_month (all fields this month), manager_week (done vs planned, overdue, water vs need, alerts, first decisions), season (farm season report). The first six need a field.",
         "input_schema": {
             "type": "object",
             "required": ["report"],
             "properties": {
-                "report": {"type": "string", "enum": ["brief", "water", "spray", "cuts", "season_close", "field", "farm_month", "season"]},
+                "report": {"type": "string", "enum": ["brief", "water", "spray", "cuts", "season_close", "field", "farm_month", "manager_week", "season"]},
                 "field": {"type": "string", "description": "Field name, for a field report"},
                 "formats": {"type": "array", "items": {"type": "string", "enum": ["pdf", "xlsx", "docx"]}, "description": "Default: PDF and Excel"},
             },
@@ -251,16 +256,35 @@ TOOLS = [
             "type": "object",
             "required": ["action", "kind"],
             "properties": {
-                "action": {"type": "string", "enum": ["log", "plan"]},
+                "action": {"type": "string", "enum": ["log", "plan", "set_crop", "note", "send_report"]},
                 "kind": {"type": "string"},
                 "field": {"type": "string"},
                 "date": {"type": "string", "description": "YYYY-MM-DD; default today"},
                 "amount": {"type": "number"},
                 "unit": {"type": "string", "description": "irrigation mm|m3|h; spraying l/ha|kg/ha|ml/ha|g/ha; fertilizing kg/ha|l/ha|t/ha; cut bales|t|t DM; harvest t|t/ha|bales"},
                 "product": {"type": "string"},
-                "note": {"type": "string"},
+                "note": {"type": "string", "description": "log/plan: a remark; note: the note's text (what was seen in the field)"},
+                "crop": {"type": "string", "description": "set_crop: the crop (wheat, barley, alfalfa, Rhodes grass…)"},
+                "season": {"type": "string", "description": "set_crop: season name; default the season running now, else the next"},
+                "report": {"type": "string", "enum": ["brief", "farm_month", "manager_week", "season", "field"], "description": "send_report: which report to e-mail"},
+                "to": {"type": "array", "items": {"type": "string"}, "description": "send_report: names of team members or e-mail addresses"},
             },
         },
+    },
+    {
+        "name": "irrigation_week",
+        "description": "Next week's irrigation for every irrigated field that needs water (FAO-56 water balance and the forecast): one planned irrigation per field with the week's gross mm, passes or daily depth and m³, shown with Confirm buttons. Use for 'plan the irrigation this week'.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "farm_table",
+        "description": "A table of the whole farm shown in the answer (with an Excel copy): 'fields' (crop, area, NDVI and its 30-day change, NDMI, alerts this week), 'work' (jobs done last 7 days, planned next 7, overdue, per field), 'water' (last 30 days: crop need mm, irrigation mm, ratio, m³ pumped). Use for questions about several fields at once.",
+        "input_schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "enum": ["fields", "work", "water"]}}},
+    },
+    {
+        "name": "remember",
+        "description": "Keep a fact about this farm that the user tells you to remember (prices, water quota, rules like 'no spraying on Fridays', the names of the team). Facts already kept are in <farm> under memory.",
+        "input_schema": {"type": "object", "required": ["fact"], "properties": {"fact": {"type": "string"}}},
     },
     ANSWER_TOOL,
 ]
@@ -815,7 +839,37 @@ def _t_command(ctx: dict, a: dict) -> dict:
     return r
 
 
+def _t_irrigation_week(ctx: dict, _a: dict) -> dict:
+    from app.services import agent_actions
+
+    cmds = agent_actions.irrigation_week(ctx["db"], ctx["org_id"], ctx.get("lang", "en"))
+    ctx.setdefault("commands", []).extend(cmds)
+    return {"fields": [{"field": c["field"], "date": c["date"], **(c.get("water") or {})} for c in cmds], "note": "Each is shown with a Confirm button; not saved yet." if cmds else "No irrigated field needs water this week."}
+
+
+def _t_table(ctx: dict, a: dict) -> dict:
+    from app.services import agent_tables
+
+    tb = agent_tables.table(ctx["db"], ctx["org_id"], str(a.get("kind")), ctx.get("lang", "en"))
+    ctx.setdefault("tables", []).append(tb)
+    return tb
+
+
+def _t_remember(ctx: dict, a: dict) -> dict:
+    from app.services import agent_actions
+
+    fact = str(a.get("fact") or "").strip()
+    if len(fact) < 3:
+        return {"error": "Nothing to remember"}
+    agent_actions.remember(ctx["db"], ctx["org_id"], None, fact)
+    ctx.setdefault("memory", []).append(fact)
+    return {"kept": fact}
+
+
 RUN = {
+    "irrigation_week": _t_irrigation_week,
+    "farm_table": _t_table,
+    "remember": _t_remember,
     "make_report": _t_report,
     "propose_command": _t_command,
     "farm_overview": _t_overview,
@@ -1021,7 +1075,11 @@ def _extras(ctx: dict) -> dict:
     if ctx.get("files"):
         out["files"] = ctx["files"][:4]
     if ctx.get("commands"):
-        out["commands"] = ctx["commands"][:6]
+        out["commands"] = ctx["commands"][:12]
+    if ctx.get("tables"):
+        out["tables"] = ctx["tables"][:2]
+    if ctx.get("memory"):
+        out["memory"] = ctx["memory"][:5]
     return out
 
 
@@ -1096,7 +1154,7 @@ def ask(
                 if not text:
                     raise RuntimeError("Empty answer")
                 out = {"answer": text, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
-                if ctx.get("files") or ctx.get("commands"):
+                if any(ctx.get(k) for k in ("files", "commands", "tables", "memory")):
                     out["card"] = {"headline": text[:300], "facts": [], "actions": [], "missing": [], "sources": [], **_extras(ctx)}
                 return out
             clean.append({"role": "assistant", "content": blocks, **({"_gemini": reply["_gemini"]} if reply.get("_gemini") else {})})

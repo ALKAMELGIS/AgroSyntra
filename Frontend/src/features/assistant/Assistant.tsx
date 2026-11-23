@@ -1,4 +1,4 @@
-import { Camera, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
+import { ActivityPane, TodayCard, type Command } from "./AgentParts";
 import "./assistant.css";
 
 const PlantCamera = lazy(() => import("./PlantCamera"));
@@ -14,7 +15,7 @@ type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
 type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[]; trace?: Trace; fresh?: boolean };
 type Reply = { answer: string; source: "ai" | "builtin"; provider?: "anthropic" | "gemini"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
-type Tab = "chat" | "files" | "plants" | "data";
+type Tab = "chat" | "files" | "plants" | "data" | "activity";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
 const KEY = "ags.assistant";
@@ -340,7 +341,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             {([["chat", <MessageSquare key="c" size={16} />, ar ? "المحادثة" : "Chat", 0],
               ["files", <Paperclip key="f" size={16} />, ar ? "الملفات" : "Files", attached.length],
               ["plants", <Leaf key="p" size={16} />, ar ? "صحة النبات" : "Plant health", 0],
-              ["data", <Database key="d" size={16} />, ar ? "مصادر البيانات" : "Data sources", 0]] as [Tab, ReactNode, string, number][]).map(([k, ic, label, n]) => (
+              ["data", <Database key="d" size={16} />, ar ? "مصادر البيانات" : "Data sources", 0],
+              ["activity", <ClipboardCheck key="a" size={16} />, ar ? "السجل" : "Log", 0]] as [Tab, ReactNode, string, number][]).map(([k, ic, label, n]) => (
               <button key={k} type="button" role="tab" aria-label={label} title={label} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)} data-no-i18n>
                 {ic}<span>{label}</span>{n > 0 && <em>{n}</em>}
               </button>
@@ -361,6 +363,11 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             <h3>{ar ? "مستشارك الزراعي: يسأل، يجيب، وينفّذ" : "Your farm advisor: asks, answers, gets it done"}</h3>
             <p>{ar ? "أجيب من بياناتك (صور الأقمار، الطقس، التربة، الري، العمليات) ومن مكتبة زراعية. وأُخرج لك التقارير جاهزة للتنزيل، وأجهّز تسجيل الأعمال وجدولتها لتؤكّدها بضغطة. اكتب أو تحدّث بأي لهجة."
               : "I answer from your data (satellite, weather, soil, irrigation, operations) and an agronomy library. I make reports ready to download, and prepare records and planned jobs for you to confirm in one tap. Type or speak in any language."}</p>
+            <TodayCard onPlan={(items: Command[]) => {
+              const head = items.length ? (ar ? `خطة ري الأسبوع جاهزة لـ ${items.length} حقول: أكّدها لتُضاف إلى العمليات.` : `This week's irrigation is ready for ${items.length} field(s): confirm to add it to Operations.`)
+                : (ar ? "لا يحتاج أي حقل مروي إلى ماء هذا الأسبوع حسب ميزان المياه." : "No irrigated field needs water this week by the water balance.");
+              setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
+            }} />
             {page && (
               <div className="asst-starters">
                 {starters.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
@@ -513,6 +520,7 @@ function Panel({ tab, files, setFiles, onAttach, onAsk }: {
   const ar = currentLang() === "ar";
   const nav = useNavigate();
   const found = useApi<Finding[]>(tab === "plants" ? "/plant/detections?limit=20" : null, [tab]);
+  if (tab === "activity") return <ActivityPane />;
   if (tab === "files") return (
     <section className="asst-pane">
       <div className="asst-pane-h">

@@ -30,6 +30,8 @@ T = {
     "brief_subject": {"en": "This week on your fields — {names}", "ar": "هذا الأسبوع في حقولك — {names}"},
     "what_brief": {"en": "weekly field brief", "ar": "الموجز الأسبوعي للحقول"},
     "what_month": {"en": "farm month", "ar": "تقرير شهر المزرعة"},
+    "what_manager": {"en": "manager's week", "ar": "أسبوع المدير"},
+    "manager_subject": {"en": "The manager's week — {org}", "ar": "أسبوع المدير — {org}"},
     "month_subject": {"en": "Your farm this month — {org}", "ar": "مزرعتك هذا الشهر — {org}"},
     "hello": {"en": "Here is your {what}, made from today's data.", "ar": "إليك {what}، مُعدّاً من بيانات اليوم."},
     "what_season": {"en": "season report", "ar": "تقرير الموسم"},
@@ -101,6 +103,15 @@ def build(db: Session, org: Organization, kind: str, params: dict, *, charge: bo
         out.append({"name": f"farm-month-{d['month']['first'][:7]}.{mfmt}", "data": body, "mime": MEDIA[mfmt],
                     "summary": {"title": v["title"], "lead": v["lead"], "kpis": v["kpis"], "rows": [{"field": x["name"], "status": x["status"], "why": x["why"]} for x in v["rows"][:5]]}})
         return out
+    if kind == "manager":
+        from app.services import manager_week as mw
+
+        mfmt = fmt if fmt in ("pdf", "xlsx") else "pdf"
+        d = mw.collect(db, org.id, lang)
+        body = (mw.pdf if mfmt == "pdf" else mw.xlsx)(d, lang)
+        lead = (d["first"][0] if d["first"] else "")
+        out.append({"name": f"manager-week-{d['end']}.{mfmt}", "data": body, "mime": MEDIA[mfmt], "summary": {"title": mw.t("title", lang), "lead": lead, "kpis": [], "rows": []}})
+        return out
     if kind == "brief":
         from app.services.weekly_brief import data as bdata
         from app.services.weekly_brief import pdf as bpdf
@@ -170,7 +181,13 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
     e = html.escape
     web = get_settings().public_web_url.rstrip("/")
     rows, plain = [], []
-    if kind == "month":
+    if kind == "manager":
+        s = files[0]["summary"]
+        subject = tr("manager_subject", lang, org=org)
+        if s.get("lead"):
+            rows.append(f'<p style="margin:0 0 10px;font-size:15px;font-weight:700">{e(s["lead"])}</p>')
+            plain.append(s["lead"])
+    elif kind == "month":
         s = files[0]["summary"]
         subject = tr("month_subject", lang, org=org)
         trs = []
@@ -225,7 +242,7 @@ def email_html(kind: str, files: list[dict], lang: str, org: str, schedule_name:
             )
             plain.append(f"{s['field']} — {s['status_label']}: {s['lead']}")
         rows.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="text-align:{al}">{"".join(trs)}</table>')
-    what = tr({"season": "what_season", "brief": "what_brief", "month": "what_month"}.get(kind, "what_field"), lang)
+    what = tr({"season": "what_season", "brief": "what_brief", "month": "what_month", "manager": "what_manager"}.get(kind, "what_field"), lang)
     body = f"""<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#F2F4F7;font-family:'IBM Plex Sans Arabic',Segoe UI,Tahoma,Arial,sans-serif;color:{stx.INK}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:20px 10px">

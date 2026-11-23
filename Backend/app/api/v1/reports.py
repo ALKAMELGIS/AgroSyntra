@@ -75,10 +75,26 @@ def farm_month(
     return Response(body, media_type=MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
+@router.get("/reports/manager-week")
+def manager_week(
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+    format: str = Query(default="pdf", pattern="^(pdf|xlsx|json)$"),  # noqa: A002
+    lang: str = Query(default="en", pattern="^(en|ar)$"),
+):
+    """The manager's week: done vs planned, overdue, water vs need, alerts and the first things to decide."""
+    from app.services import manager_week as mw
+
+    d = mw.collect(ctx.db, ctx.org.id, lang)
+    if format == "json":
+        return d
+    body = (mw.pdf if format == "pdf" else mw.xlsx)(d, lang)
+    return Response(body, media_type=MEDIA[format], headers={"Content-Disposition": f'attachment; filename="AgroSyntra-manager-week-{d["end"]}.{format}"'})
+
+
 # ------------------------------------------------------------------ delivery: e-mail schedules and share links
 class ScheduleIn(BaseModel):
     name: str = PField(min_length=1, max_length=120)
-    kind: str = PField(pattern="^(season|field|brief|month)$")
+    kind: str = PField(pattern="^(season|field|brief|month|manager)$")
     field_ids: list[uuid.UUID] = PField(default_factory=list, max_length=500)
     season_id: uuid.UUID | None = None
     format: str = PField(default="pdf", pattern="^(pdf|docx|xlsx)$")

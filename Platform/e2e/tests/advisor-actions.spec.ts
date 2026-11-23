@@ -11,6 +11,9 @@ for (const ar of [false, true]) {
     await page.goto(`${APP}/assistant`);
     const input = page.locator(".asst-input textarea");
     await expect(input).toBeVisible({ timeout: 20_000 });
+    // today's priorities open the chat
+    await expect(page.locator(".adv-today h4")).toHaveText(ar ? "اليوم" : "Today", { timeout: 30_000 });
+    await expect(page.locator(".adv-today .adv-today-empty, .adv-today .adv-cmds")).toBeVisible({ timeout: 30_000 });
 
     await input.fill(ar ? "تقرير المزرعة لهذا الشهر pdf" : "This month's farm report as pdf");
     await input.press("Enter");
@@ -29,8 +32,22 @@ for (const ar of [false, true]) {
     await expect(cmd.locator(".adv-cmd-t")).toContainText(day);
     await cmd.getByRole("button", { name: ar ? "تأكيد" : "Confirm" }).click();
     await expect(cmd.locator(".adv-cmd-s.is-done")).toBeVisible({ timeout: 20_000 });
+    // a farm table, and the farm's memory
+    await input.fill(ar ? "جدول الحقول" : "fields table");
+    await input.press("Enter");
+    const tb = page.locator(".adv-card").last().locator(".adv-table");
+    await expect(tb.locator("tbody tr").first()).toBeVisible({ timeout: 40_000 });
+    await input.fill(ar ? "تذكّر أن سعر بالة البرسيم 45 درهم" : "remember that a bale of alfalfa sells at 45 AED");
+    await input.press("Enter");
+    await expect(page.locator(".adv-card").last().locator(".adv-mem")).toBeVisible({ timeout: 20_000 });
     await expectNoHorizontalScroll(page);
     await page.locator(".adv-card").last().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/advisor-actions2-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
+    // the log and the memory
+    await page.getByRole("tab", { name: ar ? "السجل" : "Log" }).click();
+    await expect(page.locator(".adv-mem-list li").filter({ hasText: "45" }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".adv-log li.is-confirmed").first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `test-results/advisor-actions-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
   });
 }

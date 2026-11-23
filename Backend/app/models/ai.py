@@ -12,7 +12,7 @@ the photo belongs to a field, a scouting note on that field so the finding appea
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
@@ -52,3 +52,35 @@ class PlantDetection(IdMixin, TimestampMixin, TenantMixin, Base):
     advice: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="auto")  # auto | confirmed | rejected
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class FarmFact(IdMixin, TimestampMixin, TenantMixin, Base):
+    """Something the farm told the Advisor to remember ("a bale of alfalfa sells at 45 AED", "our water quota is
+    1.5 million m³", "no spraying on Fridays"). The Advisor reads every fact of the organisation with each question."""
+
+    __tablename__ = "farm_facts"
+    __table_args__ = (UniqueConstraint("org_id", "key", name="uq_farm_facts_org_key"),)
+
+    key: Mapped[str] = mapped_column(String(80), nullable=False)  # normalised subject, one fact per key
+    text: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class AgentAction(IdMixin, TimestampMixin, TenantMixin, Base):
+    """One thing the Advisor prepared (a record, a planned job, a crop for a season, a report to send, a note…) and what
+    became of it: proposed → confirmed | cancelled | failed. The log of who asked, who confirmed and what was saved."""
+
+    __tablename__ = "agent_actions"
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(16), nullable=False)  # log | plan | done | postpone | set_crop | note | send_report
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"))
+    summary: Mapped[str] = mapped_column(String(300), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    source: Mapped[str] = mapped_column(String(12), nullable=False, default="chat")  # chat | today
+    dedupe: Mapped[str | None] = mapped_column(String(120))  # today's suggestions: one per subject per day
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="proposed")
+    result: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

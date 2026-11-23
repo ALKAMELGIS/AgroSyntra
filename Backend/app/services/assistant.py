@@ -370,6 +370,10 @@ def answer(
     # one time budget for every provider together: past it, the built-in advisor answers (it takes well under a second)
     deadline = time.monotonic() + max(3.0, float(get_settings().ai_time_budget or 10))
     snap = snapshot(db, org_id, focus_id) if providers else None
+    if snap is not None:
+        from app.services.agent_actions import facts
+
+        snap["memory"] = facts(db, org_id)
     for prov in providers:  # the primary model, then the other provider, then the built-in advisor below
         key = key_of(db, prov)
         if not key:
@@ -414,6 +418,49 @@ def answer(
     return builtin_answer(db, org_id, question, focus_id, lang, files)
 
 
+_IRR_WEEK = ("خطة الري", "جدول الري", "ري الاسبوع", "ري هذا الاسبوع", "irrigation plan", "plan irrigation", "irrigation this week", "irrigation for the week")
+_TABLES = (
+    ("work", ("متاخر", "متأخر", "الاعمال", "الأعمال", "overdue", "behind", "work table", "jobs")),
+    ("water", ("الماء هذا الشهر", "استهلاك الماء", "كم ماء", "water this month", "water use", "water table")),
+    ("fields", ("جدول الحقول", "كل الحقول", "قارن الحقول", "all fields", "fields table", "compare fields", "compare the fields")),
+)
+
+
+def _builtin_farm(db: Session, org_id: uuid.UUID, question: str, lang: str) -> tuple[str | None, dict | None]:
+    """The built-in advisor's farm-wide answers: next week's irrigation to confirm, or a table of the farm."""
+    from app.services import agent_actions, agent_commands, agent_tables
+
+    q = agent_commands._norm(question)
+    ar = lang == "ar"
+    if any(agent_commands._norm(w) in q for w in _IRR_WEEK):
+        cmds = agent_actions.irrigation_week(db, org_id, lang)
+        if not cmds:
+            return ("لا يحتاج أي حقل مروي إلى ماء هذا الأسبوع حسب ميزان المياه." if ar else "No irrigated field needs water this week by the water balance."), None
+        head = f"خطة ري الأسبوع جاهزة لـ {len(cmds)} حقول: أكّدها لتُضاف إلى العمليات." if ar else f"This week's irrigation is ready for {len(cmds)} field(s): confirm to add it to Operations."
+        return head, {"headline": head, "facts": [], "actions": [], "missing": [], "sources": [{"label": "FAO-56", "kind": "general"}], "commands": cmds}
+    for kind, words in _TABLES:
+        if any(agent_commands._norm(w) in q for w in words):
+            tb = agent_tables.table(db, org_id, kind, lang)
+            if kind == "work":
+                late = [r for r in tb["rows"] if r["late"]]
+                head = (f"{len(late)} حقول فيها أعمال متأخرة" if ar else f"{len(late)} field(s) with overdue jobs") if late else ("لا أعمال متأخرة" if ar else "No overdue jobs")
+            elif kind == "water":
+                low = [r for r in tb["rows"] if r["ratio"] is not None and r["ratio"] < 85]
+                if not tb["rows"]:
+                    head = "لا حقول مروية" if ar else "No irrigated fields"
+                else:
+                    head = f"{len(low)} حقول أخذت أقل من 85% من حاجتها في 30 يوماً" if ar else f"{len(low)} field(s) got under 85% of their need in 30 days"
+            else:
+                have = [r for r in tb["rows"] if r["ndvi"] is not None]
+                low = min(have, key=lambda r: r["ndvi"]) if have else None
+                if low is None:
+                    head = tb["title"]
+                else:
+                    head = f"الأضعف الآن {low['field']} بـ NDVI {low['ndvi']}" if ar else f"Weakest now: {low['field']}, NDVI {low['ndvi']}"
+            return head, {"headline": head, "facts": [], "actions": [], "missing": [], "sources": [], "tables": [tb]}
+    return None, None
+
+
 def builtin_answer(db: Session, org_id: uuid.UUID, question: str, focus_id: uuid.UUID | None = None, lang: str = "en", files: list | None = None) -> dict:
     """The built-in advisor: rules over the same farm data, no AI service, well under a second."""
     lang = question_lang(question, lang)
@@ -447,7 +494,8 @@ def builtin_answer(db: Session, org_id: uuid.UUID, question: str, focus_id: uuid
             elif rr.get("fields"):
                 text = ("لأي حقل؟ " + "، ".join(rr["fields"])) if ar else ("Which field? " + ", ".join(rr["fields"]))
         else:
-            cr = agent_commands.command_request(db, org_id, question, focus_id, lang)
+            text, card = _builtin_farm(db, org_id, question, lang)
+            cr = agent_commands.command_request(db, org_id, question, focus_id, lang) if text is None else None
             if cr is not None:
                 ar = lang == "ar"
                 if cr.get("needs_confirm"):

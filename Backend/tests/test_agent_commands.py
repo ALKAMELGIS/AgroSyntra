@@ -51,15 +51,20 @@ def test_agent_makes_reports_and_prepares_commands(client, make_account, owner, 
     assert rep["field_id"] == fid and rep["title"] == "تقرير استهلاك الماء" and [f["format"] for f in rep["files"]] == ["pdf", "xlsx"]
     assert rep["files"][0]["url"] == f"/api/v1/fields/{fid}/records/water?format=pdf&lang=ar"
     log, plan = card["commands"]
-    assert log["request"] == {"method": "POST", "path": f"/fields/{fid}/log", "body": {"kind": "irrigation", "date": date.today().isoformat(), "amount": 25.0, "unit": "mm", "notes": ""}}
-    assert plan["request"]["body"]["kind"] == "harvest" and plan["request"]["body"]["status"] == "planned" and plan["summary"].startswith("جدولة حصاد")
-    # nothing was saved by the Advisor: the user's confirm makes the same call
+    assert log["action"] == "log" and log["status"] == "proposed" and log["allowed"] and "25" in log["summary"]
+    assert plan["action"] == "plan" and plan["kind"] == "harvest" and plan["summary"].startswith("جدولة حصاد")
+    # nothing was saved by the Advisor: the user's confirm does it, on the server, as the user
     ops = client.get(f"/api/v1/operations?field_id={fid}", headers=a.h).json()
     assert not (ops.get("items") if isinstance(ops, dict) else ops)
-    m = log["request"]
-    assert client.post(f"/api/v1{m['path']}", headers=a.h, json=m["body"]).status_code == 201
-    p = plan["request"]
-    assert client.post(f"/api/v1{p['path']}", headers=a.h, json=p["body"]).status_code == 201
+    done = client.post(f"/api/v1/assistant/actions/{log['id']}/confirm", headers=a.h).json()
+    assert done["status"] == "confirmed" and done["result"]["operation_id"]
+    assert client.post(f"/api/v1/assistant/actions/{log['id']}/confirm", headers=a.h).json()["status"] == "confirmed"  # twice = once
+    assert client.post(f"/api/v1/assistant/actions/{plan['id']}/cancel", headers=a.h).json()["status"] == "cancelled"
+    ops = client.get(f"/api/v1/operations?field_id={fid}", headers=a.h).json()
+    ops = ops.get("items") if isinstance(ops, dict) else ops
+    assert [(o["kind"], o["status"]) for o in ops] == [("irrigation", "done")]
+    logbook = client.get("/api/v1/assistant/actions", headers=a.h).json()
+    assert {x["status"] for x in logbook} == {"confirmed", "cancelled"} and all(x["asked_by"] for x in logbook)
     # the report link works for this user
     assert client.get(rep["files"][1]["url"], headers=a.h).content[:2] == b"PK"
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})
@@ -101,15 +106,19 @@ def test_built_in_advisor_prepares_records(client, make_account, monkeypatch):
     client.post("/api/v1/fields", headers=a.h, json={"name": "Olive A", "geometry": FIELD})
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "سجّل ري 25 مم لبيفوت 2"}).json()
     (c,) = r["card"]["commands"]
-    assert c["request"]["path"] == f"/fields/{fid}/log" and c["request"]["body"]["amount"] == 25 and c["request"]["body"]["unit"] == "mm" and c["action"] == "log"
+    assert c["action"] == "log" and c["kind"] == "irrigation" and c["field_id"] == fid and "25" in c["summary"]
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "schedule a cut on Pivot 2 in 3 days"}).json()
     (c,) = r["card"]["commands"]
-    assert c["action"] == "plan" and c["request"]["body"]["kind"] == "harvest" and c["date"] == (date.today() + timedelta(days=3)).isoformat()
+    assert c["action"] == "plan" and c["kind"] == "harvest" and c["date"] == (date.today() + timedelta(days=3)).isoformat()
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "record a spray today"}).json()
     assert r["answer"].startswith("Which field?") and "card" not in r
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "سجل 800 بالة حشة لبيفوت 2 امس"}).json()
     (c,) = r["card"]["commands"]
-    assert c["request"]["body"] == {"kind": "cut", "date": (date.today() - timedelta(days=1)).isoformat(), "amount": 800.0, "unit": "bales", "notes": ""}
+    assert c["kind"] == "cut" and "800" in c["summary"]
+    op = client.post(f"/api/v1/assistant/actions/{c['id']}/confirm", headers=a.h).json()["result"]["operation_id"]
+    ops = client.get(f"/api/v1/operations?field_id={fid}", headers=a.h).json()
+    o = next(x for x in (ops.get("items") if isinstance(ops, dict) else ops) if x["id"] == op)
+    assert o["completed_date"] == (date.today() - timedelta(days=1)).isoformat() and o["inputs"][0]["rate"] == 800 and o["inputs"][0]["unit"] == "bales"
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "سجل الري لبيفوت 2 اليوم 3 ساعات"}).json()
     (c,) = r["card"]["commands"]
-    assert c["kind"] == "irrigation" and c["request"]["body"]["unit"] == "h" and c["request"]["body"]["amount"] == 3
+    assert c["kind"] == "irrigation" and "3" in c["summary"] and ("h" in c["summary"] or "ساعة" in c["summary"])

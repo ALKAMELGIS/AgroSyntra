@@ -51,6 +51,9 @@ T = {
     "code_h": {"en": "AgroSyntra verification code", "ar": "رمز التحقق من AgroSyntra"},
     "code_d": {"en": "Your code is {code}. It is valid for 10 minutes.", "ar": "رمزك هو {code}. صالح لمدة 10 دقائق."},
     "brief_h": {"en": "Weather today — {org}", "ar": "طقس اليوم — {org}"},
+    "brief_h_first": {"en": "Your farm today — {org}", "ar": "مزرعتك اليوم — {org}"},
+    "first": {"en": "First today", "ar": "أولويات اليوم"},
+    "confirm_in_app": {"en": "Confirm each in the Advisor with one tap.", "ar": "أكّد كل واحدة من المستشار بضغطة."},
     "day_line": {"en": "{day}: high {tmax}° · low {tmin}° · wind up to {wind} km/h · rain {rain} mm", "ar": "{day}: العظمى {tmax}° · الصغرى {tmin}° · رياح حتى {wind} كم/س · مطر {rain} مم"},
     "spray": {"en": "Spraying possible {w}", "ar": "الرش ممكن {w}"},
     "no_spray": {"en": "No good spraying window today", "ar": "لا توجد نافذة مناسبة للرش اليوم"},
@@ -238,11 +241,21 @@ def build_brief(db: Session, org_id: uuid.UUID, lang: str, th: dict | None = Non
         win = _windows(fc, days[0]) if days else []
         out.append({"farm": name, "lines": lines, "watch": watch, "spray": t("spray", lang, w=("، " if lang == "ar" else ", ").join(win)) if win else t("no_spray", lang)})
     heading = t("brief_h", lang, org=org.name if org else "")
-    parts = []
+    try:
+        from app.services.agent_actions import priorities_text
+
+        first = priorities_text(db, org_id, lang)
+    except Exception:  # noqa: BLE001 - the weather part still goes out
+        db.rollback()
+        log.info("brief priorities failed", exc_info=True)
+        first = []
+    if first:
+        heading = t("brief_h_first", lang, org=org.name if org else "")
+    parts = [f"{t('first', lang)}:\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(first, 1)) + f"\n{t('confirm_in_app', lang)}"] if first else []
     for f in out:
         seg = [f"{f['farm']}:"] + f["lines"] + ([f["spray"]] if f["spray"] else []) + ([f"{t('watch', lang)}: " + ("، " if lang == "ar" else ", ").join(f["watch"])] if f["watch"] else [])
         parts.append("\n".join(seg))
-    return {"heading": heading, "text": "\n\n".join(parts), "farms": out, "lang": lang}
+    return {"heading": heading, "text": "\n\n".join(parts), "farms": out, "lang": lang, "first": first}
 
 
 def brief_html(b: dict) -> str:
@@ -266,6 +279,14 @@ def brief_html(b: dict) -> str:
             + spray
             + watch
             + "</div>"
+        )
+    if b.get("first"):
+        items = "".join(f'<li style="margin:4px 0">{e(x)}</li>' for x in b["first"])
+        blocks.insert(
+            0,
+            f'<div style="padding:12px 0;border-bottom:1px solid {stx.LINE}"><div style="font-weight:700;font-size:15px">{e(t("first", b["lang"]))}</div>'
+            f'<ol style="margin:6px 0 0;padding-{"right" if rtl else "left"}:20px;font-size:14px">{items}</ol>'
+            f'<div style="margin-top:4px;font-size:12px;color:{stx.MUTED}">{e(t("confirm_in_app", b["lang"]))}</div></div>',
         )
     return (
         f'<!doctype html><html lang="{b["lang"]}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"></head>'

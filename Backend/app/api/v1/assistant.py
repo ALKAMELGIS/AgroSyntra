@@ -22,7 +22,7 @@ from app.core.errors import BadRequest, NotFound
 from app.core.permissions import Perm
 from app.db.session import SessionLocal
 from app.models import AssistantFile, Field, Note, PlantDetection
-from app.services import assistant, docs_ai, plant_ai, storage
+from app.services import agent_actions, assistant, docs_ai, plant_ai, storage
 from app.services.audit import audit
 
 router = APIRouter(tags=["assistant"])
@@ -51,7 +51,25 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
             raise NotFound("Field not found")
     files = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File") for fid in dict.fromkeys(body.files)]
     images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
-    return assistant.answer(ctx.db, ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
+    msg = body.message.strip()
+    mem = _remembered(ctx, msg, body.lang)
+    if mem:
+        return mem
+    res = assistant.answer(ctx.db, ctx.org.id, msg, [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
+    return agent_actions.attach(ctx.db, ctx.org.id, ctx.user.id, res, ctx.role)
+
+
+def _remembered(ctx: OrgContext, msg: str, lang: str) -> dict | None:
+    """"تذكّر أن …" / "remember that …": kept in the farm's memory, read by the Advisor with every question."""
+    fact = agent_actions.remember_request(msg)
+    if not fact:
+        return None
+    ctx.require(Perm.notes_write)
+    agent_actions.remember(ctx.db, ctx.org.id, ctx.user.id, fact)
+    ar = assistant.question_lang(msg, lang) == "ar"
+    head = "حفظتُها في ذاكرة المزرعة" if ar else "Kept in the farm's memory"
+    card = {"headline": head, "facts": [], "actions": [], "missing": [], "sources": [], "memory": [fact]}
+    return {"answer": f"{head}: {fact}", "source": "builtin", "card": card, "suggestions": []}
 
 
 # with the AI on, an answer not ready after this many seconds is shown first as the built-in advisor's draft
@@ -69,6 +87,10 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
             raise NotFound("Field not found")
     file_ids = [get_owned(ctx.db, AssistantFile, fid, ctx.org.id, "File").id for fid in dict.fromkeys(body.files)]
     org_id, msg, hist = ctx.org.id, body.message.strip(), [t.model_dump() for t in body.history]
+    user_id, role = ctx.user.id, ctx.role
+    mem = _remembered(ctx, msg, body.lang)
+    if mem:
+        return StreamingResponse(iter([f"data: {json.dumps({'type': 'answer', **mem}, ensure_ascii=False)}\n\n", 'data: {"type": "end"}\n\n']), media_type="text/event-stream")
     q: queue.Queue = queue.Queue()
 
     def work() -> None:
@@ -77,7 +99,8 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
             try:
                 files = [db.get(AssistantFile, i) for i in file_ids]
                 images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
-                q.put({"type": "answer", **assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)})
+                res = assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)
+                q.put({"type": "answer", **agent_actions.attach(db, org_id, user_id, res, role)})
             except Exception:  # noqa: BLE001 - the client shows an error line instead of hanging
                 logging.getLogger(__name__).exception("assistant stream failed")
                 q.put({"type": "error"})
@@ -344,4 +367,108 @@ def delete_detection(det_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.n
     if d.image_key:
         storage.delete(d.image_key)
     ctx.db.delete(d)
+    ctx.db.commit()
+
+
+# ------------------------------------------------------------------ what the Advisor prepared: confirm, cancel, the log
+class DecideIn(BaseModel):
+    lat: float | None = PField(default=None, ge=-90, le=90)
+    lon: float | None = PField(default=None, ge=-180, le=180)
+
+
+def _action_out(a, names: dict | None = None) -> dict:
+    return {
+        "id": str(a.id),
+        "action": a.action,
+        "kind": a.kind,
+        "summary": a.summary,
+        "status": a.status,
+        "source": a.source,
+        "field_id": str(a.field_id) if a.field_id else None,
+        "result": a.result,
+        "created_at": a.created_at.isoformat(),
+        "decided_at": a.decided_at.isoformat() if a.decided_at else None,
+        "asked_by": (names or {}).get(a.user_id),
+        "decided_by": (names or {}).get(a.decided_by),
+    }
+
+
+def _decide(action_id: uuid.UUID, ctx: OrgContext, confirm: bool, body: DecideIn | None = None) -> dict:
+    try:
+        a = agent_actions.decide(ctx, action_id, confirm, body.model_dump() if body and body.lat is not None else None)
+    except agent_actions.ActionError as e:
+        raise NotFound("Action not found") from e
+    if a.status == "failed":
+        raise BadRequest(a.result.get("error") or "The action failed")
+    audit(ctx.db, f"assistant.action.{a.status}", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="agent_action", target_id=a.id, data={"action": a.action, "summary": a.summary})
+    ctx.db.commit()
+    return _action_out(a)
+
+
+@router.post("/assistant/actions/{action_id}/confirm")
+def confirm_action(action_id: uuid.UUID, body: DecideIn | None = None, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Carry out what the Advisor prepared, as this user (their role must allow that kind of action)."""
+    return _decide(action_id, ctx, True, body)
+
+
+@router.post("/assistant/actions/{action_id}/cancel")
+def cancel_action(action_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    return _decide(action_id, ctx, False)
+
+
+@router.get("/assistant/actions")
+def list_actions(limit: int = Query(60, ge=1, le=300), status: str | None = Query(None, pattern="^(proposed|confirmed|cancelled|failed)$"), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The log: what the Advisor prepared, who asked, who confirmed or cancelled it, and what was saved."""
+    from app.models import AgentAction, User
+
+    q = select(AgentAction).where(AgentAction.org_id == ctx.org.id)
+    if status:
+        q = q.where(AgentAction.status == status)
+    rows = list(ctx.db.scalars(q.order_by(AgentAction.created_at.desc()).limit(limit)))
+    ids = {x for a in rows for x in (a.user_id, a.decided_by) if x}
+    names = {u.id: (u.full_name or u.email) for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    return [_action_out(a, names) for a in rows]
+
+
+@router.get("/assistant/today")
+def today(lang: str = Query("en", pattern="^(en|ar)$"), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Today's priorities, each ready to confirm: jobs overdue or due today (done / postpone), fields to irrigate, drops to scout."""
+    return {"items": agent_actions.today(ctx.db, ctx.org.id, ctx.user.id, lang, ctx.role)}
+
+
+@router.post("/assistant/irrigation-week")
+def irrigation_week(lang: str = Query("en", pattern="^(en|ar)$"), ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Next week's irrigation for every irrigated field, as planned jobs to confirm (one per field)."""
+    cmds = agent_actions.irrigation_week(ctx.db, ctx.org.id, lang)
+    items = []
+    for c in cmds:
+        a = agent_actions.store(ctx.db, ctx.org.id, ctx.user.id, c, source="chat")
+        items.append({**agent_actions.card_item(a, c, ctx.role), "water": c.get("water")})
+    ctx.db.commit()
+    return {"items": items}
+
+
+class FactIn(BaseModel):
+    text: str = PField(min_length=3, max_length=500)
+
+
+@router.get("/assistant/memory")
+def memory(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    from app.models import FarmFact
+
+    return [{"id": str(f.id), "text": f.text, "updated_at": f.updated_at.isoformat()} for f in ctx.db.scalars(select(FarmFact).where(FarmFact.org_id == ctx.org.id).order_by(FarmFact.updated_at.desc()))]
+
+
+@router.post("/assistant/memory", status_code=201)
+def add_memory(body: FactIn, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    f = agent_actions.remember(ctx.db, ctx.org.id, ctx.user.id, body.text)
+    return {"id": str(f.id), "text": f.text, "updated_at": f.updated_at.isoformat()}
+
+
+@router.delete("/assistant/memory/{fact_id}", status_code=204)
+def delete_memory(fact_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    from app.models import FarmFact
+
+    f = get_owned(ctx.db, FarmFact, fact_id, ctx.org.id, "Fact")
+    ctx.db.delete(f)
     ctx.db.commit()
