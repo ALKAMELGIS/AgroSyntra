@@ -1,4 +1,4 @@
-import { Check, Layers3, Leaf, Map as MapIcon, Pencil, Plus, RefreshCw, ScanLine, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Layers3, Leaf, Map as MapIcon, Pencil, Plus, RefreshCw, ScanLine, Sprout, Trash2, TriangleAlert, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
@@ -25,6 +25,7 @@ const same = (a: Row, b: Row) => a.out === b.out && JSON.stringify(a.crops.filte
 export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewSeason, onEditBoundary, backLabel }: {
   field: FieldT; focusSeason?: string | null; onClose: () => void; onSaved: () => void; onNewSeason: () => void; onEditBoundary: () => void; backLabel?: string;
 }) {
+  const [sec, setSec] = useState<"rotation" | "soil" | "health">("rotation");
   const toast = useToast();
   const { can } = useAuth();
   const write = can("fields:write");
@@ -155,10 +156,13 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         </div>
       </div>
 
-      <section className="fe-sec">
-        <h2>Crop rotation</h2>
-        <p className="subtle">Each season keeps its own crops, dates and yield. Rotation warnings update as you type.</p>
-      </section>
+      <div className="fe-tabs" role="tablist" aria-label="Field records">
+        {([["rotation", "Crop rotation", <Sprout key="r" size={15} />], ["soil", "Soil and environment", <Layers3 key="s" size={15} />], ["health", "Plant health", <ScanLine key="h" size={15} />]] as const).map(([k, label, ic]) => (
+          <button key={k} type="button" role="tab" aria-selected={sec === k} className={sec === k ? "on" : ""} onClick={() => setSec(k)}>{ic}<span>{label}</span></button>
+        ))}
+      </div>
+      {sec === "rotation" && <>
+      <p className="fe-tab-note subtle">Each season keeps its own crops, dates and yield, newest first. Rotation warnings update as you type.</p>
       {rot.error && <Alert tone="error">{errorMessage(rot.error)}</Alert>}
       {!rows ? <div className="cr-loading" style={{ minHeight: 180, margin: 0 }} /> : !rows.length ? (
         <div className="fp-empty"><h3>No seasons yet</h3><p>Create a season (e.g. 2026 or 2025/26) to record what grows on this field.</p>
@@ -166,7 +170,7 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
       ) : (
         <div className="fr">
           <div className="fr-head" aria-hidden><span>Crop</span><span>Variety / hybrid</span><span>Planting date</span><span>Harvest date</span><span>Average yield</span><span /></div>
-          {rows.map((r, si) => {
+          {rows.map((r, si) => [r, si] as const).sort((a, b) => b[0].season.start_date.localeCompare(a[0].season.start_date)).map(([r, si]) => {
             const n = notes[r.season.id] ?? [];
             const cur = r.season.start_date <= today && r.season.end_date >= today;
             return (
@@ -210,8 +214,9 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
           {write && <Button className="fe-newseason" icon={<Plus size={15} />} onClick={onNewSeason}>New season</Button>}
         </div>
       )}
-      <SoilMaps fieldId={field.id} />
-      <PlantHealth fieldId={field.id} />
+      </>}
+      {sec === "soil" && <SoilMaps fieldId={field.id} />}
+      {sec === "health" && <PlantHealth fieldId={field.id} />}
     </RotPage>
   );
 }
@@ -227,7 +232,7 @@ function PlantHealth({ fieldId }: { fieldId: string }) {
   return (
     <section className="fe-sec fe-health">
       <div className="fe-health-h">
-        <div><h2>Plant health</h2>
+        <div>
           <p className="subtle">Diagnoses from the plant camera (on-device AI), with their photo and advice. Confirm in the field before treating.</p></div>
         <Button icon={<ScanLine size={15} />} onClick={() => nav("/assistant/camera")}>Plant camera</Button>
       </div>
@@ -284,7 +289,7 @@ function SoilMaps({ fieldId }: { fieldId: string }) {
   return (
     <section className="fe-sec fe-olm">
       <div className="fe-health-h">
-        <div><h2>Soil and environment</h2>
+        <div>
           <p className="subtle">From OpenLandMap open global maps: soil by depth (250 m), land cover since 1990 (30 m), terrain and long-term rainfall. Model estimates — confirm with a soil sample.</p></div>
         <span className="fe-olm-act">
           {p && <Button icon={<MapIcon size={15} />} onClick={() => void showOnMap("ph", "b0cm")}>Show on map</Button>}
@@ -303,6 +308,8 @@ function SoilMaps({ fieldId }: { fieldId: string }) {
           <Kpi label="Elevation" value={f1(p.elevation?.mean, 0)} unit="m" />
           <Kpi label="Rainfall" value={p.rainfall_annual_mm != null ? num(p.rainfall_annual_mm, 0) : "—"} unit="mm/yr" />
         </div>
+        <details className="fe-olm-depth">
+        <summary>Soil by depth <span className="subtle" data-no-i18n>· 0–200 cm</span></summary>
         <div className="fe-olm-table" role="table" aria-label="Soil by depth">
           <div role="row" className="fe-olm-tr fe-olm-th">
             <span role="columnheader">Depth</span><span role="columnheader" className="num">pH</span><span role="columnheader" className="num">Organic C (g/kg)</span><span role="columnheader" className="num">Sand (%)</span>
@@ -319,13 +326,14 @@ function SoilMaps({ fieldId }: { fieldId: string }) {
             );
           })}
         </div>
+        </details>
         {lc.length > 0 && (
           <div className="fe-olm-lc">
             <h3>Land cover over the years</h3>
             <ol data-no-i18n>
               {lc.map((x) => (
-                <li key={x.year} className={x === now ? "is-now" : ""}>
-                  <b>{x.year}</b><span>{x.label}</span><small>{Math.round((x.shares?.[0]?.share ?? 1) * 100)}%</small>
+                <li key={x.year} className={x === now ? "is-now" : ""} title={`${x.label} · ${Math.round((x.shares?.[0]?.share ?? 1) * 100)}%`}>
+                  <i aria-hidden /><b>{x.year}</b><span>{x.label.replace(/\s*\(\d+\)$/, "")}</span><small>{Math.round((x.shares?.[0]?.share ?? 1) * 100)}%</small>
                 </li>
               ))}
             </ol>

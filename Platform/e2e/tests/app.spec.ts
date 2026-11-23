@@ -916,10 +916,12 @@ test("OpenLandMap: add soil and land-cover layers to the map from the official c
   // the field page reads the field's soil, land cover, elevation and rainfall
   await page.goto(`${APP}/manage`);
   await page.locator(".fm-tr:not(.fm-th)").first().click();
+  await page.locator(".fe-tabs").getByRole("tab", { name: "Soil and environment" }).click();
   const sec = page.locator(".fe-olm");
   await sec.scrollIntoViewIfNeeded();
   await sec.getByRole("button", { name: /Read from OpenLandMap|Update/ }).click();
   await expect(sec.locator(".fe-olm-kpi").first()).toContainText(/Topsoil pH\s*\d/, { timeout: 60000 });
+  await sec.locator(".fe-olm-depth > summary").click();
   await expect(sec.getByRole("table", { name: "Soil by depth" })).toContainText("0 cm");
   await expect(sec.locator(".fe-olm-lc li").first()).toBeVisible();
   await expect(sec.locator(".fe-olm-src")).toContainText("OpenLandMap");

@@ -469,3 +469,52 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .ct-dot { width: 6px; height: 6px; border-radius: 50%; }
 .ct-dot--risk { background: #E5484D; } .ct-dot--caution { background: #E2A336; } .ct-dot--good { background: #2E9A5B; }
 .ct-tl .ct-bar--empty { justify-content: center; }
+
+/* ---------- field page: rotation, soil and plant health as tabs; quieter soil figures; land cover as a timeline */
+.fe-tabs { display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.fe-tabs::-webkit-scrollbar { display: none; }
+.fe-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--text-2); font: 500 14px var(--font-body); white-space: nowrap; cursor: pointer; }
+.fe-tabs button:hover { color: var(--text); }
+.fe-tabs button.on { color: var(--text); border-bottom-color: var(--accent-strong, #1E6B47); font-weight: 600; }
+.fe-tabs button.on svg { color: var(--accent-strong, #1E6B47); }
+.fe-tabs button:focus-visible { outline: 2px solid var(--focus, #2E90FA); outline-offset: -2px; border-radius: 6px; }
+.fe-tab-note { margin: 10px 0 4px; font-size: 12.5px; }
+.fe-olm .subtle { font-size: 12.5px; margin: 0; }
+.fe-olm-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin: 12px 0; }
+.fe-olm-kpi { border: 0; border-radius: 0; border-inline-start: 1px solid var(--border); padding: 12px 14px; }
+.fe-olm-kpi:first-child { border-inline-start: 0; }
+.fe-olm-kpi small { font-weight: 500; }
+.fe-olm-kpi b { font-size: 17px; font-weight: 600; }
+.fe-olm-kpi.is-warn { border-color: var(--border); background: color-mix(in srgb, #F79009 7%, var(--surface)); }
+@media (max-width: 900px) {
+  .fe-olm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fe-olm-kpi:nth-child(3n + 1) { border-inline-start: 0; }
+  .fe-olm-kpi:nth-child(n + 4) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 520px) {
+  .fe-olm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fe-olm-kpi:nth-child(3n + 1) { border-inline-start: 1px solid var(--border); }
+  .fe-olm-kpi:nth-child(2n + 1) { border-inline-start: 0; }
+  .fe-olm-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+.fe-olm-depth { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fe-olm-depth > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+.fe-olm-depth > summary::-webkit-details-marker { display: none; }
+.fe-olm-depth > summary::before { content: ""; width: 7px; height: 7px; border-inline-end: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-inline-end: 4px; }
+[dir="rtl"] .fe-olm-depth > summary::before { transform: rotate(45deg); }
+.fe-olm-depth[open] > summary::before { transform: rotate(45deg); }
+.fe-olm-depth > summary .subtle { font-weight: 400; font-size: 12.5px; }
+.fe-olm-depth .fe-olm-table { border: 0; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; }
+.fe-olm-lc h3 { margin: 16px 0 8px; font-size: 13.5px; font-weight: 600; }
+.fe-olm-lc ol { display: flex; gap: 0; position: relative; overflow-x: auto; scrollbar-width: thin; padding: 0 0 4px; }
+.fe-olm-lc ol::before { content: ""; position: absolute; inset-inline: 8px; top: 7px; height: 2px; background: var(--border); }
+.fe-olm-lc li { position: relative; flex: 1 0 120px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 12px 0 0; border: 0; border-radius: 0; background: none; font-size: 12.5px; }
+[dir="rtl"] .fe-olm-lc li { padding: 0 0 0 12px; }
+.fe-olm-lc li i { width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong, #D0D5DD); position: relative; z-index: 1; margin-bottom: 4px; }
+.fe-olm-lc li.is-now i { border-color: var(--accent-strong, #1E6B47); background: var(--accent-strong, #1E6B47); box-shadow: 0 0 0 3px var(--surface); }
+.fe-olm-lc li span { max-width: 100%; color: var(--text-2); }
+.fe-olm-lc li.is-now span { color: var(--text); font-weight: 600; }
+.fe-olm-lc li.is-now { border: 0; }
+.fe-health-h .subtle { font-size: 12.5px; margin: 0; }
+.fe-health, .fe-olm { margin-top: 12px; }

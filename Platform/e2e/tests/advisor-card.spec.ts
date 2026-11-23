@@ -46,7 +46,7 @@ async function fakeAdvisor(page: Page, ar: boolean) {
 }
 
 for (const ar of [false, true]) {
-  test(`advisor (${ar ? "AR" : "EN"}): an answer is a card — headline, numbers, actions that act, missing data, sources; conversations and sources beside it; nothing overlaps`, async ({ page }, info) => {
+  test(`advisor (${ar ? "AR" : "EN"}): an answer is a card — headline, numbers, actions that act, missing data, sources; conversations and sources one tap away; nothing overlaps`, async ({ page }, info) => {
     const errors = collectErrors(page);
     await login(page);
     if (ar) await page.addInitScript(() => localStorage.setItem("ags.lang", "ar"));
@@ -82,17 +82,14 @@ for (const ar of [false, true]) {
     await expect(page.locator(".adv-trace-list")).toContainText("NDVI 0.28");
     await apart(page, ".adv-card .adv-fact");
     await apart(page, ".adv-card .adv-acts li > *");
-    const wide = info.project.name === "desktop";
-    if (wide) {
-      await expect(page.locator(".adv-side .adv-conv")).toHaveCount(1);
-      await expect(page.locator(".adv-ctx")).toBeVisible();
-      await expect(page.locator(".adv-ctx .adv-ctx-list").first().locator("li")).toHaveCount(2);
-    } else {
-      await expect(page.locator(".adv-ctx")).toBeHidden();
-      await page.locator(".adv-hist-btn").click();
-      await expect(page.locator(".adv-hist-pop .adv-conv")).toHaveCount(1);
-      await page.locator(".adv-hist-btn").click();
-    }
+    // the conversation has the whole page: past conversations open from the clock, sources are a tab
+    await expect(page.locator(".adv-side")).toHaveCount(0);
+    await page.locator(".adv-hist-btn").click();
+    await expect(page.locator(".adv-hist-pop .adv-conv")).toHaveCount(1);
+    await page.locator(".adv-hist-btn").click();
+    await page.getByRole("tab", { name: ar ? "مصادر البيانات" : "Data sources" }).click();
+    await expect(page.locator(".adv-ctx-pane .adv-ctx-list").first().locator("li")).toHaveCount(2);
+    await page.getByRole("tab", { name: ar ? "المحادثة" : "Chat", exact: true }).click();
     await expectNoHorizontalScroll(page);
     const compose = await page.locator(".asst-compose").boundingBox();
     expect(compose!.y + compose!.height).toBeLessThanOrEqual(page.viewportSize()!.height);

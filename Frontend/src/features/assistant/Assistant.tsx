@@ -353,7 +353,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       )}
       {page && tab !== "chat" ? (
         <div className="asst-panel" role="tabpanel">
-          <Panel tab={tab} files={attached} setFiles={setFiles} onAttach={() => picker.current?.click()} onAsk={(t) => { setTab("chat"); void ask(t); }} />
+          <Panel tab={tab} files={attached} setFiles={setFiles} onAttach={() => picker.current?.click()} onAsk={(t) => { setTab("chat"); void ask(t); }}
+            context={<ContextPanel fieldId={fieldId} fieldName={fieldName} used={lastUsed} />} />
         </div>
       ) : <>
       <div className="asst-body" ref={scroller} aria-live="polite">
@@ -457,13 +458,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     </div>
   );
   if (!page) return chat;
-  return (
-    <div className="adv-shell">
-      <div className="adv-side">{convList}</div>
-      {chat}
-      <ContextPanel fieldId={fieldId} fieldName={fieldName} used={lastUsed} />
-    </div>
-  );
+  // the whole page is the conversation: past conversations open from the clock, sources are a tab
+  return <div className="adv-shell">{chat}</div>;
 }
 
 /** The small launcher and pop-over, on every page except the Assistant page itself. */
@@ -514,8 +510,8 @@ export function Assistant() {
 type Finding = { id: string; label: string; crop: string; condition: string; confidence: number; field_name: string | null; taken_at: string };
 
 /** The tabs next to the conversation: files of this conversation, plant health from the camera, and the data used. */
-function Panel({ tab, files, setFiles, onAttach, onAsk }: {
-  tab: Tab; files: AFile[]; setFiles?: (f: (x: AFile[]) => AFile[]) => void; onAttach: () => void; onAsk: (q: string) => void;
+function Panel({ tab, files, setFiles, onAttach, onAsk, context }: {
+  tab: Tab; files: AFile[]; setFiles?: (f: (x: AFile[]) => AFile[]) => void; onAttach: () => void; onAsk: (q: string) => void; context?: ReactNode;
 }) {
   const ar = currentLang() === "ar";
   const nav = useNavigate();
@@ -570,6 +566,7 @@ function Panel({ tab, files, setFiles, onAttach, onAsk }: {
     [<Layers key="o" size={18} />, "OpenLandMap (soil, land cover, terrain)", "What is my soil like?"]];
   return (
     <section className="asst-pane">
+      {context && <div className="adv-ctx-pane">{context}</div>}
       <div className="asst-pane-h"><div><h3>What I can use</h3><p className="subtle">Every answer comes from your organization's data. Tap a source to ask about it.</p></div></div>
       <div className="asst-src">
         {SOURCES.map(([ic, t, q]) => <button key={t} type="button" onClick={() => onAsk(q)}>{ic}<span>{t}</span></button>)}

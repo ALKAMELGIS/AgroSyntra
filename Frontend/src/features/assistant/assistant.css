@@ -375,16 +375,12 @@
 .asst-page--full > .adv-shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .adv-shell > .asst--page { min-height: 0; border: 0; border-radius: 0; background: var(--surface); }
 .adv-side, .adv-ctx { display: none; min-height: 0; overflow-y: auto; }
-@container adv (min-width: 900px) {
-  .asst-page--full > .adv-shell { grid-template-columns: 232px minmax(0, 1fr); }
-  .adv-side { display: block; border-inline-end: 1px solid var(--border); background: var(--surface-2, var(--surface)); }
-  .adv-hist-btn { display: none !important; }
-  .adv-hist-pop { display: none; }
-}
-@container adv (min-width: 1140px) {
-  .asst-page--full > .adv-shell { grid-template-columns: 232px minmax(0, 1fr) 280px; }
-  .adv-ctx { display: flex; border-inline-start: 1px solid var(--border); background: var(--surface-2, var(--surface)); }
-}
+/* one column: the conversation takes the whole page, at a reading width; tabs and tools sit in its head */
+.asst-page--full .asst--page { --pad: max(var(--page-px), calc((100% - 880px) / 2)); --wide: var(--pad); }
+.asst-page--full .asst-top { border-bottom: 1px solid var(--border); }
+.asst-page--full .asst-tabs { border-bottom: 0; }
+.adv-ctx-pane { margin-bottom: 18px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.adv-ctx-pane .adv-ctx { display: flex; border: 0; }
 .adv-convs { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; min-height: 100%; box-sizing: border-box; }
 .adv-new { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; margin-bottom: 8px; border-radius: 10px;
   border: 1px solid var(--border-strong, var(--border)); background: var(--surface); color: var(--text); font: 500 13.5px var(--font-body); cursor: pointer; }
