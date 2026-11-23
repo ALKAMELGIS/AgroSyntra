@@ -21,8 +21,8 @@ const KEY = "ags.assistant";
 const FKEY = "ags.assistant.files";
 const ACCEPT = ".xlsx,.xlsm,.csv,.tsv,.docx,.pdf,.txt,.md,.json,image/*";
 const START = {
-  en: ["What needs my attention today?", "Which fields need irrigation this week?", "Is the weather good for spraying?", "Plan the next wheat season for my field"],
-  ar: ["ما الذي يحتاج انتباهي اليوم؟", "أي الحقول تحتاج ري هذا الأسبوع؟", "هل الطقس مناسب للرش؟", "اقترح خطة موسم القمح القادم لحقلي"],
+  en: ["What needs my attention today?", "Which fields need irrigation this week?", "This month's farm report", "Is the weather good for spraying?"],
+  ar: ["ما الذي يحتاج انتباهي اليوم؟", "أي الحقول تحتاج ري هذا الأسبوع؟", "تقرير المزرعة لهذا الشهر", "هل الطقس مناسب للرش؟"],
 };
 
 /** What the Advisor looked at to answer (the tools it called), in plain words. */
@@ -124,8 +124,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const routeFieldInfo = useApi<{ id: string; name: string; area_ha: number }>(!page && routeField ? `/fields/${routeField}` : null, [routeField, page]);
   const fieldName = page ? scope.name : routeFieldInfo.data?.name ?? null;
   const lastUsed = [...msgs].reverse().find((m) => m.role === "assistant" && m.used?.length)?.used;
-  const starters = fieldName ? (ar ? [`كيف حال ${fieldName}؟`, `لماذا جزء من ${fieldName} أضعف؟`, `متى الري القادم لـ ${fieldName} وكم؟`, `قارن ${fieldName} مع الموسم الماضي`]
-    : [`How is ${fieldName} doing?`, `Why is part of ${fieldName} weaker?`, `When and how much to irrigate ${fieldName}?`, `Compare ${fieldName} with last season`]) : START[lang];
+  const starters = fieldName ? (ar ? [`كيف حال ${fieldName}؟`, `متى الري القادم لـ ${fieldName} وكم؟`, `تقرير الموجز الأسبوعي لـ ${fieldName}`, `سجّل ري اليوم لـ ${fieldName}`]
+    : [`How is ${fieldName} doing?`, `When and how much to irrigate ${fieldName}?`, `Weekly brief report for ${fieldName}`, `Record today's irrigation on ${fieldName}`]) : START[lang];
 
   useEffect(() => {
     setCurrentConv(convId);
@@ -358,9 +358,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         {msgs.length === 0 && (
           <div className="asst-hello" data-no-i18n>
             <span className="asst-hello-mark"><MessagesSquare size={page ? 22 : 18} aria-hidden /></span>
-            <h3>{ar ? "اسأل عن حقولك ومحاصيلك" : "Ask about your fields and crops"}</h3>
-            <p>{ar ? "أجيب من بياناتك: تاريخ صور الأقمار، الطقس والمناخ، التربة، الري، العمليات والملاحظات — ومن مكتبة زراعية لمواعيد الزراعة والأمراض والآفات. اكتب أو تحدّث بأي لهجة، أو أرسل صورة."
-              : "I answer from your data — satellite history, weather and climate, soil, irrigation, operations and notes — and from an agronomy library of sowing dates, pests and diseases. Type or speak in any language, or send a photo."}</p>
+            <h3>{ar ? "مستشارك الزراعي: يسأل، يجيب، وينفّذ" : "Your farm advisor: asks, answers, gets it done"}</h3>
+            <p>{ar ? "أجيب من بياناتك (صور الأقمار، الطقس، التربة، الري، العمليات) ومن مكتبة زراعية. وأُخرج لك التقارير جاهزة للتنزيل، وأجهّز تسجيل الأعمال وجدولتها لتؤكّدها بضغطة. اكتب أو تحدّث بأي لهجة."
+              : "I answer from your data (satellite, weather, soil, irrigation, operations) and an agronomy library. I make reports ready to download, and prepare records and planned jobs for you to confirm in one tap. Type or speak in any language."}</p>
             {page && (
               <div className="asst-starters">
                 {starters.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}

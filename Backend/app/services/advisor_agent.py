@@ -66,7 +66,12 @@ question. Do not compute new figures yourself unless the inputs are tool numbers
 not there, put it in `missing` and do not guess. The `answer` tool rejects numbers it cannot find; fix them and call it again.
 - Compare fields with compare_fields; zones, VRA prescriptions, yield classes, measured layers (EC, soil maps, as-applied), \
 GIS layers, sensor stations, machinery and trials each have their own tool: use them when the question touches them.
-- Use units (ha, mm, m3, °C, %, km/h, dS/m, t/ha)."""
+- Use units (ha, mm, m3, °C, %, km/h, dS/m, t/ha).
+- You can act, not only answer. When the user asks for a report ("weekly report", "تقرير الري", "PDF of the season"), \
+call make_report and say in the headline that it is ready, with what it covers. When they ask to record work ("سجل ري 25 \
+مم لبيفوت 1", "we sprayed Pivot 2 today") or to plan a job ("schedule a cut on Friday"), call propose_command once per \
+record; the card shows it with a Confirm button, so say it is ready to confirm, never that it is saved. Ask (in the \
+headline) for a missing field, kind or amount instead of guessing. Several reports or records in one message are fine."""
 
 ANSWER_TOOL = {
     "name": "answer",
@@ -225,6 +230,37 @@ TOOLS = [
         "name": "trials",
         "description": "On-farm trials of a field or all fields: objective, treatments (which is the control) and the mean observed value per treatment and metric (yield_t_ha, ndvi, plant_count…).",
         "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}},
+    },
+    {
+        "name": "make_report",
+        "description": "Make a report the user asked for; it is ready to download at once (the answer card shows its PDF / Excel buttons). Reports: brief (weekly field brief: what changed, what to do, next 7 days), water (water use vs crop need), spray (spray record with weather), cuts (forage cut planner), season_close (yield vs target and three changes for next season), field (full field report), farm_month (all fields this month), season (farm season report). The first six need a field.",
+        "input_schema": {
+            "type": "object",
+            "required": ["report"],
+            "properties": {
+                "report": {"type": "string", "enum": ["brief", "water", "spray", "cuts", "season_close", "field", "farm_month", "season"]},
+                "field": {"type": "string", "description": "Field name, for a field report"},
+                "formats": {"type": "array", "items": {"type": "string", "enum": ["pdf", "xlsx", "docx"]}, "description": "Default: PDF and Excel"},
+            },
+        },
+    },
+    {
+        "name": "propose_command",
+        "description": "Prepare a record of work done (action 'log': irrigation, spraying, fertilizing, cut, harvest) or a job to do (action 'plan': tillage, planting, fertilizing, spraying, irrigation, harvest, scouting, other) for the user to confirm. Nothing is saved until the user taps Confirm on the card: never say it is done, say it is ready to confirm. Use only amounts, products and dates the user gave or that come from a tool.",
+        "input_schema": {
+            "type": "object",
+            "required": ["action", "kind"],
+            "properties": {
+                "action": {"type": "string", "enum": ["log", "plan"]},
+                "kind": {"type": "string"},
+                "field": {"type": "string"},
+                "date": {"type": "string", "description": "YYYY-MM-DD; default today"},
+                "amount": {"type": "number"},
+                "unit": {"type": "string", "description": "irrigation mm|m3|h; spraying l/ha|kg/ha|ml/ha|g/ha; fertilizing kg/ha|l/ha|t/ha; cut bales|t|t DM; harvest t|t/ha|bales"},
+                "product": {"type": "string"},
+                "note": {"type": "string"},
+            },
+        },
     },
     ANSWER_TOOL,
 ]
@@ -760,7 +796,28 @@ def _t_trials(ctx: dict, a: dict) -> dict:
     return {"trials": out}
 
 
+def _t_report(ctx: dict, a: dict) -> dict:
+    from app.services import agent_commands
+
+    r = agent_commands.report(ctx["db"], ctx["org_id"], str(a.get("report")), a.get("field"), ctx["focus_id"], ctx.get("lang", "en"), a.get("formats"))
+    if r.get("files"):
+        ctx.setdefault("files", []).append(r)
+    return r
+
+
+def _t_command(ctx: dict, a: dict) -> dict:
+    from app.services import agent_commands
+
+    r = agent_commands.command(ctx["db"], ctx["org_id"], a, ctx["focus_id"], ctx.get("lang", "en"))
+    if r.get("needs_confirm"):
+        ctx.setdefault("commands", []).append(r)
+        r = {**r, "note": "Shown to the user with a Confirm button; not saved yet."}
+    return r
+
+
 RUN = {
+    "make_report": _t_report,
+    "propose_command": _t_command,
     "farm_overview": _t_overview,
     "field_details": _t_field,
     "index_history": _t_index,
@@ -958,6 +1015,16 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
     return card
 
 
+def _extras(ctx: dict) -> dict:
+    """The reports made and the records prepared during this answer, for the card's download and confirm buttons."""
+    out = {}
+    if ctx.get("files"):
+        out["files"] = ctx["files"][:4]
+    if ctx.get("commands"):
+        out["commands"] = ctx["commands"][:6]
+    return out
+
+
 # ------------------------------------------------------------------ the loop
 
 
@@ -983,7 +1050,7 @@ def ask(
     ``farm``: the farm summary, sent with the question so most answers take one model call (no look-ups).
     ``deadline``: time.monotonic() after which the agent gives up (the caller answers with the built-in advisor)."""
     emit = on_event or (lambda _e: None)
-    ctx = {"db": db, "org_id": org_id, "focus_id": focus_id}
+    ctx = {"db": db, "org_id": org_id, "focus_id": focus_id, "lang": "ar" if re.search(r"[\u0600-\u06FF]", question) else "en"}
     focus = _find(db, org_id, None, focus_id)
     msgs = [{"role": m["role"], "content": m["content"][:4000]} for m in history[-10:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip()]
     while msgs and msgs[0]["role"] != "user":
@@ -1028,7 +1095,10 @@ def ask(
                 text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
                 if not text:
                     raise RuntimeError("Empty answer")
-                return {"answer": text, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
+                out = {"answer": text, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
+                if ctx.get("files") or ctx.get("commands"):
+                    out["card"] = {"headline": text[:300], "facts": [], "actions": [], "missing": [], "sources": [], **_extras(ctx)}
+                return out
             clean.append({"role": "assistant", "content": blocks, **({"_gemini": reply["_gemini"]} if reply.get("_gemini") else {})})
             results = []
             for c in calls:
@@ -1060,6 +1130,7 @@ def ask(
                         card = _clean(card, pool)
                     else:
                         card["checked"] = True
+                    card.update(_extras(ctx))
                     if card["headline"]:
                         return {"answer": render(card, ar), "card": card, "tools": used, "used": data, "at": datetime.now(UTC).isoformat()}
                 retried = True

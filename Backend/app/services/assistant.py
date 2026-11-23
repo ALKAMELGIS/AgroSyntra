@@ -432,9 +432,35 @@ def builtin_answer(db: Session, org_id: uuid.UUID, question: str, focus_id: uuid
             specific = docs_ai.answer_about(f.analysis, f.extract, question, lang == "ar")
             parts.append(f"**{f.name}**\n" + (specific or f.analysis.get("summary") or ""))
         text = "\n\n".join(parts)
+    card = None
+    if text is None and not files:
+        # "weekly report for Pivot 1": the report itself, ready to download
+        from app.services import agent_commands
+
+        rr = agent_commands.report_request(db, org_id, question, focus_id, lang)
+        if rr is not None:
+            ar = lang == "ar"
+            if rr.get("files"):
+                where = f" — {rr['field']}" if rr.get("field") else ""
+                text = (f"{rr['title']}{where} جاهز للتنزيل." if ar else f"{rr['title']}{where} is ready to download.")
+                card = {"headline": text, "facts": [], "actions": [], "missing": [], "sources": [], "files": [rr]}
+            elif rr.get("fields"):
+                text = ("لأي حقل؟ " + "، ".join(rr["fields"])) if ar else ("Which field? " + ", ".join(rr["fields"]))
+        else:
+            cr = agent_commands.command_request(db, org_id, question, focus_id, lang)
+            if cr is not None:
+                ar = lang == "ar"
+                if cr.get("needs_confirm"):
+                    text = "جاهز للتأكيد: اضغط «تأكيد» ليُحفظ." if ar else "Ready to confirm: tap Confirm to save it."
+                    card = {"headline": text, "facts": [], "actions": [], "missing": [], "sources": [], "commands": [cr]}
+                elif cr.get("fields"):
+                    text = ("لأي حقل؟ " + "، ".join(cr["fields"])) if ar else ("Which field? " + ", ".join(cr["fields"]))
     if text is None:
         text = Advisor(snap, lang).reply(question)
-    return {"answer": text, "source": source, "suggestions": suggestions(snap, lang)}
+    out = {"answer": text, "source": source, "suggestions": suggestions(snap, lang)}
+    if card:
+        out["card"] = card
+    return out
 
 
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
