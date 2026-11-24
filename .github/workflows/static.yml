@@ -1,10 +1,11 @@
-# Simple workflow for deploying static content to GitHub Pages
+# Builds the AgroSyntra landing page (Landing/) with Vite and deploys it to GitHub Pages.
 name: Deploy static content to Pages
 
 on:
   # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
+    paths: ["Landing/**", ".github/workflows/static.yml"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -31,13 +32,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Landing/package-lock.json
+      - name: Build the landing page
+        working-directory: Landing
+        # The repo is served at https://<user>.github.io/<repo>/, so assets must be
+        # built with that sub-path as the base, or every asset 404s at the root.
+        run: npm ci && npx vite build --base "/${{ github.event.repository.name }}/"
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          # Upload only the built output, not the whole repo
+          path: 'Landing/dist'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
