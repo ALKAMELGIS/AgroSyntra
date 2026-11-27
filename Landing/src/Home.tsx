@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
 import type { DevicesController } from "./scene/devicesScene";
 
+/** Opened inside the App Store / Google Play app: no prices or plan sign-up there (store payment rules). */
+const STORE_APP = (() => { try { return /AgroSyntra(Android|iOS)\//.test(navigator.userAgent); } catch { return false; } })();
+
 
 const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
 const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
@@ -356,7 +359,7 @@ export function Home() {
       <header className={`nav ${scrolled ? "scrolled" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-          {t.nav.map((n, i) => <a key={n} href={`#${ids[i]}`}>{n}</a>)}
+          {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`}>{n}</a>))}
         </nav>
         <div className="nav-end">
           <button type="button" className="lang" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>{t.lang}</button>
@@ -391,7 +394,7 @@ export function Home() {
 
       <Devices t={t} theme={theme} lang={lang} />
 
-      <Pricing t={t} lang={lang} />
+      {!STORE_APP && <Pricing t={t} lang={lang} />}
 
       <footer className="footer">
         <Logo />

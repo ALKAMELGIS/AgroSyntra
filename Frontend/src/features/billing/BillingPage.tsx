@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Badge, Button, Empty, Modal, Segmented, Skeleton, useToast } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
+import { inStoreApp } from "@/lib/storeApp";
+import { currentLang } from "@/lib/i18n";
 import { api, download, type CreditPack, type CreditTxn, type Invoice, type Plan, type Subscription } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, money, titleCase } from "@/lib/format";
@@ -58,6 +60,7 @@ export default function BillingPage() {
   if (plans.error) return <Alert tone="error">{plans.error.message}</Alert>;
   const o = ov.data!;
   const sub = o.subscription;
+  const store = inStoreApp(); // App Store / Google Play: no selling with another payment system, no links out to buy
   return (
     <div className="page">
       <PageHeader title="Billing & credits" icon={<CreditCard size={22} />} sub="Your plan, credit balance and invoices" />
@@ -85,6 +88,8 @@ export default function BillingPage() {
         </div>
       </div>
 
+      {store && <p className="subtle" data-no-i18n>{currentLang() === "ar" ? "لا يمكن شراء الباقات أو الرصيد من داخل هذا التطبيق." : "Plans and credits can't be bought in this app."}</p>}
+      {!store && <>
       <div className="row between wrap"><h2>Plans</h2><Segmented options={[{ id: "month", label: "Monthly" }, { id: "year", label: "Yearly · save ~17%" }]} value={interval} onChange={setInterval} /></div>
       <div className="grid grid-4">
         {plans.data?.map((p) => {
@@ -115,6 +120,8 @@ export default function BillingPage() {
         ))}
       </div>
 
+      </>}
+
       <div className="grid grid-2">
         <div className="card col gap-3">
           <div className="card-head"><h3>Invoices</h3></div>
@@ -126,7 +133,7 @@ export default function BillingPage() {
                 <td><Badge tone={i.status === "paid" ? "green" : i.status === "open" ? "warn" : undefined}>{i.status}</Badge></td>
                 <td className="row">
                   <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(`/billing/invoices/${i.id}/pdf`, `${i.number}.pdf`)} aria-label="Download PDF" />
-                  {i.status === "open" && o.card_payments_enabled && can("billing:manage") && <Button size="sm" onClick={async () => { await run(async () => { const r = await api<{ checkout_url: string | null }>(`/billing/invoices/${i.id}/pay`, { method: "POST" }); if (r.checkout_url) window.location.href = r.checkout_url; }); }}>Pay</Button>}
+                  {i.status === "open" && o.card_payments_enabled && can("billing:manage") && !store && <Button size="sm" onClick={async () => { await run(async () => { const r = await api<{ checkout_url: string | null }>(`/billing/invoices/${i.id}/pay`, { method: "POST" }); if (r.checkout_url) window.location.href = r.checkout_url; }); }}>Pay</Button>}
                 </td>
               </tr>))}</tbody>
           </table></div>
