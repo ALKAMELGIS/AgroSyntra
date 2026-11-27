@@ -43,3 +43,26 @@ export async function expectImageAlts(page: Page) {
   const missing = await page.evaluate(() => [...document.images].filter((i) => !i.hasAttribute("alt")).map((i) => i.src.slice(-60)));
   expect(missing, "images without alt").toEqual([]);
 }
+
+/** The ids of the farm's operations now: give them to `removeOperationsSince` when the test ends, so the jobs a test
+ *  plans or records are taken out again and the demo farm does not fill with copies, run after run. */
+export async function operationIds(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const raw = localStorage.getItem("ags.session") ?? sessionStorage.getItem("ags.session");
+    const s = raw ? JSON.parse(raw) : null;
+    const r = await fetch("/api/v1/operations", { headers: s ? { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id } : {} });
+    return r.ok ? ((await r.json()) as { id: string }[]).map((o) => o.id) : [];
+  });
+}
+
+export async function removeOperationsSince(page: Page, before: string[]) {
+  await page.evaluate(async (keep) => {
+    const raw = localStorage.getItem("ags.session") ?? sessionStorage.getItem("ags.session");
+    const s = raw ? JSON.parse(raw) : null;
+    const h: Record<string, string> = s ? { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id } : {};
+    const r = await fetch("/api/v1/operations", { headers: h });
+    if (!r.ok) return;
+    const old = new Set(keep);
+    for (const o of (await r.json()) as { id: string }[]) if (!old.has(o.id)) await fetch(`/api/v1/operations/${o.id}`, { method: "DELETE", headers: h });
+  }, before);
+}

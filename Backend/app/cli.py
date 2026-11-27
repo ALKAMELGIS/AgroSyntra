@@ -6,6 +6,7 @@ python -m app.cli renew                     # subscription renewals (run hourly 
 python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
 python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
 python -m app.cli copy-from-postgres URL    # move an existing PostgreSQL database into the SQLite file (once)
+python -m app.cli dedupe-operations [--apply] [ORG_ID]  # remove exact duplicate operations (dry run unless --apply)
 """
 
 import getpass
@@ -69,6 +70,17 @@ def main(argv: list[str]) -> int:
             from app.services.monitoring import scan_all
 
             print(scan_all(db))
+        elif cmd == "dedupe-operations":
+            from app.services.op_dedupe import dedupe_operations
+
+            apply = "--apply" in argv
+            org = next((a for a in argv[1:] if not a.startswith("--")), None)
+            r = dedupe_operations(db, org_id=org, apply=apply)
+            if apply:
+                db.commit()
+            print(("removed" if apply else "would remove (dry run, add --apply)") + f" {r['removed']} of {r['checked']} operations in {r['groups']} groups")
+            for line in r["report"][:40]:
+                print("  " + line)
         elif cmd == "renew":
             stats = billing.run_renewals(db)
             db.commit()

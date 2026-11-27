@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { APP, collectErrors, expectNoHorizontalScroll, login } from "./helpers";
+import { APP, collectErrors, expectNoHorizontalScroll, login, operationIds, removeOperationsSince } from "./helpers";
 
 async function apart(page: Page, sel: string) {
   const boxes = await page.locator(sel).evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
@@ -95,9 +95,12 @@ for (const ar of [false, true]) {
     expect(compose!.y + compose!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/advisor-${info.project.name}-${ar ? "ar" : "en"}.png` });
     // the task button adds a planned operation; the map button opens the field
+    const before = await operationIds(page);
     const ops = page.waitForResponse((r) => r.url().endsWith("/api/v1/operations") && r.request().method() === "POST");
     await card.locator(".adv-acts li").nth(1).locator(".adv-act-b").click();
-    expect((await ops).status()).toBe(201);
+    const made = await ops;
+    expect(made.status()).toBe(201);
+    await removeOperationsSince(page, before); // leave the demo farm as it was
     await expect(card.locator(".adv-act-b.is-done")).toHaveCount(1);
     await card.locator(".adv-acts li").nth(2).locator(".adv-act-b").click();
     await expect(page).toHaveURL(/\/fields\/[0-9a-f-]{36}/);

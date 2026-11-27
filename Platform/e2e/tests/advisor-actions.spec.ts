@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, expectNoHorizontalScroll, login } from "./helpers";
+import { APP, expectNoHorizontalScroll, login, operationIds, removeOperationsSince } from "./helpers";
 
 /** The Advisor acts: a report asked for in words comes back ready to download, and a record asked for in words waits
     for the user's Confirm before it is saved (built-in advisor, no AI service needed). */
@@ -11,6 +11,7 @@ for (const ar of [false, true]) {
     await page.goto(`${APP}/assistant`);
     const input = page.locator(".asst-input textarea");
     await expect(input).toBeVisible({ timeout: 20_000 });
+    const before = await operationIds(page);
     // today's priorities open the chat
     await expect(page.locator(".adv-today h4")).toHaveText(ar ? "اليوم" : "Today", { timeout: 30_000 });
     await expect(page.locator(".adv-today .adv-today-empty, .adv-today .adv-cmds")).toBeVisible({ timeout: 30_000 });
@@ -49,5 +50,6 @@ for (const ar of [false, true]) {
     await expect(page.locator(".adv-log li.is-confirmed").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `test-results/advisor-actions-${ar ? "ar" : "en"}-${test.info().project.name}.png` });
+    await removeOperationsSince(page, before); // the confirmed record is taken out again: the demo farm stays as it was
   });
 }
