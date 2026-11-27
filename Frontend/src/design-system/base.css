@@ -322,6 +322,8 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .sbox input { border: 0; outline: 0; background: transparent; width: 100%; height: 100%; color: var(--text); font-size: 13.5px; }
 .chip-count { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--surface-sunken); color: var(--text-2); font-size: 12.5px; font-weight: 600; }
 .chip-count b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* in a page header the count is part of the context line, not a pill */
+.ph-sub .chip-count { height: auto; padding: 0; background: none; font-size: inherit; font-weight: 400; }
 
 /* ---------- tables for daily use: sticky header, quiet rows, keyboard-focusable clickable rows */
 .table-wrap { box-shadow: 0 1px 2px rgba(14, 18, 16, .03); }

@@ -193,7 +193,7 @@ export function FieldExplorer(p: Props) {
                   {g.farm && p.canWrite && (
                     <>
                       <button type="button" className="wx-mini-btn" title="Add field to this farm" aria-label={`Add field to ${g.name}`} onClick={() => p.onDrawField(g.farm!.id)}><Plus size={14} /></button>
-                      <button type="button" className="wx-mini-btn" title="Edit farm" aria-label={`Edit ${g.name}`} onClick={() => p.onEditFarm(g.farm!)}><Pencil size={13} /></button>
+                      <button type="button" className="wx-mini-btn wx-mini-btn--menu" title="Edit farm" aria-label={`Edit ${g.name}`} onClick={() => p.onEditFarm(g.farm!)}><Pencil size={13} /></button>
                     </>
                   )}
                   {g.items.length > 0 && (

@@ -10,10 +10,11 @@ import { useApi } from "@/lib/hooks";
 import { SeasonReportModal } from "./SeasonReportModal";
 import { FarmMonthModal } from "./FarmMonthModal";
 import { VraResults } from "./VraResults";
+import { cropColor } from "@/features/fields/crops";
 import "@/features/fleet/fleet.css";
 
 type Overview = {
-  fields: number; area_ha: number; crops: { crop: string; fields: number; area_ha: number }[]; operations: Record<string, number>;
+  fields: number; area_ha: number; crops: { crop: string; fields: number; area_ha: number }[]; season?: { id: string; name: string } | null; operations: Record<string, number>;
   credits_spent_30d: number; usage_30d: { action: string; count: number; credits: number }[];
   field_vigor: { field_id: string; name: string; ndvi: number; date: string; area_ha: number }[]; wallet_balance: number;
 };
@@ -41,10 +42,10 @@ export default function AnalyticsPage() {
       </div>
       <div className="grid grid-2">
         <div className="card">
-          <div className="card-head"><h3>Crop structure</h3></div>
+          <div className="card-head"><h3>Crop structure</h3>{d.season && <span className="subtle" data-no-i18n>{d.season.name}</span>}</div>
           {d.crops.length ? (
             <div style={{ marginTop: 16 }}>
-              <Donut data={d.crops} value="area_ha" name="crop" fmt={(v) => ha(v, 0)} total={ha(d.crops.reduce((s, c) => s + c.area_ha, 0), 0)} totalLabel="cropped" />
+              <Donut data={d.crops} value="area_ha" name="crop" fmt={(v) => ha(v, 0)} total={ha(d.crops.reduce((s, c) => s + c.area_ha, 0), 0)} totalLabel="cropped" color={cropColor} />
             </div>
           ) : <div style={{ marginTop: 16 }}><Empty title="No crops assigned" text="Assign crops per season from each field’s menu." /></div>}
         </div>

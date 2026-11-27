@@ -1,0 +1,20 @@
+/* Operations: grouped table on tablets and desktops, a list on phones */
+.op-count { margin-inline-start: 6px; color: var(--text-3); font-size: 12px; }
+.op-chev { margin-inline-start: 4px; vertical-align: -2px; color: var(--text-3); transition: transform var(--motion-fast); }
+.op-chev.is-open { transform: rotate(180deg); }
+.op-sub td { background: var(--surface-2); font-size: 13px; }
+.op-list { display: none; margin: 0; padding: 0; list-style: none; flex-direction: column; gap: 8px; }
+.op-list > li { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.op-list button { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border: none; background: none; color: var(--text); text-align: start; cursor: pointer; }
+.op-li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.op-li-main b { font-size: 14px; font-weight: 500; }
+.op-li-main small, .op-li-end small { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-li-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.op-li-sub { margin: 0; padding: 0 12px 8px; list-style: none; border-top: 1px solid var(--border); }
+.op-li-sub button { min-height: 44px; padding: 0; justify-content: space-between; font-size: 13px; }
+.op-more { align-self: center; margin-top: 12px; }
+.page:has(> .op-more) { display: flex; flex-direction: column; }
+@media (max-width: 639px) {
+  .op-table { display: none; }
+  .op-list { display: flex; }
+}

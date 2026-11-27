@@ -187,7 +187,7 @@ export function AppShell() {
                     aria-label={`${f.name}${f.latest_ndvi != null ? `, NDVI ${f.latest_ndvi.toFixed(2)}` : ""}`}>
                     <i className="rail-field-dot" style={{ background: ndviColor(f.latest_ndvi) }} aria-hidden />
                     {wide ? <><span className="rail-label truncate">{f.name}</span><span className="rail-field-ndvi num">{f.latest_ndvi != null ? f.latest_ndvi.toFixed(2) : "—"}</span></>
-                      : <span className="rail-label num">{f.latest_ndvi != null ? f.latest_ndvi.toFixed(2) : "—"}</span>}
+                      : <span className="rail-label">{f.name}</span>}
                   </NavLink>
                 ))}
               </div>

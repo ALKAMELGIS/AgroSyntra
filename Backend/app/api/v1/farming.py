@@ -525,10 +525,16 @@ def field_weather_report(
 def analytics(ctx: OrgContext = Depends(require(Perm.fields_read)), season_id: uuid.UUID | None = None):
     org = ctx.org.id
     n_fields, total_ha = ctx.db.execute(select(func.count(Field.id), func.coalesce(func.sum(Field.area_ha), 0)).where(Field.org_id == org)).one()
+    # crops of one season: the one asked for, else the season running today, else the latest; summing every season
+    # counted the same hectares once per year (444 ha "cropped" on a 110 ha farm)
+    seasons = ctx.db.scalars(select(Season).where(Season.org_id == org).order_by(Season.start_date)).all()
+    today = date.today()
+    season = next((s for s in seasons if s.id == season_id), None) if season_id else None
+    season = season or next((s for s in seasons if s.start_date <= today <= s.end_date), None) or (seasons[-1] if seasons else None)
     crop_q = select(FieldSeason.crop, func.count(), func.sum(Field.area_ha)).join(Field, Field.id == FieldSeason.field_id).where(FieldSeason.org_id == org)
-    if season_id:
-        crop_q = crop_q.where(FieldSeason.season_id == season_id)
-    crops = [{"crop": c, "fields": n, "area_ha": round(float(a or 0), 2)} for c, n, a in ctx.db.execute(crop_q.group_by(FieldSeason.crop))]
+    if season:
+        crop_q = crop_q.where(FieldSeason.season_id == season.id)
+    crops = [{"crop": c, "fields": n, "area_ha": round(float(a or 0), 2)} for c, n, a in ctx.db.execute(crop_q.group_by(FieldSeason.crop)) if c]
     ops = {s: n for s, n in ctx.db.execute(select(Operation.status, func.count()).where(Operation.org_id == org).group_by(Operation.status))}
     since = date.today() - timedelta(days=30)
     usage = [
@@ -558,6 +564,7 @@ def analytics(ctx: OrgContext = Depends(require(Perm.fields_read)), season_id: u
         "fields": n_fields,
         "area_ha": round(float(total_ha), 2),
         "crops": crops,
+        "season": {"id": str(season.id), "name": season.name} if season else None,
         "operations": ops,
         "credits_spent_30d": -int(spent),
         "usage_30d": usage,

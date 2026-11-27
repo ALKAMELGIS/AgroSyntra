@@ -3,15 +3,15 @@ import type { ReactNode } from "react";
 /**
  * One header for every list/settings page: title, a short line of context, the page's actions on the right and an
  * optional toolbar row (search, filters, segmented views) under it. Keeps spacing and alignment identical everywhere.
+ * `icon` is accepted for old callers but not drawn: the title carries the page, a tinted icon tile beside it was decoration.
  */
-export function PageHeader({ title, sub, actions, toolbar, icon }: {
+export function PageHeader({ title, sub, actions, toolbar }: {
   title: string; sub?: ReactNode; actions?: ReactNode; toolbar?: ReactNode; icon?: ReactNode;
 }) {
   return (
     <header className="ph">
       <div className="ph-row">
         <div className="ph-title">
-          {icon && <span className="ph-icon" aria-hidden>{icon}</span>}
           <div className="ph-text"><h1>{title}</h1>{sub && <p className="ph-sub">{sub}</p>}</div>
         </div>
         {actions && <div className="ph-actions">{actions}</div>}

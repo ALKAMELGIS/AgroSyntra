@@ -89,9 +89,12 @@ export function ChartLegend({ items }: { items: { label: ReactNode; color: strin
 }
 
 /** Donut for parts of a whole: 2px surface gaps between slices, the total in the middle, legend with values beside. */
-export function Donut<T extends Record<string, unknown>>({ data, value, name, fmt, total, totalLabel, height = 240 }: {
+export function Donut<T extends Record<string, unknown>>({ data, value, name, fmt, total, totalLabel, height = 240, color }: {
   data: T[]; value: keyof T & string; name: keyof T & string; fmt: (v: number) => string; total?: string; totalLabel?: string; height?: number;
+  /** a colour that belongs to the thing (a crop keeps its colour on every page); the palette otherwise */
+  color?: (label: string) => string;
 }) {
+  const fill = (r: T, i: number) => (color && String(r[name]) !== "Other" ? color(String(r[name])) : vizColor(i));
   // more than six parts fold into "Other" so every slice keeps a distinct colour
   const sorted = [...data].sort((a, b) => Number(b[value]) - Number(a[value]));
   const rows = sorted.length > 6
@@ -104,14 +107,14 @@ export function Donut<T extends Record<string, unknown>>({ data, value, name, fm
         <ResponsiveContainer>
           <PieChart>
             <Pie data={rows} dataKey={value} nameKey={name} innerRadius="62%" outerRadius="92%" stroke="var(--surface)" strokeWidth={2} isAnimationActive={false}>
-              {rows.map((_, i) => <Cell key={i} fill={vizColor(i)} />)}
+              {rows.map((r, i) => <Cell key={i} fill={fill(r, i)} />)}
             </Pie>
             <Tooltip content={<ChartTip fmt={(v) => fmt(v)} />} />
           </PieChart>
         </ResponsiveContainer>
         {total && <div className="viz-donut-center"><b className="num">{total}</b>{totalLabel && <span>{totalLabel}</span>}</div>}
       </div>
-      <ChartLegend items={rows.map((r, i) => ({ label: String(r[name]), color: vizColor(i), value: `${Math.round((Number(r[value]) / sum) * 100)}%` }))} />
+      <ChartLegend items={rows.map((r, i) => ({ label: String(r[name]), color: fill(r, i), value: `${Math.round((Number(r[value]) / sum) * 100)}%` }))} />
     </div>
   );
 }

@@ -142,6 +142,8 @@
 .wx-row:hover .wx-row-actions, .wx-row:focus-within .wx-row-actions, .wx-row.is-hidden .wx-row-actions { opacity: 1; }
 .wx-row-actions .is-fav { opacity: 1; }
 .wx-row:has(.is-fav) .wx-row-actions { opacity: 1; }
+/* the row's quick buttons take no room until the row is hovered or focused, so the field name is not cut */
+.wx-row:not(:hover):not(:focus-within) .wx-row-actions .wx-mini-btn:not(.is-fav):not(.is-on) { display: none; }
 .wx-check {
   flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--border-strong); background: var(--surface);
   display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff; transition: background var(--motion-fast), border-color var(--motion-fast);
@@ -355,6 +357,9 @@
   .wx-explorer.is-collapsed { position: absolute; left: 8px; top: 64px; width: 40px; height: auto; padding: 6px 0; border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-md); z-index: 25; }
   .wx-explorer.is-collapsed .wx-explorer-vertical { display: none; }
   .wx-row-actions, .wx-group-actions { opacity: 1; }
+  /* narrow list: favourite / hide / rename stay in the ⋮ menu, so the field name gets the room; a starred or hidden
+     field keeps its marker */
+  .wx-row-actions .wx-mini-btn:not(.is-fav):not(.is-on), .wx-group-actions .wx-mini-btn--menu { display: none; }
   /* a map panel or menu open (layers, layer picker): the field sheet and the list button step aside while it is
      open, so nothing sits over it; they come back when it closes */
   .wx:has(.gis-layer-panel) .wx-detail, .wx:has(.map-layer-menu) .wx-detail { transform: translateY(105%); pointer-events: none; }
