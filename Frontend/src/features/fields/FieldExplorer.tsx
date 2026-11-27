@@ -3,7 +3,7 @@ import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, PanelLeftClose, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Empty, Spinner } from "@/design-system/components";
 import type { Farm, FieldGroup, FieldT } from "@/lib/api";
-import { date, ha, ndviColor, num, thumbPath } from "@/lib/format";
+import { date, ha, ndviColor, ndviInk, num, thumbPath } from "@/lib/format";
 import { useLocalState } from "@/lib/hooks";
 import { STATUS_LABEL } from "./FieldModals";
 import { GettingStarted } from "./summary/GettingStarted";
@@ -232,7 +232,7 @@ export function FieldExplorer(p: Props) {
                     </span>
                     {x.latest_ndvi != null && (
                       <span className="wx-row-val">
-                        <span className="ndvi-pill num" style={{ background: ndviColor(x.latest_ndvi) }} title={`NDVI ${num(x.latest_ndvi)}${x.latest_ndvi_date ? ` · ${date(x.latest_ndvi_date)}` : ""}`}>{num(x.latest_ndvi)}</span>
+                        <span className="ndvi-pill num" style={{ background: ndviColor(x.latest_ndvi), color: ndviInk(x.latest_ndvi) }} title={`NDVI ${num(x.latest_ndvi)}${x.latest_ndvi_date ? ` · ${date(x.latest_ndvi_date)}` : ""}`}>{num(x.latest_ndvi)}</span>
                         {p.overview?.[x.id]?.delta != null && Math.abs(p.overview[x.id].delta!) >= 0.01 && (
                           <span className={`wx-delta num ${p.overview[x.id].delta! <= -0.05 ? "is-drop" : p.overview[x.id].delta! < 0 ? "is-down" : "is-up"}`}
                             title={p.overview[x.id].delta! <= -0.05 ? "Vegetation dropped since the previous clear image" : "Change since the previous clear image"}>

@@ -70,7 +70,7 @@
 .cr-crop-row { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 22px 0 10px; border-inline-start: 3px solid; border-radius: 2px; min-width: 0; }
 [dir="rtl"] .cr-crop-row { padding: 0 10px 0 22px; }
 .cr-crop-name { font-weight: 500; line-height: 1.25; }
-.cr-crop-sub { font-size: 10.5px; color: var(--text-2); line-height: 1.25; }
+.cr-crop-sub { font-size: 11px; color: var(--text-2); line-height: 1.25; }
 .cr-crop-sub:empty { display: none; }
 .cr-crop--two .cr-crop-row { padding-top: 0; padding-bottom: 0; }
 .cr-crop--two .cr-crop-sub { display: none; }
@@ -81,9 +81,9 @@
 .cr-out { align-items: center; padding: 0 10px; border: none; border-inline-start: 3px solid var(--border); background: var(--surface-sunken); color: var(--text-3); font-size: 11.5px; line-height: 1.3; text-align: start; }
 .cr-out:hover:not(:disabled) { color: var(--text-2); }
 .cr-crop:disabled, .cr-empty:disabled, .cr-out:disabled { cursor: default; }
-.cr-flag { position: absolute; top: 5px; inset-inline-end: 5px; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-size: 10px; font-weight: 600; font-style: normal; color: #fff; line-height: 1; }
+.cr-flag { position: absolute; top: 5px; inset-inline-end: 5px; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-size: 11px; font-weight: 600; font-style: normal; color: #fff; line-height: 1; }
 .cr-flag--risk { background: #E5484D; }
-.cr-flag--caution { background: #F59E0B; }
+.cr-flag--caution { background: #F59E0B; color: #1F1400; }
 .cr-flag--good { background: #16A34A; }
 
 /* season menu */
@@ -243,7 +243,7 @@
 .ri-sec { display: flex; flex-direction: column; gap: 10px; }
 .ri-sec h4 { font-size: 13.5px; }
 .ri-chart { display: grid; grid-template-columns: 30px minmax(0, 1fr); height: 210px; }
-.ri-axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 22px; font-size: 10.5px; color: var(--text-3); text-align: end; padding-inline-end: 6px; transform: translateY(-6px); }
+.ri-axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 22px; font-size: 11px; color: var(--text-3); text-align: end; padding-inline-end: 6px; transform: translateY(-6px); }
 .ri-plot { position: relative; display: flex; align-items: stretch; justify-content: space-around; gap: 10px; padding: 0 6px; border-bottom: 1px solid var(--border-strong); overflow-x: auto; }
 .ri-grid { position: absolute; inset: 0 0 22px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .ri-grid i { border-top: 1px dashed var(--border); }

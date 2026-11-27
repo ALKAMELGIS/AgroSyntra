@@ -2,7 +2,7 @@
 .al { position: relative; flex: none; }
 .al-bell { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: .5px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
 .al-bell:hover { color: var(--text); border-color: var(--border-strong); }
-.al-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #D92D20; color: #fff; font-size: 10.5px; font-weight: 600; line-height: 18px; text-align: center; border: 2px solid var(--surface); }
+.al-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #D92D20; color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; border: 2px solid var(--surface); }
 .al-pop { position: absolute; z-index: 80; top: calc(100% + 8px); right: -48px; width: min(400px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 90px)); display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); border: .5px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden; }
 .al-head { display: flex; align-items: center; gap: 2px; padding: 12px 10px 8px 16px; border-bottom: .5px solid var(--border); }
 .al-head b { font-size: 15px; }

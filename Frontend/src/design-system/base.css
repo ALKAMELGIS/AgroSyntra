@@ -11,10 +11,12 @@
   --border-strong: #D0D6D2;
   --text: #0E1210;
   --text-2: #4E5853;
-  --text-3: #7A847F;
+  --text-3: #66706B;
   --accent: var(--c-green-600);
   --accent-strong: var(--c-green-700);
   --accent-soft: var(--c-green-50);
+  --warn-text: #8A5300;
+  --on-warning: #1F1400;
   --brand: #1B4329;
   --rail: #143A26;
   --rail-text: rgba(255, 255, 255, .72);
@@ -39,6 +41,7 @@
   --accent: #3FA772;
   --accent-strong: #6CC395;
   --accent-soft: rgba(63, 167, 114, .14);
+  --warn-text: #F5B547;
   --rail: rgba(10, 12, 11, .82);
   --glass: rgba(18, 22, 20, .66);
   --glass-border: rgba(255, 255, 255, .08);
@@ -420,6 +423,13 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
   :root .fmc-chip > button, :root .ixd-pick-btn, :root .ixd-save { min-height: 40px; }
   :root .ixd-save { min-width: 40px; }
   :root .ixd-bar { height: auto; min-height: 48px; }
+  :root .pl-tabs a, :root .pl-seg button { min-height: 44px; }
+  :root .pa-chips button, :root .pa-owner { min-height: 40px; }
+  :root .pl-link, :root .pa-more { min-height: 44px; display: inline-flex; align-items: center; }
+  :root .adv-cmd-x { width: 44px; height: 44px; }
+  :root .pl-gname { align-self: stretch; }
+  :root .wx-check { position: relative; }
+  :root .wx-check::after { content: ""; position: absolute; inset: -13px; }
   :root .sn-pin { position: relative; }
   :root .sn-pin::after { content: ""; position: absolute; inset: -12px; } /* map pins: the finger target grows, the pin does not */
 }

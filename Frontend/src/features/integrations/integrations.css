@@ -3,7 +3,7 @@
 .ig .card { min-width: 0; }
 .ig h2 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
 .ig h3 { font-size: 13px; color: var(--text-3); margin: var(--s-4) 0 var(--s-1); }
-.ig .is-warn { color: var(--c-warning); }
+.ig .is-warn { color: var(--warn-text); }
 .ig .is-err { color: var(--c-danger); }
 
 /* brand block */
@@ -63,7 +63,7 @@
 .ig-tabs button:hover { color: var(--text); }
 .ig-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .ig-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
-.ig-tabs i { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--c-warning); color: #fff; display: grid; place-items: center; }
+.ig-tabs i { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--c-warning); color: var(--on-warning); display: grid; place-items: center; }
 
 /* panels & toolbars */
 .ig-panel { display: flex; flex-direction: column; gap: var(--s-3); }

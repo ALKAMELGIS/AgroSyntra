@@ -12,7 +12,7 @@
 .gl-row.is-off .gl-name { opacity: .55; }
 .gl-name { min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; font-weight: 500; line-height: 1.25; cursor: default; }
 .gl-name, .gl-name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gl-name small { font-size: 10.5px; color: #8fa1bd; font-weight: 400; }
+.gl-name small { font-size: 11px; color: #8fa1bd; font-weight: 400; }
 .gl-rename { width: 100%; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid #4BA876; background: rgba(0,0,0,.35); color: #fff; font: 500 12.5px var(--font-body); }
 .gl-more-btn { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #a9b8d0; display: grid; place-items: center; cursor: pointer; }
 .gl-more-btn:hover, .gl-more-btn[aria-expanded="true"] { background: rgba(255,255,255,.1); color: #fff; }
@@ -87,7 +87,7 @@
 .gd-fields td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .gd-fields td .input { height: 32px; min-width: 140px; }
 .gd-fields code { font-size: 12.5px; }
-.gd-badge { margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: var(--surface-sunken); font-size: 10.5px; font-weight: 600; color: var(--text-2); }
+.gd-badge { margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: var(--surface-sunken); font-size: 11px; font-weight: 600; color: var(--text-2); }
 .gd-values { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-sunken); font-size: 12.5px; }
 .gd-values ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 12px; }
 .gd-values li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -117,14 +117,14 @@
 .at-table th { position: sticky; top: 0; z-index: 2; background: var(--surface-sunken); border-bottom: 1px solid var(--border); padding: 0; text-align: start; white-space: nowrap; }
 .at-table th button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--text); font: 650 12px var(--font-body); cursor: pointer; text-align: start; }
 .at-table th button > span { display: inline-flex; align-items: center; gap: 4px; }
-.at-table th small { font-weight: 500; color: var(--text-3); font-size: 10.5px; }
+.at-table th small { font-weight: 500; color: var(--text-3); font-size: 11px; }
 .at-table th.at-sticky, .at-table td.at-sticky { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--surface-sunken); padding: 8px 10px; font-weight: 650; }
 .at-table td.at-sticky { z-index: 1; background: var(--surface); color: var(--text-2); }
 .at-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .at-table tbody tr:hover td { background: color-mix(in srgb, var(--surface-sunken) 60%, var(--surface)); }
 .at-num { text-align: end; }
 .at-null { color: var(--text-3); }
-.at-auto { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: var(--accent, #17824B); color: #fff; font-size: 9.5px; font-style: normal; font-weight: 600; }
+.at-auto { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: var(--accent, #17824B); color: #fff; font-size: 11px; font-style: normal; font-weight: 600; }
 .at-edit { width: 100%; min-width: 90px; height: 26px; padding: 0 6px; border: 1.5px solid var(--accent, #17824B); border-radius: 6px; background: var(--surface); color: var(--text); font: 12.5px var(--font-body); }
 .at-actions { position: sticky; inset-inline-end: 0; background: var(--surface); width: 64px; white-space: nowrap; }
 .at-table th.at-actions { background: var(--surface-sunken); }
@@ -160,7 +160,7 @@
 .ad-preview table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
 .ad-preview th, .ad-preview td { padding: 5px 8px; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--border); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .ad-preview th { background: var(--surface-sunken); font-weight: 650; }
-.ad-preview th small { display: block; font-weight: 500; color: var(--text-3); font-size: 10.5px; }
+.ad-preview th small { display: block; font-weight: 500; color: var(--text-3); font-size: 11px; }
 @media (max-width: 640px) {
   .ad-url { grid-template-columns: 1fr; }
   .ad-map { grid-template-columns: 1fr; }
@@ -186,10 +186,10 @@
 .gl-sw--olm { display: grid; place-items: center; background: linear-gradient(135deg, #d7191c, #ffffbf 50%, #2c7bb6); color: #fff; border-color: rgba(255,255,255,.2); }
 .gl-legend { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .gl-ramp { display: block; height: 7px; border-radius: 4px; width: 100%; max-width: 180px; }
-.gl-ramp-l { display: flex; justify-content: space-between; max-width: 180px; font-size: 10px; color: var(--text-3); }
+.gl-ramp-l { display: flex; justify-content: space-between; max-width: 180px; font-size: 11px; color: var(--text-3); }
 .gl-ramp-l em { font-style: normal; }
 .gl-legend--cls { flex-direction: row; flex-wrap: wrap; gap: 2px 8px; max-width: 240px; }
-.gl-legend--cls span { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--text-2); }
+.gl-legend--cls span { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-2); }
 .gl-legend--cls i { width: 8px; height: 8px; border-radius: 2px; border: 1px solid rgba(0,0,0,.15); }
 .ad-olm { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; }
 .ad-olm li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
@@ -201,6 +201,6 @@
 .ad-olm-wait { display: flex; align-items: center; gap: 8px; padding: 24px 4px; color: var(--text-2); }
 .gl-legend-more summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
 .gl-legend-more summary::-webkit-details-marker { display: none; }
-.gl-legend-more summary em { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--accent-strong, var(--accent)); }
+.gl-legend-more summary em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--accent-strong, var(--accent)); }
 .gl-legend-more[open] summary .gl-legend--cls { display: none; }
 .gl-legend-all { display: flex; max-height: 180px; overflow-y: auto; margin-top: 4px; }

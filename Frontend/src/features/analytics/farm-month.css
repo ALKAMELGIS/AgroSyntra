@@ -27,7 +27,7 @@
  .fmm-name b { font-size: 13.5px; } .fmm-name small { font-size: 11.5px; color: var(--text-3); }
 .fmm-why { font-size: 13px; color: var(--text); }
 .fmm-num { display: grid; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-2); }
-.fmm-num small { font-size: 10.5px; color: var(--text-3); }
+.fmm-num small { font-size: 11px; color: var(--text-3); }
 .fmm-wx { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.55; }
 .fmm-wx b { color: var(--text); margin-inline-end: 6px; }
 @media (max-width: 640px) {

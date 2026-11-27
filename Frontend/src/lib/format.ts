@@ -31,6 +31,12 @@ export function ndviColor(v: number | null | undefined): string {
   const t = Math.max(0, Math.min(0.999, v / 0.9));
   return stops[Math.floor(t * stops.length)];
 }
+/** Text colour that stays readable on ndviColor(v): white on the deep reds and greens, ink elsewhere. */
+export function ndviInk(v: number | null | undefined): string {
+  if (v == null) return "#0E1210";
+  const i = Math.floor(Math.max(0, Math.min(0.999, v / 0.9)) * 10);
+  return i <= 1 || i >= 8 ? "#FFFFFF" : "#0E1210";
+}
 export const dateTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 /** "5 min ago", "3 h ago", "2 days ago" (Arabic through the translator patterns) */
 export const relTime = (s: string | null | undefined) => {

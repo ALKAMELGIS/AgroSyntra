@@ -28,7 +28,7 @@
   width: 100%; max-width: 100%; min-width: 0;
   overflow: hidden;
   white-space: nowrap; text-overflow: ellipsis;
-  font-size: 10px; font-weight: 600; line-height: 1.15; letter-spacing: -0.005em;
+  font-size: 11px; font-weight: 600; line-height: 1.15; letter-spacing: -0.005em;
   text-align: center; letter-spacing: 0;
 }
 .rail-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
@@ -58,7 +58,7 @@
   .rail-item svg { width: 22px; height: 22px; }
   .rail-label {
     display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-    font-size: 10.5px; font-weight: 600; letter-spacing: .01em; line-height: 1.1; width: auto; max-width: 100%;
+    font-size: 11px; font-weight: 600; letter-spacing: .01em; line-height: 1.1; width: auto; max-width: 100%;
   }
   .rail-item:hover { background: transparent; color: #fff; }
   .rail-item.active { background: transparent; box-shadow: none; color: #fff; }
@@ -229,7 +229,7 @@
   .rail-top, .rail-search, .rail-heading, .rail-sep, .rail-collapse { display: none !important; }
   .rail-group, .rail-group-items { display: contents !important; }
   .rail--wide .rail-item { flex-direction: column; gap: 2px; min-height: 0; padding: 6px 2px; }
-  .rail--wide .rail-label { font-size: 10px; text-align: center; }
+  .rail--wide .rail-label { font-size: 11px; text-align: center; }
   .rail--wide .rail-bottom { border: none; }
 }
 

@@ -5,7 +5,7 @@ import { FileText , BarChart3, CalendarRange } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Empty, Skeleton, Stat } from "@/design-system/components";
 import { PageHeader } from "@/design-system/PageHeader";
-import { ha, ndviColor, num, titleCase, date } from "@/lib/format";
+import { ha, ndviColor, ndviInk, num, titleCase, date } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { SeasonReportModal } from "./SeasonReportModal";
 import { FarmMonthModal } from "./FarmMonthModal";
@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
         <div className="card-head"><h3>Weakest fields — scout first</h3></div>
         <div className="table-wrap" style={{ marginTop: 12 }}><table className="table">
           <thead><tr><th>Field</th><th>Area</th><th>NDVI</th><th>Observed</th></tr></thead>
-          <tbody>{d.field_vigor.slice(0, 8).map((f) => <tr key={f.field_id}><td><Link to={`/fields/${f.field_id}`}>{f.name}</Link></td><td>{ha(f.area_ha)}</td><td className="num"><span className="ndvi-pill" style={{ background: ndviColor(f.ndvi) }}>{num(f.ndvi)}</span></td><td>{date(f.date)}</td></tr>)}</tbody>
+          <tbody>{d.field_vigor.slice(0, 8).map((f) => <tr key={f.field_id}><td><Link to={`/fields/${f.field_id}`}>{f.name}</Link></td><td>{ha(f.area_ha)}</td><td className="num"><span className="ndvi-pill" style={{ background: ndviColor(f.ndvi), color: ndviInk(f.ndvi) }}>{num(f.ndvi)}</span></td><td>{date(f.date)}</td></tr>)}</tbody>
         </table></div>
       </div>
       <div className="card">

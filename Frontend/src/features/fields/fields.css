@@ -340,7 +340,7 @@
   .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 }
-.gis-legend-sub { display: block; font-size: 10.5px; color: #a9b8d0; margin-bottom: 4px; }
+.gis-legend-sub { display: block; font-size: 11px; color: #a9b8d0; margin-bottom: 4px; }
 @media (max-width: 720px) {
   .fd-weather-overlay { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
 }
