@@ -491,12 +491,18 @@
 [data-theme="dark"] .ixd-bar { background: rgba(22, 27, 34, .96); color: #fff; }
 .ixd-pick { position: relative; flex: none; }
 /* 10 m | ✦ 5 m: the resolution of the map image; 5 m is AI-enhanced (super-resolution) */
-.ixd-res { flex: none; display: inline-flex; padding: 2px; border-radius: 99px; background: color-mix(in srgb, currentColor 8%, transparent); }
-.ixd-res button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: none; border-radius: 99px; background: none; color: inherit; font-size: 12px; font-weight: 600; opacity: .7; cursor: pointer; white-space: nowrap; }
-.ixd-res button[aria-pressed="true"] { background: var(--surface); color: var(--text); opacity: 1; box-shadow: 0 0 0 1px var(--border); }
-.ixd-res-u { font-weight: 500; opacity: .8; }
-.ixd-res button[aria-pressed="true"] svg { color: var(--accent-strong); }
-.ixd-res button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.ixd-res { position: relative; flex: none; }
+.ixd-res-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px 0 11px; border: none; border-radius: 99px; background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ixd-res-btn:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.ixd-res-btn svg:first-child { color: var(--accent-strong); }
+.ixd-res-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.ixd-res-menu { width: 240px; padding: 6px; }
+.ixd-res-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: none; border-radius: 9px; background: none; color: var(--text); text-align: start; cursor: pointer; }
+.ixd-res-menu > button:hover { background: var(--surface-sunken); }
+.ixd-res-menu > button[aria-checked="true"] { background: var(--accent-soft); }
+.ixd-res-menu > button > svg { margin-inline-start: auto; color: var(--accent-strong); flex: none; }
+.ixd-res-ic { flex: none; width: 18px; display: grid; place-items: center; color: var(--accent-strong); }
+.ixd-res-note { margin: 6px 8px 2px; font-size: 11.5px; line-height: 1.4; color: var(--text-3); }
 .ixd-pick-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 12px; border: none; border-radius: 99px; cursor: pointer;
   background: var(--accent-soft); color: inherit; font-size: 13px; white-space: nowrap;
@@ -2222,9 +2228,8 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 }
 /* field page preview: index picker and the 10 m | 5 m switch side by side over the image */
 .fp-prev-tools { display: inline-flex; align-items: center; gap: 6px; }
-.fp-prev-tools .ixd-res { background: rgba(14, 18, 16, .72); color: #fff; backdrop-filter: blur(6px); }
-.fp-prev-tools .ixd-res button[aria-pressed="true"] { background: #fff; color: #0E1210; box-shadow: none; }
-.fp-prev-tools .ixd-res button[aria-pressed="true"] svg { color: #115A39; }
+.fp-prev-tools .ixd-res-btn { background: rgba(14, 18, 16, .72); color: #fff; backdrop-filter: blur(6px); }
+.fp-prev-tools .ixd-res-btn svg:first-child { color: #8FD9AE; }
 
 /* the index bar never overlaps itself: wide enough → one pill row; narrower → it wraps, the colour scale takes its own
    full-width second row and the clouds key steps out (the map shows clouds as clouds) */
@@ -2235,10 +2240,6 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .ixd-bar .ixd-clouds { display: none; }
   .ixd-bar .ixd-res { margin-inline-start: auto; }
   .ixd-bar .ixd-save { order: 5; }
-}
-@media (max-width: 380px) {
-  .ixd-res button { padding: 0 7px; }
-  .ixd-res-u { display: none; }
 }
 /* the field page preview: picker and resolution wrap under each other before they reach the expand button */
 .fp-prev-tools { flex-wrap: wrap; row-gap: 6px; min-width: 0; }

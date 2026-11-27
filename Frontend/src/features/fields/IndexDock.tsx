@@ -220,30 +220,41 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
  *  AI-enhanced. Layers that need red edge or SWIR come at 5 m when 2.5 is chosen. Shown only when the server has the
  *  models; each date's enhanced image costs credits once and is kept. */
 export function ResolutionToggle() {
-  const { imageRes, setImageRes, activeIndex } = useWorkspace();
+  const { imageRes, setImageRes } = useWorkspace();
   const { can } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   const info = useApi<{ available: boolean; credits: number; models: Record<string, { name: string; bands: string[] }> }>("/superres/info", []);
   if (!info.data?.available || !can("analysis:run")) return null;
   const ar = currentLang() === "ar";
   const n = info.data.credits;
   const m = (r: string) => info.data!.models?.[r]?.name ?? "";
-  const needsRedEdge = !!INDEX_INFO[activeIndex] && !["ndvi", "evi", "gndvi", "vari", "savi", "msavi", "ndwi", "cigreen"].includes(activeIndex);
   const tip = (r: 5 | 2.5) => ar
     ? `صورة ${r === 5 ? "5" : "2.5"} م محسّنة بالذكاء الاصطناعي (${m(r === 5 ? "5" : "2.5")}). التفاصيل يقدّرها النموذج ولا تقيسها.${r === 2.5 ? " المؤشرات التي تحتاج الحافة الحمراء أو SWIR تأتي بدقة 5 م." : ""} ${n} رصيد لكل تاريخ، ومجاناً عند فتحها مرة أخرى.`
     : `AI-enhanced ${r} m image (${m(r === 5 ? "5" : "2.5")}). The detail is estimated by the model, not measured.${r === 2.5 ? " Layers that need red edge or SWIR come at 5 m." : ""} ${n} credits per date, free when opened again.`;
-  const opt = (r: ImageRes) => {
-    const label = r === 10 ? "10" : r === 5 ? "5" : "2.5";
-    const unit = ar ? "م" : "m";
-    const t = r === 10 ? (ar ? "بكسلات Sentinel-2 بدقة 10 م" : "Sentinel-2 pixels, 10 m") : tip(r);
-    return (
-      <button key={r} type="button" aria-pressed={imageRes === r} onClick={() => setImageRes(r)} title={t} aria-label={`${label} ${unit}. ${t}`}>
-        {r !== 10 && <Sparkles size={11} aria-hidden />}<span className="num">{label}</span><span className="ixd-res-u">{unit}</span>
-      </button>
-    );
-  };
+  const label = (r: ImageRes) => `${r === 2.5 ? "2.5" : r} ${ar ? "م" : "m"}`;
+  const sub = (r: ImageRes) => r === 10
+    ? (ar ? "بكسلات Sentinel-2 الأصلية" : "Sentinel-2's own pixels")
+    : r === 5 ? (ar ? "محسّنة · كل النطاقات" : "AI-enhanced · all bands")
+    : (ar ? "محسّنة · الأوضح (RGB و NIR)" : "AI-enhanced · sharpest (RGB, NIR)");
+  const pick = (r: ImageRes) => { setImageRes(r); setOpen(false); };
   return (
-    <div className={`ixd-res ${imageRes === 2.5 && needsRedEdge ? "is-fallback" : ""}`} role="group" aria-label={ar ? "دقة الصورة" : "Image resolution"} data-no-i18n>
-      {opt(10)}{opt(5)}{opt(2.5)}
+    <div className="ixd-res" ref={ref} data-no-i18n>
+      <button type="button" className="ixd-res-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        title={imageRes === 10 ? undefined : tip(imageRes)} aria-label={`${ar ? "دقة الصورة" : "Image resolution"}: ${label(imageRes)}`}>
+        {imageRes !== 10 && <Sparkles size={12} aria-hidden />}<span className="num">{label(imageRes)}</span><ChevronDown size={14} aria-hidden />
+      </button>
+      <Floating anchor={ref} open={open} onClose={() => setOpen(false)} className="ixd-res-menu" label={ar ? "دقة الصورة" : "Image resolution"}>
+        <p className="ixd-menu-title">{ar ? "دقة الصورة" : "Image resolution"}</p>
+        {([2.5, 5, 10] as ImageRes[]).map((r) => (
+          <button key={r} type="button" role="menuitemradio" aria-checked={imageRes === r} onClick={() => pick(r)} title={r === 10 ? undefined : tip(r)}>
+            <span className="ixd-res-ic">{r !== 10 ? <Sparkles size={14} aria-hidden /> : null}</span>
+            <span className="ixd-menu-text"><b className="num">{label(r)}</b><small>{sub(r)}</small></span>
+            {imageRes === r && <Check size={15} aria-hidden />}
+          </button>
+        ))}
+        <p className="ixd-res-note">{ar ? `التفاصيل في 5 و 2.5 م يقدّرها النموذج. ${n} رصيد لكل تاريخ، مرة واحدة.` : `5 and 2.5 m detail is estimated by the model. ${n} credits per date, once.`}</p>
+      </Floating>
     </div>
   );
 }

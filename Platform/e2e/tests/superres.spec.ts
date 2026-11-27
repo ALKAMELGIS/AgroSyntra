@@ -23,12 +23,19 @@ for (const ar of [false, true]) {
     const res = await pick();
     await expect(res).toBeVisible({ timeout: 30_000 });
     // 2.5 m is the default: the enhanced image is asked for at once
-    const btn = (r: string) => res.getByRole("button", { name: new RegExp(`^${r.replace(".", "\\.")} ${ar ? "م" : "m"}`) });
-    await expect(btn("2.5")).toHaveAttribute("aria-pressed", "true");
+    const unit = ar ? "م" : "m";
+    await expect(res.locator(".ixd-res-btn")).toContainText(`2.5 ${unit}`);
+    const choose = async (r: string) => {
+      await res.locator(".ixd-res-btn").click();
+      const menu = page.locator(".ixd-res-menu");
+      await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
+      await menu.getByRole("menuitemradio", { name: new RegExp(`^${r.replace(".", "\\.")} ${unit}`) }).click();
+      await expect(menu).toHaveCount(0);
+    };
     await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(asked[0]).toMatch(/:2\.5$/);
     // nothing overlaps: the controls of each bar, and the three resolution buttons, are clear of each other
-    for (const group of [".ixd-bar:visible", ".fp-prev-tools:visible", ".ixd-res:visible"]) {
+    for (const group of [".ixd-bar:visible", ".fp-prev-tools:visible"]) {
       const sets = await page.locator(group).evaluateAll((els) => els.map((el) => [...el.children].filter((c) => (c as HTMLElement).offsetParent !== null)
         .map((c) => { const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: (c as HTMLElement).className || c.tagName }; })));
       for (const boxes of sets) for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -45,11 +52,13 @@ for (const ar of [false, true]) {
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `test-results/superres-${ar ? "ar" : "en"}-${info.project.name}.png` });
     // the choice is remembered on the next visit
-    await btn("10").click();
-    await expect(btn("10")).toHaveAttribute("aria-pressed", "true");
+    await choose("10");
+    await expect(res.locator(".ixd-res-btn")).toContainText(`10 ${unit}`);
     await page.reload();
     const again = await pick();
-    await expect(again.getByRole("button", { name: new RegExp(`^10 ${ar ? "م" : "m"}`) })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
-    await again.getByRole("button", { name: new RegExp(`^2\\.5 ${ar ? "م" : "m"}`) }).click();
+    await expect(again.locator(".ixd-res-btn")).toContainText(`10 ${unit}`, { timeout: 30_000 });
+    await again.locator(".ixd-res-btn").click();
+    await page.locator(".ixd-res-menu").getByRole("menuitemradio", { name: new RegExp(`^2\\.5 ${unit}`) }).click();
+    await expect(again.locator(".ixd-res-btn")).toContainText(`2.5 ${unit}`);
   });
 }
