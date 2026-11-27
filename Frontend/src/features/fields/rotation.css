@@ -82,7 +82,7 @@
 .cr-out:hover:not(:disabled) { color: var(--text-2); }
 .cr-crop:disabled, .cr-empty:disabled, .cr-out:disabled { cursor: default; }
 .cr-flag { position: absolute; top: 5px; inset-inline-end: 5px; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-size: 11px; font-weight: 600; font-style: normal; color: #fff; line-height: 1; }
-.cr-flag--risk { background: #E5484D; }
+.cr-flag--risk { background: #C8282E; }
 .cr-flag--caution { background: #F59E0B; color: #1F1400; }
 .cr-flag--good { background: #16A34A; }
 
@@ -388,7 +388,7 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .fm-crop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fm-crop i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .fm-status { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
-.fm-status--active { background: color-mix(in srgb, #16A34A 12%, var(--surface)); color: #15803D; }
+.fm-status--active { background: color-mix(in srgb, #16A34A 12%, var(--surface)); color: #126B33; }
 .fm-status--fallow { background: color-mix(in srgb, #F59E0B 14%, var(--surface)); color: #B45309; }
 .fm-go { color: var(--text-3); }
 [dir="rtl"] .fm-go { transform: scaleX(-1); }

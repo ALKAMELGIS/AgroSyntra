@@ -6,7 +6,7 @@ import { num } from "@/lib/format";
 import { errorMessage } from "@/lib/hooks";
 import { cropColor } from "../fields/crops";
 import { Schedule } from "./Schedule";
-import { addDays, dm, isLate, kindLabel, L, opDate, today, usePlanning, type FieldPlan } from "./planningData";
+import { addDays, dm, inkOn, isLate, kindLabel, L, opDate, today, usePlanning, type FieldPlan } from "./planningData";
 import "./planning.css";
 
 /** The three views of planning, shared by the Season plan, the Crop rotation and the Schedule. */
@@ -127,7 +127,7 @@ function SeasonPlan({ data }: { data: Data }) {
         <section className="pl-card">
           <h2>{L("What grows where", "ماذا يُزرع وأين")}</h2>
           <div className="pl-areabar">
-            {sum.crops.map((c) => <span key={c.crop} style={{ flex: c.area_ha, background: cropColor(c.crop) }} title={`${c.crop} · ${num(c.area_ha, 1)} ha`}><b>{c.crop}</b><em className="num">{num(c.area_ha, 1)} {L("ha", "هـ")}</em></span>)}
+            {sum.crops.map((c) => <span key={c.crop} style={{ flex: c.area_ha, background: cropColor(c.crop), color: inkOn(cropColor(c.crop)) }} title={`${c.crop} · ${num(c.area_ha, 1)} ha`}><b>{c.crop}</b><em className="num">{num(c.area_ha, 1)} {L("ha", "هـ")}</em></span>)}
             {sum.total_ha - sum.planted_ha > 0.05 && <span className="is-empty" style={{ flex: sum.total_ha - sum.planted_ha }}><b>{L("No crop", "بلا محصول")}</b><em className="num">{num(sum.total_ha - sum.planted_ha, 1)} {L("ha", "هـ")}</em></span>}
           </div>
         </section>

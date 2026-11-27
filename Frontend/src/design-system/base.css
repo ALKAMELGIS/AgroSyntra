@@ -16,6 +16,7 @@
   --accent-strong: var(--c-green-700);
   --accent-soft: var(--c-green-50);
   --warn-text: #8A5300;
+  --c-danger: #CF2F35; /* 5:1 on white as text; also the danger fill */
   --on-warning: #1F1400;
   --brand: #1B4329;
   --rail: #143A26;
@@ -42,6 +43,7 @@
   --accent-strong: #6CC395;
   --accent-soft: rgba(63, 167, 114, .14);
   --warn-text: #F5B547;
+  --c-danger: #F06065;
   --rail: rgba(10, 12, 11, .82);
   --glass: rgba(18, 22, 20, .66);
   --glass-border: rgba(255, 255, 255, .08);
@@ -61,6 +63,7 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
+small { font-size: max(11px, .85em); }
 h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01em; }
 h1 { font-size: 24px; font-weight: 600; }
 h2 { font-size: 19px; font-weight: 600; }

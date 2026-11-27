@@ -152,7 +152,7 @@
 .acct-item svg { color: var(--text-2); flex: none; }
 .acct-item:hover, .acct-item:focus-visible { background: var(--surface-2); outline: none; }
 .acct-item.active { background: var(--accent-soft, var(--surface-2)); font-weight: 600; }
-.acct-item kbd { margin-inline-start: auto; font: 600 10.5px/1 var(--font-sans, system-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border); color: var(--text-3); }
+.acct-item kbd { margin-inline-start: auto; font: 600 11px/1 var(--font-sans, system-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border); color: var(--text-3); }
 .acct-menu hr { margin: 4px 6px; border: none; border-top: 1px solid var(--border); }
 @media (max-height: 760px) {
   .rail-item { min-height: 50px; padding: 4px 2px; }
@@ -216,7 +216,7 @@
 .rail-search { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 4px 0 2px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 9px; background: rgba(255, 255, 255, .05); color: rgba(255, 255, 255, .7); font-size: 13px; cursor: pointer; text-align: start; }
 .rail-search:hover { background: rgba(255, 255, 255, .09); color: #fff; }
 .rail-search span { flex: 1; }
-.rail-search kbd { font: 600 10px/1 var(--font-sans, system-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .6); }
+.rail-search kbd { font: 600 11px/1 var(--font-sans, system-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .6); }
 .rail--wide .rail-bottom { gap: 2px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .09); }
 .rail--wide .rail-acct { min-height: 48px; padding: 0 6px; }
 .rail-user { display: flex; flex-direction: column; min-width: 0; text-align: start; }
@@ -276,7 +276,7 @@
   :root:not([data-theme="dark"]) .rail-search kbd { border-color: #E3E7E3; color: #6B766E; }
   :root:not([data-theme="dark"]) .rail--wide .rail-bottom { border-top-color: #E3E7E3; }
   :root:not([data-theme="dark"]) .rail-user b { color: #141A16; }
-  :root:not([data-theme="dark"]) .rail-user small { color: #6B766E; }
+  :root:not([data-theme="dark"]) .rail-user small { color: #586259; }
   :root:not([data-theme="dark"]) .rail-avatar { background: #E3E7E3; color: #1D2420; box-shadow: none; }
   :root:not([data-theme="dark"]) .rail-acct.active .rail-avatar, :root:not([data-theme="dark"]) .rail-acct:hover .rail-avatar { background: #1E6B47; color: #fff; }
   :root:not([data-theme="dark"]) .rail-acct.active { background: #EEF1EE; color: #141A16; }
