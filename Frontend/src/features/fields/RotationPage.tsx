@@ -6,6 +6,7 @@ import { errorMessage, useApi } from "@/lib/hooks";
 import { AllocateDialog, CropRotation, SeasonDialog, type RotCrop, type RotData, type RotSeason } from "./CropRotation";
 import { RotationInsights } from "./RotationInsights";
 import { RotPage } from "./RotPage";
+import { PlanningTabs } from "../planning/PlanningPage";
 import "./rotation.css";
 
 /**
@@ -34,14 +35,15 @@ export default function RotationPage() {
   return (
     <div className="rot-page">
       <Routes>
-        <Route index element={
+        <Route index element={<>
+          <PlanningTabs />
           <CropRotation fields={list} rot={rot} onChanged={reload}
             onOpenField={(id, sid) => nav(`/manage/${id}${sid ? `?season=${sid}` : ""}`, { state: { back: "/rotation" } })}
             onAllocate={(sid) => nav(`/rotation/allocate/${sid}`)}
             onSeason={(id) => nav(`/rotation/season/${id}`)}
             onInsights={() => nav("/rotation/insights")}
             onAddField={() => nav("/fields")} />
-        } />
+        </>} />
         <Route path="field/:fieldId" element={<LegacyField />} />
         <Route path="allocate/:seasonId" element={<AllocateView seasons={seasons} loading={!rot.data || !fields.data} fields={list} cropsOf={cropsOf} outOf={outOf}
           onBack={home} onApplied={() => { reload(); home(); }} />} />

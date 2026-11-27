@@ -13,6 +13,7 @@ export const pages = {
   integrations: () => import("../features/integrations/IntegrationsPage"),
   sensors: () => import("../features/sensors/SensorsPage"),
   rotation: () => import("../features/fields/RotationPage"),
+  planning: () => import("../features/planning/PlanningPage"),
   manage: () => import("../features/fields/ManagePage"),
   admin: () => import("../features/admin/AdminApp"),
 };

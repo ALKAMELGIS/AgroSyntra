@@ -19,6 +19,7 @@ const SettingsPage = lazy(pages.settings);
 const IntegrationsPage = lazy(pages.integrations);
 const SensorsPage = lazy(pages.sensors);
 const RotationPage = lazy(pages.rotation);
+const PlanningPage = lazy(pages.planning);
 const ManagePage = lazy(pages.manage);
 const AdminApp = lazy(pages.admin);
 
@@ -58,6 +59,7 @@ export function App() {
           <Route path="/dashboard" element={<HomePage />} />
           <Route path="/home" element={<Navigate to="/dashboard" replace />} />
           <Route path="/fields" element={<FieldsWorkspace />} />
+          <Route path="/planning/*" element={<PlanningPage />} />
           <Route path="/rotation/*" element={<RotationPage />} />
           <Route path="/manage/*" element={<ManagePage />} />
           <Route path="/fields/:fieldId" element={<FieldsWorkspace />} />

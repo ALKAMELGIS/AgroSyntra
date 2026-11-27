@@ -1,4 +1,4 @@
-import { BarChart3, Bell, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House } from "lucide-react";
+import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/hooks";
 import { num } from "@/lib/format";
@@ -21,6 +21,7 @@ const NAV = [
   { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
   { to: "/manage", label: "List", long: "Field list", icon: Layers, primary: false, group: "" },
   { to: "/assistant", label: "Advisor", long: "Advisor", icon: MessagesSquare, primary: true, group: "" },
+  { to: "/planning", label: "Plan", long: "Season plan", icon: CalendarRange, primary: false, group: "Planning" },
   { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
   { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
   { to: "/trials", label: "Trials", long: "Trials", icon: FlaskConical, primary: false, group: "Planning" },

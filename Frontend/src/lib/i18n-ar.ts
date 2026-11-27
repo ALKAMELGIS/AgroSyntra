@@ -1468,7 +1468,7 @@ const ROT: Record<string, string> = {
   "With a rotation warning": "مع تحذير في الدورة", "Without": "بدون تحذير", "avg": "المتوسط", "No yields recorded yet": "لم تُسجَّل إنتاجية بعد",
   "harvests, nothing to compare yet": "حصاد، لا يوجد ما يُقارن بعد", "no harvest broke a rule": "لم يخالف أي حصاد قاعدة",
   "Few harvests make a weak comparison: read differences as hints, not proof.": "قلة عدد مرات الحصاد تجعل المقارنة ضعيفة: اعتبر الفروق مؤشرات لا براهين.",
-  "Enter the average yield of each crop in the crop rotation (or import yield maps) to compare seasons and previous crops.": "أدخل متوسط إنتاجية كل محصول في الدورة الزراعية (أو استورد خرائط الإنتاجية) لمقارنة المواسم والمحاصيل السابقة.", "Crop history": "سجل المحاصيل", "Plan": "خطة", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
+  "Enter the average yield of each crop in the crop rotation (or import yield maps) to compare seasons and previous crops.": "أدخل متوسط إنتاجية كل محصول في الدورة الزراعية (أو استورد خرائط الإنتاجية) لمقارنة المواسم والمحاصيل السابقة.", "Crop history": "سجل المحاصيل", "Plan": "خطة", "Season plan": "خطة الموسم", "Current": "الحالي", "Not in this season": "ليس ضمن هذا الموسم", "Add to this season": "إضافة إلى هذا الموسم",
   "Average yield": "متوسط الإنتاجية", "Nothing changed": "لم يتغير شيء",
   "Create a season (e.g. 2026 or 2025/26) to record what grows on this field.": "أنشئ موسماً (مثل 2026 أو 2025/26) لتسجيل ما يُزرع في هذا الحقل.", "No seasons yet": "لا توجد مواسم بعد", "Season": "الموسم",
   "Create a season and assign a crop to every field.": "أنشئ موسماً وحدد محصولاً لكل حقل.",
