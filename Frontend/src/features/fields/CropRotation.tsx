@@ -240,7 +240,7 @@ export function CropRotation({ fields, rot, onChanged, onOpenField, onAllocate, 
         ) : (
           <>
             <div className="crm-seasons" role="tablist" aria-label="Season">
-              {cols.map((c) => <button key={c.id} type="button" role="tab" aria-selected={c.id === s.id} onClick={() => setSeasonSel(c.id)}>{c.name}</button>)}
+              {[...cols].reverse().map((c) => <button key={c.id} type="button" role="tab" aria-selected={c.id === s.id} onClick={() => setSeasonSel(c.id)}>{c.name}</button>)}
             </div>
             <section className="crm-sum cr-season">{head(s)}</section>
             <div className="crm-sortbar">{sortBtn("name", "Name")}{sortBtn("area", "Area")}{sortBtn("crop", "Crop", s.id)}

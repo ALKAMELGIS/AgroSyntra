@@ -8,6 +8,7 @@ import { PageHeader } from "@/design-system/PageHeader";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date } from "@/lib/format";
+import { currentLang } from "@/lib/i18n";
 import { errorMessage, useApi } from "@/lib/hooks";
 import "./integrations.css";
 
@@ -38,6 +39,12 @@ const STEP: Record<string, string> = { queued: "Starting…", organizations: "Re
 const OP_ICON: Record<string, JSX.Element> = { harvest: <Wheat size={16} />, seeding: <Sprout size={16} />, application: <Cloud size={16} />, tillage: <Tractor size={16} />, other: <Activity size={16} /> };
 const OP_LABEL: Record<string, string> = { harvest: "Harvest", seeding: "Seeding", application: "Application", tillage: "Tillage", other: "Other" };
 
+/** A sync error in words a farmer can act on; the technical detail stays in the tooltip. */
+function friendlyError(e: string): string {
+  if (/unreachable|timed? ?out|connect/i.test(e)) return "Could not reach John Deere. Try Sync now again in a few minutes.";
+  if (/40[13]|forbidden|unauthori[sz]ed|expired|invalid_grant/i.test(e)) return "John Deere did not accept the sign-in. Connect the account again.";
+  return e;
+}
 function ago(s?: string | number | null): string {
   if (s == null || s === "") return "—";
   const t = typeof s === "number" ? s * 1000 : Date.parse(s);
@@ -192,13 +199,13 @@ function Connected({ s, c, busy, running, onSync, onConnect, onRefresh, onDiscon
         <dl className="ig-meta">
           <div><dt>Last sync</dt><dd>{ago(c.last_sync_at)}</dd></div>
           <div><dt>Next sync</dt><dd>{c.settings.auto_sync ? (c.next_sync_at ? ago(c.next_sync_at).replace("just now", "soon") : "—") : "Manual"}</dd></div>
-          <div><dt>Sign-in</dt><dd>{c.token.has_refresh ? <><Lock size={12} aria-hidden /> Active{c.token.refreshed_at ? ` · renewed ${ago(c.token.refreshed_at)}` : ""}</> : "—"}</dd></div>
+          <div><dt>Sign-in</dt><dd>{c.token.has_refresh ? <><Lock size={12} aria-hidden /> <span data-no-i18n>{currentLang() === "ar" ? "نشط" : "Active"}{c.token.refreshed_at ? (currentLang() === "ar" ? ` · جُدّد ${ago(c.token.refreshed_at)}` : ` · renewed ${ago(c.token.refreshed_at)}`) : ""}</span></> : "—"}</dd></div>
         </dl>
       </section>
 
-      {c.status === "needs_auth" && <Alert tone="critical"><div className="ig-alert"><span>{c.last_error || "John Deere needs you to sign in again."}</span>
+      {c.status === "needs_auth" && <Alert tone="critical"><div className="ig-alert"><span title={c.last_error ?? undefined}>{c.last_error ? friendlyError(c.last_error) : "John Deere needs you to sign in again."}</span>
         {manage && <Button size="sm" variant="primary" onClick={onConnect}>Sign in again</Button>}</div></Alert>}
-      {c.status === "error" && c.last_error && !running && <Alert tone="warning">{c.last_error}</Alert>}
+      {c.status === "error" && c.last_error && !running && <Alert tone="warning"><span title={c.last_error}>{friendlyError(c.last_error)}</span></Alert>}
       {!running && c.status === "active" && k.selected === 0 && <Alert tone="info"><div className="ig-alert"><span>Choose the John Deere organizations to sync.</span>
         <Button size="sm" onClick={() => setTab("organizations")}>Organizations</Button></div></Alert>}
 
@@ -295,7 +302,7 @@ function FieldsTab({ write, running, version, onChanged }: { write: boolean; run
             <Button size="sm" variant="primary" icon={<FileUp size={14} />} onClick={() => setImporting([...sel])}>Import as new fields</Button>
             <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear</Button>
           </> : <>
-            <span><CheckCircle2 size={15} aria-hidden /> <b className="num">{suggestions}</b> John Deere {suggestions === 1 ? "field matches" : "fields match"} one of your fields</span>
+            <span data-no-i18n><CheckCircle2 size={15} aria-hidden /> {currentLang() === "ar" ? <><b className="num">{suggestions}</b> من حقول John Deere {suggestions === 1 ? "يطابق" : "تطابق"} حقولك</> : <><b className="num">{suggestions}</b> John Deere {suggestions === 1 ? "field matches" : "fields match"} one of your fields</>}</span>
             <Button size="sm" variant="primary" loading={busy === "accept"} icon={<Check size={14} />} onClick={() => run("accept", () => api(`${J}/fields/accept-suggestions`, { body: {} }), "Matches linked")}>Link all matches</Button>
           </>}
         </div>

@@ -34,8 +34,8 @@
 /* ---------- the weather strip: quiet card, one warm or cool light behind the sky, small drawings that move with their numbers */
 .hm-wxbar { --wx-glow: rgba(232, 168, 32, .16); position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; flex-wrap: wrap; gap: 14px 26px;
   padding: 14px 20px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(14, 18, 16, .04); }
-.hm-wxbar::before { content: ""; position: absolute; z-index: -1; inset-inline-start: -40px; top: 50%; width: 180px; height: 180px; translate: 0 -50%; border-radius: 50%;
-  background: radial-gradient(closest-side, var(--wx-glow), transparent); pointer-events: none; }
+/* no glow behind the sky: the card stays a quiet surface, the numbers carry it */
+.hm-wxbar::before { content: none; }
 .hm-wxbar.is-cloud, .hm-wxbar.is-rain { --wx-glow: rgba(110, 135, 168, .16); }
 .hm-wxbar.is-moon { --wx-glow: rgba(120, 130, 190, .14); }
 .hm-wx-now { display: flex; align-items: center; gap: 12px; }
@@ -51,7 +51,7 @@
 .hm-wx-stat.is-wind { --wg: #5E8C83; --wg-soft: rgba(94, 140, 131, .13); }
 .hm-wx-stat.is-et { --wg: #2F9E6B; --wg-soft: rgba(47, 158, 107, .12); }
 .hm-wx-stat.is-sunarc { --wg: #D9961A; --wg-soft: rgba(217, 150, 26, .13); }
-.hm-wx-g { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--wg-soft);
+.hm-wx-g { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-sunken);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wg) 14%, transparent); }
 .hm-wx-stats dt { font-size: 12px; color: var(--text-3); }
 .hm-wx-stats dd { margin: 0; font-size: 15px; font-weight: 600; }

@@ -3,7 +3,8 @@ import { currentLang } from "./i18n";
 // one Intl formatter per option set: building one per call was a tenth of a second on a two-year chart
 const nf = new Map<string, Intl.NumberFormat>(), df = new Map<string, Intl.DateTimeFormat>();
 const nfmt = (d: number) => { let f = nf.get(String(d)); if (!f) nf.set(String(d), (f = new Intl.NumberFormat(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }))); return f; };
-const dfmt = (o: Intl.DateTimeFormatOptions) => { const k = JSON.stringify(o); let f = df.get(k); if (!f) df.set(k, (f = new Intl.DateTimeFormat(undefined, o))); return f; };
+// dates follow the app's language (not the browser's): Arabic month names with Latin digits, like the rest of the app
+const dfmt = (o: Intl.DateTimeFormatOptions) => { const loc = currentLang() === "ar" ? "ar-u-nu-latn" : undefined; const k = `${loc}|${JSON.stringify(o)}`; let f = df.get(k); if (!f) df.set(k, (f = new Intl.DateTimeFormat(loc, o))); return f; };
 export const ha = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${nfmt(d).format(v)} ${currentLang() === "ar" ? "هكتار" : "ha"}`);
 export const num = (v: number | null | undefined, d = 2) => (v == null ? "—" : nfmt(d).format(v));
 export const money = (cents: number, currency = "USD") => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);

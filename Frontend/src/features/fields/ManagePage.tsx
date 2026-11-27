@@ -1,4 +1,4 @@
-import { ChevronRight, Layers, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button } from "@/design-system/components";
@@ -55,10 +55,10 @@ function FieldList({ fields }: { fields: { data?: FieldT[]; error: unknown } }) 
     <div className="fm">
       <div className="fm-col">
         <div className="fm-head">
-          <h1 className="fm-title"><Layers size={26} /> Field</h1>
+          <h1 className="fm-title">Field list</h1>
           {can("fields:write") && <Button variant="primary" icon={<Plus size={15} />} onClick={() => nav("/fields")}>Add fields</Button>}
         </div>
-        <p className="subtle">The drawn fields every analysis, prescription, crop plan and report works on.</p>
+        <p className="subtle">Every field on the farm. Analyses, prescriptions, crop plans and reports all start from here.</p>
         <div className="fm-tools">
           <label className="fm-search"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fields or crops" aria-label="Search fields or crops" /></label>
           <select className="select fm-farm" value={farm} onChange={(e) => setFarm(e.target.value)} aria-label="Farm">
