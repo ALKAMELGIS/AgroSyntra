@@ -4,36 +4,64 @@ plugins {
 
 android {
     namespace "app.agrosyntra.mobile"
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "app.agrosyntra.mobile"
         minSdk 24
-        targetSdk 35
+        targetSdk 36  // Google Play: API 36 for new apps and updates since 31 Aug 2026
         versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
         versionName "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         // the channel the computer announces its address on (Platform/scripts/phone-link.ps1 reads the same file)
         buildConfigField "String", "CHANNEL", "\"" + file("../channel.txt").text.trim() + "\""
     }
 
+    // sideload: the APK on GitHub; finds the computer or the cloud server by itself (plain http on the local network),
+    // signed with Android's standard debug key (well-known password "android", kept in the repo so every build installs
+    // over the previous one). Not for the Play Store.
+    // store: the Google Play build (an .aab); always opens AGS_APP_URL over https, signed with the upload key from the
+    // environment (ANDROID_UPLOAD_KEYSTORE file, ANDROID_UPLOAD_STORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS,
+    // ANDROID_UPLOAD_KEY_PASSWORD). The upload key is never committed.
+    def uploadStore = System.getenv("ANDROID_UPLOAD_KEYSTORE")
     signingConfigs {
-        // Android's standard debug key (well-known password "android"), kept in the repo so every build installs over
-        // the previous one on the phone. Not for the Play Store.
         sideload {
             storeFile file("../debug.keystore")
             storePassword "android"
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        if (uploadStore) {
+            upload {
+                storeFile file(uploadStore)
+                storePassword System.getenv("ANDROID_UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
+    flavorDimensions = ["dist"]
+    productFlavors {
+        sideload {
+            dimension "dist"
+            buildConfigField "String", "APP_URL", "\"\""
+            manifestPlaceholders = [cleartext: "true"]
+            signingConfig signingConfigs.sideload
+        }
+        store {
+            dimension "dist"
+            def appUrl = (System.getenv("AGS_APP_URL") ?: "").trim()
+            buildConfigField "String", "APP_URL", "\"" + appUrl + "\""
+            manifestPlaceholders = [cleartext: "false"]
+            versionCode Integer.parseInt(System.getenv("AGS_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+            versionName System.getenv("AGS_VERSION_NAME") ?: ("1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
+            if (uploadStore) signingConfig signingConfigs.upload
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.sideload
-        }
-        debug {
-            signingConfig signingConfigs.sideload
         }
     }
 

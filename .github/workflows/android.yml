@@ -23,13 +23,13 @@ jobs:
           npm ci && npx vite build --base /site/ --outDir ../Mobile/android/app/src/main/assets/site --emptyOutDir
           python3 ../Platform/scripts/plans-json.py ../Mobile/android/app/src/main/assets/site/plans.json
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.9" }
+        with: { gradle-version: "8.14.3" }  # AGP 8.10 (Android 16 / API 36) needs Gradle 8.11.1+
       - name: Build
-        run: gradle -p Mobile/android assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+        run: gradle -p Mobile/android assembleSideloadRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
       - name: Publish the APK
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp Mobile/android/app/build/outputs/apk/release/app-release.apk AgroSyntra.apk
+          cp Mobile/android/app/build/outputs/apk/sideload/release/app-sideload-release.apk AgroSyntra.apk
           gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --prerelease --title "AgroSyntra for Android" --notes "Latest Android build of AgroSyntra (sideload)." --target "$GITHUB_SHA"
           gh release upload android-latest AgroSyntra.apk build.log --clobber
           gh release edit android-latest --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
@@ -40,3 +40,49 @@ jobs:
           gh release view android-build-log >/dev/null 2>&1 || gh release create android-build-log --prerelease --title "Android build log" --notes "Last failed Android build" --target "$GITHUB_SHA"
           gh release upload android-build-log build.log --clobber
           gh release edit android-build-log --notes "Failed build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}"
+
+  # The Google Play build (.aab), only when the upload key and the server address are set as repository secrets:
+  # ANDROID_UPLOAD_KEYSTORE_B64 (base64 of the .jks), ANDROID_UPLOAD_STORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS,
+  # ANDROID_UPLOAD_KEY_PASSWORD and AGS_APP_URL (https://… of the AgroSyntra web app). Kept as a private artifact for
+  # upload to Play Console (never a public release).
+  play:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 != '' && secrets.AGS_APP_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with: { distribution: temurin, java-version: "17" }
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with: { node-version: "22", cache: npm, cache-dependency-path: Landing/package-lock.json }
+      - name: The landing page, inside the app
+        if: env.HAS_KEY == 'true'
+        working-directory: Landing
+        env: { VITE_APP_URL: "https://app.agrosyntra.invalid", VITE_API_URL: "https://app.agrosyntra.invalid" }
+        run: |
+          npm ci && npx vite build --base /site/ --outDir ../Mobile/android/app/src/main/assets/site --emptyOutDir
+          python3 ../Platform/scripts/plans-json.py ../Mobile/android/app/src/main/assets/site/plans.json
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.HAS_KEY == 'true'
+        with: { gradle-version: "8.14.3" }
+      - name: Build the Play bundle
+        if: env.HAS_KEY == 'true'
+        env:
+          AGS_APP_URL: ${{ secrets.AGS_APP_URL }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ANDROID_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks" gradle -p Mobile/android bundleStoreRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with: { name: agrosyntra-play-aab, path: Mobile/android/app/build/outputs/bundle/storeRelease/app-store-release.aab, retention-days: 14 }
+      - name: No upload key yet
+        if: env.HAS_KEY != 'true'
+        run: echo "Set ANDROID_UPLOAD_KEYSTORE_B64, the key passwords and AGS_APP_URL as repository secrets to build the Play bundle."

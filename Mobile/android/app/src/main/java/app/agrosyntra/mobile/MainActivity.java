@@ -120,8 +120,13 @@ public class MainActivity extends Activity {
         fitSystemBars();
         askPermissions();
         server = prefs().getString(KEY_SERVER, null);
+        if (!BuildConfig.APP_URL.isEmpty()) server = BuildConfig.APP_URL; // the Play build: always the AgroSyntra server
         openSite();
         lookAhead();
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Android 16 (target 36) no longer calls onBackPressed: back goes through this callback (predictive back)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
     }
 
     /** Finds the server in the background while the landing page shows, so "Sign in" opens the app at once. */
@@ -186,6 +191,7 @@ public class MainActivity extends Activity {
 
     /** The latest address the computer announced on the app's channel (ntfy.sh keeps it for 12 hours). */
     private static String announced() {
+        if (!BuildConfig.APP_URL.isEmpty()) return BuildConfig.APP_URL;
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL("https://ntfy.sh/" + BuildConfig.CHANNEL + "/json?poll=1&since=12h").openConnection();
@@ -222,6 +228,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        goBack();
+    }
+
+    /** Back: the web page's history first, then a short menu; on the start screens it closes the app. */
+    private void goBack() {
         if (web != null && web.getParent() != null) {
             if (web.canGoBack()) { web.goBack(); return; }
             new AlertDialog.Builder(this)
@@ -234,7 +245,7 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
-        super.onBackPressed();
+        finish();
     }
 
     // ---------------------------------------------------------------- setup screen
