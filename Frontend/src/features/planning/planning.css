@@ -218,3 +218,46 @@
   .pl-tr > :nth-child(8) { grid-column: 2; grid-row: 2; justify-self: end; font-size: 12.5px; }
   .pl-detail { padding: 12px; }
 }
+
+/* phone schedule: agenda (design A) */
+.pa { display: flex; flex-direction: column; gap: 12px; }
+.pa-sum { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.pa-sum > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pa-sum b { font-size: 14px; font-weight: 600; }
+.pa-sum small { font-size: 12px; color: var(--text-3); }
+.pa-late { padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--pl-late) 12%, transparent); color: color-mix(in srgb, var(--pl-late) 85%, var(--text)); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.pa-filters { display: flex; align-items: center; gap: 6px; }
+.pa-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pa-chips::-webkit-scrollbar { display: none; }
+.pa-chips button { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.pa-chips button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
+.pa-owner { position: relative; flex: none; width: 36px; height: 32px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text-2); }
+.pa-owner.is-on { border-color: var(--accent); color: var(--accent-strong); }
+.pa-owner select { position: absolute; inset: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.pa-sec h2 { margin: 6px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.pa-sec h2.is-late { color: color-mix(in srgb, var(--pl-late) 85%, var(--text)); }
+.pa-sec ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.pa-sec li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.pa-sec li.is-late { border-color: color-mix(in srgb, var(--pl-late) 25%, var(--border)); }
+.pa-date { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.pa-date b { font-size: 17px; font-weight: 600; color: var(--text); }
+.pa-sec li.is-late .pa-date b { color: color-mix(in srgb, var(--pl-late) 85%, var(--text)); }
+.pa-date small { font-size: 11px; color: var(--text-3); }
+.pa-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pa-what b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-what em { font-style: normal; font-weight: 400; color: var(--text-3); }
+.pa-what small { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.pa-ms { flex: none; width: 9px; height: 9px; margin: 0 2px; transform: rotate(45deg); border: 1.5px solid var(--text-2); }
+.pa-more { align-self: center; height: 36px; padding: 0 14px; border: none; background: none; color: var(--accent-strong); font: inherit; font-size: 13px; cursor: pointer; }
+.pa-empty { padding: 16px 4px; }
+.pa-new { position: sticky; bottom: 12px; padding-top: 4px; }
+.pa-new .pl-btn { width: 100%; height: 44px; justify-content: center; border-radius: 12px; font-size: 14px; }
+@media (max-width: 639px) {
+  .pl-title p { display: none; }
+  .pl-head { align-items: center; row-gap: 10px; }
+  .pl-tabs { gap: 2px; padding: 3px; border: none; border-radius: 10px; background: var(--surface-sunken); }
+  .pl-tabs a { flex: 1; text-align: center; padding: 7px 4px; margin: 0; border: none; border-radius: 8px; font-size: 13px; }
+  .pl-tabs a.active { background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
+  .rot-page > .pl-tabs { margin: 0 16px; padding: 3px; }
+}

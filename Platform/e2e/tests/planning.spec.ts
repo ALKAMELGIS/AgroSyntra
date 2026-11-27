@@ -19,16 +19,19 @@ for (const ar of [false, true]) {
     await tabs.scrollIntoViewIfNeeded();
     await tabs.getByRole("link", { name: ar ? "جدول الأعمال" : "Schedule" }).click();
     await expect(page).toHaveURL(/planning\/schedule/);
-    await expect(page.locator(".pl-grow.is-group, .pl-grow.is-empty").first()).toBeVisible();
+    // phones get the agenda, wider screens the Gantt
+    await expect(page.locator(info.project.name === "phone" ? ".pa-sum" : ".pl-grow.is-group, .pl-grow.is-empty").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     // the chart fits the page in the season scale on wide screens; nothing in it is frozen
-    if (info.project.name !== "phone") {
+    if (info.project.name === "phone") {
+      await expect(page.locator(".pa-sec li").first()).toBeVisible();
+    } else {
       const w = await page.locator(".pl-gwrap").evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(w).toBeLessThanOrEqual(2);
     }
     expect(await page.locator(".pl-gantt *").evaluateAll((els) => els.filter((e) => getComputedStyle(e).position === "sticky").length)).toBe(0);
     await page.screenshot({ path: `test-results/schedule-${ar ? "ar" : "en"}-${info.project.name}.png`, fullPage: true });
-    await page.getByRole("button", { name: ar ? "شهر" : "Month" }).click();
+    if (info.project.name !== "phone") await page.getByRole("button", { name: ar ? "شهر" : "Month" }).click();
     await page.screenshot({ path: `test-results/schedule-month-${ar ? "ar" : "en"}-${info.project.name}.png` });
 
     await tabs.getByRole("link", { name: ar ? "الدورة الزراعية" : "Crop rotation" }).click();

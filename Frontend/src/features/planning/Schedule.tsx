@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
 import { cropColor } from "../fields/crops";
+import { PhoneAgenda } from "./PhoneAgenda";
 import { addDays, daysBetween, dm, isLate, kindLabel, L, opDate, today, usePlanning, type FieldPlan, type Op } from "./planningData";
 
 type Data = ReturnType<typeof usePlanning>;
@@ -50,6 +51,11 @@ export function Schedule({ data }: { data: Data }) {
     return () => ro.disconnect();
   }, [loading, season?.id]);
   const t = today();
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)"); const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on); return () => mq.removeEventListener("change", on);
+  }, []);
 
   const shown = plans.filter((p) => (!fieldF || p.field.id === fieldF) && (!ownerF || p.ops.some((o) => o.assignee_id === ownerF)));
   const rows: Row[] = useMemo(() => shown.flatMap((p) => {
@@ -65,6 +71,7 @@ export function Schedule({ data }: { data: Data }) {
 
   if (loading) return <div className="pl-loading" />;
   if (!season) return <p className="pl-muted" style={{ padding: 24 }}>{L("Create a season first.", "أنشئ موسماً أولاً.")}</p>;
+  if (phone) return <PhoneAgenda plans={plans} names={names} />;
 
   const start = season.start_date, end = season.end_date, days = Math.max(1, daysBetween(start, end) + 1);
   const taskW = avail < 640 ? 168 : avail < 900 ? 264 : TASKW;
