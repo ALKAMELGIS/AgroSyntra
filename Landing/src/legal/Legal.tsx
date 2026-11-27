@@ -32,7 +32,7 @@ export function Legal({ id }: { id: DocId }) {
         <p className="legal-updated">{ar ? "تاريخ السريان" : "Effective"}: {doc.updated}</p>
         <p className="legal-intro">{doc.intro}</p>
         {doc.sections.map((s) => (
-          <section key={s.h}>
+          <section key={s.h} id={s.id}>
             <h2>{s.h}</h2>
             {s.p?.map((t) => <p key={t}>{t}</p>)}
             {s.li && <ul>{s.li.map((t) => <li key={t}>{t}</li>)}</ul>}
