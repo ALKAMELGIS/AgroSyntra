@@ -30,3 +30,4 @@ pyogrio==0.13.0  # File Geodatabase, GeoPackage (GDAL)
 arabic-reshaper==3.0.0  # Arabic shaping for PDF reports
 python-bidi==0.6.6  # right-to-left ordering for PDF reports
 sentry-sdk==2.19.2
+onnxruntime==1.26.0  # Sentinel-2 5 m super-resolution (CESBIO CARN model, CPU)

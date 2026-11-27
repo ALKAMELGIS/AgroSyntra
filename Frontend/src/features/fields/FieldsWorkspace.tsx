@@ -114,6 +114,7 @@ export default function FieldsWorkspace() {
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [contrast, setContrast] = useLocalState("ags.ix.contrast.v2", false);
+  const [superRes, setSuperRes] = useLocalState("ags.ix.superres.v1", false);
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
@@ -295,8 +296,8 @@ export default function FieldsWorkspace() {
     setTool,
     fieldPanel: selected ? fieldPanel : "closed" as FieldPanelMode,
     setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, period, setPeriod, indexLayerVisible, setIndexLayerVisible,
-    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast,
-  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast]);
+    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast, superRes, setSuperRes,
+  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, superRes, setSuperRes]);
 
   const analysisOnMap = Boolean(layers.zones);
   const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {

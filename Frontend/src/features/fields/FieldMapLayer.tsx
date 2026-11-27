@@ -10,6 +10,7 @@ import { INDEX_INFO, observationImage, observationMapReady, pickBestObservation,
 import { zoneName } from "./tabs/ZonesTab";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { compositeOf, isIndexLayer, useWorkspace, type Composite } from "./workspace";
+import { superResOf, type Corners4 } from "./superres";
 
 function obsIndexMatches(o: Observation | null | undefined, indexKey: string): boolean {
   if (!o) return false;
@@ -28,6 +29,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     setLayers,
     statusOpen,
     contrast,
+    superRes,
   } = useWorkspace();
   /** The Satellite tab owns the observation while it is open; otherwise this component drives the map itself. */
   const statusDrivesObs = statusOpen;
@@ -278,18 +280,28 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
         return () => { cancelled = true; };
       }
 
-      const obsImg = observationImage(o, contrast);
-      imageUrl(obsImg).then((u) => {
-        if (cancelled) {
-          releaseImageUrl(obsImg);
-          return;
-        }
+      // 5 m (AI-enhanced): the same date and index through the super-resolution model; the 10 m picture stays on
+      // the map until the 5 m one is ready, and comes back if it fails
+      let held: string | null = null;
+      const show = (path: string, corners: Corners4) => imageUrl(path).then((u) => {
+        if (cancelled) { releaseImageUrl(path); return; }
+        if (held && held !== path) releaseImageUrl(held);
+        held = path;
         overlayUrl.current = u;
-        setLayers({ overlay: { url: u, corners: o.corners! }, productivityZones: null, imageryLegend: null });
-      }).catch(() => setLayers({ overlay: null }));
+        setLayers({ overlay: { url: u, corners }, productivityZones: null, imageryLegend: null });
+      });
+      const obsImg = observationImage(o, contrast);
+      void show(obsImg, o.corners!).catch(() => setLayers({ overlay: null }));
+      if (superRes && can("analysis:run")) {
+        void superResOf(field.id, o.scene_id, o.index).then((sr) => {
+          if (cancelled) return;
+          const path = contrast && sr.contrast_url ? sr.contrast_url : sr.image_url;
+          return show(path, sr.corners);
+        }).catch(() => undefined);
+      }
       return () => {
         cancelled = true;
-        releaseImageUrl(obsImg);
+        if (held) releaseImageUrl(held);
         clearOverlay();
       };
     }
@@ -307,6 +319,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     activeObservation?.scene_id,
     activeObservation?.p10,
     contrast,
+    superRes,
     liveCfg,
     scenes.data,
     zoneMaps.data,

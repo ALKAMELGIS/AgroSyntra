@@ -490,6 +490,12 @@
 }
 [data-theme="dark"] .ixd-bar { background: rgba(22, 27, 34, .96); color: #fff; }
 .ixd-pick { position: relative; flex: none; }
+/* 10 m | ✦ 5 m: the resolution of the map image; 5 m is AI-enhanced (super-resolution) */
+.ixd-res { flex: none; display: inline-flex; padding: 2px; border-radius: 99px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.ixd-res button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: none; border-radius: 99px; background: none; color: inherit; font-size: 12px; font-weight: 600; opacity: .7; cursor: pointer; white-space: nowrap; }
+.ixd-res button[aria-pressed="true"] { background: var(--surface); color: var(--text); opacity: 1; box-shadow: 0 0 0 1px var(--border); }
+.ixd-res button[aria-pressed="true"] svg { color: var(--accent-strong); }
+.ixd-res button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .ixd-pick-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 12px; border: none; border-radius: 99px; cursor: pointer;
   background: var(--accent-soft); color: inherit; font-size: 13px; white-space: nowrap;
@@ -2212,3 +2218,8 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .fc-kpi:nth-child(odd) { border-inline-start: 0; padding-inline-start: 0; }
   .fc-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
 }
+/* field page preview: index picker and the 10 m | 5 m switch side by side over the image */
+.fp-prev-tools { display: inline-flex; align-items: center; gap: 6px; }
+.fp-prev-tools .ixd-res { background: rgba(14, 18, 16, .72); color: #fff; backdrop-filter: blur(6px); }
+.fp-prev-tools .ixd-res button[aria-pressed="true"] { background: #fff; color: #0E1210; box-shadow: none; }
+.fp-prev-tools .ixd-res button[aria-pressed="true"] svg { color: #115A39; }

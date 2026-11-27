@@ -17,7 +17,8 @@ import { currentLang } from "@/lib/i18n";
 import { date, iso } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
-import { IndexPicker } from "../IndexDock";
+import { IndexPicker, ResolutionToggle } from "../IndexDock";
+import { superResOf, type SuperRes } from "../superres";
 import { INDEX_INFO, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
@@ -80,7 +81,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod } = useWorkspace();
+  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod, superRes } = useWorkspace();
   const info = INDEX_INFO[ix];
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
@@ -170,7 +171,16 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       if (fresh.date < period.start || fresh.date > period.end) setPeriod({ range: [ymd(new Date(Date.parse(`${fresh.date}T00:00:00`) - 60 * 864e5)), ymd(new Date(Math.min(Date.now(), Date.parse(`${fresh.date}T00:00:00`) + 60 * 864e5)))] });
     } catch (e) { toast(errorMessage(e), true); }
   };
-  const idxSrc = usePath(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
+  // 5 m (AI-enhanced) when chosen: the same date and index through the super-resolution model, 10 m until it is ready
+  const [sr, setSr] = useState<SuperRes | null>(null);
+  useEffect(() => {
+    setSr(null);
+    if (!superRes || !cur || !observationMapReady(cur)) return;
+    let live = true;
+    superResOf(field.id, cur.scene_id, cur.index).then((r) => { if (live) setSr(r); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [superRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
@@ -269,7 +279,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${cur ? `, ${date(cur.date)}` : ""}`}
-          topLeft={<IndexPicker variant="dark" up={false} />} overlayUrl={idxSrc} corners={cur?.corners ?? null}
+          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={idxSrc} corners={sr?.corners ?? cur?.corners ?? null}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
           placeholder={cur && !idxSrc ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />

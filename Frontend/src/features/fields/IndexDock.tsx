@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock } from "lucide-react";
+import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { Floating } from "@/design-system/Floating";
 import { api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type Scene } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { currentLang } from "@/lib/i18n";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { IndexScale } from "@/gis/IndexScale";
@@ -193,6 +194,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
       </div>
       <div className="ixd-bar">
         <IndexPicker />
+        <ResolutionToggle />
         {comp ? (
           <div className="ixd-legend"><span className="num">{COMPOSITES.find((c) => c.id === comp)!.bands}</span><span className="subtle">{COMPOSITES.find((c) => c.id === comp)!.desc}</span></div>
         ) : (
@@ -210,6 +212,28 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 10 m (Sentinel-2's own pixels) or 5 m from the CESBIO super-resolution model, marked as AI-enhanced. Shown only when
+ *  the server has the model; the 5 m image of a date costs credits once and is kept. */
+export function ResolutionToggle() {
+  const { superRes, setSuperRes } = useWorkspace();
+  const { can } = useAuth();
+  const info = useApi<{ available: boolean; credits: number; model: { name: string } }>("/superres/info", []);
+  if (!info.data?.available || !can("analysis:run")) return null;
+  const ar = currentLang() === "ar";
+  const n = info.data.credits;
+  const tip = ar
+    ? `صورة 5 م محسّنة بالذكاء الاصطناعي (${info.data.model.name}). خطوط الزراعة والمسارات والحواف أوضح؛ التفاصيل يقدّرها النموذج ولا تقيسها. ${n} رصيد لكل تاريخ، ومجاناً عند فتحها مرة أخرى.`
+    : `AI-enhanced 5 m image (${info.data.model.name}). Sharper rows, tracks and edges; the detail is estimated by the model, not measured. ${n} credits per date, free when opened again.`;
+  return (
+    <div className="ixd-res" role="group" aria-label={ar ? "دقة الصورة" : "Image resolution"} data-no-i18n>
+      <button type="button" aria-pressed={!superRes} onClick={() => setSuperRes(false)} title={ar ? "بكسلات Sentinel-2 بدقة 10 م" : "Sentinel-2 pixels, 10 m"}>{ar ? "10 م" : "10 m"}</button>
+      <button type="button" aria-pressed={superRes} onClick={() => setSuperRes(true)} title={tip} aria-label={ar ? `5 م، محسّنة بالذكاء الاصطناعي. ${tip}` : `5 m, AI-enhanced. ${tip}`}>
+        <Sparkles size={12} aria-hidden /><span className="num">{ar ? "5 م" : "5 m"}</span>
+      </button>
     </div>
   );
 }

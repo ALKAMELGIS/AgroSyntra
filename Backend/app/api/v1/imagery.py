@@ -21,7 +21,7 @@ from app.core.errors import BadRequest
 from app.core.permissions import Perm
 from app.models import Field, GisLayer, IndexObservation, Job
 from app.schemas.common import AnalysisIn, JobOut, TimeseriesIn
-from app.services import billing, credits, geo, indices, jobs, live_tiles, sentinel, storage
+from app.services import billing, credits, geo, indices, jobs, live_tiles, sentinel, settings_store, storage, superres
 
 log = logging.getLogger("agrosyntra.imagery")
 router = APIRouter(tags=["remote sensing"])
@@ -157,6 +157,55 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
         obs = jobs.save_observation(ctx.db, ctx.org.id, f.id, scene, body.index, result)
         ctx.db.commit()
     return {**obs_out(obs), "range": result["range"], "range_contrast": result.get("range_contrast"), "cached": False}
+
+
+# ------------------------------------------------------------------ 5 m super-resolution
+def _sr_key(org_id, field_id, scene_id: str, index: str) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in f"{scene_id}-{index}")
+    return f"orgs/{org_id}/superres/{field_id}/{safe}"
+
+
+@router.get("/superres/info")
+def superres_info(ctx: OrgContext = Depends(get_org_context)):
+    """Whether this server can make 5 m images, the model behind them and what one costs."""
+    return {"available": superres.available(), "model": superres.MODEL, "credits": settings_store.credit_cost(ctx.db, "superres")}
+
+
+@router.post("/fields/{field_id}/superres")
+def superres_analysis(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
+    """One date and index of a field at 5 m (CESBIO CARN model, AI-enhanced). Stored per field · date · index, so
+    opening it again is free."""
+    import json
+
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
+    key = _sr_key(ctx.org.id, f.id, body.scene_id, body.index)
+    base = f"/api/v1/fields/{f.id}/superres/image?scene_id={body.scene_id}&index={body.index}"
+    with _analysis_lock(f"sr:{f.id}:{body.scene_id}:{body.index}"):
+        if storage.exists(f"{key}.json") and storage.exists(f"{key}.png"):
+            urls = {"image_url": base, "contrast_url": f"{base}&stretch=contrast" if storage.exists(f"{key}-c.png") else None}
+            return {**json.loads(storage.get(f"{key}.json")), **urls, "cached": True}
+        scene = sentinel.get_scene(body.scene_id)
+        with credits.metered(ctx.db, ctx.org.id, "superres", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}:5m", platform=ctx.platform):
+            r = superres.analyze(scene, geo.from_db(f.geom), body.index)
+        storage.put_at(f"{key}.png", r["png"])
+        if r.get("png_contrast"):
+            storage.put_at(f"{key}-c.png", r["png_contrast"])
+        meta = {k: r.get(k) for k in ("stats", "corners", "range", "range_contrast", "resolution_m", "enhanced", "model", "licence")}
+        meta |= {"scene_id": body.scene_id, "index": body.index, "date": scene.get("date")}
+        storage.put_at(f"{key}.json", json.dumps(meta).encode())
+    return {**meta, "image_url": base, "contrast_url": f"{base}&stretch=contrast" if r.get("png_contrast") else None, "cached": False}
+
+
+@router.get("/fields/{field_id}/superres/image")
+def superres_image(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read)),
+                   stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$")):
+    get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    key = _sr_key(ctx.org.id, field_id, scene_id, index)
+    path = f"{key}-c.png" if stretch == "contrast" and storage.exists(f"{key}-c.png") else f"{key}.png"
+    if not storage.exists(path):
+        raise BadRequest("No 5 m image yet for this date")
+    return Response(storage.get(path), media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/fields/{field_id}/observations")

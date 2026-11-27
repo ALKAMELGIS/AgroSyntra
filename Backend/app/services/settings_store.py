@@ -8,6 +8,7 @@ from app.models import PlatformSetting
 DEFAULTS: dict[str, Any] = {
     "credit_costs": {
         "index_analysis": 1,
+        "superres": 2,
         "timeseries": 3,
         "productivity_zones": 5,
         "prescription_export": 2,
