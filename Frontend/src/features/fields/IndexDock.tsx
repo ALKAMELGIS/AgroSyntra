@@ -11,7 +11,7 @@ import { IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
-import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite } from "./workspace";
+import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite, type ImageRes } from "./workspace";
 
 /** A date in the strip: an analysed observation and/or a catalogue scene not analysed yet for this index. */
 type Card = { key: string; date: string; sceneId: string; obs: Observation | null; cloud: number | null };
@@ -216,24 +216,34 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
   );
 }
 
-/** 10 m (Sentinel-2's own pixels) or 5 m from the CESBIO super-resolution model, marked as AI-enhanced. Shown only when
- *  the server has the model; the 5 m image of a date costs credits once and is kept. */
+/** 10 m (Sentinel-2's own pixels), 5 m or 2.5 m (the default) from the CESBIO super-resolution models, marked as
+ *  AI-enhanced. Layers that need red edge or SWIR come at 5 m when 2.5 is chosen. Shown only when the server has the
+ *  models; each date's enhanced image costs credits once and is kept. */
 export function ResolutionToggle() {
-  const { superRes, setSuperRes } = useWorkspace();
+  const { imageRes, setImageRes, activeIndex } = useWorkspace();
   const { can } = useAuth();
-  const info = useApi<{ available: boolean; credits: number; model: { name: string } }>("/superres/info", []);
+  const info = useApi<{ available: boolean; credits: number; models: Record<string, { name: string; bands: string[] }> }>("/superres/info", []);
   if (!info.data?.available || !can("analysis:run")) return null;
   const ar = currentLang() === "ar";
   const n = info.data.credits;
-  const tip = ar
-    ? `صورة 5 م محسّنة بالذكاء الاصطناعي (${info.data.model.name}). خطوط الزراعة والمسارات والحواف أوضح؛ التفاصيل يقدّرها النموذج ولا تقيسها. ${n} رصيد لكل تاريخ، ومجاناً عند فتحها مرة أخرى.`
-    : `AI-enhanced 5 m image (${info.data.model.name}). Sharper rows, tracks and edges; the detail is estimated by the model, not measured. ${n} credits per date, free when opened again.`;
-  return (
-    <div className="ixd-res" role="group" aria-label={ar ? "دقة الصورة" : "Image resolution"} data-no-i18n>
-      <button type="button" aria-pressed={!superRes} onClick={() => setSuperRes(false)} title={ar ? "بكسلات Sentinel-2 بدقة 10 م" : "Sentinel-2 pixels, 10 m"}>{ar ? "10 م" : "10 m"}</button>
-      <button type="button" aria-pressed={superRes} onClick={() => setSuperRes(true)} title={tip} aria-label={ar ? `5 م، محسّنة بالذكاء الاصطناعي. ${tip}` : `5 m, AI-enhanced. ${tip}`}>
-        <Sparkles size={12} aria-hidden /><span className="num">{ar ? "5 م" : "5 m"}</span>
+  const m = (r: string) => info.data!.models?.[r]?.name ?? "";
+  const needsRedEdge = !!INDEX_INFO[activeIndex] && !["ndvi", "evi", "gndvi", "vari", "savi", "msavi", "ndwi", "cigreen"].includes(activeIndex);
+  const tip = (r: 5 | 2.5) => ar
+    ? `صورة ${r === 5 ? "5" : "2.5"} م محسّنة بالذكاء الاصطناعي (${m(r === 5 ? "5" : "2.5")}). التفاصيل يقدّرها النموذج ولا تقيسها.${r === 2.5 ? " المؤشرات التي تحتاج الحافة الحمراء أو SWIR تأتي بدقة 5 م." : ""} ${n} رصيد لكل تاريخ، ومجاناً عند فتحها مرة أخرى.`
+    : `AI-enhanced ${r} m image (${m(r === 5 ? "5" : "2.5")}). The detail is estimated by the model, not measured.${r === 2.5 ? " Layers that need red edge or SWIR come at 5 m." : ""} ${n} credits per date, free when opened again.`;
+  const opt = (r: ImageRes) => {
+    const label = r === 10 ? "10" : r === 5 ? "5" : "2.5";
+    const unit = ar ? "م" : "m";
+    const t = r === 10 ? (ar ? "بكسلات Sentinel-2 بدقة 10 م" : "Sentinel-2 pixels, 10 m") : tip(r);
+    return (
+      <button key={r} type="button" aria-pressed={imageRes === r} onClick={() => setImageRes(r)} title={t} aria-label={`${label} ${unit}. ${t}`}>
+        {r !== 10 && <Sparkles size={11} aria-hidden />}<span className="num">{label}</span><span className="ixd-res-u">{unit}</span>
       </button>
+    );
+  };
+  return (
+    <div className={`ixd-res ${imageRes === 2.5 && needsRedEdge ? "is-fallback" : ""}`} role="group" aria-label={ar ? "دقة الصورة" : "Image resolution"} data-no-i18n>
+      {opt(10)}{opt(5)}{opt(2.5)}
     </div>
   );
 }

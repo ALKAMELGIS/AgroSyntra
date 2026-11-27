@@ -81,7 +81,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod, superRes } = useWorkspace();
+  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod, imageRes } = useWorkspace();
   const info = INDEX_INFO[ix];
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
@@ -175,11 +175,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const [sr, setSr] = useState<SuperRes | null>(null);
   useEffect(() => {
     setSr(null);
-    if (!superRes || !cur || !observationMapReady(cur)) return;
+    if (imageRes === 10 || !cur || !observationMapReady(cur)) return;
     let live = true;
-    superResOf(field.id, cur.scene_id, cur.index).then((r) => { if (live) setSr(r); }).catch(() => undefined);
+    superResOf(field.id, cur.scene_id, cur.index, imageRes).then((r) => { if (live) setSr(r); }).catch(() => undefined);
     return () => { live = false; };
-  }, [superRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [imageRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
   const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);

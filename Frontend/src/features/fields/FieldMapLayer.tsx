@@ -29,7 +29,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     setLayers,
     statusOpen,
     contrast,
-    superRes,
+    imageRes,
   } = useWorkspace();
   /** The Satellite tab owns the observation while it is open; otherwise this component drives the map itself. */
   const statusDrivesObs = statusOpen;
@@ -292,8 +292,8 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       });
       const obsImg = observationImage(o, contrast);
       void show(obsImg, o.corners!).catch(() => setLayers({ overlay: null }));
-      if (superRes && can("analysis:run")) {
-        void superResOf(field.id, o.scene_id, o.index).then((sr) => {
+      if (imageRes !== 10 && can("analysis:run")) {
+        void superResOf(field.id, o.scene_id, o.index, imageRes).then((sr) => {
           if (cancelled) return;
           const path = contrast && sr.contrast_url ? sr.contrast_url : sr.image_url;
           return show(path, sr.corners);
@@ -319,7 +319,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     activeObservation?.scene_id,
     activeObservation?.p10,
     contrast,
-    superRes,
+    imageRes,
     liveCfg,
     scenes.data,
     zoneMaps.data,

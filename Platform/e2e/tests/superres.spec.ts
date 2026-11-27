@@ -11,7 +11,8 @@ for (const ar of [false, true]) {
     const asked: string[] = [];
     await page.route("**/api/v1/fields/*/superres", async (route) => {
       const body = route.request().postDataJSON() as { scene_id: string; index: string };
-      asked.push(`${body.scene_id}:${body.index}`);
+      const b2 = body as { scene_id: string; index: string; resolution?: number };
+      asked.push(`${b2.scene_id}:${b2.index}:${b2.resolution}`);
       await route.fulfill({ json: { image_url: "/api/v1/stub-5m.png", contrast_url: null, corners: [[36, 50.01], [36.01, 50.01], [36.01, 50], [36, 50]], stats: { mean: 0.6 }, resolution_m: 5, enhanced: true, model: "CARN", cached: false } });
     });
     await page.route("**/api/v1/stub-5m.png", (route) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") }));
@@ -21,18 +22,34 @@ for (const ar of [false, true]) {
     const pick = async () => { await page.locator(".ixd-res:visible").first().waitFor({ timeout: 30_000 }); return (await page.locator(".fp-prev-tools .ixd-res").isVisible()) ? page.locator(".fp-prev-tools .ixd-res") : page.locator(".ixd-bar .ixd-res"); };
     const res = await pick();
     await expect(res).toBeVisible({ timeout: 30_000 });
-    const five = res.getByRole("button", { name: ar ? /^5 م/ : /^5 m/ });
-    await expect(res.getByRole("button", { name: ar ? "10 م" : "10 m" })).toHaveAttribute("aria-pressed", "true");
-    await five.click();
-    await expect(five).toHaveAttribute("aria-pressed", "true");
+    // 2.5 m is the default: the enhanced image is asked for at once
+    const btn = (r: string) => res.getByRole("button", { name: new RegExp(`^${r.replace(".", "\\.")} ${ar ? "م" : "m"}`) });
+    await expect(btn("2.5")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
-    expect(asked[0]).toMatch(/:(ndvi|[a-z]+)$/);
+    expect(asked[0]).toMatch(/:2\.5$/);
+    // nothing overlaps: the controls of each bar, and the three resolution buttons, are clear of each other
+    for (const group of [".ixd-bar:visible", ".fp-prev-tools:visible", ".ixd-res:visible"]) {
+      const sets = await page.locator(group).evaluateAll((els) => els.map((el) => [...el.children].filter((c) => (c as HTMLElement).offsetParent !== null)
+        .map((c) => { const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: (c as HTMLElement).className || c.tagName }; })));
+      for (const boxes of sets) for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const p = boxes[i], q = boxes[j];
+        const hit = Math.min(p.r, q.r) - Math.max(p.l, q.l) > 1 && Math.min(p.b, q.b) - Math.max(p.t, q.t) > 1;
+        expect(hit, `${group}: ${p.n} overlaps ${q.n}`).toBe(false);
+      }
+    }
+    // the bar stays inside the screen
+    const vw = page.viewportSize()!.width;
+    for (const r of await page.locator(".ixd-bar:visible, .fp-prev-tools:visible").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+      expect(r.left).toBeGreaterThanOrEqual(-1); expect(r.right).toBeLessThanOrEqual(vw + 1);
+    }
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `test-results/superres-${ar ? "ar" : "en"}-${info.project.name}.png` });
-    // remembered on the next visit
+    // the choice is remembered on the next visit
+    await btn("10").click();
+    await expect(btn("10")).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     const again = await pick();
-    await expect(again.getByRole("button", { name: ar ? /^5 م/ : /^5 m/ })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
-    await again.getByRole("button", { name: ar ? "10 م" : "10 m" }).click();
+    await expect(again.getByRole("button", { name: new RegExp(`^10 ${ar ? "م" : "m"}`) })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await again.getByRole("button", { name: new RegExp(`^2\\.5 ${ar ? "م" : "m"}`) }).click();
   });
 }

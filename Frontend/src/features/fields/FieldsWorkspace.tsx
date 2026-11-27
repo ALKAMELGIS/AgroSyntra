@@ -35,7 +35,7 @@ import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
 import {
   defaultLayerState, emptyLayers, mapLayerForIndex, Workspace,
-  isIndexLayer, type FieldMapLabel, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx, COMPOSITES } from "./workspace";
+  isIndexLayer, type FieldMapLabel, type ImageRes, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx, COMPOSITES } from "./workspace";
 import "./fields.css";
 import "./workspace.css";
 
@@ -114,7 +114,7 @@ export default function FieldsWorkspace() {
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [contrast, setContrast] = useLocalState("ags.ix.contrast.v2", false);
-  const [superRes, setSuperRes] = useLocalState("ags.ix.superres.v1", false);
+  const [imageRes, setImageRes] = useLocalState<ImageRes>("ags.ix.res.v1", 2.5);
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
@@ -296,8 +296,8 @@ export default function FieldsWorkspace() {
     setTool,
     fieldPanel: selected ? fieldPanel : "closed" as FieldPanelMode,
     setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, period, setPeriod, indexLayerVisible, setIndexLayerVisible,
-    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast, superRes, setSuperRes,
-  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, superRes, setSuperRes]);
+    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast, imageRes, setImageRes,
+  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, imageRes, setImageRes]);
 
   const analysisOnMap = Boolean(layers.zones);
   const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {

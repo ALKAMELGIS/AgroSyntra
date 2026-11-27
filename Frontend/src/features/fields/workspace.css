@@ -494,6 +494,7 @@
 .ixd-res { flex: none; display: inline-flex; padding: 2px; border-radius: 99px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .ixd-res button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: none; border-radius: 99px; background: none; color: inherit; font-size: 12px; font-weight: 600; opacity: .7; cursor: pointer; white-space: nowrap; }
 .ixd-res button[aria-pressed="true"] { background: var(--surface); color: var(--text); opacity: 1; box-shadow: 0 0 0 1px var(--border); }
+.ixd-res-u { font-weight: 500; opacity: .8; }
 .ixd-res button[aria-pressed="true"] svg { color: var(--accent-strong); }
 .ixd-res button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .ixd-pick-btn {
@@ -607,7 +608,8 @@
 .fp-pager button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
 .fp-pager button:disabled { opacity: .35; cursor: default; }
 .fp-previews .fd-preview { aspect-ratio: 16 / 9.5; border-radius: 14px; }
-.fd-preview-tl { position: absolute; top: 10px; left: 10px; z-index: 6; }
+.fd-preview-tl { position: absolute; top: 10px; inset-inline-start: 10px; inset-inline-end: 56px; z-index: 6; display: flex; pointer-events: none; } /* stops before the expand button */
+.fd-preview-tl > * { pointer-events: auto; }
 .fd-preview-legend {
   position: absolute; left: 10px; bottom: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 99px;
   background: rgba(14, 18, 16, .78); color: #fff; font-size: 11px; font-weight: 600; backdrop-filter: blur(6px);
@@ -2223,3 +2225,20 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .fp-prev-tools .ixd-res { background: rgba(14, 18, 16, .72); color: #fff; backdrop-filter: blur(6px); }
 .fp-prev-tools .ixd-res button[aria-pressed="true"] { background: #fff; color: #0E1210; box-shadow: none; }
 .fp-prev-tools .ixd-res button[aria-pressed="true"] svg { color: #115A39; }
+
+/* the index bar never overlaps itself: wide enough → one pill row; narrower → it wraps, the colour scale takes its own
+   full-width second row and the clouds key steps out (the map shows clouds as clouds) */
+@media (max-width: 760px) {
+  .ixd-bar { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 6px; column-gap: 6px; padding: 6px; border-radius: 18px; align-self: stretch; }
+  .ixd-bar .ixd-legend { order: 10; flex: 1 1 100%; justify-content: center; padding: 0 6px 2px; }
+  .ixd-bar .ixd-ramp { flex: 1 1 auto; width: auto; max-width: 360px; }
+  .ixd-bar .ixd-clouds { display: none; }
+  .ixd-bar .ixd-res { margin-inline-start: auto; }
+  .ixd-bar .ixd-save { order: 5; }
+}
+@media (max-width: 380px) {
+  .ixd-res button { padding: 0 7px; }
+  .ixd-res-u { display: none; }
+}
+/* the field page preview: picker and resolution wrap under each other before they reach the expand button */
+.fp-prev-tools { flex-wrap: wrap; row-gap: 6px; min-width: 0; }

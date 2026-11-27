@@ -157,13 +157,16 @@ export type WorkspaceCtx = {
   /** Index rasters drawn with the field's own 2–98 % stretch ("Contrasted") instead of the absolute scale. */
   contrast: boolean;
   setContrast: (v: boolean) => void;
-  /** Index rasters at 5 m from the super-resolution model (AI-enhanced) instead of Sentinel-2's own 10 m. */
-  superRes: boolean;
-  setSuperRes: (v: boolean) => void;
+  /** Resolution of the index raster: Sentinel-2's own 10 m, or 5 / 2.5 m from the super-resolution models (AI-enhanced;
+   *  layers that need red edge or SWIR come at 5 m when 2.5 is chosen). */
+  imageRes: ImageRes;
+  setImageRes: (v: ImageRes) => void;
   /** The date range charts and analyses use, kept while moving between fields and views (null: the view's default). */
   period: { range: [string, string]; label?: string } | null;
   setPeriod: (p: { range: [string, string]; label?: string } | null) => void;
 };
+
+export type ImageRes = 10 | 5 | 2.5;
 
 export const Workspace = createContext<WorkspaceCtx>({
   layers: emptyLayers,
@@ -189,7 +192,7 @@ export const Workspace = createContext<WorkspaceCtx>({
   statusOpen: false,
   setStatusOpen: () => {},
   contrast: false,
-  setContrast: () => {}, superRes: false, setSuperRes: () => {},
+  setContrast: () => {}, imageRes: 2.5, setImageRes: () => {},
 });
 export const useWorkspace = () => useContext(Workspace);
 

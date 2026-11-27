@@ -160,34 +160,41 @@ def _analyze(f, body: AnalysisIn, ctx: OrgContext):
 
 
 # ------------------------------------------------------------------ 5 m super-resolution
-def _sr_key(org_id, field_id, scene_id: str, index: str) -> str:
-    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in f"{scene_id}-{index}")
+class SuperResIn(AnalysisIn):
+    resolution: float = PField(default=2.5, description="2.5 (blue/green/red/NIR layers) or 5 m (all bands)")
+
+
+def _sr_key(org_id, field_id, scene_id: str, index: str, res: float = 5.0) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in f"{scene_id}-{index}-{res:g}m")
     return f"orgs/{org_id}/superres/{field_id}/{safe}"
 
 
 @router.get("/superres/info")
 def superres_info(ctx: OrgContext = Depends(get_org_context)):
     """Whether this server can make 5 m images, the model behind them and what one costs."""
-    return {"available": superres.available(), "model": superres.MODEL, "credits": settings_store.credit_cost(ctx.db, "superres")}
+    return {"available": superres.available(), "model": superres.MODEL, "credits": settings_store.credit_cost(ctx.db, "superres"),
+            "models": {f"{r:g}": {"name": m["name"], "bands": m["bands"]} for r, m in superres.MODELS.items()}}
 
 
 @router.post("/fields/{field_id}/superres")
-def superres_analysis(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
-    """One date and index of a field at 5 m (CESBIO CARN model, AI-enhanced). Stored per field · date · index, so
-    opening it again is free."""
+def superres_analysis(field_id: uuid.UUID, body: SuperResIn, ctx: OrgContext = Depends(require(Perm.analysis_run))):
+    """One date and index of a field at 2.5 m (blue / green / red / NIR layers) or 5 m (the others), AI-enhanced by
+    the CESBIO models. Stored per field · date · index · resolution, so opening it again is free."""
     import json
 
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
-    key = _sr_key(ctx.org.id, f.id, body.scene_id, body.index)
-    base = f"/api/v1/fields/{f.id}/superres/image?scene_id={body.scene_id}&index={body.index}"
+    need = list(indices.COMPOSITES[body.index]) if body.index in indices.COMPOSITES else list(indices.INDEX_BANDS[body.index])
+    res = superres.model_for(need, body.resolution)
+    key = _sr_key(ctx.org.id, f.id, body.scene_id, body.index, res)
+    base = f"/api/v1/fields/{f.id}/superres/image?scene_id={body.scene_id}&index={body.index}&resolution={res:g}"
     with _analysis_lock(f"sr:{f.id}:{body.scene_id}:{body.index}"):
         if storage.exists(f"{key}.json") and storage.exists(f"{key}.png"):
             urls = {"image_url": base, "contrast_url": f"{base}&stretch=contrast" if storage.exists(f"{key}-c.png") else None}
             return {**json.loads(storage.get(f"{key}.json")), **urls, "cached": True}
         scene = sentinel.get_scene(body.scene_id)
         with credits.metered(ctx.db, ctx.org.id, "superres", user_id=ctx.user.id, reference=f"field:{f.id}:{body.scene_id}:{body.index}:5m", platform=ctx.platform):
-            r = superres.analyze(scene, geo.from_db(f.geom), body.index)
+            r = superres.analyze(scene, geo.from_db(f.geom), body.index, res)
         storage.put_at(f"{key}.png", r["png"])
         if r.get("png_contrast"):
             storage.put_at(f"{key}-c.png", r["png_contrast"])
@@ -199,9 +206,9 @@ def superres_analysis(field_id: uuid.UUID, body: AnalysisIn, ctx: OrgContext = D
 
 @router.get("/fields/{field_id}/superres/image")
 def superres_image(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                   stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$")):
+                   stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$"), resolution: float = 5.0):
     get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    key = _sr_key(ctx.org.id, field_id, scene_id, index)
+    key = _sr_key(ctx.org.id, field_id, scene_id, index, resolution)
     path = f"{key}-c.png" if stretch == "contrast" and storage.exists(f"{key}-c.png") else f"{key}.png"
     if not storage.exists(path):
         raise BadRequest("No 5 m image yet for this date")
