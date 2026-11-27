@@ -3,6 +3,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -180,6 +181,43 @@ def update_me(body: MeUpdate, user: User = Depends(get_current_user), db: Sessio
         setattr(user, k, v)
     db.commit()
     return me_payload(db, user)
+
+
+class AccountDeleteIn(BaseModel):
+    password: str
+    confirm_email: str
+
+
+@router.post("/me/delete", status_code=204)
+def delete_account(body: AccountDeleteIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Close the account for good (App Store 5.1.1(v), Google Play account deletion). Organisations where this person
+    is the only member are deleted with all their farm data and files; in shared ones only their membership goes. An
+    organisation whose only owner this person is, but which has other members, blocks it: ownership is handed over first."""
+    from sqlalchemy import delete as sql_delete
+
+    from app.services import storage
+
+    if (body.confirm_email or "").strip().lower() != user.email.lower():
+        raise BadRequest("Type your email address to confirm")
+    if not verify_password(body.password, user.password_hash):
+        raise BadRequest("Password is incorrect")
+    if user.is_superadmin and db.scalar(select(func.count()).select_from(User).where(User.is_superadmin.is_(True), User.id != user.id)) == 0:
+        raise Conflict("You are the only platform owner: make another person owner first")
+    alone, blocked = [], []
+    for m in db.scalars(select(Membership).where(Membership.user_id == user.id)):
+        others = list(db.scalars(select(Membership).where(Membership.org_id == m.org_id, Membership.user_id != user.id)))
+        if not others:
+            alone.append(m.org_id)
+        elif m.role == Role.owner and not any(o.role == Role.owner for o in others):
+            blocked.append(db.get(Organization, m.org_id).name)
+    if blocked:
+        raise Conflict("Make another member owner of " + ", ".join(blocked) + " first, or remove the other members")
+    audit(db, "user.deleted", actor_id=None, target_type="user", target_id=str(user.id))
+    for org_id in alone:
+        storage.delete_prefix(f"orgs/{org_id}")
+        db.execute(sql_delete(Organization).where(Organization.id == org_id))  # the database cascades to every farm table
+    db.execute(sql_delete(User).where(User.id == user.id))
+    db.commit()
 
 
 @router.post("/change-password", status_code=204)

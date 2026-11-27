@@ -11,6 +11,7 @@ import { getLang, setLang } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import { Notifications } from "./Notifications";
 import { ReportDelivery } from "./ReportDelivery";
+import { DeleteAccount } from "./DeleteAccount";
 import "./settings.css";
 
 type Org = { id: string; name: string; country: string | null; billing_email: string | null; timezone: string | null; work_start_h: number; work_end_h: number };
@@ -71,7 +72,7 @@ export default function SettingsPage() {
 
   const sections = useMemo(() => [
     { id: "profile" as const, label: "Profile", desc: "Your name and how the app looks", icon: <UserRound size={17} /> },
-    { id: "security" as const, label: "Password", desc: "Sign-in security", icon: <KeyRound size={17} /> },
+    { id: "security" as const, label: "Account", desc: "Password, and closing the account", icon: <KeyRound size={17} /> },
     { id: "notifications" as const, label: "Notifications", desc: "WhatsApp alerts and the weather brief", icon: <Bell size={17} /> },
     ...(org.data ? [{ id: "organization" as const, label: "Organization", desc: "Name, country, time zone and hours", icon: <Building2 size={17} /> }] : []),
     { id: "reports" as const, label: "Report delivery", desc: "Scheduled reports and share links", icon: <Send size={17} /> },
@@ -184,6 +185,7 @@ export default function SettingsPage() {
               <SaveBar label="Change password" dirty={pwReady} busy={busy === "pw"} onDiscard={() => setPw({ current: "", next: "", again: "" })}
                 note={pwDirty && !pwReady ? "Fill in all three fields" : "Other devices stay signed in until their session ends."}
                 onSave={() => run("pw", async () => { await api("/auth/change-password", { body: { current_password: pw.current, new_password: pw.next } }); setPw({ current: "", next: "", again: "" }); }, "Password changed")} />
+              <DeleteAccount />
             </>
           )}
 

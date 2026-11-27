@@ -1105,6 +1105,8 @@ const DEERE: Record<string, string> = {
   "Priority support": "دعم بأولوية",
   "Could not reach John Deere. Try Sync now again in a few minutes.": "تعذّر الاتصال بـ John Deere. أعد المزامنة بعد دقائق.",
   "John Deere did not accept the sign-in. Connect the account again.": "لم يقبل John Deere تسجيل الدخول. اربط الحساب من جديد.",
+  "Password, and closing the account": "كلمة المرور وإغلاق الحساب",
+  "Account": "الحساب",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

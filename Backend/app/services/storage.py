@@ -105,6 +105,18 @@ def delete(key: str) -> None:
         p.unlink()
 
 
+def delete_prefix(prefix: str) -> int:
+    """Every file under a folder (an organisation's maps, uploads and reports when it is closed). Returns how many."""
+    import shutil
+
+    p = _path(prefix.rstrip("/"))
+    if not p.is_dir():
+        return 0
+    n = sum(1 for f in p.rglob("*") if f.is_file())
+    shutil.rmtree(p, ignore_errors=True)
+    return n
+
+
 def exists(key: str) -> bool:
     return _path(key).is_file()
 

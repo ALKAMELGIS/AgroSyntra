@@ -128,3 +128,14 @@
   .set-nav button { min-height: 44px; }
   .set-pw-eye { width: 40px; height: 40px; }
 }
+
+/* Security ▸ Delete account: last, set apart, quiet until used */
+.set-danger { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 16px; margin-top: 24px; padding: 16px; border: 1px solid color-mix(in srgb, var(--c-danger) 30%, var(--border)); border-radius: 12px; }
+.set-danger-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.set-danger-t b { font-size: 14px; font-weight: 600; color: var(--text); }
+.set-danger-t span { font-size: 13px; color: var(--text-2); }
+.set-legal { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--text-3); }
+.set-del { display: flex; flex-direction: column; gap: 12px; }
+.set-del p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.set-del label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text); }
+@media (max-width: 639px) { .set-danger { grid-template-columns: 1fr; } .set-danger .btn { justify-self: start; } }
