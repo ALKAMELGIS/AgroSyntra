@@ -116,3 +116,11 @@ def test_season_close_api(client, make_account, monkeypatch):
     for fmt, magic in (("pdf", b"%PDF"), ("xlsx", b"PK")):
         r = client.get(f"/api/v1/fields/{fid}/records/season", headers=a.h, params={"format": fmt, "lang": "ar"})
         assert r.status_code == 200 and r.content[: len(magic)] == magic
+
+
+def test_numbers_round_to_tens_without_crashing():
+    # over-irrigation volumes are written as n(x, -1); a negative precision used to raise "Format specifier missing precision"
+    from app.services.season_report.texts import n
+    assert n(4321.7, -1) == "4,320"
+    assert n(1234, -2) == "1,200"
+    assert n(12.345, 1) == "12.3"

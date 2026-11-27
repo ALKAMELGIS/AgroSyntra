@@ -266,7 +266,7 @@
   :root:not([data-theme="dark"]) .rail-collapse { color: #6B766E; }
   :root:not([data-theme="dark"]) .rail-collapse:hover, :root:not([data-theme="dark"]) .rail-collapse:focus-visible { background: #EEF1EE; color: #141A16; }
   :root:not([data-theme="dark"]) .rail-sep { background: #E3E7E3; }
-  :root:not([data-theme="dark"]) .rail--wide .rail-heading { color: #6B766E; font-weight: 500; font-size: 11.5px; }
+  :root:not([data-theme="dark"]) .rail--wide .rail-heading { color: #5F6A63; font-weight: 500; font-size: 11.5px; }
   :root:not([data-theme="dark"]) .rail-org { color: #141A16; }
   :root:not([data-theme="dark"]) .rail-org:hover, :root:not([data-theme="dark"]) .rail-org[aria-expanded="true"] { background: #EEF1EE; }
   :root:not([data-theme="dark"]) .rail-org-mark { background: #1E6B47; color: #fff; }
@@ -302,9 +302,9 @@
 .rail--wide .rail-field .rail-label { flex: 1; font-weight: 400; }
 .rail-item.rail-field .rail-label { font-weight: 500; }
 /* keep the wide sidebar inside a 900 px tall window: rows a touch tighter */
-.rail--wide .rail-item { min-height: 34px; }
+.rail--wide .rail-item { min-height: 33px; }
 .rail--wide .rail-items { gap: 8px; }
-.rail--wide .rail-item.rail-field { min-height: 32px; }
+.rail--wide .rail-item.rail-field { min-height: 30px; }
 @media (max-height: 820px) { .rail--wide .rail-recent { display: none; } }
 /* the account row is not a page: no green pill */
 :root:not([data-theme="dark"]) .rail .rail-item.rail-acct.active { background: #EEF1EE; color: #141A16; }

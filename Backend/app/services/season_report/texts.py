@@ -265,6 +265,8 @@ def reason(r: str, lang: str) -> str:
 def n(v, d: int = 1, sign: bool = False) -> str:
     if v is None:
         return "—"
+    if d < 0:  # n(4321, -1) -> "4,320": rounded to tens, hundreds…
+        v, d = round(v, d), 0
     if abs(v) < 0.5 * 10**-d:
         v = 0
     s = f"{v:,.{d}f}"
