@@ -18,3 +18,5 @@
   .op-table { display: none; }
   .op-list { display: flex; }
 }
+.op-empty { margin: 0; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-2); text-align: center; }
+.op-table[hidden], .op-list:empty { display: none !important; } /* hidden beats the table and list display rules */

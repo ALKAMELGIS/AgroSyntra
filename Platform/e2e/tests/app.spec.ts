@@ -770,7 +770,8 @@ test("field editing page: name, picture, border editing, field details and crop 
   await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
   await expect(page).toHaveURL(/\/manage\//);
   await expect(page.getByLabel("Field name")).toHaveValue("Pivot 2", { timeout: 15000 });
-  for (const h of ["Field border editing", "Field details", "Crop rotation"]) await expect(page.getByRole("heading", { name: h })).toBeVisible();
+  for (const h of ["Field border editing", "Field details"]) await expect(page.getByRole("heading", { name: h })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Crop rotation" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   // Save stays off until something changes
@@ -798,7 +799,7 @@ test("field management: its own page in the rail, every drawn field with farm, c
   const errors = collectErrors(page);
   await login(page);
   await page.goto(`${APP}/manage`);
-  await expect(page.getByRole("heading", { name: "Field", exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("heading", { name: "Field list", exact: true })).toBeVisible({ timeout: 20000 });
   if ((viewport?.width ?? 0) > 860) await expect(page.locator(".rail").getByRole("link", { name: /^(List|Field list)$/ })).toHaveClass(/active/);
   const rows = page.locator("button.fm-tr");
   await expect(rows.first()).toBeAttached({ timeout: 15000 });

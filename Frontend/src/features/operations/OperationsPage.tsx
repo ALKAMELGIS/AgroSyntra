@@ -62,11 +62,11 @@ export default function OperationsPage() {
             action={<Link className="btn btn-primary" to="/fields?draw=1">Add a field</Link>} />
         : <Empty icon={<ClipboardList size={32} />} title="No operations" text="Operations you plan or record on any field will appear here." />) : (
         <>
-          <div className="table-wrap op-table">
+          {!groups.length && <p className="op-empty">Nothing matches your search.</p>}
+          <div className="table-wrap op-table" hidden={!groups.length}>
             <table className="table">
               <thead><tr><th>Field</th><th>Type</th><th>Status</th><th>Date</th><th>Inputs</th><th className="num">Cost</th></tr></thead>
               <tbody>
-                {!groups.length && <tr className="empty-row"><td colSpan={6}>Nothing matches your search.</td></tr>}
                 {shown.map((g) => {
                   const o = g.ops[0], many = g.ops.length > 1, isOpen = openKey === g.key;
                   return (
@@ -91,7 +91,6 @@ export default function OperationsPage() {
             </table>
           </div>
           <ul className="op-list">
-            {!groups.length && <li className="subtle">Nothing matches your search.</li>}
             {shown.map((g) => {
               const o = g.ops[0];
               return (
