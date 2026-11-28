@@ -1,4 +1,4 @@
-import { Pencil, RotateCcw, Undo2 } from "lucide-react";
+import { Pencil, RotateCcw, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -8,7 +8,7 @@ import { num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { GROUND, LOADS, isLoadKind, plant, type LoadKind } from "./yieldArt";
-import { chosenMask, renderView, useZoneView, whereOf, type Where, type ZoneGrid } from "./zoneView";
+import { chosenMask, renderView, selKs, useZoneView, whereOf, type Where, type ZoneGrid } from "./zoneView";
 
 /**
  * The yield map at a glance: the map in five yield classes (or the smooth gradient), one choice at a time shared by the
@@ -18,12 +18,12 @@ import { chosenMask, renderView, useZoneView, whereOf, type Where, type ZoneGrid
  */
 const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
 
-type YClass = { k: number; lo: number | null; hi: number | null; area_ha: number; pct: number; mean_t_ha: number | null; total_t: number };
+type YClass = { k: number; lo: number | null; hi: number | null; area_ha: number; pct: number; mean_t_ha: number | null; total_t: number; label?: string };
 type YClasses = { n: number; breaks: number[]; classes: YClass[]; w: number; h: number; pixel_ha: number; grid: string; crop: string; load: string };
 type Stats = { mean_t_ha: number; p10_t_ha: number; p90_t_ha: number; cv_pct: number | null; area_ha: number; total_t: number };
 
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const rangeOf = (c: YClass) => (c.lo == null ? L(`under ${num(c.hi, 1)}`, `أقل من ${num(c.hi, 1)}`)
+const rangeOf = (c: YClass): string => c.label ?? (c.lo == null ? L(`under ${num(c.hi, 1)}`, `أقل من ${num(c.hi, 1)}`)
   : c.hi == null ? L(`${num(c.lo, 1)} and up`, `${num(c.lo, 1)} فأكثر`) : `${num(c.lo, 1)}–${num(c.hi, 1)}`);
 const signed = (v: number) => { const r = Math.round(v); return `${r > 0 ? "+" : ""}${r}%`; };
 
@@ -69,9 +69,15 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
   const [kg, setKg] = useUnitKg(kind);
   const pal = zonePalette(yc.data?.n ?? 5);
   const rows = yc.data?.classes ?? [];
-  const selK = view.sel?.type === "zone" ? view.sel.k : -1;
-  const cur = rows.find((c) => c.k === selK) ?? null;
-  const pick = (k: number) => zv.toggle({ type: "zone", k });
+  // one or several yield classes chosen (legend chips, plants, harvest rows): the map shows only them
+  const ks = selKs(view.sel);
+  const chosen = rows.filter((c) => ks.includes(c.k));
+  const cur: YClass | null = chosen.length === 1 ? chosen[0] : chosen.length > 1 ? (() => {
+    const area = chosen.reduce((a, c) => a + c.area_ha, 0), tot = chosen.reduce((a, c) => a + c.total_t, 0);
+    return { k: -1, lo: null, hi: null, area_ha: area, pct: chosen.reduce((a, c) => a + c.pct, 0), total_t: tot,
+      mean_t_ha: area ? chosen.reduce((a, c) => a + (c.mean_t_ha ?? 0) * c.area_ha, 0) / area : null, label: chosen.map((c) => rangeOf(c)).join(" + ") };
+  })() : null;
+  const pick = (k: number) => zv.pickClass(k);
   const nowText = `${L("Showing", "المعروض")}: ${cur ? `${rangeOf(cur)} ${L("t/ha", "طن/هكتار")}${where ? ` · ${num(where.ha, 1)} ${L("ha", "هكتار")}` : ""}` : L("Whole field", "الحقل كاملاً")}${view.mode === "smooth" ? ` · ${L("gradient", "تدرج")}` : ""}`;
 
   return (
@@ -87,6 +93,7 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
               {cur && (
                 <div className="zv-info" role="status">
                   <b>{rangeOf(cur)} {L("t/ha", "طن/هكتار")}</b>
+                  <button type="button" className="zv-info-x" aria-label={L("Show all classes", "عرض كل الفئات")} title={L("Show all classes", "عرض كل الفئات")} onClick={zv.clearSel}><X size={13} /></button>
                   <span className="num">{num(cur.area_ha, 1)} {L("ha", "هكتار")} · {num(cur.pct, 0)}% · {num(cur.total_t, 0)} {L("t", "طن")}</span>
                   <span>{where ? `${where.side} · ` : ""}{L("mean", "متوسطها")} {num(cur.mean_t_ha, 2)} {L("t/ha", "طن/هكتار")}</span>
                 </div>
@@ -96,7 +103,7 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
         {rows.length > 0 && (
           <div className="ylo-chips" role="group" aria-label={L("Yield classes", "فئات الإنتاج")}>
             {[...rows].reverse().map((c) => (
-              <button key={c.k} type="button" aria-pressed={selK === c.k} onClick={() => pick(c.k)}>
+              <button key={c.k} type="button" aria-pressed={ks.includes(c.k)} onClick={() => pick(c.k)}>
                 <i style={{ background: pal[c.k - 1] }} aria-hidden /><span className="num">{rangeOf(c)}</span>
               </button>
             ))}
@@ -123,8 +130,8 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
         {yc.loading && !yc.data && <Spinner />}
         {yc.data && (
           <div className="ylo-cards">
-            <AverageCard rows={rows} pal={pal} kind={kind} stats={stats} expected={expected} cur={cur} where={where} selK={selK} pick={pick} />
-            <HarvestCard rows={rows} pal={pal} kind={kind} kg={kg} setKg={setKg} stats={stats} cur={cur} selK={selK} pick={pick} />
+            <AverageCard rows={rows} pal={pal} kind={kind} stats={stats} expected={expected} cur={cur} where={where} ks={ks} pick={pick} />
+            <HarvestCard rows={rows} pal={pal} kind={kind} kg={kg} setKg={setKg} stats={stats} cur={cur} ks={ks} pick={pick} />
           </div>
         )}
         <div className="ylo-facts">
@@ -144,9 +151,9 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
   );
 }
 
-type CardProps = { rows: YClass[]; pal: string[]; kind: LoadKind; stats: Stats; cur: YClass | null; selK: number; pick: (k: number) => void };
+type CardProps = { rows: YClass[]; pal: string[]; kind: LoadKind; stats: Stats; cur: YClass | null; ks: number[]; pick: (k: number) => void };
 
-function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick }: CardProps & { expected: number | null; where: Where | null }) {
+function AverageCard({ rows, pal, kind, stats, expected, cur, where, ks, pick }: CardProps & { expected: number | null; where: Where | null }) {
   const W = 420, H = 172; // ground at 142–152, the class means written under it
   const means = rows.map((c) => c.mean_t_ha ?? 0);
   const hiV = Math.max(...means, expected ?? 0, stats.mean_t_ha), loM = Math.min(...means);
@@ -164,7 +171,7 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
     <section className="ylo-card ylo-avg" data-plant={kind} aria-label={L("Average yield", "متوسط الإنتاج")}>
       <div className="ylo-head">
         <div>
-          <span className="ylo-label">{cur ? L("Average of this class", "متوسط هذه الفئة") : L("Average yield", "متوسط الإنتاج")}</span>
+          <span className="ylo-label">{cur ? (ks.length > 1 ? L("Average of these classes", "متوسط هذه الفئات") : L("Average of this class", "متوسط هذه الفئة")) : L("Average yield", "متوسط الإنتاج")}</span>
           <span className="ylo-big"><b className="num">{num(meanV, 2)}</b> {L("t/ha", "طن/هكتار")}</span>
         </div>
         {dev != null && (
@@ -179,7 +186,7 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
           {expected ? <line x1="0" x2={W} y1={Y(expected)} y2={Y(expected)} style={{ stroke: "var(--warn-text)" }} strokeWidth="1.5" strokeDasharray="5 4" /> : null}
           <line x1="0" x2={W} y1={Y(meanV)} y2={Y(meanV)} style={{ stroke: "var(--text)" }} strokeWidth="1" opacity="0.55" />
           {plots.map((p) => (
-            <g key={p.c.k} opacity={selK < 0 || selK === p.c.k ? 1 : 0.3}>
+            <g key={p.c.k} opacity={(!ks.length || ks.includes(p.c.k)) ? 1 : 0.3}>
               <rect x={p.x + 1} y={GROUND} width={Math.max(2, p.w - 2)} height="10" rx="2" fill={pal[p.c.k - 1]} />
               {p.parts.map((q, i) => (
                 <path key={i} d={q.d} fill={q.fill} stroke={q.stroke} strokeWidth={q.sw} strokeLinecap="round" strokeLinejoin="round" opacity={q.op} transform={q.tf} />
@@ -188,10 +195,10 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
           ))}
         </svg>
         {expected ? <span className="ylo-line ylo-line--exp" style={{ top: `${(Y(expected) / H) * 100}%` }}>{L("expected", "المتوقع")} {num(expected, 1)}</span> : null}
-        <span className="ylo-line ylo-line--mean num" style={{ top: `${(Y(meanV) / H) * 100}%` }}>{cur ? L("class", "الفئة") : L("field average", "متوسط الحقل")} {num(meanV, 2)}</span>
+        <span className="ylo-line ylo-line--mean num" style={{ top: `${(Y(meanV) / H) * 100}%` }}>{cur ? (ks.length > 1 ? L("classes", "الفئات") : L("class", "الفئة")) : L("field average", "متوسط الحقل")} {num(meanV, 2)}</span>
         {plots.map((p) => (
-          <button key={p.c.k} type="button" className="ylo-hit" aria-pressed={selK === p.c.k} onClick={() => pick(p.c.k)}
-            style={{ left: `${(p.x / W) * 100}%`, width: `${(p.w / W) * 100}%`, paddingBottom: 0, opacity: selK < 0 || selK === p.c.k ? 1 : 0.55 }}
+          <button key={p.c.k} type="button" className="ylo-hit" aria-pressed={ks.includes(p.c.k)} onClick={() => pick(p.c.k)}
+            style={{ left: `${(p.x / W) * 100}%`, width: `${(p.w / W) * 100}%`, paddingBottom: 0, opacity: (!ks.length || ks.includes(p.c.k)) ? 1 : 0.55 }}
             aria-label={`${rangeOf(p.c)} ${L("t/ha", "طن/هكتار")}: ${num(p.c.mean_t_ha, 2)}`}>
             <span className="num">{num(p.c.mean_t_ha, 1)}</span>
           </button>
@@ -201,14 +208,14 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
         {cur ? `${num(cur.area_ha, 1)} ${L("ha", "هكتار")}${where ? ` ${L("in the", "في")} ${where.side}` : ""}. ${(cur.mean_t_ha ?? 0) >= stats.mean_t_ha
           ? L("Above the field average: higher inputs pay here.", "أعلى من متوسط الحقل: هنا تُستحق المدخلات الأعلى.")
           : L("Below the field average: compare it with the weak productivity zones before adding inputs.", "أقل من متوسط الحقل: قارنها بمناطق الإنتاجية الضعيفة قبل زيادة المدخلات.")}`
-          : L(`80% of the field gave ${num(stats.p10_t_ha, 1)}–${num(stats.p90_t_ha, 1)} t/ha. Tap a plant to see where that class is.`,
-            `80% من الحقل أعطى بين ${num(stats.p10_t_ha, 1)} و${num(stats.p90_t_ha, 1)} طن/هكتار. اضغط نبتة لترى مكان فئتها.`)}
+          : L(`80% of the field gave ${num(stats.p10_t_ha, 1)}–${num(stats.p90_t_ha, 1)} t/ha. Tap a plant or a colour to see where that class is; tap more to add them.`,
+            `80% من الحقل أعطى بين ${num(stats.p10_t_ha, 1)} و${num(stats.p90_t_ha, 1)} طن/هكتار. اضغط نبتة أو لوناً لترى مكان فئتها، واضغط غيرها لإضافتها.`)}
       </p>
     </section>
   );
 }
 
-function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, selK, pick }: CardProps & { kg: number; setKg: (kg: number) => void }) {
+function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, ks, pick }: CardProps & { kg: number; setKg: (kg: number) => void }) {
   const [edit, setEdit] = useState(false);
   const load = LOADS[kind];
   const order = [...rows].reverse(); // strongest first
@@ -227,7 +234,7 @@ function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, selK, pick }: Car
     <section className="ylo-card ylo-harvest" data-load={kind} aria-label={L("Total harvest", "إجمالي الحصاد")}>
       <div className="ylo-head">
         <div>
-          <span className="ylo-label">{cur ? L("Harvest of this class", "حصاد هذه الفئة") : L("Total harvest", "إجمالي الحصاد")}</span>
+          <span className="ylo-label">{cur ? (ks.length > 1 ? L("Harvest of these classes", "حصاد هذه الفئات") : L("Harvest of this class", "حصاد هذه الفئة")) : L("Total harvest", "إجمالي الحصاد")}</span>
           <span className="ylo-big"><b className="num">{num(tons, 0)}</b> {L("t", "طن")}</span>
           {edit ? (
             <label className="ylo-unit">
@@ -262,7 +269,7 @@ function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, selK, pick }: Car
             {items.map((it) => {
               const tf = `translate(${it.left.toFixed(1)} 26)`;
               return (
-                <g key={it.c.k} opacity={selK < 0 || selK === it.c.k ? 1 : 0.28}>
+                <g key={it.c.k} opacity={(!ks.length || ks.includes(it.c.k)) ? 1 : 0.28}>
                   <ellipse cx={it.cx} cy="97" rx="26" ry="3.5" fill="#000" opacity="0.35" />
                   <path d={load.body} transform={tf} fill={`url(#${load.base})`} />
                   <rect x={it.left} y={it.fillY} width={Wd} height={it.fillH} fill={pal[it.c.k - 1]} opacity="0.86" clipPath={`url(#ylo-fill-${it.c.k})`} />
@@ -280,7 +287,7 @@ function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, selK, pick }: Car
           </svg>
           <div className="ylo-art-labels">
             {items.map((it) => (
-              <span key={it.c.k} style={{ left: `${(it.cx / VB) * 100}%`, opacity: selK < 0 || selK === it.c.k ? 1 : 0.4 }}>
+              <span key={it.c.k} style={{ left: `${(it.cx / VB) * 100}%`, opacity: (!ks.length || ks.includes(it.c.k)) ? 1 : 0.4 }}>
                 <b className="num">{num(it.c.total_t, 0)}</b><small className="num">{Math.round((it.c.total_t / totT) * 100)}%</small>
               </span>
             ))}
@@ -288,7 +295,7 @@ function HarvestCard({ rows, pal, kind, kg, setKg, stats, cur, selK, pick }: Car
         </div>
         <div className="ylo-tons" role="group" aria-label={L("Where the harvest came from", "من أين جاء الحصاد")}>
           {order.map((c) => (
-            <button key={c.k} type="button" aria-pressed={selK === c.k} onClick={() => pick(c.k)} style={{ opacity: selK < 0 || selK === c.k ? 1 : 0.55 }}>
+            <button key={c.k} type="button" aria-pressed={ks.includes(c.k)} onClick={() => pick(c.k)} style={{ opacity: (!ks.length || ks.includes(c.k)) ? 1 : 0.55 }}>
               <i style={{ background: pal[c.k - 1] }} aria-hidden />
               <span className="num">{rangeOf(c)}</span>
               <b className="num">{num(c.total_t, 0)} {L("t", "طن")}</b>

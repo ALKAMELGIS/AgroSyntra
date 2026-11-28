@@ -9,7 +9,18 @@ import { zonePalette } from "@/gis/mapStyle";
  * Undo steps back; Default is a change too, so it can be undone.
  */
 export type PartId = "high" | "mid" | "low" | "varies";
-export type ZoneSel = { type: "zone"; k: number } | { type: "part"; id: PartId } | null;
+export type ZoneSel = { type: "zone"; k: number } | { type: "zones"; ks: number[] } | { type: "part"; id: PartId } | null;
+
+/** The classes a choice shows (zones / yield classes): one, several, or none for a part or nothing. */
+export const selKs = (sel: ZoneSel): number[] => (sel?.type === "zone" ? [sel.k] : sel?.type === "zones" ? sel.ks : []);
+/** Whether class `k` (of `n`) is shown by a choice. */
+export function zoneChosen(sel: ZoneSel, k: number, n: number): boolean {
+  if (!sel) return true;
+  if (sel.type === "zone") return sel.k === k;
+  if (sel.type === "zones") return sel.ks.includes(k);
+  const mid = (n + 1) / 2;
+  return sel.id === "high" ? k > mid : sel.id === "low" ? k < mid : sel.id === "mid" ? k === mid : true;
+}
 export type ZoneViewState = { sel: ZoneSel; season: number; mode: "classes" | "smooth" };
 export const DEFAULT_VIEW: ZoneViewState = { sel: null, season: -1, mode: "classes" };
 
@@ -26,7 +37,14 @@ export function useZoneView(resetKey: string | undefined) {
   const toggle = useCallback((sel: ZoneSel) => go((cur) => ({ ...cur, sel: JSON.stringify(cur.sel) === JSON.stringify(sel) ? null : sel })), [go]);
   const undo = useCallback(() => setSt((s) => (s.hist.length ? { view: s.hist[s.hist.length - 1], hist: s.hist.slice(0, -1) } : s)), []);
   const reset = useCallback(() => go(() => DEFAULT_VIEW), [go]);
-  return { view: st.view, set, toggle, undo, reset, canUndo: st.hist.length > 0, steps: st.hist.length, isDefault: same(st.view, DEFAULT_VIEW) };
+  /** A click on a class: adds it to the classes shown, or takes it away (none left: the whole field again). */
+  const pickClass = useCallback((k: number) => go((cur) => {
+    const ks = selKs(cur.sel);
+    const next = ks.includes(k) ? ks.filter((x) => x !== k) : [...ks, k].sort((a, b) => a - b);
+    return { ...cur, sel: !next.length ? null : next.length === 1 ? { type: "zone", k: next[0] } : { type: "zones", ks: next } };
+  }), [go]);
+  const clearSel = useCallback(() => go((cur) => ({ ...cur, sel: null })), [go]);
+  return { view: st.view, set, toggle, pickClass, clearSel, undo, reset, canUndo: st.hist.length > 0, steps: st.hist.length, isDefault: same(st.view, DEFAULT_VIEW) };
 }
 export type ZoneView = ReturnType<typeof useZoneView>;
 
@@ -68,6 +86,7 @@ export function chosenMask(g: ZoneGrid, v: ZoneViewState): { zone: Uint8Array; o
   const sel = v.sel;
   const on = !sel ? (i: number) => zone[i] > 0
     : sel.type === "zone" ? (i: number) => zone[i] === sel.k
+    : sel.type === "zones" ? (i: number) => sel.ks.includes(zone[i])
     : g.parts ? (i: number) => g.parts![i] === PART_CODE[sel.id]
     : (i: number) => zone[i] > 0;
   return { zone, on };
@@ -157,9 +176,7 @@ export function renderView(g: ZoneGrid, v: ZoneViewState, smooth: HTMLImageEleme
 export function zoneShapes(zm: ZoneMapT, v: ZoneViewState): GeoJSON.FeatureCollection | null {
   if (!zm.geojson) return null;
   const pal = zonePalette(zm.n_zones);
-  const mid = (zm.n_zones + 1) / 2;
-  const chosen = (k: number) => !v.sel || (v.sel.type === "zone" ? v.sel.k === k
-    : v.sel.id === "high" ? k > mid : v.sel.id === "low" ? k < mid : v.sel.id === "mid" ? k === mid : true);
+  const chosen = (k: number) => zoneChosen(v.sel, k, zm.n_zones);
   return { type: "FeatureCollection", features: zm.geojson.features.map((f) => {
     const k = Number(f.properties?.zone ?? f.properties?.zone_class);
     const hex = pal[k - 1] ?? "#888888";

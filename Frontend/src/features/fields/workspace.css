@@ -1750,6 +1750,12 @@ button.sm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .ylo-chips button:hover { background: var(--surface-sunken); }
 .ylo-chips button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font-weight: 600; }
 .ylo-chips i { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+/* chosen classes stand out, the others fade, as in the index legend */
+.ylo-chips:has(button[aria-pressed="true"]) button:not([aria-pressed="true"]) { opacity: .45; }
+.zv-info { position: relative; padding-inline-end: 30px; }
+.zv-info-x { position: absolute; top: 5px; inset-inline-end: 5px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 26, 22, .08); color: #141A16; cursor: pointer; }
+.zv-info-x:hover { background: rgba(20, 26, 22, .16); }
+@media (pointer: coarse) { .zv-info-x { width: 30px; height: 30px; } }
 .ylo-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--surface-sunken); color: var(--text); border: 1px solid var(--border); min-width: 0; }
 .ylo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ylo-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1767,8 +1773,8 @@ button.sm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .ylo-line--mean { left: 2px; transform: translateY(3px); color: var(--text-2); }
 .ylo-hit { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 1px solid transparent;
   border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 11px; cursor: pointer; }
-.ylo-hit:hover { background: var(--surface-2); }
-.ylo-hit[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.ylo-hit:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.ylo-hit[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .ylo-hit:focus-visible, .ylo-tons button:focus-visible, .ylo-unit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ylo-hit span { line-height: 1; padding-bottom: 3px; }
 .ylo-text { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }

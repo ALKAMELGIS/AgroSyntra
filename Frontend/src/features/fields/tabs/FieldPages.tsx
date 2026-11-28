@@ -15,7 +15,7 @@ import { INDEX_INFO, indexColor, indexRampCss, type FieldIndex } from "../indice
 import { FieldLayers } from "./FieldLayers";
 import { OperationsTab } from "./OperationsTab";
 import { partName, ProductivitySummary } from "./ProductivitySummary";
-import { chosenMask, renderView, sharesOf, useZoneGrid, useZoneView, whereFromShapes, whereOf, zoneShapes, type Where, type ZoneViewState } from "./zoneView";
+import { chosenMask, renderView, sharesOf, useZoneGrid, useZoneView, whereFromShapes, whereOf, zoneShapes, type Where, type ZoneViewState, selKs, zoneChosen } from "./zoneView";
 import { ReportsTab } from "./ReportsTab";
 import { KINDS, RATE_RAMP, rateColorFor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
@@ -42,6 +42,7 @@ const zoneRampCss = (n: number) => {
 
 function selName(zm: ZoneMapT, v: ZoneViewState): string | null {
   if (!v.sel) return null;
+  if (v.sel.type === "zones") return v.sel.ks.map((k) => zm.class_names?.[k - 1] || t(zoneName(k, zm.n_zones))).join(" + ");
   return v.sel.type === "zone" ? zm.class_names?.[v.sel.k - 1] || t(zoneName(v.sel.k, zm.n_zones)) : partName(v.sel.id);
 }
 
@@ -213,9 +214,8 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
     if (!zm || !zv.view.sel) return null;
     if (grid) return whereOf(grid, chosenMask(grid, zv.view).on);
     if (!full.data) return null;
-    const sel = zv.view.sel, mid = (zm.n_zones + 1) / 2;
-    return whereFromShapes(full.data, field, (k) => (sel.type === "zone" ? k === sel.k
-      : sel.id === "high" ? k > mid : sel.id === "low" ? k < mid : sel.id === "mid" ? k === mid : true));
+    const sel = zv.view.sel;
+    return whereFromShapes(full.data, field, (k) => zoneChosen(sel, k, zm.n_zones));
   }, [zm, grid, full.data, zv.view, field]);
   const neighbours = useMemo<GeoJSON.FeatureCollection>(() => ({ type: "FeatureCollection",
     features: fields.filter((f) => f.id !== field.id).map((f) => ({ type: "Feature", geometry: f.geometry, properties: {} })) }), [fields, field.id]);
@@ -290,7 +290,7 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
           <div className="fp-box">
             <div className="fp-box-head">
               <h4>Distribution of productivity zones</h4>
-              {zv.view.sel?.type === "zone" && (
+              {(zv.view.sel?.type === "zone" || zv.view.sel?.type === "zones") && (
                 <button type="button" className="zvb-btn zvb-btn--sm" onClick={() => zv.set({ sel: null })}><RotateCcw size={13} aria-hidden /> {L("All zones", "كل المناطق")}</button>
               )}
             </div>
@@ -298,11 +298,11 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
               <thead><tr><th>Productivity zone</th><th>Area</th><th>{L("Where", "أين")}</th><th className="ta-r">Yield deviation</th></tr></thead>
               <tbody>
                 {classes.map((c) => {
-                  const on = zv.view.sel?.type === "zone" && zv.view.sel.k === c.cls;
+                  const on = selKs(zv.view.sel).includes(c.cls);
                   const share = grid && zv.view.season >= 0 ? seasonShares?.[c.cls - 1] : null;
                   return (
-                    <tr key={c.cls} className={on ? "is-on" : ""} aria-selected={on} tabIndex={0} onClick={() => zv.toggle({ type: "zone", k: c.cls })}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zv.toggle({ type: "zone", k: c.cls }); } }}>
+                    <tr key={c.cls} className={on ? "is-on" : ""} aria-selected={on} tabIndex={0} onClick={() => zv.pickClass(c.cls)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zv.pickClass(c.cls); } }}>
                       <td><span className="fp-zone"><i style={{ background: zoneColor(c.cls, zm.n_zones) }} aria-hidden /><b>{c.name}</b></span></td>
                       <td className="num">{share ? `${ha(share.ha, 2)}, ${num(share.pct, 1)}%` : `${ha(c.area, 2)}, ${num(c.pct, 1)}%`}</td>
                       <td className="subtle">{zoneSides[c.cls] ?? "—"}</td>
