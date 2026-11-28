@@ -542,6 +542,24 @@
   .ixd-legend { flex: 1 1 0; gap: 4px; font-size: 11px; }
   .ixd-ramp { width: auto; min-width: 20px; }
   .ixd-pick-btn { padding: 0 8px; }
+  /* phone: a two-row card — the index, resolution, clouds and save on top; the colour scale on its own full-width row */
+  .wx .ixd-bar {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "pick res . clouds save" "legend legend legend legend legend";
+    align-items: center; gap: 6px 8px; height: auto; min-height: 0; padding: 6px 6px 8px; border-radius: 16px;
+  }
+  .wx .ixd-bar > .ixd-pick { grid-area: pick; }
+  .wx .ixd-bar > .ixd-res { grid-area: res; }
+  .wx .ixd-bar > .ixd-legend { grid-area: legend; padding: 0 6px; gap: 8px; }
+  .wx .ixd-bar > .ixd-clouds, .wx .ixd-bar > .ixd-loading { grid-area: clouds; padding: 0; }
+  .wx .ixd-bar > .ixd-save { grid-area: save; }
+  .wx .ixd-pick-btn, .wx .ixd-res-btn { height: 32px; min-height: 32px; font-size: 12.5px; }
+  .wx .ixd-save { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
+  /* the scale looks thin (10px) but each class keeps a 28px tap area: the band's colour is clipped to its content box */
+  .wx .ixd-legend .ix-scale.is-interactive { height: 28px; gap: 2px; align-items: stretch; }
+  .wx .ixd-legend .ix-scale.is-interactive .ix-scale-band { min-height: 0; min-width: 0; padding: 9px 0; background-clip: content-box; box-shadow: none; }
+  .wx .ixd-legend .ix-scale.is-interactive .ix-scale-band:hover { transform: none; }
+  .wx .ixd-legend .ix-scale.is-filtered .ix-scale-band.is-on { transform: none; padding: 6px 0; box-shadow: none; }
+  .wx .ixd-legend .ix-filter-chip { height: 26px; }
 }
 
 /* horizontal ramp legend (productivity etc.) */
