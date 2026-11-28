@@ -85,10 +85,25 @@
   .wt-card:not(.is-open) .wt-risks, .wt-card:not(.is-open) .wt-facts, .wt-card:not(.is-open) .wt-now-facts { display: none; }
   .wt-status { display: none; }
 }
+/* phones: a small column — one line of layer controls, the legend as swatches, and a two-line card */
 @media (max-width: 640px) {
-  .wt-cards { --wt-top: 62px; left: 56px; width: calc(100% - 116px); gap: 6px; }
-  .wt-card { padding: 10px 12px; gap: 8px; }
-  .wt-legend-stops { font-size: 11px; }
-  .wt-bar { padding: 8px 10px; gap: 6px; }
-  .wt-now-t { font-size: 28px; }
+  .wt-cards { --wt-top: 62px; left: 56px; width: min(250px, calc(100% - 116px)); gap: 6px; }
+  .wt-bar { padding: 6px 8px; gap: 4px; border-radius: 12px; }
+  .wt-bar-row { gap: 4px; }
+  .wt-bar select { height: 28px; padding: 0 4px; font-size: 12px; border-radius: 7px; }
+  .wt-icon, .wt-x { width: 28px; height: 28px; }
+  .wt-legend b { display: none; }
+  .wt-legend-stops { gap: 2px 8px; font-size: 10.5px; }
+  .wt-legend-stops i { width: 10px; height: 8px; }
+  .wt-card { padding: 8px 10px; gap: 6px; border-radius: 12px; }
+  .wt-card-head b { font-size: 12.5px; }
+  .wt-card-head small { display: none; }
+  .wt-now { gap: 2px 8px; }
+  .wt-now-sky svg { width: 22px; height: 22px; }
+  .wt-now-t { font-size: 22px; }
+  .wt-now-text b { font-size: 12.5px; }
+  .wt-now-text small { font-size: 11px; }
+  .wt-spray-row { padding: 4px 8px; border-radius: 8px; }
+  .wt-spray-row span { font-size: 11px; }
+  .wt-spray-row b { font-size: 12px; }
 }
