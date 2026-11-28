@@ -1,0 +1,242 @@
+import type { Map as MlMap } from "maplibre-gl";
+import { ChevronDown, CloudSun, Droplets, LocateFixed, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { createPortal } from "react-dom";
+import type { FieldT } from "@/lib/api";
+import { DEFAULT_STYLE, LAYERS, layerOf, type LayerId, type Style } from "./layers";
+import { forecast, MODELS, savedModel, saveModel, type ModelId, type Place } from "./openMeteo";
+import { diseaseFor } from "./rules";
+import { DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
+import { WeatherLayer, type LayerState } from "./WeatherLayer";
+import "./weather-tools.css";
+
+const KEY = "ags.wx.tools";
+type Saved = { layer: LayerId; style: Style };
+function load(): Saved {
+  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null"); if (s?.layer && LAYERS.some((l) => l.id === s.layer)) return { layer: s.layer, style: { ...DEFAULT_STYLE, ...s.style } }; } catch { /* none */ }
+  return { layer: "temperature", style: DEFAULT_STYLE };
+}
+const timeNow = (at?: number) => (at ? new Date(at).toLocaleTimeString(L("en-GB", "ar"), { hour: "2-digit", minute: "2-digit" }) : "");
+const SCALE_NOTE = () => L("Air values come from the weather model's cell (a few km): neighbouring fields share them.", "قيم الهواء من خلية نموذج الطقس (بضعة كيلومترات): الحقول المتجاورة تتشارك القيم نفسها.");
+
+type Pin = { id: number; lon: number; lat: number; place?: Place; error?: string };
+
+/**
+ * Weather tools of the map tool column: live weather on the fields (card for the selected field over the map, a weather
+ * layer with wind streaks, legend) and weather at a point (crosshair; each click drops a pin and opens its card).
+ * The layer, the field card and the point card all use the same model, so their numbers agree.
+ */
+export function WeatherTools({ map, fields, selected, pickRef }: {
+  map: MlMap | null; fields: FieldT[]; selected: FieldT | null;
+  /** set while the point tool is on: the map's click goes here first */
+  pickRef: MutableRefObject<((lngLat: [number, number]) => boolean) | null>;
+}) {
+  const [live, setLive] = useState(false);
+  const [point, setPoint] = useState(false);
+  const [model, setModelState] = useState<ModelId>(savedModel);
+  const [saved, setSaved] = useState<Saved>(load);
+  const setModel = (m: ModelId) => { saveModel(m); setModelState(m); };
+  const save = (s: Saved) => { setSaved(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private */ } };
+
+  // one request for every field (centroids), refreshed every 10 minutes while the tool is on
+  const [fieldWx, setFieldWx] = useState<{ places?: Place[]; ids?: string[]; at?: number; error?: string; loading?: boolean }>({});
+  const [tick, setTick] = useState(0);
+  const ids = useMemo(() => fields.map((f) => f.id).join(","), [fields]);
+  useEffect(() => {
+    if (!live || !fields.length) return;
+    const ctl = new AbortController();
+    setFieldWx((s) => ({ ...s, loading: true, error: undefined }));
+    const list = fields.slice(0, 1000);
+    forecast(list.map((f) => f.centroid), model, { pastDays: 1, days: 4, signal: ctl.signal, maxAgeMs: 10 * 60_000 })
+      .then((places) => setFieldWx({ places, ids: list.map((f) => f.id), at: Date.now() }))
+      .catch((e) => { if (!ctl.signal.aborted) setFieldWx((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : String(e) })); });
+    const t = window.setInterval(() => setTick((x) => x + 1), 10 * 60_000);
+    return () => { ctl.abort(); window.clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, ids, model, tick]);
+
+  const [layerState, setLayerState] = useState<LayerState>({ status: "idle" });
+  const [settings, setSettings] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+
+  // ── point tool ──
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [activePin, setActivePin] = useState<number | null>(null);
+  const seq = useRef(0);
+  const [, force] = useState(0);
+  const pick = useCallback((ll: [number, number]) => {
+    const id = ++seq.current;
+    setPins((ps) => [...ps, { id, lon: ll[0], lat: ll[1] }]);
+    setActivePin(id);
+    forecast([ll], model, { pastDays: 1, days: 4 })
+      .then(([place]) => setPins((ps) => ps.map((p) => (p.id === id ? { ...p, place } : p))))
+      .catch((e) => setPins((ps) => ps.map((p) => (p.id === id ? { ...p, error: e instanceof Error ? e.message : String(e) } : p))));
+    return true;
+  }, [model]);
+  useEffect(() => {
+    pickRef.current = point ? pick : null;
+    if (map) map.getCanvas().style.cursor = point ? "crosshair" : "";
+    return () => { pickRef.current = null; if (map) map.getCanvas().style.cursor = ""; };
+  }, [point, pick, map, pickRef]);
+  useEffect(() => {
+    if (!point) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setPoint(false); setPins([]); setActivePin(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [point]);
+  // pins follow the map
+  useEffect(() => {
+    if (!map || !pins.length) return;
+    const f = () => force((x) => x + 1);
+    map.on("move", f);
+    return () => { map.off("move", f); };
+  }, [map, pins.length]);
+
+  const host = map?.getContainer() ?? null;
+  const sel = selected && fieldWx.places && fieldWx.ids ? fieldWx.places[fieldWx.ids.indexOf(selected.id)] : undefined;
+  const pin = pins.find((p) => p.id === activePin);
+  const def = layerOf(saved.layer);
+
+  const buttons = (
+    <>
+      <button type="button" aria-pressed={live} className={live ? "active" : undefined} onClick={() => setLive((v) => !v)}
+        aria-label={L("Live weather on the fields", "الطقس المباشر على الحقول")} title={L("Live weather on the fields: card, layers and wind", "الطقس المباشر على الحقول: البطاقة والطبقات والرياح")}><CloudSun size={16} /></button>
+      <button type="button" aria-pressed={point} className={point ? "active" : undefined} onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } }}
+        aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc clears)", "الطقس في نقطة: انقر على الخريطة (Esc للمسح)")}><LocateFixed size={16} /></button>
+    </>
+  );
+  if (!host) return buttons;
+
+  return (
+    <>
+      {buttons}
+      {createPortal(
+        <div className="wt-root" data-no-i18n>
+          {live && map && <WeatherLayer key={reload} map={map} layer={saved.layer} model={model} style={saved.style} onState={setLayerState} />}
+          {pins.map((p) => { const q = map!.project([p.lon, p.lat]); return (
+            <button key={p.id} type="button" className={`wt-pin ${p.id === activePin ? "is-active" : ""}`} style={{ left: q.x, top: q.y }} onClick={() => setActivePin(p.id)}
+              aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
+
+          <div className="wt-cards">
+            {point && pin && (
+              <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
+                <header className="wt-card-head">
+                  <b className="num" dir="ltr">{pin.lat.toFixed(4)}, {pin.lon.toFixed(4)}</b>
+                  <button type="button" className="wt-x" aria-label={L("Close", "إغلاق")} onClick={() => { setPins((ps) => ps.filter((x) => x.id !== pin.id)); setActivePin(null); }}><X size={15} /></button>
+                </header>
+                {pin.error ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {pin.error}</p>
+                  : !pin.place ? <div className="wt-skel" /> : <>
+                    <NowBlock p={pin.place} />
+                    <h4>{L("Next 6 hours", "الساعات الست القادمة")}</h4>
+                    <HoursRow p={pin.place} n={6} />
+                    <h4>{L("4 days", "4 أيام")}</h4>
+                    <DaysRows p={pin.place} n={4} />
+                    <h4>{L("Field work", "العمل الحقلي")}</h4>
+                    <FieldWork p={pin.place} />
+                  </>}
+              </section>
+            )}
+            {live && !(point && pin) && (
+              selected ? (
+                <section className={`wt-card ${expanded ? "is-open" : ""}`} aria-label={L("Weather of the field", "طقس الحقل")} data-testid="wt-field-card">
+                  <header className="wt-card-head">
+                    <b className="truncate">{selected.name}</b>
+                    <small className="subtle num" title={SCALE_NOTE()}>{fieldWx.at ? `${L("Updated", "حُدّث")} ${timeNow(fieldWx.at)}` : ""}</small>
+                    <button type="button" className="wt-x" aria-expanded={expanded} aria-label={expanded ? L("Fewer details", "تفاصيل أقل") : L("Next hours and days", "الساعات والأيام القادمة")} onClick={() => setExpanded((v) => !v)}>
+                      <ChevronDown size={16} style={{ transform: expanded ? "rotate(180deg)" : undefined }} /></button>
+                  </header>
+                  {fieldWx.error && !sel ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {fieldWx.error} <button type="button" className="wt-link" onClick={() => setTick((x) => x + 1)}><RefreshCw size={12} /> {L("Retry", "إعادة المحاولة")}</button></p>
+                    : !sel ? <div className="wt-skel" />
+                    : <FieldBody p={sel} field={selected} expanded={expanded} />}
+                </section>
+              ) : (
+                <p className="wt-hint">{L("Select a field to see its weather", "اختر حقلاً لعرض طقسه")}</p>
+              )
+            )}
+          </div>
+
+          {live && (
+            <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
+              <div className="wt-bar-row">
+                <select aria-label={L("Weather layer", "طبقة الطقس")} value={saved.layer} onChange={(e) => save({ ...saved, layer: e.target.value as LayerId })} data-testid="wt-layer-select">
+                  <optgroup label={L("Weather", "الطقس")}>{LAYERS.filter((l) => l.group === "weather").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
+                  <optgroup label={L("Crop risk", "مخاطر المحصول")}>{LAYERS.filter((l) => l.group === "risk").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
+                </select>
+                <select aria-label={L("Weather model", "نموذج الطقس")} value={model} onChange={(e) => setModel(e.target.value as ModelId)} data-testid="wt-model-select">
+                  {MODELS.map((m) => <option key={m.id} value={m.id}>{L(m.en, m.ar)}</option>)}
+                </select>
+                <button type="button" className="wt-icon" aria-label={L("Layer style", "نمط الطبقة")} aria-expanded={settings} onClick={() => setSettings((v) => !v)}><SlidersHorizontal size={15} /></button>
+              </div>
+              {settings && (
+                <div className="wt-style">
+                  <label>{L("Opacity", "الشفافية")}<input type="range" min={0.2} max={1} step={0.05} value={saved.style.opacity} onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: Number(e.target.value) } })} /></label>
+                  <label>{L("Colour strength", "شدة اللون")}<input type="range" min={0.4} max={2} step={0.1} value={saved.style.strength} onChange={(e) => save({ ...saved, style: { ...saved.style, strength: Number(e.target.value) } })} /></label>
+                  <label className="wt-check"><input type="checkbox" checked={saved.style.edges} onChange={(e) => save({ ...saved, style: { ...saved.style, edges: e.target.checked } })} />{L("Model cell edges", "حدود خلايا النموذج")}</label>
+                  <label className="wt-check"><input type="checkbox" checked={saved.style.streaks} onChange={(e) => save({ ...saved, style: { ...saved.style, streaks: e.target.checked } })} />{L("Wind streaks", "خطوط الرياح")}</label>
+                </div>
+              )}
+              <div className="wt-legend" title={L(def.ruleEn, def.ruleAr)} data-testid="wt-legend" data-layer={def.id}>
+                <b>{L(def.en, def.ar)}{def.unit ? <small className="num"> · {def.unit}</small> : null}</b>
+                <span className="wt-legend-stops">{def.legend.map(([c, en, ar]) => <span key={en}><i style={{ background: c }} className={c === "transparent" ? "is-clear" : undefined} />{L(en, ar)}</span>)}</span>
+              </div>
+              <small className="wt-status num">
+                {layerState.status === "loading" ? L("Loading…", "جارٍ التحميل…")
+                  : layerState.status === "error" ? <>{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></>
+                  : layerState.at ? `${L("Updated", "حُدّث")} ${timeNow(layerState.at)} · ${L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}` : ""}
+              </small>
+            </div>
+          )}
+        </div>,
+        host,
+      )}
+    </>
+  );
+}
+
+function FieldWork({ p }: { p: Place }) {
+  const s = sprayText(p);
+  return (
+    <dl className="wt-facts">
+      <div><dt>{L("Spraying", "الرش")}</dt><dd className={`wt-spray s${s.score * 2}`}>{s.text}</dd></div>
+      <div><dt>{L("Rain, 3 days", "المطر خلال 3 أيام")}</dt><dd className="num">{mm(rainNext(p, 72))}</dd></div>
+      <div><dt>ET₀ {L("today", "اليوم")}</dt><dd className="num">{mm(waterToday(p, null, 0).et0)}</dd></div>
+    </dl>
+  );
+}
+
+function FieldBody({ p, field, expanded }: { p: Place; field: FieldT; expanded: boolean }) {
+  const crop = field.crops?.[0]?.crop ?? null;
+  const model = diseaseFor(crop);
+  const s = sprayText(p);
+  const risks = risks3(p, crop);
+  const w = waterToday(p, field.latest_ndvi, field.area_ha);
+  return (
+    <>
+      <NowBlock p={p} />
+      <div className={`wt-spray-row s${s.score * 2}`} title={L("Do not spray: rain ≥ 0.2 mm, wind > 20 km/h, gusts > 35, T > 32 °C. Marginal: wind < 3 or > 15, T > 28, gusts > 25", "لا ترش: مطر ≥ 0.2 مم، رياح > 20 كم/س، هبات > 35، حرارة > 32 °م. حدّي: رياح < 3 أو > 15، حرارة > 28، هبات > 25")}>
+        <span>{L("Spraying", "الرش")}</span><b data-testid="wt-spray">{s.text}</b>
+      </div>
+      <div className="wt-risks">
+        <h4>{L("Risks, next 3 days", "المخاطر، الأيام الثلاثة القادمة")}</h4>
+        {risks.length ? (
+          <ul>{risks.map((r, i) => <li key={i} title={r.rule} className={`wt-risk k-${r.kind}`}><i data-level={Math.round(r.v * 4)} /><span>{r.text}</span><small>{r.day} · {riskWord(r.v)}</small></li>)}</ul>
+        ) : <p className="subtle">{L("No heat, frost, heavy rain or disease risk.", "لا خطر حرارة أو صقيع أو مطر غزير أو أمراض.")}</p>}
+      </div>
+      <dl className="wt-facts" data-testid="wt-water">
+        <div title={w.kc != null ? L(`ET₀ × Kc from the NDVI of ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1, 0.15–1.2)`, `ET₀ × Kc من NDVI بتاريخ ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1، بين 0.15 و1.2)`) : undefined}>
+          <dt><Droplets size={13} aria-hidden /> {L("Crop water use today", "استهلاك المحصول للماء اليوم")}</dt>
+          <dd className="num">{w.mm != null ? <>{mm(w.mm)} · {ltrText(`${fmtNum(w.m3!, 0)} m³`)} <small className="subtle">Kc {fmtNum(w.kc!, 2)}</small></> : <span className="subtle">{L(`ET₀ ${fmtNum(w.et0, 1)} mm; no clear NDVI yet for Kc`, `ET₀ ‏${fmtNum(w.et0, 1)} مم؛ لا يوجد NDVI صافٍ بعد لحساب Kc`)}</span>}</dd>
+        </div>
+        <div title={L(model.ruleEn, model.ruleAr)}><dt>{L("Disease model", "نموذج المرض")}</dt><dd>{L(model.en, model.ar)}{crop ? <small className="subtle"> · {crop}</small> : null}</dd></div>
+      </dl>
+      {expanded && <>
+        <h4>{L("Next 12 hours", "الساعات الـ12 القادمة")}</h4>
+        <HoursRow p={p} n={12} />
+        <h4>{L("4 days", "4 أيام")}</h4>
+        <DaysRows p={p} n={4} />
+        <p className="wt-note">{SCALE_NOTE()}</p>
+      </>}
+    </>
+  );
+}

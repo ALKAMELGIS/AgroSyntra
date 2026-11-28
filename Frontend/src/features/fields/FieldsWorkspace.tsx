@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
+import { WeatherTools } from "@/features/weather/WeatherTools";
 import { GreenhousesPanel } from "@/features/greenhouses/GreenhousesPanel";
 import { GreenhousePage } from "@/features/greenhouses/GreenhousePage";
 import { GreenhouseForm } from "@/features/greenhouses/GreenhouseForm";
@@ -92,6 +93,7 @@ export default function FieldsWorkspace() {
   const groups = useApi<FieldGroup[]>("/field-groups");
   const fields = useApi<FieldT[]>(`/fields${seasonId ? `?season_id=${seasonId}` : ""}`);
   const ghs = useApi<Greenhouse[]>(ghMode ? "/greenhouses" : null);
+  const wxPick = useRef<((ll: [number, number]) => boolean) | null>(null);
   const [ghForm, setGhForm] = useState<Greenhouse | "new" | null>(null);
   const limits = useApi<{ max_area_ha: number | null; used_area_ha: number; remaining_ha: number | null; bypass: boolean }>("/orgs/current/limits");
 
@@ -501,7 +503,8 @@ export default function FieldsWorkspace() {
                 fields={mapFields}
                 selectedId={fieldId}
                 bulkSelectedIds={bulkSelected}
-                onPick={modelsMode ? bimPick : undefined}
+                onPick={modelsMode ? bimPick : (pt) => { const f = wxPick.current; if (!f || !mainMap) return false; const ll = mainMap.unproject([pt.x, pt.y]); return f([ll.lng, ll.lat]); }}
+                extraControls={!modelsMode ? <WeatherTools map={mainMap} fields={all} selected={selected} pickRef={wxPick} /> : undefined}
                 onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; if (ghMode && ghByField.has(id)) { nav(`/greenhouses/${id}`); return; } openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}

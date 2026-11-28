@@ -61,6 +61,8 @@ type Props = {
   /** Fit to this bbox whenever `fitKey` changes (falls back to `selectedId`). */
   /** Extra content at the top of the layers panel (the organisation's GIS data layers). */
   layersPanelTop?: ReactNode;
+  /** more buttons at the foot of the map tool column (e.g. weather tools) */
+  extraControls?: ReactNode;
   fitTo?: [number, number, number, number] | null;
   fitKey?: string | null;
   /** Extra bottom padding (px) for fits — room for UI floating over the map bottom (date strip, phone sheet). */
@@ -1277,6 +1279,7 @@ export function GisMap(p: Props) {
                 onClick={() => { setWeatherOpen(false); setSearchOpen(false); setLayersOpen((o) => !o); }}>
                 <Layers size={16} />
               </button>
+              {p.extraControls}
             </div>
           </div>
         </div>
