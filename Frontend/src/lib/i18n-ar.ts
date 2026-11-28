@@ -1163,6 +1163,7 @@ const DEERE: Record<string, string> = {
   "Crop vigour composite": "مؤشر قوة المحصول المركّب",
   "Machines in this field": "الآليات في هذا الحقل", "Machines of this field": "آليات هذا الحقل", "No machine on this field yet.": "لا توجد آلية في هذا الحقل بعد.",
   "Field of this machine": "حقل هذه الآلية", "The field it works in; it shows on that field's page": "الحقل الذي تعمل فيه، وتظهر في صفحته",
+  "Houses": "البيوت", "Greenhouses": "البيوت المحمية",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

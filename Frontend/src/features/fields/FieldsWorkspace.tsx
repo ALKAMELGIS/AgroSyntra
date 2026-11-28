@@ -4,6 +4,10 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
+import { GreenhousesPanel } from "@/features/greenhouses/GreenhousesPanel";
+import { GreenhousePage } from "@/features/greenhouses/GreenhousePage";
+import { GreenhouseForm } from "@/features/greenhouses/GreenhouseForm";
+import { L, STATUS_COLOR, type Greenhouse } from "@/features/greenhouses/model";
 import { bimPick } from "@/features/bim/bridge";
 const BimMap = lazy(() => import("@/features/bim/BimMap").then((m) => ({ default: m.BimMap })));
 const ModelsPanel = lazy(() => import("@/features/bim/ModelsPanel").then((m) => ({ default: m.ModelsPanel })));
@@ -66,13 +70,14 @@ function Legend({ spec }: { spec: LegendSpec }) {
 }
 
 export default function FieldsWorkspace() {
-  const { fieldId, assetId } = useParams();
+  const { fieldId, assetId, ghId } = useParams();
   prefetchFieldObservations(fieldId); // the field's charts data starts now, with the rest of the page (once per field)
   const nav = useNavigate();
   const path = useLocation().pathname;
   const fleetMode = path.startsWith("/fleet");
   const sensorsMode = path.startsWith("/sensors");
   const modelsMode = path.startsWith("/models");
+  const ghMode = path.startsWith("/greenhouses");
   const [sp] = useSearchParams();
   const stationId = sensorsMode ? sp.get("station") : null;
   const toast = useToast();
@@ -86,6 +91,8 @@ export default function FieldsWorkspace() {
   const farms = useApi<Farm[]>("/farms");
   const groups = useApi<FieldGroup[]>("/field-groups");
   const fields = useApi<FieldT[]>(`/fields${seasonId ? `?season_id=${seasonId}` : ""}`);
+  const ghs = useApi<Greenhouse[]>(ghMode ? "/greenhouses" : null);
+  const [ghForm, setGhForm] = useState<Greenhouse | "new" | null>(null);
   const limits = useApi<{ max_area_ha: number | null; used_area_ha: number; remaining_ha: number | null; bypass: boolean }>("/orgs/current/limits");
 
   // ---- UI state
@@ -163,13 +170,17 @@ export default function FieldsWorkspace() {
   const all = useMemo(() => fields.data ?? [], [fields.data]);
   const selected = all.find((f) => f.id === fieldId) ?? null;
   const scoped = useMemo(() => all.filter((f) => !farmId || f.farm_id === farmId), [all, farmId]);
+  const ghByField = useMemo(() => new Map((ghMode ? ghs.data ?? [] : []).map((g) => [g.field_id, g])), [ghMode, ghs.data]);
+  const gh = ghId ? ghByField.get(ghId) ?? null : null;
   const visibleList = useMemo(() => filterFields(scoped, filters, overview.data), [scoped, filters, overview.data]);
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
   const [fieldMenu, setFieldMenu] = useState<FieldMenuReq | null>(null);
   const [stylePreview, setStylePreview] = useState<{ id: string; display: import("@/lib/api").FieldDisplay } | null>(null);
   const mapFields = useMemo(() => visibleList.filter((f) => !hiddenSet.has(f.id) || f.id === fieldId)
     .concat(selected && !visibleList.includes(selected) ? [selected] : [])
-    .map((f) => (stylePreview && f.id === stylePreview.id ? { ...f, display: stylePreview.display } : f)), [visibleList, hiddenSet, fieldId, selected, stylePreview]);
+    .map((f) => (stylePreview && f.id === stylePreview.id ? { ...f, display: stylePreview.display } : f))
+    .map((f) => { const g = ghByField.get(f.id); return g ? { ...f, display: { ...f.display, color: STATUS_COLOR[g.status], opacity: 0.5, outline: g.field_id === ghId ? "#101828" : STATUS_COLOR[g.status], width: g.field_id === ghId ? 2.4 : 1.6 } } : f; }),
+  [visibleList, hiddenSet, fieldId, selected, stylePreview, ghByField, ghId]);
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
@@ -400,6 +411,7 @@ export default function FieldsWorkspace() {
   };
   const bulkFields = all.filter((f) => bulkSelected.includes(f.id));
   const panelOpen = !!selected && fieldPanel === "open" && !rotation;
+  const ghOpen = !!gh && !tool && !drawing;
   const zonesOnMap = layers.zones ?? layers.productivityZones;
   const vra = panelOpen && layout === "vra";
   const [farmOverlay, setFarmOverlay] = useState<import("@/gis/GisMap").Overlay>(null);
@@ -451,7 +463,7 @@ export default function FieldsWorkspace() {
 
   return (
     <Workspace.Provider value={ctx}>
-      <div className={`wx ${panelOpen || rotation ? "wx--detail" : ""} ${(panelOpen && wide) || rotation ? "wx--wide" : ""} ${listOpen ? "" : "wx--list-closed"} ${vra ? "wx--vra" : ""} ${dock ? "wx--dock" : ""} wx--sheet-${panelOpen ? sheet : "none"}`}>
+      <div className={`wx ${panelOpen || rotation || ghOpen ? "wx--detail" : ""} ${(panelOpen && wide) || rotation || ghOpen ? "wx--wide" : ""} ${listOpen ? "" : "wx--list-closed"} ${vra ? "wx--vra" : ""} ${dock ? "wx--dock" : ""} wx--sheet-${panelOpen ? sheet : ghOpen ? "full" : "none"}`}>
         <WorkspaceTopBar
           fields={scoped} farms={farms.data ?? []} seasons={seasons.data ?? []}
           farmId={farmId} setFarmId={setFarmId} seasonId={seasonId} setSeasonId={setSeasonId}
@@ -462,6 +474,9 @@ export default function FieldsWorkspace() {
         <div className="wx-body">
           {modelsMode ? (
             <Suspense fallback={<aside className="wx-explorer" aria-label="3D models" />}><ModelsPanel map={mainMap} /></Suspense>
+          ) : ghMode ? (
+            <GreenhousesPanel list={ghs} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)} selectedId={ghId ?? null} canWrite={can("fields:write")}
+              onOpen={(g) => { nav(`/greenhouses/${g.field_id}`); zoomTo(g.bbox); }} onRegister={() => setGhForm("new")} />
           ) : sensorsMode ? (
             <SensorsPanel ov={sensors} fields={scoped} onFocus={focusPoint} />
           ) : fleetMode ? (
@@ -487,7 +502,7 @@ export default function FieldsWorkspace() {
                 selectedId={fieldId}
                 bulkSelectedIds={bulkSelected}
                 onPick={modelsMode ? bimPick : undefined}
-                onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; openField(id); }} // a click left over from drawing / saving never opens a field
+                onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; if (ghMode && ghByField.has(id)) { nav(`/greenhouses/${id}`); return; } openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}
                 zones={zonesOnMap}
@@ -573,6 +588,13 @@ export default function FieldsWorkspace() {
               />
             </aside>
           )}
+          {ghOpen && gh && (
+            <aside className="wx-detail" data-sheet="full" aria-label={`${gh.code} details`}>
+              <GreenhousePage key={gh.id} gh={gh} field={all.find((f) => f.id === gh.field_id)} farms={farms.data ?? []} canWrite={can("fields:write")}
+                onEdit={() => setGhForm(gh)} onShowMap={() => { nav("/greenhouses"); zoomTo(gh.bbox); }} onClose={() => nav("/greenhouses")}
+                onChanged={() => void ghs.reload()} onDeleted={() => { void ghs.reload(); nav("/greenhouses"); }} />
+            </aside>
+          )}
           {selected && fieldPanel === "minimized" && !tool && !drawing && (
             <button type="button" className="wx-reopen" onClick={() => setFieldPanel("open")}>
               <b className="truncate">{selected.name}</b><span className="num">{ha(selected.area_ha)}</span><span className="wx-reopen-cta">Open details</span>
@@ -594,6 +616,12 @@ export default function FieldsWorkspace() {
             setAwaiting((a) => [...a, f.id]);
             toast(`Field “${f.name}” saved · ${ha(f.area_ha)} — click it on the map to open it`);
           }} />
+      )}
+      {ghForm && (
+        <GreenhouseForm gh={ghForm === "new" ? undefined : ghForm} farms={farms.data ?? []} fields={all.filter((f) => !ghByField.has(f.id))}
+          center={() => { const c = mainMap?.getCenter(); return c ? [Number(c.lng.toFixed(7)), Number(c.lat.toFixed(7))] : null; }}
+          onClose={() => setGhForm(null)}
+          onSaved={(g) => { const isNew = ghForm === "new"; setGhForm(null); void ghs.reload(); void fields.reload(); nav(`/greenhouses/${g.field_id}`); if (isNew) zoomTo(g.bbox); toast(isNew ? L(`Greenhouse ${g.code} registered`, `سُجّل البيت ${g.code}`) : L(`Greenhouse ${g.code} saved`, `حُفظ البيت ${g.code}`)); }} />
       )}
       <GisDialogsHost onZoom={zoomTo} />
       <FieldOptions req={fieldMenu} onClose={() => setFieldMenu(null)} fields={all} farms={farms.data ?? []} groups={groups.data ?? []} seasons={seasons.data ?? []}

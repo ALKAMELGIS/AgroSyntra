@@ -26,6 +26,7 @@ from app.models.billing import (
 )
 from app.models.deere import DeereField, DeereOperation, DeereOrganization
 from app.models.environment import FieldEnvProfile
+from app.models.greenhouse import Attachment, Greenhouse
 from app.models.fleet import ExternalImport, FleetAsset, FleetConnection, FleetPosition, FleetWorkSession
 from app.models.gis import GisFeature, GisLayer
 from app.models.identity import (
@@ -113,6 +114,8 @@ __all__ = [
     "UsageEvent",
     "User",
     "FieldLayer",
+    "Attachment",
+    "Greenhouse",
     "GisFeature",
     "GisLayer",
     "WeatherCache",

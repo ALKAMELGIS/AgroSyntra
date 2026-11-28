@@ -1,0 +1,70 @@
+/* Greenhouses — the registry replaces the field list (like Sensors / Fleet); a greenhouse page covers the map like the field page */
+.gh-panel { overflow-y: auto; }
+.gh-search { display: flex; align-items: center; gap: 8px; height: 36px; margin-top: 10px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-3); }
+.gh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--text); }
+.gh-search:focus-within { border-color: var(--text-2); }
+.gh-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.gh-group { padding-top: 4px; }
+.gh-group-title { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 16px 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.gh-group-title small { font-weight: 500; }
+.gh-group .sn-list { padding-top: 6px; }
+.gh-item.is-sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.gh-dot { width: 10px; height: 10px; flex: none; border-radius: 3px; }
+.gh-code { font-weight: 600; color: var(--accent-strong); }
+.gh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); font: inherit; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.gh-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.gh-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.gh-chip.is-static { cursor: default; background: var(--surface-sunken); border-color: transparent; color: var(--text); }
+.gh-chip--sm { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.gh-chip i, .gh-status i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.gh-status { display: inline-flex; align-items: center; gap: 6px; }
+
+/* registration form */
+.gh-form { display: flex; flex-direction: column; gap: 18px; }
+.gh-form section { display: flex; flex-direction: column; gap: 10px; }
+.gh-form h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.gh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.gh-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gh-seg { align-self: flex-start; }
+.gh-hint { margin: 0; font-size: 12.5px; }
+.gh-notes { min-height: 72px; padding-block: 8px; resize: vertical; }
+@media (max-width: 640px) { .gh-grid, .gh-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gh-seg { align-self: stretch; } .gh-seg button { flex: 1; } }
+
+/* greenhouse page */
+.gh-body { padding-bottom: 32px; }
+.gh-ov { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.gh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gh-kpis > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-sunken); min-width: 0; }
+.gh-kpis small { font-size: 12px; color: var(--text-3); }
+.gh-kpis b { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: var(--accent-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.gh-card h3 { margin: 0; font-size: 14px; }
+.gh-card h4 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.gh-card p { margin: 0; font-size: 13px; }
+.gh-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gh-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; border-top: 1px solid var(--border); font-size: 13px; }
+.gh-rows li:first-child { border-top: 0; }
+.gh-rows li > :first-child { min-width: 0; }
+.gh-late { color: var(--c-danger, #B42318); }
+.gh-link { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gh-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0; margin: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.gh-facts > div { padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 0; }
+.gh-facts dt { font-size: 11.5px; color: var(--text-3); }
+.gh-facts dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.gh-pre { white-space: pre-wrap; }
+.gh-upload { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.gh-files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.gh-file { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+.gh-file-thumb { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 9px; background: var(--surface-sunken); color: var(--text-3); overflow: hidden; }
+.gh-file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gh-file-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gh-file-text b { font-size: 13px; }
+.gh-file-text small { font-size: 11.5px; }
+@media (max-width: 640px) {
+  .gh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gh-kpis b { font-size: 19px; }
+  .gh-upload { grid-template-columns: minmax(0, 1fr) auto; }
+  .gh-upload .input { grid-column: 1 / -1; grid-row: 2; }
+  .gh-files { grid-template-columns: minmax(0, 1fr); }
+}

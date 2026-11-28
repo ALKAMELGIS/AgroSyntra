@@ -20,6 +20,7 @@ from app.api.v1 import (
     reports,
     rotation,
     sensors,
+    greenhouses,
     spectral,
     telemetry,
     yields,
@@ -47,6 +48,7 @@ for module in (
     integrations,
     rotation,
     sensors,
+    greenhouses,
     openlandmap,
     telemetry,
 ):

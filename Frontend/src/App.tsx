@@ -74,6 +74,8 @@ export function App() {
           <Route path="/integrations" element={<IntegrationsPage />} />
           <Route path="/sensors" element={<FieldsWorkspace />} />
           <Route path="/models" element={<FieldsWorkspace />} />
+          <Route path="/greenhouses" element={<FieldsWorkspace />} />
+          <Route path="/greenhouses/:ghId" element={<FieldsWorkspace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

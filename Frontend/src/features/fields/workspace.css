@@ -2256,9 +2256,12 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 
 /* ---------- one map, three tools: Fields · Sensors · Fleet (top of the side panel) */
 .wx-modes { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-sunken); }
-.wx-mode { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-decoration: none; }
+.wx-mode { position: relative; flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-decoration: none; }
 .wx-mode span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-mode:hover { color: var(--text); }
+/* five tools: the open one shows its name, the others are icons (name in the tooltip and for screen readers) */
+.wx-mode:not([aria-current="page"]) { flex: 0 0 38px; }
+.wx-mode:not([aria-current="page"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wx-mode[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .wx-mode:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .wx-mode { height: 38px; } }
