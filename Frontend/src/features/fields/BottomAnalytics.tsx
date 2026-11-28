@@ -17,6 +17,14 @@ const LINE: Record<FieldIndex, string> = {
   cigreen: "#6941C6", cire: "#9E77ED", psri: "#DC6803", lswi: "#1570EF", mndwi: "#0086C9",
   ndmi: "#2E90FA", ndwi: "#0BA5EC", ndii: "#155EEF", msi: "#F79009",
   bsi: "#B54708", ndti: "#93370D", si: "#E04F16", cmr: "#7E5700", nbr: "#475467",
+  osavi: "#4CA30D",  evi2: "#099250",  dvi: "#3B7C0F",  rvi: "#2B5314",  ipvi: "#73E2A3",  gli: "#16B364",
+  rgbvi: "#3CCB7F",  grvi: "#087443",  nirv: "#05603A",  wdrvi: "#6CE9A6",  gemi: "#1B8A5A",  ndre2: "#6927DA",
+  ndre3: "#5925DC",  mtci: "#C11574",  mcari: "#DD2590",  tcari: "#9E165F",  sipi: "#E62E05",  ari: "#BC1B06",
+  ari2: "#97180C",  srre: "#7839EE",  msrre: "#A48AFB",  rendvi: "#875BF7",  nd710: "#4A1FB8",  cire2: "#D444F1",
+  nbi: "#9F1AB1",  nmdi: "#175CD3",  gvmi: "#1849A9",  aweinsh: "#0E7090",  aweish: "#088AB2",  wi2015: "#06AED4",
+  nddi: "#B93815",  dbsi: "#93370D",  bi: "#7A2E0E",  sirn: "#B54708",  sssi: "#DC6803",  srsi: "#C4320A",
+  ri: "#E04F16",  cri: "#F38744",  ndsis: "#A15C07",  bi2: "#854A0E",  srr: "#CA8504",  bssr: "#713B12",
+  si2: "#F79009",  si4: "#FDB022",  s1: "#B54708",  s3: "#93370D",  s5: "#DC6803",  s6: "#7A2E0E",
 };
 
 /** Collapsible analytics strip under the map: multi-index time series + quick stats (the date cards live in IndexDock on the map). */

@@ -31,9 +31,15 @@ export type FieldIndex =
   | "ndvi" | "savi" | "msavi" | "evi" | "vari"
   | "gndvi" | "ndre" | "reci" | "cigreen" | "cire" | "psri"
   | "ndmi" | "lswi" | "ndii" | "msi" | "ndwi" | "mndwi"
-  | "bsi" | "nbr" | "ndti" | "si" | "cmr";
+  | "bsi" | "nbr" | "ndti" | "si" | "cmr"
+  | "osavi"  | "evi2"  | "dvi"  | "rvi"  | "ipvi"  | "gli"  | "rgbvi"  | "grvi"
+  | "nirv"  | "wdrvi"  | "gemi"  | "ndre2"  | "ndre3"  | "mtci"  | "mcari"  | "tcari"
+  | "sipi"  | "ari"  | "ari2"  | "srre"  | "msrre"  | "rendvi"  | "nd710"  | "cire2"
+  | "nbi"  | "nmdi"  | "gvmi"  | "aweinsh"  | "aweish"  | "wi2015"  | "nddi"  | "dbsi"
+  | "bi"  | "sirn"  | "sssi"  | "srsi"  | "ri"  | "cri"  | "ndsis"  | "bi2"
+  | "srr"  | "bssr"  | "si2"  | "si4"  | "s1"  | "s3"  | "s5"  | "s6";
 
-export type IndexGroup = "vegetation" | "chlorophyll" | "water" | "soil";
+export type IndexGroup = "vegetation" | "chlorophyll" | "water" | "soil" | "salinity";
 
 
 /** The index colour standard (mirror of Backend/app/data/index_classes.json, which the server renders with): four
@@ -88,6 +94,54 @@ export const INDEX_INFO: Record<FieldIndex, Info> = {
   ndti: { label: "NDTI", desc: "Crop residue", formula: "(B11 − B12) / (B11 + B12)", range: ["0.0", "0.3"], colors: IX.ndti, group: "soil" },
   si: { label: "Salinity", desc: "Salt crusts", formula: "√(B2 · B4)", range: ["0.0", "0.3"], colors: IX.si, group: "soil" },
   cmr: { label: "Clay", desc: "Clay minerals", formula: "B11 / B12", range: ["1.0", "2.0"], colors: IX.cmr, group: "soil" },
+  osavi: { label: "OSAVI", desc: "Optimised soil-adjusted vegetation", formula: "(B8 − B4) / (B8 + B4 + 0.16)", range: ["0.0", "0.8"], colors: IX.osavi, group: "vegetation" },
+  evi2: { label: "EVI2", desc: "Two-band EVI (no blue)", formula: "2.5 · (B8 − B4) / (B8 + 2.4·B4 + 1)", range: ["0.0", "0.8"], colors: IX.evi2, group: "vegetation" },
+  dvi: { label: "DVI", desc: "Difference vegetation", formula: "B8 − B4", range: ["0.0", "0.5"], colors: IX.dvi, group: "vegetation" },
+  rvi: { label: "RVI", desc: "Ratio vegetation", formula: "B8 / B4", range: ["1.0", "10.0"], colors: IX.rvi, group: "vegetation" },
+  ipvi: { label: "IPVI", desc: "Infrared percentage vegetation", formula: "B8 / (B8 + B4)", range: ["0.5", "0.95"], colors: IX.ipvi, group: "vegetation" },
+  gli: { label: "GLI", desc: "Green leaf (visible bands)", formula: "(2·B3 − B4 − B2) / (2·B3 + B4 + B2)", range: ["-0.1", "0.3"], colors: IX.gli, group: "vegetation" },
+  rgbvi: { label: "RGBVI", desc: "RGB vegetation", formula: "(B3² − B4·B2) / (B3² + B4·B2)", range: ["-0.2", "0.6"], colors: IX.rgbvi, group: "vegetation" },
+  grvi: { label: "GRVI", desc: "Green ratio vegetation", formula: "B8 / B3", range: ["1.0", "10.0"], colors: IX.grvi, group: "vegetation" },
+  nirv: { label: "NIRv", desc: "Near-infrared reflectance of vegetation", formula: "NDVI · B8", range: ["0.0", "0.4"], colors: IX.nirv, group: "vegetation" },
+  wdrvi: { label: "WDRVI", desc: "Wide dynamic range vegetation", formula: "(0.1·B8 − B4) / (0.1·B8 + B4)", range: ["-0.8", "0.4"], colors: IX.wdrvi, group: "vegetation" },
+  gemi: { label: "GEMI", desc: "Global environment monitoring", formula: "η·(1 − 0.25·η) − (B4 − 0.125) / (1 − B4)", range: ["0.0", "0.8"], colors: IX.gemi, group: "vegetation" },
+  ndre2: { label: "NDRE2", desc: "Red edge 2 (B6)", formula: "(B8 − B6) / (B8 + B6)", range: ["0.0", "0.5"], colors: IX.ndre2, group: "chlorophyll" },
+  ndre3: { label: "NDRE3", desc: "Red edge 3 (B7)", formula: "(B8 − B7) / (B8 + B7)", range: ["0.0", "0.3"], colors: IX.ndre3, group: "chlorophyll" },
+  mtci: { label: "MTCI", desc: "MERIS terrestrial chlorophyll", formula: "(B6 − B5) / (B5 − B4)", range: ["0.0", "6.0"], colors: IX.mtci, group: "chlorophyll" },
+  mcari: { label: "MCARI", desc: "Modified chlorophyll absorption", formula: "((B5 − B4) − 0.2·(B5 − B3)) · (B5 / B4)", range: ["0.0", "0.3"], colors: IX.mcari, group: "chlorophyll" },
+  tcari: { label: "TCARI", desc: "Transformed chlorophyll absorption", formula: "3 · ((B5 − B4) − 0.2·(B5 − B3)·(B5 / B4))", range: ["0.0", "0.4"], colors: IX.tcari, group: "chlorophyll" },
+  sipi: { label: "SIPI", desc: "Pigment ratio (carotenoids)", formula: "(B8 − B2) / (B8 − B4)", range: ["0.8", "1.4"], colors: IX.sipi, group: "chlorophyll" },
+  ari: { label: "ARI", desc: "Anthocyanin (stress)", formula: "1 / B3 − 1 / B5", range: ["0.0", "8.0"], colors: IX.ari, group: "chlorophyll" },
+  ari2: { label: "ARI2", desc: "Anthocyanin, NIR-weighted", formula: "B8 · (1 / B3 − 1 / B5)", range: ["0.0", "3.0"], colors: IX.ari2, group: "chlorophyll" },
+  srre: { label: "SRRE", desc: "Red-edge simple ratio", formula: "B8 / B5", range: ["1.0", "6.0"], colors: IX.srre, group: "chlorophyll" },
+  msrre: { label: "MSRRE", desc: "Modified red-edge ratio", formula: "√(B8 / B5 − 1)", range: ["0.0", "2.5"], colors: IX.msrre, group: "chlorophyll" },
+  rendvi: { label: "RENDVI", desc: "Red-edge NDVI (narrow NIR)", formula: "(B8A − B5) / (B8A + B5)", range: ["0.0", "0.6"], colors: IX.rendvi, group: "chlorophyll" },
+  nd710: { label: "ND710", desc: "Red edge B7–B5", formula: "(B7 − B5) / (B7 + B5)", range: ["0.0", "0.5"], colors: IX.nd710, group: "chlorophyll" },
+  cire2: { label: "CIRE2", desc: "Red-edge chlorophyll (B8A, B6)", formula: "B8A / B6 − 1", range: ["0.0", "2.0"], colors: IX.cire2, group: "chlorophyll" },
+  nbi: { label: "NBI", desc: "Nitrogen balance proxy", formula: "B8A / B4", range: ["1.0", "12.0"], colors: IX.nbi, group: "chlorophyll" },
+  nmdi: { label: "NMDI", desc: "Soil and leaf moisture", formula: "(B8 − (B11 − B12)) / (B8 + (B11 − B12))", range: ["0.3", "0.9"], colors: IX.nmdi, group: "water" },
+  gvmi: { label: "GVMI", desc: "Global vegetation moisture", formula: "((B8 + 0.1) − (B11 + 0.02)) / ((B8 + 0.1) + (B11 + 0.02))", range: ["-0.1", "0.5"], colors: IX.gvmi, group: "water" },
+  aweinsh: { label: "AWEInsh", desc: "Water extraction (no shadow)", formula: "4·(B3 − B11) − (0.25·B8 + 2.75·B12)", range: ["-1.5", "0.5"], colors: IX.aweinsh, group: "water" },
+  aweish: { label: "AWEIsh", desc: "Water extraction (shadow removed)", formula: "B2 + 2.5·B3 − 1.5·(B8 + B11) − 0.25·B12", range: ["-1.0", "0.4"], colors: IX.aweish, group: "water" },
+  wi2015: { label: "WI2015", desc: "Water index 2015", formula: "1.7204 + 171·B3 + 3·B4 − 70·B8 − 45·B11 − 71·B12", range: ["-30.0", "15.0"], colors: IX.wi2015, group: "water" },
+  nddi: { label: "NDDI", desc: "Drought (NDVI vs NDWI)", formula: "(NDVI − NDWI) / (NDVI + NDWI)", range: ["0.0", "3.0"], colors: IX.nddi, group: "water" },
+  dbsi: { label: "DBSI", desc: "Dry bare soil", formula: "(B11 − B3) / (B11 + B3) − NDVI", range: ["-0.8", "0.4"], colors: IX.dbsi, group: "soil" },
+  bi: { label: "BI", desc: "Brightness (red, NIR)", formula: "√(B4² + B8²)", range: ["0.0", "0.6"], colors: IX.bi, group: "soil" },
+  sirn: { label: "SI (R+NIR)", desc: "Soil brightness, mean of red and NIR", formula: "(B4 + B8) / 2", range: ["0.0", "0.4"], colors: IX.sirn, group: "soil" },
+  sssi: { label: "SSSI", desc: "Soil surface salinity proxy", formula: "B11 · B4 / B8", range: ["0.0", "0.4"], colors: IX.sssi, group: "soil" },
+  srsi: { label: "SRSI", desc: "Soil redness ratio", formula: "B4² / (B3 · B2)", range: ["0.5", "3.0"], colors: IX.srsi, group: "soil" },
+  ri: { label: "RI", desc: "Redness (red / green)", formula: "B4 / B3", range: ["0.5", "2.0"], colors: IX.ri, group: "soil" },
+  cri: { label: "CRI", desc: "Red minus green", formula: "B4 − B3", range: ["-0.1", "0.1"], colors: IX.cri, group: "soil" },
+  ndsis: { label: "NDSI soil", desc: "Bare soil (SWIR vs NIR)", formula: "(B11 − B8) / (B11 + B8)", range: ["-0.6", "0.4"], colors: IX.ndsis, group: "soil" },
+  bi2: { label: "BI2", desc: "Brightness (green, red)", formula: "√(B3² + B4²)", range: ["0.0", "0.4"], colors: IX.bi2, group: "soil" },
+  srr: { label: "SRR", desc: "Soil reflectance ratio", formula: "B11 / B4", range: ["0.5", "5.0"], colors: IX.srr, group: "soil" },
+  bssr: { label: "SWIR ratio", desc: "Bare soil SWIR ratio", formula: "B12 / B11", range: ["0.4", "1.0"], colors: IX.bssr, group: "soil" },
+  si2: { label: "SI2", desc: "Salinity (green, red, NIR)", formula: "√(B3² + B4² + B8²)", range: ["0.0", "0.6"], colors: IX.si2, group: "salinity" },
+  si4: { label: "SI4", desc: "Salinity (blue, red)", formula: "√(B2² + B4²)", range: ["0.0", "0.4"], colors: IX.si4, group: "salinity" },
+  s1: { label: "S1", desc: "Salinity ratio red / NIR", formula: "B4 / B8", range: ["0.0", "1.2"], colors: IX.s1, group: "salinity" },
+  s3: { label: "S3", desc: "Salinity ratio blue / red", formula: "B2 / B4", range: ["0.3", "1.5"], colors: IX.s3, group: "salinity" },
+  s5: { label: "S5", desc: "Salinity (red · NIR / green)", formula: "B4 · B8 / B3", range: ["0.0", "0.6"], colors: IX.s5, group: "salinity" },
+  s6: { label: "S6", desc: "Salinity (red · NIR / blue)", formula: "B4 · B8 / B2", range: ["0.0", "1.0"], colors: IX.s6, group: "salinity" },
 };
 
 for (const [k, sc] of Object.entries(SCHEMES)) {
@@ -96,7 +150,7 @@ for (const [k, sc] of Object.entries(SCHEMES)) {
 }
 
 export const ALL_INDICES = Object.keys(INDEX_INFO) as FieldIndex[];
-const GROUP_LABEL: Record<IndexGroup, string> = { vegetation: "Vegetation", chlorophyll: "Chlorophyll & nitrogen", water: "Water & moisture", soil: "Soil & burn" };
+const GROUP_LABEL: Record<IndexGroup, string> = { vegetation: "Vegetation", chlorophyll: "Chlorophyll & nitrogen", water: "Water & moisture", soil: "Soil & burn", salinity: "Salinity" };
 export const INDEX_GROUPS: { id: IndexGroup; label: string; indices: FieldIndex[] }[] = (Object.keys(GROUP_LABEL) as IndexGroup[])
   .map((id) => ({ id, label: GROUP_LABEL[id], indices: ALL_INDICES.filter((k) => INDEX_INFO[k].group === id) }));
 /** Indices included in every plan with satellite access. */

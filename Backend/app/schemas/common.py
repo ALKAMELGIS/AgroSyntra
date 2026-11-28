@@ -353,7 +353,7 @@ class NoteOut(BaseModel):
 # ---------- analysis
 class AnalysisIn(BaseModel):
     scene_id: str
-    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|vari|gndvi|ndre|reci|cigreen|cire|psri|lswi|mndwi|ndii|nbr|msi|bsi|ndti|si|cmr|truecolor|falsecolor)$")
+    index: str = Field(default="ndvi", pattern="^(ndvi|ndmi|ndwi|savi|msavi|evi|vari|gndvi|ndre|reci|cigreen|cire|psri|lswi|mndwi|ndii|nbr|msi|bsi|ndti|si|cmr|osavi|evi2|dvi|rvi|ipvi|gli|rgbvi|grvi|nirv|wdrvi|gemi|ndre2|ndre3|mtci|mcari|tcari|sipi|ari|ari2|srre|msrre|rendvi|nd710|cire2|nbi|nmdi|gvmi|aweinsh|aweish|wi2015|nddi|dbsi|bi|sirn|sssi|srsi|ri|cri|ndsis|bi2|srr|bssr|si2|si4|s1|s3|s5|s6|truecolor|falsecolor)$")
     stretch: str = Field(default="absolute", pattern="^(absolute|relative)$")
 
 

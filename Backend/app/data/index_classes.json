@@ -405,6 +405,154 @@
   "ndti": {
    "family": "soil",
    "reverse": true
+  },
+  "osavi": {
+   "family": "vigour"
+  },
+  "evi2": {
+   "family": "vigour"
+  },
+  "dvi": {
+   "family": "vigour"
+  },
+  "rvi": {
+   "family": "vigour"
+  },
+  "ipvi": {
+   "family": "vigour"
+  },
+  "gli": {
+   "family": "vigour"
+  },
+  "rgbvi": {
+   "family": "vigour"
+  },
+  "grvi": {
+   "family": "vigour"
+  },
+  "nirv": {
+   "family": "vigour"
+  },
+  "wdrvi": {
+   "family": "vigour"
+  },
+  "gemi": {
+   "family": "vigour"
+  },
+  "ndre2": {
+   "family": "vigour"
+  },
+  "ndre3": {
+   "family": "vigour"
+  },
+  "mtci": {
+   "family": "vigour"
+  },
+  "mcari": {
+   "family": "vigour"
+  },
+  "tcari": {
+   "family": "vigour"
+  },
+  "srre": {
+   "family": "vigour"
+  },
+  "msrre": {
+   "family": "vigour"
+  },
+  "rendvi": {
+   "family": "vigour"
+  },
+  "nd710": {
+   "family": "vigour"
+  },
+  "cire2": {
+   "family": "vigour"
+  },
+  "nbi": {
+   "family": "vigour"
+  },
+  "sipi": {
+   "family": "vigour",
+   "reverse": true
+  },
+  "ari": {
+   "family": "vigour",
+   "reverse": true
+  },
+  "ari2": {
+   "family": "vigour",
+   "reverse": true
+  },
+  "nmdi": {
+   "family": "moisture"
+  },
+  "gvmi": {
+   "family": "moisture"
+  },
+  "nddi": {
+   "family": "moisture",
+   "reverse": true
+  },
+  "aweinsh": {
+   "family": "water"
+  },
+  "aweish": {
+   "family": "water"
+  },
+  "wi2015": {
+   "family": "water"
+  },
+  "dbsi": {
+   "family": "soil"
+  },
+  "bi": {
+   "family": "soil"
+  },
+  "sirn": {
+   "family": "soil"
+  },
+  "sssi": {
+   "family": "soil"
+  },
+  "srsi": {
+   "family": "soil"
+  },
+  "ri": {
+   "family": "soil"
+  },
+  "cri": {
+   "family": "soil"
+  },
+  "ndsis": {
+   "family": "soil"
+  },
+  "bi2": {
+   "family": "soil"
+  },
+  "srr": {
+   "family": "soil"
+  },
+  "bssr": {
+   "family": "soil"
+  },
+  "si2": {
+   "family": "soil"
+  },
+  "si4": {
+   "family": "soil"
+  },
+  "s1": {
+   "family": "soil"
+  },
+  "s3": {
+   "family": "soil"
+  },
+  "s5": {
+   "family": "soil"
+  },
+  "s6": {
+   "family": "soil"
   }
  }
 }

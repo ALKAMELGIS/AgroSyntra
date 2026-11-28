@@ -197,7 +197,10 @@ def test_scale_offset_respects_earth_search_harmonization():
 
 def test_all_index_formulas_on_known_reflectances():
     # healthy canopy: low red/blue, high NIR, moderate SWIR
-    b = {k: np.full((2, 2), v, np.float32) for k, v in {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+    b = {k: np.full((2, 2), v, np.float32) for k, v in {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "rededge3": 0.33, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+    B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12 = 0.03, 0.06, 0.04, 0.10, 0.25, 0.33, 0.40, 0.42, 0.20, 0.10
+    ndvi, ndwi = (B8 - B4) / (B8 + B4), (B3 - B8) / (B3 + B8)
+    eta = (2 * (B8**2 - B4**2) + 1.5 * B8 + 0.5 * B4) / (B8 + B4 + 0.5)
     expect = {
         "ndvi": (0.40 - 0.04) / 0.44,
         "ndmi": (0.40 - 0.20) / 0.60,
@@ -221,6 +224,21 @@ def test_all_index_formulas_on_known_reflectances():
         "ndti": 0.10 / 0.30,
         "si": np.sqrt(0.03 * 0.04),
         "cmr": 0.20 / 0.10,
+        # the wider catalogue, written straight from the published formulas
+        "osavi": (B8 - B4) / (B8 + B4 + 0.16), "evi2": 2.5 * (B8 - B4) / (B8 + 2.4 * B4 + 1), "dvi": B8 - B4, "rvi": B8 / B4,
+        "ipvi": B8 / (B8 + B4), "gli": (2 * B3 - B4 - B2) / (2 * B3 + B4 + B2), "rgbvi": (B3**2 - B4 * B2) / (B3**2 + B4 * B2),
+        "grvi": B8 / B3, "nirv": ndvi * B8, "wdrvi": (0.1 * B8 - B4) / (0.1 * B8 + B4), "gemi": eta * (1 - 0.25 * eta) - (B4 - 0.125) / (1 - B4),
+        "ndre2": (B8 - B6) / (B8 + B6), "ndre3": (B8 - B7) / (B8 + B7), "mtci": (B6 - B5) / (B5 - B4),
+        "mcari": ((B5 - B4) - 0.2 * (B5 - B3)) * (B5 / B4), "tcari": 3 * ((B5 - B4) - 0.2 * (B5 - B3) * (B5 / B4)),
+        "sipi": (B8 - B2) / (B8 - B4), "ari": 1 / B3 - 1 / B5, "ari2": B8 * (1 / B3 - 1 / B5), "srre": B8 / B5, "msrre": np.sqrt(B8 / B5 - 1),
+        "rendvi": (B8A - B5) / (B8A + B5), "nd710": (B7 - B5) / (B7 + B5), "cire2": B8A / B6 - 1, "nbi": B8A / B4,
+        "nmdi": (B8 - (B11 - B12)) / (B8 + (B11 - B12)), "gvmi": ((B8 + 0.1) - (B11 + 0.02)) / ((B8 + 0.1) + (B11 + 0.02)),
+        "aweinsh": 4 * (B3 - B11) - (0.25 * B8 + 2.75 * B12), "aweish": B2 + 2.5 * B3 - 1.5 * (B8 + B11) - 0.25 * B12,
+        "wi2015": 1.7204 + 171 * B3 + 3 * B4 - 70 * B8 - 45 * B11 - 71 * B12, "nddi": (ndvi - ndwi) / (ndvi + ndwi),
+        "dbsi": (B11 - B3) / (B11 + B3) - ndvi, "bi": np.sqrt(B4**2 + B8**2), "sirn": (B4 + B8) / 2, "sssi": B11 * B4 / B8,
+        "srsi": B4**2 / (B3 * B2), "ri": B4 / B3, "cri": B4 - B3, "ndsis": (B11 - B8) / (B11 + B8), "bi2": np.sqrt(B3**2 + B4**2),
+        "srr": B11 / B4, "bssr": B12 / B11, "si2": np.sqrt(B3**2 + B4**2 + B8**2), "si4": np.sqrt(B2**2 + B4**2),
+        "s1": B4 / B8, "s3": B2 / B4, "s5": B4 * B8 / B3, "s6": B4 * B8 / B2,
     }
     assert set(expect) == set(indices.INDEX_DEFS)
     for ix, v in expect.items():
@@ -419,6 +437,7 @@ def test_read_bands_real_geotiffs_parallel_mixed_resolution(tmp_path):
         "nir": (10, 3500),
         "rededge1": (20, 1500),
         "rededge2": (20, 2500),
+        "rededge3": (20, 3000),
         "nir08": (20, 3600),
         "swir16": (20, 2000),
         "swir22": (20, 1100),
@@ -475,6 +494,7 @@ def test_live_tile_from_real_geotiffs(tmp_path):
         "nir": (10, 3500),
         "rededge1": (20, 1500),
         "rededge2": (20, 2500),
+        "rededge3": (20, 3000),
         "nir08": (20, 3600),
         "swir16": (20, 2000),
         "swir22": (20, 1100),

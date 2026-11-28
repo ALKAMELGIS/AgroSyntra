@@ -83,6 +83,78 @@ INDEX_DEFS: dict[str, dict[str, Any]] = {
     "si": {"bands": ("blue", "red"), "f": lambda b: np.sqrt(np.maximum(b["blue"] * b["red"], 0)), "range": (0.0, 0.3), "clip": (0, 1), "ramp": "ix_si", "feature": "advanced_indices"},
     "cmr": {"bands": ("swir16", "swir22"), "f": lambda b: b["swir16"] / b["swir22"], "range": (1.0, 2.0), "clip": (0, 5), "ramp": "ix_cmr", "feature": "advanced_indices"},
 }
+def _gemi(b: dict) -> np.ndarray:
+    n, r = b["nir"], b["red"]
+    eta = (2 * (n**2 - r**2) + 1.5 * n + 0.5 * r) / (n + r + 0.5)
+    return eta * (1 - 0.25 * eta) - (r - 0.125) / (1 - r)
+
+
+def _ix(bands: tuple, f, rng: tuple, clip: tuple = (-1, 1)) -> dict:
+    return {"bands": bands, "f": f, "range": rng, "clip": clip, "feature": "advanced_indices"}
+
+
+# The wider Sentinel-2 catalogue (B07 = rededge3). Indices that need a time series, a soil line or calibration
+# constants (VCI, anomalies, z-scores, WDVI, FVC, LAI / biomass models) are not single-scene indices and are not here.
+_EXTRA: dict[str, dict[str, Any]] = {
+    # vegetation
+    "osavi": _ix(("nir", "red"), lambda b: (b["nir"] - b["red"]) / (b["nir"] + b["red"] + 0.16), (0.0, 0.8)),
+    "evi2": _ix(("nir", "red"), lambda b: 2.5 * (b["nir"] - b["red"]) / (b["nir"] + 2.4 * b["red"] + 1), (0.0, 0.8)),
+    "dvi": _ix(("nir", "red"), lambda b: b["nir"] - b["red"], (0.0, 0.5)),
+    "rvi": _ix(("nir", "red"), lambda b: b["nir"] / b["red"], (1.0, 10.0), (0, 30)),
+    "ipvi": _ix(("nir", "red"), lambda b: b["nir"] / (b["nir"] + b["red"]), (0.5, 0.95), (0, 1)),
+    "gli": _ix(("green", "red", "blue"), lambda b: (2 * b["green"] - b["red"] - b["blue"]) / (2 * b["green"] + b["red"] + b["blue"]), (-0.1, 0.3)),
+    "rgbvi": _ix(("green", "red", "blue"), lambda b: (b["green"] ** 2 - b["red"] * b["blue"]) / (b["green"] ** 2 + b["red"] * b["blue"]), (-0.2, 0.6)),
+    "grvi": _ix(("nir", "green"), lambda b: b["nir"] / b["green"], (1.0, 10.0), (0, 30)),
+    "nirv": _ix(("nir", "red"), lambda b: _nd(b["nir"], b["red"]) * b["nir"], (0.0, 0.4)),
+    "wdrvi": _ix(("nir", "red"), lambda b: (0.1 * b["nir"] - b["red"]) / (0.1 * b["nir"] + b["red"]), (-0.8, 0.4)),
+    "gemi": _ix(("nir", "red"), _gemi, (0.0, 0.8), (-1, 1.5)),
+    # chlorophyll & red edge
+    "ndre2": _ix(("nir", "rededge2"), lambda b: _nd(b["nir"], b["rededge2"]), (0.0, 0.5)),
+    "ndre3": _ix(("nir", "rededge3"), lambda b: _nd(b["nir"], b["rededge3"]), (0.0, 0.3)),
+    "mtci": _ix(("rededge2", "rededge1", "red"), lambda b: (b["rededge2"] - b["rededge1"]) / (b["rededge1"] - b["red"]), (0.0, 6.0), (-10, 20)),
+    "mcari": _ix(("rededge1", "red", "green"), lambda b: ((b["rededge1"] - b["red"]) - 0.2 * (b["rededge1"] - b["green"])) * (b["rededge1"] / b["red"]), (0.0, 0.3), (-1, 2)),
+    "tcari": _ix(("rededge1", "red", "green"), lambda b: 3 * ((b["rededge1"] - b["red"]) - 0.2 * (b["rededge1"] - b["green"]) * (b["rededge1"] / b["red"])), (0.0, 0.4), (-2, 2)),
+    "sipi": _ix(("nir", "blue", "red"), lambda b: (b["nir"] - b["blue"]) / (b["nir"] - b["red"]), (0.8, 1.4), (0, 3)),
+    "ari": _ix(("green", "rededge1"), lambda b: 1 / b["green"] - 1 / b["rededge1"], (0.0, 8.0), (-50, 50)),
+    "ari2": _ix(("nir", "green", "rededge1"), lambda b: b["nir"] * (1 / b["green"] - 1 / b["rededge1"]), (0.0, 3.0), (-50, 50)),
+    "srre": _ix(("nir", "rededge1"), lambda b: b["nir"] / b["rededge1"], (1.0, 6.0), (0, 30)),
+    "msrre": _ix(("nir", "rededge1"), lambda b: np.sqrt(np.maximum(b["nir"] / b["rededge1"] - 1, 0)), (0.0, 2.5), (0, 10)),
+    "rendvi": _ix(("nir08", "rededge1"), lambda b: _nd(b["nir08"], b["rededge1"]), (0.0, 0.6)),
+    "nd710": _ix(("rededge3", "rededge1"), lambda b: _nd(b["rededge3"], b["rededge1"]), (0.0, 0.5)),
+    "cire2": _ix(("nir08", "rededge2"), lambda b: b["nir08"] / b["rededge2"] - 1, (0.0, 2.0), (-1, 20)),
+    "nbi": _ix(("nir08", "red"), lambda b: b["nir08"] / b["red"], (1.0, 12.0), (0, 40)),
+    # water, moisture, drought
+    "nmdi": _ix(("nir", "swir16", "swir22"), lambda b: (b["nir"] - (b["swir16"] - b["swir22"])) / (b["nir"] + (b["swir16"] - b["swir22"])), (0.3, 0.9)),
+    "gvmi": _ix(("nir", "swir16"), lambda b: ((b["nir"] + 0.1) - (b["swir16"] + 0.02)) / ((b["nir"] + 0.1) + (b["swir16"] + 0.02)), (-0.1, 0.5)),
+    # AWEI as Feyisa et al. (2014) define them: nsh = no shadow, sh = with shadow removal
+    "aweinsh": _ix(("green", "swir16", "nir", "swir22"), lambda b: 4 * (b["green"] - b["swir16"]) - (0.25 * b["nir"] + 2.75 * b["swir22"]), (-1.5, 0.5), (-5, 5)),
+    "aweish": _ix(("blue", "green", "nir", "swir16", "swir22"), lambda b: b["blue"] + 2.5 * b["green"] - 1.5 * (b["nir"] + b["swir16"]) - 0.25 * b["swir22"], (-1.0, 0.4), (-5, 5)),
+    "wi2015": _ix(("green", "red", "nir", "swir16", "swir22"), lambda b: 1.7204 + 171 * b["green"] + 3 * b["red"] - 70 * b["nir"] - 45 * b["swir16"] - 71 * b["swir22"], (-30.0, 15.0), (-100, 100)),
+    "nddi": _ix(("nir", "red", "green"), lambda b: (_nd(b["nir"], b["red"]) - _nd(b["green"], b["nir"])) / (_nd(b["nir"], b["red"]) + _nd(b["green"], b["nir"])), (0.0, 3.0), (-50, 50)),
+    # soil
+    "dbsi": _ix(("swir16", "green", "nir", "red"), lambda b: _nd(b["swir16"], b["green"]) - _nd(b["nir"], b["red"]), (-0.8, 0.4), (-2, 2)),
+    "bi": _ix(("red", "nir"), lambda b: np.sqrt(b["red"] ** 2 + b["nir"] ** 2), (0.0, 0.6), (0, 2)),
+    "sirn": _ix(("red", "nir"), lambda b: (b["red"] + b["nir"]) / 2, (0.0, 0.4), (0, 1)),
+    "sssi": _ix(("swir16", "red", "nir"), lambda b: b["swir16"] * b["red"] / b["nir"], (0.0, 0.4), (0, 5)),
+    "srsi": _ix(("red", "green", "blue"), lambda b: b["red"] ** 2 / (b["green"] * b["blue"]), (0.5, 3.0), (0, 20)),
+    "ri": _ix(("red", "green"), lambda b: b["red"] / b["green"], (0.5, 2.0), (0, 10)),
+    "cri": _ix(("red", "green"), lambda b: b["red"] - b["green"], (-0.1, 0.1)),
+    "ndsis": _ix(("swir16", "nir"), lambda b: _nd(b["swir16"], b["nir"]), (-0.6, 0.4)),
+    "bi2": _ix(("green", "red"), lambda b: np.sqrt(b["green"] ** 2 + b["red"] ** 2), (0.0, 0.4), (0, 2)),
+    "srr": _ix(("swir16", "red"), lambda b: b["swir16"] / b["red"], (0.5, 5.0), (0, 30)),
+    "bssr": _ix(("swir22", "swir16"), lambda b: b["swir22"] / b["swir16"], (0.4, 1.0), (0, 5)),
+    # salinity proxies
+    "si2": _ix(("green", "red", "nir"), lambda b: np.sqrt(b["green"] ** 2 + b["red"] ** 2 + b["nir"] ** 2), (0.0, 0.6), (0, 2)),
+    "si4": _ix(("blue", "red"), lambda b: np.sqrt(b["blue"] ** 2 + b["red"] ** 2), (0.0, 0.4), (0, 2)),
+    "s1": _ix(("red", "nir"), lambda b: b["red"] / b["nir"], (0.0, 1.2), (0, 10)),
+    "s3": _ix(("blue", "red"), lambda b: b["blue"] / b["red"], (0.3, 1.5), (0, 10)),
+    "s5": _ix(("red", "nir", "green"), lambda b: b["red"] * b["nir"] / b["green"], (0.0, 0.6), (0, 5)),
+    "s6": _ix(("red", "nir", "blue"), lambda b: b["red"] * b["nir"] / b["blue"], (0.0, 1.0), (0, 10)),
+}
+for _k, _d in _EXTRA.items():
+    _d["ramp"] = f"ix_{_k}"
+INDEX_DEFS.update(_EXTRA)
+
 # Colour composites (no statistics): shown as images of the field, open to every plan with satellite access.
 # band combinations (R, G, B): natural colour, colour infrared (vegetation red), agriculture (crops bright green,
 # bare soil brown) and short-wave infrared (moisture / burnt and bare ground)
@@ -353,7 +425,7 @@ def _stack_bytes(st: BandStack) -> int:
     return sum(a.nbytes for a in st.bands.values()) + st.inside.nbytes + st.valid.nbytes
 
 
-OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "rededge2", "nir", "nir08", "swir16", "swir22")
+OPTICAL_BANDS = ("blue", "green", "red", "rededge1", "rededge2", "rededge3", "nir", "nir08", "swir16", "swir22")
 SUPERSET_MAX_HA = 2_000  # above this, read only what the index needs (memory)
 
 

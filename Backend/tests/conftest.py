@@ -171,6 +171,8 @@ def fake_read_bands(scene, geom4326, names):
         "nir08": nir,
         "swir22": (nir * 0.5).astype(np.float32),
         "rededge1": ((nir + red) / 2.2).astype(np.float32),
+        "rededge2": ((nir + red) / 1.6).astype(np.float32),
+        "rededge3": ((nir + red) / 1.25).astype(np.float32),
         "scl": np.full((h, w), 4, np.uint8),
     }
     return indices.BandStack({k: bands[k] for k in [*names, "scl"]}, inside, inside.copy(), transform, crs, gp)

@@ -117,7 +117,7 @@ def analyze(scene: dict, geom4326, index: str, resolution: float = 2.5) -> dict[
         raise BadRequest(f"Unknown layer '{index}'")
     need = list(indices.COMPOSITES[index]) if composite else list(indices.INDEX_BANDS[index])
     if any(b not in BANDS for b in need):
-        raise BadRequest("This layer uses a band the super-resolution models do not produce (B1, B9 or B10)")
+        raise BadRequest("This layer uses a band the super-resolution models do not produce (B7); use 10 m")
     res = model_for(need, resolution)
     spec = MODELS[res]
     bands_in = spec["bands"]

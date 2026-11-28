@@ -3,7 +3,7 @@ import { useToast } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldT } from "@/lib/api";
-import { INDEX_GROUPS, INDEX_INFO, featureOf, indexRampCss, pickBestObservation } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, featureOf, indexRampCss, pickBestObservation, type IndexGroup } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import {
   isIndexLayer,
@@ -45,7 +45,7 @@ const LABEL_OPTIONS: { id: FieldMapLabel; label: string }[] = [
   { id: "none", label: "Off" },
 ];
 
-type SubMenu = "vegetation" | "chlorophyll" | "water" | "soil" | "labels" | null;
+type SubMenu = IndexGroup | "labels" | null;
 
 export function MapLayerPicker({ field }: { field: FieldT }) {
   const { has } = useAuth();
