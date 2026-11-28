@@ -197,7 +197,8 @@ def test_scale_offset_respects_earth_search_harmonization():
 
 def test_all_index_formulas_on_known_reflectances():
     # healthy canopy: low red/blue, high NIR, moderate SWIR
-    b = {k: np.full((2, 2), v, np.float32) for k, v in {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "rededge3": 0.33, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}.items()}
+    refl = {"blue": 0.03, "green": 0.06, "red": 0.04, "rededge1": 0.10, "rededge2": 0.25, "rededge3": 0.33, "nir": 0.40, "nir08": 0.42, "swir16": 0.20, "swir22": 0.10}
+    b = {k: np.full((2, 2), v, np.float32) for k, v in refl.items()}
     B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12 = 0.03, 0.06, 0.04, 0.10, 0.25, 0.33, 0.40, 0.42, 0.20, 0.10
     ndvi, ndwi = (B8 - B4) / (B8 + B4), (B3 - B8) / (B3 + B8)
     eta = (2 * (B8**2 - B4**2) + 1.5 * B8 + 0.5 * B4) / (B8 + B4 + 0.5)
