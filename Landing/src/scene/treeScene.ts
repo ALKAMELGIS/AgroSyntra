@@ -39,7 +39,7 @@ const qy = (b: Branch, p: number) => (1 - p) * (1 - p) * b.y0 + 2 * (1 - p) * p 
 
 export function mountTree(host: HTMLElement, opts: TreeOptions = {}): () => void {
   const pal = PALETTE[opts.theme === "dark" ? "dark" : "light"];
-  const speed = opts.speed ?? 1;
+  const speed = opts.speed ?? 1.6; // the tree grows in ~60 % of the time it used to
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -99,7 +99,7 @@ export function mountTree(host: HTMLElement, opts: TreeOptions = {}): () => void
         const n = depth >= maxDepth ? 6 + Math.floor(r() * 6) : depth === maxDepth - 1 ? 3 + Math.floor(r() * 3) : 2 + Math.floor(r() * 2);
         for (let i = 0; i < n; i++) {
           const a = r() * Math.PI * 2, d = r() * (5 + len * 0.6);
-          leaves.push({ x: x1 + Math.cos(a) * d, y: y1 + Math.sin(a) * d * 0.75, r: 1 + r() * 1.3, rot: r() * Math.PI, tone: r(), t: end + r() * 30, drawn: false });
+          leaves.push({ x: x1 + Math.cos(a) * d, y: y1 + Math.sin(a) * d * 0.75, r: 1 + r() * 1.3, rot: r() * Math.PI, tone: r(), t: end + (r() * 30) / speed, drawn: false });
         }
         growEnd = Math.max(growEnd, end + 30);
         if (depth >= maxDepth) return;
