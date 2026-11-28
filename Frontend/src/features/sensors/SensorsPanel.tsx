@@ -1,10 +1,10 @@
 import { askConfirm } from "@/design-system/confirm";
-import maplibregl, { ATTRIBUTION, foldAttribution } from "@/gis/maplibre";
+import maplibregl from "@/gis/maplibre";
 import { ArrowLeft, ExternalLink, Eye, EyeOff, KeyRound, MapPin, MoreVertical, RadioTower, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Button, Field, Input, Modal, useToast } from "@/design-system/components";
-import { satelliteStyle, followBasemap } from "@/gis/mapStyle";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { dateTime, num, relTime } from "@/lib/format";
@@ -19,16 +19,21 @@ type StationData = { dates: string[]; series: Series[]; group: string; period: s
 
 const PERIODS = [["24h", "24 h"], ["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"]] as const;
 
-export default function SensorsPage() {
+export type SensorsOverview = Overview;
+
+/**
+ * Sensors tool of the fields workspace (replaces the field list while /sensors is open, like Fleet): the connection,
+ * the stations and one station's readings. The stations themselves are drawn on the shared map by <SensorPins>.
+ */
+export function SensorsPanel({ ov, fields, onFocus }: { ov: { data?: Overview; error?: unknown; reload: () => unknown }; fields: FieldT[]; onFocus: (lon: number, lat: number) => void }) {
   const { can } = useAuth();
   const toast = useToast();
-  const ov = useApi<Overview>("/sensors", []);
-  const fields = useApi<FieldT[]>("/fields", []);
   const [connect, setConnect] = useState(false);
   const [params, setParams] = useSearchParams();
   const sel = params.get("station");
   const setSel = (id: string | null) => setParams(id ? { station: id } : {}, { replace: true });
   const [busy, setBusy] = useState(false);
+  const [peek, setPeek] = useState(false); // phone bottom sheet: collapsed to its header
   const [menu, setMenu] = useState(false);
   const admin = can("org:manage");
   const conn = ov.data?.connections[0];
@@ -47,14 +52,22 @@ export default function SensorsPage() {
     catch (e) { toast(errorMessage(e), true); }
   };
 
+  useEffect(() => { if (station?.lat != null && station.lon != null) onFocus(station.lon, station.lat); }, [station?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="sn">
-      <aside className="sn-panel">
-        <header className="sn-head">
-          <h1>Sensors</h1>
-          <div className="sn-tabs" role="tablist" aria-label="Sensor network"><span role="tab" aria-selected="true">METOS</span></div>
+    <>
+      <aside className="wx-explorer fl sn-panel" aria-label="Sensors" data-sheet={peek ? "peek" : "open"}>
+        <button type="button" className="fl-grab" aria-label={peek ? "Expand panel" : "Collapse panel"} onClick={() => setPeek(!peek)}><span /></button>
+        <header className="wx-explorer-head">
+          <WorkspaceModes />
+          <div className="row between">
+            <div className="col" style={{ gap: 0 }}>
+              <strong className="wx-explorer-title">Sensors</strong>
+              <span className="subtle num">{stations.length} stations · METOS</span>
+            </div>
+          </div>
         </header>
-        {ov.error ? <div className="sn-pad"><Alert tone="error">{errorMessage(ov.error)}</Alert></div>
+        {ov.error ? <div className="sn-pad"><Alert tone="error">{errorMessage(ov.error as Error)}</Alert></div>
           : !ov.data ? <div className="sn-pad"><div className="sn-skel" /><div className="sn-skel" /><div className="sn-skel" /></div>
           : !conn ? (
             <div className="sn-empty">
@@ -65,7 +78,7 @@ export default function SensorsPage() {
                 : <small className="subtle">Ask an owner or admin of your organization to connect it.</small>}
             </div>
           ) : station ? (
-            <StationDetail station={station} fields={fields.data ?? []} write={can("fields:write")} onBack={() => setSel(null)} onChanged={() => void ov.reload()} />
+            <StationDetail station={station} fields={fields} write={can("fields:write")} onBack={() => setSel(null)} onChanged={() => void ov.reload()} />
           ) : (
             <>
               <div className="sn-conn">
@@ -104,70 +117,32 @@ export default function SensorsPage() {
             </>
           )}
       </aside>
-      <StationsMap stations={stations} fields={fields.data ?? []} selected={sel} onSelect={setSel} />
       {connect && <ConnectDialog replacing={!!conn} onClose={() => setConnect(false)} onDone={() => { setConnect(false); void ov.reload(); }} />}
-    </div>
+    </>
   );
 }
 
-// ------------------------------------------------------------------ map
-function StationsMap({ stations, fields, selected, onSelect }: { stations: Station[]; fields: FieldT[]; selected: string | null; onSelect: (id: string) => void }) {
-  const el = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map | null>(null);
+// ------------------------------------------------------------------ pins on the workspace map
+/** The stations as pins on the shared workspace map (every mode): status dot + air temperature; a click opens the station. */
+export function SensorPins({ map, stations, selected, onSelect }: { map: maplibregl.Map | null; stations: Station[]; selected: string | null; onSelect: (id: string) => void }) {
   const markers = useRef<maplibregl.Marker[]>([]);
-  const [ready, setReady] = useState(false);
   useEffect(() => {
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(), center: [54, 24.4], zoom: 5.5, attributionControl: ATTRIBUTION, dragRotate: false });
-    foldAttribution(m);
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-    const unfollow = followBasemap(m);
-    m.on("load", () => setReady(true));
-    m.on("error", () => undefined); // basemap tiles unreachable (offline): the stations still show, no console noise
-    map.current = m;
-    return () => { unfollow(); map.current = null; queueMicrotask(() => { try { m.remove(); } catch { /* already gone */ } }); };
-  }, []);
-  // fields as outlines for context
-  useEffect(() => {
-    const m = map.current;
-    if (!m || !ready) return;
-    const data = { type: "FeatureCollection", features: fields.map((f) => ({ type: "Feature", properties: { name: f.name }, geometry: f.geometry })) } as GeoJSON.FeatureCollection;
-    const src = m.getSource("sn-fields") as maplibregl.GeoJSONSource | undefined;
-    if (src) src.setData(data);
-    else {
-      m.addSource("sn-fields", { type: "geojson", data });
-      m.addLayer({ id: "sn-fields-fill", type: "fill", source: "sn-fields", paint: { "fill-color": "#ffffff", "fill-opacity": 0.08 } });
-      m.addLayer({ id: "sn-fields-line", type: "line", source: "sn-fields", paint: { "line-color": "#ffffff", "line-width": 1.4, "line-opacity": 0.85 } });
-    }
-  }, [fields, ready]);
-  // stations as markers
-  useEffect(() => {
-    const m = map.current;
-    if (!m) return;
     markers.current.forEach((x) => x.remove());
-    const placed = stations.filter((s) => s.lat != null && s.lon != null);
-    markers.current = placed.map((s) => {
+    markers.current = [];
+    if (!map) return;
+    markers.current = stations.filter((s) => s.lat != null && s.lon != null).map((s) => {
       const node = document.createElement("button");
       node.type = "button";
       node.className = `sn-pin ${s.online ? "is-ok" : "is-off"} ${s.id === selected ? "is-sel" : ""}`;
       node.setAttribute("aria-label", `${s.name}${s.latest.air_temp_c != null ? `, ${num(s.latest.air_temp_c, 1)}°` : ""}`);
+      node.title = [s.name, s.field_name].filter(Boolean).join(" · ");
       node.innerHTML = `<span class="sn-pin-dot"></span>${s.latest.air_temp_c != null ? `<span class="sn-pin-val">${num(s.latest.air_temp_c, 0)}°</span>` : ""}`;
       node.addEventListener("click", (e) => { e.stopPropagation(); onSelect(s.id); });
-      return new maplibregl.Marker({ element: node, anchor: "left" }).setLngLat([s.lon!, s.lat!]).addTo(m);
+      return new maplibregl.Marker({ element: node, anchor: "left" }).setLngLat([s.lon!, s.lat!]).addTo(map);
     });
-  }, [stations, selected, onSelect]);
-  // frame what there is: the selected station, else all stations and fields
-  const sig = `${selected}|${stations.length}|${fields.length}`;
-  useEffect(() => {
-    const m = map.current;
-    if (!m) return;
-    const s = stations.find((x) => x.id === selected);
-    if (s?.lat != null && s.lon != null) { m.easeTo({ center: [s.lon, s.lat], zoom: Math.max(m.getZoom(), 13), duration: 700 }); return; }
-    const pts: [number, number][] = [...stations.filter((x) => x.lat != null).map((x) => [x.lon!, x.lat!] as [number, number]), ...fields.flatMap((f) => [[f.bbox[0], f.bbox[1]], [f.bbox[2], f.bbox[3]]] as [number, number][])];
-    if (!pts.length) return;
-    const b = pts.reduce((acc, p) => acc.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
-    m.fitBounds(b, { padding: 70, maxZoom: 14, duration: 0 });
-  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="sn-map" ref={el} role="region" aria-label="Map of stations" />;
+    return () => { markers.current.forEach((x) => x.remove()); markers.current = []; };
+  }, [map, stations, selected, onSelect]);
+  return null;
 }
 
 // ------------------------------------------------------------------ connect

@@ -1,6 +1,7 @@
 import { currentCrop } from "./crops";
 import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { Button, Empty, Spinner } from "@/design-system/components";
 import type { Farm, FieldGroup, FieldT } from "@/lib/api";
 import { date, ha, ndviColor, ndviInk, num, thumbPath } from "@/lib/format";
@@ -110,6 +111,7 @@ export function FieldExplorer(p: Props) {
   return (
     <aside className="wx-explorer" aria-label="Farms and fields">
       <header className="wx-explorer-head">
+        <WorkspaceModes />
         <div className="row between">
           <div className="col" style={{ gap: 0 }}>
             <strong className="wx-explorer-title">Fields</strong>

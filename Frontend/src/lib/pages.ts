@@ -11,7 +11,6 @@ export const pages = {
   team: () => import("../features/team/TeamPage"),
   settings: () => import("../features/settings/SettingsPage"),
   integrations: () => import("../features/integrations/IntegrationsPage"),
-  sensors: () => import("../features/sensors/SensorsPage"),
   rotation: () => import("../features/fields/RotationPage"),
   planning: () => import("../features/planning/PlanningPage"),
   manage: () => import("../features/fields/ManagePage"),

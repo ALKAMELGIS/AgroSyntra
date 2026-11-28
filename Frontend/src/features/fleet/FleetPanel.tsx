@@ -3,6 +3,7 @@ import {
   ArrowLeft, Battery, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { useSearchParams } from "react-router-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -89,6 +90,7 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
     <aside className="wx-explorer fl" aria-label="Fleet" data-sheet={peek ? "peek" : "open"}>
       {grab}
       <header className="wx-explorer-head">
+        <WorkspaceModes />
         <div className="row between">
           <div className="col" style={{ gap: 0 }}>
             <strong className="wx-explorer-title">Fleet</strong>

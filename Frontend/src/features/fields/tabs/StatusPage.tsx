@@ -1,6 +1,7 @@
 import { Download, RefreshCw } from "lucide-react";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
+import { FieldMachines } from "@/features/fleet/FieldMachines";
 import { currentCrop } from "../crops";
 import { cropStagesFor } from "../cropStages";
 import { analyse } from "../analyse";
@@ -270,6 +271,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
         onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
       <CropTimeline field={field} onOpen={onEditCrop} />
       <FieldSensors fieldId={field.id} />
+      <FieldMachines fieldId={field.id} />
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>

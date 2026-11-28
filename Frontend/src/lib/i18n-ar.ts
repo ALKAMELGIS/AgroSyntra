@@ -1107,6 +1107,9 @@ const DEERE: Record<string, string> = {
   "John Deere did not accept the sign-in. Connect the account again.": "لم يقبل John Deere تسجيل الدخول. اربط الحساب من جديد.",
   "Password, and closing the account": "كلمة المرور وإغلاق الحساب",
   "Account": "الحساب",
+  "Map tools": "أدوات الخريطة", "Link a station": "ربط محطة", "Link a station to this field": "ربط محطة بهذا الحقل", "No station on this field yet.": "لا توجد محطة في هذا الحقل بعد.",
+  "Station linked to this field": "رُبطت المحطة بهذا الحقل", "Station placed automatically again": "عادت المحطة إلى الربط التلقائي", "Unlink from this field (place automatically)": "فك الربط عن هذا الحقل (ربط تلقائي)",
+  "Machines in this field": "الآليات في هذا الحقل",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -1114,6 +1117,8 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) John Deere fields? match(?:es)? one of your fields$/, (m) => `${m[1]} من حقول John Deere يطابق أحد حقولك`],
   [/^Active · renewed (.+)$/, (m) => `نشط · جُدّد ${m[1]}`],
   // sensors
+  [/^(\d+) stations? · METOS$/, (m) => `${m[1]} محطة · METOS`],
+  [/^Unlink (.+) from this field$/, (m) => `فك ربط ${m[1]} عن هذا الحقل`],
   [/^FieldClimate · (.+)$/, (m) => `FieldClimate · ${m[1]}`],
   [/^Degree-days above (.+) °C$/, (m) => `درجات النمو فوق ${m[1]} °م`],
   [/^Growing degree-days: how much the daily mean temperature was above (.+) °C each day — the warmth that drives crop growth$/, (m) => `درجات النمو اليومية: بكم زاد متوسط الحرارة اليومي عن ${m[1]} °م كل يوم — الدفء الذي يدفع نمو المحصول`],

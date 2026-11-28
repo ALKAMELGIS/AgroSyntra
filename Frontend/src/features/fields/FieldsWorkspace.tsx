@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
+import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
 import { trackSegments, type FleetLive, type TrackT } from "@/features/fleet/types";
 import type { FleetLayer } from "@/gis/GisMap";
 import { useToast } from "@/design-system/components";
@@ -67,6 +68,9 @@ export default function FieldsWorkspace() {
   const nav = useNavigate();
   const path = useLocation().pathname;
   const fleetMode = path.startsWith("/fleet");
+  const sensorsMode = path.startsWith("/sensors");
+  const [sp] = useSearchParams();
+  const stationId = sensorsMode ? sp.get("station") : null;
   const toast = useToast();
   const { can, org } = useAuth();
   const orgKey = org?.org_id ?? "none";
@@ -187,6 +191,11 @@ export default function FieldsWorkspace() {
     });
   }
   const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
+
+  // ---- sensor stations (same map): pins in every mode, the Sensors panel on /sensors
+  const sensors = useApi<SensorsOverview>("/sensors", [orgKey]);
+  const openStation = useCallback((id: string) => nav(`/sensors?station=${id}`), [nav]);
+  const focusPoint = useCallback((lon: number, lat: number) => { const d = 0.004; setFit({ key: `station:${lon},${lat}`, bbox: [lon - d, lat - d, lon + d, lat + d] }); }, []);
 
   // ---- fleet & live tracking (same map): live positions polled every 5 s on /fleet, 20 s elsewhere
   const fleetLive = useApi<FleetLive>("/fleet/live", [orgKey]);
@@ -447,7 +456,9 @@ export default function FieldsWorkspace() {
           onPlace={zoomTo} imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
         />
         <div className="wx-body">
-          {fleetMode ? (
+          {sensorsMode ? (
+            <SensorsPanel ov={sensors} fields={scoped} onFocus={focusPoint} />
+          ) : fleetMode ? (
             <FleetPanel live={fleetLive.data} selectedId={assetId ?? null} onSelect={(id) => nav(id ? `/fleet/${id}` : "/fleet")}
               onTrack={onTrack} onPlayhead={setPlayhead} onFocus={zoomTo} />
           ) : (
@@ -488,7 +499,7 @@ export default function FieldsWorkspace() {
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
                 aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
-                fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : fleetMode && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
+                fitPaddingBottom={dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
                 onSplitView={selected ? () => setSplitOpen(true) : undefined}
                 fieldLabels={vra ? [] : mapFieldLabels}
@@ -501,6 +512,7 @@ export default function FieldsWorkspace() {
               />
               {splitOpen && selected && <SplitView field={selected} onClose={() => setSplitOpen(false)} />}
               <GisLayersOnMap map={mainMap} />
+              {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
               {!selected && !tool && !drawing && !fleetMode && (

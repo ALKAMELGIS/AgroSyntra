@@ -17,7 +17,6 @@ const BillingPage = lazy(pages.billing);
 const TeamPage = lazy(pages.team);
 const SettingsPage = lazy(pages.settings);
 const IntegrationsPage = lazy(pages.integrations);
-const SensorsPage = lazy(pages.sensors);
 const RotationPage = lazy(pages.rotation);
 const PlanningPage = lazy(pages.planning);
 const ManagePage = lazy(pages.manage);
@@ -73,7 +72,7 @@ export function App() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/integrations" element={<IntegrationsPage />} />
-          <Route path="/sensors" element={<SensorsPage />} />
+          <Route path="/sensors" element={<FieldsWorkspace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

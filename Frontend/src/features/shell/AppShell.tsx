@@ -80,7 +80,7 @@ export function AppShell() {
   // signing out returns to the front door (the landing page), not to a login form
   const logout = () => { void endSession(); };
   const loc = useLocation();
-  const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet"); // the workspace top bar has its own org switcher
+  const inWorkspace = loc.pathname.startsWith("/fields") || loc.pathname.startsWith("/fleet") || loc.pathname.startsWith("/sensors"); // the workspace top bar has its own org switcher
   const [theme, toggleTheme] = useTheme();
   const [acct, setAcct] = useState(false);
   const [wide, toggleWide] = useWideRail();
