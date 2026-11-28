@@ -55,13 +55,15 @@ for (const lang of ["en", "ar"] as const) {
     await page.screenshot({ path: `test-results/gh-${lang}-${info.project.name}.png` });
 
     // edit: status → maintenance
-    await gh.getByRole("button", { name: T("Edit", "تعديل"), exact: true }).first().click();
+    // Edit sits in the header on wide screens and in the ⋯ menu at every width
+    await gh.getByRole("button", { name: T("More actions", "إجراءات أخرى") }).click();
+    await page.getByRole("menuitem", { name: T("Edit", "تعديل"), exact: true }).click();
     await page.getByRole("dialog").locator('select[name="status"]').selectOption("maintenance");
     await page.getByRole("dialog").getByRole("button", { name: T("Save", "حفظ"), exact: true }).click();
     await expect(gh.locator(".fdx-meta")).toContainText(T("Maintenance", "صيانة"));
 
     // profile tab
-    await gh.getByRole("tab", { name: T("Profile", "الملف") }).click();
+    await gh.getByRole("tab", { name: T("Profile", "الملف"), exact: true }).click();
     await expect(gh.locator(".gh-facts").first()).toContainText(code);
 
     // files: upload a photo, it is listed with its caption, then deleted

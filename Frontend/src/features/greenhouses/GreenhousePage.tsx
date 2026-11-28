@@ -54,10 +54,12 @@ export function GreenhousePage({ gh, field, farms, canWrite, onEdit, onShowMap, 
             {canWrite && <button type="button" className="fdx-act" onClick={onEdit}><Pencil size={18} /><span>{L("Edit", "تعديل")}</span></button>}
             <button type="button" className="fdx-act" onClick={() => nav(`/fields/${gh.field_id}`)} title={L("Crops, operations, imagery and notes of this greenhouse's field", "محاصيل وعمليات وصور وملاحظات حقل هذا البيت")}><ExternalLink size={18} /><span>{L("Field page", "صفحة الحقل")}</span></button>
             <button type="button" className="wx-icon-btn" title={L("Show on the map", "إظهار على الخريطة")} aria-label={L("Show on the map", "إظهار على الخريطة")} onClick={onShowMap}><MapIcon size={17} /></button>
-            {canWrite && <button type="button" className="wx-icon-btn" aria-label={L("More actions", "إجراءات أخرى")} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>}
+            <button type="button" className="wx-icon-btn" aria-label={L("More actions", "إجراءات أخرى")} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
             <button type="button" className="wx-icon-btn" title={L("Close", "إغلاق")} aria-label={L("Close greenhouse", "إغلاق البيت")} onClick={onClose}><X size={19} /></button>
             <Floating anchor={menuRef} open={menu} onClose={() => setMenu(false)} align="end" className="wx-pop fdx-menu" label={L("Greenhouse actions", "إجراءات البيت")}>
-              <button type="button" role="menuitem" className="danger" onClick={() => void remove()}><Trash2 size={14} /> {L("Remove greenhouse", "إزالة البيت المحمي")}</button>
+              {canWrite && <button type="button" role="menuitem" onClick={() => { setMenu(false); onEdit(); }}><Pencil size={14} /> {L("Edit", "تعديل")}</button>}
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/fields/${gh.field_id}`); }}><ExternalLink size={14} /> {L("Field page", "صفحة الحقل")}</button>
+              {canWrite && <><hr /><button type="button" role="menuitem" className="danger" onClick={() => void remove()}><Trash2 size={14} /> {L("Remove greenhouse", "إزالة البيت المحمي")}</button></>}
             </Floating>
           </div>
         </div>
