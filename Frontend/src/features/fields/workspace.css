@@ -562,7 +562,8 @@
   .wx .ixd-legend .ix-scale.is-filtered .ix-scale-band.is-on { transform: none; padding: 6px 0; box-shadow: none; }
   .wx .ixd-bar > .ixd-legend { flex-wrap: wrap; row-gap: 6px; }
   .wx .ixd-legend .ix-scale { flex: 1 1 0; }
-  .wx .ixd-legend .ix-filter-chip { order: 9; flex: 1 0 100%; justify-content: space-between; height: 28px; }
+  .wx .ixd-legend .ix-filter-chip { order: 9; flex: 1 0 100%; justify-content: flex-start; height: 28px; }
+  .wx .ixd-legend .ix-filter-chip button { margin-inline-start: auto; }
 }
 
 /* horizontal ramp legend (productivity etc.) */
