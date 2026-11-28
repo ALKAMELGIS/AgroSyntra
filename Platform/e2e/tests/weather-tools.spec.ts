@@ -77,6 +77,7 @@ for (const lang of ["en", "ar"] as const) {
     const card = page.getByTestId("wt-field-card");
     await expect(card).toBeVisible();
     await expect(card).toContainText(T(f.name, f.name));
+    await card.getByRole("button", { name: T("Next hours and days", "الساعات والأيام القادمة") }).click();
     await expect(card.getByTestId("wt-spray")).toContainText(T("Good until", "مناسب حتى"));
     await expect(card).toContainText(T("Heat", "حرارة"));
     const water = card.getByTestId("wt-water");
@@ -88,9 +89,9 @@ for (const lang of ["en", "ar"] as const) {
       await expect(water).toContainText(`${Math.round(m3).toLocaleString(loc)} m³`);
       await expect(water).toContainText(`Kc ${kc.toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
     }
-    await card.getByRole("button", { name: T("Next hours and days", "الساعات والأيام القادمة") }).click();
     await expect(card.locator(".wt-hours li")).toHaveCount(12);
     await expect(card.locator(".wt-days li")).toHaveCount(4);
+    await card.getByRole("button", { name: T("Fewer details", "تفاصيل أقل") }).click(); // back to the compact card
 
     // every layer paints and its legend matches
     const select = page.getByTestId("wt-layer-select");
@@ -118,9 +119,20 @@ for (const lang of ["en", "ar"] as const) {
     await page.waitForTimeout(800);
     const settled = calls.length;
     const box = (await page.locator(".gis-canvas canvas, .maplibregl-canvas").first().boundingBox())!;
-    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6);
+    // a spot where the map itself is under the pointer (not a card or a strip)
+    const free = await page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>(".maplibregl-canvas")!;
+      const b = c.getBoundingClientRect();
+      for (let fy = 0.5; fy > 0.1; fy -= 0.04) for (let fx = 0.85; fx > 0.1; fx -= 0.05) {
+        const x = b.left + b.width * fx, y = b.top + b.height * fy;
+        if (document.elementFromPoint(x, y) === c && document.elementFromPoint(x - 70, y - 40) === c) return { x, y };
+      }
+      return null;
+    });
+    expect(free, "some of the map stays free of the weather column").not.toBeNull();
+    await page.mouse.move(free!.x, free!.y);
     await page.mouse.down();
-    for (let i = 1; i <= 8; i++) { await page.mouse.move(box.x + box.width * 0.6 - i * 15, box.y + box.height * 0.6 - i * 8); await page.waitForTimeout(60); }
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(free!.x - i * 8, free!.y - i * 5); await page.waitForTimeout(60); }
     expect(calls.length).toBe(settled);
     await page.mouse.up();
     await expect.poll(() => calls.length, { timeout: 5000 }).toBe(settled + 1);
@@ -128,7 +140,7 @@ for (const lang of ["en", "ar"] as const) {
 
     // point tool: pin + card; Esc clears
     await page.getByRole("button", { name: T("Weather at a point", "الطقس في نقطة"), exact: true }).click();
-    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.3);
+    await page.mouse.click(free!.x, free!.y);
     const pc = page.getByTestId("wt-point-card");
     await expect(pc).toBeVisible();
     await expect(pc.locator(".wt-hours li")).toHaveCount(6);
