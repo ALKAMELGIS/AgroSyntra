@@ -4,10 +4,13 @@ import { useEffect } from "react";
 import { BrowserRouter, MemoryRouter, useNavigate } from "react-router-dom";
 import { App } from "./App";
 import { ToastProvider } from "./design-system/components";
-import { ErrorBoundary } from "./design-system/ErrorBoundary";
+import { ErrorBoundary, reloadIfStale } from "./design-system/ErrorBoundary";
 import { AuthProvider } from "./lib/auth";
 import { installErrorReporting } from "./lib/errorReport";
 import { initI18n } from "./lib/i18n";
+
+// a lazy page whose file was replaced by an update: reload once instead of failing
+window.addEventListener("vite:preloadError", (e) => { if (reloadIfStale(String((e as Event & { payload?: Error }).payload?.message ?? "dynamically imported module"))) e.preventDefault(); });
 
 installErrorReporting();
 initI18n();

@@ -455,6 +455,9 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .crash h1 { margin: 0; font-size: 22px; font-weight: 600; color: var(--text); }
 .crash p { margin: 0; max-width: 460px; color: var(--text-2); line-height: 1.6; }
 .crash-actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+.crash-detail { margin-top: 14px; max-width: 520px; font-size: 12px; color: var(--text-3); }
+.crash-detail summary { cursor: pointer; }
+.crash-detail code { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-sunken); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
 
 /* ---------- scrollbars: one thin glass bar everywhere (no arrows, no track). Chromium/Safari draw it with
    ::-webkit-scrollbar; Firefox gets the thin standard bar in the same colours. An element that sets scrollbar-width
