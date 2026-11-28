@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { currentLang } from "@/lib/i18n";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
-import { IndexScale } from "@/gis/IndexScale";
+import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
@@ -200,8 +200,9 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
         ) : (
           <div className="ixd-legend" dir="ltr" aria-label={`Colour scale ${legendLabels[0]} to ${legendLabels[1]}`}>
             <span className="num">{legendLabels[0]}</span>
-            <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" />
+            <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive />
             <span className="num">{legendLabels[1]}</span>
+            <ClassFilterChip ix={ix} contrast={contrast} shares={activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} areaHa={field.area_ha} />
           </div>
         )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>

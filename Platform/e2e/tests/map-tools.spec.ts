@@ -6,8 +6,8 @@ for (const lang of ["en", "ar"] as const) {
   test(`map tools: Fields · Sensors · Fleet share the workspace map (${lang})`, async ({ page }) => {
     test.setTimeout(90_000);
     const errors = collectErrors(page);
+    await login(page); // signs in in English
     await page.addInitScript((l) => localStorage.setItem("ags.lang", l), lang);
-    await login(page);
     await page.goto(`${APP}/fields`);
     const modes = page.locator(".wx-modes");
     await expect(modes).toBeVisible({ timeout: 20000 });

@@ -6,8 +6,8 @@ for (const lang of ["en", "ar"] as const) {
   test(`index catalogue: new Sentinel-2 indices are listed and drawn (${lang})`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);
+    await login(page); // signs in in English
     await page.addInitScript((l) => localStorage.setItem("ags.lang", l), lang);
-    await login(page);
     const fieldId = await page.evaluate(async () => {
       const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
       const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };

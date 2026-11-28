@@ -476,3 +476,19 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 ::-webkit-scrollbar-thumb:active { background-color: var(--sb-thumb-hover); }
 }
 @supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--sb-thumb) transparent; } }
+/* the legend as a class filter (gis/classFilter.ts): each class is a button; the chosen ones stand out */
+.ix-scale.is-interactive { height: 14px; overflow: visible; box-shadow: none; gap: 1px; }
+.ix-scale.is-interactive .ix-scale-band { flex: 1 1 0; padding: 0; border: 0; cursor: pointer; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(14, 18, 16, .08); transition: opacity var(--motion-fast, .12s), transform var(--motion-fast, .12s); }
+.ix-scale.is-interactive .ix-scale-band:first-child { border-radius: 99px 2px 2px 99px; }
+.ix-scale.is-interactive .ix-scale-band:last-child { border-radius: 2px 99px 99px 2px; }
+.ix-scale.is-interactive .ix-scale-band:hover { transform: scaleY(1.35); }
+.ix-scale.is-interactive .ix-scale-band:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.ix-scale.is-filtered .ix-scale-band:not(.is-on) { opacity: .28; }
+.ix-scale.is-filtered .ix-scale-band.is-on { transform: scaleY(1.35); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--text); }
+@media (pointer: coarse) { .ix-scale.is-interactive { height: 22px; } }
+.ix-filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 8px; border-radius: 99px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 11.5px; white-space: nowrap; flex: none; }
+.ix-filter-chip i { width: 10px; height: 10px; border-radius: 3px; margin-inline-end: -3px; }
+.ix-filter-chip b { font-weight: 600; }
+.ix-filter-chip span { color: var(--text-2); }
+.ix-filter-chip button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-2); cursor: pointer; }
+@media (pointer: coarse) { .ix-filter-chip { height: 32px; } .ix-filter-chip button { width: 28px; height: 28px; } }

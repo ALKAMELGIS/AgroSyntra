@@ -3,6 +3,7 @@ import { type GeoJSONSource, type LngLatBoundsLike, type Map as MlMap, type MapM
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Box, Check, Columns2, Search, Circle, Scan, CloudSun, Crosshair, Eye, EyeOff, Hand, Layers, LocateFixed, Magnet, Minus, MousePointer2, Move, PenLine, Pentagon, Plus, Redo2, RotateCw, Scaling, Square, Undo2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { filtered, filterKey, installClassFilterProtocol, useClassFilter } from "./classFilter";
 import { liveMaxZoom } from "@/lib/live";
 import { authHeaders, type Corners, type FieldT } from "@/lib/api";
 import { ha as fmtHa, ndviColor } from "@/lib/format";
@@ -323,6 +324,7 @@ export function GisMap(p: Props) {
 
   // init
   useEffect(() => {
+    installClassFilterProtocol(maplibregl);
     const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: false,
       // live Sentinel-2 tiles from our API need the session headers
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
@@ -761,6 +763,9 @@ export function GisMap(p: Props) {
   // another image is updated in place.
   const overlayIds = useRef<string[]>([]);
   const overlaySeq = useRef(0);
+  // a colour class picked in the legend: only its pixels stay on the map
+  const cf = useClassFilter();
+  const cfKey = filterKey(cf.colors);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
@@ -770,7 +775,8 @@ export function GisMap(p: Props) {
       if (m.getSource(id)) m.removeSource(id);
     });
     const prev = overlayIds.current.filter((id) => m.getSource(id));
-    const o = p.overlay;
+    const o0 = p.overlay;
+    const o = o0 && cf.colors.length ? { ...o0, url: o0.url && filtered(o0.url, cf.colors), tiles: o0.tiles?.map((t) => filtered(t, cf.colors)) } : o0;
     const hasTiles = Boolean(o?.tiles?.length), hasImage = Boolean(o?.url && o.corners);
     if (!o || (!hasTiles && !hasImage)) { drop(prev); overlayIds.current = []; return; }
     const last = prev[prev.length - 1];
@@ -803,7 +809,7 @@ export function GisMap(p: Props) {
     const onData = (e: maplibregl.MapSourceDataEvent) => { if (e.sourceId === id && m.getSource(id) && m.isSourceLoaded(id)) finish(); };
     m.on("sourcedata", onData);
     const timer = window.setTimeout(finish, 6000); // never keep a stale date for long
-  }, [ready, p.overlay?.url, p.overlay?.tiles?.[0], p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, p.overlay?.url, p.overlay?.tiles?.[0], p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity, cfKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // farm filling (live tiles for every field)
   useEffect(() => {
@@ -816,12 +822,12 @@ export function GisMap(p: Props) {
     drop();
     const fo = p.farmOverlay;
     if (!fo?.tiles?.length) return;
-    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles, tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
+    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
     m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
       overlayIds.current.find((id) => m.getLayer(id)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
     if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");
     return drop;
-  }, [ready, p.farmOverlay?.tiles?.[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, p.farmOverlay?.tiles?.[0], cfKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // layer manager → map
   useEffect(() => {

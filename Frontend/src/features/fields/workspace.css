@@ -1499,7 +1499,11 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ix-legend-classes summary::after { content: " ▾"; font-size: 11px; }
 .ix-legend-classes[open] summary::after { content: " ▴"; }
 .ix-legend-classes ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.ix-legend-classes li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 11px; }
+.ix-legend-classes li button { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; font: inherit; font-size: 11px; color: inherit; text-align: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.ix-legend-classes li button:hover { background: rgba(255,255,255,.08); }
+.ix-legend-classes li button[aria-pressed="true"] { background: rgba(255,255,255,.16); }
+.ix-legend .ix-filter-chip { margin-top: 6px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: #fff; }
+.ix-legend .ix-filter-chip span { color: #cfd8d2; }
 .ix-legend-classes li i { width: 12px; height: 10px; border-radius: 3px; }
 .ix-legend-classes li .num { color: #a9b4ac; }
 
