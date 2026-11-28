@@ -7,6 +7,29 @@ import { APP, collectErrors, login } from "./helpers";
  * layer has something to paint (hot, frosty and wet / raining).
  */
 const H = 3600;
+
+/** Chrome over the map (other than the map tools) that the weather column overlaps; [] = none. */
+async function weatherOverlaps(page: Page) {
+  return page.evaluate(() => {
+    const col = document.querySelector<HTMLElement>(".wt-cards");
+    const map = document.querySelector<HTMLElement>(".gis-map");
+    if (!col || !map) return ["no column"];
+    const c = col.getBoundingClientRect();
+    const m = map.getBoundingClientRect();
+    const stage = map.parentElement?.parentElement ?? document.body;
+    const out: string[] = [];
+    for (const o of stage.querySelectorAll<HTMLElement>("*")) {
+      if (col.contains(o) || o.contains(col) || o.closest(".wt-root, .maplibregl-canvas-container, .maplibregl-control-container")) continue;
+      const st = getComputedStyle(o);
+      if (!["absolute", "fixed", "sticky"].includes(st.position) || st.visibility === "hidden" || st.display === "none" || Number(st.opacity) === 0) continue;
+      const r = o.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8 || r.width * r.height > m.width * m.height * 0.5) continue;
+      const ix = Math.min(c.right, r.right) - Math.max(c.left, r.left), iy = Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top);
+      if (ix > 1 && iy > 1 && c.height > 0) out.push(`${o.className.toString().slice(0, 40) || o.tagName} ${Math.round(ix)}x${Math.round(iy)}`);
+    }
+    return out;
+  });
+}
 function place(lat: number, lon: number, kind: "normal" | "hot" | "cold" | "wet", model: string | null) {
   const now = Math.floor(Date.now() / 1000 / H) * H;
   const day0 = Math.floor(now / 86400) * 86400 - 86400; // past_days=1, UTC
@@ -52,7 +75,6 @@ async function stubOpenMeteo(page: Page) {
 
 for (const lang of ["en", "ar"] as const) {
   test(`weather tools: field card, layers, model, point (${lang})`, async ({ page }, info) => {
-    test.skip(info.project.name !== "desktop" && lang === "ar", "Arabic layout checked on desktop; phones and tablets in English");
     test.setTimeout(150_000);
     const T = (en: string, ar: string) => (lang === "ar" ? ar : en);
     const errors = collectErrors(page);
@@ -91,7 +113,9 @@ for (const lang of ["en", "ar"] as const) {
     }
     await expect(card.locator(".wt-hours li")).toHaveCount(12);
     await expect(card.locator(".wt-days li")).toHaveCount(4);
+    expect(await weatherOverlaps(page), "the open card overlaps nothing").toEqual([]);
     await card.getByRole("button", { name: T("Fewer details", "تفاصيل أقل") }).click(); // back to the compact card
+    expect(await weatherOverlaps(page), "the compact card overlaps nothing").toEqual([]);
 
     // every layer paints and its legend matches
     const select = page.getByTestId("wt-layer-select");
@@ -147,6 +171,7 @@ for (const lang of ["en", "ar"] as const) {
     const pc = page.getByTestId("wt-point-card");
     await expect(pc).toBeVisible();
     await expect(pc.locator(".wt-hours li")).toHaveCount(6);
+    expect(await weatherOverlaps(page), "the point card overlaps nothing").toEqual([]);
     await expect(pc.locator(".wt-days li")).toHaveCount(4);
     await expect(pc).toContainText(T("Spraying", "الرش"));
     await expect(page.locator(".wt-pin")).toHaveCount(1);

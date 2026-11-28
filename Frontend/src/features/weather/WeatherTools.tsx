@@ -8,6 +8,7 @@ import { forecast, MODELS, savedModel, saveModel, type ModelId, type Place } fro
 import { diseaseFor } from "./rules";
 import { DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
+import { useFreeColumn } from "./freeColumn";
 import "./weather-tools.css";
 
 const KEY = "ags.wx.tools";
@@ -94,6 +95,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   }, [map, pins.length]);
 
   const host = map?.getContainer() ?? null;
+  const colRef = useFreeColumn(host, live || point);
   const sel = selected && fieldWx.places && fieldWx.ids ? fieldWx.places[fieldWx.ids.indexOf(selected.id)] : undefined;
   const pin = pins.find((p) => p.id === activePin);
   const def = layerOf(saved.layer);
@@ -118,7 +120,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             <button key={p.id} type="button" className={`wt-pin ${p.id === activePin ? "is-active" : ""}`} style={{ left: q.x, top: q.y }} onClick={() => setActivePin(p.id)}
               aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
 
-          <div className="wt-cards">
+          <div className="wt-cards" ref={colRef}>
             {live && (
               <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
                 <div className="wt-bar-row">
