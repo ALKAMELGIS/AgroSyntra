@@ -120,7 +120,7 @@ for (const lang of ["en", "ar"] as const) {
     const settled = calls.length;
     const box = (await page.locator(".gis-canvas canvas, .maplibregl-canvas").first().boundingBox())!;
     // a spot where the map itself is under the pointer (not a card or a strip)
-    const free = await page.evaluate(() => {
+    const findFree = () => page.evaluate(() => {
       const c = document.querySelector<HTMLCanvasElement>(".maplibregl-canvas")!;
       const b = c.getBoundingClientRect();
       for (let fy = 0.5; fy > 0.1; fy -= 0.04) for (let fx = 0.85; fx > 0.1; fx -= 0.05) {
@@ -129,6 +129,7 @@ for (const lang of ["en", "ar"] as const) {
       }
       return null;
     });
+    const free = await findFree();
     expect(free, "some of the map stays free of the weather column").not.toBeNull();
     await page.mouse.move(free!.x, free!.y);
     await page.mouse.down();
@@ -140,7 +141,9 @@ for (const lang of ["en", "ar"] as const) {
 
     // point tool: pin + card; Esc clears
     await page.getByRole("button", { name: T("Weather at a point", "الطقس في نقطة"), exact: true }).click();
-    await page.mouse.click(free!.x, free!.y);
+    const spot = await findFree(); // found again: on phones the workspace may have slid after the drag
+    expect(spot).not.toBeNull();
+    await page.mouse.click(spot!.x, spot!.y);
     const pc = page.getByTestId("wt-point-card");
     await expect(pc).toBeVisible();
     await expect(pc.locator(".wt-hours li")).toHaveCount(6);
