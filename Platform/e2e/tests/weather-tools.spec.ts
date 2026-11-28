@@ -31,7 +31,7 @@ function place(lat: number, lon: number, kind: "normal" | "hot" | "cold" | "wet"
       cloud_cover: kind === "wet" ? 95 : kind === "cold" ? 60 : 10, wind_speed_10m: kind === "hot" ? 18 : 8, wind_direction_10m: 270, wind_gusts_10m: 12, is_day: 1 },
     hourly: { time, temperature_2m: t, apparent_temperature: t, relative_humidity_2m: rh, precipitation: rain, precipitation_probability: rain.map((r) => (r ? 80 : 5)),
       weather_code: rain.map((r) => (r ? 61 : 2)), cloud_cover: time.map(() => 30), wind_speed_10m: time.map(() => 8), wind_direction_10m: time.map(() => 270),
-      wind_gusts_10m: time.map(() => 12), et0_fao_evapotranspiration: time.map(() => 0.25) },
+      wind_gusts_10m: time.map(() => 12), et0_fao_evapotranspiration: time.map(() => (kind === "hot" ? 0.6 : kind === "wet" ? 0.1 : 0.25)) },
     daily: { time: days, weather_code: days.map(() => 2), temperature_2m_max: dayVals((a) => Math.max(...a), t), temperature_2m_min: dayVals((a) => Math.min(...a), t),
       precipitation_sum: dayVals((a) => a.reduce((s, v) => s + v, 0), rain), precipitation_probability_max: days.map(() => 20), et0_fao_evapotranspiration: days.map(() => 6) },
   };
