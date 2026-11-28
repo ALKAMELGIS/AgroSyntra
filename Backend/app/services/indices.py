@@ -620,7 +620,8 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-RENDER_VERSION = "5"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps, 5 = ColorBrewer classes for every index
+RENDER_VERSION = "5"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
+# 5 = ColorBrewer classes for every index
 
 
 def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:

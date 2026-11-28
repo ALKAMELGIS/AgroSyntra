@@ -615,6 +615,7 @@ def test_every_index_is_drawn_in_colorbrewer_classes():
     from PIL import Image
 
     png = indices.colorize(v, np.ones_like(v, bool), indices.abs_ramp("ndvi"), 0.0, 1.0, upscale=1)
-    got = [("#%02X%02X%02X" % Image.open(io.BytesIO(png)).convert("RGBA").getpixel((i, 0))[:3]) for i in range(v.shape[1])]
+    img = Image.open(io.BytesIO(png)).convert("RGBA")
+    got = ["#{:02X}{:02X}{:02X}".format(*img.getpixel((i, 0))[:3]) for i in range(v.shape[1])]
     want = [rdylgn[min(9, int(max(0, min(1, x)) * 10))] for x in v[0]]
     assert got == want
