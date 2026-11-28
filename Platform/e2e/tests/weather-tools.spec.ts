@@ -67,6 +67,8 @@ for (const lang of ["en", "ar"] as const) {
     });
     const f = fields.find((x) => x.latest_ndvi != null) ?? fields[0];
     await page.goto(`${APP}/fields/${f.id}`);
+    await expect(page.locator(".fdx-title, .fs-head").first()).toBeVisible({ timeout: 30000 });
+    await page.keyboard.press("Escape"); // the field page steps aside (minimised) and leaves the map with the field selected
     const tool = page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") });
     await expect(tool).toBeVisible({ timeout: 30000 });
     await tool.click();
