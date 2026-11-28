@@ -93,10 +93,10 @@ function PivotField({ parts, sel, onPick }: { parts: Part[]; sel: PartId | null;
   const a = (mid / 100) * 2 * Math.PI - Math.PI / 2;
   return (
     <svg viewBox="0 0 200 200" className="ps-pivot" role="img" aria-label="Field parts by stability">
-      <circle cx="100" cy="100" r="92" fill="#1A211D" />
+      <circle cx="100" cy="100" r="92" style={{ fill: "var(--surface)" }} />
       {rings}
-      <line x1="100" y1="100" x2={(100 + 86 * Math.cos(a)).toFixed(1)} y2={(100 + 86 * Math.sin(a)).toFixed(1)} stroke="#E8ECE9" strokeWidth="2.5" strokeLinecap="round" opacity=".85" />
-      <circle cx="100" cy="100" r="9" fill="#121714" stroke="#E8ECE9" strokeWidth="2" />
+      <line x1="100" y1="100" x2={(100 + 86 * Math.cos(a)).toFixed(1)} y2={(100 + 86 * Math.sin(a)).toFixed(1)} style={{ stroke: "var(--text)" }} strokeWidth="2.5" strokeLinecap="round" opacity=".85" />
+      <circle cx="100" cy="100" r="9" style={{ fill: "var(--surface)", stroke: "var(--text)" }} strokeWidth="2" />
     </svg>
   );
 }
@@ -107,7 +107,7 @@ function Stalk({ pct, on }: { pct: number; on: boolean }) {
   const grains: { x: number; y: number; a: number }[] = [];
   for (let k = 0; k < 5; k++) grains.push({ x: 25, y: top - 4 - k * 9, a: -22 }, { x: 35, y: top - 4 - k * 9, a: 22 });
   grains.push({ x: 30, y: top - 49, a: 0 });
-  const [stem, leaf, grain] = on ? ["#7FB069", "#5E9C4E", "#E8C766"] : ["#3A4640", "#334039", "#4A5049"];
+  const [stem, leaf, grain] = on ? ["#7FB069", "#5E9C4E", "#E8C766"] : ["#C2C9C4", "#CBD1CD", "#D3D8D4"];
   return (
     <svg viewBox="0 0 60 150" className="ps-stalk" aria-hidden>
       <line x1="30" y1="148" x2="30" y2={top} stroke={stem} strokeWidth="3" strokeLinecap="round" />

@@ -176,8 +176,8 @@ function AverageCard({ rows, pal, kind, stats, expected, cur, where, selK, pick 
       <div className="ylo-plot">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={L("A cross-section of the field: one plant per yield class, as tall as its mean yield, standing on its share of the field",
           "مقطع من الحقل: نبتة لكل فئة إنتاج، طولها متوسط إنتاجها وعرض أرضها مساحتها")}>
-          {expected ? <line x1="0" x2={W} y1={Y(expected)} y2={Y(expected)} stroke="#E8C766" strokeWidth="1.5" strokeDasharray="5 4" /> : null}
-          <line x1="0" x2={W} y1={Y(meanV)} y2={Y(meanV)} stroke="#FFFFFF" strokeWidth="1" opacity="0.55" />
+          {expected ? <line x1="0" x2={W} y1={Y(expected)} y2={Y(expected)} style={{ stroke: "var(--warn-text)" }} strokeWidth="1.5" strokeDasharray="5 4" /> : null}
+          <line x1="0" x2={W} y1={Y(meanV)} y2={Y(meanV)} style={{ stroke: "var(--text)" }} strokeWidth="1" opacity="0.55" />
           {plots.map((p) => (
             <g key={p.c.k} opacity={selK < 0 || selK === p.c.k ? 1 : 0.3}>
               <rect x={p.x + 1} y={GROUND} width={Math.max(2, p.w - 2)} height="10" rx="2" fill={pal[p.c.k - 1]} />
