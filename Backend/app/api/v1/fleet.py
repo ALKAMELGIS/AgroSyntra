@@ -224,6 +224,7 @@ class AssetIn(BaseModel):
     color: str = PField(default="#16B364", pattern="^#[0-9A-Fa-f]{6}$")
     implement_width_m: float | None = PField(default=None, gt=0, le=60)
     geofence: bool | None = None
+    field_id: uuid.UUID | None = None  # the machine's field
 
 
 class AssetPatch(BaseModel):
@@ -235,33 +236,42 @@ class AssetPatch(BaseModel):
     implement_width_m: float | None = PField(default=None, ge=0, le=60)
     active: bool | None = None
     geofence: bool | None = None
+    field_id: uuid.UUID | None = None  # null = no field
 
 
 def _names(ctx: OrgContext) -> dict:
     return dict(ctx.db.execute(select(FleetConnection.id, FleetConnection.name).where(FleetConnection.org_id == ctx.org.id)).all())
 
 
+def _fields(ctx: OrgContext) -> dict:
+    return dict(ctx.db.execute(select(Field.id, Field.name).where(Field.org_id == ctx.org.id)).all())
+
+
 @router.get("/fleet/assets")
 def list_assets(ctx: OrgContext = Depends(require(Perm.fields_read))):
-    names = _names(ctx)
-    return [fleet.asset_out(a, names) for a in ctx.db.scalars(select(FleetAsset).where(FleetAsset.org_id == ctx.org.id).order_by(FleetAsset.name))]
+    names, fnames = _names(ctx), _fields(ctx)
+    return [fleet.asset_out(a, names, fnames) for a in ctx.db.scalars(select(FleetAsset).where(FleetAsset.org_id == ctx.org.id).order_by(FleetAsset.name))]
 
 
 @router.post("/fleet/assets", status_code=201)
 def create_asset(body: AssetIn, ctx: OrgContext = Depends(require(Perm.fields_write))):
+    if body.field_id:
+        get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
     a = FleetAsset(org_id=ctx.org.id, external_id=f"manual-{uuid.uuid4().hex[:10]}", last={}, **body.model_dump())
     ctx.db.add(a)
     ctx.db.commit()
-    return fleet.asset_out(a, _names(ctx))
+    return fleet.asset_out(a, _names(ctx), _fields(ctx))
 
 
 @router.patch("/fleet/assets/{aid}")
 def update_asset(aid: uuid.UUID, body: AssetPatch, ctx: OrgContext = Depends(require(Perm.fields_write))):
     a = get_owned(ctx.db, FleetAsset, aid, ctx.org.id, "Machine")
+    if body.field_id:
+        get_owned(ctx.db, Field, body.field_id, ctx.org.id, "Field")
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(a, k, (None if v == 0 else v) if k == "implement_width_m" else v)
     ctx.db.commit()
-    return fleet.asset_out(a, _names(ctx))
+    return fleet.asset_out(a, _names(ctx), _fields(ctx))
 
 
 @router.delete("/fleet/assets/{aid}", status_code=204)
@@ -273,8 +283,8 @@ def delete_asset(aid: uuid.UUID, ctx: OrgContext = Depends(require(Perm.fields_w
 @router.get("/fleet/live")
 def live(ctx: OrgContext = Depends(require(Perm.fields_read))):
     """Every active machine with its latest position and state (polled by the map every few seconds)."""
-    names = _names(ctx)
-    assets = [fleet.asset_out(a, names) for a in ctx.db.scalars(select(FleetAsset).where(FleetAsset.org_id == ctx.org.id, FleetAsset.active.is_(True)))]
+    names, fnames = _names(ctx), _fields(ctx)
+    assets = [fleet.asset_out(a, names, fnames) for a in ctx.db.scalars(select(FleetAsset).where(FleetAsset.org_id == ctx.org.id, FleetAsset.active.is_(True)))]
     counts: dict[str, int] = {}
     for a in assets:
         counts[a["status"]] = counts.get(a["status"], 0) + 1

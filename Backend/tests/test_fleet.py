@@ -485,3 +485,22 @@ def test_session_quality_overlap_gaps_and_prescription(client, make_account, db)
     db.add(rx2)
     db.commit()
     assert client.get(f"{BASE}/fleet/sessions/{sid}/quality", headers=a.h, params={"prescription_id": str(rx2.id)}).status_code == 400
+
+
+def test_machine_has_its_own_field(client, make_account):
+    a, b = make_account(), make_account()
+    f = client.post(f"{BASE}/fields", headers=a.h, json={"name": "Home block", "geometry": FIELD}).json()
+    other = client.post(f"{BASE}/fields", headers=b.h, json={"name": "Not mine", "geometry": FIELD}).json()
+    m = client.post(f"{BASE}/fleet/assets", headers=a.h, json={"name": "Sprayer 2", "kind": "sprayer", "field_id": f["id"]})
+    assert m.status_code == 201 and m.json()["field_id"] == f["id"] and m.json()["field_name"] == "Home block"
+    mid = m.json()["id"]
+    live = client.get(f"{BASE}/fleet/live", headers=a.h).json()["assets"]
+    assert next(x for x in live if x["id"] == mid)["field_name"] == "Home block"
+    # another organisation's field is refused; null clears it
+    assert client.patch(f"{BASE}/fleet/assets/{mid}", headers=a.h, json={"field_id": other["id"]}).status_code == 404
+    r = client.patch(f"{BASE}/fleet/assets/{mid}", headers=a.h, json={"field_id": None}).json()
+    assert r["field_id"] is None and r["field_name"] is None
+    # deleting the field leaves the machine without one
+    client.patch(f"{BASE}/fleet/assets/{mid}", headers=a.h, json={"field_id": f["id"]})
+    client.delete(f"{BASE}/fields/{f['id']}", headers=a.h)
+    assert next(x for x in client.get(f"{BASE}/fleet/assets", headers=a.h).json() if x["id"] == mid)["field_id"] is None

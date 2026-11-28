@@ -46,6 +46,7 @@ class FleetAsset(IdMixin, TimestampMixin, TenantMixin, Base):
     geofence: Mapped[bool | None] = mapped_column(Boolean)  # alert when it leaves the farm; None = by kind (field machinery yes, road vehicles no)
     alert_state: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     default_operation: Mapped[str | None] = mapped_column(String(40))  # last operation kind recorded from this machine
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="SET NULL"), index=True)  # its home field (set by the user)
 
 
 class FleetPosition(IdMixin, TenantMixin, Base):

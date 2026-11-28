@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { useSearchParams } from "react-router-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
-import { api } from "@/lib/api";
+import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -38,6 +38,7 @@ export function statusLine(a: FleetAssetT): string {
   if (a.status === "offline") return `Offline · ${ago(a.last_at)}`;
   const parts = [STATUS_LABEL[a.status]];
   if (l.field_name) parts.push(l.field_name);
+  else if (a.field_name) parts.push(a.field_name);
   if (l.speed_kmh != null && (a.status === "working" || a.status === "moving")) parts.push(`${num(l.speed_kmh, 0)} km/h`);
   return parts.join(" · ");
 }
@@ -308,16 +309,17 @@ function AssetDetail({ a, grab, peek, onBack, onTrack, onPlayhead, onFocus }: {
   );
 }
 
-function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; onClose: () => void; onSaved: (a: FleetAssetT) => void }) {
+export function AssetModal({ asset, fieldId, onClose, onSaved }: { asset?: FleetAssetT; fieldId?: string; onClose: () => void; onSaved: (a: FleetAssetT) => void }) {
   const toast = useToast();
+  const fields = useApi<FieldT[]>("/fields", []);
   const [v, setV] = useState({ name: asset?.name ?? "", kind: asset?.kind ?? "tractor", make: asset?.make ?? "", model: asset?.model ?? "",
     color: asset?.color ?? "#167046", implement_width_m: asset?.implement_width_m ?? "" as number | "", active: asset?.active ?? true,
-    geofence: asset?.geofence ?? true });
+    geofence: asset?.geofence ?? true, field_id: asset ? asset.field_id ?? "" : fieldId ?? "" });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...v, implement_width_m: v.implement_width_m === "" ? (asset ? 0 : null) : Number(v.implement_width_m) };
+      const body = { ...v, field_id: v.field_id || null, implement_width_m: v.implement_width_m === "" ? (asset ? 0 : null) : Number(v.implement_width_m) };
       const r = asset ? await api<FleetAssetT>(`/fleet/assets/${asset.id}`, { method: "PATCH", body }) : await api<FleetAssetT>("/fleet/assets", { body });
       onSaved(r);
     } catch (e) { toast(errorMessage(e), true); } finally { setBusy(false); }
@@ -332,6 +334,12 @@ function AssetModal({ asset, onClose, onSaved }: { asset?: FleetAssetT; onClose:
       <div className="ir-form">
         <label className="ir-f ir-f--wide"><span>Name</span><input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. JD 8R 410, Pickup 3" /></label>
         <label className="ir-f"><span>Type</span><select className="select" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value, geofence: ["tractor", "sprayer", "combine", "implement", "drone"].includes(e.target.value) })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="ir-f ir-f--wide"><span>Field</span>
+          <select className="select" value={v.field_id} onChange={(e) => setV({ ...v, field_id: e.target.value })} aria-label="Field of this machine">
+            <option value="">No field</option>
+            {(fields.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+          <small>The field it works in; it shows on that field's page</small></label>
         <label className="ir-f"><span>Colour</span><input className="input" type="color" value={v.color} onChange={(e) => setV({ ...v, color: e.target.value })} /></label>
         <label className="ir-f"><span>Make</span><input className="input" value={v.make} onChange={(e) => setV({ ...v, make: e.target.value })} placeholder="John Deere, Case IH…" /></label>
         <label className="ir-f"><span>Model</span><input className="input" value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })} /></label>

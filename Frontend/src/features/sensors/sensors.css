@@ -83,3 +83,5 @@
 .fs-link { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-2); font-size: 12.5px; }
 .fs-link select { border: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; max-width: 160px; cursor: pointer; }
 .fs-link:focus-within { outline: 1px solid var(--accent); }
+button.fs-link { background: var(--surface); font: inherit; font-size: 12.5px; cursor: pointer; }
+button.fs-link:hover { color: var(--text); background: var(--surface-2); }

@@ -46,3 +46,40 @@ for (const lang of ["en", "ar"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("a machine added from a field's page belongs to that field", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = collectErrors(page);
+  await login(page);
+  const fieldId = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    return (await (await fetch("/api/v1/fields", { headers: h })).json())[0].id as string;
+  });
+  await page.goto(`${APP}/fields/${fieldId}`);
+  // tablets and phones: the field opens as a sheet peeking at the bottom; open it fully
+  await page.locator(".fdx-handle:visible").or(page.getByRole("tab", { name: "Status" })).first().waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(600);
+  const handle = page.locator(".fdx-handle");
+  for (let i = 0; i < 2 && await handle.isVisible() && (await handle.getAttribute("aria-label")) === "Expand details"; i++) { await handle.click(); await page.waitForTimeout(500); }
+  const sec = page.getByRole("region", { name: "Machines of this field" });
+  await sec.scrollIntoViewIfNeeded({ timeout: 30000 });
+  await expect(sec).toBeVisible();
+  await sec.getByRole("button", { name: "Add machine" }).click();
+  const dlg = page.getByRole("dialog", { name: "Add machine" });
+  await expect(dlg.getByLabel("Field of this machine")).toHaveValue(fieldId);
+  const name = `E2E sprayer ${Date.now()}`;
+  await dlg.getByPlaceholder("e.g. JD 8R 410, Pickup 3").fill(name);
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(dlg).toBeHidden({ timeout: 20000 });
+  const item = sec.getByRole("button", { name: new RegExp(name) });
+  await expect(item).toBeVisible({ timeout: 20000 });
+  await expectNoHorizontalScroll(page);
+  // clean up
+  await page.evaluate(async (n) => {
+    const s = JSON.parse(localStorage.getItem("ags.session") ?? "null");
+    const h = { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id };
+    for (const a of await (await fetch("/api/v1/fleet/assets", { headers: h })).json()) if (a.name === n) await fetch(`/api/v1/fleet/assets/${a.id}`, { method: "DELETE", headers: h });
+  }, name);
+  expect(errors).toEqual([]);
+});

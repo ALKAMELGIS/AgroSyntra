@@ -163,7 +163,7 @@ def geofence_on(a: FleetAsset) -> bool:
     return a.geofence if a.geofence is not None else a.kind in FIELD_MACHINERY
 
 
-def asset_out(a: FleetAsset, conn_names: dict | None = None) -> dict:
+def asset_out(a: FleetAsset, conn_names: dict | None = None, field_names: dict | None = None) -> dict:
     return {
         "id": str(a.id),
         "name": a.name,
@@ -175,6 +175,8 @@ def asset_out(a: FleetAsset, conn_names: dict | None = None) -> dict:
         "connection_id": str(a.connection_id) if a.connection_id else None,
         "connection": (conn_names or {}).get(a.connection_id, "Manual"),
         "implement_width_m": a.implement_width_m,
+        "field_id": str(a.field_id) if a.field_id else None,
+        "field_name": (field_names or {}).get(a.field_id) if a.field_id else None,
         "active": a.active,
         "geofence": geofence_on(a),
         "last": a.last,

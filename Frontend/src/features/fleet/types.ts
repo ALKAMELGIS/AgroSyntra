@@ -5,7 +5,7 @@ export type FleetLast = {
 };
 export type FleetAssetT = {
   id: string; name: string; kind: string; make: string; model: string; color: string; external_id: string; connection_id: string | null; connection: string;
-  implement_width_m: number | null; active: boolean; geofence: boolean; last: FleetLast; last_at: string | null; status: FleetStatus;
+  implement_width_m: number | null; field_id: string | null; field_name: string | null; active: boolean; geofence: boolean; last: FleetLast; last_at: string | null; status: FleetStatus;
 };
 export type FleetLive = { assets: FleetAssetT[]; counts: Partial<Record<FleetStatus, number>>; server_time: string };
 export type TrackT = {

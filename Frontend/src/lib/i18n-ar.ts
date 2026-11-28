@@ -1109,7 +1109,8 @@ const DEERE: Record<string, string> = {
   "Account": "الحساب",
   "Map tools": "أدوات الخريطة", "Link a station": "ربط محطة", "Link a station to this field": "ربط محطة بهذا الحقل", "No station on this field yet.": "لا توجد محطة في هذا الحقل بعد.",
   "Station linked to this field": "رُبطت المحطة بهذا الحقل", "Station placed automatically again": "عادت المحطة إلى الربط التلقائي", "Unlink from this field (place automatically)": "فك الربط عن هذا الحقل (ربط تلقائي)",
-  "Machines in this field": "الآليات في هذا الحقل",
+  "Machines in this field": "الآليات في هذا الحقل", "Machines of this field": "آليات هذا الحقل", "No machine on this field yet.": "لا توجد آلية في هذا الحقل بعد.",
+  "Field of this machine": "حقل هذه الآلية", "The field it works in; it shows on that field's page": "الحقل الذي تعمل فيه، وتظهر في صفحته",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
