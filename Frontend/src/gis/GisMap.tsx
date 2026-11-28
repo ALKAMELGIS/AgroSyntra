@@ -56,6 +56,8 @@ type Props = {
   onDrawComplete?: (geom: GeoJSON.Polygon) => void;
   onDrawCancel?: () => void;
   onMapClick?: (lngLat: [number, number]) => void;
+  /** Called first on a plain click (no drawing or tool): true = handled (a 3D model element was picked). */
+  onPick?: (pt: { x: number; y: number }, ev: MouseEvent) => boolean;
   /** Fit to this bbox whenever `fitKey` changes (falls back to `selectedId`). */
   /** Extra content at the top of the layers panel (the organisation's GIS data layers). */
   layersPanelTop?: ReactNode;
@@ -517,6 +519,7 @@ export function GisMap(p: Props) {
         }
         return;
       }
+      if (cbs.current.onPick?.(e.point, e.originalEvent)) return;
       if (cbs.current.onAssetClick && m.getLayer("fleet-dot")) {
         const a = m.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: ["fleet-dot"] })[0];
         const aid = a?.properties?.id as string | undefined;

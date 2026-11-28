@@ -1,9 +1,12 @@
 import { Columns2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
+import { bimPick } from "@/features/bim/bridge";
+const BimMap = lazy(() => import("@/features/bim/BimMap").then((m) => ({ default: m.BimMap })));
+const ModelsPanel = lazy(() => import("@/features/bim/ModelsPanel").then((m) => ({ default: m.ModelsPanel })));
 import { trackSegments, type FleetLive, type TrackT } from "@/features/fleet/types";
 import type { FleetLayer } from "@/gis/GisMap";
 import { useToast } from "@/design-system/components";
@@ -69,6 +72,7 @@ export default function FieldsWorkspace() {
   const path = useLocation().pathname;
   const fleetMode = path.startsWith("/fleet");
   const sensorsMode = path.startsWith("/sensors");
+  const modelsMode = path.startsWith("/models");
   const [sp] = useSearchParams();
   const stationId = sensorsMode ? sp.get("station") : null;
   const toast = useToast();
@@ -456,7 +460,9 @@ export default function FieldsWorkspace() {
           onPlace={zoomTo} imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
         />
         <div className="wx-body">
-          {sensorsMode ? (
+          {modelsMode ? (
+            <Suspense fallback={<aside className="wx-explorer" aria-label="3D models" />}><ModelsPanel map={mainMap} /></Suspense>
+          ) : sensorsMode ? (
             <SensorsPanel ov={sensors} fields={scoped} onFocus={focusPoint} />
           ) : fleetMode ? (
             <FleetPanel live={fleetLive.data} selectedId={assetId ?? null} onSelect={(id) => nav(id ? `/fleet/${id}` : "/fleet")}
@@ -480,7 +486,8 @@ export default function FieldsWorkspace() {
                 fields={mapFields}
                 selectedId={fieldId}
                 bulkSelectedIds={bulkSelected}
-                onSelect={(id) => { if (Date.now() - quietUntil.current < 0) return; openField(id); }} // a click left over from drawing / saving never opens a field
+                onPick={modelsMode ? bimPick : undefined}
+                onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}
                 zones={zonesOnMap}
@@ -512,6 +519,7 @@ export default function FieldsWorkspace() {
               />
               {splitOpen && selected && <SplitView field={selected} onClose={() => setSplitOpen(false)} />}
               <GisLayersOnMap map={mainMap} />
+              {modelsMode && <Suspense fallback={null}><BimMap map={mainMap} active={modelsMode} /></Suspense>}
               {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}

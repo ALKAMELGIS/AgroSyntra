@@ -73,6 +73,7 @@ export function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/integrations" element={<IntegrationsPage />} />
           <Route path="/sensors" element={<FieldsWorkspace />} />
+          <Route path="/models" element={<FieldsWorkspace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
