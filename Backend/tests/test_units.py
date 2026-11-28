@@ -240,6 +240,9 @@ def test_all_index_formulas_on_known_reflectances():
         "srsi": B4**2 / (B3 * B2), "ri": B4 / B3, "cri": B4 - B3, "ndsis": (B11 - B8) / (B11 + B8), "bi2": np.sqrt(B3**2 + B4**2),
         "srr": B11 / B4, "bssr": B12 / B11, "si2": np.sqrt(B3**2 + B4**2 + B8**2), "si4": np.sqrt(B2**2 + B4**2),
         "s1": B4 / B8, "s3": B2 / B4, "s5": B4 * B8 / B3, "s6": B4 * B8 / B2,
+        "fvc": 100 * min(1, max(0, (ndvi - 0.15) / 0.75)), "fpar": min(0.95, max(0, 1.24 * ndvi - 0.168)),
+        "lai": min(6, -np.log((0.69 - 1.5 * 0.36 / (0.44 + 0.5)) / 0.59) / 0.91),
+        "cvc": 0.25 * (min(1, ndvi) + min(1, 0.30 / 0.50 / 0.7) + min(1, 0.34 / 0.46 / 0.9) + min(1, (0.20 / 0.60) + 0.4)),
     }
     assert set(expect) == set(indices.INDEX_DEFS)
     for ix, v in expect.items():
@@ -568,3 +571,50 @@ def test_index_image_draws_clouds_as_clouds():
     assert g[1] > g[0]  # clear ground keeps its (green, healthy) index colour
     tag_ok = b"ags-render\x00" + indices.RENDER_VERSION.encode() in png
     assert tag_ok
+
+
+def test_index_known_answers_and_bounds():
+    one = lambda **kw: {k: np.full((1, 1), v, np.float32) for k, v in kw.items()}  # noqa: E731
+    b = one(blue=0.04, green=0.08, red=0.05, rededge1=0.12, rededge2=0.30, nir=0.4, swir16=0.2)
+    ndvi = (0.4 - 0.05) / 0.45
+    assert float(indices.compute("ipvi", b)[0, 0]) == pytest.approx((ndvi + 1) / 2, abs=1e-5)
+    assert float(indices.compute("nddi", b)[0, 0]) == pytest.approx(13.0, abs=1e-3)
+    assert float(indices.compute("mtci", b)[0, 0]) == pytest.approx(2.5714, abs=1e-3)
+    # FVC, LAI and FPAR stay in their bounds over every reflectance mix
+    rng = np.random.default_rng(1)
+    many = {k: rng.uniform(0.001, 0.8, (50, 50)).astype(np.float32) for k in ("red", "nir")}
+    for ix, (lo, hi) in {"fvc": (0, 100), "lai": (0, 6), "fpar": (0, 0.95)}.items():
+        v = indices.compute(ix, many)
+        assert np.isfinite(v).all() and v.min() >= lo and v.max() <= hi, ix
+    assert float(indices.compute("lai", one(red=0.02, nir=0.9))[0, 0]) == 6.0  # SAVI ≥ 0.687
+
+
+def test_every_index_is_drawn_in_colorbrewer_classes():
+    from app.services import index_classes as ic
+
+    pals = ic.table()["palettes"]
+    rdylgn = pals["RdYlGn"]["colors"]
+    for ix in indices.INDEX_DEFS:
+        sc = ic.scheme(ix)
+        assert sc and sc["palette"] in pals, f"{ix} has no ColorBrewer palette"
+        colors = pals[sc["palette"]]["colors"][::-1] if sc["flip"] else pals[sc["palette"]]["colors"]
+        assert [c["color"] for c in sc["classes"]] == colors and sc["n"] in (9, 10)
+        lo, hi = sc["range"]
+        edges = [c["lo"] for c in sc["classes"][1:]]
+        assert edges == pytest.approx([lo + (hi - lo) * i / sc["n"] for i in range(1, sc["n"])], abs=1e-5)  # equal steps
+        ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
+        assert set(ramp) == set(colors) and len(ramp) == ic.STEPS  # only class colours, no blends
+    ndvi = ic.scheme("ndvi")
+    assert ndvi["range"] == (0.0, 1.0) and [c["color"] for c in ndvi["classes"]] == rdylgn and ndvi["classes"][3]["lo"] == pytest.approx(0.3)
+    for ix, pal, n in [("ndre", "YlGn", 9), ("ndmi", "BrBG", 10), ("ndwi", "Blues", 9), ("bsi", "YlOrBr", 9), ("si", "YlOrRd", 9), ("psri", "RdPu", 9), ("msi", "BrBG", 10), ("lai", "YlGn", 9)]:
+        sc = ic.scheme(ix)
+        assert sc["palette"] == pal and len(ic.legend_colors(ix)) == n, ix
+    assert ic.scheme("msi")["classes"][0]["color"] == "#003C30" and ic.label("msi") == "ColorBrewer BrBG (reversed) · 10 classes"
+    # a pixel takes exactly its class colour: t = (v − lo)/(hi − lo) → palette[min(n − 1, floor(t·n))]
+    v = np.array([[0.0, 0.05, 0.149, 0.15, 0.55, 0.999, 1.0, 1.3]], np.float32)
+    from PIL import Image
+
+    png = indices.colorize(v, np.ones_like(v, bool), indices.abs_ramp("ndvi"), 0.0, 1.0, upscale=1)
+    got = [("#%02X%02X%02X" % Image.open(io.BytesIO(png)).convert("RGBA").getpixel((i, 0))[:3]) for i in range(v.shape[1])]
+    want = [rdylgn[min(9, int(max(0, min(1, x)) * 10))] for x in v[0]]
+    assert got == want

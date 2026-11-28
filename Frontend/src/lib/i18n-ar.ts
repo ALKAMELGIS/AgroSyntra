@@ -1157,6 +1157,10 @@ const DEERE: Record<string, string> = {
   "Salinity ratio blue / red": "نسبة الملوحة أزرق / أحمر",
   "Salinity (red · NIR / green)": "الملوحة (أحمر · تحت أحمر / أخضر)",
   "Salinity (red · NIR / blue)": "الملوحة (أحمر · تحت أحمر / أزرق)",
+  "Vegetation cover": "الغطاء النباتي",
+  "Leaf area index (from SAVI)": "مؤشر مساحة الأوراق (من SAVI)",
+  "Light absorbed by the canopy": "الضوء الذي يمتصه الغطاء",
+  "Crop vigour composite": "مؤشر قوة المحصول المركّب",
   "Machines in this field": "الآليات في هذا الحقل", "Machines of this field": "آليات هذا الحقل", "No machine on this field yet.": "لا توجد آلية في هذا الحقل بعد.",
   "Field of this machine": "حقل هذه الآلية", "The field it works in; it shows on that field's page": "الحقل الذي تعمل فيه، وتظهر في صفحته",
 };

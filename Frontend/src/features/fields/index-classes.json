@@ -1,5 +1,5 @@
 {
- "about": "Index colour standard: four families of named classes (ColorBrewer RdYlGn and YlOrBr; Sentinel Hub NDMI and NDWI ramps for moisture and water). Breaks from Sentinel Hub NDVI/NDWI scripts, EOS NDMI table, Alabama Extension ANR-3180 and McFeeters (1996); SAVI/MSAVI and MNDWI scaled from NDVI and NDWI. Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical. NDMI and NDWI are drawn as Sentinel Hub draws them: a continuous ramp through the script's own stops (custom-scripts.sentinel-hub.com, sentinel-2/ndmi and sentinel-2/ndwi); their classes keep the names for legends and the advisor.",
+ "about": "Index colour standard: every index is drawn in classes of exact ColorBrewer colours (colorbrewer2.org), one scheme per meaning, so a colour means the same thing everywhere. Classes are equal steps over the index's display range [lo, hi]; n = the palette's colours (10 for the diverging RdYlGn and BrBG, 9 for the sequential ones). Pixel colour = palette[min(n-1, floor(t*n))], t = (v-lo)/(hi-lo) clamped to 0..1; Contrast keeps the same classes over the field's own p2-p98. `flip` reverses the palette (high = dry, high = vegetation). `breaks` + the family's classes only name the classes (the name of the class a class's middle falls in). Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical.",
  "families": {
   "vigour": {
    "en": "Plant vigour",
@@ -198,6 +198,11 @@
     0.6,
     0.7,
     0.8
+   ],
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    1
    ]
   },
   "savi": {
@@ -211,6 +216,11 @@
     0.5,
     0.6,
     0.7
+   ],
+   "palette": "RdYlGn",
+   "range": [
+    -0.08,
+    0.8
    ]
   },
   "msavi": {
@@ -224,6 +234,11 @@
     0.5,
     0.6,
     0.7
+   ],
+   "palette": "RdYlGn",
+   "range": [
+    -0.08,
+    0.8
    ]
   },
   "evi": {
@@ -237,6 +252,11 @@
     0.45,
     0.55,
     0.65
+   ],
+   "palette": "RdYlGn",
+   "range": [
+    -0.08,
+    0.75
    ]
   },
   "gndvi": {
@@ -250,6 +270,11 @@
     0.6,
     0.7,
     0.8
+   ],
+   "palette": "RdYlGn",
+   "range": [
+    -0.15,
+    0.9
    ]
   },
   "ndre": {
@@ -263,26 +288,61 @@
     0.3,
     0.4,
     0.5
+   ],
+   "palette": "YlGn",
+   "range": [
+    -0.05,
+    0.6
    ]
   },
   "vari": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    -0.3,
+    0.5
+   ]
   },
   "reci": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0.0,
+    6.0
+   ]
   },
   "cigreen": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    9
+   ]
   },
   "cire": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0.0,
+    3.0
+   ]
   },
   "nbr": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "BrBG",
+   "range": [
+    -0.2,
+    0.8
+   ]
   },
   "psri": {
    "family": "vigour",
-   "reverse": true
+   "reverse": true,
+   "palette": "RdPu",
+   "range": [
+    -0.2,
+    0.4
+   ]
   },
   "ndmi": {
    "family": "moisture",
@@ -294,31 +354,10 @@
     0.4,
     0.6
    ],
-   "stops": [
-    [
-     -0.8,
-     "#800000"
-    ],
-    [
-     -0.24,
-     "#FF0000"
-    ],
-    [
-     -0.032,
-     "#FFFF00"
-    ],
-    [
-     0.032,
-     "#00FFFF"
-    ],
-    [
-     0.24,
-     "#0000FF"
-    ],
-    [
-     0.8,
-     "#000080"
-    ]
+   "palette": "BrBG",
+   "range": [
+    -0.8,
+    0.8
    ]
   },
   "ndii": {
@@ -330,6 +369,11 @@
     0.2,
     0.4,
     0.6
+   ],
+   "palette": "BrBG",
+   "range": [
+    -0.4,
+    0.8
    ]
   },
   "lswi": {
@@ -341,6 +385,11 @@
     0.2,
     0.4,
     0.6
+   ],
+   "palette": "BrBG",
+   "range": [
+    -0.4,
+    0.8
    ]
   },
   "msi": {
@@ -353,7 +402,13 @@
     1.2,
     1.6
    ],
-   "reverse": true
+   "reverse": true,
+   "palette": "BrBG",
+   "flip": true,
+   "range": [
+    0.2,
+    1.6
+   ]
   },
   "ndwi": {
    "family": "water",
@@ -363,19 +418,10 @@
     0.2,
     0.5
    ],
-   "stops": [
-    [
-     -0.8,
-     "#008000"
-    ],
-    [
-     0,
-     "#FFFFFF"
-    ],
-    [
-     0.8,
-     "#0000CC"
-    ]
+   "palette": "Blues",
+   "range": [
+    -0.8,
+    0.8
    ]
   },
   "mndwi": {
@@ -385,6 +431,11 @@
     0,
     0.2,
     0.4
+   ],
+   "palette": "Blues",
+   "range": [
+    -0.8,
+    0.6
    ]
   },
   "bsi": {
@@ -394,165 +445,568 @@
     0,
     0.1,
     0.2
+   ],
+   "palette": "YlOrBr",
+   "range": [
+    -0.4,
+    0.3
    ]
   },
   "si": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0.0,
+    0.3
+   ]
   },
   "cmr": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    1.0,
+    2.0
+   ]
   },
   "ndti": {
    "family": "soil",
-   "reverse": true
+   "reverse": true,
+   "palette": "YlOrBr",
+   "range": [
+    0,
+    0.4
+   ]
   },
   "osavi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    0.9
+   ]
   },
   "evi2": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    0.9
+   ]
   },
   "dvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    0.5
+   ]
   },
   "rvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    1,
+    12
+   ]
   },
   "ipvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0.5,
+    1
+   ]
   },
   "gli": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    -0.1,
+    0.4
+   ]
   },
   "rgbvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    -0.2,
+    0.7
+   ]
   },
   "grvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    1,
+    10
+   ]
   },
   "nirv": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    0.4
+   ]
   },
   "wdrvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    -0.8,
+    0.6
+   ]
   },
   "gemi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    0.9
+   ]
   },
   "ndre2": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.5
+   ]
   },
   "ndre3": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.3
+   ]
   },
   "mtci": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    6
+   ]
   },
   "mcari": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.4
+   ]
   },
   "tcari": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.5
+   ]
   },
   "srre": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    1,
+    7
+   ]
   },
   "msrre": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    2.5
+   ]
   },
   "rendvi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0.0,
+    0.6
+   ]
   },
   "nd710": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.6
+   ]
   },
   "cire2": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    2
+   ]
   },
   "nbi": {
-   "family": "vigour"
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    1,
+    12
+   ]
   },
   "sipi": {
    "family": "vigour",
-   "reverse": true
+   "reverse": true,
+   "palette": "RdPu",
+   "range": [
+    0.8,
+    1.6
+   ]
   },
   "ari": {
    "family": "vigour",
-   "reverse": true
+   "reverse": true,
+   "palette": "RdPu",
+   "range": [
+    0,
+    8
+   ]
   },
   "ari2": {
    "family": "vigour",
-   "reverse": true
+   "reverse": true,
+   "palette": "RdPu",
+   "range": [
+    0,
+    3
+   ]
   },
   "nmdi": {
-   "family": "moisture"
+   "family": "moisture",
+   "palette": "BrBG",
+   "range": [
+    0.3,
+    0.9
+   ]
   },
   "gvmi": {
-   "family": "moisture"
+   "family": "moisture",
+   "palette": "BrBG",
+   "range": [
+    -0.3,
+    0.5
+   ]
   },
   "nddi": {
    "family": "moisture",
-   "reverse": true
+   "reverse": true,
+   "palette": "BrBG",
+   "flip": true,
+   "range": [
+    0,
+    15
+   ]
   },
   "aweinsh": {
-   "family": "water"
+   "family": "water",
+   "palette": "Blues",
+   "range": [
+    -1,
+    0.3
+   ]
   },
   "aweish": {
-   "family": "water"
+   "family": "water",
+   "palette": "Blues",
+   "range": [
+    -1,
+    0.3
+   ]
   },
   "wi2015": {
-   "family": "water"
+   "family": "water",
+   "palette": "Blues",
+   "range": [
+    -30,
+    10
+   ]
   },
   "dbsi": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    -1,
+    0.6
+   ]
   },
   "bi": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0,
+    0.6
+   ]
   },
   "sirn": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0,
+    0.45
+   ]
   },
   "sssi": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0,
+    0.3
+   ]
   },
   "srsi": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0.5,
+    3
+   ]
   },
   "ri": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0.5,
+    2
+   ]
   },
   "cri": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    -0.05,
+    0.15
+   ]
   },
   "ndsis": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    -0.6,
+    0.4
+   ]
   },
   "bi2": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0,
+    0.5
+   ]
   },
   "srr": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "flip": true,
+   "range": [
+    0.8,
+    5
+   ]
   },
   "bssr": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrBr",
+   "range": [
+    0.4,
+    1
+   ]
   },
   "si2": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0,
+    0.7
+   ]
   },
   "si4": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0,
+    0.5
+   ]
   },
   "s1": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0,
+    1.2
+   ]
   },
   "s3": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0.3,
+    1.5
+   ]
   },
   "s5": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0,
+    0.6
+   ]
   },
   "s6": {
-   "family": "soil"
+   "family": "soil",
+   "palette": "YlOrRd",
+   "range": [
+    0,
+    0.8
+   ]
+  },
+  "fvc": {
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    100
+   ]
+  },
+  "lai": {
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    6
+   ]
+  },
+  "fpar": {
+   "family": "vigour",
+   "palette": "YlGn",
+   "range": [
+    0,
+    0.95
+   ]
+  },
+  "cvc": {
+   "family": "vigour",
+   "palette": "RdYlGn",
+   "range": [
+    0,
+    1
+   ]
+  }
+ },
+ "palettes": {
+  "RdYlGn": {
+   "en": "Vigour",
+   "ar": "قوة النمو",
+   "colors": [
+    "#A50026",
+    "#D73027",
+    "#F46D43",
+    "#FDAE61",
+    "#FEE08B",
+    "#D9EF8B",
+    "#A6D96A",
+    "#66BD63",
+    "#1A9850",
+    "#006837"
+   ]
+  },
+  "YlGn": {
+   "en": "Chlorophyll · canopy",
+   "ar": "الكلوروفيل والغطاء",
+   "colors": [
+    "#FFFFE5",
+    "#F7FCB9",
+    "#D9F0A3",
+    "#ADDD8E",
+    "#78C679",
+    "#41AB5D",
+    "#238443",
+    "#006837",
+    "#004529"
+   ]
+  },
+  "RdPu": {
+   "en": "Stress pigments · senescence",
+   "ar": "أصباغ الإجهاد والشيخوخة",
+   "colors": [
+    "#FFF7F3",
+    "#FDE0DD",
+    "#FCC5C0",
+    "#FA9FB5",
+    "#F768A1",
+    "#DD3497",
+    "#AE017E",
+    "#7A0177",
+    "#49006A"
+   ]
+  },
+  "BrBG": {
+   "en": "Canopy and leaf water",
+   "ar": "مياه الغطاء والأوراق",
+   "colors": [
+    "#543005",
+    "#8C510A",
+    "#BF812D",
+    "#DFC27D",
+    "#F6E8C3",
+    "#C7EAE5",
+    "#80CDC1",
+    "#35978F",
+    "#01665E",
+    "#003C30"
+   ]
+  },
+  "Blues": {
+   "en": "Open water",
+   "ar": "المياه المكشوفة",
+   "colors": [
+    "#F7FBFF",
+    "#DEEBF7",
+    "#C6DBEF",
+    "#9ECAE1",
+    "#6BAED6",
+    "#4292C6",
+    "#2171B5",
+    "#08519C",
+    "#08306B"
+   ]
+  },
+  "YlOrBr": {
+   "en": "Bare soil · brightness",
+   "ar": "التربة المكشوفة والسطوع",
+   "colors": [
+    "#FFFFE5",
+    "#FFF7BC",
+    "#FEE391",
+    "#FEC44F",
+    "#FE9929",
+    "#EC7014",
+    "#CC4C02",
+    "#993404",
+    "#662506"
+   ]
+  },
+  "YlOrRd": {
+   "en": "Salinity",
+   "ar": "الملوحة",
+   "colors": [
+    "#FFFFCC",
+    "#FFEDA0",
+    "#FED976",
+    "#FEB24C",
+    "#FD8D3C",
+    "#FC4E2A",
+    "#E31A1C",
+    "#BD0026",
+    "#800026"
+   ]
   }
  }
 }

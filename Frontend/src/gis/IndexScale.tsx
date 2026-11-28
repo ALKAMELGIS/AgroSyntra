@@ -1,21 +1,21 @@
-import { INDEX_INFO, indexClasses, indexFamily, indexRampCss, type FieldIndex } from "@/features/fields/indices";
+import { INDEX_INFO, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
 import { currentLang } from "@/lib/i18n";
 
 const fmt = (v: number) => (Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
 
-/** The colour scale of an index, the same everywhere (map dock, legends, menus): its named classes as bands, each as wide
- *  as its share of the display range and named on hover, or — in Contrast and for indices without classes — the smooth ramp. */
+/** The colour scale of an index, the same everywhere (map dock, legends, menus): one segment per ColorBrewer class, in
+ *  equal steps over the display range (over the field's own range in Contrast), each named on hover. */
 export function IndexScale({ ix, contrast = false, vertical = false, className }: { ix: FieldIndex; contrast?: boolean; vertical?: boolean; className?: string }) {
-  const cl = contrast ? null : indexClasses(ix);
+  const cl = indexClasses(ix) ?? [];
   const cls = ["ix-scale", vertical ? "ix-scale--v" : "", className].filter(Boolean).join(" ");
-  if (!cl) return <span className={`${cls} ix-scale--smooth`} style={{ background: indexRampCss(ix, true, vertical ? "to top" : "90deg") }} aria-hidden />;
   const [lo, hi] = INDEX_INFO[ix].range.map(Number);
+  const pal = indexPaletteLabel(ix);
   return (
-    <span className={cls} role="img" aria-label={cl.map((c) => c.en).join(", ")}>
-      {cl.map((c) => {
+    <span className={cls} role="img" aria-label={pal} title={pal} data-palette={pal} data-no-i18n>
+      {cl.map((c, i) => {
         const a = c.lo ?? lo, b = c.hi ?? hi;
-        const range = c.lo == null ? `< ${fmt(b)}` : c.hi == null ? `> ${fmt(a)}` : `${fmt(a)}–${fmt(b)}`;
-        return <span key={c.en} className="ix-scale-band" style={{ background: c.color, flexGrow: b - a }} title={`${c.en} · ${range}`} />;
+        const range = c.lo == null ? `< ${fmt(b)}` : c.hi == null ? `≥ ${fmt(a)}` : `${fmt(a)}–${fmt(b)}`;
+        return <span key={i} className="ix-scale-band" style={{ background: c.color, flexGrow: 1 }} title={contrast ? pal : `${c.en === range.replace("–", " – ") ? range : `${c.en} · ${range}`} · ${pal}`} />;
       })}
     </span>
   );

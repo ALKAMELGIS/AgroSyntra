@@ -14,7 +14,7 @@ def test_the_web_app_uses_the_same_standard():
 def test_classes_cover_every_index_and_value():
     for k in indices.INDEX_DEFS:
         s = ic.scheme(k)
-        assert s and s["smooth"], k
+        assert s and s["smooth"] and s["classes"], k
         if s["classes"]:
             lo, hi = s["range"]
             assert indices.ABS_RANGE[k] == s["range"]
@@ -24,13 +24,14 @@ def test_classes_cover_every_index_and_value():
 
 
 def test_published_breaks():
-    assert ic.classify("ndvi", -0.1)["en"].startswith("Water")
+    # each ColorBrewer class is named by the published class its middle falls in
+    assert ic.classify("ndvi", -0.1)["en"] == "Bare soil"  # below the range: the first class
     assert ic.classify("ndvi", 0.05)["en"] == "Bare soil"
     assert ic.classify("ndvi", 0.3)["en"].startswith("Sparse")
     assert ic.classify("ndvi", 0.65)["en"] == "Healthy"
     assert ic.classify("ndvi", 0.85)["en"] == "Dense canopy"
     assert ic.classify("ndmi", 0.05)["en"] == "Water stress"
     assert ic.classify("ndmi", 0.5)["en"] == "Good"
-    assert ic.classify("msi", 1.8)["en"].startswith("Very dry")  # MSI: higher is drier
+    assert ic.classify("msi", 1.5)["en"] == "High water stress"  # MSI: higher is drier
     assert ic.classify("ndwi", 0.6)["en"] == "Open water"
-    assert ic.classify("reci", 2.0) is None  # no published breaks: a smooth scale
+    assert ic.classify("reci", 2.0)["en"] == "2 – 2.667"  # no published names: the class's values

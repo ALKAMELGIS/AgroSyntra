@@ -1,11 +1,13 @@
-"""The index colour standard (``app/data/index_classes.json``): four families of named classes, one set of class breaks per
-index. The map tiles, stored images, legends, reports and the advisor all read it, so a colour means the same everywhere.
+"""The index colour standard (``app/data/index_classes.json``): every index is drawn in classes of exact ColorBrewer
+colours, one scheme per meaning (RdYlGn vigour, YlGn chlorophyll / canopy, RdPu stress pigments, BrBG water in the
+canopy, Blues open water, YlOrBr bare soil, YlOrRd salinity). The map tiles, stored images, legends, class statistics,
+reports and the advisor all read it, so a colour means the same everywhere.
 
-- Classes (the default "absolute" view): every pixel takes the colour of its class.
-- Contrast: the family's colours as a smooth ramp stretched over the field's own values.
-- Indices with published colour stops (NDMI, NDWI: the Sentinel Hub scripts) are drawn as that continuous ramp in the
-  absolute view, exactly as Sentinel Hub draws them; their classes still name the values for legends and the advisor.
-Indices without published breaks (RECI, CIgreen, VARI…) use their family's smooth ramp in both views.
+- Classes: n = the palette's colours, equal steps over the index's display range [lo, hi]; a pixel takes
+  palette[min(n - 1, floor(t * n))] with t = (v - lo) / (hi - lo) clamped to 0..1 — never a blend.
+- Contrast: the same classes over the field's own p2–p98.
+- Names: an index with named classes (``breaks`` + its family's classes) names each colour class by the named class
+  its middle falls in ("Moderate"); the others by their values ("0.2 – 0.3").
 """
 
 from __future__ import annotations
@@ -22,30 +24,57 @@ def table() -> dict:
     return json.loads(PATH.read_text(encoding="utf-8"))
 
 
-@lru_cache(maxsize=64)
+def _num(v: float) -> str:
+    return f"{v:.3f}".rstrip("0").rstrip(".") if abs(v) < 10 else f"{v:.1f}".rstrip("0").rstrip(".")
+
+
+def _edges(lo: float, hi: float, n: int) -> list[float]:
+    return [round(lo + (hi - lo) * i / n, 6) for i in range(n + 1)]
+
+
+@lru_cache(maxsize=128)
 def scheme(index: str) -> dict | None:
-    """{family, classes: [{en, ar, color, lo, hi}] (low to high values; lo/hi None at the open ends) or None, range, smooth}."""
+    """{family, palette, n, smooth (the palette, low to high), classes: [{en, ar, color, lo, hi}] (low to high; lo / hi
+    None at the open ends), range}."""
     t = table()
     spec = t["indices"].get(index)
     if spec is None:
         return None
     fam = t["families"][spec["family"]]
-    smooth = list(reversed(fam["smooth"])) if spec.get("reverse") else list(fam["smooth"])
-    out = {"family": spec["family"], "family_en": fam["en"], "family_ar": fam["ar"], "smooth": smooth, "classes": None, "range": None,
-           "stops": [(float(v), c) for v, c in spec["stops"]] if spec.get("stops") else None}
-    b = spec.get("breaks")
-    if b:
+    pal = t["palettes"][spec["palette"]]
+    colors = list(reversed(pal["colors"])) if spec.get("flip") else list(pal["colors"])
+    n = len(colors)
+    lo, hi = (float(x) for x in spec["range"])
+    e = _edges(lo, hi, n)
+    # named classes (meaning) where the index has them
+    named = None
+    if spec.get("breaks"):
         cl = list(reversed(fam["classes"])) if spec.get("reverse") else list(fam["classes"])
+        b = spec["breaks"]
         assert len(cl) == len(b) + 1, index
-        edges = [None, *b, None]
-        out["classes"] = [{**c, "lo": edges[i], "hi": edges[i + 1]} for i, c in enumerate(cl)]
-        # the outer classes are drawn as wide as their neighbours
-        lo = b[0] - (b[1] - b[0])
-        hi = b[-1] + (b[-1] - b[-2])
-        out["range"] = (round(lo, 4), round(hi, 4))
-    if out["stops"]:
-        out["range"] = (out["stops"][0][0], out["stops"][-1][0])
-    return out
+        named = (cl, b)
+
+    def name(i: int) -> tuple[str, str]:
+        if named:
+            mid = (e[i] + e[i + 1]) / 2
+            cl, b = named
+            k = sum(1 for x in b if mid >= x)
+            return cl[k]["en"], cl[k]["ar"]
+        v = f"{_num(e[i])} – {_num(e[i + 1])}"
+        return v, v
+
+    classes = []
+    for i, c in enumerate(colors):
+        en, ar = name(i)
+        classes.append({"en": en, "ar": ar, "color": c, "lo": None if i == 0 else e[i], "hi": None if i == n - 1 else e[i + 1]})
+    return {"family": spec["family"], "family_en": fam["en"], "family_ar": fam["ar"], "palette": spec["palette"], "flip": bool(spec.get("flip")),
+            "n": n, "smooth": colors, "classes": classes, "range": (lo, hi), "stops": None}
+
+
+def label(index: str) -> str:
+    """The palette as a legend's tooltip names it: "ColorBrewer BrBG · 10 classes"."""
+    s = scheme(index)
+    return f"ColorBrewer {s['palette']}{' (reversed)' if s['flip'] else ''} · {s['n']} classes" if s else ""
 
 
 def _hex(c: str) -> tuple[int, int, int]:
@@ -75,17 +104,17 @@ def classify(index: str, value: float | None) -> dict | None:
     return s["classes"][-1]
 
 
-def stepped(index: str, n: int = 255) -> list[str] | None:
-    """The classes as a ramp of `n` colours over the display range: interpolating it gives flat class colours."""
+STEPS = 255  # a classed ramp: renderers that pick the nearest of these steps give exact class colours
+
+
+def stepped(index: str, n: int = STEPS) -> list[str] | None:
+    """The classes as `n` colours over the display range (t = i / (n - 1)): colour i = palette[min(k - 1, floor(t * k))].
+    The same list serves the absolute view (over [lo, hi]) and Contrast (over p2–p98)."""
     s = scheme(index)
-    if not s or not s["classes"]:
+    if not s:
         return None
-    lo, hi = s["range"]
-    out = []
-    for i in range(n):
-        v = lo + (hi - lo) * i / (n - 1)
-        out.append(at_stops(s["stops"], v) if s["stops"] else classify(index, v)["color"])
-    return out
+    k = s["n"]
+    return [s["smooth"][min(k - 1, int(i / (n - 1) * k))] for i in range(n)]
 
 
 def legend_colors(index: str) -> list[str]:

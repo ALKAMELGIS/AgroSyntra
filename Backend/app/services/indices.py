@@ -151,6 +151,29 @@ _EXTRA: dict[str, dict[str, Any]] = {
     "s5": _ix(("red", "nir", "green"), lambda b: b["red"] * b["nir"] / b["green"], (0.0, 0.6), (0, 5)),
     "s6": _ix(("red", "nir", "blue"), lambda b: b["red"] * b["nir"] / b["blue"], (0.0, 1.0), (0, 10)),
 }
+def _clamp01(x: np.ndarray) -> np.ndarray:
+    return np.clip(x, 0, 1)
+
+
+def _lai(b: dict) -> np.ndarray:
+    """LAI from SAVI (L = 0.5): −ln((0.69 − SAVI) / 0.59) / 0.91, 0..6 (6 once SAVI reaches 0.687)."""
+    savi = 1.5 * (b["nir"] - b["red"]) / (b["nir"] + b["red"] + 0.5)
+    v = -np.log(np.maximum((0.69 - savi) / 0.59, 1e-9)) / 0.91
+    return np.where(savi >= 0.687, 6.0, np.clip(v, 0, 6))
+
+
+def _cvc(b: dict) -> np.ndarray:
+    """Crop vigour composite: the mean of NDVI, NDRE / 0.7, GNDVI / 0.9 and (NDMI + 0.4), each clamped to 0..1."""
+    n = b["nir"]
+    return 0.25 * (_clamp01(_nd(n, b["red"])) + _clamp01(_nd(n, b["rededge1"]) / 0.7) + _clamp01(_nd(n, b["green"]) / 0.9) + _clamp01(_nd(n, b["swir16"]) + 0.4))
+
+
+_EXTRA |= {
+    "fvc": _ix(("nir", "red"), lambda b: 100 * _clamp01((_nd(b["nir"], b["red"]) - 0.15) / (0.90 - 0.15)), (0.0, 100.0), (0, 100)),
+    "lai": _ix(("nir", "red"), _lai, (0.0, 6.0), (0, 6)),
+    "fpar": _ix(("nir", "red"), lambda b: np.clip(1.24 * _nd(b["nir"], b["red"]) - 0.168, 0, 0.95), (0.0, 0.95), (0, 0.95)),
+    "cvc": _ix(("nir", "red", "rededge1", "green", "swir16"), _cvc, (0.0, 1.0), (0, 1)),
+}
 for _k, _d in _EXTRA.items():
     _d["ramp"] = f"ix_{_k}"
 INDEX_DEFS.update(_EXTRA)
@@ -217,13 +240,12 @@ RAMPS = {
 
 # every index in its family's colours: "ix_<k>" is the smooth ramp (Contrast), "ixc_<k>" the classes (absolute view)
 for _k, _d in INDEX_DEFS.items():
-    _s = _ic.scheme(_k)
-    if _s:
-        RAMPS[_d["ramp"]] = _s["smooth"]
-        _st = _ic.stepped(_k)
-        if _st:
-            RAMPS[f"ixc_{_k}"] = _st
-            _d["ramp_abs"] = f"ixc_{_k}"
+    _st = _ic.stepped(_k)
+    assert _st, f"index {_k} has no ColorBrewer palette in index_classes.json"
+    # one classed ramp for both views: the absolute view spreads it over [lo, hi], Contrast over the field's p2–p98
+    RAMPS[_d["ramp"]] = _st
+    RAMPS[f"ixc_{_k}"] = _st
+    _d["ramp_abs"] = f"ixc_{_k}"
 
 
 def abs_ramp(index: str) -> list[str]:
@@ -562,6 +584,8 @@ def _hex(h: str) -> tuple[int, int, int]:
 def colorize(values: np.ndarray, valid: np.ndarray, ramp: list[str], vmin: float, vmax: float, upscale: int = 4) -> bytes:
     stops = np.array([_hex(c) for c in ramp], dtype=np.float32)
     t = np.clip((values - vmin) / max(vmax - vmin, 1e-6), 0, 1) * (len(ramp) - 1)
+    if len(ramp) == _ic.STEPS:  # a classed index ramp: the nearest step, so every pixel takes its class colour exactly
+        t = np.rint(t)
     xs = np.arange(len(ramp))
     rgba = np.zeros((*values.shape, 4), dtype=np.uint8)
     for ch in range(3):
@@ -596,7 +620,7 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-RENDER_VERSION = "4"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
+RENDER_VERSION = "5"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps, 5 = ColorBrewer classes for every index
 
 
 def cloud_layer(stack: "BandStack") -> tuple[np.ndarray, np.ndarray] | None:

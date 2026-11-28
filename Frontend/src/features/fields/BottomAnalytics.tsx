@@ -16,7 +16,7 @@ const LINE: Record<FieldIndex, string> = {
   ndvi: "#167046", evi: "#0E9384", savi: "#66C61C", msavi: "#A6EF67", vari: "#4E8A2E", gndvi: "#3B7C0F", ndre: "#7A5AF8", reci: "#BA24D5",
   cigreen: "#6941C6", cire: "#9E77ED", psri: "#DC6803", lswi: "#1570EF", mndwi: "#0086C9",
   ndmi: "#2E90FA", ndwi: "#0BA5EC", ndii: "#155EEF", msi: "#F79009",
-  bsi: "#B54708", ndti: "#93370D", si: "#E04F16", cmr: "#7E5700", nbr: "#475467",
+  bsi: "#B54708", ndti: "#93370D", si: "#E04F16", cmr: "#7E5700", nbr: "#475467", fvc: "#12B76A", lai: "#027A48", fpar: "#6CE9A6", cvc: "#054F31",
   osavi: "#4CA30D",  evi2: "#099250",  dvi: "#3B7C0F",  rvi: "#2B5314",  ipvi: "#73E2A3",  gli: "#16B364",
   rgbvi: "#3CCB7F",  grvi: "#087443",  nirv: "#05603A",  wdrvi: "#6CE9A6",  gemi: "#1B8A5A",  ndre2: "#6927DA",
   ndre3: "#5925DC",  mtci: "#C11574",  mcari: "#DD2590",  tcari: "#9E165F",  sipi: "#E62E05",  ari: "#BC1B06",
