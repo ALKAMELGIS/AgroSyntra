@@ -8,8 +8,10 @@
 .wt-pin { position: absolute; width: 16px; height: 16px; margin: -16px 0 0 -8px; padding: 0; border: 2px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--text-2); box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; }
 .wt-pin.is-active { background: var(--accent); }
 
-.wt-cards { position: absolute; inset-inline-start: 12px; top: 12px; width: min(320px, calc(100% - 84px)); max-height: calc(100% - 140px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; scrollbar-width: thin; }
-.wt-card, .wt-hint { pointer-events: auto; }
+/* the map tools are on the physical right in both directions, the layer chip at top left and the image dates along the bottom:
+   the weather column sits on the left between them and scrolls inside when tall */
+.wt-cards { position: absolute; left: 12px; top: var(--wt-top, 68px); width: min(330px, calc(100% - 84px)); max-height: calc(100% - var(--wt-top, 68px) - var(--wt-bottom, 260px)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; scrollbar-width: thin; }
+.wt-card, .wt-hint, .wt-bar { pointer-events: auto; flex: none; }
 .wt-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md, 0 6px 20px rgba(16,24,40,.14)); font-size: 13px; }
 .wt-hint { margin: 0; align-self: flex-start; padding: 8px 12px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.15)); }
 .wt-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -62,7 +64,7 @@
 .wt-days li { display: grid; grid-template-columns: minmax(64px, 1fr) 18px auto auto auto; align-items: center; gap: 8px; min-height: 32px; border-top: 1px solid var(--border); font-size: 12.5px; }
 .wt-days li:first-child { border-top: 0; }
 
-.wt-bar { position: absolute; inset-inline-start: 12px; bottom: 34px; width: min(340px, calc(100% - 84px)); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md, 0 6px 20px rgba(16,24,40,.14)); pointer-events: auto; font-size: 12.5px; }
+.wt-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md, 0 6px 20px rgba(16,24,40,.14)); pointer-events: auto; font-size: 12.5px; }
 .wt-bar-row { display: flex; gap: 6px; align-items: center; }
 .wt-bar select { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
 .wt-bar select:first-child { flex: 1.4; }
@@ -78,7 +80,7 @@
 .wt-legend-stops i.is-clear { border: 1px dashed var(--border-strong); }
 .wt-status { color: var(--text-3); font-size: 11px; }
 @media (max-width: 640px) {
-  .wt-cards { top: 8px; inset-inline-start: 8px; width: calc(100% - 72px); max-height: 46%; }
-  .wt-bar { inset-inline-start: 8px; bottom: 8px; width: calc(100% - 72px); padding: 8px 10px; gap: 6px; }
+  .wt-cards { --wt-top: 60px; --wt-bottom: 120px; left: 8px; width: calc(100% - 72px); }
+  .wt-bar { padding: 8px 10px; gap: 6px; }
   .wt-now-t { font-size: 28px; }
 }

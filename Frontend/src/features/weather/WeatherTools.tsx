@@ -119,6 +119,37 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
               aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
 
           <div className="wt-cards">
+            {live && (
+              <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
+                <div className="wt-bar-row">
+                  <select aria-label={L("Weather layer", "طبقة الطقس")} value={saved.layer} onChange={(e) => save({ ...saved, layer: e.target.value as LayerId })} data-testid="wt-layer-select">
+                    <optgroup label={L("Weather", "الطقس")}>{LAYERS.filter((l) => l.group === "weather").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
+                    <optgroup label={L("Crop risk", "مخاطر المحصول")}>{LAYERS.filter((l) => l.group === "risk").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
+                  </select>
+                  <select aria-label={L("Weather model", "نموذج الطقس")} value={model} onChange={(e) => setModel(e.target.value as ModelId)} data-testid="wt-model-select">
+                    {MODELS.map((m) => <option key={m.id} value={m.id}>{L(m.en, m.ar)}</option>)}
+                  </select>
+                  <button type="button" className="wt-icon" aria-label={L("Layer style", "نمط الطبقة")} aria-expanded={settings} onClick={() => setSettings((v) => !v)}><SlidersHorizontal size={15} /></button>
+                </div>
+                {settings && (
+                  <div className="wt-style">
+                    <label>{L("Opacity", "الشفافية")}<input type="range" min={0.2} max={1} step={0.05} value={saved.style.opacity} onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: Number(e.target.value) } })} /></label>
+                    <label>{L("Colour strength", "شدة اللون")}<input type="range" min={0.4} max={2} step={0.1} value={saved.style.strength} onChange={(e) => save({ ...saved, style: { ...saved.style, strength: Number(e.target.value) } })} /></label>
+                    <label className="wt-check"><input type="checkbox" checked={saved.style.edges} onChange={(e) => save({ ...saved, style: { ...saved.style, edges: e.target.checked } })} />{L("Model cell edges", "حدود خلايا النموذج")}</label>
+                    <label className="wt-check"><input type="checkbox" checked={saved.style.streaks} onChange={(e) => save({ ...saved, style: { ...saved.style, streaks: e.target.checked } })} />{L("Wind streaks", "خطوط الرياح")}</label>
+                  </div>
+                )}
+                <div className="wt-legend" title={L(def.ruleEn, def.ruleAr)} data-testid="wt-legend" data-layer={def.id}>
+                  <b>{L(def.en, def.ar)}{def.unit ? <small className="num"> · {def.unit}</small> : null}</b>
+                  <span className="wt-legend-stops">{def.legend.map(([c, en, ar]) => <span key={en}><i style={{ background: c }} className={c === "transparent" ? "is-clear" : undefined} />{L(en, ar)}</span>)}</span>
+                </div>
+                <small className="wt-status num">
+                  {layerState.status === "loading" ? L("Loading…", "جارٍ التحميل…")
+                    : layerState.status === "error" ? <>{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></>
+                    : layerState.at ? `${L("Updated", "حُدّث")} ${timeNow(layerState.at)} · ${L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}` : ""}
+                </small>
+              </div>
+            )}
             {point && pin && (
               <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
                 <header className="wt-card-head">
@@ -156,37 +187,6 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             )}
           </div>
 
-          {live && (
-            <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
-              <div className="wt-bar-row">
-                <select aria-label={L("Weather layer", "طبقة الطقس")} value={saved.layer} onChange={(e) => save({ ...saved, layer: e.target.value as LayerId })} data-testid="wt-layer-select">
-                  <optgroup label={L("Weather", "الطقس")}>{LAYERS.filter((l) => l.group === "weather").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
-                  <optgroup label={L("Crop risk", "مخاطر المحصول")}>{LAYERS.filter((l) => l.group === "risk").map((l) => <option key={l.id} value={l.id}>{L(l.en, l.ar)}</option>)}</optgroup>
-                </select>
-                <select aria-label={L("Weather model", "نموذج الطقس")} value={model} onChange={(e) => setModel(e.target.value as ModelId)} data-testid="wt-model-select">
-                  {MODELS.map((m) => <option key={m.id} value={m.id}>{L(m.en, m.ar)}</option>)}
-                </select>
-                <button type="button" className="wt-icon" aria-label={L("Layer style", "نمط الطبقة")} aria-expanded={settings} onClick={() => setSettings((v) => !v)}><SlidersHorizontal size={15} /></button>
-              </div>
-              {settings && (
-                <div className="wt-style">
-                  <label>{L("Opacity", "الشفافية")}<input type="range" min={0.2} max={1} step={0.05} value={saved.style.opacity} onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: Number(e.target.value) } })} /></label>
-                  <label>{L("Colour strength", "شدة اللون")}<input type="range" min={0.4} max={2} step={0.1} value={saved.style.strength} onChange={(e) => save({ ...saved, style: { ...saved.style, strength: Number(e.target.value) } })} /></label>
-                  <label className="wt-check"><input type="checkbox" checked={saved.style.edges} onChange={(e) => save({ ...saved, style: { ...saved.style, edges: e.target.checked } })} />{L("Model cell edges", "حدود خلايا النموذج")}</label>
-                  <label className="wt-check"><input type="checkbox" checked={saved.style.streaks} onChange={(e) => save({ ...saved, style: { ...saved.style, streaks: e.target.checked } })} />{L("Wind streaks", "خطوط الرياح")}</label>
-                </div>
-              )}
-              <div className="wt-legend" title={L(def.ruleEn, def.ruleAr)} data-testid="wt-legend" data-layer={def.id}>
-                <b>{L(def.en, def.ar)}{def.unit ? <small className="num"> · {def.unit}</small> : null}</b>
-                <span className="wt-legend-stops">{def.legend.map(([c, en, ar]) => <span key={en}><i style={{ background: c }} className={c === "transparent" ? "is-clear" : undefined} />{L(en, ar)}</span>)}</span>
-              </div>
-              <small className="wt-status num">
-                {layerState.status === "loading" ? L("Loading…", "جارٍ التحميل…")
-                  : layerState.status === "error" ? <>{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></>
-                  : layerState.at ? `${L("Updated", "حُدّث")} ${timeNow(layerState.at)} · ${L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}` : ""}
-              </small>
-            </div>
-          )}
         </div>,
         host,
       )}
