@@ -14,17 +14,19 @@ const PlantCamera = lazy(() => import("./PlantCamera"));
 
 /** The agent's face: the mascot, animated where it invites a question (still when motion is reduced). */
 type Mood = "idle" | "thinking" | "listening" | "speaking";
-/** The Advisor's mark, alive: floats when idle, leans in while listening, bobs while it answers, shows thinking dots
- *  while it works; a soft green light on hover and while it is busy (all still with prefers-reduced-motion). */
-function AgentFace({ moving = false, mood }: { moving?: boolean; mood?: Mood }) {
-  const base = import.meta.env.BASE_URL;
+/** The Advisor: a small 3D head (soft clay finish, visor with eyes, antennae, headset) drawn in CSS, alive by mood —
+ *  floats and turns when idle, tilts in while listening, its mouth moves while it answers, eyes look about with
+ *  thinking dots while it works. Everything stands still with prefers-reduced-motion. */
+function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
   return (
-    <span className={`agent-face${mood ? ` is-${mood}` : ""}`}>
-      <picture>
-        {moving && <source srcSet={`${base}brand/agent.webp`} media="(prefers-reduced-motion: no-preference)" />}
-        <img src={`${base}brand/agent-still.png`} alt="" width={64} height={64} decoding="async" />
-      </picture>
-      {mood === "thinking" && <span className="agent-dots" aria-hidden><i /><i /><i /></span>}
+    <span className={`agent-face is-${mood}`} aria-hidden>
+      <span className="ab-float">
+        <span className="ab-head">
+          <i className="ab-ant" /><i className="ab-ant is-r" /><i className="ab-ear" /><i className="ab-ear is-r" />
+          <span className="ab-visor"><span className="ab-eyes"><i /><i /></span><i className="ab-mouth" /></span>
+        </span>
+      </span>
+      {mood === "thinking" && <span className="agent-dots"><i /><i /><i /></span>}
     </span>
   );
 }
