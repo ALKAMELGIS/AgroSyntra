@@ -564,7 +564,7 @@ export default function FieldsWorkspace() {
                 <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
               <div className="wx-legends">
-                {farmFill.index && !fieldId && !layers.legend && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} />}
+                {farmFill.index && !fieldId && !layers.legend && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} />}
                 <Legend spec={layers.legend} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>

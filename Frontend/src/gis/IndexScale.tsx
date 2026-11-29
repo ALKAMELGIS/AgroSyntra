@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import { currentLang } from "@/lib/i18n";
 import { clearClassFilter, toggleClass, useClassFilter } from "./classFilter";
+import { useApi } from "@/lib/hooks";
 
 const fmt = (v: number) => (Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
 
@@ -44,25 +45,59 @@ export function IndexScale({ ix, contrast = false, vertical = false, className, 
   );
 }
 
-/** What the class filter shows: the chosen classes, their share of the field (when the date's class shares are known)
- *  and a way back to all classes. Nothing while no class is chosen. */
-export function ClassFilterChip({ ix, shares, areaHa, scope = "field", contrast = false }: { ix: FieldIndex; shares?: number[] | null; areaHa?: number | null; scope?: "field" | "farm"; contrast?: boolean }) {
+/** What the class filter shows: each chosen class with its colour, range and hectares, the total and its share of the
+ *  field or farm, and a way back to all classes. `classHa`: hectares per class, low to high (the field: its class shares
+ *  times its area; the farm: summed over its fields). Nothing while no class is chosen. */
+export function ClassFilterChip({ ix, shares, areaHa, classHa, scope = "field", contrast = false, inline = false }: { ix: FieldIndex; shares?: number[] | null; areaHa?: number | null; classHa?: number[] | null; scope?: "field" | "farm"; contrast?: boolean; inline?: boolean }) {
   const cf = useClassFilter();
   if (cf.ix !== ix || !cf.colors.length) return null;
   const cl = indexClasses(ix) ?? [];
   const [lo, hi] = INDEX_INFO[ix].range.map(Number);
   const ar = currentLang() === "ar";
   const picked = cl.map((c, i) => ({ c, i })).filter(({ c }) => cf.colors.includes(c.color));
-  const what = contrast ? picked.map(({ i }) => `${ar ? "فئة" : "class"} ${i + 1}`).join(", ") : picked.map(({ c }) => rangeOf(c.lo, c.hi, lo, hi)).join(", ");
-  const share = shares && shares.length === cl.length && !contrast ? picked.reduce((a, { i }) => a + (shares[i] ?? 0), 0) : null;
+  const haOf = contrast ? null
+    : classHa && classHa.length === cl.length ? classHa
+    : shares && shares.length === cl.length && areaHa ? shares.map((s) => s * areaHa) : null;
+  const whole = haOf ? haOf.reduce((a, v) => a + v, 0) : 0;
+  const name = (c: (typeof cl)[number], i: number) => (contrast ? `${ar ? "فئة" : "Class"} ${i + 1}` : rangeOf(c.lo, c.hi, lo, hi));
+  const haTxt = (v: number) => `${v.toLocaleString(ar ? "ar" : "en", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${ar ? "هـ" : "ha"}`;
+  const close = (
+    <button type="button" aria-label={ar ? "عرض كل الفئات" : "Show all classes"} title={ar ? "عرض كل الفئات" : "Show all classes"} onClick={clearClassFilter}><X size={12} /></button>
+  );
+  if (!haOf) {
+    return (
+      <span className="ix-filter-chip" role="status" data-no-i18n>
+        {picked.slice(0, 4).map(({ c }) => <i key={c.color} style={{ background: c.color }} aria-hidden />)}
+        <b className="num" dir="ltr">{picked.map(({ c, i }) => name(c, i)).join(", ")}</b>
+        {close}
+      </span>
+    );
+  }
+  const sum = picked.reduce((a, { i }) => a + (haOf[i] ?? 0), 0);
   const of = scope === "farm" ? (ar ? "من المزرعة" : "of the farm") : (ar ? "من الحقل" : "of the field");
+  if (inline) { // one line, for the map's index bar: each class with its hectares, then the share
+    return (
+      <span className="ix-filter-chip is-inline" role="status" data-no-i18n>
+        {picked.map(({ c, i }) => (
+          <span key={c.color} className="ix-filter-cls"><i style={{ background: c.color }} aria-hidden /><b className="num" dir="ltr">{name(c, i)}</b><span className="num">{haTxt(haOf[i] ?? 0)}</span></span>
+        ))}
+        {whole ? <span className="num ix-filter-share" title={`${haTxt(sum)} · ${Math.round((sum / whole) * 100)}% ${of}`}>{Math.round((sum / whole) * 100)}%</span> : null}
+        {close}
+      </span>
+    );
+  }
   return (
-    <span className="ix-filter-chip" role="status" data-no-i18n>
-      {picked.slice(0, 4).map(({ c }) => <i key={c.color} style={{ background: c.color }} aria-hidden />)}
-      <b className="num" dir="ltr">{what}</b>
-      {share != null && <span className="num">{areaHa ? `${(share * areaHa).toFixed(areaHa * share < 10 ? 1 : 0)} ${ar ? "هـ" : "ha"} · ` : ""}{Math.round(share * 100)}% {of}</span>}
-      <button type="button" aria-label={ar ? "عرض كل الفئات" : "Show all classes"} title={ar ? "عرض كل الفئات" : "Show all classes"} onClick={clearClassFilter}><X size={12} /></button>
-    </span>
+    <div className="ix-filter-chip has-ha" role="status" data-no-i18n>
+      <ul>
+        {picked.map(({ c, i }) => (
+          <li key={c.color}><i style={{ background: c.color }} aria-hidden /><b className="num" dir="ltr">{name(c, i)}</b><span className="num">{haTxt(haOf[i] ?? 0)}</span></li>
+        ))}
+      </ul>
+      <div className="ix-filter-total">
+        <span className="num">{picked.length > 1 ? `${ar ? "المجموع" : "Total"} ${haTxt(sum)} · ` : ""}{whole ? `${Math.round((sum / whole) * 100)}% ${of}` : ""}</span>
+        {close}
+      </div>
+    </div>
   );
 }
 
@@ -87,18 +122,21 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
 
 /** A map legend for an index: its name and what it measures, the scale with its ends and class breaks, and the named
  *  classes (colour, name, range) one tap away. */
-export function IndexScaleLegend({ ix, contrast = false }: { ix: FieldIndex; contrast?: boolean }) {
+export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIndex; contrast?: boolean; farmId?: string }) {
   const cl = contrast ? null : indexClasses(ix);
   const [lo, hi] = INDEX_INFO[ix].range;
   const ar = currentLang() === "ar";
   const fam = indexFamily(ix);
   const cf = useClassFilter();
   const cfOn = cf.ix === ix ? cf.colors : [];
+  // hectares per class over the farm, asked for once a class is chosen (the same latest images the map fills with)
+  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && cfOn.length ? `/farm-class-areas?index=${ix}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, cfOn.length > 0], { cache: true });
+  const classHa = areas.data?.classes_ha ?? null;
   return (
     <div className="wx-hlegend ix-legend">
       <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span></strong>
       <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive />{cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
-      <ClassFilterChip ix={ix} contrast={contrast} scope="farm" />
+      <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
       {cl && (
         <details className="ix-legend-classes">
           <summary>{ar ? "الفئات" : "Classes"}</summary>

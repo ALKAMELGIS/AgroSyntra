@@ -202,7 +202,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
             <span className="num">{legendLabels[0]}</span>
             <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive />
             <span className="num">{legendLabels[1]}</span>
-            <ClassFilterChip ix={ix} contrast={contrast} shares={activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} areaHa={field.area_ha} />
+            <ClassFilterChip ix={ix} contrast={contrast} shares={activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} areaHa={field.area_ha} inline />
           </div>
         )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>

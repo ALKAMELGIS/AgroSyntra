@@ -473,7 +473,8 @@ def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
     if not field_ids:
         return out
     rows = ctx.db.execute(
-        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.index, IndexObservation.mean, IndexObservation.p10, IndexObservation.p90)
+        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.index, IndexObservation.mean, IndexObservation.p10, IndexObservation.p90,
+               IndexObservation.class_shares)
         .where(
             IndexObservation.org_id == ctx.org.id,
             IndexObservation.field_id.in_(field_ids),
@@ -483,12 +484,39 @@ def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
         )
         .order_by(IndexObservation.acquired_on.desc())
     )
-    for fid, sid, d, ix, mean, p10, p90 in rows:
+    for fid, sid, d, ix, mean, p10, p90, shares in rows:
         e = out.setdefault(fid, {"own": [], "ndvi": []})
         lst = e["own"] if ix == index else e["ndvi"]
         if len(lst) < 2:
-            lst.append({"scene_id": sid, "date": d.isoformat(), "mean": mean, "p10": p10, "p90": p90})
+            lst.append({"scene_id": sid, "date": d.isoformat(), "mean": mean, "p10": p10, "p90": p90, "class_shares": shares})
     return out
+
+
+@router.get("/farm-class-areas")
+def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None):
+    """Hectares in each legend class of `index` over the fields the farm map fills: per field, its latest clear image's
+    share of each class times the field's area (the same image and classes the map shows), summed."""
+    if index not in indices.INDEX_DEFS:
+        raise BadRequest("Unknown index")
+    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
+    if farm_id:
+        q = q.where(Field.farm_id == farm_id)
+    fields = list(ctx.db.scalars(q))
+    latest = _latest_clear(ctx, [f.id for f in fields], index)
+    ha: list[float] = []
+    total, counted = 0.0, 0
+    for f in fields:
+        own = (latest.get(f.id) or {}).get("own") or []
+        shares = own[0]["class_shares"] if own else None
+        if not shares:
+            continue
+        if len(ha) < len(shares):
+            ha += [0.0] * (len(shares) - len(ha))
+        for i, s in enumerate(shares):
+            ha[i] += s * f.area_ha
+        total += f.area_ha
+        counted += 1
+    return {"index": index, "classes_ha": [round(v, 2) for v in ha], "area_ha": round(total, 2), "fields": counted}
 
 
 @router.get("/fields-overview")

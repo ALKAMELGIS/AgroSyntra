@@ -1526,6 +1526,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .ix-legend-classes li button[aria-pressed="true"] { background: rgba(255,255,255,.16); }
 .ix-legend .ix-filter-chip { margin-top: 6px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: #fff; }
 .ix-legend .ix-filter-chip span { color: #cfd8d2; }
+.ix-legend .ix-filter-chip.has-ha li span { color: #fff; }
+.ix-legend .ix-filter-total { border-top-color: rgba(255,255,255,.14); }
 .ix-legend-classes li i { width: 12px; height: 10px; border-radius: 3px; }
 .ix-legend-classes li .num { color: #a9b4ac; }
 

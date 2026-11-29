@@ -495,3 +495,17 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .ix-filter-chip span { color: var(--text-2); }
 .ix-filter-chip button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-2); cursor: pointer; }
 @media (pointer: coarse) { .ix-filter-chip { height: 32px; } .ix-filter-chip button { width: 28px; height: 28px; } }
+/* with hectares: one line per chosen class (colour, range, area), then the total and its share */
+.ix-filter-chip.has-ha { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; padding: 6px 6px 6px 10px; border-radius: 10px; white-space: normal; }
+.ix-filter-chip.has-ha ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ix-filter-chip.has-ha li { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+.ix-filter-chip.has-ha li i { margin: 0; flex: none; }
+.ix-filter-chip.has-ha li span { margin-inline-start: auto; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ix-filter-total { display: flex; align-items: center; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.ix-filter-total span { flex: 1; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .ix-filter-chip.has-ha { height: auto; } }
+.ix-filter-chip.is-inline { gap: 10px; }
+.ix-filter-cls { display: inline-flex; align-items: center; gap: 5px; }
+.ix-filter-cls i { margin: 0; }
+.ix-filter-chip .ix-filter-cls > span { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ix-filter-share { padding-inline-start: 8px; border-inline-start: 1px solid var(--border); font-variant-numeric: tabular-nums; }
