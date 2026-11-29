@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, Droplets, Map as MapIcon, MessagesSquare, Search, Sprout, Satellite } from "lucide-react";
+import { ArrowRight, BarChart3, Bell, CalendarRange, ClipboardList, CloudSun, CreditCard, Droplets, FlaskConical, House, Layers, Map as MapIcon, MapPinned, MessagesSquare, Plug, RadioTower, Repeat2, Search, Settings, Sprout, Satellite, Tractor, Users, Warehouse } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
@@ -37,6 +37,50 @@ const WHAT: Partial<Record<FieldIndex, [string, string]>> = {
   si: ["Salt at the soil surface.", "الأملاح على سطح التربة."],
   psri: ["Pigments of stress and ageing leaves: rises as the crop matures or suffers.", "أصباغ الإجهاد وشيخوخة الأوراق: يرتفع مع النضج أو المعاناة."],
 };
+
+
+type Part = { icon: ReactNode; to: string; n: [string, string]; what: [string, string]; how: [string, string][] };
+/** Every part of the app in plain words: what it is and three things you do there. */
+const PARTS: Part[] = [
+  { icon: <House size={20} />, to: "/dashboard", n: ["Home", "الرئيسية"], what: ["A short summary of your farm today: what changed and what needs you.", "ملخص قصير لمزرعتك اليوم: ما الذي تغيّر وما الذي يحتاجك."],
+    how: [["Look at the alerts at the top first", "انظر أولاً إلى التنبيهات في الأعلى"], ["See which fields got better or worse", "اعرف أي الحقول تحسّنت أو تراجعت"], ["Tap a field to open it", "اضغط على حقل لتفتحه"]] },
+  { icon: <MapIcon size={20} />, to: "/fields", n: ["Fields", "الحقول"], what: ["The map of your fields, coloured by the satellite. This is where you spend most of your time.", "خريطة حقولك ملوّنة من القمر الصناعي. هنا تقضي معظم وقتك."],
+    how: [["Draw a field or import its outline", "ارسم حقلاً أو استورد حدوده"], ["Choose an index (NDVI…) from the button at the top", "اختر مؤشراً (NDVI…) من الزر في الأعلى"], ["Tap a field to see its status, water and work", "اضغط على حقل لترى حالته وماءه وأعماله"]] },
+  { icon: <Layers size={20} />, to: "/manage", n: ["Field list", "قائمة الحقول"], what: ["All your fields in one list, to find and manage them quickly.", "كل حقولك في قائمة واحدة، لتجدها وتديرها بسرعة."],
+    how: [["Find a field by its name", "ابحث عن حقل باسمه"], ["Read its area, crop and farm", "اقرأ مساحته ومحصوله ومزرعته"], ["Tap it to open the field", "اضغط عليه لفتح الحقل"]] },
+  { icon: <MessagesSquare size={20} />, to: "/assistant", n: ["Advisor", "المستشار"], what: ["Ask in your own words, by text or voice. It answers from your fields' data and can prepare tasks for you to confirm.", "اسأل بكلماتك كتابةً أو صوتاً. يجيب من بيانات حقولك ويجهّز لك مهام لتؤكدها."],
+    how: [["Ask: \"Which fields need water?\"", "اسأل: «أي الحقول تحتاج ماء؟»"], ["Read the answer and its sources", "اقرأ الإجابة ومصادرها"], ["Confirm or skip the tasks it suggests", "أكّد المهام التي يقترحها أو تجاوزها"]] },
+  { icon: <CalendarRange size={20} />, to: "/planning", n: ["Season plan", "خطة الموسم"], what: ["What you will grow this season, where and when.", "ماذا ستزرع هذا الموسم، وأين، ومتى."],
+    how: [["Pick the season", "اختر الموسم"], ["Give each field its crop and dates", "حدّد لكل حقل محصوله وتواريخه"], ["Check the total area of each crop", "راجع مجموع مساحة كل محصول"]] },
+  { icon: <Repeat2 size={20} />, to: "/rotation", n: ["Crop rotation", "الدورة الزراعية"], what: ["Which crop each field had, year after year, to plan what comes next.", "ما زُرع في كل حقل سنة بعد سنة، لتخطط لما يأتي بعده."],
+    how: [["See each field's past crops in a row", "شاهد محاصيل كل حقل السابقة في صف"], ["Add next season's crop", "أضف محصول الموسم القادم"], ["Avoid the same crop twice in a row", "تجنّب زراعة المحصول نفسه مرتين متتاليتين"]] },
+  { icon: <ClipboardList size={20} />, to: "/operations", n: ["Operations", "العمليات"], what: ["Every job on the farm: irrigation, spraying, fertiliser, harvest, with its date and cost.", "كل عمل في المزرعة: ري ورش وتسميد وحصاد، بتاريخه وتكلفته."],
+    how: [["Add a job and pick the field", "أضف عملاً واختر الحقل"], ["Mark it done when it is finished", "علّمه منجزاً عند انتهائه"], ["Add the cost so the totals are right", "أضف التكلفة لتصح المجاميع"]] },
+  { icon: <FlaskConical size={20} />, to: "/trials", n: ["Trials", "التجارب"], what: ["Test one change (a seed, a rate) on part of a field and compare it with the rest.", "جرّب تغييراً واحداً (بذرة أو معدل) في جزء من الحقل وقارنه ببقيته."],
+    how: [["Draw the trial area", "ارسم منطقة التجربة"], ["Say what is different there", "اكتب ما المختلف فيها"], ["Compare the satellite and the yield after", "قارن صور القمر الصناعي والإنتاج بعدها"]] },
+  { icon: <RadioTower size={20} />, to: "/sensors", n: ["Sensors", "الحساسات"], what: ["Weather stations and soil probes in your fields, read live.", "محطات الطقس ومجسات التربة في حقولك، تُقرأ مباشرة."],
+    how: [["Link a station to a field", "اربط محطة بحقل"], ["Check temperature, moisture and rain", "راجع الحرارة والرطوبة والمطر"], ["Watch the silent sensor warning", "انتبه لتنبيه الحساس المتوقف"]] },
+  { icon: <Tractor size={20} />, to: "/fleet", n: ["Fleet", "الأسطول"], what: ["Your tractors and machines: where they are and what they did.", "جراراتك وآلياتك: أين هي وماذا عملت."],
+    how: [["Add a machine", "أضف آلية"], ["See its last position and work", "شاهد آخر موقع وعمل لها"], ["Link it to a field's job", "اربطها بعمل في حقل"]] },
+  { icon: <Warehouse size={20} />, to: "/greenhouses", n: ["Greenhouses", "البيوت المحمية"], what: ["Each greenhouse with its type, size, crop, files and status.", "كل بيت محمي بنوعه وحجمه ومحصوله وملفاته وحالته."],
+    how: [["Add a greenhouse on the map", "أضف بيتاً محمياً على الخريطة"], ["Fill its details and add photos", "املأ تفاصيله وأضف صوره"], ["Follow its status", "تابع حالته"]] },
+  { icon: <MapPinned size={20} />, to: "/locations", n: ["Locations", "المواقع"], what: ["All fields side by side by their Location ID, with the ones that need attention first.", "كل الحقول جنباً إلى جنب برمز موقعها، والتي تحتاج انتباهاً أولاً."],
+    how: [["Turn on \"Needs attention only\"", "فعّل «يحتاج انتباهاً فقط»"], ["Read why each one is flagged", "اقرأ سبب التنبيه لكل موقع"], ["Download the table to Excel", "نزّل الجدول إلى Excel"]] },
+  { icon: <BarChart3 size={20} />, to: "/analytics", n: ["Analytics", "التحليلات"], what: ["Charts across the season: indices, weather, water and costs.", "رسوم بيانية عبر الموسم: المؤشرات والطقس والماء والتكاليف."],
+    how: [["Pick the fields and the period", "اختر الحقول والفترة"], ["Compare fields on one chart", "قارن الحقول في رسم واحد"], ["Hover a point to see its value", "مرّر على نقطة لترى قيمتها"]] },
+  { icon: <CloudSun size={20} />, to: "/fields", n: ["Weather on the map", "الطقس على الخريطة"], what: ["Wind, rain and temperature drawn over the map, with spraying advice.", "الرياح والمطر والحرارة مرسومة على الخريطة، مع نصيحة الرش."],
+    how: [["Open the weather button on the map", "افتح زر الطقس على الخريطة"], ["Tap any place to see its forecast", "اضغط على أي مكان لترى توقعاته"], ["Check if it is a good time to spray", "تحقق إن كان الوقت مناسباً للرش"]] },
+  { icon: <Bell size={20} />, to: "/dashboard", n: ["Alerts", "التنبيهات"], what: ["The bell tells you when something needs you: a falling index, frost, a silent sensor, late work.", "الجرس يخبرك عندما يحتاجك شيء: مؤشر ينخفض، صقيع، حساس متوقف، عمل متأخر."],
+    how: [["Tap the bell at the top", "اضغط على الجرس في الأعلى"], ["Tap \"Show on map\" to see the place", "اضغط «اعرض على الخريطة» لترى المكان"], ["Choose which alerts you want in Settings", "اختر التنبيهات التي تريدها من الإعدادات"]] },
+  { icon: <Plug size={20} />, to: "/integrations", n: ["Integrations", "التكاملات"], what: ["Connect other services (machines, sensors) so their data comes in by itself.", "اربط خدمات أخرى (آليات، حساسات) لتصل بياناتها وحدها."],
+    how: [["Pick a service", "اختر الخدمة"], ["Sign in to it once", "سجّل الدخول إليها مرة واحدة"], ["Choose what to bring in", "اختر ما تريد جلبه"]] },
+  { icon: <Users size={20} />, to: "/team", n: ["Team", "الفريق"], what: ["The people who work with you and what each one may see or change.", "الأشخاص الذين يعملون معك وما يحق لكل منهم رؤيته أو تغييره."],
+    how: [["Invite someone by email", "ادعُ شخصاً بالبريد"], ["Give them a role", "أعطه دوراً"], ["Remove access when they leave", "أزل صلاحيته عند مغادرته"]] },
+  { icon: <CreditCard size={20} />, to: "/billing", n: ["Billing", "الفوترة"], what: ["Your plan, credits and invoices.", "خطتك ورصيدك وفواتيرك."],
+    how: [["See what your plan includes", "اعرف ما تشمله خطتك"], ["Top up credits for paid analyses", "اشحن الرصيد للتحليلات المدفوعة"], ["Download invoices", "نزّل الفواتير"]] },
+  { icon: <Settings size={20} />, to: "/settings", n: ["Settings", "الإعدادات"], what: ["Your profile, notifications and reports sent to you.", "ملفك الشخصي والإشعارات والتقارير التي تصلك."],
+    how: [["Edit your profile", "عدّل ملفك الشخصي"], ["Pick which alerts reach you", "اختر التنبيهات التي تصلك"], ["Choose which reports are sent to you", "اختر التقارير التي تُرسل إليك"]] },
+];
 
 const fmt = (v: number) => (Math.abs(v) >= 10 ? Math.round(v).toString() : (Math.round(v * 100) / 100).toString());
 
@@ -90,6 +134,7 @@ export default function GuidePage() {
   const fromUrl = params.get("ix") as FieldIndex | null;
   const [ix, setIx] = useState<FieldIndex>(fromUrl && INDEX_INFO[fromUrl] ? fromUrl : "ndvi");
   const [step, setStep] = useState(0);
+  const [part, setPart] = useState(0);
   const [q, setQ] = useState("");
   const group = INDEX_INFO[ix].group;
   const cl = useMemo(() => indexClasses(ix) ?? [], [ix]);
@@ -98,7 +143,7 @@ export default function GuidePage() {
   useEffect(() => { if (fromUrl) document.getElementById("indices")?.scrollIntoView({ block: "start" }); }, [fromUrl]);
   const hits = q.trim().length > 1 ? groups.flatMap((g) => g.indices).filter((k) => `${INDEX_INFO[k].label} ${INDEX_INFO[k].desc}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : [];
   const pick = (k: FieldIndex) => { setIx(k); setQ(""); document.getElementById("indices")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const nav: [string, string, string][] = [["start", "Start here", "ابدأ هنا"], ["map", "Reading the map", "قراءة الخريطة"], ["indices", "Indices and colours", "المؤشرات والألوان"],
+  const nav: [string, string, string][] = [["start", "Start here", "ابدأ هنا"], ["parts", "Every part of the app", "كل أقسام النظام"], ["map", "Reading the map", "قراءة الخريطة"], ["indices", "Indices and colours", "المؤشرات والألوان"],
     ["modes", "Contrast or classes", "التباين أو الفئات"], ["steps", "A season, step by step", "الموسم خطوة بخطوة"], ["words", "Words used", "المصطلحات"]];
   const s = STEPS[step];
   return (
@@ -124,6 +169,27 @@ export default function GuidePage() {
             )}
           </div>
         </section>
+
+        <Section id="parts" title={L("Every part of the app", "كل أقسام النظام")}>
+          <p className="gd-lead">{L("Tap a part to see what it is for and how to use it.", "اضغط على قسم لتعرف فائدته وطريقة استخدامه.")}</p>
+          <div className="gd-parts">
+            <div className="gd-parts-grid" role="tablist" aria-label={L("Parts of the app", "أقسام النظام")}>
+              {PARTS.map((p, i) => (
+                <button key={p.n[0]} type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}>
+                  <span className="gd-part-ic" aria-hidden>{p.icon}</span>{L(...p.n)}
+                </button>
+              ))}
+            </div>
+            <div className="gd-card gd-part" role="tabpanel">
+              <span className="gd-part-ic is-big" aria-hidden>{PARTS[part].icon}</span>
+              <h3>{L(...PARTS[part].n)}</h3>
+              <p>{L(...PARTS[part].what)}</p>
+              <b className="gd-part-how">{L("How to use it", "طريقة الاستخدام")}</b>
+              <ol>{PARTS[part].how.map((h, i) => <li key={i}><span className="gd-n">{(i + 1).toLocaleString(ar ? "ar" : "en")}</span>{L(...h)}</li>)}</ol>
+              <Link to={PARTS[part].to} className="gd-cta">{L(`Open ${PARTS[part].n[0]}`, `افتح ${PARTS[part].n[1]}`)} <ArrowRight size={15} aria-hidden className="gd-flip" /></Link>
+            </div>
+          </div>
+        </Section>
 
         <Section id="map" title={L("Reading the map", "قراءة الخريطة")}>
           <div className="gd-card gd-row">

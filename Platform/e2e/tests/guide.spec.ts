@@ -9,6 +9,9 @@ test(`guide ${lang}`, async ({ page }, info) => {
   await page.goto(`${APP}/guide`);
   await page.waitForTimeout(2500);
   await expect(page.locator(".gd-hero h1")).toBeVisible();
+  await page.locator(".gd-parts-grid button").nth(6).click(); // Operations
+  await expect(page.locator(".gd-part h3")).toHaveText(lang === "ar" ? "العمليات" : "Operations");
+  await expect(page.locator(".gd-part li")).toHaveCount(3);
   await page.locator(".gd-tabs button").nth(3).click();
   await page.locator(".gd-steps button").nth(2).click();
   await page.waitForTimeout(500);

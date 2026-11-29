@@ -82,3 +82,20 @@
   .gd-fig { flex-basis: 100%; }
   .gd-field { max-width: 200px; }
 }
+/* every part of the app: a grid of parts, the chosen one explained beside it */
+.gd-lead { margin: -4px 0 0; font-size: 15px; color: var(--text-2); }
+.gd-parts { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.gd-parts-grid { flex: 1 1 360px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.gd-parts-grid button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: start; cursor: pointer; }
+.gd-parts-grid button:hover { border-color: var(--border-strong, #C9CFCB); }
+.gd-parts-grid button[aria-selected="true"] { border-color: #167046; background: color-mix(in srgb, #167046 6%, var(--surface)); }
+.gd-part-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, #167046 9%, var(--surface)); color: #167046; }
+.gd-part-ic.is-big { width: 44px; height: 44px; border-radius: 12px; }
+.gd-part { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; position: sticky; top: 16px; }
+.gd-part h3 { margin: 0; font-size: 20px; font-weight: 600; }
+.gd-part p { margin: 0; font-size: 15px; line-height: 1.6; }
+.gd-part-how { font-size: 13px; color: var(--text-3); font-weight: 500; margin-top: 4px; }
+.gd-part ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gd-part li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.gd-part li .gd-n { background: color-mix(in srgb, #167046 12%, var(--surface)); color: #167046; }
+@media (max-width: 720px) { .gd-part { position: static; } .gd-parts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
