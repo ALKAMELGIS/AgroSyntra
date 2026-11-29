@@ -8,6 +8,7 @@ export const pages = {
   trials: () => import("../features/trials/TrialsPage"),
   analytics: () => import("../features/analytics/AnalyticsPage"),
   locations: () => import("../features/locations/LocationsPage"),
+  guide: () => import("../features/guide/GuidePage"),
   billing: () => import("../features/billing/BillingPage"),
   team: () => import("../features/team/TeamPage"),
   settings: () => import("../features/settings/SettingsPage"),

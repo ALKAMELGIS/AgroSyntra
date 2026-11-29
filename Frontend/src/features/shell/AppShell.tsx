@@ -1,4 +1,4 @@
-import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned } from "lucide-react";
+import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned, BookOpen } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/hooks";
 import { num } from "@/lib/format";
@@ -29,6 +29,7 @@ const NAV = [
   { to: "/fleet", label: "Fleet", long: "Fleet", icon: Tractor, primary: false, group: "Monitoring" },
   { to: "/locations", label: "Locations", long: "Locations", icon: MapPinned, primary: false, group: "Monitoring" },
   { to: "/analytics", label: "Analytics", long: "Analytics", icon: BarChart3, primary: false, group: "Monitoring" },
+  { to: "/guide", label: "Guide", long: "Guide", icon: BookOpen, primary: false, group: "Monitoring" },
   { to: "/integrations", label: "Integrations", long: "Integrations", icon: Plug, primary: false, rail: false, group: "Organization" },
   { to: "/team", label: "Team", long: "Team", icon: Users, primary: false, rail: false, group: "Organization" },
   { to: "/billing", label: "Billing", long: "Billing", icon: CreditCard, primary: false, rail: false, group: "Organization" },

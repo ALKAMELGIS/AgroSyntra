@@ -476,6 +476,7 @@ const FLEET: Record<string, string> = {
   "Chlorophyll & nitrogen": "الكلوروفيل والنيتروجين",
   "Soil & burn": "التربة والحرق",
   "Stress pigments": "أصباغ الإجهاد",
+  "Guide": "الدليل",
   "Canopy water": "ماء الغطاء النباتي",
   "Open water": "المياه المكشوفة",
   "Index": "المؤشر",

@@ -2304,3 +2304,5 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .wb-uses { height: 88px; direction: ltr; }
 .wb-sw--soil { background: #2E7FC0; }
 .wb-dash--soil { border-top-color: #2E7FC0; }
+.ix-legend-help { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-start: 6px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 11px; font-weight: 600; text-decoration: none; vertical-align: 1px; }
+.ix-legend-help:hover { background: rgba(255,255,255,.14); color: #fff; }

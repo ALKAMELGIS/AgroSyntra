@@ -1,0 +1,84 @@
+/* The guide: a section list beside the reading column (it stacks on phones), white cards on the app's ground. */
+.gd { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 24px; max-width: 1280px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 32px) 64px; color: var(--text); }
+.gd-nav { flex: 1 1 200px; max-width: 220px; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; }
+.gd-nav b { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 0 10px 6px; }
+.gd-nav a { display: block; padding: 8px 10px; border-radius: 8px; font-size: 14px; color: var(--text); text-decoration: none; }
+.gd-nav a:hover { background: var(--surface-2, #F1F3F2); }
+.gd-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 44px; }
+.gd-hero { display: flex; flex-direction: column; gap: 12px; }
+.gd-eyebrow { font-size: 13px; font-weight: 500; color: #167046; }
+.gd-hero h1 { margin: 0; font-size: clamp(26px, 3.4vw, 36px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.gd-hero p { margin: 0; max-width: 660px; font-size: 16px; line-height: 1.65; color: var(--text-2); }
+.gd-search { position: relative; max-width: 480px; margin-top: 6px; }
+.gd-searchbox { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-3); }
+.gd-searchbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; color: var(--text); }
+.gd-searchbox:focus-within { border-color: var(--border-strong, #C9CFCB); }
+.gd-hits { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 5; list-style: none; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgba(14, 18, 16, .1); }
+.gd-hits button { width: 100%; display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
+.gd-hits button:hover { background: var(--surface-2, #F1F3F2); }
+.gd-hits span { font-size: 13px; color: var(--text-3); }
+.gd-sec { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
+.gd-sec h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.gd-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+.gd-card > b { font-size: 15px; font-weight: 600; }
+.gd-card p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.gd-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.gd-muted { font-size: 13px; color: var(--text-3); }
+.gd-mapart { flex: 0 1 320px; width: 100%; max-width: 320px; height: auto; border-radius: 12px; }
+.gd-points { flex: 1 1 260px; margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 14px; }
+.gd-points li { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.gd-points b { font-weight: 600; }
+.gd-points span { font-size: 14px; color: var(--text-2); line-height: 1.5; }
+.gd-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.gd-tabs::-webkit-scrollbar { display: none; }
+.gd-tabs button { flex: none; height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.gd-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--surface); font-weight: 500; }
+.gd-ix { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.gd-ix h3 { margin: 0; font-size: 22px; font-weight: 600; }
+.gd-ix p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.gd-ix code { align-self: flex-start; max-width: 100%; overflow-x: auto; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, #F1F3F2); font-size: 13px; }
+.gd-classes { list-style: none; margin: 6px 0 0; padding: 0; }
+.gd-classes li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border); }
+.gd-classes i { width: 16px; height: 16px; border-radius: 4px; margin-top: 2px; }
+.gd-classes div { display: flex; flex-direction: column; gap: 2px; }
+.gd-classes b { font-size: 14px; font-weight: 600; }
+.gd-classes div span { font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.gd-classes .num { font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gd-others { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.gd-others button { height: 30px; padding: 0 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--text) 6%, var(--surface)); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.gd-others button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+.gd-fig { flex: 0 1 280px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gd-field { width: 100%; max-width: 280px; height: auto; border-radius: 14px; }
+.gd-fig figcaption { font-size: 12px; color: var(--text-3); }
+.gd-two, .gd-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.gd-steps { flex: 1 1 260px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gd-steps button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 12px; background: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
+.gd-steps button:hover { background: var(--surface-2, #F1F3F2); }
+.gd-steps button[aria-current="step"] { border-color: #167046; background: color-mix(in srgb, #167046 6%, var(--surface)); }
+.gd-steps button > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.gd-steps b { font-size: 14px; font-weight: 600; }
+.gd-steps small { font-size: 13px; color: var(--text-3); }
+.gd-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2, #F1F3F2); color: var(--text-3); font-size: 13px; font-weight: 600; }
+.gd-steps button.is-done .gd-n { background: color-mix(in srgb, #167046 14%, var(--surface)); color: #167046; }
+.gd-steps button[aria-current="step"] .gd-n { background: #167046; color: #fff; }
+.gd-step { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; }
+.gd-step-art { display: grid; place-items: center; height: 140px; border-radius: 14px; background: color-mix(in srgb, #167046 7%, var(--surface)); color: #167046; }
+.gd-step-art svg { width: 40px; height: 40px; stroke-width: 1.5; }
+.gd-step > b { font-size: 18px; font-weight: 600; }
+.gd-step p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.gd-step-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gd-cta { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 10px; background: #167046; color: #fff; font-size: 14px; font-weight: 500; text-decoration: none; }
+.gd-cta:hover { background: #0E5A37; color: #fff; }
+[dir="rtl"] .gd-flip { transform: scaleX(-1); }
+.gd-next { height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.gd-foot { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 720px) {
+  .gd { padding-top: 16px; }
+  .gd-nav { position: static; max-width: none; flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 4px; margin-bottom: 16px; }
+  .gd-nav b { display: none; }
+  .gd-nav a { flex: none; border: 1px solid var(--border); border-radius: 99px; font-size: 13px; padding: 6px 12px; }
+  .gd-card { padding: 16px; }
+  .gd-fig { flex-basis: 100%; }
+  .gd-field { max-width: 200px; }
+}

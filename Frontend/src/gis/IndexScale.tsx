@@ -1,6 +1,7 @@
 import { INDEX_INFO, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
 import { clearClassFilter, toggleClass, useClassFilter } from "./classFilter";
 import { useApi } from "@/lib/hooks";
@@ -123,7 +124,8 @@ export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIn
   const classHa = areas.data?.classes_ha ?? null;
   return (
     <div className="wx-hlegend ix-legend">
-      <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span></strong>
+      <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span>
+        <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"}>?</Link></strong>
       <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
       <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
       {cl && (
