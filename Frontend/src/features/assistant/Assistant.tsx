@@ -13,13 +13,19 @@ import "./assistant.css";
 const PlantCamera = lazy(() => import("./PlantCamera"));
 
 /** The agent's face: the mascot, animated where it invites a question (still when motion is reduced). */
-function AgentFace({ moving = false }: { moving?: boolean }) {
+type Mood = "idle" | "thinking" | "listening" | "speaking";
+/** The Advisor's mark, alive: floats when idle, leans in while listening, bobs while it answers, shows thinking dots
+ *  while it works; a soft green light on hover and while it is busy (all still with prefers-reduced-motion). */
+function AgentFace({ moving = false, mood }: { moving?: boolean; mood?: Mood }) {
   const base = import.meta.env.BASE_URL;
   return (
-    <picture className="agent-face">
-      {moving && <source srcSet={`${base}brand/agent.webp`} media="(prefers-reduced-motion: no-preference)" />}
-      <img src={`${base}brand/agent-still.png`} alt="" width={64} height={64} decoding="async" />
-    </picture>
+    <span className={`agent-face${mood ? ` is-${mood}` : ""}`}>
+      <picture>
+        {moving && <source srcSet={`${base}brand/agent.webp`} media="(prefers-reduced-motion: no-preference)" />}
+        <img src={`${base}brand/agent-still.png`} alt="" width={64} height={64} decoding="async" />
+      </picture>
+      {mood === "thinking" && <span className="agent-dots" aria-hidden><i /><i /><i /></span>}
+    </span>
   );
 }
 
@@ -127,6 +133,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const [ups, setUps] = useState<Up[]>([]);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState<number | null>(null);
+  const [talking, setTalking] = useState(false); // a fresh answer is arriving on screen
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null); // a picked photo waiting for the user's choice
@@ -313,6 +320,14 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
 
   const status = ai ? (ar ? "من بيانات مزرعتك والمكتبة الزراعية" : "From your farm's data and the agronomy library") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
   const [planning, setPlanning] = useState(false);
+  const lastRole = msgs[msgs.length - 1]?.role;
+  useEffect(() => { // the mark "speaks" for a moment when an answer lands
+    if (lastRole !== "assistant") return;
+    setTalking(true);
+    const t = window.setTimeout(() => setTalking(false), 2400);
+    return () => window.clearTimeout(t);
+  }, [msgs.length, lastRole]);
+  const mood: Mood = listening ? "listening" : busy || planning ? "thinking" : speaking !== null || talking ? "speaking" : "idle";
   // "Irrigation" on the start screen: this week's irrigation by the water balance, as jobs to confirm
   const planWeek = async () => {
     setPlanning(true);
@@ -332,7 +347,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       onDragOver={page ? (e) => e.preventDefault() : undefined} onDrop={page ? (e) => { e.preventDefault(); void upload(e.dataTransfer.files); } : undefined}>
       {variant === "pop" && (
         <header className="asst-head">
-          <span className="asst-badge is-agent"><AgentFace /></span>
+          <span className="asst-badge is-agent"><AgentFace mood={mood} /></span>
           <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b>
             {fieldName ? <span className="adv-fchip"><i />{fieldName}{routeFieldInfo.data ? ` · ${routeFieldInfo.data.area_ha.toFixed(1)} ${ar ? "هـ" : "ha"}` : ""}</span> : <span>{status}</span>}</div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
@@ -345,7 +360,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       {page && (
         <header className="asst-top">
           <div className="asst-top-row" data-no-i18n>
-            <span className="asst-badge is-agent"><AgentFace /></span>
+            <span className="asst-badge is-agent"><AgentFace mood={mood} /></span>
             <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small><i />{status}</small></span>
             <span className="grow" />
             <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
@@ -388,7 +403,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
           <div className="asst-hello is-chat" data-no-i18n>
-            <span className="asst-hello-mark is-agent"><AgentFace moving /></span>
+            <span className="asst-hello-mark is-agent"><AgentFace moving mood={mood} /></span>
             <h3>{ar ? "كيف أساعدك؟" : "How can I help?"}</h3>
           </div>
         )}
@@ -531,7 +546,7 @@ export function Assistant() {
     <>
       <button type="button" className={`asst-fab${open ? " on" : ""}${away && !open ? " away" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
         aria-label="Ask the farm assistant" title="Ask the farm assistant">
-        {open ? <X size={18} aria-hidden /> : <AgentFace moving />}
+        {open ? <X size={18} aria-hidden /> : <AgentFace moving mood="idle" />}
       </button>
       {open && <Chat variant="pop" onClose={() => setOpen(false)} pending={pending} onPendingDone={() => setPending(undefined)} />}
     </>
