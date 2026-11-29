@@ -84,3 +84,30 @@ class AgentAction(IdMixin, TimestampMixin, TenantMixin, Base):
     result: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentRecommendation(IdMixin, TimestampMixin, TenantMixin, Base):
+    """One recommendation the agent gave about a location, and what became of it: proposed → accepted | rejected (with
+    the person's reason), then the outcome seen in the field (improved / no change / worse, with the satellite index
+    measured before and after). The agent reads this track record before it advises again; nothing changes a model by
+    itself."""
+
+    __tablename__ = "agent_recommendations"
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    field_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), index=True)
+    location_id: Mapped[str] = mapped_column(String(16), nullable=False, default="")  # as it was when given (LOC-0042)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, default="other")  # irrigation fertilizing spraying scouting harvest sampling zones inspect other
+    text: Mapped[str] = mapped_column(String(300), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, default="", nullable=False)  # the answer's headline and explanation
+    question: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    evidence: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)  # facts, sources, confidence
+    confidence: Mapped[str] = mapped_column(String(8), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(10), default="proposed", nullable=False)  # proposed accepted rejected
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    feedback: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    outcome: Mapped[str] = mapped_column(String(12), default="", nullable=False)  # improved no_change worse
+    outcome_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    measured: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)  # index before / after

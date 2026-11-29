@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from app.api.deps import OrgContext, get_owned, require
 from app.core.config import get_settings
-from app.core.errors import BadRequest, NotFound
+from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.permissions import Perm
 from app.db.session import SessionLocal
 from app.models import AssistantFile, Field, Note, PlantDetection
@@ -56,7 +56,7 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
     if mem:
         return mem
     res = assistant.answer(ctx.db, ctx.org.id, msg, [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
-    return agent_actions.attach(ctx.db, ctx.org.id, ctx.user.id, res, ctx.role)
+    return agent_actions.attach(ctx.db, ctx.org.id, ctx.user.id, res, ctx.role, msg)
 
 
 def _remembered(ctx: OrgContext, msg: str, lang: str) -> dict | None:
@@ -100,7 +100,7 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
                 files = [db.get(AssistantFile, i) for i in file_ids]
                 images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
                 res = assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)
-                q.put({"type": "answer", **agent_actions.attach(db, org_id, user_id, res, role)})
+                q.put({"type": "answer", **agent_actions.attach(db, org_id, user_id, res, role, body.message.strip())})
             except Exception:  # noqa: BLE001 - the client shows an error line instead of hanging
                 logging.getLogger(__name__).exception("assistant stream failed")
                 q.put({"type": "error"})
@@ -472,3 +472,69 @@ def delete_memory(fact_id: uuid.UUID, ctx: OrgContext = Depends(require(Perm.not
     f = get_owned(ctx.db, FarmFact, fact_id, ctx.org.id, "Fact")
     ctx.db.delete(f)
     ctx.db.commit()
+
+
+# ------------------------------------------------------------------ recommendations and their outcomes
+class RecDecideIn(BaseModel):
+    status: str = PField(pattern="^(accepted|rejected)$")
+    feedback: str = PField(default="", max_length=2000)
+
+
+class RecOutcomeIn(BaseModel):
+    result: str = PField(pattern="^(improved|no_change|worse)$")
+    note: str = PField(default="", max_length=2000)
+
+
+def _rec(ctx: OrgContext, rec_id: uuid.UUID):
+    from app.models import AgentRecommendation
+
+    return get_owned(ctx.db, AgentRecommendation, rec_id, ctx.org.id, "Recommendation")
+
+
+@router.get("/assistant/recommendations")
+def list_recommendations(
+    field_id: uuid.UUID | None = None, status: str | None = Query(None, pattern="^(proposed|accepted|rejected)$"), limit: int = Query(60, ge=1, le=300),
+    ctx: OrgContext = Depends(require(Perm.fields_read)),
+):
+    """The agent's recommendations, newest first: what it advised for which location, the decision and the outcome."""
+    from app.models import AgentRecommendation
+    from app.services import recommendations
+
+    q = select(AgentRecommendation).where(AgentRecommendation.org_id == ctx.org.id)
+    if field_id:
+        q = q.where(AgentRecommendation.field_id == field_id)
+    if status:
+        q = q.where(AgentRecommendation.status == status)
+    rows = ctx.db.scalars(q.order_by(AgentRecommendation.created_at.desc()).limit(limit)).all()
+    names = {f.id: f.name for f in ctx.db.scalars(select(Field).where(Field.id.in_({r.field_id for r in rows if r.field_id})))} if rows else {}
+    return [recommendations.out(r, names) for r in rows]
+
+
+@router.get("/assistant/recommendations/stats")
+def recommendation_stats(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    from app.services import recommendations
+
+    return recommendations.stats(ctx.db, ctx.org.id)
+
+
+@router.post("/assistant/recommendations/{rec_id}/decide")
+def decide_recommendation(rec_id: uuid.UUID, body: RecDecideIn, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    """Accept or reject a recommendation (a rejection's reason is read by the agent before it advises again)."""
+    from app.services import recommendations
+
+    r = recommendations.decide(ctx.db, _rec(ctx, rec_id), ctx.user.id, body.status, body.feedback)
+    ctx.db.commit()
+    return recommendations.out(r)
+
+
+@router.post("/assistant/recommendations/{rec_id}/outcome")
+def recommendation_outcome(rec_id: uuid.UUID, body: RecOutcomeIn, ctx: OrgContext = Depends(require(Perm.notes_write))):
+    """What happened in the field; the field's NDVI is measured before and after the decision and kept with it."""
+    from app.services import recommendations
+
+    r = _rec(ctx, rec_id)
+    if r.status != "accepted":
+        raise Conflict("Record the outcome of an accepted recommendation")
+    recommendations.set_outcome(ctx.db, r, body.result, body.note)
+    ctx.db.commit()
+    return recommendations.out(r)

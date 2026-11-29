@@ -74,12 +74,17 @@ def card_item(a: AgentAction, cmd: dict | None = None, role=None) -> dict:
     return out
 
 
-def attach(db: Session, org_id: uuid.UUID, user_id: uuid.UUID | None, res: dict, role=None) -> dict:
-    """Store the commands of an answer and put their ids (and whether this person may confirm them) on the card."""
+def attach(db: Session, org_id: uuid.UUID, user_id: uuid.UUID | None, res: dict, role=None, question: str = "") -> dict:
+    """Store the commands of an answer and put their ids (and whether this person may confirm them) on the card; store
+    its recommendations (actions tied to a field) for the track record."""
+    from app.services import recommendations
+
     card = res.get("card")
-    if not card or not card.get("commands"):
+    if not card:
         return res
-    card["commands"] = [card_item(store(db, org_id, user_id, c), c, role) for c in card["commands"]]
+    if card.get("commands"):
+        card["commands"] = [card_item(store(db, org_id, user_id, c), c, role) for c in card["commands"]]
+    recommendations.record(db, org_id, user_id, card, question)
     db.commit()
     return res
 

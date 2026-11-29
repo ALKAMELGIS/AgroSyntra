@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
 import { focusLocation, type AgentLocation } from "./mapLink";
+import { RecDecision } from "./Recommendations";
 import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 
 /** The Advisor's answer as data: a headline, up to 3 facts, up to 3 actions tied to fields, what is missing, sources. */
 export type Fact = { label: string; value: string; unit?: string; note?: string; tone?: "good" | "warn" | "bad" | "neutral" };
-export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampling" | "task" | "field" | "none"; field_id?: string; field?: string; op?: string; date?: string };
+export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampling" | "task" | "field" | "none"; field_id?: string; field?: string; op?: string; date?: string; rec_id?: string; location_id?: string };
 export type ReportFile = { format: "pdf" | "xlsx" | "docx"; label: string; url: string; name: string };
 export type Report = { report: string; title: string; field: string | null; field_id: string | null; files: ReportFile[] };
 export type Card = {
@@ -101,6 +102,7 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
                   {done[i] ? <Check size={14} aria-hidden /> : ACT_ICON[a.kind]}{done[i] ? L("Added", "أُضيفت") : actLabel(a.kind)}
                 </button>
               )}
+              {a.rec_id && <RecDecision id={a.rec_id} />}
             </li>
           ))}
         </ol>

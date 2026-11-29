@@ -46,7 +46,7 @@ for (const lang of ["en", "ar"] as const) {
     await page.keyboard.press("Escape");
     if (info.project.name === "desktop") await expect(page.locator(".wx-loc", { hasText: f.location_id }).first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Ask the farm assistant" }).click();
+    await page.locator(".asst-fab").click();
     const chat = page.locator(".asst--pop");
     await expect(chat).toBeVisible();
     if (info.project.name === "desktop") {

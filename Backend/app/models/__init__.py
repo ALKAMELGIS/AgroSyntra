@@ -12,7 +12,7 @@ from app.models.agro import (
     Season,
     WeatherCache,
 )
-from app.models.ai import AgentAction, AssistantFile, FarmFact, PlantDetection
+from app.models.ai import AgentAction, AgentRecommendation, AssistantFile, FarmFact, PlantDetection
 from app.models.billing import (
     CreditPack,
     CreditTransaction,
@@ -74,6 +74,7 @@ __all__ = [
     "AssistantFile",
     "PlantDetection",
     "AgentAction",
+    "AgentRecommendation",
     "FarmFact",
     "FieldEnvProfile",
     "Alert",

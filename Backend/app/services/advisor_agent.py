@@ -82,7 +82,11 @@ something about the farm, call remember. Use the farm memory (<farm> memory) in 
 all its records. Users may name a place by it or by its name. For a question about one place call location_context \
 first. Name a place as "Pivot 1 (LOC-0003)" the first time. Always fill `locations` with the IDs the answer is about \
 (the map highlights them) and `confidence` with how recent, complete and direct the data is; never raise confidence \
-past what the data supports."""
+past what the data supports.
+- Your track record (<farm> track_record, and past_recommendations in location_context): how each kind of advice was \
+accepted and how it turned out (NDVI before and after). Learn from it: do not repeat advice that was rejected for a \
+place unless the data has changed, and say so when you do; when a similar recommendation worked or failed before, say \
+it in one clause; lower your confidence for a kind of advice that often turned out worse."""
 
 ANSWER_TOOL = {
     "name": "answer",
@@ -451,6 +455,9 @@ def _t_location(ctx: dict, a: dict) -> dict:
     al = db.scalars(select(Alert).where(Alert.org_id == org, Alert.field_id == f.id, Alert.created_at >= now - timedelta(days=14)).order_by(Alert.created_at.desc()).limit(8)).all()
     out["alerts_14d"] = [{"kind": x.kind, "severity": x.severity, "title": x.title, "date": x.created_at.date().isoformat()} for x in al]
     out["machinery"] = [{"name": m.name, "kind": m.kind} for m in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org, FleetAsset.field_id == f.id)).all()]
+    from app.services import recommendations
+
+    out["past_recommendations"] = recommendations.track_record(db, org, f.id).get("this_location", [])
     return out
 
 
@@ -1238,6 +1245,15 @@ def ask(
     content: list[dict] = []
     for media, data in (images or [])[:3]:
         content.append({"type": "image", "source": {"type": "base64", "media_type": media, "data": base64.b64encode(data).decode()}})
+    if farm:
+        try:  # the agent's own track record: how each kind of advice was received and turned out, recent rejections
+            from app.services import recommendations
+
+            tr = recommendations.track_record(db, org_id)
+            if tr["by_kind"] or tr["recent_rejections"]:
+                farm["track_record"] = tr
+        except Exception:  # noqa: BLE001 - the answer never depends on it
+            pass
     farm_json = json.dumps(farm, ensure_ascii=False, separators=(",", ":"), default=str)[:24_000] if farm else ""
     farm_block = f"<farm>{farm_json}</farm>\n" if farm_json else ""
     content.append({"type": "text", "text": f"<context>{head}</context>\n{farm_block}{files_ctx}\n\n{question[:3000]}"})

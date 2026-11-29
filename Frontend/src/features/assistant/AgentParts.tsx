@@ -4,6 +4,7 @@ import { useToast } from "@/design-system/components";
 import { api, download } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
+import { RecommendationsPane } from "./Recommendations";
 
 /** What the Advisor prepared: confirmed here, carried out on the server under the user's own role. */
 export type Command = {
@@ -173,6 +174,7 @@ export function ActivityPane() {
           {mem.data && mem.data.length === 0 && <li className="adv-mem-empty">{L("Nothing kept yet. Tell the Advisor “remember that …”.", "لا شيء محفوظ بعد. قل للمستشار «تذكّر أن …».")}</li>}
         </ul>
       </div>
+      <RecommendationsPane />
       <div className="adv-act-col">
         <h3><ClipboardCheck size={16} aria-hidden />{L("What the Advisor did", "ما نفّذه المستشار")}</h3>
         <p className="subtle">{L("Every record, job, crop, note and report it prepared: who asked, who confirmed.", "كل تسجيل وعمل ومحصول وملاحظة وتقرير جهّزه: من طلبه ومن أكّده.")}</p>
