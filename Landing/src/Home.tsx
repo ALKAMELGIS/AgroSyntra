@@ -217,7 +217,7 @@ function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
   return (
     <section id="devices" className="sec devices">
       <div className="sec-head reveal">
-        <p className="eyebrow"><i />{t.devEy}</p>
+        <p className="eyebrow">{t.devEy}</p>
         <h2>{t.devT} <em>{t.devT2}</em></h2>
         <p className="sec-lead">{t.devP}</p>
       </div>
@@ -260,7 +260,7 @@ function Chapters({ t, theme, lang }: { t: Copy; theme: string; lang: string }) 
   return (
     <section id="platform" className="sec chapters">
       <div className="sec-head reveal">
-        <p className="eyebrow"><i />{t.chEy}</p>
+        <p className="eyebrow">{t.chEy}</p>
         <h2>{t.chT} <em>{t.chT2}</em></h2>
       </div>
       <div className="ch-grid">
@@ -299,7 +299,7 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   return (
     <section id="pricing" className="sec">
       <div className="sec-head row-head reveal">
-        <div><p className="eyebrow"><i />{t.priceEy}</p><h2>{t.priceT}</h2></div>
+        <div><p className="eyebrow">{t.priceEy}</p><h2>{t.priceT}</h2></div>
         <div className="toggle glass"><button aria-pressed={!yearly} onClick={() => setYearly(false)}>{t.monthly}</button><button aria-pressed={yearly} onClick={() => setYearly(true)}>{t.yearly} <em>−17%</em></button></div>
       </div>
       {err && <p className="muted center">{t.priceErr}</p>}
@@ -376,7 +376,7 @@ export function Home() {
         <div className="chip glass c2" dir="ltr"><span>{t.chips[1][0]}</span><b>{t.chips[1][1]}</b></div>
         <div className="hero-in">
           <div className="hero-copy">
-            <p className="eyebrow"><i />{t.eyebrow}</p>
+            <p className="eyebrow">{t.eyebrow}</p>
             <h1>{t.h1a}<br /><em>{t.h1b}</em></h1>
           </div>
           <div className="hero-side">
