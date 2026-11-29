@@ -28,7 +28,7 @@ export function thumbPath(geom: GeoJSON.MultiPolygon, size = 44, pad = 4): strin
 
 export function ndviColor(v: number | null | undefined): string {
   if (v == null) return "#C3CAD4";
-  const stops = ["#A50026", "#D73027", "#F46D43", "#FDAE61", "#FEE08B", "#D9EF8B", "#A6D96A", "#66BD63", "#1A9850", "#006837"];
+  const stops = ["#A31A1A", "#D7261E", "#EF5A2A", "#F88B32", "#F5C33B", "#CFDC45", "#93CC4C", "#52B348", "#1E9A44", "#0B7036"];
   const t = Math.max(0, Math.min(0.999, v / 0.9));
   return stops[Math.floor(t * stops.length)];
 }

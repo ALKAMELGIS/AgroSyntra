@@ -15,7 +15,7 @@ describe("format", () => {
   });
   it("maps NDVI to ramp colours", () => {
     expect(ndviColor(null)).toBe("#C3CAD4");
-    expect(ndviColor(0.85)).toBe("#006837");
-    expect(ndviColor(0.05)).toBe("#A50026");
+    expect(ndviColor(0.85)).toBe("#0B7036");
+    expect(ndviColor(0.05)).toBe("#A31A1A");
   });
 });

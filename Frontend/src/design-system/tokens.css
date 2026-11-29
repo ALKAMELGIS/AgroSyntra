@@ -66,7 +66,7 @@
   --motion-base: 200ms;
   --motion-slow: 360ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ramp-ndvi: linear-gradient(90deg, #A50026, #D73027, #F46D43, #FDAE61, #FEE08B, #D9EF8B, #A6D96A, #66BD63, #1A9850, #006837);
+  --ramp-ndvi: linear-gradient(90deg, #A31A1A, #D7261E, #EF5A2A, #F88B32, #F5C33B, #CFDC45, #93CC4C, #52B348, #1E9A44, #0B7036);
   --ramp-ndmi: linear-gradient(90deg, #8C510A, #BF812D, #DFC27D, #F6E8C3, #C7EAE5, #80CDC1, #35978F, #01665E);
   --ramp-ndwi: linear-gradient(90deg, #F7FBFF, #DEEBF7, #C6DBEF, #9ECAE1, #6BAED6, #4292C6, #2171B5, #08519C, #08306B);
   --ramp-zones: linear-gradient(90deg, #E9D8A6, #C9D77E, #8CC46B, #4FA65F, #1F7A4D, #0B4F35, #06331F);

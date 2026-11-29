@@ -1,5 +1,5 @@
 {
- "about": "Index colour standard: every index is drawn in classes of exact ColorBrewer colours (colorbrewer2.org), one scheme per meaning, so a colour means the same thing everywhere. Classes are equal steps over the index's display range [lo, hi]; n = the palette's colours (10 for the diverging RdYlGn and BrBG, 9 for the sequential ones). Pixel colour = palette[min(n-1, floor(t*n))], t = (v-lo)/(hi-lo) clamped to 0..1; Contrast keeps the same classes over the field's own p2-p98. `flip` reverses the palette (high = dry, high = vegetation). `breaks` + the family's classes only name the classes (the name of the class a class's middle falls in). Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical.",
+ "about": "Index colour standard (RdYlGn made more saturated so classes read clearly over imagery; the others are exact ColorBrewer): every index is drawn in classes of exact ColorBrewer colours (colorbrewer2.org), one scheme per meaning, so a colour means the same thing everywhere. Classes are equal steps over the index's display range [lo, hi]; n = the palette's colours (10 for the diverging RdYlGn and BrBG, 9 for the sequential ones). Pixel colour = palette[min(n-1, floor(t*n))], t = (v-lo)/(hi-lo) clamped to 0..1; Contrast keeps the same classes over the field's own p2-p98. `flip` reverses the palette (high = dry, high = vegetation). `breaks` + the family's classes only name the classes (the name of the class a class's middle falls in). Shared by the API (rendering, reports) and the web app (map, legends): keep Frontend/src/features/fields/index-classes.json identical.",
  "families": {
   "vigour": {
    "en": "Plant vigour",
@@ -18,37 +18,37 @@
     {
      "en": "Very sparse",
      "ar": "متفرق جداً",
-     "color": "#D73027"
+     "color": "#D7261E"
     },
     {
      "en": "Sparse · stressed",
      "ar": "ضعيف · إجهاد",
-     "color": "#FC8D59"
+     "color": "#F88B32"
     },
     {
      "en": "Moderate",
      "ar": "متوسط",
-     "color": "#FEE08B"
+     "color": "#F5C33B"
     },
     {
      "en": "Good",
      "ar": "جيد",
-     "color": "#D9EF8B"
+     "color": "#CFDC45"
     },
     {
      "en": "Healthy",
      "ar": "سليم",
-     "color": "#91CF60"
+     "color": "#93CC4C"
     },
     {
      "en": "Very healthy",
      "ar": "سليم جداً",
-     "color": "#1A9850"
+     "color": "#1E9A44"
     },
     {
      "en": "Dense canopy",
      "ar": "غطاء كثيف",
-     "color": "#006837"
+     "color": "#0B7036"
     }
    ],
    "smooth": [
@@ -905,16 +905,16 @@
    "en": "Vigour",
    "ar": "قوة النمو",
    "colors": [
-    "#A50026",
-    "#D73027",
-    "#F46D43",
-    "#FDAE61",
-    "#FEE08B",
-    "#D9EF8B",
-    "#A6D96A",
-    "#66BD63",
-    "#1A9850",
-    "#006837"
+    "#A31A1A",
+    "#D7261E",
+    "#EF5A2A",
+    "#F88B32",
+    "#F5C33B",
+    "#CFDC45",
+    "#93CC4C",
+    "#52B348",
+    "#1E9A44",
+    "#0B7036"
    ]
   },
   "YlGn": {
