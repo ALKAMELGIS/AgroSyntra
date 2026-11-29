@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
-import { ActivityPane, TodayBar, type Command } from "./AgentParts";
+import { ActivityPane, type Command } from "./AgentParts";
 import { highlightLocations } from "./mapLink";
 import "./assistant.css";
 
@@ -426,7 +426,6 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       </div>
       {msgs.length === 0 && !busy && (
         <div className="asst-start" data-no-i18n>
-          <TodayBar />
           <div className="asst-quick">
             <button type="button" onClick={() => ask(starters[0])}><ClipboardCheck size={16} aria-hidden />{ar ? "اليوم" : "Today"}</button>
             <button type="button" onClick={() => void planWeek()} disabled={planning}>{planning ? <Loader2 size={16} className="spin" aria-hidden /> : <Droplets size={16} aria-hidden />}{ar ? "الري" : "Irrigation"}</button>
