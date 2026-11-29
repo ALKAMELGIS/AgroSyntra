@@ -46,7 +46,9 @@ for (const lang of ["en", "ar"] as const) {
     await page.keyboard.press("Escape");
     if (info.project.name === "desktop") await expect(page.locator(".wx-loc", { hasText: f.location_id }).first()).toBeVisible();
 
-    await page.locator(".asst-fab").click();
+    // the launcher floats over the map on desktop and tablet; on phones the Advisor is in the bottom bar, so open it directly
+    if (await page.locator(".asst-fab").isVisible()) await page.locator(".asst-fab").click();
+    else await page.evaluate(() => window.dispatchEvent(new CustomEvent("ags:assistant", { detail: "" })));
     const chat = page.locator(".asst--pop");
     await expect(chat).toBeVisible();
     if (info.project.name === "desktop") {
@@ -57,7 +59,7 @@ for (const lang of ["en", "ar"] as const) {
       expect(tools.x + tools.width <= c.x || tools.x >= c.x + c.width, "the map tools stay clear of the conversation").toBe(true);
     }
     await chat.locator("textarea, input[type=text]").first().fill(T("Why is it falling?", "لماذا ينخفض؟"));
-    await chat.getByRole("button", { name: "Send" }).click();
+    await chat.locator(".asst-send").click();
     const loc = chat.locator(".adv-loc", { hasText: f.location_id });
     await expect(loc).toBeVisible();
     await expect(chat.locator(".adv-conf.is-medium")).toContainText(T("Medium confidence", "ثقة متوسطة"));

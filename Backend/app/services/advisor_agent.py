@@ -307,8 +307,8 @@ TOOLS = [
     },
     {
         "name": "farm_table",
-        "description": "A table of the whole farm shown in the answer (with an Excel copy): 'fields' (crop, area, NDVI and its 30-day change, NDMI, alerts this week), 'work' (jobs done last 7 days, planned next 7, overdue, per field), 'water' (last 30 days: crop need mm, irrigation mm, ratio, m³ pumped). Use for questions about several fields at once.",
-        "input_schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "enum": ["fields", "work", "water"]}}},
+        "description": "A table of the whole farm shown in the answer (with an Excel copy): 'fields' (crop, area, NDVI and its 30-day change, NDMI, alerts this week), 'work' (jobs done last 7 days, planned next 7, overdue, per field), 'water' (last 30 days: crop need mm, irrigation mm, ratio, m³ pumped), 'locations' (every field and greenhouse by Location ID: NDVI, 30-day change, 14-day outlook, alerts, silent sensors, late work and why each needs attention — for comparing places or 'what needs attention'). Use for questions about several fields at once.",
+        "input_schema": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "enum": ["fields", "work", "water", "locations"]}}},
     },
     {
         "name": "remember",

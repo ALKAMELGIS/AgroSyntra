@@ -16,11 +16,16 @@ from sqlalchemy.orm import Session
 
 from app.models import Alert, Field, FieldSeason, IndexObservation, Operation
 
-KINDS = ("fields", "work", "water")
+KINDS = ("fields", "work", "water", "locations")
 T = {
     "fields": {"en": "Fields now", "ar": "الحقول الآن"},
     "work": {"en": "Work, last 7 and next 7 days", "ar": "الأعمال: آخر 7 أيام والقادمة 7"},
     "water": {"en": "Water, last 30 days", "ar": "الماء: آخر 30 يوماً"},
+    "locations": {"en": "Locations side by side", "ar": "المواقع جنباً إلى جنب"},
+    "loc": {"en": "Location ID", "ar": "رمز الموقع"},
+    "outlook": {"en": "NDVI in 14 d", "ar": "NDVI بعد 14 يوماً"},
+    "silent": {"en": "Silent sensors", "ar": "حساسات صامتة"},
+    "attention": {"en": "Needs attention", "ar": "يحتاج انتباهاً"},
     "field": {"en": "Field", "ar": "الحقل"},
     "crop": {"en": "Crop", "ar": "المحصول"},
     "area": {"en": "Area ha", "ar": "المساحة هـ"},
@@ -121,6 +126,20 @@ def table(db: Session, org_id: uuid.UUID, kind: str, lang: str = "en") -> dict:
                     "m3": round(given / max(float(p["config"]["efficiency"] or 1), 0.01) * f.area_ha * 10, 0),
                 }
             )
+    elif kind == "locations":
+        from app.services import locations
+
+        cols = [("loc", False), ("field", False), ("crop", False), ("ndvi", True), ("chg", True), ("outlook", True), ("alerts", True), ("silent", True), ("late", True), ("attention", False)]
+        ar = lang == "ar"
+        rows = [
+            {
+                "loc": r["location_id"], "field": r["name"], "crop": r["crop"], "ndvi": r["ndvi"], "chg": r["ndvi_change_30d"],
+                "outlook": r["outlook"].get("ndvi_in_14_days") if r["outlook"].get("available") else None, "alerts": r["alerts_14d"],
+                "silent": r["sensors_silent"], "late": r["late_work"], "attention": "; ".join(locations.REASONS[k][1 if ar else 0] for k in r["attention"]),
+            }
+            for r in locations.overview(db, org_id)["rows"]
+        ]
+        rows.sort(key=lambda r: (not r["attention"], r["loc"] or ""))
     else:
         raise ValueError(f"Unknown table {kind}")
     return {"kind": kind, "title": t(kind, lang), "columns": [{"key": k, "label": t(k, lang), "num": n} for k, n in cols], "rows": rows}

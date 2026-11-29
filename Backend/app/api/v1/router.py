@@ -21,6 +21,7 @@ from app.api.v1 import (
     rotation,
     sensors,
     greenhouses,
+    locations_api,
     spectral,
     telemetry,
     yields,
@@ -49,6 +50,7 @@ for module in (
     rotation,
     sensors,
     greenhouses,
+    locations_api,
     openlandmap,
     telemetry,
 ):

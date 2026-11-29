@@ -1165,6 +1165,7 @@ const DEERE: Record<string, string> = {
   "Field of this machine": "حقل هذه الآلية", "The field it works in; it shows on that field's page": "الحقل الذي تعمل فيه، وتظهر في صفحته",
   "Houses": "البيوت", "Greenhouses": "البيوت المحمية",
   "A field sensor stopped reporting": "توقف حساس في الحقل عن الإرسال", "Planned work is late": "عمل مخطط متأخر",
+  "Locations": "المواقع",
 };
 
 export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

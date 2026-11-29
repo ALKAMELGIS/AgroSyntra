@@ -13,6 +13,7 @@ const FieldsWorkspace = lazy(pages.fields);
 const OperationsPage = lazy(pages.operations);
 const TrialsPage = lazy(pages.trials);
 const AnalyticsPage = lazy(pages.analytics);
+const LocationsPage = lazy(pages.locations);
 const BillingPage = lazy(pages.billing);
 const TeamPage = lazy(pages.team);
 const SettingsPage = lazy(pages.settings);
@@ -67,6 +68,7 @@ export function App() {
           <Route path="/operations" element={<OperationsPage />} />
           <Route path="/trials" element={<TrialsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/locations" element={<LocationsPage />} />
           <Route path="/assistant/*" element={<AssistantPage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/team" element={<TeamPage />} />
