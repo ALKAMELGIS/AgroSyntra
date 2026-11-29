@@ -605,3 +605,7 @@
 .rec-fb { margin: 0; width: 100%; font-size: 12px; color: var(--text-3); }
 .rec-meas { margin: 0; font-size: 12px; color: var(--text-2); }
 .adv-activity .rec-pane { grid-column: 1 / -1; }
+
+/* a field or greenhouse page covers the map's end edge on tablets: the launcher would sit on its content, and the page
+   has its own "Ask about this field" button, so the launcher steps aside */
+@media (max-width: 1279px) { .shell:has(.wx--detail) .asst-fab:not(.on) { display: none; } }

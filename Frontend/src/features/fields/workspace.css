@@ -2291,3 +2291,8 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 /* Location ID (LOC-0042): the permanent key of a field, on its row and its page */
 .wx-loc { margin-inline-end: 6px; padding: 0 5px; border-radius: 5px; background: var(--surface-sunken); color: var(--text-2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fdx-loc { padding: 1px 7px; border-radius: 6px; background: var(--surface-sunken); color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* tablets: the field's tabs fit on one line where they can; below that they scroll with the edge fade */
+@media (min-width: 721px) and (max-width: 1180px) {
+  .fdx-tabs .tab, .fdx--page .fdx-tabs .tab { padding-inline: 8px; font-size: 13px; }
+}
