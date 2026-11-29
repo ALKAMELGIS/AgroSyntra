@@ -458,7 +458,47 @@ def _t_location(ctx: dict, a: dict) -> dict:
     from app.services import recommendations
 
     out["past_recommendations"] = recommendations.track_record(db, org, f.id).get("this_location", [])
+    out["outlook"] = ndvi_outlook(db, f.id)
+    if (f.irrigation or "").lower() not in ("", "rainfed"):
+        try:
+            p = irrigation.plan(db, f, date.today())
+            out["water"] = {"status": p.get("status"), "soil_water_pct": (p.get("soil") or {}).get("soil_water_pct"), "next_7_days": p.get("week")}
+        except Exception:  # noqa: BLE001 - the water plan needs the weather service
+            out["water"] = {"note": "water balance unavailable now"}
     return out
+
+
+def ndvi_outlook(db: Session, field_id: uuid.UUID, days: int = 45, ahead: int = 14) -> dict:
+    """Where the field's NDVI is heading: a straight line through the last ``days`` of clear images, carried ``ahead``
+    days. Given only with at least 4 images and a line that explains most of the variation (r² ≥ 0.5); otherwise it says
+    why there is no outlook. A trend, not a crop model: weather, irrigation and harvest can break it."""
+    rows = db.scalars(
+        select(IndexObservation).where(IndexObservation.field_id == field_id, IndexObservation.index == "ndvi", IndexObservation.mean.is_not(None),
+                                       IndexObservation.acquired_on >= date.today() - timedelta(days=days)).order_by(IndexObservation.acquired_on)
+    ).all()
+    if len(rows) < 4:
+        return {"available": False, "reason": f"only {len(rows)} clear image(s) in the last {days} days (4 needed)"}
+    t0 = rows[0].acquired_on
+    xs = [(r.acquired_on - t0).days for r in rows]
+    ys = [r.mean for r in rows]
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    if sxx == 0:
+        return {"available": False, "reason": "the images are all from one day"}
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True)) / sxx
+    icpt = my - slope * mx
+    ss_tot = sum((y - my) ** 2 for y in ys)
+    ss_res = sum((y - (icpt + slope * x)) ** 2 for x, y in zip(xs, ys, strict=True))
+    r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 1.0
+    if r2 < 0.5:
+        return {"available": False, "reason": f"no clear trend (r² {r2:.2f} from {n} images)", "images": n}
+    x_end = (date.today() - t0).days + ahead
+    return {
+        "available": True, "method": f"linear trend of {n} Sentinel-2 images over {days} days", "images": n, "r2": round(r2, 2),
+        "slope_per_week": round(slope * 7, 3), "latest": round(ys[-1], 3), f"ndvi_in_{ahead}_days": round(max(-1.0, min(1.0, icpt + slope * x_end)), 3),
+        "limits": "a trend, not a crop model: weather, irrigation, cutting or harvest change it",
+    }
 
 
 def _costs(ops: list) -> dict | None:

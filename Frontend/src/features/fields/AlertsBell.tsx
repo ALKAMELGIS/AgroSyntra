@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, FileDown, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X, Activity } from "lucide-react";
+import { Bell, CalendarClock, CheckCheck, FileDown, MapPin, RadioTower, MailWarning, ClipboardCheck, CloudRain, Droplets, Flame, Fuel, ImageIcon, MapPinOff, Moon, RefreshCw, Settings2, Snowflake, Timer, TrendingDown, Waves, Wind, WifiOff, X, Activity } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import "./alerts.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -7,10 +7,11 @@ import { Button, Modal, useToast } from "@/design-system/components";
 import { api, download } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { focusLocation } from "@/features/assistant/mapLink";
 import { errorMessage } from "@/lib/hooks";
 
 export type AlertT = {
-  id: string; field_id: string | null; field_name: string; kind: string; severity: "info" | "warning" | "critical"; title: string; body: string;
+  id: string; field_id: string | null; field_name: string; location_id?: string | null; bbox?: [number, number, number, number] | null; kind: string; severity: "info" | "warning" | "critical"; title: string; body: string;
   data: Record<string, unknown>; created_at: string; read: boolean;
 };
 type AlertList = { items: AlertT[]; unread: number; last_scan: string | null; last_result: Record<string, number> | null };
@@ -26,6 +27,8 @@ const KIND: Record<string, { icon: ReactNode; label: string }> = {
   frost: { icon: <Snowflake size={15} />, label: "Frost" },
   wind: { icon: <Wind size={15} />, label: "Strong wind" },
   rain: { icon: <CloudRain size={15} />, label: "Heavy rain" },
+  sensor_silent: { icon: <RadioTower size={15} />, label: "A field sensor stopped reporting" },
+  operation_overdue: { icon: <CalendarClock size={15} />, label: "Planned work is late" },
   fleet_geofence: { icon: <MapPinOff size={15} />, label: "Machine left the farm" },
   fleet_idle: { icon: <Timer size={15} />, label: "Machine idling with the engine on" },
   fleet_fuel: { icon: <Fuel size={15} />, label: "Low fuel" },
@@ -189,10 +192,18 @@ export function AlertsBell({ onOpenField, variant = "top", label }: { onOpenFiel
                     <span className="al-txt">
                       <b>{a.title}</b>
                       <span>{a.body}</span>
-                      <small>{a.field_name && `${a.field_name} · `}{ago(a.created_at)}</small>
+                      <small>{a.location_id && <span className="al-loc" dir="ltr">{a.location_id}</span>}{a.field_name && `${a.field_name} · `}{ago(a.created_at)}</small>
                     </span>
                     {!a.read && <i className="al-dot" aria-hidden />}
                   </button>
+                  {a.field_id && a.bbox && a.location_id && (
+                    <button type="button" className="al-sheet" onClick={() => {
+                      setOpen(false);
+                      if (!focusLocation({ location_id: a.location_id!, field_id: a.field_id!, name: a.field_name, bbox: a.bbox! })) onOpenField(a.field_id!);
+                    }}>
+                      <MapPin size={14} /> Show on map
+                    </button>
+                  )}
                   {(a.kind === "vegetation_drop" || a.kind === "moisture_drop") && (
                     <button type="button" className="al-sheet" onClick={() => void download(`/alerts/${a.id}/scouting?lang=${currentLang() === "ar" ? "ar" : "en"}`, `scouting-${a.field_name || "field"}.pdf`).catch((e) => toast(errorMessage(e), true))}>
                       <FileDown size={14} /> Scouting sheet{Array.isArray(a.data.points) && a.data.points.length ? ` · ${a.data.points.length}` : ""}

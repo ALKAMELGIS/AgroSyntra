@@ -17,7 +17,7 @@ from app.core.permissions import Perm
 from app.db.compat import json_list_has
 from app.db.session import SessionLocal
 from app.models import Alert, AlertPreference, Field, MonitoringState
-from app.services import monitoring
+from app.services import geo, monitoring
 
 router = APIRouter(tags=["alerts"])
 
@@ -25,11 +25,14 @@ PREF_KEYS = set(monitoring.DEFAULT_PREFS)
 CHOICES = {"whatsapp_min": ("warning", "critical"), "lang": ("ar", "en")}
 
 
-def _out(a: Alert, uid: uuid.UUID, names: dict) -> dict:
+def _out(a: Alert, uid: uuid.UUID, names: dict, locs: dict | None = None) -> dict:
+    loc = (locs or {}).get(a.field_id) or {}
     return {
         "id": str(a.id),
         "field_id": str(a.field_id) if a.field_id else None,
         "field_name": names.get(a.field_id, ""),
+        "location_id": loc.get("location_id"),
+        "bbox": loc.get("bbox"),
         "kind": a.kind,
         "severity": a.severity,
         "title": a.title,
@@ -67,11 +70,14 @@ def list_alerts(ctx: OrgContext = Depends(require(Perm.fields_read)), field_id: 
     if unread:
         rows = [a for a in rows if uid not in (a.read_by or [])][:limit]
     fids = {a.field_id for a in rows if a.field_id}
-    names = {i: n for i, n in ctx.db.execute(select(Field.id, Field.name).where(Field.id.in_(fids))).all()} if fids else {}
+    fl = ctx.db.scalars(select(Field).where(Field.id.in_(fids))).all() if fids else []
+    names = {f.id: f.name for f in fl}
+    # each alert's location: its Location ID and the box the map zooms to
+    locs = {f.id: {"location_id": f.location_id, "bbox": [round(v, 6) for v in geo.from_db(f.geom).bounds]} for f in fl}
     unread_n = ctx.db.scalar(select(func.count()).select_from(Alert).where(Alert.org_id == ctx.org.id, ~json_list_has(Alert.read_by, uid), *([Alert.kind.not_in(muted)] if muted else [])))
     st = ctx.db.scalar(select(MonitoringState).where(MonitoringState.org_id == ctx.org.id))
     return {
-        "items": [_out(a, ctx.user.id, names) for a in rows],
+        "items": [_out(a, ctx.user.id, names, locs) for a in rows],
         "unread": unread_n or 0,
         "last_scan": st.last_run_at.isoformat() if st and st.last_run_at else None,
         "last_result": st.last_result if st else None,

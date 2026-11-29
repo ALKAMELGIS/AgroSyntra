@@ -47,6 +47,8 @@ DEFAULT_PREFS: dict = {
     "frost": True,
     "wind": True,
     "rain": True,
+    "sensor_silent": True,
+    "operation_overdue": True,
     "email": False,
     "drop_ndvi": 0.10,
     "drop_area_pct": 5.0,
@@ -73,6 +75,8 @@ KIND_FOR_PREF = {
     "frost": "frost",
     "wind": "wind",
     "rain": "rain",
+    "sensor_silent": "sensor_silent",
+    "operation_overdue": "operation_overdue",
     "fleet_geofence": "fleet_geofence",
     "fleet_idle": "fleet_idle",
     "fleet_fuel": "fleet_fuel",
@@ -339,6 +343,56 @@ def _irrigation_alerts(db: Session, org_id, fields: list[Field], today: date) ->
     return n
 
 
+SILENT_HOURS = 24
+OVERDUE_DAYS = 2
+
+
+def _location_alerts(db: Session, org_id, fields: list[Field], today: date) -> int:
+    """Alerts about a location's own records: a sensor on the field that stopped reporting, and planned work that is
+    late. Each names the field's Location ID; one alert per station per day and one per late job."""
+    from app.models import Operation, SensorStation
+
+    by_id = {f.id: f for f in fields}
+    now = datetime.now(UTC)
+    n = 0
+    for s_ in db.scalars(select(SensorStation).where(SensorStation.org_id == org_id, SensorStation.field_id.in_(list(by_id)))).all():
+        last = s_.last_communication
+        if last is None:
+            continue  # never reported: a setup matter, not an outage
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=UTC)
+        hours = (now - last).total_seconds() / 3600
+        if hours < SILENT_HOURS:
+            continue
+        f = by_id[s_.field_id]
+        name = s_.name or s_.external_id
+        if _add(
+            db, org_id, f"sensor_silent:{s_.id}:{today.isoformat()}", field_id=f.id, kind="sensor_silent", severity="critical" if hours >= 72 else "warning",
+            title=f"{name} on {f.name} ({f.location_id}) has not reported for {hours:.0f} h",
+            body=f"Last data {last.strftime('%Y-%m-%d %H:%M')} UTC. Readings for this location are missing until it reports again: check power, signal and the logger.",
+            data={"location_id": f.location_id, "station": name, "last_contact": last.isoformat(), "silent_hours": round(hours)},
+        ):
+            n += 1
+    late = db.scalars(
+        select(Operation).where(
+            Operation.org_id == org_id, Operation.field_id.in_(list(by_id)), Operation.status.in_(("planned", "in_progress")),
+            Operation.planned_date.is_not(None), Operation.planned_date <= today - timedelta(days=OVERDUE_DAYS),
+        )
+    ).all()
+    for o in late:
+        f = by_id[o.field_id]
+        days = (today - o.planned_date).days
+        if _add(
+            db, org_id, f"operation_overdue:{o.id}", field_id=f.id, kind="operation_overdue", severity="critical" if days >= 7 else "warning",
+            title=f"{o.kind.capitalize()} on {f.name} ({f.location_id}) is {days} days late",
+            body=f"Planned for {o.planned_date.isoformat()}, not marked done. Mark it done, move it or cancel it.",
+            data={"location_id": f.location_id, "operation_id": str(o.id), "operation": o.kind, "planned": o.planned_date.isoformat(), "days_late": days},
+        ):
+            n += 1
+    db.commit()
+    return n
+
+
 def first_scan(field_id: uuid.UUID) -> None:
     """A field that was just drawn or imported: read its recent clear images now, so its satellite analysis shows on the map
     right away instead of after the next scheduled run (or only once someone opens the field). Runs after the response."""
@@ -373,6 +427,7 @@ def scan_org(db: Session, org_id: uuid.UUID, today: date | None = None) -> dict:
     if fields:
         res["alerts"] += _weather_alerts(db, org_id, fields, th, today)
         res["alerts"] += _irrigation_alerts(db, org_id, fields, today)
+        res["alerts"] += _location_alerts(db, org_id, fields, today)
     st = db.scalar(select(MonitoringState).where(MonitoringState.org_id == org_id))
     if st is None:
         st = MonitoringState(org_id=org_id)

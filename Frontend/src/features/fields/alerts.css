@@ -93,3 +93,4 @@
 .al-sheet:hover { background: var(--surface-2); color: var(--text); }
 .al-sheet:focus-visible { outline: 1px solid var(--accent); }
 [dir="rtl"] .al-sheet { margin: -4px 52px 6px 0; }
+.al-loc { margin-inline-end: 6px; padding: 0 5px; border-radius: 5px; background: var(--surface-sunken); color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
