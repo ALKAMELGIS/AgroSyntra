@@ -1,24 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { APP, collectErrors, login } from "./helpers";
+
+// the guide as a book: it opens, the contents jump to a chapter, chapter 2 shows the user's own field in the chosen
+// index (a real image) with its classes, and the pages turn both ways; no sideways scroll
 for (const lang of ["en", "ar"])
-// the guide: reading the map, each index family with its five classes, the season steps; no sideways scroll
-test(`guide ${lang}`, async ({ page }, info) => {
+test(`guide book ${lang}`, async ({ page }, info) => {
   const errors = collectErrors(page);
   await login(page);
   await page.addInitScript((l) => localStorage.setItem("ags.lang", l), lang);
   await page.goto(`${APP}/guide`);
-  await page.waitForTimeout(2500);
-  await expect(page.locator(".gd-hero h1")).toBeVisible();
-  await page.locator(".gd-parts-grid button").nth(6).click(); // Operations
-  await expect(page.locator(".gd-part h3")).toHaveText(lang === "ar" ? "العمليات" : "Operations");
-  await expect(page.locator(".gd-part li")).toHaveCount(3);
-  await page.locator(".gd-tabs button").nth(3).click();
-  await page.locator(".gd-steps button").nth(2).click();
-  await page.waitForTimeout(500);
-  await expect(page.locator(".gd-ix h3")).toHaveText("NDMI"); // the canopy-water family opens on NDMI
-  await expect(page.locator(".gd-classes li")).toHaveCount(5);
-  await expect(page.locator(".gd-steps button").nth(2)).toHaveAttribute("aria-current", "step");
-  const sw = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(sw).toBeLessThanOrEqual(1);
+  const wide = info.project.name === "desktop";
+  await page.locator(".bk-open").click();
+  if (wide) {
+    await page.locator(".bk-toc button").nth(1).click(); // Your field in colours
+  } else {
+    await page.locator(".bk-toc button").nth(1).click();
+  }
+  await expect(page.locator(".bk-real select")).toBeVisible();
+  if (wide) await expect(page.locator(".bk-classes li").first()).toBeVisible(); // the classes face the image
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: `test-results/guide-${lang}-${info.project.name}.png` });
+  await page.locator(".bk-bar .is-next").click();
+  await page.locator(".bk-bar button").first().click();
+  await expect(page.locator(".bk-real select")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
