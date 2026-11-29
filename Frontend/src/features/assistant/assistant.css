@@ -683,3 +683,27 @@
 .asst--pop .asst-quick { flex-wrap: nowrap; }
 .asst--pop .asst-quick button { padding: 0 12px; }
 .asst--pop .asst-quick button svg:not(.spin) { display: none; }
+
+/* ---------- the bottom of the start screen, one calm block: a quiet notice line, soft suggestion chips, and the message
+   card (neutral border, soft shadow, tools under the text) — no stacked outlined boxes */
+.asst-start { gap: 8px; align-items: stretch; }
+.adv-wait { border: 0; background: none; border-radius: 12px; }
+.adv-wait.is-open { background: var(--surface-2, #F4F5F4); }
+.adv-wait-bar { height: 36px; padding: 0 6px; gap: 8px; font-size: 13px; color: var(--text-2); }
+.adv-wait-bar span { color: var(--text); font-weight: 500; }
+.adv-wait-bar b { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+.adv-wait-bar em { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 12.5px; font-weight: 500; color: #1E5A3C; }
+.adv-wait-bar em svg { color: currentColor; }
+.adv-wait-bar:hover span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong, var(--border)); }
+[data-theme="dark"] .adv-wait-bar em { color: #7CC49B; }
+.asst-quick { justify-content: flex-start; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
+.asst-quick::-webkit-scrollbar { display: none; }
+.asst-quick button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--text) 6%, var(--surface)); color: var(--text); font-size: 13px; font-weight: 500; }
+.asst-quick button:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface)); border: 0; }
+.asst-compose.is-box { border: 1px solid var(--border); border-radius: 20px; padding: 6px 6px 6px 8px;
+  box-shadow: 0 1px 2px rgba(14, 18, 16, .04), 0 6px 20px rgba(14, 18, 16, .06); }
+.asst-compose.is-box:focus-within { border-color: var(--border-strong, #C9CFCB); box-shadow: 0 1px 2px rgba(14, 18, 16, .05), 0 8px 24px rgba(14, 18, 16, .09); }
+.asst-compose.is-box .asst-tool { color: var(--text-3); border-radius: 10px; }
+.asst-compose.is-box .asst-send { background: #1E5A3C; }
+.asst-compose.is-box .asst-send:disabled { background: var(--surface-2, #EEF0EF); color: var(--text-3); }
+[data-theme="dark"] .asst-compose.is-box { box-shadow: none; }

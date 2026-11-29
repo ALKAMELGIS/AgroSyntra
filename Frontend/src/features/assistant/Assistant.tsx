@@ -475,7 +475,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <form className="asst-compose is-box" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
         <div className={`asst-input ${listening ? "is-listening" : ""}`}>
           <textarea ref={input} rows={1} value={q} dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} maxLength={2000}
-            placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "رسالة" : "Message"}
+            placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "اسأل عن مزرعتك" : "Ask about your farm"}
             aria-label="Message" onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
           <button type="button" className="asst-tool" onClick={() => picker.current?.click()} aria-label="Attach a file" title={ar ? "إرفاق ملف: Excel، CSV، Word، PDF، نص أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={20} /></button>

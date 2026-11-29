@@ -150,7 +150,7 @@ export function TodayBar() {
   return (
     <section className={`adv-wait${open ? " is-open" : ""}`} data-no-i18n>
       <button type="button" className="adv-wait-bar" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <b className="num">{items.length}</b><span>{L("Waiting for your OK", "بانتظار موافقتك")}</span><ChevronDown size={16} aria-hidden />
+        <b className="num">{items.length}</b><span>{L("Waiting for your OK", "بانتظار موافقتك")}</span><em>{open ? L("Hide", "إخفاء") : L("Review", "راجِع")}<ChevronDown size={14} aria-hidden /></em>
       </button>
       {open && <Commands items={items} title="" />}
     </section>
