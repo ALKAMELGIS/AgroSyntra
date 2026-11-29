@@ -25,13 +25,14 @@ def test_classes_cover_every_index_and_value():
 
 def test_published_breaks():
     # each ColorBrewer class is named by the published class its middle falls in
-    assert ic.classify("ndvi", -0.1)["en"] == "Bare soil"  # below the range: the first class
-    assert ic.classify("ndvi", 0.05)["en"] == "Bare soil"
+    # five classes per index (the zone colours): each named by the published class its middle falls in
+    assert ic.classify("ndvi", -0.1)["en"] == "Very sparse"  # below the range: the first class (0–0.2)
+    assert ic.classify("ndvi", 0.05)["en"] == "Very sparse"
     assert ic.classify("ndvi", 0.3)["en"].startswith("Sparse")
-    assert ic.classify("ndvi", 0.65)["en"] == "Healthy"
+    assert ic.classify("ndvi", 0.65)["en"] == "Very healthy"
     assert ic.classify("ndvi", 0.85)["en"] == "Dense canopy"
     assert ic.classify("ndmi", 0.05)["en"] == "Water stress"
-    assert ic.classify("ndmi", 0.5)["en"] == "Good"
+    assert ic.classify("ndmi", 0.5)["en"] == "Very wet"
     assert ic.classify("msi", 1.5)["en"] == "High water stress"  # MSI: higher is drier
     assert ic.classify("ndwi", 0.6)["en"] == "Open water"
-    assert ic.classify("reci", 2.0)["en"] == "2 – 2.667"  # no published names: the class's values
+    assert ic.classify("reci", 2.0)["en"] == "1.2 – 2.4"  # no published names: the class's values

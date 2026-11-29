@@ -17,8 +17,8 @@ for (const lang of ["en", "ar"] as const) {
     const scale = page.locator(".ixd-legend .ix-scale.is-interactive").first();
     await expect(scale).toBeAttached({ timeout: 30000 });
     const bands = scale.locator("button.ix-scale-band");
-    expect(await bands.count()).toBeGreaterThanOrEqual(9);
-    const band = bands.nth(7);
+    expect(await bands.count()).toBe(5); // the five zone classes
+    const band = bands.nth(3);
     await band.evaluate((e: HTMLElement) => e.click()); // the field sheet can cover the dock on small screens
     await expect(band).toHaveAttribute("aria-pressed", "true");
     await expect(scale).toHaveClass(/is-filtered/);
@@ -30,8 +30,8 @@ for (const lang of ["en", "ar"] as const) {
       await page.screenshot({ path: `/tmp/claude-0/cf-${lang}.png` });
     }
     // a second class adds to it; the × shows every class again
-    await bands.nth(8).evaluate((e: HTMLElement) => e.click());
-    await expect(bands.nth(8)).toHaveAttribute("aria-pressed", "true");
+    await bands.nth(4).evaluate((e: HTMLElement) => e.click());
+    await expect(bands.nth(4)).toHaveAttribute("aria-pressed", "true");
     await chip.getByRole("button").evaluate((e: HTMLElement) => e.click());
     await expect(scale).not.toHaveClass(/is-filtered/);
     await expect(chip).toHaveCount(0);

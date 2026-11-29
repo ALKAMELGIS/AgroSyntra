@@ -590,32 +590,33 @@ def test_index_known_answers_and_bounds():
 
 
 def test_every_index_is_drawn_in_colorbrewer_classes():
+    """One standard for every index: the five zone classes (RdYlGn 5), red at the poor end, equal steps over the
+    range; a pixel takes exactly its class colour."""
     from app.services import index_classes as ic
 
     pals = ic.table()["palettes"]
-    rdylgn = pals["RdYlGn"]["colors"]
+    five = pals["RdYlGn5"]["colors"]
+    assert five == ["#D73027", "#FC8D59", "#FEE08B", "#91CF60", "#1A9850"]
     for ix in indices.INDEX_DEFS:
         sc = ic.scheme(ix)
-        assert sc and sc["palette"] in pals, f"{ix} has no ColorBrewer palette"
-        colors = pals[sc["palette"]]["colors"][::-1] if sc["flip"] else pals[sc["palette"]]["colors"]
-        assert [c["color"] for c in sc["classes"]] == colors and sc["n"] in (9, 10)
+        assert sc and sc["palette"] == "RdYlGn5" and sc["n"] == 5, ix
+        colors = five[::-1] if sc["flip"] else five
+        assert [c["color"] for c in sc["classes"]] == colors
         lo, hi = sc["range"]
         edges = [c["lo"] for c in sc["classes"][1:]]
-        assert edges == pytest.approx([lo + (hi - lo) * i / sc["n"] for i in range(1, sc["n"])], abs=1e-5)  # equal steps
+        assert edges == pytest.approx([lo + (hi - lo) * i / 5 for i in range(1, 5)], abs=1e-5)  # equal steps
         ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
         assert set(ramp) == set(colors) and len(ramp) == ic.STEPS  # only class colours, no blends
-    ndvi = ic.scheme("ndvi")
-    assert ndvi["range"] == (0.0, 1.0) and [c["color"] for c in ndvi["classes"]] == rdylgn and ndvi["classes"][3]["lo"] == pytest.approx(0.3)
-    for ix, pal, n in [("ndre", "YlGn", 9), ("ndmi", "BrBG", 10), ("ndwi", "Blues", 9), ("bsi", "YlOrBr", 9), ("si", "YlOrRd", 9), ("psri", "RdPu", 9), ("msi", "BrBG", 10), ("lai", "YlGn", 9)]:
-        sc = ic.scheme(ix)
-        assert sc["palette"] == pal and len(ic.legend_colors(ix)) == n, ix
-    assert ic.scheme("msi")["classes"][0]["color"] == "#003C30" and ic.label("msi") == "ColorBrewer BrBG (reversed) · 10 classes"
-    # a pixel takes exactly its class colour: t = (v − lo)/(hi − lo) → palette[min(n − 1, floor(t·n))]
-    v = np.array([[0.0, 0.05, 0.149, 0.15, 0.55, 0.999, 1.0, 1.3]], np.float32)
+    # red is always the poor end: high bare soil, salinity, stress pigments and MSI dryness are red
+    for ix in ("bsi", "si", "psri", "msi"):
+        assert ic.scheme(ix)["classes"][-1]["color"] == "#D73027", ix
+    for ix in ("ndvi", "ndmi", "ndre", "lai", "fvc"):
+        assert ic.scheme(ix)["classes"][-1]["color"] == "#1A9850", ix
+    v = np.array([[0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0, 1.3]], np.float32)  # the middle of each class and the ends
     from PIL import Image
 
     png = indices.colorize(v, np.ones_like(v, bool), indices.abs_ramp("ndvi"), 0.0, 1.0, upscale=1)
     img = Image.open(io.BytesIO(png)).convert("RGBA")
     got = ["#{:02X}{:02X}{:02X}".format(*img.getpixel((i, 0))[:3]) for i in range(v.shape[1])]
-    want = [rdylgn[min(9, int(max(0, min(1, x)) * 10))] for x in v[0]]
+    want = [five[min(4, int(max(0, min(1, x)) * 5))] for x in v[0]]
     assert got == want

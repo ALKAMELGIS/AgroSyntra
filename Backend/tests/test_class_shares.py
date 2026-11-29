@@ -24,4 +24,4 @@ def test_statistics_carries_shares_only_for_classified_indices():
     st = indices.statistics(vals, ok, ok, "ndvi")
     assert st["class_shares"] is not None and max(st["class_shares"]) == 1.0
     assert indices.statistics(vals, ok, ok)["class_shares"] is None  # no index given
-    assert len(indices.statistics(vals, ok, ok, "reci")["class_shares"]) == 9  # every index has its ColorBrewer classes
+    assert len(indices.statistics(vals, ok, ok, "reci")["class_shares"]) == 5  # every index: the five zone classes
