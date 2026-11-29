@@ -215,7 +215,19 @@ em { font-style: normal; color: var(--ink-3); }
 
 /* final */
 
-.footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: var(--sec-gap); padding: 32px var(--frame); border-top: 1px solid var(--line); font-size: 14.5px; color: var(--ink-3); }
+/* footer: the brand and a line about it, three columns of the site's own pages, then copyright and data credits */
+.footer { margin-top: var(--sec-gap); padding: 96px var(--frame) 0; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 15px; }
+.footer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 48px 80px; }
+.footer-brand { flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+.footer-brand p { max-width: 380px; line-height: 1.5; }
+.footer .logo { color: var(--ink); }
+.footer-cols { flex: 1 1 520px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.footer-cols h3 { margin: 0 0 18px; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--ink); }
+.footer-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.footer-cols a, .footer-bottom a { color: var(--ink-3); transition: color .2s var(--ease); }
+.footer-cols a:hover { color: var(--ink); }
+.footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 64px; padding: 28px 0 32px; border-top: 1px solid var(--line); font-size: 13.5px; }
+@media (max-width: 640px) { .footer { padding-top: 64px; } .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .footer-bottom { flex-direction: column; } }
 
 /* tablet & phone */
 @media (max-width: 1020px) {

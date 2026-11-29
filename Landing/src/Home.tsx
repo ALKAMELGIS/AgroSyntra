@@ -69,6 +69,8 @@ const TX_EN = {
   credits: "credits / month", unlimited: "unlimited ha", choose: "Choose", priceErr: "Live pricing is unavailable right now.",
   ctaT: "Your fields are already", ctaT2: "being photographed.", ctaP: "Start reading them.",
   foot: "Contains modified Copernicus Sentinel data. Weather by Open-Meteo.",
+  footAbout: "Satellite intelligence, variable-rate maps and machinery on one map, for farms that run on data.",
+  footPlatform: "Explore", footStart: "Get started", footLegal: "Legal",
 };
 const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   nav: ["المنصة", "الأجهزة", "الأسعار"], stripLabel: "المؤشرات ومصادر البيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
@@ -115,6 +117,8 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   credits: "رصيد شهرياً", unlimited: "مساحة غير محدودة", choose: "اشترك في", priceErr: "تعذّر عرض الأسعار حالياً.",
   ctaT: "حقولك تُصوَّر", ctaT2: "من الفضاء الآن.", ctaP: "ابدأ بقراءتها.",
   foot: "يتضمن بيانات معدّلة من Copernicus Sentinel، وبيانات الطقس من Open-Meteo.",
+  footAbout: "صور الأقمار الصناعية وخرائط التسميد بالمعدل المتغير ومتابعة الآليات على خريطة واحدة، لمزارع تتخذ قرارها بالأرقام.",
+  footPlatform: "تصفّح", footStart: "ابدأ", footLegal: "قانوني",
 } };
 
 const FEATURES: Record<string, [string, string]> = {
@@ -397,11 +401,38 @@ export function Home() {
       {!STORE_APP && <Pricing t={t} lang={lang} />}
 
       <footer className="footer">
-        <Logo />
-        <nav className="footer-legal" aria-label={lang === "ar" ? "الصفحات القانونية" : "Legal pages"}>
-          {LEGAL_LINKS[lang].map(([k, label]) => <a key={k} href={`${import.meta.env.BASE_URL}${k}`}>{label}</a>)}
-        </nav>
-        <p>© {new Date().getFullYear()} AgroSyntra · {t.foot}</p>
+        <div className="footer-top">
+          <div className="footer-brand">
+            <Logo />
+            <p>{t.footAbout}</p>
+          </div>
+          <div className="footer-cols">
+            <nav aria-label={t.footPlatform}>
+              <h3>{t.footPlatform}</h3>
+              <ul>
+                {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <li key={n}><a href={`#${ids[i]}`}>{n}</a></li>))}
+              </ul>
+            </nav>
+            <nav aria-label={t.footStart}>
+              <h3>{t.footStart}</h3>
+              <ul>
+                <li><a href={`${APP}/register`}>{t.start}</a></li>
+                <li><a href={`${APP}/login`}>{t.signin}</a></li>
+                <li><a href={demoSrc(theme, lang)} target="_blank" rel="noopener">{t.tryLive}</a></li>
+              </ul>
+            </nav>
+            <nav aria-label={lang === "ar" ? "الصفحات القانونية" : "Legal pages"}>
+              <h3>{t.footLegal}</h3>
+              <ul>
+                {LEGAL_LINKS[lang].map(([k, label]) => <li key={k}><a href={`${import.meta.env.BASE_URL}${k}`}>{label}</a></li>)}
+              </ul>
+            </nav>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <p>© {new Date().getFullYear()} AgroSyntra</p>
+          <p>{t.foot}</p>
+        </div>
       </footer>
     </div>
   );
