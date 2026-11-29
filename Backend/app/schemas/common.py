@@ -259,6 +259,7 @@ class CropOut(ORM):
 
 class FieldOut(BaseModel):
     id: uuid.UUID
+    location_id: str | None = None
     name: str
     farm_id: uuid.UUID | None
     area_ha: float

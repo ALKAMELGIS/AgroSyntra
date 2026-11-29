@@ -183,6 +183,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
             <div className="grow" style={{ minWidth: 0 }}>
               <h2 className="fdx-title truncate" title={field.name}>{side && tool ? `${TOOL_TITLE[tool.kind]} · ${field.name}` : field.name}</h2>
               <div className="fdx-meta num">
+                {field.location_id && <span className="fdx-loc" dir="ltr" title={currentLang() === "ar" ? "رمز الموقع" : "Location ID"}>{field.location_id}</span>}
                 <span>{ha(field.area_ha, 2)}{crop ? `, ${crop.crop}${crop.variety ? ` · ${crop.variety}` : ""}` : (currentLang() === "ar" ? "، " : ", ") + t("No crop")}</span>
                 {season && <span>{season.name}</span>}
                 {farm && <span className="fdx-hide-sm">{farm.name}</span>}

@@ -185,6 +185,7 @@ def snapshot(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None = None, 
         out_fields.append(
             {
                 "id": str(f.id),
+                "location_id": f.location_id,
                 "name": f.name,
                 "area_ha": round(f.area_ha, 1),
                 "crop": _crop(f),

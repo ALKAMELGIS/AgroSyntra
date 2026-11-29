@@ -48,6 +48,16 @@ async def lifespan(_: FastAPI):
             from app.services import self_restart
 
             self_restart.watch()  # an update to the code restarts this server by itself
+    try:  # fields made before Location IDs existed get theirs (the SQLite path adds the column without numbering it)
+        from app.db.session import SessionLocal as _S3
+        from app.models.agro import backfill_location_ids
+
+        with _S3() as _db:
+            n = backfill_location_ids(_db)
+        if n:
+            logging.getLogger("agrosyntra").info("gave Location IDs to %d field(s)", n)
+    except Exception:  # noqa: BLE001 - never block startup (e.g. database not migrated yet)
+        logging.getLogger("agrosyntra").exception("Location ID backfill skipped")
     try:
         from app.services.jobs import recover_interrupted
 

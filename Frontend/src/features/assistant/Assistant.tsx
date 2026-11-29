@@ -1,4 +1,4 @@
-import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, MessagesSquare, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -7,9 +7,21 @@ import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import { ActivityPane, TodayCard, type Command } from "./AgentParts";
+import { highlightLocations } from "./mapLink";
 import "./assistant.css";
 
 const PlantCamera = lazy(() => import("./PlantCamera"));
+
+/** The agent's face: the mascot, animated where it invites a question (still when motion is reduced). */
+function AgentFace({ moving = false }: { moving?: boolean }) {
+  const base = import.meta.env.BASE_URL;
+  return (
+    <picture className="agent-face">
+      {moving && <source srcSet={`${base}brand/agent.webp`} media="(prefers-reduced-motion: no-preference)" />}
+      <img src={`${base}brand/agent-still.png`} alt="" width={64} height={64} decoding="async" />
+    </picture>
+  );
+}
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
@@ -99,6 +111,11 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   });
   const [convId, setConvId] = useState<string>(() => { const cur = currentConv(); return cur && loadConvs<Msg>().some((c) => c.id === cur) ? cur : (loadConvs<Msg>()[0]?.id ?? newId()); });
   const [msgs, setMsgs] = useState<Msg[]>(() => convs.find((c) => c.id === convId)?.msgs ?? []);
+  // the map highlights the places of the latest answer (by Location ID) while the conversation is open
+  const lastLocs = [...msgs].reverse().find((m) => m.role === "assistant")?.card?.locations;
+  const locKey = (lastLocs ?? []).map((l) => l.location_id).join(",");
+  useEffect(() => { highlightLocations(lastLocs ?? []); }, [locKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => highlightLocations([]), []);
   const [scope, setScope] = useState<{ id: string | null; name: string | null }>(() => { try { return JSON.parse(localStorage.getItem("ags.advisor.scope") || "null") ?? { id: null, name: null }; } catch { return { id: null, name: null }; } });
   const [histOpen, setHistOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -304,7 +321,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       onDragOver={page ? (e) => e.preventDefault() : undefined} onDrop={page ? (e) => { e.preventDefault(); void upload(e.dataTransfer.files); } : undefined}>
       {variant === "pop" && (
         <header className="asst-head">
-          <span className="asst-badge"><MessagesSquare size={14} aria-hidden /></span>
+          <span className="asst-badge is-agent"><AgentFace /></span>
           <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b>
             {fieldName ? <span className="adv-fchip"><i />{fieldName}{routeFieldInfo.data ? ` · ${routeFieldInfo.data.area_ha.toFixed(1)} ${ar ? "هـ" : "ha"}` : ""}</span> : <span>{status}</span>}</div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
@@ -317,7 +334,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       {page && (
         <header className="asst-top">
           <div className="asst-top-row" data-no-i18n>
-            <span className="asst-badge"><MessagesSquare size={16} aria-hidden /></span>
+            <span className="asst-badge is-agent"><AgentFace /></span>
             <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small><i />{status}</small></span>
             <span className="grow" />
             <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
@@ -360,7 +377,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
           <div className="asst-hello" data-no-i18n>
-            <span className="asst-hello-mark"><MessagesSquare size={page ? 22 : 18} aria-hidden /></span>
+            <span className="asst-hello-mark is-agent"><AgentFace moving /></span>
             <h3>{ar ? "مستشارك الزراعي: يسأل، يجيب، وينفّذ" : "Your farm advisor: asks, answers, gets it done"}</h3>
             <p>{ar ? "أجيب من بياناتك (صور الأقمار، الطقس، التربة، الري، العمليات) ومن مكتبة زراعية. وأُخرج لك التقارير جاهزة للتنزيل، وأجهّز تسجيل الأعمال وجدولتها لتؤكّدها بضغطة. اكتب أو تحدّث بأي لهجة."
               : "I answer from your data (satellite, weather, soil, irrigation, operations) and an agronomy library. I make reports ready to download, and prepare records and planned jobs for you to confirm in one tap. Type or speak in any language."}</p>
@@ -495,12 +512,18 @@ export function Assistant() {
     document.addEventListener("focusout", onOut);
     return () => { document.removeEventListener("scroll", onScroll, { capture: true }); document.removeEventListener("focusin", onIn); document.removeEventListener("focusout", onOut); window.clearTimeout(t); };
   }, []);
+  // on the map pages of a wide screen the conversation docks beside the map instead of floating over it
+  const docked = open && /^\/(fields|greenhouses|sensors|fleet)(\/|$)/.test(loc.pathname);
+  useEffect(() => {
+    document.documentElement.classList.toggle("ags-agent-dock", docked);
+    return () => document.documentElement.classList.remove("ags-agent-dock");
+  }, [docked]);
   if (onPage) return null;
   return (
     <>
       <button type="button" className={`asst-fab${open ? " on" : ""}${away && !open ? " away" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}
         aria-label="Ask the farm assistant" title="Ask the farm assistant">
-        {open ? <X size={18} aria-hidden /> : <MessagesSquare size={18} aria-hidden />}
+        {open ? <X size={18} aria-hidden /> : <AgentFace moving />}
       </button>
       {open && <Chat variant="pop" onClose={() => setOpen(false)} pending={pending} onPendingDone={() => setPending(undefined)} />}
     </>

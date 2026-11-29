@@ -228,7 +228,7 @@ export function FieldExplorer(p: Props) {
                     <span className="wx-row-main">
                       <span className="wx-row-name truncate">{x.name}</span>
                       <span className="wx-row-sub truncate num">
-                        {ha(x.area_ha)}{currentCrop(x) ? ` · ${currentCrop(x)!.crop}` : ""}
+                        {x.location_id && <span className="wx-loc" dir="ltr">{x.location_id}</span>}{ha(x.area_ha)}{currentCrop(x) ? ` · ${currentCrop(x)!.crop}` : ""}
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
                       </span>
                     </span>

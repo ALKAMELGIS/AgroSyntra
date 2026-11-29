@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Field, FieldEnvProfile, IndexObservation, Note, Operation, PlantDetection, SamplePoint, SamplingPlan, YieldMap
+from app.models.agro import parse_location_id
 from app.services import geo, irrigation, knowledge, llm, weather
 
 MAX_STEPS = 8
@@ -76,7 +77,12 @@ headline) for a missing field, kind or amount instead of guessing. Several repor
 say it), note (a field observation to pin on the map), send_report (e-mail a report to team members; only the owner or \
 an admin can confirm it). For a week's irrigation call irrigation_week. For questions about several fields at once call \
 farm_table and keep the headline to the conclusion: the table is shown under it. When the user says to remember \
-something about the farm, call remember. Use the farm memory (<farm> memory) in your answers: prices, quotas, rules."""
+something about the farm, call remember. Use the farm memory (<farm> memory) in your answers: prices, quotas, rules.
+- Location ID: every field and greenhouse has a permanent Location ID (LOC-0042), the key that ties its map feature to \
+all its records. Users may name a place by it or by its name. For a question about one place call location_context \
+first. Name a place as "Pivot 1 (LOC-0003)" the first time. Always fill `locations` with the IDs the answer is about \
+(the map highlights them) and `confidence` with how recent, complete and direct the data is; never raise confidence \
+past what the data supports."""
 
 ANSWER_TOOL = {
     "name": "answer",
@@ -128,11 +134,30 @@ ANSWER_TOOL = {
                 "items": {"type": "object", "required": ["label", "kind"], "properties": {"label": {"type": "string"}, "date": {"type": "string"}, "kind": {"type": "string", "enum": ["farm", "general"]}}},
             },
             "follow_ups": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "Short next questions, in the user's language"},
+            "locations": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {"type": "string"},
+                "description": "Location IDs (LOC-0042) of every field or greenhouse the answer is about, so the map can highlight and zoom to them",
+            },
+            "confidence": {
+                "type": "object",
+                "required": ["level"],
+                "properties": {
+                    "level": {"type": "string", "enum": ["high", "medium", "low"]},
+                    "reason": {"type": "string", "description": "Why: how recent, complete and direct the data is (e.g. 'NDVI from 3 days ago, no sensor on this field')"},
+                },
+            },
         },
     },
 }
 
 TOOLS = [
+    {
+        "name": "location_context",
+        "description": "Everything AgroSyntra holds about ONE location (a field or greenhouse), in one call, keyed by its Location ID: boundary and crop, the latest satellite indices with their change, sensors (and any that stopped reporting), the next 3 days' weather risks, planned and recent operations with costs, the greenhouse profile, open alerts and assigned machinery. Use it first whenever the question is about one field, greenhouse or Location ID.",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Location ID (LOC-0042) or field name"}}, "required": ["field"]},
+    },
     {
         "name": "farm_overview",
         "description": "All fields with crop, area, irrigation, latest NDVI/NDMI and change, open alerts, planned work, water status and this week's weather. Start here when the question is about the farm in general.",
@@ -141,7 +166,7 @@ TOOLS = [
     {
         "name": "field_details",
         "description": "One field: crop history (crop, variety, sowing and harvest dates, yields), area, irrigation, soil type, location (lat/lon) and region.",
-        "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Field name (or id)"}}, "required": ["field"]},
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Location ID (LOC-0042), field name or id"}}, "required": ["field"]},
     },
     {
         "name": "index_history",
@@ -313,6 +338,9 @@ def _fields(db: Session, org_id: uuid.UUID) -> list[Field]:
 def _find(db: Session, org_id: uuid.UUID, ref: str | None, focus_id: uuid.UUID | None) -> Field | None:
     fs = _fields(db, org_id)
     r = (ref or "").strip().lower()
+    seq = parse_location_id(r)
+    if seq is not None:
+        return next((f for f in fs if f.loc_seq == seq), None)
     if r:
         for f in fs:
             if str(f.id) == r or f.name.lower() == r:
@@ -330,7 +358,7 @@ def _centroid(f: Field) -> tuple[float, float]:
 
 
 def _no_field(ref: str | None, db: Session, org_id: uuid.UUID) -> dict:
-    return {"error": f"No field named {ref!r}", "fields": [f.name for f in _fields(db, org_id)][:60]}
+    return {"error": f"No field or Location ID {ref!r}", "fields": [f"{f.location_id} {f.name}" for f in _fields(db, org_id)][:60]}
 
 
 # ------------------------------------------------------------------ tools
@@ -349,6 +377,7 @@ def _t_field(ctx: dict, a: dict) -> dict:
     lat, lon = _centroid(f)
     seasons = sorted(f.crops, key=lambda c: c.sowing_date or date.min, reverse=True)
     return {
+        "location_id": f.location_id,
         "name": f.name,
         "area_ha": round(f.area_ha, 2),
         "irrigation": f.irrigation or None,
@@ -370,6 +399,67 @@ def _t_field(ctx: dict, a: dict) -> dict:
             for c in seasons[:8]
         ],
     }
+
+
+def _t_location(ctx: dict, a: dict) -> dict:
+    """One location's whole context: the GIS feature and every record linked to it by its Location ID."""
+    from app.models import Alert, FleetAsset, Greenhouse
+
+    db, org = ctx["db"], ctx["org_id"]
+    f = _find(db, org, a.get("field"), ctx.get("focus_id"))
+    if f is None:
+        return _no_field(a.get("field"), db, org)
+    ref = {"field": str(f.id)}
+    out: dict = {"location_id": f.location_id, "feature": _t_field(ctx, ref)}
+    shp = geo.from_db(f.geom)
+    out["feature"]["bbox"] = [round(v, 6) for v in shp.bounds]
+    # satellite: the latest clear image per index and its change against ~10 days earlier
+    sat = {}
+    for idx in ("ndvi", "ndmi", "ndre", "evi", "savi"):
+        r = _t_index(ctx, {**ref, "index": idx, "days": 120})
+        if r.get("images"):
+            sat[idx] = {"latest": r["latest"], "class": r.get("latest_class"), "change_vs_10d_earlier": r.get("change_vs_10d_earlier"), "images_120d": r["images"]}
+    out["satellite"] = sat or {"note": "No analysed images in the last 120 days."}
+    # sensors, flagging any that stopped reporting
+    sens = _t_sensors(ctx, ref)
+    now = datetime.now(UTC)
+    for s_ in sens.get("stations", []):
+        lc = s_.get("last_contact")
+        try:
+            s_["silent_hours"] = round((now - datetime.fromisoformat(lc).replace(tzinfo=UTC)).total_seconds() / 3600) if lc else None
+        except ValueError:
+            s_["silent_hours"] = None
+        s_["silent"] = s_["silent_hours"] is None or s_["silent_hours"] > 24
+    out["sensors"] = sens
+    # weather risks of the next 3 days (heat, frost, rain, wind from the forecast's own day conditions)
+    try:
+        w = _t_weather(ctx, ref)
+        out["weather_next_3_days"] = {"days": w.get("days", [])[:3], "spray_windows": w.get("spray_windows_next_96h", [])[:4], "source": w.get("source")}
+    except Exception as e:  # noqa: BLE001 - a weather outage must not hide the rest of the location
+        out["weather_next_3_days"] = {"error": f"weather unavailable: {type(e).__name__}"}
+    # operations: what is planned, what was done in the last 30 days, and this year's recorded costs
+    ops = db.scalars(select(Operation).where(Operation.org_id == org, Operation.field_id == f.id)).all()
+    today = date.today()
+    out["operations"] = {
+        "planned": [{"kind": o.kind, "date": o.planned_date.isoformat() if o.planned_date else None, "overdue": bool(o.planned_date and o.planned_date < today)} for o in sorted((o for o in ops if o.status in ("planned", "in_progress")), key=lambda o: o.planned_date or date.max)][:8],
+        "done_30d": [{"kind": o.kind, "date": o.completed_date.isoformat()} for o in sorted((o for o in ops if o.completed_date and o.completed_date >= today - timedelta(days=30)), key=lambda o: o.completed_date, reverse=True)][:8],
+        "cost_this_year": _costs([o for o in ops if (o.completed_date or o.planned_date or date.min).year == today.year]),
+    }
+    gh = db.scalar(select(Greenhouse).where(Greenhouse.org_id == org, Greenhouse.field_id == f.id))
+    if gh:
+        out["greenhouse"] = {k: getattr(gh, k) for k in ("code", "gh_type", "status", "production_system", "cultivated_m2", "plants", "infrastructure", "manager")}
+    al = db.scalars(select(Alert).where(Alert.org_id == org, Alert.field_id == f.id, Alert.created_at >= now - timedelta(days=14)).order_by(Alert.created_at.desc()).limit(8)).all()
+    out["alerts_14d"] = [{"kind": x.kind, "severity": x.severity, "title": x.title, "date": x.created_at.date().isoformat()} for x in al]
+    out["machinery"] = [{"name": m.name, "kind": m.kind} for m in db.scalars(select(FleetAsset).where(FleetAsset.org_id == org, FleetAsset.field_id == f.id)).all()]
+    return out
+
+
+def _costs(ops: list) -> dict | None:
+    by: dict[str, float] = {}
+    for o in ops:
+        if o.cost:
+            by[o.currency or "USD"] = by.get(o.currency or "USD", 0) + o.cost
+    return {k: round(v, 2) for k, v in by.items()} or None
 
 
 def _t_index(ctx: dict, a: dict) -> dict:
@@ -873,6 +963,7 @@ RUN = {
     "make_report": _t_report,
     "propose_command": _t_command,
     "farm_overview": _t_overview,
+    "location_context": _t_location,
     "field_details": _t_field,
     "index_history": _t_index,
     "weather": _t_weather,
@@ -1066,6 +1157,26 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
         if isinstance(x, dict) and x.get("label")
     ]
     card["follow_ups"] = [str(q)[:120] for q in (raw.get("follow_ups") or [])[:3] if q]
+    # the locations the answer is about: only this organization's real fields, each with what the map needs
+    fs = {f.loc_seq: f for f in _fields(db, org_id) if f.loc_seq}
+    seqs: list[int] = []
+    for ref in list(raw.get("locations") or [])[:12] + [a_.get("field") for a_ in acts if a_.get("field_id")]:
+        f = None
+        n = parse_location_id(str(ref or ""))
+        if n is not None:
+            f = fs.get(n)
+        elif ref:
+            f = _find(db, org_id, str(ref), None)
+        if f is not None and f.loc_seq and f.loc_seq not in seqs:
+            seqs.append(f.loc_seq)
+    card["locations"] = []
+    for n in seqs:
+        f = fs[n]
+        b = geo.from_db(f.geom).bounds
+        card["locations"].append({"location_id": f.location_id, "field_id": str(f.id), "name": f.name, "bbox": [round(v, 6) for v in b]})
+    conf = raw.get("confidence") if isinstance(raw.get("confidence"), dict) else {}
+    if conf.get("level") in ("high", "medium", "low"):
+        card["confidence"] = {"level": conf["level"], "reason": str(conf.get("reason") or "")[:240]}
     return card
 
 

@@ -97,7 +97,7 @@ def rectangle(center: tuple[float, float], length: float, width: float, bearing_
 def out(g: Greenhouse, f: Field, files: int = 0) -> dict:
     cult = g.cultivated_m2 or g.total_area_m2
     return {
-        "id": str(g.id), "field_id": str(f.id), "name": f.name, "farm_id": str(f.farm_id) if f.farm_id else None, "area_m2": round(f.area_ha * 10_000, 1),
+        "id": str(g.id), "field_id": str(f.id), "location_id": f.location_id, "name": f.name, "farm_id": str(f.farm_id) if f.farm_id else None, "area_m2": round(f.area_ha * 10_000, 1),
         "bbox": list(geo.from_db(f.geom).bounds), "files": files,
         "plant_density": round(g.plants / cult, 3) if g.plants and cult else None,
         **{k: (v.isoformat() if isinstance(v, date) else v) for k in Profile.model_fields for v in [getattr(g, k)]},

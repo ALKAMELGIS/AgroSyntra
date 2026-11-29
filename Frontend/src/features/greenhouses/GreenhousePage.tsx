@@ -44,6 +44,7 @@ export function GreenhousePage({ gh, field, farms, canWrite, onEdit, onShowMap, 
           <div className="grow" style={{ minWidth: 0 }}>
             <h2 className="fdx-title truncate" title={gh.name}><span className="gh-code num">{gh.code}</span> {gh.name}</h2>
             <div className="fdx-meta num">
+              {gh.location_id && <span className="fdx-loc" dir="ltr" title={L("Location ID", "رمز الموقع")}>{gh.location_id}</span>}
               <span className="gh-status"><i style={{ background: STATUS_COLOR[gh.status] }} />{label(STATUSES, gh.status)}</span>
               <span>{label(TYPES, gh.gh_type)}</span>
               <span>{m2(gh.total_area_m2 ?? gh.area_m2)}</span>

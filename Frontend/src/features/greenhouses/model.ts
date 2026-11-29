@@ -2,7 +2,7 @@ import { currentLang } from "@/lib/i18n";
 
 /** A greenhouse = a field (its polygon, farm, crops, operations, notes, sensors) + this profile. */
 export type Greenhouse = {
-  id: string; field_id: string; name: string; farm_id: string | null; area_m2: number; bbox: [number, number, number, number]; files: number; plant_density: number | null;
+  id: string; field_id: string; location_id?: string | null; name: string; farm_id: string | null; area_m2: number; bbox: [number, number, number, number]; files: number; plant_density: number | null;
   code: string; gh_type: string; structure_type: string; status: Status; manager: string; supervisor: string; registered_on: string | null;
   total_area_m2: number | null; cultivated_m2: number | null; length_m: number | null; width_m: number | null; height_m: number | null;
   sections: number | null; rows: number | null; plants: number | null; production_system: string; structure_material: string; roof_type: string;

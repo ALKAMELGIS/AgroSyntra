@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
+import { focusLocation, type AgentLocation } from "./mapLink";
 import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
@@ -15,6 +16,9 @@ export type Report = { report: string; title: string; field: string | null; fiel
 export type Card = {
   headline: string; facts: Fact[]; body?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
   follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
+  /** the places the answer is about, by Location ID (the map highlights them) */
+  locations?: AgentLocation[];
+  confidence?: { level: "high" | "medium" | "low"; reason?: string };
 };
 export type Used = { tool: string; field: string | null; as_of: string | null; kind: "farm" | "general"; empty: boolean };
 
@@ -60,6 +64,16 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
   return (
     <article className="adv-card" dir={dir} data-no-i18n>
       <h4 className="adv-head">{card.headline}</h4>
+      {card.locations && card.locations.length > 0 && (
+        <div className="adv-locs" aria-label={L("Locations", "المواقع")}>
+          {card.locations.map((l) => (
+            <button key={l.location_id} type="button" className="adv-loc" title={L("Show on the map", "إظهار على الخريطة")}
+              onClick={() => { if (!focusLocation(l)) { onNavigate?.(); nav(`/fields/${l.field_id}`); } }}>
+              <MapIcon size={13} aria-hidden /><b dir="ltr">{l.location_id}</b><span>{l.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {card.facts.length > 0 && (
         <div className="adv-facts">
           {card.facts.map((f, i) => (
@@ -95,6 +109,12 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
         <p className="adv-miss"><i aria-hidden /><span><b>{L("Missing: ", "ينقص: ")}</b>{card.missing.join(L("; ", "؛ "))}</span></p>
       )}
       {card.checked === false && <p className="adv-warn">{L("A number in the first line could not be matched to your data: check it before acting.", "رقم في السطر الأول لم يُطابَق مع بياناتك: تحقّق منه قبل التنفيذ.")}</p>}
+      {card.confidence && (
+        <p className={`adv-conf is-${card.confidence.level}`}>
+          <i aria-hidden /><b>{card.confidence.level === "high" ? L("High confidence", "ثقة عالية") : card.confidence.level === "medium" ? L("Medium confidence", "ثقة متوسطة") : L("Low confidence", "ثقة منخفضة")}</b>
+          {card.confidence.reason && <span> · {card.confidence.reason}</span>}
+        </p>
+      )}
       {(farm.length > 0 || general.length > 0) && (
         <div className="adv-src">
           {farm.length > 0 && <span className="adv-src-k">{L("Your data:", "من بياناتك:")}</span>}

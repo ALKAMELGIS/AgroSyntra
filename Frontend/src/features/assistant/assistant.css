@@ -542,3 +542,39 @@
 .adv-log-s { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
 .adv-log-s.is-confirmed { color: var(--c-success, #1E6B47); } .adv-log-s.is-failed { color: var(--c-danger, #B42318); } .adv-log-s.is-proposed { color: var(--warn-text); }
 @media (max-width: 860px) { .adv-activity { grid-template-columns: 1fr; } }
+
+/* Location ID chips: the places an answer is about; a click zooms the map to them */
+.adv-locs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.adv-loc { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
+.adv-loc b { font-weight: 600; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+.adv-loc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adv-loc:hover { border-color: var(--accent); color: var(--text); }
+.adv-loc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .adv-loc { min-height: 36px; } }
+/* how far the answer can be trusted, and why */
+.adv-conf { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
+.adv-conf i { width: 8px; height: 8px; border-radius: 50%; background: #3CB44B; align-self: center; }
+.adv-conf.is-medium i { background: #F2B134; }
+.adv-conf.is-low i { background: #D7301F; }
+.adv-conf b { font-weight: 600; color: var(--text-2); }
+
+/* the agent's face (the mascot) on the launcher and in the panel */
+.agent-face { display: block; width: 100%; height: 100%; }
+.agent-face img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.asst-fab:not(.on) { width: 60px; height: 60px; padding: 2px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(14, 18, 16, .18); }
+.asst-fab:not(.on):hover { background: var(--surface); transform: translateY(-1px); }
+.asst-badge.is-agent { background: none; width: 30px; height: 30px; }
+.asst-hello-mark.is-agent { background: none; }
+
+/* wide screens, map pages: the conversation is a column at the map's end edge, full height under the top bar; the map
+   tools and the field pill step to its side, so nothing is covered (in Arabic it sits on the left, clear of the tools) */
+@media (min-width: 1024px) {
+  html.ags-agent-dock .asst--pop {
+    top: var(--wx-top-h, 56px); bottom: 0; inset-inline-end: 0; width: 380px; height: auto;
+    border-radius: 0; border-width: 0; border-inline-start-width: 1px; box-shadow: -8px 0 24px rgba(10, 12, 11, .08);
+    background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
+  }
+  html.ags-agent-dock .asst-fab { display: none; }
+  html.ags-agent-dock:not([dir="rtl"]) .gis-map-tools { right: 394px; }
+  html.ags-agent-dock:not([dir="rtl"]) .wx-reopen { right: 444px; }
+}

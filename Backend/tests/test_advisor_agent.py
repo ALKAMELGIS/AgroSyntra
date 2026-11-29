@@ -60,7 +60,7 @@ def test_agent_reads_real_data_with_tools(client, make_account, owner, monkeypat
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "متى أزرع القمح؟ وكيف حال الحقل؟", "field_id": fid}).json()
     assert r["source"] == "ai"
     # the numbers come from the database, the calendar from the knowledge base, another org's field stays invisible
-    assert r["answer"] == "NDVI 0.58 · crop-wheat · No field named 'Secret field'"
+    assert r["answer"] == "NDVI 0.58 · crop-wheat · No field or Location ID 'Secret field'"
     assert r["tools"] == ["index_history", "knowledge_search", "field_details", "field_records"]
     assert len(SENT) == 2 and SENT[0]["system"].startswith("You are AgroSyntra Advisor")
     first = SENT[0]["messages"][-1]["content"]

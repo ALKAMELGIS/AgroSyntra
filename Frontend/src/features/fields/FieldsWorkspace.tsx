@@ -5,6 +5,7 @@ import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
 import { WeatherTools } from "@/features/weather/WeatherTools";
+import { onMapFocus, onMapHighlight } from "@/features/assistant/mapLink";
 import { GreenhousesPanel } from "@/features/greenhouses/GreenhousesPanel";
 import { GreenhousePage } from "@/features/greenhouses/GreenhousePage";
 import { GreenhouseForm } from "@/features/greenhouses/GreenhouseForm";
@@ -172,6 +173,7 @@ export default function FieldsWorkspace() {
   const all = useMemo(() => fields.data ?? [], [fields.data]);
   const selected = all.find((f) => f.id === fieldId) ?? null;
   const scoped = useMemo(() => all.filter((f) => !farmId || f.farm_id === farmId), [all, farmId]);
+  const [agentHl, setAgentHl] = useState<Set<string>>(() => new Set());
   const ghByField = useMemo(() => new Map((ghMode ? ghs.data ?? [] : []).map((g) => [g.field_id, g])), [ghMode, ghs.data]);
   const gh = ghId ? ghByField.get(ghId) ?? null : null;
   const visibleList = useMemo(() => filterFields(scoped, filters, overview.data), [scoped, filters, overview.data]);
@@ -181,8 +183,9 @@ export default function FieldsWorkspace() {
   const mapFields = useMemo(() => visibleList.filter((f) => !hiddenSet.has(f.id) || f.id === fieldId)
     .concat(selected && !visibleList.includes(selected) ? [selected] : [])
     .map((f) => (stylePreview && f.id === stylePreview.id ? { ...f, display: stylePreview.display } : f))
+    .map((f) => (agentHl.has(f.id) ? { ...f, display: { ...f.display, outline: "#FFFFFF", width: 3.2 } } : f))
     .map((f) => { const g = ghByField.get(f.id); return g ? { ...f, display: { ...f.display, color: STATUS_COLOR[g.status], opacity: 0.5, outline: g.field_id === ghId ? "#101828" : STATUS_COLOR[g.status], width: g.field_id === ghId ? 2.4 : 1.6 } } : f; }),
-  [visibleList, hiddenSet, fieldId, selected, stylePreview, ghByField, ghId]);
+  [visibleList, hiddenSet, fieldId, selected, stylePreview, ghByField, ghId, agentHl]);
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
@@ -208,6 +211,15 @@ export default function FieldsWorkspace() {
     });
   }
   const zoomTo = useCallback((bbox: [number, number, number, number]) => setFit({ key: `z:${Date.now()}`, bbox }), []);
+
+  // ---- the agent's answers point at places by Location ID: highlight them, and a location chip zooms to one
+  useEffect(() => onMapHighlight((locs) => setAgentHl(new Set(locs.map((l) => l.field_id)))), []);
+  useEffect(() => onMapFocus((loc) => {
+    setAgentHl((h) => new Set([...h, loc.field_id]));
+    nav(`/fields/${loc.field_id}`);
+    setFieldPanel("minimized"); // the field stays selected and the map shows it
+    zoomTo(loc.bbox);
+  }), [nav, zoomTo]);
 
   // ---- sensor stations (same map): pins in every mode, the Sensors panel on /sensors
   const sensors = useApi<SensorsOverview>("/sensors", [orgKey]);

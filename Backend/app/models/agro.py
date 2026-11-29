@@ -1,8 +1,9 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, case, func, select
+from sqlalchemy import Date, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, case, event, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Session as OrmSession
 
 from app.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from app.db.types import JSONB, UUID, DateTime, Geometry
@@ -38,6 +39,12 @@ class Season(IdMixin, TimestampMixin, TenantMixin, Base):
 
 class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     __tablename__ = "fields"
+    __table_args__ = (UniqueConstraint("org_id", "loc_seq", name="uq_fields_org_loc"),)
+
+    # Location ID: the field's permanent number in its organization (LOC-0042), the key that links its GIS feature to
+    # every record about it — imagery, sensors, operations, costs, greenhouse profile, alerts and the agent's answers.
+    # Given on insert (see below) as the next number in the organization, and never changed.
+    loc_seq: Mapped[int | None] = mapped_column(Integer)
 
     farm_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("farms.id", ondelete="SET NULL"), index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -58,6 +65,10 @@ class Field(IdMixin, TimestampMixin, TenantMixin, Base):
     # crop history, ordered so that crops[0] is the latest season that has started (what is on the field now);
     # planned future seasons come after the history
     crops: Mapped[list["FieldSeason"]] = relationship(back_populates="field", cascade="all, delete-orphan", order_by=lambda: _crop_order())
+
+    @property
+    def location_id(self) -> str | None:
+        return location_id(self.loc_seq)
 
 
 class FieldSeason(IdMixin, TimestampMixin, TenantMixin, Base):
@@ -180,3 +191,49 @@ class MonitoringState(IdMixin, TimestampMixin, TenantMixin, Base):
 def _crop_order():
     start = select(Season.start_date).where(Season.id == FieldSeason.season_id).correlate_except(Season).scalar_subquery()
     return [case((start <= func.current_date(), 0), else_=1), start.desc(), FieldSeason.created_at.desc()]
+
+
+LOC_RE = r"(?i)\bLOC[-\s]?0*(\d{1,7})\b"
+
+
+def location_id(seq: int | None) -> str | None:
+    """LOC-0042 for a field's location number."""
+    return f"LOC-{seq:04d}" if seq else None
+
+
+def parse_location_id(text: str | None) -> int | None:
+    """The number in a Location ID written in a question ("LOC-0042", "loc 42", "LOC42"), else None."""
+    import re
+
+    m = re.search(LOC_RE, text or "")
+    return int(m.group(1)) if m else None
+
+
+@event.listens_for(OrmSession, "before_flush")
+def _give_location_ids(session, _ctx, _instances) -> None:
+    """New fields get the next Location ID of their organization: one query per organization per flush, then counted
+    up in memory, so several fields made in one flush get distinct numbers."""
+    new = [o for o in session.new if isinstance(o, Field) and o.loc_seq is None and o.org_id is not None]
+    if not new:
+        return
+    by_org: dict = {}
+    for f in new:
+        by_org.setdefault(f.org_id, []).append(f)
+    for org_id, items in by_org.items():
+        with session.no_autoflush:
+            top = session.execute(select(func.coalesce(func.max(Field.loc_seq), 0)).where(Field.org_id == org_id)).scalar() or 0
+        for i, f in enumerate(items, start=1):
+            f.loc_seq = top + i
+
+
+def backfill_location_ids(db) -> int:
+    """Number the fields that have no Location ID yet, per organization, after its highest number, oldest first."""
+    rows = db.execute(select(Field.id, Field.org_id).where(Field.loc_seq.is_(None)).order_by(Field.org_id, Field.created_at, Field.id)).all()
+    if not rows:
+        return 0
+    top = dict(db.execute(select(Field.org_id, func.max(Field.loc_seq)).where(Field.loc_seq.is_not(None)).group_by(Field.org_id)).all())
+    for fid, org in rows:
+        top[org] = (top.get(org) or 0) + 1
+        db.execute(Field.__table__.update().where(Field.id == fid).values(loc_seq=top[org]))
+    db.commit()
+    return len(rows)

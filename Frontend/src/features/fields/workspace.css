@@ -2287,3 +2287,7 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .wx-mode[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .wx-mode:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .wx-mode { height: 38px; } }
+
+/* Location ID (LOC-0042): the permanent key of a field, on its row and its page */
+.wx-loc { margin-inline-end: 6px; padding: 0 5px; border-radius: 5px; background: var(--surface-sunken); color: var(--text-2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fdx-loc { padding: 1px 7px; border-radius: 6px; background: var(--surface-sunken); color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }

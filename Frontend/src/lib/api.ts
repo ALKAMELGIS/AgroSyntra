@@ -171,7 +171,8 @@ export type Me = { user: { id: string; email: string; full_name: string; locale:
 export type Crop = { id: string; season_id: string; crop: string; variety: string; sowing_date: string | null; harvest_date: string | null; expected_yield_t_ha: number | null; actual_yield_t_ha: number | null; /** later crops of the same season (double cropping) */ extra?: { crop: string; variety?: string; sowing_date?: string | null; harvest_date?: string | null }[] };
 export type FieldStatus = "active" | "fallow" | "archived";
 export type FieldT = {
-  id: string; name: string; farm_id: string | null; group_id: string | null; area_ha: number; notes: string;
+  /** permanent Location ID in the organization (LOC-0042): the key linking the map feature to all its records */
+  id: string; location_id?: string | null; name: string; farm_id: string | null; group_id: string | null; area_ha: number; notes: string;
   geometry: GeoJSON.MultiPolygon; centroid: [number, number]; bbox: [number, number, number, number]; crops: Crop[];
   latest_ndvi: number | null; latest_ndvi_date: string | null; created_at: string; status: FieldStatus;
   irrigation: string; soil_type: string; is_favorite: boolean; geom_updated_at: string | null;

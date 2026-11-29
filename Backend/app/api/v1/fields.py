@@ -141,6 +141,7 @@ def field_out(f: Field, latest: tuple[float, date] | None = None, favorite: bool
     c = shp.centroid
     return FieldOut(
         id=f.id,
+        location_id=f.location_id,
         name=f.name,
         farm_id=f.farm_id,
         area_ha=f.area_ha,
