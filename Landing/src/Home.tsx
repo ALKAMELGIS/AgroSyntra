@@ -2,6 +2,7 @@ import { LEGAL_LINKS } from "./legal/docs";
 import "./legal/legal.css";
 import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FaFacebookF, FaGithub, FaLinkedinIn, FaTwitter, FaWhatsapp } from "react-icons/fa";
 import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
 import type { DevicesController } from "./scene/devicesScene";
 
@@ -10,6 +11,15 @@ const STORE_APP = (() => { try { return /AgroSyntra(Android|iOS)\//.test(navigat
 
 
 const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
+/** Social profiles: each link comes from the build's environment (VITE_SOCIAL_X, …); an icon without a link is shown but not clickable. */
+const env = (k: string) => ((import.meta.env as Record<string, string | undefined>)[k] || "").trim();
+const SOCIAL = [
+  { label: "X (Twitter)", href: env("VITE_SOCIAL_X"), Icon: FaTwitter },
+  { label: "Facebook", href: env("VITE_SOCIAL_FACEBOOK"), Icon: FaFacebookF },
+  { label: "GitHub", href: env("VITE_SOCIAL_GITHUB"), Icon: FaGithub },
+  { label: "WhatsApp", href: env("VITE_SOCIAL_WHATSAPP"), Icon: FaWhatsapp },
+  { label: "LinkedIn", href: env("VITE_SOCIAL_LINKEDIN"), Icon: FaLinkedinIn },
+];
 const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
 
 type Lang = "en" | "ar";
@@ -405,6 +415,15 @@ export function Home() {
           <div className="footer-brand">
             <Logo />
             <p>{t.footAbout}</p>
+            <ul className="footer-social" aria-label={lang === "ar" ? "حساباتنا" : "Follow AgroSyntra"}>
+              {SOCIAL.map(({ label, href, Icon }) => (
+                <li key={label}>
+                  {href
+                    ? <a href={href} target="_blank" rel="noopener" aria-label={label} title={label}><Icon aria-hidden /></a>
+                    : <span role="link" aria-disabled="true" aria-label={label} title={label}><Icon aria-hidden /></span>}
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="footer-cols">
             <nav aria-label={t.footPlatform}>
