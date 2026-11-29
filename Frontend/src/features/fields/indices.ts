@@ -39,7 +39,7 @@ export type FieldIndex =
   | "bi"  | "sirn"  | "sssi"  | "srsi"  | "ri"  | "cri"  | "ndsis"  | "bi2"
   | "srr"  | "bssr"  | "si2"  | "si4"  | "s1"  | "s3"  | "s5"  | "s6";
 
-export type IndexGroup = "vegetation" | "chlorophyll" | "water" | "soil" | "salinity";
+export type IndexGroup = "vegetation" | "chlorophyll" | "stress" | "water" | "openwater" | "soil" | "salinity";
 
 
 /** The index colour standard (mirror of Backend/app/data/index_classes.json, which the server renders with): every index
@@ -167,7 +167,10 @@ for (const [k, sc] of Object.entries(SCHEMES)) {
 }
 
 export const ALL_INDICES = Object.keys(INDEX_INFO) as FieldIndex[];
-const GROUP_LABEL: Record<IndexGroup, string> = { vegetation: "Vegetation", chlorophyll: "Chlorophyll & nitrogen", water: "Water & moisture", soil: "Soil & burn", salinity: "Salinity" };
+const GROUP_LABEL: Record<IndexGroup, string> = { vegetation: "Vegetation", chlorophyll: "Chlorophyll & nitrogen", stress: "Stress pigments", water: "Canopy water", openwater: "Open water", soil: "Soil & burn", salinity: "Salinity" };
+// each index is listed with the indices drawn in the same colours, so a group reads as one family
+const PALETTE_GROUP: Record<string, IndexGroup> = { RdYlGn5: "vegetation", YlGn5: "chlorophyll", RdPu5: "stress", BrBG5: "water", Blues5: "openwater", YlOrBr5: "soil", YlOrRd5: "salinity" };
+for (const k of ALL_INDICES) { const g = PALETTE_GROUP[SCHEMES[k]?.palette ?? ""]; if (g) INDEX_INFO[k].group = g; }
 export const INDEX_GROUPS: { id: IndexGroup; label: string; indices: FieldIndex[] }[] = (Object.keys(GROUP_LABEL) as IndexGroup[])
   .map((id) => ({ id, label: GROUP_LABEL[id], indices: ALL_INDICES.filter((k) => INDEX_INFO[k].group === id) }));
 /** Indices included in every plan with satellite access. */
