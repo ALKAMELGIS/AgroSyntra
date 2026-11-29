@@ -259,7 +259,9 @@ export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSO
   if (!fields.length) return null;
   const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
   const bounds: [number, number, number, number] = [b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01];
-  if (c.provider === "sentinel-hub-wms" && c.wms_url && fields.length <= 60) {
+  // one Sentinel Hub layer can only stretch every field over the same range; Contrast spreads each field over its own
+  // values (as the field's Status card shows it), so it is always drawn by our farm tiles
+  if (!contrast && c.provider === "sentinel-hub-wms" && c.wms_url && fields.length <= 60) {
     const today = new Date();
     const from = new Date(today.getTime() - 45 * 864e5);
     const [lo, hi] = INDEX_INFO[layer].range.map(Number);
