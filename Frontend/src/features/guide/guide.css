@@ -99,3 +99,5 @@
 .gd-part li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .gd-part li .gd-n { background: color-mix(in srgb, #167046 12%, var(--surface)); color: #167046; }
 @media (max-width: 720px) { .gd-part { position: static; } .gd-parts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gd-parts-h { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--text-3); padding: 10px 2px 2px; }
+.gd-parts-h:first-child { padding-top: 0; }

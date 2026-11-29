@@ -1,5 +1,5 @@
-import { ArrowRight, BarChart3, Bell, CalendarRange, ClipboardList, CloudSun, CreditCard, Droplets, FlaskConical, House, Layers, Map as MapIcon, MapPinned, MessagesSquare, Plug, RadioTower, Repeat2, Search, Settings, Sprout, Satellite, Tractor, Users, Warehouse } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, Columns2, Database, FileText, Gauge, Grid3x3, Mail, Wheat, BarChart3, Bell, CalendarRange, ClipboardList, CloudSun, CreditCard, Droplets, FlaskConical, House, Layers, Map as MapIcon, MapPinned, MessagesSquare, Plug, RadioTower, Repeat2, Search, Settings, Sprout, Satellite, Tractor, Users, Warehouse } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, type FieldIndex, type IndexGroup } from "@/features/fields/indices";
@@ -39,7 +39,7 @@ const WHAT: Partial<Record<FieldIndex, [string, string]>> = {
 };
 
 
-type Part = { icon: ReactNode; to: string; n: [string, string]; what: [string, string]; how: [string, string][] };
+type Part = { icon: ReactNode; to: string; n: [string, string]; what: [string, string]; how: [string, string][]; g?: "field" | "reports" };
 /** Every part of the app in plain words: what it is and three things you do there. */
 const PARTS: Part[] = [
   { icon: <House size={20} />, to: "/dashboard", n: ["Home", "الرئيسية"], what: ["A short summary of your farm today: what changed and what needs you.", "ملخص قصير لمزرعتك اليوم: ما الذي تغيّر وما الذي يحتاجك."],
@@ -80,6 +80,30 @@ const PARTS: Part[] = [
     how: [["See what your plan includes", "اعرف ما تشمله خطتك"], ["Top up credits for paid analyses", "اشحن الرصيد للتحليلات المدفوعة"], ["Download invoices", "نزّل الفواتير"]] },
   { icon: <Settings size={20} />, to: "/settings", n: ["Settings", "الإعدادات"], what: ["Your profile, notifications and reports sent to you.", "ملفك الشخصي والإشعارات والتقارير التي تصلك."],
     how: [["Edit your profile", "عدّل ملفك الشخصي"], ["Pick which alerts reach you", "اختر التنبيهات التي تصلك"], ["Choose which reports are sent to you", "اختر التقارير التي تُرسل إليك"]] },
+  // inside a field: open a field, then its tab
+  { g: "field", icon: <Gauge size={20} />, to: "/fields", n: ["Status", "الحالة"], what: ["The field at a glance: soil water, the latest index, weather now and the satellite image.", "الحقل بنظرة: ماء التربة وآخر مؤشر والطقس الآن وصورة القمر الصناعي."],
+    how: [["Open a field", "افتح حقلاً"], ["Read the four boxes at the top", "اقرأ المربعات الأربعة في الأعلى"], ["Move between image dates with the arrows", "تنقّل بين تواريخ الصور بالأسهم"]] },
+  { g: "field", icon: <Droplets size={20} />, to: "/fields", n: ["Irrigation", "الري"], what: ["When to water and how much: the soil water each day against the irrigation line, for the last 7 days and the next 7.", "متى تسقي وكم: ماء التربة كل يوم مقابل حد الري، لآخر 7 أيام والأيام 7 القادمة."],
+    how: [["Open a field ▸ Irrigation", "افتح حقلاً ▸ الري"], ["Water before the blue line falls under the red one", "اسقِ قبل أن ينزل الخط الأزرق تحت الأحمر"], ["Log each irrigation so the balance stays right", "سجّل كل ري ليبقى الحساب صحيحاً"]] },
+  { g: "field", icon: <Columns2 size={20} />, to: "/fields", n: ["Compare dates", "مقارنة التواريخ"], what: ["The same field twice, side by side: two dates or two indices, or the change between them.", "الحقل نفسه مرتين جنباً إلى جنب: تاريخان أو مؤشران، أو التغيّر بينهما."],
+    how: [["Open a field and tap the split button on the map", "افتح حقلاً واضغط زر التقسيم على الخريطة"], ["Choose a date on each side", "اختر تاريخاً لكل جانب"], ["Switch to swipe or change to see what moved", "بدّل إلى السحب أو التغيّر لترى ما تغيّر"]] },
+  { g: "field", icon: <FileText size={20} />, to: "/fields", n: ["Field report", "تقرير الحقل"], what: ["One page about the field: crop, images, weather, water and work, ready to download.", "صفحة واحدة عن الحقل: المحصول والصور والطقس والماء والأعمال، جاهزة للتنزيل."],
+    how: [["Open a field ▸ Field report", "افتح حقلاً ▸ تقرير الحقل"], ["Pick the period", "اختر الفترة"], ["Download it as PDF, Word or Excel", "نزّله PDF أو Word أو Excel"]] },
+  { g: "field", icon: <Grid3x3 size={20} />, to: "/fields", n: ["Prescription maps", "خرائط الوصفات"], what: ["Split the field into strong and weak zones and give each zone its own rate of seed, fertiliser or spray.", "قسّم الحقل إلى مناطق قوية وضعيفة وأعطِ كل منطقة معدلها من البذور أو السماد أو الرش."],
+    how: [["Open a field ▸ Prescription maps", "افتح حقلاً ▸ خرائط الوصفات"], ["Set a rate for each zone", "حدّد معدلاً لكل منطقة"], ["Export the file for your machine", "صدّر الملف لآليتك"]] },
+  { g: "field", icon: <Tractor size={20} />, to: "/fields", n: ["Machinery", "الآليات"], what: ["The machines that worked on this field and what they did.", "الآليات التي عملت في هذا الحقل وماذا فعلت."],
+    how: [["Open a field ▸ Machinery", "افتح حقلاً ▸ الآليات"], ["Add a machine to the field", "أضف آلية إلى الحقل"], ["See its work on the field", "شاهد عملها في الحقل"]] },
+  { g: "field", icon: <Satellite size={20} />, to: "/fields", n: ["Spectral lab", "المختبر الطيفي"], what: ["Every index and band of one image, to look deeper than NDVI.", "كل المؤشرات والنطاقات لصورة واحدة، لتنظر أعمق من NDVI."],
+    how: [["Open a field ▸ Spectral lab", "افتح حقلاً ▸ المختبر الطيفي"], ["Pick an image date", "اختر تاريخ صورة"], ["Compare the indices side by side", "قارن المؤشرات جنباً إلى جنب"]] },
+  { g: "field", icon: <Database size={20} />, to: "/fields", n: ["Data", "البيانات"], what: ["Files and layers you added to the field: soil samples, yield files, drone images.", "الملفات والطبقات التي أضفتها للحقل: عينات التربة وملفات الإنتاج وصور الدرون."],
+    how: [["Open a field ▸ Data", "افتح حقلاً ▸ البيانات"], ["Upload a file", "ارفع ملفاً"], ["Show it on the map", "اعرضه على الخريطة"]] },
+  { g: "field", icon: <Wheat size={20} />, to: "/fields", n: ["Yield analysis", "تحليل الإنتاج"], what: ["Where the field gives more and where it gives less, season after season.", "أين يعطي الحقل أكثر وأين يعطي أقل، موسماً بعد موسم."],
+    how: [["Open a field ▸ Yield analysis", "افتح حقلاً ▸ تحليل الإنتاج"], ["Read the strong and weak parts", "اقرأ الأجزاء القوية والضعيفة"], ["Use them for the next prescription map", "استخدمها في خريطة الوصفة القادمة"]] },
+  // reports and comparisons across fields
+  { g: "reports", icon: <MapPinned size={20} />, to: "/locations", n: ["Compare fields", "مقارنة الحقول"], what: ["All fields side by side: index, its change in 30 days, alerts, late work and costs.", "كل الحقول جنباً إلى جنب: المؤشر وتغيّره في 30 يوماً والتنبيهات والأعمال المتأخرة والتكاليف."],
+    how: [["Open Locations", "افتح المواقع"], ["Sort by any column", "رتّب حسب أي عمود"], ["Download it to Excel", "نزّله إلى Excel"]] },
+  { g: "reports", icon: <Mail size={20} />, to: "/settings", n: ["Reports by email", "التقارير بالبريد"], what: ["A weekly brief, a farm month, a field report or a season report, sent to you by itself.", "ملخص أسبوعي أو شهر المزرعة أو تقرير حقل أو تقرير موسم، يصلك وحده."],
+    how: [["Open Settings ▸ Report delivery", "افتح الإعدادات ▸ إرسال التقارير"], ["Choose the report and how often", "اختر التقرير وكم مرة"], ["Add who should receive it", "أضف من يستلمه"]] },
 ];
 
 const fmt = (v: number) => (Math.abs(v) >= 10 ? Math.round(v).toString() : (Math.round(v * 100) / 100).toString());
@@ -175,9 +199,12 @@ export default function GuidePage() {
           <div className="gd-parts">
             <div className="gd-parts-grid" role="tablist" aria-label={L("Parts of the app", "أقسام النظام")}>
               {PARTS.map((p, i) => (
-                <button key={p.n[0]} type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}>
-                  <span className="gd-part-ic" aria-hidden>{p.icon}</span>{L(...p.n)}
-                </button>
+                <Fragment key={p.n[0]}>
+                  {p.g !== PARTS[i - 1]?.g && <span className="gd-parts-h">{p.g === "field" ? L("Inside a field", "داخل الحقل") : p.g === "reports" ? L("Reports and comparisons", "التقارير والمقارنات") : L("Main parts", "الأقسام الرئيسية")}</span>}
+                  <button type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}>
+                    <span className="gd-part-ic" aria-hidden>{p.icon}</span>{L(...p.n)}
+                  </button>
+                </Fragment>
               ))}
             </div>
             <div className="gd-card gd-part" role="tabpanel">
