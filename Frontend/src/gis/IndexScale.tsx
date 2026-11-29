@@ -1,5 +1,5 @@
 import { INDEX_INFO, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { currentLang } from "@/lib/i18n";
 import { clearClassFilter, toggleClass, useClassFilter } from "./classFilter";
@@ -56,9 +56,8 @@ export function ClassFilterChip({ ix, shares, areaHa, classHa, scope = "field", 
   const [lo, hi] = INDEX_INFO[ix].range.map(Number);
   const ar = currentLang() === "ar";
   const picked = cl.map((c, i) => ({ c, i })).filter(({ c }) => cf.colors.includes(c.color));
-  const haOf = contrast ? null
-    : classHa && classHa.length === cl.length ? classHa
-    : shares && shares.length === cl.length && areaHa ? shares.map((s) => s * areaHa) : null;
+  const haOf = classHa && classHa.length === cl.length ? classHa
+    : !contrast && shares && shares.length === cl.length && areaHa ? shares.map((s) => s * areaHa) : null;
   const whole = haOf ? haOf.reduce((a, v) => a + v, 0) : 0;
   const name = (c: (typeof cl)[number], i: number) => (contrast ? `${ar ? "فئة" : "Class"} ${i + 1}` : rangeOf(c.lo, c.hi, lo, hi));
   const haTxt = (v: number) => `${v.toLocaleString(ar ? "ar" : "en", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${ar ? "هـ" : "ha"}`;
@@ -111,30 +110,32 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
 /** A map legend for an index: its name and what it measures, the scale with its ends and class breaks, and the named
  *  classes (colour, name, range) one tap away. */
 export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIndex; contrast?: boolean; farmId?: string }) {
-  const cl = contrast ? null : indexClasses(ix);
+  const cl = indexClasses(ix); // Contrast: the same classes spread over each field's own range, numbered not named
   const [lo, hi] = INDEX_INFO[ix].range;
   const ar = currentLang() === "ar";
   const fam = indexFamily(ix);
   const cf = useClassFilter();
   const cfOn = cf.ix === ix ? cf.colors : [];
   // hectares per class over the farm, asked for once a class is chosen (the same latest images the map fills with)
-  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl ? `/farm-class-areas?index=${ix}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId], { cache: true });
+  const [listOpen, setListOpen] = useState(false);
+  const want = !contrast || cfOn.length > 0 || listOpen; // Contrast reads every field's pixels: only once needed
+  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && want ? `/farm-class-areas?index=${ix}&mode=${contrast ? "contrast" : "absolute"}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast, want], { cache: true });
   const classHa = areas.data?.classes_ha ?? null;
   return (
     <div className="wx-hlegend ix-legend">
       <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span></strong>
-      <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive />{cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
+      <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
       <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
       {cl && (
-        <details className="ix-legend-classes">
+        <details className="ix-legend-classes" onToggle={(e) => setListOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>{ar ? "الفئات" : "Classes"}</summary>
           <ul>
             {[...cl].map((c, i) => ({ c, i })).reverse().map(({ c, i }) => (
               <li key={c.color}>
                 <button type="button" aria-pressed={cfOn.includes(c.color)} onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))}>
                   <i style={{ background: c.color }} />
-                  <span data-no-i18n>{ar ? c.ar : c.en}</span>
-                  <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)}–${fmt(c.hi)}`}</span>
+                  <span data-no-i18n>{contrast ? `${ar ? "فئة" : "Class"} ${i + 1}` : ar ? c.ar : c.en}</span>
+                  <span className="num" dir="ltr">{contrast ? "" : c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)}–${fmt(c.hi)}`}</span>
                   {classHa && classHa.length === cl.length && <b className="num ix-cls-ha">{haShort(classHa[i], ar)}</b>}
                 </button>
               </li>

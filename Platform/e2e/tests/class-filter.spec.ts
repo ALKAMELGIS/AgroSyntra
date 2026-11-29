@@ -24,7 +24,7 @@ for (const lang of ["en", "ar"] as const) {
     await expect(scale).toHaveClass(/is-filtered/);
     const chip = page.locator(".ixd-legend .ix-filter-chip");
     await expect(chip).toBeAttached();
-    await expect(chip).toContainText(lang === "ar" ? "من الحقل" : "of the field");
+    await expect(chip).toContainText(lang === "ar" ? "هـ" : "ha", { timeout: 20000 }); // the chosen classes' hectares
     if (info.project.name === "desktop") {
       await page.waitForTimeout(2500);
       await page.screenshot({ path: `/tmp/claude-0/cf-${lang}.png` });

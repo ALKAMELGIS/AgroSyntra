@@ -8,6 +8,8 @@ import { currentLang } from "@/lib/i18n";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
+import { useClassFilter } from "@/gis/classFilter";
+import { contrastRange } from "@/lib/live";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
@@ -163,6 +165,12 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
   };
 
   const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
+  // Contrast spreads the classes over this image's own range: their hectares come from the image's pixels, asked for
+  // once a class is chosen
+  const cf = useClassFilter();
+  const ao = activeObservation && activeObservation.index === ix && activeObservation.p10 != null && activeObservation.p90 != null && activeObservation.p90 > activeObservation.p10 ? activeObservation : null;
+  const cr = ao ? contrastRange(ix, ao.p10!, ao.p90!) : null;
+  const contrastHa = useApi<{ classes_ha: number[] }>(contrast && ao && cr && cf.ix === ix && cf.colors.length ? `/fields/${field.id}/class-areas/${encodeURIComponent(ao.scene_id)}/${ix}?lo=${cr[0]}&hi=${cr[1]}` : null, [field.id, ao?.scene_id, ix, cr?.[0], cr?.[1], contrast, cf.colors.length > 0], { cache: true });
   const loading = (scenes.loading || obs.all.loading) && !cards.length;
 
   return (
@@ -202,7 +210,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
             <span className="num">{legendLabels[0]}</span>
             <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive />
             <span className="num">{legendLabels[1]}</span>
-            <ClassFilterChip ix={ix} contrast={contrast} shares={activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} areaHa={field.area_ha} inline />
+            <ClassFilterChip ix={ix} contrast={contrast} shares={!contrast && activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} classHa={contrast ? contrastHa.data?.classes_ha ?? null : null} areaHa={field.area_ha} inline />
           </div>
         )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>

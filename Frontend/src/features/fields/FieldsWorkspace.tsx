@@ -131,7 +131,7 @@ export default function FieldsWorkspace() {
   const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>(() => (new URLSearchParams(window.location.search).get("tab") as FieldDetailTab | null) ?? undefined);
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [contrast, setContrast] = useLocalState("ags.ix.contrast.v2", false);
+  const [contrast, setContrast] = useLocalState("ags.ix.contrast.v3", true); // Contrast is the default view everywhere
   const [imageRes, setImageRes] = useLocalState<ImageRes>("ags.ix.res.v1", 2.5);
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
@@ -142,7 +142,7 @@ export default function FieldsWorkspace() {
   const rotation = false;
 
   // farm map (OneSoil "Filling" / "Value")
-  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v2", { index: "ndvi", contrast: false });
+  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v3", { index: "ndvi", contrast: true });
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
   const liveCfg = useLiveConfig();
   const overviewIx = farmFill.index ?? "ndvi";
@@ -627,7 +627,7 @@ export default function FieldsWorkspace() {
             setSavedAoi({ id: f.id, geometry: newGeom.geometry });
             setNewGeom(null); setLayers({ zones: null }); void fields.reload();
             if (f.bbox) zoomTo(f.bbox as [number, number, number, number]);
-            if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: false }); // the analysis is drawn on the new field
+            if (!farmFill.index) setFarmFill({ index: "ndvi", contrast: true }); // the analysis is drawn on the new field
             setAwaiting((a) => [...a, f.id]);
             toast(`Field “${f.name}” saved · ${ha(f.area_ha)} — click it on the map to open it`);
           }} />

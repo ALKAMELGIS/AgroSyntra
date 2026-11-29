@@ -492,31 +492,89 @@ def _latest_clear(ctx: OrgContext, field_ids: list, index: str) -> dict:
     return out
 
 
+def _contrast_shares(index: str, sid: str, shape, lo: float, hi: float) -> list[float] | None:
+    """Share of the field's clear pixels in each class when the classes are spread over the field's own range (Contrast):
+    n equal steps over [lo, hi], low to high — the same classes the map draws."""
+    import numpy as np
+
+    from app.services import index_classes
+
+    sc = index_classes.scheme(index)
+    if not sc:
+        return None
+    stack = indices.read_bands_cached(_scene(sid), shape, list(indices.INDEX_BANDS[index]))
+    v = indices.compute(index, stack.bands)[stack.valid]
+    v = v[np.isfinite(v)]
+    if v.size == 0:
+        return None
+    n = sc["n"]
+    edges = np.linspace(lo, hi, n + 1)[1:-1]
+    counts = np.bincount(np.digitize(v, edges), minlength=n)
+    return [float(c) / v.size for c in counts]
+
+
 @router.get("/farm-class-areas")
-def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None):
+async def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None,
+                           mode: str = Query(default="contrast", pattern="^(contrast|absolute)$")):
     """Hectares in each legend class of `index` over the fields the farm map fills: per field, its latest clear image's
-    share of each class times the field's area (the same image and classes the map shows), summed."""
+    share of each class times the field's area (the same image and classes the map shows), summed. Absolute: the
+    published classes; Contrast: each field's classes over its own range, as the map draws them."""
     if index not in indices.INDEX_DEFS:
         raise BadRequest("Unknown index")
     q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
     if farm_id:
         q = q.where(Field.farm_id == farm_id)
-    fields = list(ctx.db.scalars(q))
-    latest = _latest_clear(ctx, [f.id for f in fields], index)
-    ha: list[float] = []
-    total, counted = 0.0, 0
-    for f in fields:
-        own = (latest.get(f.id) or {}).get("own") or []
-        shares = own[0]["class_shares"] if own else None
-        if not shares:
+    fields = {f.id: f for f in ctx.db.scalars(q)}
+    latest = _latest_clear(ctx, list(fields), index)
+    work = []  # (field, shares or None, scene, lo, hi)
+    for fid, f in fields.items():
+        own = (latest.get(fid) or {}).get("own") or []
+        if not own:
             continue
+        cur = own[0]
+        if mode == "contrast" and cur["p10"] is not None and cur["p90"] is not None and cur["p90"] > cur["p10"]:
+            pad = (cur["p90"] - cur["p10"]) * 0.2
+            lo, hi = indices.widen_range(index, cur["p10"] - pad, cur["p90"] + pad)
+            work.append((f, None, cur["scene_id"], lo, hi))
+        elif cur["class_shares"]:
+            work.append((f, cur["class_shares"], None, None, None))
+
+    def compute() -> list:
+        out = []
+        for f, shares, sid, lo, hi in work:
+            if shares is None:
+                try:
+                    shares = _contrast_shares(index, sid, geo.from_db(f.geom), lo, hi)
+                except Exception:  # noqa: BLE001 - a scene the catalogue no longer serves leaves that field out
+                    shares = None
+            if shares:
+                out.append((f.area_ha, shares))
+        return out
+
+    got = await _tile_lane(compute) if any(w[1] is None for w in work) else compute()
+    ha: list[float] = []
+    total = 0.0
+    for area, shares in got or []:
         if len(ha) < len(shares):
             ha += [0.0] * (len(shares) - len(ha))
-        for i, s in enumerate(shares):
-            ha[i] += s * f.area_ha
-        total += f.area_ha
-        counted += 1
-    return {"index": index, "classes_ha": [round(v, 2) for v in ha], "area_ha": round(total, 2), "fields": counted}
+        for i, sh in enumerate(shares):
+            ha[i] += sh * area
+        total += area
+    return {"index": index, "mode": mode, "classes_ha": [round(v, 2) for v in ha], "area_ha": round(total, 2), "fields": len(got or [])}
+
+
+@router.get("/fields/{field_id}/class-areas/{scene_id}/{index}")
+async def field_class_areas(field_id: uuid.UUID, scene_id: str, index: str, lo: float, hi: float, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Hectares of one field in each class of `index` on one image, the classes spread over [lo, hi] (the Contrast
+    range the map draws with)."""
+    if index not in indices.INDEX_DEFS or not hi > lo:
+        raise BadRequest("Unknown index or range")
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    shape = geo.from_db(f.geom)
+    shares = await _tile_lane(lambda: _contrast_shares(index, scene_id, shape, lo, hi))
+    if shares is None:
+        raise BadRequest("No clear pixels on this image")
+    return {"index": index, "classes_ha": [round(s * f.area_ha, 2) for s in shares], "area_ha": round(f.area_ha, 2)}
 
 
 @router.get("/fields-overview")
