@@ -1,4 +1,4 @@
-import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ClipboardCheck, CloudSun, Droplets, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
-import { ActivityPane, TodayCard, type Command } from "./AgentParts";
+import { ActivityPane, TodayBar, type Command } from "./AgentParts";
 import { highlightLocations } from "./mapLink";
 import "./assistant.css";
 
@@ -312,6 +312,17 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   }
 
   const status = ai ? (ar ? "من بيانات مزرعتك والمكتبة الزراعية" : "From your farm's data and the agronomy library") : (ar ? "المستشار المدمج · من بيانات مزرعتك" : "Built-in advisor · from your farm's data");
+  const [planning, setPlanning] = useState(false);
+  // "Irrigation" on the start screen: this week's irrigation by the water balance, as jobs to confirm
+  const planWeek = async () => {
+    setPlanning(true);
+    try {
+      const items = (await api<{ items: Command[] }>(`/assistant/irrigation-week?lang=${ar ? "ar" : "en"}`, { method: "POST" })).items;
+      const head = items.length ? (ar ? `خطة ري الأسبوع جاهزة لـ ${items.length} حقول: أكّدها لتُضاف إلى العمليات.` : `This week's irrigation is ready for ${items.length} field(s): confirm to add it to Operations.`)
+        : (ar ? "لا يحتاج أي حقل مروي إلى ماء هذا الأسبوع حسب ميزان المياه." : "No irrigated field needs water this week by the water balance.");
+      setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
+    } catch (e) { toast(errorMessage(e), true); } finally { setPlanning(false); }
+  };
   const reset = () => { setConvId(newId()); setMsgs([]); setSugg(starters); setHistOpen(false); window.speechSynthesis?.cancel(); };
   const pick = (id: string) => { const c = convs.find((x) => x.id === id); if (!c) return; setConvId(id); setMsgs(c.msgs); setSugg(starters); setHistOpen(false); setTab("chat"); };
   const drop = (id: string) => { setConvs((cs) => { const n = cs.filter((c) => c.id !== id); saveConvs(n); return n; }); if (id === convId) { setConvId(newId()); setMsgs([]); } };
@@ -376,23 +387,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       ) : <>
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
-          <div className="asst-hello" data-no-i18n>
+          <div className="asst-hello is-chat" data-no-i18n>
             <span className="asst-hello-mark is-agent"><AgentFace moving /></span>
-            <h3>{ar ? "مستشارك الزراعي: يسأل، يجيب، وينفّذ" : "Your farm advisor: asks, answers, gets it done"}</h3>
-            <p>{ar ? "أجيب من بياناتك (صور الأقمار، الطقس، التربة، الري، العمليات) ومن مكتبة زراعية. وأُخرج لك التقارير جاهزة للتنزيل، وأجهّز تسجيل الأعمال وجدولتها لتؤكّدها بضغطة. اكتب أو تحدّث بأي لهجة."
-              : "I answer from your data (satellite, weather, soil, irrigation, operations) and an agronomy library. I make reports ready to download, and prepare records and planned jobs for you to confirm in one tap. Type or speak in any language."}</p>
-            <TodayCard onPlan={(items: Command[]) => {
-              const head = items.length ? (ar ? `خطة ري الأسبوع جاهزة لـ ${items.length} حقول: أكّدها لتُضاف إلى العمليات.` : `This week's irrigation is ready for ${items.length} field(s): confirm to add it to Operations.`)
-                : (ar ? "لا يحتاج أي حقل مروي إلى ماء هذا الأسبوع حسب ميزان المياه." : "No irrigated field needs water this week by the water balance.");
-              setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
-            }} />
-            {page && (
-              <div className="asst-starters">
-                {starters.map((s) => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}
-                <button type="button" onClick={() => picker.current?.click()}><Paperclip size={14} aria-hidden />{ar ? "حلّل ملفاً (Excel أو Word أو PDF)" : "Analyse a file (Excel, Word, PDF)"}</button>
-                <button type="button" onClick={() => nav("/assistant/camera")}><ScanLine size={14} aria-hidden />{ar ? "شخّص ورقة نبات بالكاميرا" : "Diagnose a leaf with the camera"}</button>
-              </div>
-            )}
+            <h3>{ar ? "كيف أساعدك؟" : "How can I help?"}</h3>
           </div>
         )}
         {msgs.map((m, i) => (
@@ -412,7 +409,18 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         ))}
         {busy && (live ? <LiveProgress live={live} /> : <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>)}
       </div>
-      {!busy && (variant === "pop" || msgs.length > 0) && (
+      {msgs.length === 0 && !busy && (
+        <div className="asst-start" data-no-i18n>
+          <TodayBar />
+          <div className="asst-quick">
+            <button type="button" onClick={() => ask(starters[0])}><ClipboardCheck size={16} aria-hidden />{ar ? "اليوم" : "Today"}</button>
+            <button type="button" onClick={() => void planWeek()} disabled={planning}>{planning ? <Loader2 size={16} className="spin" aria-hidden /> : <Droplets size={16} aria-hidden />}{ar ? "الري" : "Irrigation"}</button>
+            <button type="button" onClick={() => ask(START[ar ? "ar" : "en"][3])}><CloudSun size={16} aria-hidden />{ar ? "الرش" : "Spraying"}</button>
+            <button type="button" onClick={() => ask(starters[2])}><FileText size={16} aria-hidden />{ar ? "تقرير" : "Report"}</button>
+          </div>
+        </div>
+      )}
+      {!busy && msgs.length > 0 && (
         <div className="asst-sugg" data-no-i18n>
           {sugg.map((s) => <button key={s} type="button" onClick={() => ask(s)} dir="auto">{s}</button>)}
         </div>
@@ -449,7 +457,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           <button type="button" className="asst-icon" onClick={() => setPhoto(null)} aria-label={ar ? "إلغاء" : "Cancel"}><X size={16} /></button>
         </div>
       )}
-      <form className="asst-compose" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
+      <form className="asst-compose is-box" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
         <div className={`asst-input ${listening ? "is-listening" : ""}`}>
           <textarea ref={input} rows={1} value={q} dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} maxLength={2000}
             placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "رسالة" : "Message"}
@@ -471,7 +479,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       </form>
       </>}
       <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-      {(!page || tab === "chat") && <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>}
+      {(!page || tab === "chat") && msgs.length > 0 && <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>}
     </div>
   );
   if (!page) return chat;

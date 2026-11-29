@@ -1,4 +1,4 @@
-import { Bookmark, Brain, CalendarClock, Check, ClipboardCheck, ClipboardPlus, Droplets, FileText, Loader2, Mail, MapPin, Sprout, Table2, Trash2, X } from "lucide-react";
+import { Bookmark, Brain, CalendarClock, Check, ChevronDown, ClipboardCheck, ClipboardPlus, Droplets, FileText, Loader2, Mail, MapPin, Sprout, Table2, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useToast } from "@/design-system/components";
 import { api, download } from "@/lib/api";
@@ -136,6 +136,23 @@ export function TodayCard({ onPlan }: { onPlan: (items: Command[]) => void }) {
       {!t.data ? <p className="adv-today-empty">{L("Looking at your farm…", "أراجع مزرعتك…")}</p>
         : items.length === 0 ? <p className="adv-today-empty">{L("Nothing waiting today: no overdue jobs, no field to scout.", "لا شيء ينتظرك اليوم: لا أعمال متأخرة ولا حقول تحتاج كشفاً.")}</p>
         : <Commands items={items} title={L("First today", "أولويات اليوم")} />}
+    </section>
+  );
+}
+
+/** Chat-first start: what waits for the person folded into one line ("3 waiting for your OK"); a tap opens the list. */
+export function TodayBar() {
+  const ar = currentLang() === "ar";
+  const t = useApi<{ items: Command[] }>(`/assistant/today?lang=${ar ? "ar" : "en"}`, [ar]);
+  const [open, setOpen] = useState(false);
+  const items = t.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <section className={`adv-wait${open ? " is-open" : ""}`} data-no-i18n>
+      <button type="button" className="adv-wait-bar" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <b className="num">{items.length}</b><span>{L("Waiting for your OK", "بانتظار موافقتك")}</span><ChevronDown size={16} aria-hidden />
+      </button>
+      {open && <Commands items={items} title="" />}
     </section>
   );
 }

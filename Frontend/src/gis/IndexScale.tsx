@@ -5,6 +5,7 @@ import { currentLang } from "@/lib/i18n";
 import { clearClassFilter, toggleClass, useClassFilter } from "./classFilter";
 import { useApi } from "@/lib/hooks";
 
+const haShort = (v: number, ar: boolean) => `${v.toLocaleString(ar ? "ar" : "en", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${ar ? "هـ" : "ha"}`;
 const fmt = (v: number) => (Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
 
 const rangeOf = (lo: number | null, hi: number | null, _rlo: number, rhi: number) =>
@@ -75,29 +76,16 @@ export function ClassFilterChip({ ix, shares, areaHa, classHa, scope = "field", 
   }
   const sum = picked.reduce((a, { i }) => a + (haOf[i] ?? 0), 0);
   const of = scope === "farm" ? (ar ? "من المزرعة" : "of the farm") : (ar ? "من الحقل" : "of the field");
-  if (inline) { // one line, for the map's index bar: each class with its hectares, then the share
-    return (
-      <span className="ix-filter-chip is-inline" role="status" data-no-i18n>
-        {picked.map(({ c, i }) => (
-          <span key={c.color} className="ix-filter-cls"><i style={{ background: c.color }} aria-hidden /><b className="num" dir="ltr">{name(c, i)}</b><span className="num">{haTxt(haOf[i] ?? 0)}</span></span>
-        ))}
-        {whole ? <span className="num ix-filter-share" title={`${haTxt(sum)} · ${Math.round((sum / whole) * 100)}% ${of}`}>{Math.round((sum / whole) * 100)}%</span> : null}
-        {close}
-      </span>
-    );
-  }
+  const pct = whole ? Math.round((sum / whole) * 100) : null;
+  // the area is what matters: the chosen colours, their hectares together and their share; each class's own range and
+  // hectares are in the Classes list
   return (
-    <div className="ix-filter-chip has-ha" role="status" data-no-i18n>
-      <ul>
-        {picked.map(({ c, i }) => (
-          <li key={c.color}><i style={{ background: c.color }} aria-hidden /><b className="num" dir="ltr">{name(c, i)}</b><span className="num">{haTxt(haOf[i] ?? 0)}</span></li>
-        ))}
-      </ul>
-      <div className="ix-filter-total">
-        <span className="num">{picked.length > 1 ? `${ar ? "المجموع" : "Total"} ${haTxt(sum)} · ` : ""}{whole ? `${Math.round((sum / whole) * 100)}% ${of}` : ""}</span>
-        {close}
-      </div>
-    </div>
+    <span className={`ix-filter-chip has-ha${inline ? " is-inline" : ""}`} role="status" title={`${picked.map(({ c, i }) => `${name(c, i)}: ${haTxt(haOf[i] ?? 0)}`).join(" · ")}`} data-no-i18n>
+      <span className="ix-filter-sw" aria-hidden>{picked.map(({ c }) => <i key={c.color} style={{ background: c.color }} />)}</span>
+      <b className="num">{haTxt(sum)}</b>
+      {pct != null && <span className="num">{pct}% {inline ? "" : of}</span>}
+      {close}
+    </span>
   );
 }
 
@@ -130,7 +118,7 @@ export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIn
   const cf = useClassFilter();
   const cfOn = cf.ix === ix ? cf.colors : [];
   // hectares per class over the farm, asked for once a class is chosen (the same latest images the map fills with)
-  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && cfOn.length ? `/farm-class-areas?index=${ix}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, cfOn.length > 0], { cache: true });
+  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl ? `/farm-class-areas?index=${ix}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId], { cache: true });
   const classHa = areas.data?.classes_ha ?? null;
   return (
     <div className="wx-hlegend ix-legend">
@@ -141,12 +129,13 @@ export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIn
         <details className="ix-legend-classes">
           <summary>{ar ? "الفئات" : "Classes"}</summary>
           <ul>
-            {[...cl].reverse().map((c) => (
+            {[...cl].map((c, i) => ({ c, i })).reverse().map(({ c, i }) => (
               <li key={c.color}>
                 <button type="button" aria-pressed={cfOn.includes(c.color)} onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))}>
                   <i style={{ background: c.color }} />
                   <span data-no-i18n>{ar ? c.ar : c.en}</span>
-                  <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)} – ${fmt(c.hi)}`}</span>
+                  <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)}–${fmt(c.hi)}`}</span>
+                  {classHa && classHa.length === cl.length && <b className="num ix-cls-ha">{haShort(classHa[i], ar)}</b>}
                 </button>
               </li>
             ))}

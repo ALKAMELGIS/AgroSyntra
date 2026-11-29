@@ -609,3 +609,44 @@
 /* a field or greenhouse page covers the map's end edge on tablets: the launcher would sit on its content, and the page
    has its own "Ask about this field" button, so the launcher steps aside */
 @media (max-width: 1279px) { .shell:has(.wx--detail) .asst-fab:not(.on) { display: none; } }
+
+/* ---------- start screen, chat first: the Advisor's own mark and one question; what waits folded into one line; four
+   quick asks; the message box with its tools under the text (like a chat app) */
+.asst-hello.is-chat { gap: 12px; padding: 24px 16px; }
+.asst-hello.is-chat .asst-hello-mark { width: 64px; height: 64px; border-radius: 0; box-shadow: none; background: none; }
+.asst--page .asst-hello.is-chat .asst-hello-mark { width: 80px; height: 80px; }
+.asst-hello.is-chat h3 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.asst--page .asst-hello.is-chat h3 { font-size: 24px; }
+.asst-start { display: flex; flex-direction: column; gap: 8px; margin: 0 10px 10px; flex-shrink: 0; }
+.asst--page .asst-start { width: min(720px, calc(100% - 2 * clamp(10px, 4vw, 36px))); margin: 0 auto 12px; }
+.asst-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.asst--page .asst-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.asst-quick button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.asst-quick button svg { color: var(--text-3); flex: none; }
+.asst-quick button:hover { background: var(--action-hover, var(--surface-2)); }
+.asst-quick button:disabled { opacity: .6; cursor: default; }
+.adv-wait { border-radius: 12px; background: color-mix(in srgb, #1E5A3C 7%, var(--surface)); }
+.adv-wait-bar { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; text-align: start; }
+.adv-wait-bar b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #1E5A3C; color: #fff; font-size: 12px; font-weight: 600; }
+.adv-wait-bar span { flex: 1; }
+.adv-wait-bar svg { color: var(--text-3); transition: transform var(--motion-fast, 120ms) ease; }
+.adv-wait.is-open .adv-wait-bar svg { transform: rotate(180deg); }
+.adv-wait > :not(.adv-wait-bar) { padding: 0 8px 8px; max-height: 280px; overflow: auto; }
+[data-theme="dark"] .adv-wait { background: color-mix(in srgb, #4E9A70 14%, var(--surface)); }
+[data-theme="dark"] .adv-wait-bar b { background: #4E9A70; }
+
+.asst-compose.is-box { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0; padding: 6px 6px 6px 8px;
+  border: 1px solid var(--border-strong, var(--border)); border-radius: 18px; background: var(--surface); }
+.asst-compose.is-box:focus-within { border-color: color-mix(in srgb, #1E5A3C 55%, var(--border)); }
+.asst-compose.is-box:has(.is-listening) { border-color: #D92D20; }
+.asst-compose.is-box .asst-input { display: contents; }
+.asst-compose.is-box textarea { grid-column: 1 / -1; align-self: stretch; padding: 8px 8px 4px; }
+.asst-compose.is-box .asst-tool { width: 36px; height: 36px; }
+.asst-compose.is-box .asst-send { grid-column: 4; width: 36px; height: 36px; }
+.asst-compose.is-box .asst-send svg { width: 18px; height: 18px; }
+.asst-compose.is-box { margin-bottom: 10px; }
+/* the waiting list open: it takes the quick asks' place and scrolls within, so the message box stays in view */
+.asst-start:has(.adv-wait.is-open) .asst-quick { display: none; }
+.adv-wait > :not(.adv-wait-bar) { max-height: min(280px, 36dvh); }
+.asst:has(.adv-wait.is-open) .asst-hello { display: none; }
