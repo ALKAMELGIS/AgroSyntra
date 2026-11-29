@@ -131,10 +131,11 @@ export function useCardView(key: string, def: IxView): [IxView, (v: IxView) => v
 }
 /** The day-columns table, offered first by cards whose numbers are the point (water balance). */
 export const TABLE_VIEW = { key: "table" as IxView, label: "Day columns", icon: <Columns3 size={15} /> };
-export function ViewSwitch({ view, onChange, withTable = false }: { view: IxView; onChange: (v: IxView) => void; withTable?: boolean }) {
+export function ViewSwitch({ view, onChange, withTable = false, only }: { view: IxView; onChange: (v: IxView) => void; withTable?: boolean; only?: IxView[] }) {
+  const all = withTable ? [TABLE_VIEW, ...IX_VIEWS] : IX_VIEWS;
   return (
     <div className="ixv-switch" role="tablist" aria-label="Chart view">
-      {(withTable ? [TABLE_VIEW, ...IX_VIEWS] : IX_VIEWS).map((v) => (
+      {(only ? all.filter((v) => only.includes(v.key)) : all).map((v) => (
         <button key={v.key} type="button" role="tab" aria-selected={view === v.key} aria-label={v.label} title={v.label} onClick={() => onChange(v.key)}>{v.icon}</button>
       ))}
     </div>

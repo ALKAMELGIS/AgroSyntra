@@ -2299,3 +2299,8 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 @media (min-width: 721px) and (max-width: 1180px) {
   .fdx-tabs .tab, .fdx--page .fdx-tabs .tab { padding-inline: 8px; font-size: 13px; }
 }
+/* water balance, line view: soil water against the irrigation line, the day's water use under it on the same days */
+.wb-line2 { display: flex; flex-direction: column; gap: 4px; }
+.wb-uses { height: 88px; direction: ltr; }
+.wb-sw--soil { background: #2E7FC0; }
+.wb-dash--soil { border-top-color: #2E7FC0; }

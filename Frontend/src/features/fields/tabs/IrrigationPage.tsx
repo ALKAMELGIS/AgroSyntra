@@ -1,9 +1,9 @@
 import { Clock, Droplets, Gauge, Info, Plus, Repeat, Ruler, Settings2, Timer, Waves } from "lucide-react";
 import { currentLang } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Area, CartesianGrid, ComposedChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useCardView, ViewSwitch } from "./FieldCharts";
-import { cssRamp, DayHeatmap, DaySkyline, dayStart, iso as isoDayKey, rampOf, type IxDay } from "./IndexViews";
+import { type IxDay } from "./IndexViews";
 import { DateInput, todayYmd } from "@/design-system/DatePicker";
 import { Button, Modal, Spinner, useToast } from "@/design-system/components";
 import { api, type FieldT } from "@/lib/api";
@@ -99,25 +99,26 @@ function IrrigationSummary({ p, canLog, canSet, onLog, onSettings }: { p: Plan; 
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
 
 /** Water balance: one column per day, the bar on top and that day's numbers under it, so the chart is the table. */
-// soil water from dry (red) through the irrigation line (amber) to field capacity (blue)
-const SOIL_RAMP = ["#B42318", "#E8913A", "#F2D27A", "#A9CDEB", "#2E7FC0"];
-const soilColor = (() => { const f = rampOf(SOIL_RAMP); return (v: number) => f(v, 0, 100); })();
 
 function WaterBalance({ days, today, line }: { days: Day[]; today: string; line: number }) {
   const ar = currentLang() === "ar";
   const loc = ar ? "ar" : "en";
-  const [view, setView] = useCardView("waterbalance", "table");
-  // the calendar views read soil water %, the number that decides when to irrigate; forecast days drawn lighter
-  const calDays = useMemo<IxDay[]>(() => days.map((d) => { const t = dayStart(Date.parse(`${d.date}T00:00:00`)); return { t, iso: isoDayKey(t), v: d.soil_water_pct, est: d.forecast && d.date !== today, row: null }; }), [days, today]);
+  // two honest views of 14 days: soil water as a line against the irrigation line (default), or the day columns with
+  // their numbers; calendar, 3D and ring views distort or leave a short series mostly empty
+  const [stored, setView] = useCardView("waterbalance", "line");
+  const view = stored === "table" ? "table" : "line";
   const byIso = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const describe = (c: IxDay) => { const d = byIso.get(c.iso); return <><b>{date(c.iso)}</b>{c.iso === today ? <span>{L("Today", "اليوم")}</span> : d?.forecast ? <span>{L("Forecast", "توقعات")}</span> : null}
     <span>{L("Soil water", "ماء التربة")} <b className="num">{num(c.v ?? 0, 0)}%</b></span>
     {d && <span>{L("Crop use", "استهلاك المحصول")} <b className="num">{num(d.etc, 1)}</b> mm</span>}
     {d && d.rain > 0 && <span>{L("Rain", "المطر")} <b className="num">{num(d.rain, 1)}</b> mm</span>}
     {d && d.irrigation > 0 && <span>{L("Irrigation", "الري")} <b className="num">{num(d.irrigation, 1)}</b> mm</span>}</>; };
-  const calProps = { days: calDays, lo: 0, hi: 100, colorOf: soilColor, describe, curIso: today, label: L("Soil water per day", "ماء التربة لكل يوم") };
-  const lineRows = useMemo(() => days.map((d) => ({ ...d, t: Date.parse(`${d.date}T00:00:00`) })), [days]);
-  const fcFrom = lineRows.find((d) => d.date === today)?.t ?? lineRows.find((d) => d.forecast)?.t;
+  // past solid, forecast dashed: both series share today so the line has no gap
+  const lineRows = useMemo(() => days.map((d) => {
+    const past = !d.forecast || d.date === today, fut = d.forecast || d.date === today;
+    return { ...d, t: Date.parse(`${d.date}T00:00:00`), sw_past: past ? d.soil_water_pct : null, sw_fc: fut ? d.soil_water_pct : null };
+  }), [days, today]);
+  const fcDate = lineRows.find((d) => d.date === today)?.date ?? lineRows.find((d) => d.forecast)?.date;
   const top = Math.max(3, ...days.map((d) => Math.max(d.etc, d.eff_rain, d.irrigation)));
   const hasRain = days.some((d) => d.rain > 0), hasIrr = days.some((d) => d.irrigation > 0);
   const now = days.find((d) => d.date === today) ?? days[days.length - 1];
@@ -150,33 +151,49 @@ function WaterBalance({ days, today, line }: { days: Day[]; today: string; line:
         <span className={"wb-flag" + (low ? " is-low" : "")}><i />{low
           ? (k === days.indexOf(now!) ? L("Below the irrigation line", "تحت حد الري") : L(`Below the irrigation line since ${since}`, `تحت حد الري منذ ${since}`))
           : L("Above the irrigation line", "فوق حد الري")}</span>
-        <ViewSwitch view={view} onChange={setView} withTable />
+        <ViewSwitch view={view} onChange={setView} withTable only={["line", "table"]} />
       </div>
-      {view === "heat" ? <DayHeatmap {...calProps} />
-      : view === "sky" ? <DaySkyline {...calProps} />
-      : view === "ring" ? <DaySkyline key="ring" {...calProps} ring />
-      : view === "line" ? (
-        <div className="wb-line">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={lineRows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-              <defs><linearGradient id="wb-soil-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2E7FC0" stopOpacity={0.22} /><stop offset="100%" stopColor="#2E7FC0" stopOpacity={0.02} /></linearGradient></defs>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
-              {fcFrom != null && <ReferenceArea x1={fcFrom} x2={lineRows[lineRows.length - 1].t} fill="var(--text-3)" fillOpacity={0.06} stroke="none" />}
-              <ReferenceLine y={line} stroke="#B42318" strokeDasharray="4 4" label={{ value: L(`Irrigate below ${line}%`, `الري تحت ${line}%`), position: "insideTopRight", fill: "#B42318", fontSize: 11 }} />
-              <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={lineRows.map((d) => d.t)} interval="preserveStartEnd" minTickGap={18}
-                tickFormatter={(t: number) => new Date(t).toLocaleDateString(loc, { day: "numeric" })} tick={{ fontSize: 11, fill: "var(--text-3)" }} tickLine={false} axisLine={false} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} width={40} tick={{ fontSize: 11, fill: "var(--text-3)" }} tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ stroke: "var(--text-3)", strokeDasharray: "3 3" }} content={({ active, payload }) => {
-                const r = payload?.[0]?.payload as (typeof lineRows)[number] | undefined;
-                if (!active || !r) return null;
-                return <div className="viz-tip wb-tip">{describe({ t: r.t, iso: r.date, v: r.soil_water_pct, est: r.forecast, row: null })}</div>;
-              }} />
-              <Area type="monotone" dataKey="soil_water_pct" stroke="#2E7FC0" strokeWidth={2.2} fill="url(#wb-soil-fill)" isAnimationActive={false} baseValue={0}
-                dot={(p: { cx?: number; cy?: number; payload?: Day; index?: number }) => p.cx == null || p.cy == null || !p.payload ? <g key={p.index} /> :
-                  <circle key={p.index} cx={p.cx} cy={p.cy} r={3.2} fill={soilColor(p.payload.soil_water_pct)} stroke="var(--surface)" strokeWidth={1.5} opacity={p.payload.forecast ? 0.6 : 1} />}
-                activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} />
-            </ComposedChart>
-          </ResponsiveContainer>
+      {view === "line" ? (
+        <div className="wb-line2">
+          <div className="wb-line">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={lineRows} syncId="wb" margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                <defs><linearGradient id="wb-soil-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2E7FC0" stopOpacity={0.2} /><stop offset="100%" stopColor="#2E7FC0" stopOpacity={0.02} /></linearGradient></defs>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="2 6" vertical={false} />
+                <ReferenceArea y1={0} y2={line} fill="#B42318" fillOpacity={0.06} stroke="none" ifOverflow="hidden" />
+                {fcDate && <ReferenceArea x1={fcDate} x2={lineRows[lineRows.length - 1].date} fill="var(--text-3)" fillOpacity={0.05} stroke="none" />}
+                <ReferenceLine y={line} stroke="#B42318" strokeDasharray="4 4" label={{ value: L(`Irrigate below ${line}%`, `الري تحت ${line}%`), position: "insideTopRight", fill: "#B42318", fontSize: 11 }} />
+                <XAxis dataKey="date" type="category" scale="band" hide />
+                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} width={40} tick={{ fontSize: 11, fill: "var(--text-3)" }} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ stroke: "var(--text-3)", strokeDasharray: "3 3" }} content={({ active, payload }) => {
+                  const r = payload?.[0]?.payload as (typeof lineRows)[number] | undefined;
+                  if (!active || !r) return null;
+                  return <div className="viz-tip wb-tip">{describe({ t: r.t, iso: r.date, v: r.soil_water_pct, est: r.forecast, row: null })}</div>;
+                }} />
+                <Area type="monotone" dataKey="sw_past" stroke="#2E7FC0" strokeWidth={2.2} fill="url(#wb-soil-fill)" isAnimationActive={false} baseValue={0} connectNulls={false}
+                  dot={{ r: 3, fill: "#2E7FC0", stroke: "var(--surface)", strokeWidth: 1.5 }} activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} />
+                <Line type="monotone" dataKey="sw_fc" stroke="#2E7FC0" strokeWidth={2} strokeDasharray="5 4" isAnimationActive={false} connectNulls={false}
+                  dot={{ r: 3, fill: "var(--surface)", stroke: "#2E7FC0", strokeWidth: 1.5 }} activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="wb-uses">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={lineRows} syncId="wb" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barGap={1}>
+                <XAxis dataKey="date" type="category" scale="band" interval={0} tickFormatter={(d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(loc, { day: "numeric" })}
+                  tick={{ fontSize: 11, fill: "var(--text-3)" }} tickLine={false} axisLine={{ stroke: "var(--border)" }} />
+                <YAxis width={40} tick={{ fontSize: 10, fill: "var(--text-3)" }} tickLine={false} axisLine={false} tickCount={2} tickFormatter={(v: number) => `${v}`} unit=" mm" />
+                <Tooltip cursor={{ fill: "var(--text-3)", fillOpacity: 0.06 }} content={({ active, payload }) => {
+                  const r = payload?.[0]?.payload as (typeof lineRows)[number] | undefined;
+                  if (!active || !r) return null;
+                  return <div className="viz-tip wb-tip">{describe({ t: r.t, iso: r.date, v: r.soil_water_pct, est: r.forecast, row: null })}</div>;
+                }} />
+                <Bar dataKey="etc" fill="var(--ir-crop)" radius={[3, 3, 0, 0]} maxBarSize={14} isAnimationActive={false} />
+                {hasRain && <Bar dataKey="eff_rain" fill="var(--ir-rain)" radius={[3, 3, 0, 0]} maxBarSize={14} isAnimationActive={false} />}
+                {hasIrr && <Bar dataKey="irrigation" fill="var(--ir-refill)" radius={[3, 3, 0, 0]} maxBarSize={14} isAnimationActive={false} />}
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       ) : <>
       <div className="wb-scroll" ref={scroller}>
@@ -217,11 +234,14 @@ function WaterBalance({ days, today, line }: { days: Day[]; today: string; line:
         <li><i className="wb-sw wb-sw--fc" />{L("Forecast", "توقعات")}</li>
       </ul>
       </>}
-      {view !== "table" && (
+      {view === "line" && (
         <ul className="wb-key">
-          <li className="ixv-contrast"><span>{L("Soil water", "ماء التربة")}</span><b className="num">0%</b><i style={{ background: cssRamp(SOIL_RAMP) }} /><b className="num">100%</b></li>
-          {view === "line" ? <li><i className="wb-dash" />{L(`Irrigate below ${line}%`, `الري تحت ${line}%`)}</li> : <li><i className="wb-sw wb-sw--est" />{L("Forecast, lighter", "التوقعات أفتح")}</li>}
-          {view === "line" && <li><i className="wb-sw wb-sw--fc" />{L("Forecast", "توقعات")}</li>}
+          <li><i className="wb-sw wb-sw--soil" />{L("Soil water", "ماء التربة")}</li>
+          <li><i className="wb-dash wb-dash--soil" />{L("Forecast", "توقعات")}</li>
+          <li><i className="wb-dash" />{L(`Irrigate below ${line}%`, `الري تحت ${line}%`)}</li>
+          <li><i className="wb-sw wb-sw--crop" />{L("Crop water use, mm", "استهلاك المحصول، مم")}</li>
+          {hasRain && <li><i className="wb-sw wb-sw--rain" />{L("Rain", "المطر")}</li>}
+          {hasIrr && <li><i className="wb-sw wb-sw--irr" />{L("Irrigation", "الري")}</li>}
         </ul>
       )}
     </div>
