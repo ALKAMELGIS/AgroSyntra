@@ -561,8 +561,8 @@
 /* the agent's face (the mascot) on the launcher and in the panel */
 .agent-face { display: block; width: 100%; height: 100%; }
 .agent-face img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.asst-fab:not(.on) { width: 60px; height: 60px; padding: 2px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(14, 18, 16, .18); }
-.asst-fab:not(.on):hover { background: var(--surface); transform: translateY(-1px); }
+.asst-fab:not(.on) { width: 60px; height: 60px; padding: 0; background: none; border: 0; box-shadow: none; }
+.asst-fab:not(.on):hover { background: none; transform: translateY(-1px); }
 .asst-badge.is-agent { background: none; width: 30px; height: 30px; }
 .asst-hello-mark.is-agent { background: none; }
 
