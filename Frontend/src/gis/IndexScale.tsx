@@ -29,7 +29,7 @@ export function IndexScale({ ix, contrast = false, vertical = false, className, 
           const name = contrast ? `${ar ? "فئة" : "Class"} ${i + 1}` : c.en === range.replace("–", " – ") || c.en === range ? range : `${ar ? c.ar : c.en} · ${range}`;
           const sel = on.includes(c.color);
           return <button key={i} type="button" className={`ix-scale-band${sel ? " is-on" : ""}`} style={{ background: c.color }} aria-pressed={sel}
-            title={`${name} · ${pal}`} aria-label={name} onClick={() => toggleClass(ix, c.color)} />;
+            title={`${name} · ${pal}`} aria-label={name} onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))} />;
         })}
       </span>
     );
@@ -105,7 +105,7 @@ export function IndexScaleLegend({ ix, contrast = false }: { ix: FieldIndex; con
           <ul>
             {[...cl].reverse().map((c) => (
               <li key={c.color}>
-                <button type="button" aria-pressed={cfOn.includes(c.color)} onClick={() => toggleClass(ix, c.color)}>
+                <button type="button" aria-pressed={cfOn.includes(c.color)} onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))}>
                   <i style={{ background: c.color }} />
                   <span data-no-i18n>{ar ? c.ar : c.en}</span>
                   <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)} – ${fmt(c.hi)}`}</span>

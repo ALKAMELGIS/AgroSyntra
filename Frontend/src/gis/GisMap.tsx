@@ -770,7 +770,7 @@ export function GisMap(p: Props) {
   const overlaySeq = useRef(0);
   // a colour class picked in the legend: only its pixels stay on the map
   const cf = useClassFilter();
-  const cfKey = filterKey(cf.colors);
+  const cfKey = filterKey(cf.colors, cf.palette);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
@@ -781,7 +781,7 @@ export function GisMap(p: Props) {
     });
     const prev = overlayIds.current.filter((id) => m.getSource(id));
     const o0 = p.overlay;
-    const o = o0 && cf.colors.length ? { ...o0, url: o0.url && filtered(o0.url, cf.colors), tiles: o0.tiles?.map((t) => filtered(t, cf.colors)) } : o0;
+    const o = o0 && cf.colors.length ? { ...o0, url: o0.url && filtered(o0.url, cf.colors, cf.palette), tiles: o0.tiles?.map((t) => filtered(t, cf.colors, cf.palette)) } : o0;
     const hasTiles = Boolean(o?.tiles?.length), hasImage = Boolean(o?.url && o.corners);
     if (!o || (!hasTiles && !hasImage)) { drop(prev); overlayIds.current = []; return; }
     const last = prev[prev.length - 1];
@@ -827,7 +827,7 @@ export function GisMap(p: Props) {
     drop();
     const fo = p.farmOverlay;
     if (!fo?.tiles?.length) return;
-    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
+    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
     m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
       overlayIds.current.find((id) => m.getLayer(id)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
     if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");
