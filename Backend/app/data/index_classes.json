@@ -1,5 +1,5 @@
 {
- "about": "Index colour standard: every index is drawn in the same five classes as the productivity zones (red weak, orange, yellow, light green, green strong; ColorBrewer RdYlGn 5), so one colour reads the same on every layer. Indices where a high value is bad (bare soil, salinity, stress pigments) are flipped so red is always the poor end. Classes are equal steps over the index's display range [lo, hi] (Contrast: the field's own range); pixel colour = palette[min(n-1, floor(t*n))], t = (v-lo)/(hi-lo) clamped to 0..1. `breaks` + the family's classes only name the classes. `was_palette` keeps each index's former scheme. Shared by the API and the web app: keep Frontend/src/features/fields/index-classes.json identical.",
+ "about": "Index colour standard: every index is drawn in five clear classes (equal steps over the index's display range [lo, hi], or the field's own range in Contrast), each family in its own five colours taken from its ColorBrewer scheme, saturated enough to read over imagery: vigour red-yellow-green, chlorophyll yellow-green, canopy water brown-teal, open water blues, bare soil yellow-orange-brown, salinity yellow-orange-red, stress pigments pinks. Pixel colour = palette[min(n-1, floor(t*n))], t = (v-lo)/(hi-lo) clamped to 0..1. `flip` reverses the palette. `breaks` + the family's classes only name the classes. Shared by the API and the web app: keep Frontend/src/features/fields/index-classes.json identical.",
  "families": {
   "vigour": {
    "en": "Plant vigour",
@@ -203,8 +203,7 @@
    "range": [
     0,
     1
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "savi": {
    "family": "vigour",
@@ -222,8 +221,7 @@
    "range": [
     -0.08,
     0.8
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "msavi": {
    "family": "vigour",
@@ -241,8 +239,7 @@
    "range": [
     -0.08,
     0.8
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "evi": {
    "family": "vigour",
@@ -260,8 +257,7 @@
    "range": [
     -0.08,
     0.75
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "gndvi": {
    "family": "vigour",
@@ -279,8 +275,7 @@
    "range": [
     -0.15,
     0.9
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "ndre": {
    "family": "vigour",
@@ -294,12 +289,11 @@
     0.4,
     0.5
    ],
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     -0.05,
     0.6
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "vari": {
    "family": "vigour",
@@ -307,55 +301,48 @@
    "range": [
     -0.3,
     0.5
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "reci": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0.0,
     6.0
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "cigreen": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     9
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "cire": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0.0,
     3.0
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "nbr": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     -0.2,
     0.8
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "psri": {
    "family": "vigour",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "RdPu5",
    "range": [
     -0.2,
     0.4
-   ],
-   "was_palette": "RdPu",
-   "flip": true
+   ]
   },
   "ndmi": {
    "family": "moisture",
@@ -367,12 +354,11 @@
     0.4,
     0.6
    ],
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     -0.8,
     0.8
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "ndii": {
    "family": "moisture",
@@ -384,12 +370,11 @@
     0.4,
     0.6
    ],
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     -0.4,
     0.8
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "lswi": {
    "family": "moisture",
@@ -401,12 +386,11 @@
     0.4,
     0.6
    ],
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     -0.4,
     0.8
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "msi": {
    "family": "moisture",
@@ -419,13 +403,12 @@
     1.6
    ],
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "flip": true,
    "range": [
     0.2,
     1.6
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "ndwi": {
    "family": "water",
@@ -435,12 +418,11 @@
     0.2,
     0.5
    ],
-   "palette": "RdYlGn5",
+   "palette": "Blues5",
    "range": [
     -0.8,
     0.8
-   ],
-   "was_palette": "Blues"
+   ]
   },
   "mndwi": {
    "family": "water",
@@ -450,12 +432,11 @@
     0.2,
     0.4
    ],
-   "palette": "RdYlGn5",
+   "palette": "Blues5",
    "range": [
     -0.8,
     0.6
-   ],
-   "was_palette": "Blues"
+   ]
   },
   "bsi": {
    "family": "soil",
@@ -465,44 +446,36 @@
     0.1,
     0.2
    ],
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     -0.4,
     0.3
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "si": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0.0,
     0.3
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "cmr": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     1.0,
     2.0
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "ndti": {
    "family": "soil",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0,
     0.4
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "osavi": {
    "family": "vigour",
@@ -510,8 +483,7 @@
    "range": [
     0,
     0.9
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "evi2": {
    "family": "vigour",
@@ -519,8 +491,7 @@
    "range": [
     0,
     0.9
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "dvi": {
    "family": "vigour",
@@ -528,8 +499,7 @@
    "range": [
     0,
     0.5
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "rvi": {
    "family": "vigour",
@@ -537,8 +507,7 @@
    "range": [
     1,
     12
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "ipvi": {
    "family": "vigour",
@@ -546,8 +515,7 @@
    "range": [
     0.5,
     1
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "gli": {
    "family": "vigour",
@@ -555,8 +523,7 @@
    "range": [
     -0.1,
     0.4
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "rgbvi": {
    "family": "vigour",
@@ -564,8 +531,7 @@
    "range": [
     -0.2,
     0.7
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "grvi": {
    "family": "vigour",
@@ -573,8 +539,7 @@
    "range": [
     1,
     10
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "nirv": {
    "family": "vigour",
@@ -582,8 +547,7 @@
    "range": [
     0,
     0.4
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "wdrvi": {
    "family": "vigour",
@@ -591,8 +555,7 @@
    "range": [
     -0.8,
     0.6
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "gemi": {
    "family": "vigour",
@@ -600,393 +563,333 @@
    "range": [
     0,
     0.9
-   ],
-   "was_palette": "RdYlGn"
+   ]
   },
   "ndre2": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.5
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "ndre3": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.3
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "mtci": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     6
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "mcari": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.4
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "tcari": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.5
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "srre": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     1,
     7
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "msrre": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     2.5
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "rendvi": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0.0,
     0.6
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "nd710": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.6
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "cire2": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     2
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "nbi": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     1,
     12
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "sipi": {
    "family": "vigour",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "RdPu5",
    "range": [
     0.8,
     1.6
-   ],
-   "was_palette": "RdPu",
-   "flip": true
+   ]
   },
   "ari": {
    "family": "vigour",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "RdPu5",
    "range": [
     0,
     8
-   ],
-   "was_palette": "RdPu",
-   "flip": true
+   ]
   },
   "ari2": {
    "family": "vigour",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "RdPu5",
    "range": [
     0,
     3
-   ],
-   "was_palette": "RdPu",
-   "flip": true
+   ]
   },
   "nmdi": {
    "family": "moisture",
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     0.3,
     0.9
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "gvmi": {
    "family": "moisture",
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "range": [
     -0.3,
     0.5
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "nddi": {
    "family": "moisture",
    "reverse": true,
-   "palette": "RdYlGn5",
+   "palette": "BrBG5",
    "flip": true,
    "range": [
     0,
     15
-   ],
-   "was_palette": "BrBG"
+   ]
   },
   "aweinsh": {
    "family": "water",
-   "palette": "RdYlGn5",
+   "palette": "Blues5",
    "range": [
     -1,
     0.3
-   ],
-   "was_palette": "Blues"
+   ]
   },
   "aweish": {
    "family": "water",
-   "palette": "RdYlGn5",
+   "palette": "Blues5",
    "range": [
     -1,
     0.3
-   ],
-   "was_palette": "Blues"
+   ]
   },
   "wi2015": {
    "family": "water",
-   "palette": "RdYlGn5",
+   "palette": "Blues5",
    "range": [
     -30,
     10
-   ],
-   "was_palette": "Blues"
+   ]
   },
   "dbsi": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     -1,
     0.6
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "bi": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0,
     0.6
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "sirn": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0,
     0.45
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "sssi": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0,
     0.3
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "srsi": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0.5,
     3
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "ri": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0.5,
     2
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "cri": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     -0.05,
     0.15
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "ndsis": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     -0.6,
     0.4
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "bi2": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0,
     0.5
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "srr": {
    "family": "soil",
-   "palette": "RdYlGn5",
-   "flip": false,
+   "palette": "YlOrBr5",
+   "flip": true,
    "range": [
     0.8,
     5
-   ],
-   "was_palette": "YlOrBr"
+   ]
   },
   "bssr": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrBr5",
    "range": [
     0.4,
     1
-   ],
-   "was_palette": "YlOrBr",
-   "flip": true
+   ]
   },
   "si2": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0,
     0.7
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "si4": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0,
     0.5
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "s1": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0,
     1.2
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "s3": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0.3,
     1.5
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "s5": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0,
     0.6
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "s6": {
    "family": "soil",
-   "palette": "RdYlGn5",
+   "palette": "YlOrRd5",
    "range": [
     0,
     0.8
-   ],
-   "was_palette": "YlOrRd",
-   "flip": true
+   ]
   },
   "fvc": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     100
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "lai": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     6
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "fpar": {
    "family": "vigour",
-   "palette": "RdYlGn5",
+   "palette": "YlGn5",
    "range": [
     0,
     0.95
-   ],
-   "was_palette": "YlGn"
+   ]
   },
   "cvc": {
    "family": "vigour",
@@ -994,8 +897,7 @@
    "range": [
     0,
     1
-   ],
-   "was_palette": "RdYlGn"
+   ]
   }
  },
  "palettes": {
@@ -1107,14 +1009,80 @@
    ]
   },
   "RdYlGn5": {
-   "en": "Weak to strong",
-   "ar": "من الضعيف إلى القوي",
+   "en": "Vigour",
+   "ar": "قوة النمو",
    "colors": [
     "#D73027",
     "#FC8D59",
     "#FEE08B",
     "#91CF60",
     "#1A9850"
+   ]
+  },
+  "YlGn5": {
+   "en": "Chlorophyll · canopy",
+   "ar": "الكلوروفيل والغطاء",
+   "colors": [
+    "#E6C229",
+    "#A8C94A",
+    "#5DAE4B",
+    "#2B8A3E",
+    "#0B5D2E"
+   ]
+  },
+  "BrBG5": {
+   "en": "Canopy and leaf water",
+   "ar": "مياه الغطاء والأوراق",
+   "colors": [
+    "#8C510A",
+    "#D8B365",
+    "#80CDC1",
+    "#35978F",
+    "#01665E"
+   ]
+  },
+  "Blues5": {
+   "en": "Open water",
+   "ar": "المياه المكشوفة",
+   "colors": [
+    "#9ECAE1",
+    "#6BAED6",
+    "#3182BD",
+    "#08519C",
+    "#08306B"
+   ]
+  },
+  "YlOrBr5": {
+   "en": "Bare soil · brightness",
+   "ar": "التربة المكشوفة والسطوع",
+   "colors": [
+    "#FEC44F",
+    "#FE9929",
+    "#EC7014",
+    "#CC4C02",
+    "#8C2D04"
+   ]
+  },
+  "YlOrRd5": {
+   "en": "Salinity",
+   "ar": "الملوحة",
+   "colors": [
+    "#FEB24C",
+    "#FD8D3C",
+    "#FC4E2A",
+    "#E31A1C",
+    "#B10026"
+   ]
+  },
+  "RdPu5": {
+   "en": "Stress pigments · senescence",
+   "ar": "أصباغ الإجهاد والشيخوخة",
+   "colors": [
+    "#FBB4B9",
+    "#F768A1",
+    "#DD3497",
+    "#AE017E",
+    "#7A0177"
    ]
   }
  }

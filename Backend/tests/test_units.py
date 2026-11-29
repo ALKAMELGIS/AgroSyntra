@@ -590,8 +590,8 @@ def test_index_known_answers_and_bounds():
 
 
 def test_every_index_is_drawn_in_colorbrewer_classes():
-    """One standard for every index: the five zone classes (RdYlGn 5), red at the poor end, equal steps over the
-    range; a pixel takes exactly its class colour."""
+    """Every index in five clear classes, each family in its own colours (equal steps over the range); a pixel takes
+    exactly its class colour."""
     from app.services import index_classes as ic
 
     pals = ic.table()["palettes"]
@@ -599,19 +599,18 @@ def test_every_index_is_drawn_in_colorbrewer_classes():
     assert five == ["#D73027", "#FC8D59", "#FEE08B", "#91CF60", "#1A9850"]
     for ix in indices.INDEX_DEFS:
         sc = ic.scheme(ix)
-        assert sc and sc["palette"] == "RdYlGn5" and sc["n"] == 5, ix
-        colors = five[::-1] if sc["flip"] else five
+        assert sc and sc["palette"].endswith("5") and sc["palette"] in pals and sc["n"] == 5, ix
+        colors = pals[sc["palette"]]["colors"][::-1] if sc["flip"] else pals[sc["palette"]]["colors"]
         assert [c["color"] for c in sc["classes"]] == colors
         lo, hi = sc["range"]
         edges = [c["lo"] for c in sc["classes"][1:]]
         assert edges == pytest.approx([lo + (hi - lo) * i / 5 for i in range(1, 5)], abs=1e-5)  # equal steps
         ramp = indices.RAMPS[indices.INDEX_DEFS[ix]["ramp"]]
         assert set(ramp) == set(colors) and len(ramp) == ic.STEPS  # only class colours, no blends
-    # red is always the poor end: high bare soil, salinity, stress pigments and MSI dryness are red
-    for ix in ("bsi", "si", "psri", "msi"):
-        assert ic.scheme(ix)["classes"][-1]["color"] == "#D73027", ix
-    for ix in ("ndvi", "ndmi", "ndre", "lai", "fvc"):
-        assert ic.scheme(ix)["classes"][-1]["color"] == "#1A9850", ix
+    # one family, one look: different families never share a scale
+    fam = {ix: ic.scheme(ix)["palette"] for ix in ("ndvi", "ndre", "ndmi", "ndwi", "bsi", "si", "psri")}
+    assert fam == {"ndvi": "RdYlGn5", "ndre": "YlGn5", "ndmi": "BrBG5", "ndwi": "Blues5", "bsi": "YlOrBr5", "si": "YlOrRd5", "psri": "RdPu5"}
+    assert ic.scheme("msi")["flip"] and ic.scheme("msi")["classes"][-1]["color"] == pals["BrBG5"]["colors"][0]  # MSI: high = dry = brown
     v = np.array([[0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0, 1.3]], np.float32)  # the middle of each class and the ends
     from PIL import Image
 
