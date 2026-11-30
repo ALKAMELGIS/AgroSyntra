@@ -11,10 +11,18 @@ import { INDEX_GROUPS, INDEX_INFO, indexChipCss, type FieldIndex } from "../indi
 export type IxOpts = { strip: boolean; compare: boolean; with: FieldIndex[]; band: boolean; est: boolean; seasons: boolean; cv: boolean; shares: boolean };
 const OPTS0: IxOpts = { strip: false, compare: false, with: [], band: true, est: true, seasons: false, cv: false, shares: false };
 const KEY = "ags.ixOpts";
-export const MAX_COMPARE = 5;
+export const MAX_COMPARE = Infinity; // every index can be compared
 /** Line colours of compared indices, in the order they were picked: distinct hues, none green, so the main index
     (drawn in its own class colours) stays the one you read first. */
-export const COMPARE_COLORS = ["#2E7FC0", "#C9772E", "#8A5CB8", "#B23A6E", "#2F9C95"];
+const HUES = ["#2E7FC0", "#C9772E", "#8A5CB8", "#B23A6E", "#2F9C95", "#5B6BD5", "#A0522D", "#D4A017", "#6D8B3A", "#C2185B", "#00838F", "#7E57C2"];
+/** The colour of the i-th compared index: the twelve hues, then the same hues again a shade darker. */
+export const compareColor = (i: number) => shade(HUES[i % HUES.length], Math.floor(i / HUES.length));
+function shade(hex: string, step: number) {
+  if (!step) return hex;
+  const f = Math.max(0.35, 1 - 0.25 * step), n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * f).toString(16).padStart(2, "0"));
+  return `#${c.join("")}`;
+}
 
 export function useIxOpts(): [IxOpts, (p: Partial<IxOpts>) => void] {
   const [o, setO] = useState<IxOpts>(() => { try { return { ...OPTS0, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return OPTS0; } });
@@ -74,7 +82,7 @@ export function IndexChartOptions({ ix, opts, set, has, view }: {
               <button type="button" className="ixo-pick-btn" aria-haspopup="listbox" aria-expanded={list} onClick={() => setList((v) => !v)}>
                 <span className="ixo-dots">
                   <i style={{ background: indexChipCss(ix) }} />
-                  {picked.map((k, i) => <i key={k} style={{ background: COMPARE_COLORS[i] }} />)}
+                  {picked.map((k, i) => <i key={k} style={{ background: compareColor(i) }} />)}
                 </span>
                 <span className="ixo-names">{[ix, ...picked].map((k) => INDEX_INFO[k].label).join(", ")}</span>
                 <ChevronDown size={14} />
@@ -90,16 +98,16 @@ export function IndexChartOptions({ ix, opts, set, has, view }: {
                         return (
                           <button key={k} type="button" role="option" aria-selected={on} aria-disabled={main || off || undefined}
                             className={`ixo-opt${main ? " is-main" : ""}`} disabled={off} onClick={() => toggleIx(k)}
-                            title={main ? "The index on the map" : off ? `Up to ${MAX_COMPARE} more` : undefined}>
+                            title={main ? "The index on the map" : undefined}>
                             <span className={`ixo-cb${on ? " is-on" : ""}`} aria-hidden>{on && <Check size={11} strokeWidth={3} />}</span>
-                            <i style={{ background: main ? indexChipCss(k) : n >= 0 ? COMPARE_COLORS[n] : indexChipCss(k) }} />
+                            <i style={{ background: main ? indexChipCss(k) : n >= 0 ? compareColor(n) : indexChipCss(k) }} />
                             <b>{INDEX_INFO[k].label}</b><span>{INDEX_INFO[k].desc}</span>
                           </button>
                         );
                       })}
                     </div>
                   ))}
-                  <div className="ixo-foot">Up to {MAX_COMPARE} more · each one is read from the same images, so every line covers the same dates</div>
+                  <div className="ixo-foot">Any number of indices · each one is read from the same images, so every line covers the same dates</div>
                 </div>
               )}
             </div>

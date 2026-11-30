@@ -200,7 +200,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const [reading, setReading] = useState<{ start: string; end: string } | null>(null);
   const startHistory = async (auto: boolean, range?: { start: string; end: string }, which: FieldIndex[] = [ix]) => {
     const r = range ?? { start: period.start, end: period.end };
-    const key = `${field.id}:${which.join("+")}:${r.start}:${r.end}`;
+    // the stored count in the key: a new run only once the last one added something (no loop on images that fail)
+    const key = `${field.id}:${which.join("+")}:${r.start}:${r.end}:${obs.all.data?.length ?? 0}`;
     if (auto && historyRequested.has(key)) return;
     historyRequested.add(key);
     try {

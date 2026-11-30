@@ -6,7 +6,7 @@ import { date, num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
 import { classOf, INDEX_INFO, indexClasses, indexColor, indexStops, type FieldIndex } from "../indices";
-import { COMPARE_COLORS, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
+import { compareColor, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
 import type { CropStages } from "../cropStages";
 import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
 
@@ -286,8 +286,9 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
     const want = new Set(rows.map((r) => r.date));
     return opts.with.filter((k) => k !== ix && seriesOf(k).filter((r) => want.has(r.date)).length < want.size * 0.9);
   }, [opts.compare, opts.with, view, seriesOf, rows, ix]);
-  useEffect(() => { if (missing.length) onFill?.(missing); }, [missing.join(","), rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const colorOfCmp = (k: FieldIndex) => COMPARE_COLORS[Math.max(0, opts.with.filter((x) => x !== ix).indexOf(k))];
+  // again after each run while dates are still missing (a run reads at most 80 images)
+  useEffect(() => { if (missing.length) onFill?.(missing); }, [missing.join(","), rows.length, seriesOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colorOfCmp = (k: FieldIndex) => compareColor(Math.max(0, opts.with.filter((x) => x !== ix).indexOf(k)));
   const past = opts.seasons && view === "line" ? (seasons ?? []) : [];
   const lineData = useMemo<LinePoint[]>(() => {
     if (!others.length && !past.length) return rows as LinePoint[];
