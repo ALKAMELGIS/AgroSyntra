@@ -90,7 +90,7 @@ export function IndexChartOptions({ ix, opts, set, has, view }: {
                         return (
                           <button key={k} type="button" role="option" aria-selected={on} aria-disabled={main || off || undefined}
                             className={`ixo-opt${main ? " is-main" : ""}`} disabled={off} onClick={() => toggleIx(k)}
-                            title={main ? "The index on the map" : !has(k) ? "No clear dates of this index in the period" : undefined}>
+                            title={main ? "The index on the map" : off ? `Up to ${MAX_COMPARE} more` : undefined}>
                             <span className={`ixo-cb${on ? " is-on" : ""}`} aria-hidden>{on && <Check size={11} strokeWidth={3} />}</span>
                             <i style={{ background: main ? indexChipCss(k) : n >= 0 ? COMPARE_COLORS[n] : indexChipCss(k) }} />
                             <b>{INDEX_INFO[k].label}</b><span>{INDEX_INFO[k].desc}</span>
@@ -99,7 +99,7 @@ export function IndexChartOptions({ ix, opts, set, has, view }: {
                       })}
                     </div>
                   ))}
-                  <div className="ixo-foot">Up to {MAX_COMPARE} more · indices without clear dates in the period are greyed</div>
+                  <div className="ixo-foot">Up to {MAX_COMPARE} more · each one is read from the same images, so every line covers the same dates</div>
                 </div>
               )}
             </div>

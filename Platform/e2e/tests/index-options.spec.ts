@@ -29,15 +29,16 @@ for (const ar of [false, true]) {
     const lines = () => card.locator(".fc-plot .recharts-line").count();
     const before = await lines();
 
-    // compare: the list is grouped, the map's index is ticked and fixed, indices without dates are greyed
+    // compare: the list is grouped by colour family, the map's index is ticked and fixed; any index can be picked (its
+    // missing dates are read from the same images); one the field already has draws a line at once
     await card.locator(".ixo-btn").click();
     const menu = card.locator(".ixo-menu");
     await expect(menu).toBeVisible();
     await menu.getByRole("menuitemcheckbox", { name: ar ? /مقارنة المؤشرات/ : /Compare indices/ }).click();
     await menu.locator(".ixo-pick-btn").click();
-    await expect(menu.locator(".ixo-gh")).toHaveCount(4);
+    await expect(menu.locator(".ixo-gh")).toHaveCount(7);
     await expect(menu.locator(".ixo-opt.is-main")).toHaveAttribute("aria-selected", "true");
-    const pick = menu.locator(".ixo-opt[aria-selected=false]:not([disabled])");
+    const pick = menu.locator(".ixo-opt[aria-selected=false]:not([disabled])", { has: page.locator("b", { hasText: /^NDMI$/ }) });
     expect(await pick.count()).toBeGreaterThan(0);
     const name = (await pick.first().locator("b").innerText()).trim();
     await pick.first().click();

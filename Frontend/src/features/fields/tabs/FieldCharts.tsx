@@ -258,12 +258,15 @@ const quickLabel = (m: number) => (m < 12 ? `${m}M` : `${m / 12}Y`);
 
 type LinePoint = { t: number; date: string; mean?: number | null; band?: [number, number]; o?: Observation } & Record<string, unknown>;
 
-export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa, loading = false, filling = null }: {
+export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, onRange, seriesOf, seasons, areaHa, loading = false, filling = null, onFill }: {
   ix: FieldIndex; rows: IxRow[]; cur: Observation | null; period: { start: string; end: string }; onPick: (o: Observation) => void;
   actions?: ReactNode; empty: ReactNode; onRange?: (months: number) => void; seriesOf?: (k: FieldIndex) => IxRow[];
   seasons?: { year: number; rows: { t: number; date: string; mean: number }[] }[]; areaHa?: number | null; loading?: boolean;
   /** older images being read for this period (a line), or a stretch still without images (with a button to read it) */
   filling?: string | { label: string; run: () => void } | null;
+  /** compared indices missing dates the main index has: read them from the same images, so every line covers the
+   *  same dates */
+  onFill?: (ks: FieldIndex[]) => void;
 }) {
   const info = INDEX_INFO[ix];
   const [lo, hi] = [Number(info.range[0]), Number(info.range[1])];
@@ -277,6 +280,13 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   // compared indices: picked in the ⋯ menu, drawn only in the line view and only when they have dates in the period
   const others = useMemo(() => (opts.compare && view === "line" && seriesOf ? opts.with.filter((k) => k !== ix).map((k) => ({ k, rows: seriesOf(k) })).filter((x) => x.rows.length >= 2) : []),
     [opts.compare, opts.with, view, seriesOf, ix]);
+  // every image read for the main index is read for the compared ones too: the same dates on every line
+  const missing = useMemo(() => {
+    if (!opts.compare || view !== "line" || !seriesOf || !rows.length) return [] as FieldIndex[];
+    const want = new Set(rows.map((r) => r.date));
+    return opts.with.filter((k) => k !== ix && seriesOf(k).filter((r) => want.has(r.date)).length < want.size * 0.9);
+  }, [opts.compare, opts.with, view, seriesOf, rows, ix]);
+  useEffect(() => { if (missing.length) onFill?.(missing); }, [missing.join(","), rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const colorOfCmp = (k: FieldIndex) => COMPARE_COLORS[Math.max(0, opts.with.filter((x) => x !== ix).indexOf(k))];
   const past = opts.seasons && view === "line" ? (seasons ?? []) : [];
   const lineData = useMemo<LinePoint[]>(() => {
@@ -368,7 +378,7 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
             {QUICK.map((m) => <button key={m} type="button" aria-pressed={quick === m} onClick={() => onRange(m)}>{quickLabel(m)}</button>)}
           </div>
         )}
-        {has && <IndexChartOptions ix={ix} opts={opts} set={setOpts} view={view} has={(k) => k === ix || (seriesOf?.(k).length ?? 0) >= 2} />}
+        {has && <IndexChartOptions ix={ix} opts={opts} set={setOpts} view={view} has={() => true} />}
         <div className="ixc-actions">{actions}</div>
       </header>
       {filling && has && (typeof filling === "string"
