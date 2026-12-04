@@ -1,5 +1,6 @@
 import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned, BookOpen } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { useApi } from "@/lib/hooks";
 import { num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
@@ -14,16 +15,17 @@ import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
-/** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there.
+/** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. On the phone the bar reads
+ *  Map · Fields · Home · Advisor · More (`ph`: its name there, `po`: its place).
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
 const NAV = [
-  { to: "/dashboard", label: "Home", long: "Home", icon: House, primary: true, group: "" },
-  { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "" },
-  { to: "/manage", label: "List", long: "Field list", icon: Layers, primary: false, group: "" },
-  { to: "/assistant", label: "Advisor", long: "Advisor", icon: MessagesSquare, primary: true, group: "" },
+  { to: "/dashboard", label: "Home", long: "Home", icon: House, primary: true, group: "", po: 3 },
+  { to: "/fields", label: "Fields", long: "Fields", icon: Map, primary: true, group: "", ph: "Map", po: 1 },
+  { to: "/manage", label: "List", long: "Field list", icon: Layers, primary: true, group: "", ph: "Fields", po: 2 },
+  { to: "/assistant", label: "Advisor", long: "Advisor", icon: MessagesSquare, primary: true, group: "", po: 4 },
   { to: "/planning", label: "Plan", long: "Season plan", icon: CalendarRange, primary: false, group: "Planning" },
   { to: "/rotation", label: "Rotation", long: "Crop rotation", icon: Repeat2, primary: false, group: "Planning" },
-  { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: true, group: "Planning" },
+  { to: "/operations", label: "Operations", long: "Operations", icon: ClipboardList, primary: false, group: "Planning" },
   { to: "/trials", label: "Trials", long: "Trials", icon: FlaskConical, primary: false, group: "Planning" },
   { to: "/sensors", label: "Sensors", long: "Sensors", icon: RadioTower, primary: false, group: "Monitoring" },
   { to: "/fleet", label: "Fleet", long: "Fleet", icon: Tractor, primary: false, group: "Monitoring" },
@@ -169,13 +171,15 @@ export function AppShell() {
                 {g && wide && <span className="rail-heading">{g}</span>}
                 {g && !wide && <span className="rail-sep" aria-hidden />}
                 <div className="rail-group-items">
-                  {items.map(({ to, label, long, icon: Icon, primary }) => (
+                  {items.map((n) => { const { to, label, long, icon: Icon, primary } = n; const ph = "ph" in n ? n.ph : undefined; return (
                     <NavLink key={to} to={to} className={`rail-item ${primary ? "" : "rail-secondary"}`} title={wide ? undefined : long}
+                      style={"po" in n ? ({ "--ph-order": n.po } as CSSProperties) : undefined}
                       onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)}>
                       <Icon size={22} strokeWidth={1.75} aria-hidden />
-                      <span className="rail-label">{wide ? long : label}</span>
+                      <span className={`rail-label${ph ? " rail-label--wide" : ""}`}>{wide ? long : label}</span>
+                      {ph && <span className="rail-label rail-label--ph">{ph}</span>}
                     </NavLink>
-                  ))}
+                  ); })}
                 </div>
               </div>
             );

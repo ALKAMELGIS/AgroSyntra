@@ -189,6 +189,12 @@ export function indexFamily(ix: FieldIndex): { en: string; ar: string } {
   return { en: sc?.familyEn ?? "", ar: sc?.familyAr ?? "" };
 }
 
+/** Where a value sits on the index's scale, 0 (low end) to 1: the same equal classes the ramp draws. */
+export function indexPosition(ix: FieldIndex, v: number): number {
+  const [lo, hi] = SCHEMES[ix]?.range ?? INDEX_INFO[ix].range.map(Number);
+  return Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1)));
+}
+
 /** The class a value falls in: palette[min(n − 1, floor(t·n))]. */
 export function classOf(ix: FieldIndex, v: number | null | undefined): IndexClass | null {
   const sc = SCHEMES[ix];

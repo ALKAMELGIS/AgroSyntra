@@ -29,6 +29,7 @@ import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
 import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
 import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControls";
 import { FarmDatesStrip, type FarmDate } from "./FarmDatesStrip";
+import { VerticalRamp } from "./ValueRamp";
 import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
 import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
@@ -447,6 +448,7 @@ export default function FieldsWorkspace() {
     return () => window.clearInterval(t);
   }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   // the images the farm map is calculated from: a strip opened from the images button, a date picked in it
+  const [legendFull, setLegendFull] = useState(false);
   const [datesOpen, setDatesOpen] = useLocalState("ags.ws.dates.v1", false);
   const [farmDate, setFarmDate] = useState<string | null>(null);
   useEffect(() => setFarmDate(null), [farmFill.index, farmId]);
@@ -576,7 +578,13 @@ export default function FieldsWorkspace() {
                 <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
               <div className="wx-legends">
-                {farmFill.index && !fieldId && !layers.legend && !datesOpen && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} />}
+                {farmFill.index && !fieldId && !layers.legend && !datesOpen && (
+                  <>
+                    {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
+                    <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
+                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} /></div>
+                  </>
+                )}
                 <Legend spec={layers.legend} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>

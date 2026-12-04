@@ -1140,7 +1140,13 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 .fmc-classes .num { color: var(--text-2); font-size: 11.5px; }
 .fmc-smooth { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-2); }
 .fmc-alert { height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px; background: rgba(217, 45, 32, .92); color: #fff; font-size: 12px; font-weight: 650; }
-.wx-row-val { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.wx-row-val { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+/* the field's value, then where it sits on the index scale (a thin ramp with a mark) */
+.wx-row-num { display: inline-flex; align-items: baseline; gap: 6px; }
+.wx-row-num b { font-size: 14px; font-weight: 600; color: var(--text); }
+.vramp { position: relative; display: block; width: 64px; height: 5px; }
+.vramp-bar { position: absolute; inset: 0; border-radius: 99px; }
+.vramp i { position: absolute; top: -4px; width: 2px; height: 13px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
 .wx-delta { font-size: 11px; font-weight: 600; line-height: 1; }
 .wx-delta.is-up { color: var(--accent-strong); }
 .wx-delta.is-down { color: var(--text-3); }
@@ -2312,7 +2318,7 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .fmc-chip > button.fmc-images { position: relative; overflow: visible; }
 .fmc-chip > button.fmc-images.is-on { background: #fff; color: #14201A; border-color: #fff; }
 .fmc-badge { position: absolute; top: -5px; inset-inline-end: -7px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center;
-  border-radius: 9px; background: #167046; color: #fff; font-size: 10.5px; font-weight: 600; box-shadow: 0 0 0 2px rgba(15, 18, 22, .82); }
+  border-radius: 9px; background: #167046; color: #fff; font-size: 11px; font-weight: 600; box-shadow: 0 0 0 2px rgba(15, 18, 22, .82); }
 .fds-card { align-items: flex-start; }
 .fds-dot { width: 24px; height: 24px; border-radius: 50%; margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
 .fds-of { font-size: 10.5px; color: rgba(255,255,255,.55); margin-top: 2px; }
@@ -2326,4 +2332,19 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 @media (pointer: coarse) {
   .fds .ixd-legend .ix-scale.is-interactive { height: 28px; gap: 2px; align-items: stretch; }
   .fds .ixd-legend .ix-scale.is-interactive .ix-scale-band { min-height: 0; min-width: 0; padding: 9px 0; background-clip: content-box !important; box-shadow: none; } /* !important: inline background shorthand */
+}
+
+/* the phone's map legend: a vertical scale at the map's edge (the full legend opens from it) */
+.vramp-v { display: none; }
+@media (max-width: 520px) {
+  .wx-legends:has(.vramp-v) { flex-direction: row; align-items: flex-end; pointer-events: none; }
+  .vramp-v { position: relative; display: flex; gap: 6px; height: 168px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+  .vramp-v-bar { width: 10px; height: 100%; border-radius: 99px; box-shadow: 0 0 0 2px rgba(14, 18, 16, .85); }
+  .vramp-v-ticks { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font-size: 11px; font-weight: 600; }
+  /* on a dark chip, so they read over any basemap (light streets as well as imagery) */
+  .vramp-v-ticks span { padding: 1px 5px; border-radius: 6px; background: rgba(14, 18, 16, .82); color: #fff; }
+  .vramp-v-at { position: absolute; left: 18px; transform: translateY(50%); padding: 2px 6px; border-radius: 6px; background: #fff; color: #14201a; font-size: 11px; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+  .vramp-v-at::before { content: ""; position: absolute; left: -4px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 0; border-right-color: #fff; }
+  .wx-legend-full { display: none; }
+  .wx-legend-full.is-open { display: block; pointer-events: auto; }
 }

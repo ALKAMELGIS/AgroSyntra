@@ -50,6 +50,10 @@
     border-right: none; border-top: 1px solid rgba(255, 255, 255, .08);
   }
   .rail-logo, .rail-bottom, .rail-secondary { display: none !important; }
+  /* the phone bar: Map · Fields · Home · Advisor · More, the map and the list under the names farmers use */
+  .rail-item { order: var(--ph-order, 9); }
+  .rail-more { order: 10; }
+  .rail-label--wide { display: none !important; }
   .rail-items { flex-direction: row; padding: 0; gap: 0; justify-content: space-between; flex: 1; align-items: center; }
   .rail-item, .rail-more {
     display: flex; flex: 1 1 0; min-width: 0; max-width: none; height: 54px; min-height: 0; padding: 6px 2px 5px; gap: 3px;
@@ -249,8 +253,7 @@
     top: 0; width: 24px; height: 2px; margin-left: -12px; border-radius: 0 0 2px 2px; background: var(--accent); z-index: 0;
   }
   .rail-item:focus-visible, .rail-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
-  .rail-item[href$="/assistant"] { order: 1; }
-  .rail-more { order: 2; }
+  /* places come from the bar's own order (--ph-order: Map · Fields · Home · Advisor · More) */
 }
 
 /* ── sidebar, light theme: a quiet paper column; the map and the data carry the colour. The active page is the one
@@ -308,3 +311,6 @@
 @media (max-height: 820px) { .rail--wide .rail-recent { display: none; } }
 /* the account row is not a page: no green pill */
 :root:not([data-theme="dark"]) .rail .rail-item.rail-acct.active { background: #EEF1EE; color: #141A16; }
+
+.rail-label--ph { display: none; }
+@media (max-width: 720px) { .rail-label--ph { display: block; } }
