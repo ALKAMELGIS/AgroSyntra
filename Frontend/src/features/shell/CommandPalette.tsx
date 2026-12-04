@@ -5,6 +5,7 @@ import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { openAssistant } from "@/features/assistant/Assistant";
 import { currentLang, setLang, t } from "@/lib/i18n";
+import { scrollInside } from "@/lib/scrollInside";
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: LucideIcon; run: () => void };
 
@@ -60,7 +61,7 @@ export function CommandPalette({ open, onClose, toggleTheme }: { open: boolean; 
     return items.filter((i) => norm(i.label).includes(n) || norm(t(i.label)).includes(n) || (i.hint && norm(i.hint).includes(n)));
   }, [items, q]);
   useEffect(() => setSel(0), [q]);
-  useEffect(() => { list.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
+  useEffect(() => { scrollInside(list.current?.querySelector(`[data-i="${sel}"]`)); }, [sel]);
 
   if (!open) return null;
   const onKey = (e: React.KeyboardEvent) => {

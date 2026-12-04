@@ -19,6 +19,7 @@ import { chosenMask, renderView, sharesOf, useZoneGrid, useZoneView, whereFromSh
 import { ReportsTab } from "./ReportsTab";
 import { KINDS, RATE_RAMP, rateColorFor } from "./RxEditor";
 import { zoneName } from "./ZonesTab";
+import { scrollInside } from "@/lib/scrollInside";
 
 const L = (en: string, ar: string) => (currentLang() === "ar" ? ar : en);
 
@@ -488,7 +489,7 @@ export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; s
     { id: "reports", label: "Reports", hint: "Field and weather reports (PDF, Word, Excel), share links and exports", icon: FileText, act: () => setView("reports") },
   ] as const;
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => { top.current?.scrollIntoView({ block: "start" }); }, [view]);
+  useEffect(() => { scrollInside(top.current, { block: "start" }); }, [view]);
   if (view) {
     const t = [...imports, ...tiles].find((x) => x.id === view)!;
     return (

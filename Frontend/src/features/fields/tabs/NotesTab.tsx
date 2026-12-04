@@ -14,6 +14,7 @@ import { ALL_BASEMAPS, currentBasemapId, resolveBasemapTiles } from "@/gis/basem
 import { bearingDeg, cardinal, currentPosition, distanceM, fmtDistance, requestCompass, saveAreaOffline, useCompass, useGeolocation } from "@/lib/nav";
 import { cachedNotes, cacheNotes, discardQueued, submitNote, syncOutbox, useOutbox } from "@/lib/outbox";
 import { useWorkspace } from "../workspace";
+import { scrollInside } from "@/lib/scrollInside";
 
 /** OneSoil-style note types: each has its own colour and icon. */
 const NOTE_TYPES: { id: string; label: string; color: string; icon: ReactNode }[] = [
@@ -111,7 +112,7 @@ export function NotesTab({ field }: { field: FieldT }) {
   }, [navTo, geo.fix, setLayers]);
   useEffect(() => {
     if (!sel) return;
-    listRef.current?.querySelector(`[data-note="${CSS.escape(sel)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    scrollInside(listRef.current?.querySelector(`[data-note="${CSS.escape(sel)}"]`), { smooth: true });
   }, [sel]);
 
   const focus = (n: Note) => {

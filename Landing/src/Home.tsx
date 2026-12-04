@@ -401,8 +401,8 @@ export function Home() {
             </div>
           </div>
         </div>
+        <ul className="hero-strip" aria-label={t.stripLabel}>{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
       </section>
-      <ul className="hero-strip" aria-label={t.stripLabel}>{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
 
       <Chapters t={t} theme={theme} lang={lang} />
 

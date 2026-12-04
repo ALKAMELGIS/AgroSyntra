@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { rich } from "@/features/assistant/Assistant";
 import { L } from "./guideData";
+import { scrollInside } from "@/lib/scrollInside";
 
 type Reply = { answer: string; source: "ai" | "builtin" };
 type Msg = { role: "user" | "assistant"; content: string; source?: Reply["source"] };
@@ -18,7 +19,7 @@ export function GuideAsk({ topic, chips, fieldId, onClose }: { topic: string; ch
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs.length, busy]);
+  useEffect(() => { scrollInside(end.current, { smooth: true }); }, [msgs.length, busy]);
   const ask = async (question: string) => {
     const text = question.trim();
     if (!text || busy) return;

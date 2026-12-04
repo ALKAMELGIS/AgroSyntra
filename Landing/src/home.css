@@ -401,11 +401,15 @@ em { font-style: normal; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .dv-3d { transition: none; } .dv-chip.on { animation: none; opacity: 1; } }
 
 /* the hero's last line: what the platform reads and talks to, as quiet text on a hairline */
-.hero-strip { list-style: none; margin: 0 var(--frame); padding: 20px 0 0; border-top: 1px solid var(--line);
+.hero-strip { position: relative; z-index: 3; list-style: none; margin: 28px 0 0; padding: 20px 0 0; border-top: 1px solid var(--line);
   display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14.5px; font-weight: 500; color: var(--ink-3); }
 .hero-strip li { white-space: nowrap; }
 /* the strip already closes the hero: the first section follows it closely, no empty band below the first screen */
-.hero-strip + .sec { padding-top: clamp(56px, 6vw, 88px); }
+/* each section is a whole screen: the hero (with its strip) fills the first one exactly, the next starts on the next */
+.hero { height: 100svh; min-height: 640px; }
+@media (max-width: 1020px) { .hero { height: auto; min-height: 100svh; } } /* phones and tablets: the tree stands above the text, so the screen grows with it */
+.sec:not(.chapters) { min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+.sec.chapters { padding-top: clamp(72px, 9vh, 120px); }
 @media (max-width: 720px) { .hero-strip { gap: 6px 18px; font-size: 13px; } }
 
 /* ---------- scrollbars: one thin glass bar everywhere (no arrows, no track). Chromium/Safari draw it with

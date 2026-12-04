@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { scrollInside } from "@/lib/scrollInside";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark";
 
@@ -74,7 +75,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
   useEffect(() => {
     const el = row.current;
     if (!el) return;
-    el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    scrollInside(el.querySelector<HTMLElement>('[aria-selected="true"]'));
     fades();
     const ro = new ResizeObserver(fades);
     ro.observe(el);
