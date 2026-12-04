@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark";
 
@@ -184,7 +184,10 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 }
 
 export function Alert({ tone = "info", children }: { tone?: "info" | "warning" | "critical" | "error" | "success"; children: ReactNode }) {
-  return <div className={`alert alert-${tone}`}>{children}</div>;
+  // the text (with any link inside it) flows as one paragraph; only a leading icon stands beside it
+  const kids = Children.toArray(children);
+  const lead = kids.length > 1 && isValidElement(kids[0]) && typeof kids[0].type !== "string" ? kids[0] : null;
+  return <div className={`alert alert-${tone}`}>{lead}<div className="alert-body">{lead ? kids.slice(1) : kids}</div></div>;
 }
 
 export function Progress({ value }: { value: number }) {

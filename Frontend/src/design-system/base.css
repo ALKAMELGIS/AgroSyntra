@@ -228,6 +228,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .alert-critical, .alert-error { background: #fdf0f0; border-color: #f7c9c9; color: #b42318; }
 .alert-success { background: var(--accent-soft); border-color: var(--c-green-200); color: var(--accent-strong); }
 /* a link inside an alert reads in the alert's own ink (the page link colour can vanish on a tinted ground in dark mode) */
+.alert-body { flex: 1; min-width: 0; }
 .alert a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .progress { height: 6px; border-radius: 99px; background: var(--surface-sunken); overflow: hidden; }
 .progress > div { height: 100%; background: var(--accent); transition: width var(--motion-slow) var(--motion-ease); }

@@ -1,3 +1,4 @@
+import { ValueRamp } from "@/features/fields/ValueRamp";
 import { ArrowRight, Bell, BellRing, FileUp, Map as MapIcon, PenTool, Plus, Satellite, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -6,7 +7,7 @@ import { openAlerts } from "@/features/fields/AlertsBell";
 import type { AlertT } from "@/features/fields/AlertsBell";
 import type { FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ha, ndviColor, num } from "@/lib/format";
+import { ha, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import type { FieldWeather } from "@/lib/weather";
@@ -229,7 +230,7 @@ export default function HomePage() {
                       <span role="cell" className="hm-col-pic"><FieldThumb field={f} size={40} /></span>
                       <span role="cell" className="hm-fname"><b className="truncate">{f.name}</b><small className="truncate num">{f.crops[0]?.crop ?? L("No crop", "بلا محصول")} · {ha(f.area_ha, 1)}{f.latest_ndvi != null && <span className="hm-ndvi-m"> · NDVI {num(f.latest_ndvi, 2)}</span>}</small></span>
                       <span role="cell" className="hm-fndvi">
-                        {f.latest_ndvi != null ? <><i className="hm-fbar"><i style={{ width: `${Math.max(4, Math.min(100, (f.latest_ndvi / 0.9) * 100))}%`, background: ndviColor(f.latest_ndvi) }} /></i><b className="num">{num(f.latest_ndvi, 2)}</b></>
+                        {f.latest_ndvi != null ? <><ValueRamp ix="ndvi" v={f.latest_ndvi} /><b className="num">{num(f.latest_ndvi, 2)}</b></>
                           : <span className="subtle">—</span>}
                       </span>
                       <span role="cell"><span className={`hm-chip is-${s.key}`}>{s.label}</span></span>
