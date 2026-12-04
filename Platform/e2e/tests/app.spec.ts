@@ -1292,11 +1292,12 @@ test("phone: the Advisor is a tab, Analytics moves to More, general questions co
   test.skip(info.project.name !== "phone", "phone layout");
   await login(page);
   const bar = page.locator(".rail");
-  for (const n of ["Home", "Fields", "Operations", "Advisor"]) await expect(bar.getByRole("link", { name: n })).toBeVisible();
+  for (const n of ["Map", "Fields", "Home", "Advisor"]) await expect(bar.getByRole("link", { name: n, exact: true })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Analytics" })).toBeHidden();
   await expect(page.locator(".asst-fab")).toBeHidden();
-  // the tabs read in this order: Dashboard, Fields, Operations, Advisor, More
-  const xs = await Promise.all(["Home", "Fields", "Operations", "Advisor"].map(async (n) => (await bar.getByRole("link", { name: n }).boundingBox())!.x));
+  // the tabs read in this order: Map, Fields (the list), Home, Advisor, More (Operations is in More)
+  await expect(bar.getByRole("link", { name: "Operations" })).toBeHidden();
+  const xs = await Promise.all(["Map", "Fields", "Home", "Advisor"].map(async (n) => (await bar.getByRole("link", { name: n, exact: true }).boundingBox())!.x));
   expect([...xs].sort((a, b) => a - b)).toEqual(xs);
   await bar.getByRole("link", { name: "Advisor" }).click();
   const box = page.getByRole("region", { name: "Advisor" });

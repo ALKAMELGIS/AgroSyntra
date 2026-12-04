@@ -10,7 +10,7 @@ test(`farm images strip (${lang})`, async ({ page }, info) => {
   await page.addInitScript((l) => { localStorage.setItem("ags.lang", l); localStorage.removeItem("ags.ws.dates.v1"); }, lang);
   await page.goto(`${APP}/fields`);
   // phones open on the field list: put it away to see the map
-  if (info.project.name === "phone") await page.locator(".wx-explorer:not(.is-collapsed) button:has(svg.lucide-panel-left-close)").click();
+  if (info.project.name === "phone") await page.getByRole("button", { name: lang === "ar" ? "إخفاء قائمة الحقول" : "Hide field list" }).click();
   const btn = page.locator(".fmc-images");
   await expect(btn).toBeVisible({ timeout: 30000 });
   await expect(btn.locator(".fmc-badge")).toHaveText(/^\d+$/);
@@ -27,7 +27,7 @@ test(`farm images strip (${lang})`, async ({ page }, info) => {
   await page.screenshot({ path: `test-results/farm-images-${lang}-${info.project.name}.png` });
   await btn.click();
   await expect(strip).toHaveCount(0);
-  await expect(page.locator(".ix-legend")).toBeVisible();
+  await expect(page.locator(info.project.name === "phone" ? ".vramp-v" : ".ix-legend")).toBeVisible(); // phones: the vertical scale
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

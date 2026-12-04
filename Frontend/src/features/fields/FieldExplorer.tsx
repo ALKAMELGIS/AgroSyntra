@@ -1,6 +1,6 @@
 import { ValueRamp } from "./ValueRamp";
 import { currentCrop } from "./crops";
-import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, ChevronLeft, ChevronRight, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { Button, Empty, Spinner } from "@/design-system/components";
@@ -103,7 +103,7 @@ export function FieldExplorer(p: Props) {
   if (!p.open) {
     return (
       <aside className="wx-explorer is-collapsed" aria-label="Fields">
-        <button type="button" className="wx-icon-btn" title="Show field list" aria-label="Show field list" onClick={() => p.setOpen(true)}><PanelLeftOpen size={18} /></button>
+        <button type="button" className="wx-icon-btn" title="Show field list" aria-label="Show field list" onClick={() => p.setOpen(true)}><ChevronRight size={18} className="wx-flip" /></button>
         <span className="wx-explorer-vertical num">{p.fields?.length ?? 0} fields</span>
       </aside>
     );
@@ -120,7 +120,7 @@ export function FieldExplorer(p: Props) {
           </div>
           <div className="row" style={{ gap: 4 }}>
             {p.onRotation && <button type="button" className="wx-icon-btn" title="Crop rotation" aria-label="Crop rotation" onClick={p.onRotation}><Repeat2 size={17} /></button>}
-            <button type="button" className="wx-icon-btn" title="Hide field list" aria-label="Hide field list" onClick={() => p.setOpen(false)}><PanelLeftClose size={17} /></button>
+            <button type="button" className="wx-icon-btn" title="Hide field list" aria-label="Hide field list" onClick={() => p.setOpen(false)}><ChevronLeft size={18} className="wx-flip" /></button>
           </div>
         </div>
         <div className="wx-search">
