@@ -404,6 +404,8 @@ em { font-style: normal; color: var(--ink-3); }
 .hero-strip { list-style: none; margin: 0 var(--frame); padding: 20px 0 0; border-top: 1px solid var(--line);
   display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14.5px; font-weight: 500; color: var(--ink-3); }
 .hero-strip li { white-space: nowrap; }
+/* the strip already closes the hero: the first section follows it closely, no empty band below the first screen */
+.hero-strip + .sec { padding-top: clamp(56px, 6vw, 88px); }
 @media (max-width: 720px) { .hero-strip { gap: 6px 18px; font-size: 13px; } }
 
 /* ---------- scrollbars: one thin glass bar everywhere (no arrows, no track). Chromium/Safari draw it with

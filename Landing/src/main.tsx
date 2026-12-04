@@ -16,5 +16,9 @@ import { LEGAL_PATHS, Legal } from "./legal/Legal";
 // the site can be served under a path (/site/ beside the app on the online link): its pages are found below it
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const path = window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : window.location.pathname;
+// the home opens at its top and stays there: no restored scroll position sliding the page down on load or reload
+// (a link to a section, #pricing, still goes there)
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+if (!window.location.hash) window.scrollTo(0, 0);
 const legal = LEGAL_PATHS[path.replace(/\/+$/, "")];
 createRoot(document.getElementById("root")!).render(<StrictMode>{legal ? <Legal id={legal} /> : <Home />}</StrictMode>);
