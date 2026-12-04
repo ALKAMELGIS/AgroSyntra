@@ -528,20 +528,25 @@ def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str 
         return {"index": index, "fields": 0, "dates": []}
     since = date.today() - timedelta(days=days)
     by_day: dict = {}
-    for fid, d, mean, vf in ctx.db.execute(
-        select(IndexObservation.field_id, IndexObservation.acquired_on, IndexObservation.mean, IndexObservation.valid_fraction)
+    for o in ctx.db.scalars(
+        select(IndexObservation)
         .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(list(area)), IndexObservation.index == index,
                IndexObservation.acquired_on >= since, IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
     ):
-        e = by_day.setdefault(d, {})
-        if fid not in e or vf > e[fid][1]:
-            e[fid] = (mean, vf)
+        e = by_day.setdefault(o.acquired_on, {})
+        if o.field_id not in e or o.valid_fraction > e[o.field_id].valid_fraction:
+            e[o.field_id] = o
     out, prev = [], None
     for d in sorted(by_day):
         e = by_day[d]
         w = sum(area[f] or 1 for f in e)
-        m = sum(v[0] * (area[f] or 1) for f, v in e.items()) / w
-        out.append({"date": d.isoformat(), "mean": round(m, 3), "fields": len(e), "change": round(m - prev, 3) if prev is not None else None})
+        m = sum(o.mean * (area[f] or 1) for f, o in e.items()) / w
+        out.append({
+            "date": d.isoformat(), "mean": round(m, 3), "fields": len(e), "change": round(m - prev, 3) if prev is not None else None,
+            # each field's own value and image that day: the card draws the farm as it looked (real images where there are)
+            "values": {str(f): round(o.mean, 3) for f, o in e.items()},
+            "images": {str(f): {"image_url": u["image_url"], "contrast_url": u["contrast_url"], "corners": o.corners} for f, o in e.items() if (u := obs_out(o))["image_url"] and o.corners},
+        })
         prev = m
     return {"index": index, "fields": len(area), "dates": out}
 

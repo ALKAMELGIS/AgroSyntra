@@ -1,9 +1,74 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { imageUrl, releaseImageUrl, type Corners, type FieldT } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
 import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
-import { classOf, INDEX_INFO, type FieldIndex } from "./indices";
+import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
-export type FarmDate = { date: string; mean: number; fields: number; change: number | null };
+type FieldImage = { image_url: string; contrast_url: string | null; corners: Corners };
+export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage> };
+
+/** One projection for all the farm's fields in a square of `size` (north up, longitudes shortened by the latitude). */
+function farmProjection(fields: FieldT[], size: number, pad: number) {
+  const pts = fields.flatMap((f) => f.geometry.coordinates.flat(2) as number[][]);
+  if (!pts.length) return null;
+  const lat0 = pts.reduce((a, p) => a + p[1], 0) / pts.length, k = Math.cos((lat0 * Math.PI) / 180);
+  const xs = pts.map((p) => p[0] * k), ys = pts.map((p) => p[1]);
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
+  const s = (size - pad * 2) / Math.max(maxx - minx, maxy - miny, 1e-9);
+  const ox = pad + (size - pad * 2 - (maxx - minx) * s) / 2, oy = pad + (size - pad * 2 - (maxy - miny) * s) / 2;
+  const at = (lon: number, lat: number): [number, number] => [ox + (lon * k - minx) * s, oy + (maxy - lat) * s];
+  const path = (f: FieldT) => f.geometry.coordinates.map((poly) => poly.map((ring) => "M" + ring.map((p) => at(p[0], p[1]).map((v) => v.toFixed(1)).join(",")).join("L") + "Z").join("")).join("");
+  return { at, path };
+}
+
+/** A field's own image of the day, clipped to its outline, in the farm thumbnail. */
+function FieldImageIn({ img, contrast, clip, at }: { img: FieldImage; contrast: boolean; clip: string; at: (lon: number, lat: number) => [number, number] }) {
+  const path = (contrast && img.contrast_url) || img.image_url;
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => undefined);
+    return () => { live = false; releaseImageUrl(path); };
+  }, [path]);
+  if (!src) return null;
+  const c = img.corners.map(([lon, lat]) => at(lon, lat));
+  const x0 = Math.min(...c.map((p) => p[0])), x1 = Math.max(...c.map((p) => p[0])), y0 = Math.min(...c.map((p) => p[1])), y1 = Math.max(...c.map((p) => p[1]));
+  return <image href={src} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#${clip})`} />;
+}
+
+/** The farm as it looked that day: each field filled with its own image (its value's colour until the image arrives,
+ *  or when there is none), the fields without a clear image that day as outlines. Drawn once the card is in view. */
+function FarmThumb({ fields, d, ix, contrast }: { fields: FieldT[]; d: FarmDate; ix: FieldIndex; contrast: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
+  const id = useId().replace(/:/g, "");
+  const proj = useMemo(() => farmProjection(fields, 64, 3), [fields]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  return (
+    <span ref={ref} className="ixd-thumb">
+      {proj && (
+        <svg viewBox="0 0 64 64" aria-hidden>
+          {fields.map((f) => {
+            const v = d.values?.[f.id], img = d.images?.[f.id], p = proj.path(f);
+            return (
+              <g key={f.id}>
+                <clipPath id={`${id}-${f.id}`}><path d={p} /></clipPath>
+                <path d={p} fill={v != null ? indexColor(ix, v) : "none"} stroke={v != null ? "none" : "rgba(255,255,255,.4)"} strokeWidth={0.8} strokeDasharray={v != null ? undefined : "2 2"} />
+                {seen && img && <FieldImageIn img={img} contrast={contrast} clip={`${id}-${f.id}`} at={proj.at} />}
+              </g>
+            );
+          })}
+        </svg>
+      )}
+    </span>
+  );
+}
 
 const num = (v: number) => v.toFixed(2);
 const dateShort = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(currentLang() === "ar" ? "ar" : "en", { month: "short", day: "numeric" });
@@ -11,8 +76,8 @@ const dateShort = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(cu
 /** The images the farm map is calculated from, as the field's own strip shows them: one card per clear date (the
  *  farm's mean over the fields clear that day, its change, how many fields), the chosen one drawn on the map. Under it
  *  the colour mode and scale. Opened from the images button beside the farm's index pill. */
-export function FarmDatesStrip({ ix, dates, total, at, setAt, contrast, setContrast, loading }: {
-  ix: FieldIndex; dates: FarmDate[]; total: number; at: string | null; setAt: (d: string | null) => void;
+export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading }: {
+  ix: FieldIndex; dates: FarmDate[]; fields: FieldT[]; total: number; at: string | null; setAt: (d: string | null) => void;
   contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean;
 }) {
   const ar = currentLang() === "ar";
@@ -33,7 +98,7 @@ export function FarmDatesStrip({ ix, dates, total, at, setAt, contrast, setContr
             <button key={d.date} type="button" role="option" aria-selected={on} className={`ixd-card fds-card${on ? " is-on" : ""}`}
               onClick={() => setAt(latest ? null : d.date)}
               title={`${INDEX_INFO[ix].label} ${num(d.mean)} · ${ar ? `${d.fields} من ${total} حقول صافية` : `${d.fields} of ${total} fields clear`}`}>
-              <i className="fds-dot" style={{ background: classOf(ix, d.mean)?.color ?? "var(--text-3)" }} aria-hidden />
+              {fields.length ? <FarmThumb fields={fields} d={d} ix={ix} contrast={contrast} /> : <i className="fds-dot" style={{ background: classOf(ix, d.mean)?.color ?? "var(--text-3)" }} aria-hidden />}
               <span className="ixd-date">{dateShort(d.date)}</span>
               <span className="ixd-val">
                 <b className="num">{num(d.mean)}</b>

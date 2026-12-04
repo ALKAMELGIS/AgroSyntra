@@ -28,10 +28,12 @@ def test_farm_dates(client, make_account):
         db.commit()
     r = client.get(f"{BASE}/farm-dates?index=ndvi", headers=a.h).json()
     assert r["fields"] == 2
-    assert r["dates"] == [
+    assert [{k: x[k] for k in ("date", "mean", "fields", "change")} for x in r["dates"]] == [
         {"date": d0.isoformat(), "mean": 0.4, "fields": 1, "change": None},
         {"date": d1.isoformat(), "mean": 0.6, "fields": 2, "change": 0.2},  # equal areas: the plain mean
     ]
+    # each field's own value that day (the card draws the farm with it); no stored image here, so no images
+    assert r["dates"][1]["values"] == {f1["id"]: 0.5, f2["id"]: 0.7} and r["dates"][1]["images"] == {}
     assert client.get(f"{BASE}/farm-dates?index=nope", headers=a.h).status_code == 400
     assert client.get(f"{BASE}/farm-dates?index=ndvi", headers=b.h).json()["dates"][0]["mean"] == 0.1
     # the farm map on a date: the tile endpoint takes it (out of zoom here, so an empty tile, but the parameter is read)

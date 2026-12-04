@@ -583,7 +583,7 @@ export default function FieldsWorkspace() {
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }} />
               )}
               {datesOpen && farmFill.index && !selected && !tool && !drawing && !fleetMode && (
-                <FarmDatesStrip ix={farmFill.index} dates={farmDates.data?.dates ?? []} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
+                <FarmDatesStrip ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
               )}
               {dock && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} />}
