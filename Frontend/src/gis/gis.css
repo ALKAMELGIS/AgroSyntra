@@ -341,5 +341,5 @@ body:has(.gis-drawbar) .asst-fab:not(.on) { opacity: 0; pointer-events: none; tr
 .gis-search-results small { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gis-search-hint { margin: 0; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); }
 
-/* phones: pinch zooms, so the column drops + / − and stays clear of the date cards and sheets at the bottom */
-@media (max-width: 520px) { .gis-controls .gis-ctl-zoom { display: none; } }
+/* phones: pinch zooms (and 3D is a desktop view), so the column drops + / − and 3D and stays clear of the date cards and sheets at the bottom */
+@media (max-width: 520px) { .gis-controls .gis-ctl-zoom, .gis-controls .gis-ctl-3d:not(.active) { display: none; } }

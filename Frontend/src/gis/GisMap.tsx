@@ -1268,7 +1268,7 @@ export function GisMap(p: Props) {
                 aria-expanded={searchOpen} className={searchOpen ? "active" : undefined}><Search size={16} /></button>
               <button className="gis-ctl-zoom" onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button className="gis-ctl-zoom" onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
-              <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
+              <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={`gis-ctl-3d${threeD ? " active" : ""}`}
                 aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D globe: the Earth, terrain and tilt — right-drag to turn"}><Box size={16} /></button>
               {p.onSplitView && (
                 <button type="button" onClick={p.onSplitView} aria-label="Split view" title="Split view: compare two dates side by side"><Columns2 size={16} /></button>
