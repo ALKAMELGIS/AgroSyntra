@@ -269,9 +269,9 @@ export default function FieldsWorkspace() {
     if (!fleetMode || assetId || !fleetLive.data) return;
     const ext = (pts: [number, number][], b: [number, number, number, number]) => pts.reduce<[number, number, number, number]>((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], b);
     const pos = fleetLive.data.assets.filter((a) => a.last.lon != null && a.last.lat != null).map((a) => [a.last.lon!, a.last.lat!] as [number, number]);
-    if (!pos.length && !scoped.length) return;
-    // machines first (fields of a multi-farm org can be far apart); fall back to the fields when nothing reports yet
-    const b = ext(pos.length ? pos : scoped.flatMap((f) => [[f.bbox[0], f.bbox[1]], [f.bbox[2], f.bbox[3]]] as [number, number][]), [180, 90, -180, -90]);
+    // the fleet is a layer of the same map: with no machine reporting yet the map stays where it is
+    if (!pos.length) return;
+    const b = ext(pos, [180, 90, -180, -90]);
     const d = 0.004; if (b[2] - b[0] < d) { b[0] -= d; b[2] += d; } if (b[3] - b[1] < d) { b[1] -= d; b[3] += d; }
     setFit({ key: `fleet:list:${farmId}`, bbox: b });
   }, [fleetMode, assetId, fleetReady, farmId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -529,7 +529,7 @@ export default function FieldsWorkspace() {
                 extraControls={!modelsMode ? <WeatherTools map={mainMap} fields={all} selected={selected} pickRef={wxPick} /> : undefined}
                 onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; if (ghMode && ghByField.has(id)) { nav(`/greenhouses/${id}`); return; } openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
-                farmOverlay={vra || tool || drawing || fleetMode ? null : farmOverlay}
+                farmOverlay={vra || tool || drawing ? null : farmOverlay}
                 zones={zonesOnMap}
                 points={layers.points}
                 notes={layers.notes}
@@ -563,7 +563,7 @@ export default function FieldsWorkspace() {
               {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
-              {!selected && !tool && !drawing && !fleetMode && (
+              {!selected && !tool && !drawing && (
                 /* phones: the farm and season at the top corner (opens the field list) and add a field, as farm apps do */
                 <div className="wx-phone-top" data-no-i18n>
                   <button type="button" className="wx-farm-pill" onClick={() => setListOpen(true)} aria-label={currentLang() === "ar" ? "قائمة الحقول" : "Field list"}>
@@ -577,12 +577,12 @@ export default function FieldsWorkspace() {
                   {can("fields:write") && <button type="button" className="wx-phone-add" onClick={() => startDraw()} aria-label={currentLang() === "ar" ? "إضافة حقل" : "Add a field"}><Plus size={20} aria-hidden /></button>}
                 </div>
               )}
-              {!selected && !tool && !drawing && !fleetMode && (
+              {!selected && !tool && !drawing && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }} />
               )}
-              {datesOpen && farmFill.index && !selected && !tool && !drawing && !fleetMode && (
+              {datesOpen && farmFill.index && !selected && !tool && !drawing && (
                 <FarmDatesStrip ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
               )}

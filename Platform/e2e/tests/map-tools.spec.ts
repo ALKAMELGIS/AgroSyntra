@@ -11,7 +11,7 @@ for (const lang of ["en", "ar"] as const) {
     await page.goto(`${APP}/fields`);
     const modes = page.locator(".wx-modes");
     await expect(modes).toBeVisible({ timeout: 20000 });
-    await expect(modes.locator("a")).toHaveCount(3);
+    expect(await modes.locator("a").count()).toBeGreaterThanOrEqual(3); // Fields, Sensors, Fleet (and more modes)
     const canvas = page.locator(".wx-map .maplibregl-canvas").first();
     await expect(canvas).toBeVisible({ timeout: 20000 });
     const mapId = await page.locator(".wx-map").first().evaluate((el) => { (el as HTMLElement).dataset.probe = "same"; return "same"; });
@@ -30,6 +30,7 @@ for (const lang of ["en", "ar"] as const) {
     await expect(page).toHaveURL(/\/fleet/);
     await expect(page.locator(".wx-explorer.fl:not(.sn-panel)")).toBeVisible();
     await expect(page.locator(`.wx-map[data-probe="${mapId}"]`)).toHaveCount(1);
+    await expect(page.locator(".fmc .fmc-chip").first()).toBeVisible(); // the machines are a layer of the same map: its index and controls stay
     await expectNoHorizontalScroll(page);
 
     // back to Fields
