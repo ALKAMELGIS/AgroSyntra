@@ -229,23 +229,24 @@ export default function FieldsWorkspace() {
   const openStation = useCallback((id: string) => nav(`/sensors?station=${id}`), [nav]);
   const focusPoint = useCallback((lon: number, lat: number) => { const d = 0.004; setFit({ key: `station:${lon},${lat}`, bbox: [lon - d, lat - d, lon + d, lat + d] }); }, []);
 
-  // ---- fleet & live tracking (same map): live positions polled every 5 s on /fleet, 20 s elsewhere
+  // ---- fleet & live tracking: the machines are a layer of the fields map itself (every machine with a position, its
+  //      status under its name), polled every 5 s while any machine reports; Fleet only swaps the side panel
   const fleetLive = useApi<FleetLive>("/fleet/live", [orgKey]);
   const reloadFleet = fleetLive.reloadSilent;
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === "visible") void reloadFleet(); }, fleetMode ? 5000 : 20000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") void reloadFleet(); }, fleetMode || (fleetLive.data?.assets.length ?? 0) > 0 ? 5000 : 30000);
     return () => clearInterval(t);
-  }, [fleetMode, reloadFleet]);
+  }, [fleetMode, reloadFleet, fleetLive.data?.assets.length]);
   const [fleetTrack, setFleetTrack] = useState<{ t: TrackT | null; upto?: number }>({ t: null });
   const [playhead, setPlayhead] = useState<{ lon: number; lat: number; heading: number | null } | null>(null);
   const onTrack = useCallback((t: TrackT | null, upto?: number) => setFleetTrack({ t, upto }), []);
   const fleetLayer = useMemo<FleetLayer | null>(() => {
-    const assets = (fleetLive.data?.assets ?? []).filter((a) => a.last.lon != null && a.last.lat != null && (fleetMode || a.status !== "offline"));
+    const assets = (fleetLive.data?.assets ?? []).filter((a) => a.last.lon != null && a.last.lat != null);
     const mach = !fleetMode ? layers.machinery : null; // a field's machinery page draws its sessions with the same layers
     if (!assets.length && !fleetTrack.t && !mach) return null;
     return {
       assets: assets.map((a) => ({ id: a.id, lon: a.last.lon!, lat: a.last.lat!, heading: a.last.heading ?? null, status: a.status, color: a.color, name: a.name,
-        sub: fleetMode ? statusLine(a) : undefined })),
+        sub: statusLine(a) })),
       selectedId: fleetMode ? assetId ?? null : null,
       track: fleetMode ? trackSegments(fleetTrack.t, fleetTrack.upto) : mach?.track ?? null,
       coverage: fleetMode ? (fleetTrack.upto == null ? fleetTrack.t?.coverage ?? null : null) : mach?.coverage ?? null,
