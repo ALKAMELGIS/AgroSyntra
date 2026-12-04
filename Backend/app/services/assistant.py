@@ -50,7 +50,7 @@ def _cfg(db: Session) -> dict:
 
 def _env_key(prov: str) -> str:
     s = get_settings()
-    return ((s.gemini_api_key if prov == "gemini" else s.anthropic_api_key) or "").strip()
+    return ({"gemini": s.gemini_api_key, "anthropic": s.anthropic_api_key, "openai": s.openai_api_key}.get(prov) or "").strip()
 
 
 def from_env() -> bool:
@@ -67,7 +67,7 @@ def _sealed(c: dict, prov: str) -> str | None:
 def _model(c: dict, prov: str) -> str:
     if from_env():
         s = get_settings()
-        return ((s.gemini_model if prov == "gemini" else s.anthropic_model) or "").strip() or llm.DEFAULT_MODEL[prov]
+        return ({"gemini": s.gemini_model, "anthropic": s.anthropic_model, "openai": s.openai_model}.get(prov) or "").strip() or llm.DEFAULT_MODEL[prov]
     m = (c.get("models") or {}).get(prov)
     if not m and prov == "anthropic" and (c.get("provider") in ("anthropic", "") or not c.get("models")):
         m = c.get("model")
@@ -120,7 +120,7 @@ def save_config(db: Session, body: dict) -> None:
     cur = _cfg(db)
     prov = body.get("provider") or ""
     if prov not in ("", *llm.PROVIDERS):
-        raise AssistantError("Provider must be anthropic or gemini (or empty for the built-in advisor)")
+        raise AssistantError("Provider must be openai, anthropic or gemini (or empty for the built-in advisor)")
     keys = {p: _sealed(cur, p) for p in llm.PROVIDERS if _sealed(cur, p)}
     models = {p: _model(cur, p) for p in llm.PROVIDERS}
     if prov:

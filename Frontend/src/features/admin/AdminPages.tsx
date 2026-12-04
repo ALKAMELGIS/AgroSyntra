@@ -661,12 +661,12 @@ function ImageryCard() {
   );
 }
 
-type Prov = "anthropic" | "gemini";
+type Prov = "anthropic" | "gemini" | "openai";
 type AsstCfg = { source: "env" | "admin"; provider: "" | Prov; model: string; configured: boolean; chain: Prov[];
   providers: Record<Prov, { has_secret: boolean; model: string; label: string }> };
 type KeyTest = { ok: boolean; ms: number; models: string[] };
 
-/** The farm assistant's language model. Keys live in the server's .env (GEMINI_API_KEY, ANTHROPIC_API_KEY, AI_PROVIDER),
+/** The farm assistant's language model. Keys live in the server's .env (OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, AI_PROVIDER),
  * never in the app: this card only shows what answers and checks that the key works. */
 function AssistantCard() {
   const cfg = useApi<AsstCfg>("/admin/assistant");
@@ -696,8 +696,8 @@ function AssistantCard() {
         </div>
       ) : (
         <p className="aa-note" data-no-i18n>{ar
-          ? "لتشغيل الذكاء الاصطناعي أضف GEMINI_API_KEY (أو ANTHROPIC_API_KEY) إلى ملف ‎.env‎ في الخادم ثم أعد تشغيله. المفتاح لا يُدخل من التطبيق ولا يظهر فيه."
-          : "To turn the AI on, add GEMINI_API_KEY (or ANTHROPIC_API_KEY) to the server's .env file and restart it. The key is never entered in, or shown by, the app."}</p>
+          ? "لتشغيل الذكاء الاصطناعي أضف OPENAI_API_KEY (أو GEMINI_API_KEY أو ANTHROPIC_API_KEY) إلى ملف ‎.env‎ في الخادم ثم أعد تشغيله. المفتاح لا يُدخل من التطبيق ولا يظهر فيه."
+          : "To turn the AI on, add OPENAI_API_KEY (or GEMINI_API_KEY or ANTHROPIC_API_KEY) to the server's .env file and restart it. The key is never entered in, or shown by, the app."}</p>
       )}
       {c.configured && (
         <div className="row wrap gap-2">

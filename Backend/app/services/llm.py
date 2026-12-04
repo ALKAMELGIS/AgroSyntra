@@ -13,9 +13,10 @@ import time
 
 import httpx
 
-PROVIDERS = ("anthropic", "gemini")
-LABEL = {"anthropic": "Claude", "gemini": "Gemini"}
-DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-lite-latest"}
+PROVIDERS = ("anthropic", "gemini", "openai")
+LABEL = {"anthropic": "Claude", "gemini": "Gemini", "openai": "OpenAI"}
+DEFAULT_MODEL = {"anthropic": "claude-sonnet-5-5", "gemini": "gemini-flash-lite-latest", "openai": "gpt-5-mini"}
+OPENAI_URL = "https://api.openai.com/v1"
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 # the JSON-schema keys Gemini's function declarations accept (it rejects others, such as "default")
@@ -33,6 +34,8 @@ def turn(cli: httpx.Client, provider: str, key: str, model: str, system: str, to
     to = httpx.Timeout(max(1.0, timeout), connect=min(5.0, max(1.0, timeout))) if timeout is not None else httpx.USE_CLIENT_DEFAULT
     if provider == "gemini":
         return _gemini_turn(cli, key, model, system, tools, messages, max_tokens, to)
+    if provider == "openai":
+        return _openai_turn(cli, key, model, system, tools, messages, max_tokens, to)
     r = cli.post(
         f"{ANTHROPIC_URL}/messages",
         headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
@@ -167,6 +170,87 @@ def _gemini_turn(cli: httpx.Client, key: str, model: str, system: str, tools: li
     return {"stop": stop, "content": blocks, "_gemini": raw}
 
 
+# ------------------------------------------------------------------ OpenAI (Chat Completions with function tools)
+
+
+def openai_messages(system: str, messages: list[dict]) -> list[dict]:
+    """The Advisor's conversation in OpenAI's shape: tool results become "tool" messages, tool calls go on the
+    assistant message, images become data URLs."""
+    out: list[dict] = [{"role": "system", "content": system}]
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, str):
+            out.append({"role": m["role"], "content": c})
+            continue
+        if m["role"] == "assistant":
+            text = "".join(b.get("text", "") for b in c if b.get("type") == "text")
+            calls = [{"id": b["id"], "type": "function", "function": {"name": b["name"], "arguments": json.dumps(b.get("input") or {})}} for b in c if b.get("type") == "tool_use"]
+            msg: dict = {"role": "assistant", "content": text or None}
+            if calls:
+                msg["tool_calls"] = calls
+            out.append(msg)
+            continue
+        parts: list[dict] = []
+        for b in c:
+            t = b.get("type")
+            if t == "tool_result":
+                res = b.get("content")
+                if isinstance(res, list):
+                    res = "".join(x.get("text", "") for x in res if isinstance(x, dict))
+                out.append({"role": "tool", "tool_call_id": b.get("tool_use_id", ""), "content": res if isinstance(res, str) else json.dumps(res)})
+            elif t == "text":
+                parts.append({"type": "text", "text": b.get("text", "")})
+            elif t == "image" and (b.get("source") or {}).get("type") == "base64":
+                src = b["source"]
+                parts.append({"type": "image_url", "image_url": {"url": f"data:{src.get('media_type', 'image/jpeg')};base64,{src.get('data', '')}"}})
+        if parts:
+            out.append({"role": "user", "content": parts})
+    return out
+
+
+# models that refused a reasoning setting: asked again without it, and not sent it again
+_NO_REASONING_CFG: set[str] = set()
+
+
+def _openai_turn(cli: httpx.Client, key: str, model: str, system: str, tools: list[dict], messages: list[dict], max_tokens: int, to=httpx.USE_CLIENT_DEFAULT) -> dict:
+    body: dict = {
+        "model": model,
+        "messages": openai_messages(system, messages),
+        "max_completion_tokens": max(max_tokens, 2048),
+    }
+    if tools:
+        body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t.get("input_schema") or {"type": "object", "properties": {}}}} for t in tools]
+    # speed, as for Gemini: the numbers come from the tools, the model only picks and phrases them
+    if model.startswith(("gpt-5", "o")) and model not in _NO_REASONING_CFG:
+        body["reasoning_effort"] = "minimal" if model.startswith("gpt-5") else "low"
+    headers = {"authorization": f"Bearer {key}", "content-type": "application/json"}
+    r = cli.post(f"{OPENAI_URL}/chat/completions", headers=headers, json=body, timeout=to)
+    if r.status_code == 400 and "reasoning" in r.text.lower() and "reasoning_effort" in body:
+        _NO_REASONING_CFG.add(model)
+        body.pop("reasoning_effort")
+        r = cli.post(f"{OPENAI_URL}/chat/completions", headers=headers, json=body, timeout=to)
+    if r.status_code >= 400:
+        raise LLMError(f"AI service error {r.status_code}")
+    choices = r.json().get("choices") or []
+    if not choices:
+        raise LLMError("Empty answer")
+    msg = choices[0].get("message") or {}
+    blocks: list[dict] = []
+    if msg.get("content"):
+        blocks.append({"type": "text", "text": msg["content"]})
+    for tc in msg.get("tool_calls") or []:
+        fn = tc.get("function") or {}
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except ValueError:
+            args = {}
+        blocks.append({"type": "tool_use", "id": tc.get("id") or f"o:{time.time_ns()}", "name": fn.get("name", ""), "input": args})
+    if not blocks:
+        raise LLMError("Empty answer")
+    stop = "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end"
+    return {"stop": stop, "content": blocks}
+
+
 # ------------------------------------------------------------------ the admin's key check
 
 
@@ -183,6 +267,12 @@ def list_models(provider: str, key: str, transport: dict | None = None) -> dict:
                 for m in r.json().get("models", [])
                 if "generateContent" in (m.get("supportedGenerationMethods") or []) and not any(w in m["name"] for w in ("embedding", "tts", "image", "aqa", "imagen", "veo", "live", "audio"))
             ]
+        elif provider == "openai":
+            r = cli.get(f"{OPENAI_URL}/models", headers={"authorization": f"Bearer {key}"})
+            if r.status_code >= 400:
+                raise LLMError(_why(r))
+            skip = ("embedding", "tts", "whisper", "dall-e", "image", "audio", "realtime", "transcribe", "moderation", "search")
+            models = sorted(m["id"] for m in r.json().get("data", []) if m["id"].startswith(("gpt-", "o")) and not any(w in m["id"] for w in skip))
         else:
             r = cli.get(f"{ANTHROPIC_URL}/models", params={"limit": 100}, headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
             if r.status_code >= 400:

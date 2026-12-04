@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     gemini_model: str = ""
     anthropic_api_key: str = ""
     anthropic_model: str = ""
+    openai_api_key: str = ""
+    openai_model: str = ""
     # seconds the AI may take for one answer (all its look-ups); past it the built-in advisor answers
     ai_time_budget: float = 10.0
     openweather_url: str = "https://api.openweathermap.org/data/2.5"

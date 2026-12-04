@@ -34,7 +34,7 @@ function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
 type Msg = { role: "user" | "assistant"; content: string; source?: "ai" | "builtin"; error?: boolean; files?: FileRef[]; tools?: string[]; card?: Card; used?: Used[]; trace?: Trace; fresh?: boolean };
-type Reply = { answer: string; source: "ai" | "builtin"; provider?: "anthropic" | "gemini"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
+type Reply = { answer: string; source: "ai" | "builtin"; provider?: "anthropic" | "gemini" | "openai"; suggestions: string[]; tools?: string[]; card?: Card; used?: Used[] };
 type Tab = "chat" | "files" | "plants" | "data" | "activity";
 type Up = { key: string; name: string; state: "up" | "err"; error?: string };
 
