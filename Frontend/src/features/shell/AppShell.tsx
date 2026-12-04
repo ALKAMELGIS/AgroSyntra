@@ -15,6 +15,17 @@ import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
+/** While a page's code arrives: its outline (title, a row of figures, two cards) in quiet placeholders, not a blank. */
+function PageSkeleton() {
+  return (
+    <div className="shell-wait page-sk" aria-busy="true" aria-label="Loading">
+      <span className="sk page-sk-title" /><span className="sk page-sk-sub" />
+      <div className="page-sk-row">{[0, 1, 2, 3].map((i) => <span key={i} className="sk page-sk-stat" />)}</div>
+      <div className="page-sk-cards"><span className="sk page-sk-card" /><span className="sk page-sk-card" /></div>
+    </div>
+  );
+}
+
 /** `primary` items stay in the phone's bottom bar; the rest move into the "More" sheet there. On the phone the bar reads
  *  Map · Fields · Home · Advisor · More (`ph`: its name there, `po`: its place).
  *  `rail: false` items live in the account menu at the bottom of the side rail (organisation tools, used now and then). */
@@ -284,7 +295,7 @@ export function AppShell() {
           </div>
         )}
         {/* only the page area waits (rarely: chunks are preloaded); the rail and the top stay put */}
-        <Suspense fallback={<div className="shell-wait" aria-busy="true" />}>
+        <Suspense fallback={<PageSkeleton />}>
           <Outlet key={org?.org_id} />
         </Suspense>
       </div>

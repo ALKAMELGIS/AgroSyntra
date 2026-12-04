@@ -342,9 +342,14 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .table .empty-row td { text-align: center; color: var(--text-3); padding: 28px 12px; }
 
 @media (max-width: 720px) {
-  .ph-row { align-items: flex-start; }
-  .ph-actions { width: 100%; }
-  .ph-actions .btn { flex: 1; }
+  /* phones: the title and its actions share one line; an action with an icon becomes a round icon button (its text
+   * stays its accessible name), so the page starts with its content, not a full-width green bar */
+  .ph-row { align-items: center; flex-wrap: nowrap; }
+  .ph h1 { font-size: 24px; line-height: 1.2; }
+  .ph-sub { font-size: 13px; }
+  .ph-actions { flex-wrap: nowrap; flex: none; }
+  .ph-actions .btn:has(svg) { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; font-size: 0; gap: 0; }
+  .ph-actions .btn:has(svg) svg { width: 20px; height: 20px; flex: none; }
   .sbox { max-width: none; }
 }
 .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; font-size: 13px; }
@@ -390,6 +395,20 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .sk-row { display: flex; gap: 6%; align-items: center; padding: 18px 20px; border-top: 1px solid var(--border); }
 .sk-head { border-top: 0; background: var(--surface-2, transparent); padding: 14px 20px; }
 @keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+/* a page's outline while its code arrives */
+.page-sk { display: flex; flex-direction: column; gap: 12px; padding: 28px 32px; max-width: 1200px; }
+.page-sk-title { width: 220px; height: 30px; border-radius: 8px; }
+.page-sk-sub { width: 340px; max-width: 80%; height: 14px; }
+.page-sk-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.page-sk-stat { height: 92px; border-radius: 14px; }
+.page-sk-cards { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+.page-sk-card { height: 260px; border-radius: 14px; }
+@media (max-width: 720px) {
+  .page-sk { padding: 20px 16px; }
+  .page-sk-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-sk-cards { grid-template-columns: 1fr; }
+}
 
 /* pages arrive with a short settle, not a jump */
 .page { animation: page-in 260ms cubic-bezier(.2, .8, .2, 1) backwards; }
