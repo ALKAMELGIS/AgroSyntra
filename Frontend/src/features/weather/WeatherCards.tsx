@@ -85,54 +85,63 @@ export function waterToday(p: Place, ndvi: number | null, ha: number) {
 
 export const rainNext = (p: Place, hours: number) => p.hourly.rain.slice(p.nowIndex + 1, p.nowIndex + 1 + hours).reduce((s, v) => s + v, 0);
 
-/** "Now" block shared by the field card and the point card. */
+/** "Now" block shared by the field card and the point card, laid out as a phone's weather card: the temperature large
+ *  with the sky and today's high / low under it, the sky icon at the corner, feels-like, humidity and wind beside. */
 export function NowBlock({ p }: { p: Place }) {
   const c = p.current;
+  const d0 = todayIndex(p);
   return (
     <div className="wt-now">
-      <span className="wt-now-sky"><SkyIcon code={c.code} day={c.isDay} size={30} /></span>
-      <span className="wt-now-t num" dir="ltr">{fmt(c.t)}°</span>
+      <span className="wt-now-t num" dir="ltr">{fmt(c.t, 1)}<small>°C</small></span>
+      <span className="wt-now-sky"><SkyIcon code={c.code} day={c.isDay} size={40} /></span>
       <span className="wt-now-text">
         <b>{skyWords(c.code)}</b>
-        <small>{L("Feels like", "المحسوسة")} {deg(c.feels)}</small>
+        <small className="num" dir="ltr">{L("H", "ع")} {fmt(p.daily.tmax[d0])}° {L("L", "د")} {fmt(p.daily.tmin[d0])}°</small>
       </span>
       <dl className="wt-now-facts">
+        <div><dt>{L("Feels like", "المحسوسة")}</dt><dd className="num">{deg(c.feels)}</dd></div>
+        <div><dt>{L("Humidity", "الرطوبة")}</dt><dd className="num">{ltr(`${fmt(c.rh)}%`)}</dd></div>
         <div title={L("Wind at 10 m; the arrow points where it blows", "الرياح على 10 م؛ السهم باتجاه هبوبها")}><dt>{L("Wind", "الرياح")}</dt><dd className="num"><WindArrow dir={c.dir} /> {kmh(c.wind)}</dd></div>
-        <div><dt>{L("Humidity", "الرطوبة")}</dt><dd className="num">{ltr(`${fmt(c.rh)} %`)}</dd></div>
-        <div><dt>{L("Rain 24 h", "مطر 24 س")}</dt><dd className="num">{mm(rainNext(p, 24))}</dd></div>
       </dl>
     </div>
   );
 }
 
+/** The next hours as columns: the time (the first is "Now"), the sky, the temperature. */
 export function HoursRow({ p, n }: { p: Place; n: number }) {
-  const idx = Array.from({ length: n }, (_, k) => p.nowIndex + 1 + k).filter((i) => i < p.hourly.time.length);
+  const idx = Array.from({ length: n }, (_, k) => p.nowIndex + k).filter((i) => i < p.hourly.time.length);
   return (
     <ol className="wt-hours">
-      {idx.map((i) => (
-        <li key={i}>
-          <small className="num" dir="ltr">{clock(p, p.hourly.time[i])}</small>
-          <SkyIcon code={p.hourly.code[i]} size={16} />
+      {idx.map((i, k) => (
+        <li key={i} title={p.hourly.rain[i] >= 0.1 ? mm(p.hourly.rain[i]) : undefined}>
+          <small className="num" dir="ltr">{k === 0 ? L("Now", "الآن") : clock(p, p.hourly.time[i])}</small>
+          <SkyIcon code={p.hourly.code[i]} day={(() => { const h = Number(clock(p, p.hourly.time[i]).slice(0, 2)); return h >= 6 && h < 18; })()} size={17} />
           <b className="num" dir="ltr">{fmt(p.hourly.t[i])}°</b>
-          <small className="num">{p.hourly.rain[i] >= 0.1 ? mm(p.hourly.rain[i]) : ltr(`${fmt(p.hourly.wind[i])}`)}</small>
         </li>
       ))}
     </ol>
   );
 }
 
+/** The next days: name, sky, low, a bar from the day's low to its high on the scale of all the days shown (cool blue
+ *  to warm orange), today's bar marked with the temperature now, high. Rain and ET₀ in each row's tooltip. */
 export function DaysRows({ p, n }: { p: Place; n: number }) {
   const d0 = todayIndex(p);
   const rows = Array.from({ length: n }, (_, k) => d0 + k).filter((d) => d < p.daily.time.length);
+  const lo = Math.min(...rows.map((d) => p.daily.tmin[d])), hi = Math.max(...rows.map((d) => p.daily.tmax[d])), span = hi - lo || 1;
+  const pc = (v: number) => `${(((v - lo) / span) * 100).toFixed(1)}%`;
   return (
     <ul className="wt-days">
       {rows.map((d, k) => (
-        <li key={d}>
-          <span>{dayName(p, p.daily.time[d], k)}</span>
+        <li key={d} title={`${L("Rain", "مطر")} ${mm(p.daily.rain[d])} · ET₀ ${mm(p.daily.et0[d])}`}>
+          <span className="wt-day">{dayName(p, p.daily.time[d], k)}</span>
           <SkyIcon code={p.daily.code[d]} size={16} />
-          <span className="num" dir="ltr">{fmt(p.daily.tmax[d])}° / {fmt(p.daily.tmin[d])}°</span>
-          <span className="num subtle">{mm(p.daily.rain[d])}</span>
-          <span className="num subtle" title={L("Reference evapotranspiration (FAO-56)", "التبخر-نتح المرجعي (FAO-56)")}>ET₀ {mm(p.daily.et0[d])}</span>
+          <span className="num wt-lo" dir="ltr">{fmt(p.daily.tmin[d])}°</span>
+          <span className="wt-range" dir="ltr" aria-hidden>
+            <i style={{ left: pc(p.daily.tmin[d]), width: `calc(${pc(p.daily.tmax[d])} - ${pc(p.daily.tmin[d])})` }} />
+            {k === 0 && <b style={{ left: pc(Math.min(Math.max(p.current.t, p.daily.tmin[d]), p.daily.tmax[d])) }} />}
+          </span>
+          <span className="num wt-hi" dir="ltr">{fmt(p.daily.tmax[d])}°</span>
         </li>
       ))}
     </ul>

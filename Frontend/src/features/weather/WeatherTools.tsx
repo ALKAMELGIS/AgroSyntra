@@ -6,7 +6,7 @@ import type { FieldT } from "@/lib/api";
 import { DEFAULT_STYLE, LAYERS, layerOf, type LayerDef, type LayerId, type Style } from "./layers";
 import { forecast, MODELS, savedModel, saveModel, type ModelId, type Place } from "./openMeteo";
 import { diseaseFor } from "./rules";
-import { DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
+import { clock, DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
 import "./weather-tools.css";
@@ -191,18 +191,17 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             {point && pin && (
               <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
                 <header className="wt-card-head">
-                  <b className="num" dir="ltr">{pin.lat.toFixed(4)}, {pin.lon.toFixed(4)}</b>
+                  <b className="truncate">{fields.find((f) => pin.lon >= f.bbox[0] && pin.lon <= f.bbox[2] && pin.lat >= f.bbox[1] && pin.lat <= f.bbox[3])?.name ?? L("This point", "هذه النقطة")}</b>
+                  {pin.place && <small className="subtle num">{L("Updated", "حُدّث")} {clock(pin.place, pin.place.current.time)}</small>}
                   <button type="button" className="wt-x" aria-label={L("Close", "إغلاق")} onClick={() => { setPins((ps) => ps.filter((x) => x.id !== pin.id)); setActivePin(null); }}><X size={15} /></button>
                 </header>
                 {pin.error ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {pin.error}</p>
                   : !pin.place ? <div className="wt-skel" /> : <>
                     <NowBlock p={pin.place} />
-                    <h4>{L("Next 6 hours", "الساعات الست القادمة")}</h4>
                     <HoursRow p={pin.place} n={6} />
-                    <h4>{L("4 days", "4 أيام")}</h4>
                     <DaysRows p={pin.place} n={4} />
-                    <h4>{L("Field work", "العمل الحقلي")}</h4>
                     <FieldWork p={pin.place} />
+                    <footer className="wt-src num"><span dir="ltr">{pin.lat.toFixed(4)}, {pin.lon.toFixed(4)}</span><span>Open-Meteo · {L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}</span></footer>
                   </>}
               </section>
             )}
@@ -235,8 +234,8 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
 function FieldWork({ p }: { p: Place }) {
   const s = sprayText(p);
   return (
-    <dl className="wt-facts">
-      <div><dt>{L("Spraying", "الرش")}</dt><dd className={`wt-spray s${s.score * 2}`}>{s.text}</dd></div>
+    <dl className="wt-facts wt-facts--row">
+      <div><dt>{L("Spray window", "نافذة الرش")}</dt><dd className={`wt-spray s${s.score * 2}`}>{s.text}</dd></div>
       <div><dt>{L("Rain, 3 days", "المطر خلال 3 أيام")}</dt><dd className="num">{mm(rainNext(p, 72))}</dd></div>
       <div><dt>ET₀ {L("today", "اليوم")}</dt><dd className="num">{mm(waterToday(p, null, 0).et0)}</dd></div>
     </dl>

@@ -1,11 +1,12 @@
 import { askConfirm } from "@/design-system/confirm";
 import {
-  ArrowLeft, Battery, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
+  ArrowLeft, Battery, MoreHorizontal, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { useSearchParams } from "react-router-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
+import { Floating } from "@/design-system/Floating";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
@@ -21,6 +22,12 @@ const KIND_ICON: Record<string, ReactNode> = {
   drone: <Plane size={16} />, worker: <User size={16} />, implement: <Wrench size={16} />, other: <MapPin size={16} />,
 };
 const FILTERS: FleetStatus[] = ["working", "moving", "idle", "off", "offline"];
+/** The three numbers at the top of the panel, each also a filter of the list. */
+type Group = "work" | "idle" | "offline";
+const GROUPS: Record<Group, FleetStatus[]> = { work: ["working", "moving"], idle: ["idle", "off"], offline: ["offline"] };
+const GROUP_TILE: [Group, string, string][] = [["work", "At work", STATUS_COLOR.working], ["idle", "Idle", STATUS_COLOR.idle], ["offline", "Offline", STATUS_COLOR.offline]];
+/** The ways to bring machines in, for the empty panel (each opens Connections). */
+const SOURCES: [string, string][] = [["John Deere", "Operations Center"], ["Trimble", "Agriculture"], ["GPS tracker", "Traccar"], ["Phone or gateway", "send positions"]];
 type Range = "today" | "yesterday" | "24h" | "7d";
 
 function rangeOf(r: Range): [Date, Date] {
@@ -70,13 +77,15 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
   }, []);
   const toRecord = (sessions.data ?? []).filter((x) => x.status === "suggested").length;
   const working = (sessions.data ?? []).filter((x) => x.status === "open").length;
-  const [filter, setFilter] = useState<FleetStatus | "">("");
+  const [filter, setFilter] = useState<Group | "">("");
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [conns, setConns] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const assets = live?.assets ?? [];
   const sel = assets.find((a) => a.id === selectedId) ?? null;
   const list = useMemo(() => assets
-    .filter((a) => (!filter || a.status === filter) && (!q.trim() || `${a.name} ${a.make} ${a.model} ${a.last.field_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())))
+    .filter((a) => (!filter || GROUPS[filter].includes(a.status as FleetStatus)) && (!q.trim() || `${a.name} ${a.make} ${a.model} ${a.last.field_name ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => FILTERS.indexOf(a.status as FleetStatus) - FILTERS.indexOf(b.status as FleetStatus) || a.name.localeCompare(b.name)), [assets, filter, q]);
 
   useEffect(() => {
@@ -92,29 +101,35 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
       {grab}
       <header className="wx-explorer-head">
         <WorkspaceModes />
-        <div className="row between">
-          <div className="col" style={{ gap: 0 }}>
-            <strong className="wx-explorer-title">Fleet</strong>
-            <span className="subtle num">{assets.length} machines{live ? ` · updated ${ago(live.server_time)}` : ""}</span>
+        <div className="row between fl-head">
+          <strong className="wx-explorer-title">Fleet</strong>
+          <div className="row" style={{ gap: 6 }} ref={menuRef}>
+            <button type="button" className="wx-icon-btn" aria-label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
+            <Floating anchor={menuRef} open={menu} onClose={() => setMenu(false)} align="end" className="wx-pop" label="Fleet">
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); setReport(true); }}><FileBarChart size={15} /> Work report</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); setConns(true); }}><Cable size={15} /> Connections</button>
+            </Floating>
+            {can("fields:write") && <button type="button" className="fl-add" title="Add machine" aria-label="Add machine" onClick={() => setAddOpen(true)}><Plus size={18} /></button>}
           </div>
-          <div className="row" style={{ gap: 4 }}>
-            <button type="button" className="wx-icon-btn" title="Work report" aria-label="Work report" onClick={() => setReport(true)}><FileBarChart size={17} /></button>
-            <button type="button" className="wx-icon-btn" title="Connections" aria-label="Connections" onClick={() => setConns(true)}><Cable size={17} /></button>
-            {can("fields:write") && <button type="button" className="wx-icon-btn" title="Add machine" aria-label="Add machine" onClick={() => setAddOpen(true)}><Plus size={17} /></button>}
-          </div>
         </div>
-        <div className="wx-search">
-          <Search size={15} aria-hidden />
-          <input placeholder="Search machines or fields" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search machines" />
-          {q && <button type="button" className="wx-search-clear" aria-label="Clear search" onClick={() => setQ("")}><X size={14} /></button>}
-        </div>
-        <div className="fl-chips" role="tablist" aria-label="Status">
-          {FILTERS.map((s) => (
-            <button key={s} type="button" role="tab" aria-selected={filter === s} onClick={() => setFilter(filter === s ? "" : s)}>
-              <i style={{ background: STATUS_COLOR[s] }} />{STATUS_LABEL[s]}<b className="num">{live?.counts[s] ?? 0}</b>
-            </button>
-          ))}
-        </div>
+        {assets.length > 0 && (
+          <>
+            <span className="fl-live"><i aria-hidden />{`Live · ${assets.length} machine${assets.length === 1 ? "" : "s"}`}{live ? ` · updated ${ago(live.server_time)}` : ""}</span>
+            <div className="fl-tiles" role="tablist" aria-label="Status">
+              {GROUP_TILE.map(([g, label, color]) => (
+                <button key={g} type="button" role="tab" aria-selected={filter === g} onClick={() => setFilter(filter === g ? "" : g)}>
+                  <span><i style={{ background: color }} />{label}</span>
+                  <b className="num">{GROUPS[g].reduce((n, st) => n + (live?.counts[st] ?? 0), 0)}</b>
+                </button>
+              ))}
+            </div>
+            <div className="wx-search">
+              <Search size={15} aria-hidden />
+              <input placeholder="Search machines or fields" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search machines" />
+              {q && <button type="button" className="wx-search-clear" aria-label="Clear search" onClick={() => setQ("")}><X size={14} /></button>}
+            </div>
+          </>
+        )}
         {(toRecord > 0 || working > 0) && (
           <button type="button" className={`fl-work ${toRecord ? "has-todo" : ""}`} onClick={() => setWorkOpen(true)}>
             <ClipboardCheck size={16} />
@@ -126,10 +141,14 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
       <div className="fl-list">
         {!assets.length && (
           <div className="fl-empty">
-            <Tractor size={28} />
-            <b>No machines yet</b>
-            <p>Connect John Deere, Trimble, a Traccar server with any GPS tracker, or send positions from phones and gateways — machines appear here and on the map live.</p>
-            <Button variant="primary" icon={<Cable size={15} />} onClick={() => setConns(true)}>Connect a source</Button>
+            <span className="fl-empty-ic"><Tractor size={30} /></span>
+            <b>Bring your machines onto the map</b>
+            <p>Connect a source once; every machine then shows on the fields map with its status.</p>
+            <div className="fl-sources">
+              {SOURCES.map(([n, d]) => (
+                <button key={n} type="button" onClick={() => setConns(true)}><b>{n}</b><span>{d}</span><ChevronRight size={15} className="wx-flip" aria-hidden /></button>
+              ))}
+            </div>
           </div>
         )}
         {list.map((a) => (

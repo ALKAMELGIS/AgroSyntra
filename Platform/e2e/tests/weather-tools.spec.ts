@@ -175,7 +175,8 @@ for (const lang of ["en", "ar"] as const) {
     await expect(pc.locator(".wt-hours li")).toHaveCount(6);
     expect(await weatherOverlaps(page), "the point card overlaps nothing").toEqual([]);
     await expect(pc.locator(".wt-days li")).toHaveCount(4);
-    await expect(pc).toContainText(T("Spraying", "الرش"));
+    await expect(pc).toContainText(T("Spray window", "نافذة الرش"));
+    await pc.screenshot({ path: `test-results/wt-point-${lang}-${info.project.name}.png` });
     await expect(page.locator(".wt-pin")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.locator(".wt-pin")).toHaveCount(0);
