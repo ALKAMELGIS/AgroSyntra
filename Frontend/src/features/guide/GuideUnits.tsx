@@ -53,11 +53,12 @@ export function WaterFigure() {
   );
 }
 
-export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: string; hl?: string; sub?: string; children?: ReactNode; no?: number }) => ReactNode; n: (k: number) => string }) {
+export function UnitPages({ Page, n, real }: { real: (ix: "ndvi", pins: [number, string, string][], fallback: ReactNode) => ReactNode; Page: (p: { kick?: string; title?: string; hl?: string; sub?: string; children?: ReactNode; no?: number }) => ReactNode; n: (k: number) => string }) {
   const unit = (k: number, t: string) => `${L("Unit", "الوحدة")} ${n(k)} · ${t}`;
   return [
     <Page key="fert" kick={unit(5, L("Fertiliser", "التسميد"))} title={L("Prescription maps", "خرائط الوصفات")} hl={L("Prescription", "الوصفات")}
       sub={L("The right rate in each part of the field, ready for the tractor.", "المعدل المناسب في كل جزء من الحقل، جاهزاً للجرار.")} no={7}>
+      {real("ndvi", [[1, "44%", "42%"], [2, "58%", "60%"]], <>
       <Fig label={L("A field in three zones with a rate each", "حقل في ثلاث مناطق لكل منها معدل")} pins={[[1, "18%", "30%"], [2, "56%", "52%"], [3, "71%", "12%"], [4, "86%", "82%"]]}>
         {rows}
         <path d="M30 150 L150 30 L210 30 L300 120 L200 150Z" fill="#1A9850" stroke="#0F1411" strokeWidth="1.5" />
@@ -65,6 +66,7 @@ export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: stri
         <text x="140" y="128" fontSize="11" fill="#fff" fontWeight="600">120 kg/ha</text><text x="168" y="70" fontSize="11" fill="#14201A" fontWeight="600">160</text><text x="240" y="118" fontSize="11" fill="#fff" fontWeight="600">200</text>
         <rect x="246" y="10" width="64" height="22" rx="11" fill="#1D2420" /><text x="278" y="25" fontSize="10" fill="#fff" textAnchor="middle">ISOXML</text>
       </Fig>
+      </>)}
       <Notes items={[
         [L("Zones", "المناطق"), L("From the productivity map: parts that were strong or weak over several seasons.", "من خريطة الإنتاجية: أجزاء كانت قوية أو ضعيفة عبر عدة مواسم.")],
         [L("Rate per zone", "معدل كل منطقة"), L("You set kg or L per hectare; the total and cost update as you type.", "تحدد كغ أو لتر للهكتار، ويتحدث المجموع والتكلفة أثناء الكتابة.")],
@@ -75,6 +77,7 @@ export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: stri
     </Page>,
     <Page key="fleet" kick={unit(6, L("Machinery", "الآليات"))} title={L("Your fleet on the map", "أسطولك على الخريطة")} hl={L("fleet", "أسطولك")}
       sub={L("Where each machine is, what it did and where it is still to go.", "أين كل آلة، وماذا أنجزت، وأين ستذهب بعد.")} no={8}>
+      {real("ndvi", [[1, "50%", "50%"], [2, "40%", "40%"]], <>
       <Fig label={L("A field with a tractor and its covered strips", "حقل مع جرار والمساحة التي غطاها")} pins={[[1, "47%", "26%"], [2, "24%", "62%"], [3, "71%", "12%"], [4, "71%", "88%"]]}>
         {rows}
         <rect x="40" y="40" width="200" height="120" rx="6" fill="#B8A57E" stroke="#fff" strokeWidth="2" />
@@ -84,6 +87,7 @@ export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: stri
         <rect x="248" y="12" width="64" height="22" rx="11" fill="#1D2420" /><circle cx="262" cy="23" r="4" fill="#5BD08A" /><text x="292" y="27" fontSize="10" fill="#fff" textAnchor="middle">Working</text>
         <rect x="248" y="146" width="64" height="22" rx="6" fill="#fff" /><text x="280" y="161" fontSize="10" fill="#14201A" textAnchor="middle">4.2 ha · 1 h</text>
       </Fig>
+      </>)}
       <Notes items={[
         [L("Live position", "الموقع المباشر"), L("From John Deere, Trimble or a GPS tracker (Traccar).", "من John Deere أو Trimble أو جهاز تتبع GPS (Traccar).")],
         [L("Work done", "العمل المنجز"), L("The strips the machine has covered in this field.", "المساحات التي غطتها الآلة في هذا الحقل.")],
@@ -94,6 +98,7 @@ export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: stri
     </Page>,
     <Page key="reports" kick={unit(7, L("Reports", "التقارير"))} title={L("A report in one click", "تقرير بضغطة واحدة")} hl={L("report", "تقرير")}
       sub={L("Everything about a field on a few pages, to print or send.", "كل ما يخص الحقل في صفحات قليلة، للطباعة أو الإرسال.")} no={9}>
+      {real("ndvi", [[1, "16%", "8%"], [2, "50%", "50%"], [3, "16%", "88%"]], <>
       <Fig label={L("A field report page", "صفحة من تقرير الحقل")} pins={[[1, "30%", "14%"], [2, "28%", "56%"], [3, "72%", "56%"], [4, "79%", "11%"]]}>
         <rect width="320" height="180" fill="#ECE9E1" />
         <rect x="60" y="10" width="200" height="164" rx="6" fill="#fff" stroke="#DDD8CC" />
@@ -103,6 +108,7 @@ export function UnitPages({ Page, n }: { Page: (p: { kick?: string; title?: stri
         <rect x="74" y="146" width="172" height="6" rx="3" fill="#E6E2D8" /><rect x="74" y="158" width="120" height="6" rx="3" fill="#E6E2D8" />
         <rect x="270" y="12" width="44" height="20" rx="10" fill={G} /><text x="292" y="26" fontSize="10" fill="#fff" textAnchor="middle">PDF</text>
       </Fig>
+      </>)}
       <Notes items={[
         [L("The field", "الحقل"), L("Name, Location ID, crop, area and season.", "الاسم ورمز الموقع والمحصول والمساحة والموسم.")],
         [L("Index map", "خريطة المؤشر"), L("The latest clear image with its classes and hectares.", "آخر صورة صافية بفئاتها وهكتاراتها.")],

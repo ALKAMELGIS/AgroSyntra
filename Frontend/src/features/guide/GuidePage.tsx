@@ -58,12 +58,22 @@ function Notes({ items }: { items: [string, string][] }) {
 /** A green number placed on a figure. */
 const Pin = ({ n, x, y }: { n: number; x: string; y: string }) => <span className="bk-pin num" style={{ left: x, top: y }} aria-hidden>{n.toLocaleString(currentLang() === "ar" ? "ar" : "en")}</span>;
 
+/** One of the user's own fields in an index, from its latest clear image, on the real satellite map. */
+function FieldIndexPreview({ field, ix, contrast, label }: { field: FieldT; ix: FieldIndex; contrast: boolean; label?: string }) {
+  const obs = useApi<Observation[]>(`/fields/${field.id}/observations?index=${ix}`, [field.id, ix], { cache: true });
+  const cur = pickBestObservation(obs.data, ix);
+  const src = useImage(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
+  return (
+    <FieldScenePreview field={field} label={label ?? `${INDEX_INFO[ix].label}${cur ? ` · ${date(cur.date)}` : ""}`} overlayUrl={src} corners={cur && observationMapReady(cur) ? cur.corners : null}
+      ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : INDEX_INFO[ix].range} showLegend overlayOpacity={1}
+      placeholder={obs.loading || (cur && !src) ? <span className="spinner" /> : undefined}
+      emptyText={!obs.loading && !cur ? L("No clear image of this field yet", "لا توجد صورة صافية لهذا الحقل بعد") : undefined} />
+  );
+}
+
 /** Chapter 2's real picture: one of the user's own fields in the chosen index, from its latest clear image. */
 function RealIndex({ fields, fieldId, setFieldId, ix, contrast }: { fields: FieldT[]; fieldId: string | null; setFieldId: (id: string) => void; ix: FieldIndex; contrast: boolean }) {
   const field = fields.find((f) => f.id === fieldId) ?? fields[0];
-  const obs = useApi<Observation[]>(field ? `/fields/${field.id}/observations?index=${ix}` : null, [field?.id, ix], { cache: true });
-  const cur = pickBestObservation(obs.data, ix);
-  const src = useImage(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
   if (!field) return <div className="bk-empty">{L("Draw a field first: its own image will appear here.", "ارسم حقلاً أولاً: ستظهر صورته هنا.")}</div>;
   return (
     <div className="bk-real">
@@ -71,13 +81,20 @@ function RealIndex({ fields, fieldId, setFieldId, ix, contrast }: { fields: Fiel
         <span className="sr-only">{L("Field", "الحقل")}</span>
         <select value={field.id} onChange={(e) => setFieldId(e.target.value)}>{fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
       </label>
-      <div className="bk-map">
-        <FieldScenePreview field={field} label={`${INDEX_INFO[ix].label}${cur ? ` · ${date(cur.date)}` : ""}`} overlayUrl={src} corners={cur && observationMapReady(cur) ? cur.corners : null}
-          ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : INDEX_INFO[ix].range} showLegend overlayOpacity={1}
-          placeholder={obs.loading || (cur && !src) ? <span className="spinner" /> : undefined}
-          emptyText={!obs.loading && !cur ? L("No clear image of this field yet", "لا توجد صورة صافية لهذا الحقل بعد") : undefined} />
-      </div>
+      <div className="bk-map"><FieldIndexPreview field={field} ix={ix} contrast={contrast} /></div>
       <span className="bk-note">{L("Your field, the latest clear image", "حقلك، آخر صورة صافية")}</span>
+    </div>
+  );
+}
+
+/** A unit's figure from the user's own field (its real image in an index) with the page's green numbers on it; a
+ *  drawing only when there is no field yet. */
+export type RealFigFn = (ix: FieldIndex, pins: [number, string, string][], fallback: ReactNode) => ReactNode;
+function RealFig({ field, ix, contrast, pins }: { field: FieldT; ix: FieldIndex; contrast: boolean; pins: [number, string, string][] }) {
+  return (
+    <div className="bk-fig bk-fig--real">
+      <div className="bk-map"><FieldIndexPreview field={field} ix={ix} contrast={contrast} /></div>
+      {pins.map(([k, x, y]) => <span key={k} className="bk-pin num" style={{ left: x, top: y }} aria-hidden>{k.toLocaleString(currentLang() === "ar" ? "ar" : "en")}</span>)}
     </div>
   );
 }
@@ -108,6 +125,8 @@ export default function GuidePage() {
   const chapters: [string, string, number][] = [["Reading the map", "قراءة الخريطة", 2], ["Your field in colours", "حقلك بالألوان", 3], ["Contrast or classes", "التباين أو الفئات", 5],
     ["Water and irrigation", "الماء والري", 6], ["Prescription maps", "خرائط الوصفات", 7], ["Machinery", "الآليات", 8], ["Reports", "التقارير", 9], ["Problems and fixes", "المشاكل وحلولها", 10],
     ["Every part of the app", "كل أقسام النظام", 11], ["A season, step by step", "الموسم خطوة بخطوة", 13], ["Words used", "المصطلحات", 15]];
+  const figField = (fields.data ?? []).find((f) => f.id === fieldId) ?? fields.data?.[0];
+  const real: RealFigFn = (k, pins, fallback) => (figField ? <RealFig field={figField} ix={k} contrast={contrast} pins={pins} /> : fallback);
   const pages: ReactNode[] = [
     <div className="bk-page bk-cover" key="cover">
       <span className="bk-kick">AgroSyntra</span>
@@ -121,6 +140,7 @@ export default function GuidePage() {
     </Page>,
     <Page key="map" kick={`${L("Unit", "الوحدة")} ${n(1)} · ${L("Reading the map", "قراءة الخريطة")}`} title={L("Reading the map", "قراءة الخريطة")} hl={L("map", "الخريطة")}
       sub={L("Every few days a satellite photographs your fields. Each 10 m square gets a colour.", "كل بضعة أيام يصوّر قمر صناعي حقولك، ويأخذ كل مربع 10 م لوناً.")} no={2}>
+      {real("ndvi", [[1, "64%", "30%"], [2, "50%", "50%"], [3, "16%", "88%"]], <>
       <div className="bk-fig">
         <svg viewBox="0 0 320 200" className="bk-art" role="img" aria-label={L("A field with its parts numbered", "حقل بأجزائه المرقّمة")}>
           <defs><pattern id="bk-rows" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><rect width="12" height="12" fill="#3E5A35" /><rect width="6" height="12" fill="#466640" /></pattern></defs>
@@ -129,6 +149,7 @@ export default function GuidePage() {
         </svg>
         <Pin n={1} x="74%" y="12%" /><Pin n={2} x="50%" y="40%" /><Pin n={3} x="7%" y="84%" />
       </div>
+      </>)}
       <Notes items={[[L("The outline", "الحدود"), L("Tap it to open the field.", "اضغط عليها لفتح الحقل.")], [L("The colours", "الألوان"), L("One for each 10 m square. Grey is cloud.", "لون لكل مربع 10 م. الرمادي غيوم.")], [L("The scale", "المقياس"), L("Tap a colour to see only that part and its hectares.", "اضغط على لون لترى ذلك الجزء وهكتاراته.")]]} />
     </Page>,
     <Page key="real" kick={`${L("Unit", "الوحدة")} ${n(2)} · ${L("Your own field", "حقلك أنت")}`} title={L("Your field in colours", "حقلك بالألوان")} hl={L("colours", "بالألوان")} no={3}>
@@ -151,7 +172,7 @@ export default function GuidePage() {
             {!contrast && <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)} – ${fmt(c.hi)}`}</span>}</li>
         ))}
       </ul>
-      <div className="bk-others">{groups.find((g) => g.id === group)!.indices.slice(0, 8).map((k) => <button key={k} type="button" aria-pressed={k === ix} onClick={() => setIx(k)}>{INDEX_INFO[k].label}</button>)}</div>
+      <div className="bk-others">{groups.find((g) => g.id === group)!.indices.map((k) => <button key={k} type="button" aria-pressed={k === ix} onClick={() => setIx(k)}>{INDEX_INFO[k].label}</button>)}</div>
     </Page>,
     <Page key="modes" kick={`${L("Unit", "الوحدة")} ${n(3)}`} title={L("Contrast or classes", "التباين أو الفئات")} hl={L("Contrast", "التباين")} sub={L("The same image, two readings.", "الصورة نفسها، بقراءتين.")} no={5}>
       <div className="bk-box"><b>{L("Contrast, the default", "التباين، الافتراضي")}</b><p>{L("The colours spread over this field's own values: the weakest part is red, the strongest green. Use it to find where to go and look.", "تتوزع الألوان على قيم الحقل نفسه: الأضعف أحمر والأقوى أخضر. استخدمه لتعرف أين تذهب وتتحقق.")}</p></div>
@@ -162,7 +183,7 @@ export default function GuidePage() {
       <WaterFigure />
       <Link to="/fields" className="bk-link">{L("Open a field ▸ Irrigation", "افتح حقلاً ▸ الري")} <ArrowUpRight size={14} aria-hidden /></Link>
     </Page>,
-    ...UnitPages({ Page, n }),
+    ...UnitPages({ Page, n, real }),
     <Page key="parts" kick={`${L("Unit", "الوحدة")} ${n(9)}`} title={L("Every part of the app", "كل أقسام النظام")} hl={L("part", "أقسام")} no={11}>
       <div className="bk-parts" role="tablist" aria-label={L("Parts of the app", "أقسام النظام")}>
         {PARTS.map((p, i) => <button key={p.n[0]} type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}><span aria-hidden>{p.icon}</span>{L(...p.n)}</button>)}

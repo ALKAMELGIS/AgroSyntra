@@ -210,3 +210,5 @@
 .bk-table td { padding: 9px 10px; border-bottom: 1px solid var(--bk-line); vertical-align: top; color: #46504A; }
 .bk-table td:first-child { width: 34%; color: var(--bk-ink); }
 .bk-table tr:nth-child(even) td { background: #F4F2EC; }
+.bk-fig--real { height: clamp(200px, 30vh, 260px); flex: none; }
+.bk-fig--real .bk-map { height: 100%; min-height: 0; border-radius: 0; }
