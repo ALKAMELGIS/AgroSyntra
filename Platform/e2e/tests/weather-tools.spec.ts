@@ -80,7 +80,7 @@ for (const lang of ["en", "ar"] as const) {
     const errors = collectErrors(page);
     const calls = await stubOpenMeteo(page);
     await login(page);
-    await page.addInitScript((l) => { localStorage.setItem("ags.lang", l); localStorage.removeItem("ags.wx.tools"); localStorage.removeItem("ags.wx.model"); }, lang);
+    await page.addInitScript((l) => { localStorage.setItem("ags.lang", l); if (!sessionStorage.getItem("wt-fresh")) { sessionStorage.setItem("wt-fresh", "1"); localStorage.removeItem("ags.wx.tools"); localStorage.removeItem("ags.wx.model"); } }, lang);
     const fields = await page.evaluate(async () => {
       const raw = localStorage.getItem("ags.session") ?? sessionStorage.getItem("ags.session");
       const s = raw ? JSON.parse(raw) : null;
@@ -118,10 +118,11 @@ for (const lang of ["en", "ar"] as const) {
     expect(await weatherOverlaps(page), "the compact card overlaps nothing").toEqual([]);
 
     // every layer paints and its legend matches
-    const select = page.getByTestId("wt-layer-select");
+    // the icon opened the rail of layers (round buttons) and turned the weather on with the last layer
     const legend = page.getByTestId("wt-legend");
+    const pick = (id: string) => page.getByTestId(`wt-layer-${id}`).click();
     for (const id of ["temperature", "wind", "rain", "clouds", "humidity", "et0", "heat", "frost", "disease", "spray"]) {
-      await select.selectOption(id);
+      if (id !== "temperature") await pick(id);
       await expect(legend).toHaveAttribute("data-layer", id);
       await expect.poll(() => page.evaluate(() => {
         const c = document.querySelector<HTMLCanvasElement>("[data-testid=wt-layer-canvas]");
@@ -132,11 +133,12 @@ for (const lang of ["en", "ar"] as const) {
       }), { message: `layer ${id} paints` }).toBeGreaterThan(50);
     }
     await expect(page.locator(".wt-extreme")).toHaveCount(0); // spray is a mask layer: no warmest / coolest labels
-    await select.selectOption("temperature");
+    await pick("temperature");
     await expect(page.locator(".wt-extreme")).toHaveCount(2);
 
     // the model switch refetches; a pan makes no grid request until the map stops
     const before = calls.length;
+    await page.getByRole("button", { name: T("Model and style", "النموذج والنمط") }).click();
     await page.getByTestId("wt-model-select").selectOption("gfs_seamless");
     await expect.poll(() => calls.filter((c) => c.model === "gfs_seamless").length).toBeGreaterThanOrEqual(2); // grid + fields
     expect(calls.length).toBeGreaterThan(before);
@@ -178,6 +180,15 @@ for (const lang of ["en", "ar"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.locator(".wt-pin")).toHaveCount(0);
     await expect(pc).toBeHidden();
+
+    // the weather stays on: closing the rail and reloading keep the layer; the card's ✕ turns it off
+    await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
+    await expect(page.locator(".wt-rail")).toHaveCount(0);
+    await expect(legend).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("wt-legend")).toBeVisible({ timeout: 30000 });
+    await page.getByRole("button", { name: T("Turn the weather off", "إيقاف الطقس") }).click();
+    await expect(page.getByTestId("wt-legend")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
