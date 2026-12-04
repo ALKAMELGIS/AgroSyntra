@@ -163,6 +163,8 @@
   .bk-contents button[aria-current="page"] { background: #E3F0E8; color: var(--bk-green); font-weight: 600; }
   .bk.is-asking .bk-contents { display: none; }
   .bk:not(.is-asking) { padding-inline-start: 250px; } /* the book makes room for its contents */
+  .bk-contents { z-index: 450; }
+  .bk:not(.is-asking) .bk-book.is-closed { transform: none; } /* the closed cover stays clear of the contents */
 }
 
 /* "Ask about this page": a panel at the book's end side (a sheet on phones) */
@@ -201,3 +203,10 @@
   .bk-bar .bk-ask-open { width: 44px; padding: 0; justify-content: center; }
 }
 [data-theme="dark"] .bk-ask-msg.is-assistant, [data-theme="dark"] .bk-ask-form { background: #fff; }
+.bk-fig-tag { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .9); font-size: 11px; color: #46504A; }
+.bk-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.45; }
+.bk-table th { padding: 8px 10px; background: var(--bk-green); color: #fff; font-weight: 600; text-align: start; }
+.bk-table th:first-child { border-start-start-radius: 10px; } .bk-table th:last-child { border-start-end-radius: 10px; }
+.bk-table td { padding: 9px 10px; border-bottom: 1px solid var(--bk-line); vertical-align: top; color: #46504A; }
+.bk-table td:first-child { width: 34%; color: var(--bk-ink); }
+.bk-table tr:nth-child(even) td { background: #F4F2EC; }

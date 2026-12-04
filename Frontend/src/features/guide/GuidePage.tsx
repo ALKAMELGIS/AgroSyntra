@@ -9,6 +9,7 @@ import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "@/features/fields/indices";
 import { GROUP_AR, L, LEAD, PARTS, STEPS, TODO, WHAT, fmt } from "./guideData";
 import { GuideAsk } from "./GuideAsk";
+import { UnitPages, WaterFigure } from "./GuideUnits";
 import "./guide.css";
 
 /** An image from the server (authorised), as an object URL. */
@@ -105,7 +106,8 @@ export default function GuidePage() {
 
   // the pages, in reading order (on a wide screen: 0 is the cover, then two by two)
   const chapters: [string, string, number][] = [["Reading the map", "قراءة الخريطة", 2], ["Your field in colours", "حقلك بالألوان", 3], ["Contrast or classes", "التباين أو الفئات", 5],
-    ["Water and irrigation", "الماء والري", 6], ["Every part of the app", "كل أقسام النظام", 7], ["A season, step by step", "الموسم خطوة بخطوة", 9], ["Words used", "المصطلحات", 11]];
+    ["Water and irrigation", "الماء والري", 6], ["Prescription maps", "خرائط الوصفات", 7], ["Machinery", "الآليات", 8], ["Reports", "التقارير", 9], ["Problems and fixes", "المشاكل وحلولها", 10],
+    ["Every part of the app", "كل أقسام النظام", 11], ["A season, step by step", "الموسم خطوة بخطوة", 13], ["Words used", "المصطلحات", 15]];
   const pages: ReactNode[] = [
     <div className="bk-page bk-cover" key="cover">
       <span className="bk-kick">AgroSyntra</span>
@@ -114,7 +116,7 @@ export default function GuidePage() {
       <svg viewBox="0 0 180 180" className="bk-cover-art" aria-hidden><circle cx="90" cy="90" r="80" fill="none" stroke="#A9CDB8" strokeWidth="1.5" /><circle cx="90" cy="90" r="56" fill="#91CF60" opacity=".85" /><path d="M60 70 C85 55 120 62 132 90 C110 96 85 90 62 96Z" fill="#1A9850" /><path d="M52 104 C70 98 82 118 76 132 C62 132 52 120 52 104Z" fill="#FC8D59" /></svg>
       <button type="button" className="bk-open" onClick={() => go(1)}>{L("Open the book", "افتح الكتاب")}</button>
     </div>,
-    <Page key="toc" kick={L("Contents", "المحتويات")} title={L("Seven chapters", "سبعة فصول")} no={1}>
+    <Page key="toc" kick={L("Contents", "المحتويات")} title={L("Eleven units", "إحدى عشرة وحدة")} no={1}>
       <ol className="bk-toc">{chapters.map(([en, a, p], i) => <li key={en}><button type="button" onClick={() => go(p)}><b>{n(i + 1)}</b><span>{ar ? a : en}</span><i>{n(p)}</i></button></li>)}</ol>
     </Page>,
     <Page key="map" kick={`${L("Unit", "الوحدة")} ${n(1)} · ${L("Reading the map", "قراءة الخريطة")}`} title={L("Reading the map", "قراءة الخريطة")} hl={L("map", "الخريطة")}
@@ -157,35 +159,30 @@ export default function GuidePage() {
       <p className="bk-txt">{L("Try both on the previous page: the same image, two readings.", "جرّب الاثنين في الصفحة السابقة: الصورة نفسها بقراءتين.")}</p>
     </Page>,
     <Page key="water" kick={`${L("Unit", "الوحدة")} ${n(4)}`} title={L("Water and irrigation", "الماء والري")} hl={L("Water", "الماء")} sub={L("From what the crop uses to when to irrigate.", "من استهلاك المحصول إلى موعد الري.")} no={6}>
-      <p className="bk-txt">{L("The blue line is the water in the soil. Water the field before it falls under the red line.", "الخط الأزرق هو الماء في التربة. اسقِ الحقل قبل أن ينزل تحت الخط الأحمر.")}</p>
-      <svg viewBox="0 0 420 180" className="bk-art" role="img" aria-label={L("Soil water falling towards the irrigation line", "ماء التربة ينزل نحو حد الري")} style={{ direction: "ltr" }}>
-        <rect x="0" y="110" width="420" height="70" fill="#B42318" opacity=".06" /><line x1="0" y1="110" x2="420" y2="110" stroke="#B42318" strokeDasharray="5 5" />
-        <path d="M10 30 L70 42 L130 56 L190 70 L250 86 L310 100" stroke="#2E7FC0" strokeWidth="3" fill="none" /><path d="M310 100 L360 114 L410 126" stroke="#2E7FC0" strokeWidth="3" fill="none" strokeDasharray="6 5" />
-        <circle cx="310" cy="100" r="5" fill="#2E7FC0" />
-      </svg>
-      <ul className="bk-keys"><li><i style={{ background: "#2E7FC0" }} />{L("Soil water; the dashed part is the forecast", "ماء التربة؛ الجزء المتقطع توقعات")}</li><li><i style={{ background: "#B42318" }} />{L("Irrigation line", "حد الري")}</li></ul>
+      <WaterFigure />
       <Link to="/fields" className="bk-link">{L("Open a field ▸ Irrigation", "افتح حقلاً ▸ الري")} <ArrowUpRight size={14} aria-hidden /></Link>
     </Page>,
-    <Page key="parts" kick={`${L("Unit", "الوحدة")} ${n(5)}`} title={L("Every part of the app", "كل أقسام النظام")} hl={L("part", "أقسام")} no={7}>
+    ...UnitPages({ Page, n }),
+    <Page key="parts" kick={`${L("Unit", "الوحدة")} ${n(9)}`} title={L("Every part of the app", "كل أقسام النظام")} hl={L("part", "أقسام")} no={11}>
       <div className="bk-parts" role="tablist" aria-label={L("Parts of the app", "أقسام النظام")}>
         {PARTS.map((p, i) => <button key={p.n[0]} type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}><span aria-hidden>{p.icon}</span>{L(...p.n)}</button>)}
       </div>
     </Page>,
-    <Page key="part" kick={PARTS[part].g === "field" ? L("Inside a field", "داخل الحقل") : PARTS[part].g === "reports" ? L("Reports and comparisons", "التقارير والمقارنات") : L("Main parts", "الأقسام الرئيسية")} title={L(...PARTS[part].n)} no={8}>
+    <Page key="part" kick={PARTS[part].g === "field" ? L("Inside a field", "داخل الحقل") : PARTS[part].g === "reports" ? L("Reports and comparisons", "التقارير والمقارنات") : L("Main parts", "الأقسام الرئيسية")} title={L(...PARTS[part].n)} no={12}>
       <p className="bk-txt">{L(...PARTS[part].what)}</p>
       <ol className="bk-how">{PARTS[part].how.map((h, i) => <li key={i}><b>{n(i + 1)}</b>{L(...h)}</li>)}</ol>
       <Link to={PARTS[part].to} className="bk-cta">{L(`Open ${PARTS[part].n[0]}`, `افتح ${PARTS[part].n[1]}`)} <ArrowRight size={15} aria-hidden className="bk-flip" /></Link>
     </Page>,
-    <Page key="steps" kick={`${L("Unit", "الوحدة")} ${n(6)}`} title={L("A season, step by step", "الموسم خطوة بخطوة")} hl={L("step by step", "خطوة بخطوة")} no={9}>
+    <Page key="steps" kick={`${L("Unit", "الوحدة")} ${n(10)}`} title={L("A season, step by step", "الموسم خطوة بخطوة")} hl={L("step by step", "خطوة بخطوة")} no={13}>
       <ol className="bk-steps">{STEPS.map((x, i) => <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} className={i < step ? "is-done" : ""} onClick={() => setStep(i)}><b>{n(i + 1)}</b><span>{L(...x.t)}<small>{L(...x.s)}</small></span></button></li>)}</ol>
     </Page>,
-    <Page key="step" kick={`${L("Step", "الخطوة")} ${n(step + 1)}`} title={L(...STEPS[step].t)} no={10}>
+    <Page key="step" kick={`${L("Step", "الخطوة")} ${n(step + 1)}`} title={L(...STEPS[step].t)} no={14}>
       <div className="bk-step-art" aria-hidden>{STEPS[step].icon}</div>
       <p className="bk-txt">{L(...STEPS[step].b)}</p>
       <div className="bk-row"><Link to={STEPS[step].to} className="bk-cta">{L(...STEPS[step].cta)} <ArrowRight size={15} aria-hidden className="bk-flip" /></Link>
         {step < STEPS.length - 1 && <button type="button" className="bk-ghost" onClick={() => setStep(step + 1)}>{L("Next step", "الخطوة التالية")}</button>}</div>
     </Page>,
-    <Page key="words" kick={`${L("Unit", "الوحدة")} ${n(7)}`} title={L("Words used", "المصطلحات")} no={11}>
+    <Page key="words" kick={`${L("Unit", "الوحدة")} ${n(11)}`} title={L("Words used", "المصطلحات")} no={15}>
       <dl className="bk-words">
         <dt>{L("Location ID", "رمز الموقع")}</dt><dd>{L("LOC-0001: one code for each field, used everywhere.", "LOC-0001: رمز لكل حقل يُستخدم في كل مكان.")}</dd>
         <dt>{L("Clear image", "صورة صافية")}</dt><dd>{L("A date when clouds cover little of the field.", "تاريخ تغطي فيه الغيوم جزءاً صغيراً من الحقل.")}</dd>
@@ -193,7 +190,7 @@ export default function GuidePage() {
         <dt>{L("Hectares per class", "هكتارات الفئة")}</dt><dd>{L("Tap colours in a legend to add up their area.", "اضغط ألواناً في المفتاح لتجمع مساحتها.")}</dd>
       </dl>
     </Page>,
-    <Page key="ask" no={12}>
+    <Page key="ask" no={16}>
       <div className="bk-end"><BookOpen size={28} aria-hidden /><b>{L("Still unsure?", "ما زلت غير متأكد؟")}</b><p className="bk-txt">{L("Ask the advisor about any colour on your map.", "اسأل المستشار عن أي لون على خريطتك.")}</p>
         <Link to="/assistant" className="bk-cta">{L("Ask the advisor", "اسأل المستشار")}</Link></div>
     </Page>,
@@ -222,10 +219,14 @@ export default function GuidePage() {
     4: [INDEX_INFO[ix].label, [L(`What does ${INDEX_INFO[ix].label} tell me about ${fieldName}?`, `ماذا يخبرني ${INDEX_INFO[ix].label} عن ${fieldName}؟`), L(`What should I do where ${INDEX_INFO[ix].label} is low?`, `ماذا أفعل حيث ${INDEX_INFO[ix].label} منخفض؟`)]],
     5: [L("Contrast or classes", "التباين أو الفئات"), [L("When should I use classes instead of contrast?", "متى أستخدم الفئات بدل التباين؟")]],
     6: [L("Water and irrigation", "الماء والري"), [L(`When should I irrigate ${fieldName}?`, `متى أروي ${fieldName}؟`), L(`How much water does ${fieldName} use a day?`, `كم ماءً يستهلك ${fieldName} يومياً؟`)]],
-    7: [L("Every part of the app", "كل أقسام النظام"), [L("Where do I start with a new field?", "من أين أبدأ مع حقل جديد؟")]],
-    8: [L(...PARTS[part].n), [L(`How do I use ${PARTS[part].n[0]}?`, `كيف أستخدم ${PARTS[part].n[1]}؟`)]],
-    9: [L("A season, step by step", "الموسم خطوة بخطوة"), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
-    10: [L(...STEPS[step].t), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
+    7: [L("Prescription maps", "خرائط الوصفات"), [L(`Does ${fieldName} need a variable rate?`, `هل يحتاج ${fieldName} معدلاً متغيراً؟`), L("How are the zones made?", "كيف تُصنع المناطق؟")]],
+    8: [L("Machinery", "الآليات"), [L("How do I connect my tractors?", "كيف أربط جراراتي؟")]],
+    9: [L("Reports", "التقارير"), [L(`Summarise ${fieldName} for this season`, `لخّص ${fieldName} لهذا الموسم`)]],
+    10: [L("Problems and fixes", "المشاكل وحلولها"), [L(`Why is there no new image of ${fieldName}?`, `لماذا لا توجد صورة جديدة لـ ${fieldName}؟`)]],
+    11: [L("Every part of the app", "كل أقسام النظام"), [L("Where do I start with a new field?", "من أين أبدأ مع حقل جديد؟")]],
+    12: [L(...PARTS[part].n), [L(`How do I use ${PARTS[part].n[0]}?`, `كيف أستخدم ${PARTS[part].n[1]}؟`)]],
+    13: [L("A season, step by step", "الموسم خطوة بخطوة"), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
+    14: [L(...STEPS[step].t), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
   };
   const inView = wide ? [2 * spread, 2 * spread - 1] : [at];
   const topicAt = inView.find((k) => TOPICS[k]) ?? 3;
