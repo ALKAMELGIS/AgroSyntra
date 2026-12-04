@@ -12,6 +12,7 @@ import httpx
 from shapely.geometry import mapping
 
 from app.core.errors import UpstreamError
+from app.core.config import get_settings
 from app.services import imagery_config
 
 log = logging.getLogger(__name__)
@@ -91,7 +92,9 @@ def clear_cache() -> None:
 
 
 def _search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50) -> list[dict[str, Any]]:
+    tried_hub = False
     if imagery_config.sentinel_hub_first():
+        tried_hub = True
         from app.services import sentinel_hub
 
         try:
@@ -99,7 +102,16 @@ def _search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: i
         except Exception as e:  # noqa: BLE001 - whatever went wrong there, the free catalogue still answers
             log.warning("Sentinel Hub search failed (%s): falling back to Earth Search", e)
             imagery_config.note("fallback", f"Search via Earth Search: {e}")
-    return earth_search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
+    try:
+        return earth_search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
+    except UpstreamError:
+        # the free catalogue is out of reach (network, firewall, outage): Sentinel Hub answers when its keys are in .env
+        if tried_hub or not get_settings().sentinel_hub_enabled:
+            raise
+        from app.services import sentinel_hub
+
+        log.warning("Earth Search unreachable: searching Sentinel Hub instead")
+        return sentinel_hub.search_scenes(geom, start, end, max_cloud=max_cloud, limit=limit)
 
 
 def earth_search_scenes(geom, start: date, end: date, max_cloud: float = 40, limit: int = 50, extra_query: dict | None = None) -> list[dict[str, Any]]:
@@ -117,7 +129,12 @@ def earth_search_scenes(geom, start: date, end: date, max_cloud: float = 40, lim
         r = httpx.post(f"{cfg['stac_url']}/search", json=body, timeout=30, headers={"Accept": "application/geo+json"})
         r.raise_for_status()
     except httpx.HTTPError as e:
-        raise UpstreamError(f"Sentinel-2 catalog unavailable: {e}") from e
+        why = f"HTTP {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else type(e).__name__
+        host = httpx.URL(cfg["stac_url"]).host
+        raise UpstreamError(
+            f"Sentinel-2 catalog unavailable ({host}: {why}). Check the internet connection, or put "
+            "SENTINEL_HUB_CLIENT_ID and SENTINEL_HUB_CLIENT_SECRET in .env to search Sentinel Hub instead."
+        ) from e
     items = r.json().get("features", [])
     return _dedupe_scenes([_scene(i) for i in items], limit)
 

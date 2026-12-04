@@ -1,12 +1,19 @@
 import re
+from pathlib import Path
 from functools import lru_cache
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# One .env for the whole repo (its root), with Backend/.env still read if present (it wins); found from this file, not
+# from the folder the server was started in, so keys are picked up however the API is launched.
+_BACKEND = Path(__file__).resolve().parents[2]
+ENV_FILES = (_BACKEND.parent / ".env", _BACKEND / ".env")
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILES, env_file_encoding="utf-8", extra="ignore")
 
     env: str = "development"
     app_name: str = "AgroSyntra API"
