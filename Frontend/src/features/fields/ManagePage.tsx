@@ -1,3 +1,4 @@
+import { ValueRamp } from "./ValueRamp";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -76,7 +77,7 @@ function FieldList({ fields }: { fields: { data?: FieldT[]; error: unknown } }) 
           <div className="fm-table" role="table" aria-label="Fields">
             <div className="fm-tr fm-th" role="row">
               <span role="columnheader">Field</span><span role="columnheader" className="num">Area</span><span role="columnheader">Farm</span><span role="columnheader">Current crop</span>
-              <span role="columnheader">Irrigation</span><span role="columnheader">Soil</span><span role="columnheader">Status</span><span aria-hidden />
+              <span role="columnheader">Irrigation</span><span role="columnheader">Soil</span><span role="columnheader">Status</span><span aria-hidden /><span role="columnheader" className="num">NDVI</span>
             </div>
             {rows.map((f) => {
               const c = currentCrop(f);
@@ -91,6 +92,7 @@ function FieldList({ fields }: { fields: { data?: FieldT[]; error: unknown } }) 
                   <span role="cell" className="truncate">{f.soil_type || "—"}</span>
                   <span role="cell"><span className={`fm-status fm-status--${f.status}`}>{STATUS_LABEL[f.status]}</span></span>
                   <ChevronRight size={16} className="fm-go" aria-hidden />
+                  <span role="cell" className="fm-ndvi">{f.latest_ndvi != null ? <><b className="num">{f.latest_ndvi.toFixed(2)}</b><ValueRamp ix="ndvi" v={f.latest_ndvi} /></> : <span className="subtle">—</span>}</span>
                 </button>
               );
             })}

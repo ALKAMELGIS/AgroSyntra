@@ -73,6 +73,7 @@ const W: Record<string, string> = {
   "Flood / basin": "غمر / أحواض", "Furrow": "أخاديد", "Bubbler (palms)": "فوارات (نخيل)", "Soil texture": "قوام التربة", "Clay": "طيني",
   // ---------------------------------------------------------------- map
   "Map layer": "طبقة الخريطة", "Map settings": "إعدادات الخريطة", "Map info": "معلومات الخريطة", "Map tool": "أداة الخريطة", "Layers and basemap": "الطبقات والخريطة الأساسية",
+  "No fill": "بلا تعبئة", "Each field from its own low to high": "كل حقل من أدنى قيمه إلى أعلاها", "One fixed scale for every field": "مقياس ثابت واحد لكل الحقول", "Contrast": "التباين", "Classes": "الفئات",
   "Basemap · Mapbox (recommended)": "الخريطة الأساسية · Mapbox (موصى به)", "Basemap · Esri": "الخريطة الأساسية · Esri", "Satellite": "قمر صناعي", "Streets": "الشوارع",
   "Outdoors": "تضاريس", "World Imagery": "صور العالم", "Imagery": "صور فضائية", "Street map": "شوارع", "Topo": "طبوغرافية", "Gray": "رمادي", "Dark gray": "رمادي داكن", "Ocean": "محيطات", "NatGeo": "ناشيونال جيوغرافيك", "World Street Map": "خريطة شوارع العالم", "World Topo Map": "الخريطة الطبوغرافية", "Light Gray Canvas": "رمادي فاتح",
   "Dark Gray Canvas": "رمادي داكن", "Ocean Basemap": "خريطة المحيطات", "NatGeo World Map": "خريطة ناشيونال جيوغرافيك", "Satellite image": "صورة القمر الصناعي",

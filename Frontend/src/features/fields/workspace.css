@@ -2348,3 +2348,28 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .wx-legend-full { display: none; }
   .wx-legend-full.is-open { display: block; pointer-events: auto; }
 }
+
+/* the phone's Map layer sheet (farm map): family tiles, index chips, colour mode; the desktop lists stay hidden there */
+.fls { display: none; }
+@media (max-width: 520px) {
+  .fmc-menu .fmc-desk { display: none; }
+  .fls { display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 8px; }
+  .fls-title { font-size: 20px; font-weight: 600; color: var(--text); padding: 0 4px; }
+  .fls-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .fls-tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 2px; border: 0; border-radius: 14px; background: none; color: var(--text-2); font: inherit; font-size: 11.5px; line-height: 1.2; text-align: center; cursor: pointer; }
+  .fls-tiles button span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fls-tiles button.is-on { background: var(--surface-sunken); box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); font-weight: 600; }
+  .fls-tile { display: block; width: 48px; height: 48px; border-radius: 14px; }
+  .fls-tile--none { background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent-strong); }
+  .fls-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
+  .fls-chips::-webkit-scrollbar { display: none; }
+  .fls-chips button { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .fls-chips button.is-on { background: var(--text); color: var(--surface); }
+  .fls-modes { display: flex; flex-direction: column; gap: 4px; }
+  .fls-modes button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .fls-modes button.is-on { background: var(--surface-sunken); }
+  .fls-modes i { flex: none; width: 40px; height: 10px; border-radius: 99px; }
+  .fls-modes span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .fls-modes b { font-size: 15px; font-weight: 600; }
+  .fls-modes small { font-size: 12px; color: var(--text-3); }
+}

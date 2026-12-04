@@ -2,7 +2,7 @@ import { Check, ChevronDown, Hash, Images } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
-import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, indexRampCss, type FieldIndex } from "./indices";
 
 export type FarmFill = { index: FieldIndex | null; contrast: boolean };
 export type FarmValue = "none" | "index" | "area" | "crop";
@@ -16,6 +16,45 @@ function Pill({ button, label, pressed, children }: { button: ReactNode; label: 
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label} aria-pressed={pressed} title={label}
         className={pressed ? "is-on" : undefined} onClick={() => setOpen((o) => !o)}>{button}</button>
       <Floating anchor={ref} open={open} onClose={() => setOpen(false)} className="ixd-menu fmc-menu" label={label}>{children(() => setOpen(false))}</Floating>
+    </div>
+  );
+}
+
+/** The phone's "Map layer" sheet, as farm apps lay it out: a tile per colour family (and No fill), the indices of the
+ *  chosen family as chips, then the colour mode. The desktop menu's long lists stay hidden on the phone. */
+function LayerSheet({ fill, setFill }: { fill: FarmFill; setFill: (f: FarmFill) => void }) {
+  const ix = fill.index;
+  const group = ix ? INDEX_GROUPS.find((g) => g.indices.includes(ix)) : null;
+  return (
+    <div className="fls">
+      <b className="fls-title">Map layer</b>
+      <div className="fls-tiles" role="radiogroup" aria-label="Map layer">
+        <button type="button" role="radio" aria-checked={!ix} className={!ix ? "is-on" : undefined} onClick={() => setFill({ ...fill, index: null })}>
+          <i className="fls-tile fls-tile--none" /><span>No fill</span>
+        </button>
+        {INDEX_GROUPS.filter((g) => g.indices.length).map((g) => (
+          <button key={g.id} type="button" role="radio" aria-checked={group?.id === g.id} className={group?.id === g.id ? "is-on" : undefined}
+            onClick={() => setFill({ ...fill, index: group?.id === g.id ? ix : g.indices[0] })}>
+            <i className="fls-tile" style={{ background: indexRampCss(g.indices[0], false, "135deg") }} /><span>{g.label}</span>
+          </button>
+        ))}
+      </div>
+      {group && (
+        <div className="fls-chips" role="radiogroup" aria-label={group.label}>
+          {group.indices.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={k === ix} className={k === ix ? "is-on" : undefined} onClick={() => setFill({ ...fill, index: k })}>{INDEX_INFO[k].label}</button>
+          ))}
+        </div>
+      )}
+      {ix && (
+        <div className="fls-modes" role="radiogroup" aria-label="Colour scale">
+          {([[true, "Contrast", "Each field from its own low to high"], [false, "Classes", "One fixed scale for every field"]] as const).map(([c, t, d]) => (
+            <button key={t} type="button" role="radio" aria-checked={fill.contrast === c} className={fill.contrast === c ? "is-on" : undefined} onClick={() => setFill({ ...fill, contrast: c })}>
+              <i style={{ background: indexChipCss(ix) }} /><span><b>{t}</b><small>{d}</small></span>{fill.contrast === c && <Check size={16} />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -39,8 +78,9 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
       </>}>
         {(close) => (
           <>
+            <LayerSheet fill={fill} setFill={setFill} />
             {ix && (
-              <div className="fmc-scale">
+              <div className="fmc-scale fmc-desk">
                 <div className="ixd-mode" role="group" aria-label="Colour scale">
                   <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
                   <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
@@ -57,14 +97,14 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
                 )}
               </div>
             )}
-            <div className="ixd-menu-group">
+            <div className="ixd-menu-group fmc-desk">
               <button type="button" role="menuitemradio" aria-checked={!ix} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
                 <span className="ixd-menu-ramp" style={{ background: "transparent", boxShadow: "inset 0 0 0 1.5px var(--text-3)" }} />
                 <span className="ixd-menu-text"><b>Field boundaries</b><small>No filling</small></span>{!ix && <Check size={15} />}
               </button>
             </div>
             {INDEX_GROUPS.map((g) => (
-              <div key={g.id} className="ixd-menu-group">
+              <div key={g.id} className="ixd-menu-group fmc-desk">
                 <p>{g.label}</p>
                 {g.indices.map((k) => (
                   <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => { setFill({ ...fill, index: k }); close(); }}>
