@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, MessagesSquare, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
@@ -8,6 +8,7 @@ import { date } from "@/lib/format";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "@/features/fields/indices";
 import { GROUP_AR, L, LEAD, PARTS, STEPS, TODO, WHAT, fmt } from "./guideData";
+import { GuideAsk } from "./GuideAsk";
 import "./guide.css";
 
 /** An image from the server (authorised), as an object URL. */
@@ -22,17 +23,39 @@ function useImage(path: string | null) {
   return src;
 }
 
-function Page({ kick, title, children, no }: { kick?: string; title?: string; children?: ReactNode; no?: number }) {
+/** A page laid out as an illustrated field book: its number in a green square beside the unit, a large title with
+ *  one word marked, a line under it, then the page's figure and its numbered notes. */
+function Page({ kick, title, hl, sub, children, no }: { kick?: string; title?: string; hl?: string; sub?: string; children?: ReactNode; no?: number }) {
   const ar = currentLang() === "ar";
+  const parts = title && hl && title.includes(hl) ? title.split(hl) : null;
   return (
     <div className="bk-page">
-      {kick && <span className="bk-kick">{kick}</span>}
-      {title && <h2 className="bk-title">{title}</h2>}
+      {(kick || no != null) && (
+        <div className="bk-head">
+          {no != null && <span className="bk-num num">{no.toLocaleString(ar ? "ar" : "en")}</span>}
+          <span className="bk-unit">{kick && <b>{kick}</b>}<small>{L("AgroSyntra field book", "كتاب الحقل · AgroSyntra")}</small></span>
+        </div>
+      )}
+      {title && <h2 className="bk-title">{parts ? <>{parts[0]}<mark>{hl}</mark>{parts.slice(1).join(hl)}</> : title}</h2>}
+      {sub && <p className="bk-sub">{sub}</p>}
       {children}
       {no != null && <span className="bk-no">{no.toLocaleString(ar ? "ar" : "en")}</span>}
     </div>
   );
 }
+
+/** The numbered notes under a figure: a green number, a short title, one line. */
+function Notes({ items }: { items: [string, string][] }) {
+  const ar = currentLang() === "ar";
+  return (
+    <ol className="bk-notes">
+      {items.map(([t, d], i) => <li key={t}><b className="num">{(i + 1).toLocaleString(ar ? "ar" : "en")}</b><span><strong>{t}</strong>{d}</span></li>)}
+    </ol>
+  );
+}
+
+/** A green number placed on a figure. */
+const Pin = ({ n, x, y }: { n: number; x: string; y: string }) => <span className="bk-pin num" style={{ left: x, top: y }} aria-hidden>{n.toLocaleString(currentLang() === "ar" ? "ar" : "en")}</span>;
 
 /** Chapter 2's real picture: one of the user's own fields in the chosen index, from its latest clear image. */
 function RealIndex({ fields, fieldId, setFieldId, ix, contrast }: { fields: FieldT[]; fieldId: string | null; setFieldId: (id: string) => void; ix: FieldIndex; contrast: boolean }) {
@@ -71,6 +94,7 @@ export default function GuidePage() {
   const [part, setPart] = useState(0);
   const [step, setStep] = useState(0);
   const [q, setQ] = useState("");
+  const [asking, setAsking] = useState(false);
   const wide = useWide();
   const fields = useApi<FieldT[]>("/fields", [], { cache: true });
   const group = INDEX_INFO[ix].group;
@@ -93,23 +117,25 @@ export default function GuidePage() {
     <Page key="toc" kick={L("Contents", "المحتويات")} title={L("Seven chapters", "سبعة فصول")} no={1}>
       <ol className="bk-toc">{chapters.map(([en, a, p], i) => <li key={en}><button type="button" onClick={() => go(p)}><b>{n(i + 1)}</b><span>{ar ? a : en}</span><i>{n(p)}</i></button></li>)}</ol>
     </Page>,
-    <Page key="map" kick={`${L("Chapter", "الفصل")} ${n(1)}`} title={L("Reading the map", "قراءة الخريطة")} no={2}>
-      <p className="bk-txt">{L("Every few days a satellite photographs your fields. Each 10 m square gets a colour.", "كل بضعة أيام يصوّر قمر صناعي حقولك، ويأخذ كل مربع 10 م لوناً.")}</p>
-      <svg viewBox="0 0 320 200" className="bk-art" role="img" aria-label={L("A field with its parts numbered", "حقل بأجزائه المرقّمة")}>
-        <rect width="320" height="200" rx="10" fill="#B9A98A" /><circle cx="160" cy="96" r="78" fill="#FEE08B" stroke="#fff" strokeWidth="3" /><path d="M110 56 C140 40 190 48 214 80 C190 88 160 82 130 90Z" fill="#91CF60" /><path d="M126 120 C150 112 190 120 198 140 C175 156 145 152 126 140Z" fill="#1A9850" />
-        {[[218, 34, 1], [160, 96, 2], [40, 182, 3]].map(([x, y, k]) => <g key={k}><circle cx={x} cy={y} r={12} fill="#167046" /><text x={x} y={y + 5} textAnchor="middle" fontSize="13" fill="#fff">{k}</text></g>)}
-      </svg>
-      <ol className="bk-points">
-        <li><b>{L("The outline", "الحدود")}</b> {L("Tap it to open the field.", "اضغط عليها لفتح الحقل.")}</li>
-        <li><b>{L("The colours", "الألوان")}</b> {L("One for each 10 m square. Grey is cloud.", "لون لكل مربع 10 م. الرمادي غيوم.")}</li>
-        <li><b>{L("The legend", "المفتاح")}</b> {L("Tap a colour to see only that part and its hectares.", "اضغط على لون لترى ذلك الجزء وهكتاراته.")}</li>
-      </ol>
+    <Page key="map" kick={`${L("Unit", "الوحدة")} ${n(1)} · ${L("Reading the map", "قراءة الخريطة")}`} title={L("Reading the map", "قراءة الخريطة")} hl={L("map", "الخريطة")}
+      sub={L("Every few days a satellite photographs your fields. Each 10 m square gets a colour.", "كل بضعة أيام يصوّر قمر صناعي حقولك، ويأخذ كل مربع 10 م لوناً.")} no={2}>
+      <div className="bk-fig">
+        <svg viewBox="0 0 320 200" className="bk-art" role="img" aria-label={L("A field with its parts numbered", "حقل بأجزائه المرقّمة")}>
+          <defs><pattern id="bk-rows" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><rect width="12" height="12" fill="#3E5A35" /><rect width="6" height="12" fill="#466640" /></pattern></defs>
+          <rect width="320" height="200" fill="url(#bk-rows)" /><circle cx="160" cy="100" r="78" fill="#FEE08B" stroke="#fff" strokeWidth="3" /><path d="M110 60 C140 44 190 52 214 84 C190 92 160 86 130 94Z" fill="#91CF60" /><path d="M126 124 C150 116 190 124 198 144 C175 160 145 156 126 144Z" fill="#1A9850" /><path d="M92 92 C104 84 116 96 112 112 C100 116 90 106 92 92Z" fill="#FC8D59" />
+          <rect x="12" y="40" width="8" height="120" rx="4" fill="#fff" /><rect x="12" y="40" width="8" height="24" rx="4" fill="#1A9850" /><rect x="12" y="64" width="8" height="24" fill="#91CF60" /><rect x="12" y="88" width="8" height="24" fill="#FEE08B" /><rect x="12" y="112" width="8" height="24" fill="#FC8D59" /><rect x="12" y="136" width="8" height="24" rx="4" fill="#D73027" />
+        </svg>
+        <Pin n={1} x="74%" y="12%" /><Pin n={2} x="50%" y="40%" /><Pin n={3} x="7%" y="84%" />
+      </div>
+      <Notes items={[[L("The outline", "الحدود"), L("Tap it to open the field.", "اضغط عليها لفتح الحقل.")], [L("The colours", "الألوان"), L("One for each 10 m square. Grey is cloud.", "لون لكل مربع 10 م. الرمادي غيوم.")], [L("The scale", "المقياس"), L("Tap a colour to see only that part and its hectares.", "اضغط على لون لترى ذلك الجزء وهكتاراته.")]]} />
     </Page>,
-    <Page key="real" kick={`${L("Chapter", "الفصل")} ${n(2)}`} title={L("Your field in colours", "حقلك بالألوان")} no={3}>
+    <Page key="real" kick={`${L("Unit", "الوحدة")} ${n(2)} · ${L("Your own field", "حقلك أنت")}`} title={L("Your field in colours", "حقلك بالألوان")} hl={L("colours", "بالألوان")} no={3}>
       <div className="bk-tabs" role="tablist" aria-label={L("Index families", "عائلات المؤشرات")}>
         {groups.map((g) => <button key={g.id} type="button" role="tab" aria-selected={g.id === group} onClick={() => setIx(LEAD[g.id] ?? g.indices[0])}>{ar ? GROUP_AR[g.id] : g.label}</button>)}
       </div>
       <RealIndex fields={fields.data ?? []} fieldId={fieldId} setFieldId={setFieldId} ix={ix} contrast={contrast} />
+      <Notes items={[[L("The scale", "المقياس"), contrast ? L("Low to high on this field's own values.", "من الأدنى إلى الأعلى على قيم الحقل نفسه.") : L("Fixed values: a colour is always the same number.", "قيم ثابتة: اللون هو الرقم نفسه دائماً.")],
+        [L("The date", "التاريخ"), L("The clear image the colours come from.", "الصورة الصافية التي جاءت منها الألوان.")]]} />
     </Page>,
     <Page key="classes" kick={ar ? fam.ar : fam.en} title={INDEX_INFO[ix].label} no={4}>
       <p className="bk-txt">{WHAT[ix] ? L(...WHAT[ix]!) : INDEX_INFO[ix].desc}</p>
@@ -125,12 +151,12 @@ export default function GuidePage() {
       </ul>
       <div className="bk-others">{groups.find((g) => g.id === group)!.indices.slice(0, 8).map((k) => <button key={k} type="button" aria-pressed={k === ix} onClick={() => setIx(k)}>{INDEX_INFO[k].label}</button>)}</div>
     </Page>,
-    <Page key="modes" kick={`${L("Chapter", "الفصل")} ${n(3)}`} title={L("Contrast or classes", "التباين أو الفئات")} no={5}>
+    <Page key="modes" kick={`${L("Unit", "الوحدة")} ${n(3)}`} title={L("Contrast or classes", "التباين أو الفئات")} hl={L("Contrast", "التباين")} sub={L("The same image, two readings.", "الصورة نفسها، بقراءتين.")} no={5}>
       <div className="bk-box"><b>{L("Contrast, the default", "التباين، الافتراضي")}</b><p>{L("The colours spread over this field's own values: the weakest part is red, the strongest green. Use it to find where to go and look.", "تتوزع الألوان على قيم الحقل نفسه: الأضعف أحمر والأقوى أخضر. استخدمه لتعرف أين تذهب وتتحقق.")}</p></div>
       <div className="bk-box"><b>{L("Classes", "الفئات")}</b><p>{L("Fixed values for every field and date: a colour always means the same number. Use it to compare fields, or one field over the season.", "قيم ثابتة لكل حقل وتاريخ: اللون يعني الرقم نفسه دائماً. استخدمه لمقارنة الحقول، أو حقل واحد عبر الموسم.")}</p></div>
       <p className="bk-txt">{L("Try both on the previous page: the same image, two readings.", "جرّب الاثنين في الصفحة السابقة: الصورة نفسها بقراءتين.")}</p>
     </Page>,
-    <Page key="water" kick={`${L("Chapter", "الفصل")} ${n(4)}`} title={L("Water and irrigation", "الماء والري")} no={6}>
+    <Page key="water" kick={`${L("Unit", "الوحدة")} ${n(4)}`} title={L("Water and irrigation", "الماء والري")} hl={L("Water", "الماء")} sub={L("From what the crop uses to when to irrigate.", "من استهلاك المحصول إلى موعد الري.")} no={6}>
       <p className="bk-txt">{L("The blue line is the water in the soil. Water the field before it falls under the red line.", "الخط الأزرق هو الماء في التربة. اسقِ الحقل قبل أن ينزل تحت الخط الأحمر.")}</p>
       <svg viewBox="0 0 420 180" className="bk-art" role="img" aria-label={L("Soil water falling towards the irrigation line", "ماء التربة ينزل نحو حد الري")} style={{ direction: "ltr" }}>
         <rect x="0" y="110" width="420" height="70" fill="#B42318" opacity=".06" /><line x1="0" y1="110" x2="420" y2="110" stroke="#B42318" strokeDasharray="5 5" />
@@ -140,7 +166,7 @@ export default function GuidePage() {
       <ul className="bk-keys"><li><i style={{ background: "#2E7FC0" }} />{L("Soil water; the dashed part is the forecast", "ماء التربة؛ الجزء المتقطع توقعات")}</li><li><i style={{ background: "#B42318" }} />{L("Irrigation line", "حد الري")}</li></ul>
       <Link to="/fields" className="bk-link">{L("Open a field ▸ Irrigation", "افتح حقلاً ▸ الري")} <ArrowUpRight size={14} aria-hidden /></Link>
     </Page>,
-    <Page key="parts" kick={`${L("Chapter", "الفصل")} ${n(5)}`} title={L("Every part of the app", "كل أقسام النظام")} no={7}>
+    <Page key="parts" kick={`${L("Unit", "الوحدة")} ${n(5)}`} title={L("Every part of the app", "كل أقسام النظام")} hl={L("part", "أقسام")} no={7}>
       <div className="bk-parts" role="tablist" aria-label={L("Parts of the app", "أقسام النظام")}>
         {PARTS.map((p, i) => <button key={p.n[0]} type="button" role="tab" aria-selected={i === part} onClick={() => setPart(i)}><span aria-hidden>{p.icon}</span>{L(...p.n)}</button>)}
       </div>
@@ -150,7 +176,7 @@ export default function GuidePage() {
       <ol className="bk-how">{PARTS[part].how.map((h, i) => <li key={i}><b>{n(i + 1)}</b>{L(...h)}</li>)}</ol>
       <Link to={PARTS[part].to} className="bk-cta">{L(`Open ${PARTS[part].n[0]}`, `افتح ${PARTS[part].n[1]}`)} <ArrowRight size={15} aria-hidden className="bk-flip" /></Link>
     </Page>,
-    <Page key="steps" kick={`${L("Chapter", "الفصل")} ${n(6)}`} title={L("A season, step by step", "الموسم خطوة بخطوة")} no={9}>
+    <Page key="steps" kick={`${L("Unit", "الوحدة")} ${n(6)}`} title={L("A season, step by step", "الموسم خطوة بخطوة")} hl={L("step by step", "خطوة بخطوة")} no={9}>
       <ol className="bk-steps">{STEPS.map((x, i) => <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} className={i < step ? "is-done" : ""} onClick={() => setStep(i)}><b>{n(i + 1)}</b><span>{L(...x.t)}<small>{L(...x.s)}</small></span></button></li>)}</ol>
     </Page>,
     <Page key="step" kick={`${L("Step", "الخطوة")} ${n(step + 1)}`} title={L(...STEPS[step].t)} no={10}>
@@ -159,7 +185,7 @@ export default function GuidePage() {
       <div className="bk-row"><Link to={STEPS[step].to} className="bk-cta">{L(...STEPS[step].cta)} <ArrowRight size={15} aria-hidden className="bk-flip" /></Link>
         {step < STEPS.length - 1 && <button type="button" className="bk-ghost" onClick={() => setStep(step + 1)}>{L("Next step", "الخطوة التالية")}</button>}</div>
     </Page>,
-    <Page key="words" kick={`${L("Chapter", "الفصل")} ${n(7)}`} title={L("Words used", "المصطلحات")} no={11}>
+    <Page key="words" kick={`${L("Unit", "الوحدة")} ${n(7)}`} title={L("Words used", "المصطلحات")} no={11}>
       <dl className="bk-words">
         <dt>{L("Location ID", "رمز الموقع")}</dt><dd>{L("LOC-0001: one code for each field, used everywhere.", "LOC-0001: رمز لكل حقل يُستخدم في كل مكان.")}</dd>
         <dt>{L("Clear image", "صورة صافية")}</dt><dd>{L("A date when clouds cover little of the field.", "تاريخ تغطي فيه الغيوم جزءاً صغيراً من الحقل.")}</dd>
@@ -188,11 +214,32 @@ export default function GuidePage() {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   });
+  // what "Ask about this page" knows: the page in view (on a wide screen the right-hand one of the spread)
+  const fieldName = (fields.data ?? []).find((f) => f.id === fieldId)?.name ?? fields.data?.[0]?.name ?? L("my field", "حقلي");
+  const TOPICS: Record<number, [string, string[]]> = {
+    2: [L("Reading the map", "قراءة الخريطة"), [L("What does grey mean on my map?", "ماذا يعني الرمادي على خريطتي؟"), L(`Which part of ${fieldName} is weakest?`, `أي جزء من ${fieldName} هو الأضعف؟`)]],
+    3: [L("Your field in colours", "حقلك بالألوان"), [L(`Why is part of ${fieldName} red?`, `لماذا جزء من ${fieldName} أحمر؟`), L(`Is ${fieldName} better than last month?`, `هل ${fieldName} أفضل من الشهر الماضي؟`)]],
+    4: [INDEX_INFO[ix].label, [L(`What does ${INDEX_INFO[ix].label} tell me about ${fieldName}?`, `ماذا يخبرني ${INDEX_INFO[ix].label} عن ${fieldName}؟`), L(`What should I do where ${INDEX_INFO[ix].label} is low?`, `ماذا أفعل حيث ${INDEX_INFO[ix].label} منخفض؟`)]],
+    5: [L("Contrast or classes", "التباين أو الفئات"), [L("When should I use classes instead of contrast?", "متى أستخدم الفئات بدل التباين؟")]],
+    6: [L("Water and irrigation", "الماء والري"), [L(`When should I irrigate ${fieldName}?`, `متى أروي ${fieldName}؟`), L(`How much water does ${fieldName} use a day?`, `كم ماءً يستهلك ${fieldName} يومياً؟`)]],
+    7: [L("Every part of the app", "كل أقسام النظام"), [L("Where do I start with a new field?", "من أين أبدأ مع حقل جديد؟")]],
+    8: [L(...PARTS[part].n), [L(`How do I use ${PARTS[part].n[0]}?`, `كيف أستخدم ${PARTS[part].n[1]}؟`)]],
+    9: [L("A season, step by step", "الموسم خطوة بخطوة"), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
+    10: [L(...STEPS[step].t), [L("What should I do this week?", "ماذا أفعل هذا الأسبوع؟")]],
+  };
+  const inView = wide ? [2 * spread, 2 * spread - 1] : [at];
+  const topicAt = inView.find((k) => TOPICS[k]) ?? 3;
+  const [topic, chips] = TOPICS[topicAt];
   const hits = q.trim().length > 1 ? groups.flatMap((g) => g.indices).filter((k) => `${INDEX_INFO[k].label} ${INDEX_INFO[k].desc}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const leaves = Math.ceil(pages.length / 2);
 
   return (
-    <div className="bk" data-no-i18n>
+    <div className={`bk${asking ? " is-asking" : ""}`} data-no-i18n>
+      <nav className="bk-contents" aria-label={L("Contents", "المحتويات")}>
+        <b>{L("Contents", "المحتويات")}</b>
+        <ol>{chapters.map(([en, a, p], i) => <li key={en}><button type="button" aria-current={(wide ? [2 * spread - 1, 2 * spread] : [at]).includes(p) ? "page" : undefined} onClick={() => go(p)}><span className="num">{n(i + 1)}</span>{ar ? a : en}</button></li>)}</ol>
+      </nav>
+      {asking && <GuideAsk key={topic} topic={topic} chips={chips} fieldId={fieldId ?? fields.data?.[0]?.id ?? null} onClose={() => setAsking(false)} />}
       <div className="bk-top">
         <div className="bk-search">
           <label className="bk-searchbox"><Search size={16} aria-hidden /><span className="sr-only">{L("Find an index", "ابحث عن مؤشر")}</span>
@@ -220,6 +267,7 @@ export default function GuidePage() {
       <div className="bk-bar">
         <button type="button" aria-label={L("Previous page", "الصفحة السابقة")} onClick={() => step2(-1)} disabled={at === 0}>{ar ? <ArrowRight size={18} /> : <ArrowLeft size={18} />}</button>
         <div className="bk-dots" aria-hidden>{Array.from({ length: spreads + 1 }, (_, k) => <i key={k} className={k === spread ? "is-on" : ""} />)}</div>
+        <button type="button" className="bk-ask-open" aria-pressed={asking} aria-label={L("Ask about this page", "اسأل عن هذه الصفحة")} onClick={() => setAsking(!asking)}><MessagesSquare size={16} aria-hidden /><span>{L("Ask about this page", "اسأل عن هذه الصفحة")}</span></button>
         <button type="button" className="is-next" aria-label={L("Next page", "الصفحة التالية")} onClick={() => step2(1)} disabled={wide ? spread >= spreads : at >= last}>{ar ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}</button>
       </div>
     </div>

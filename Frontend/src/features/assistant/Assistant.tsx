@@ -62,7 +62,7 @@ function dirOf(s: string, fallback: "rtl" | "ltr" = "ltr"): "rtl" | "ltr" {
 }
 
 /** **bold**, "- " bullets and line breaks: all the formatting the assistant uses. Text only, never HTML. */
-function rich(text: string, fallback: "rtl" | "ltr"): ReactNode {
+export function rich(text: string, fallback: "rtl" | "ltr"): ReactNode {
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : <Fragment key={i}>{p}</Fragment>));
   const blocks: ReactNode[] = [];
   let list: string[] = [];
