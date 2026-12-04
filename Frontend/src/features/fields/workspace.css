@@ -2393,3 +2393,48 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 }
 
 [dir="rtl"] .wx-flip { transform: scaleX(-1); }
+
+/* ── phone farm map, as the reference app lays it out (option A): farm and season at the top corner, search and add
+ *    beside it; the layer pill alone at the bottom centre; images, weather and location at the bottom of the end edge;
+ *    the scale stands at the start edge. Everything else is in the layer sheet, the closed list has no column. */
+.wx-phone-top { display: none; }
+@media (max-width: 520px) {
+  .wx-body:has(> .wx-explorer.is-collapsed) { grid-template-columns: minmax(0, 1fr); }
+  .wx-explorer.is-collapsed { display: none; }
+  .wx-phone-top { position: absolute; z-index: 31; top: 12px; left: 12px; /* the map's own column stays on the right in both languages */ display: flex; gap: 8px; max-width: calc(100% - 80px); pointer-events: none; }
+  .wx-phone-top > * { pointer-events: auto; }
+  .wx-farm-pill { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 12px 0 14px; border: 0; border-radius: 24px; background: rgba(14, 18, 16, .9); color: #fff; font: inherit; text-align: start; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+  .wx-farm-pill-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .wx-farm-pill-text b { font-size: 14px; font-weight: 600; }
+  .wx-farm-pill-text small { font-size: 12px; color: #c9d2cc; }
+  .wx-farm-pill svg { flex: none; }
+  .wx-phone-add { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(14, 18, 16, .9); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+  /* the farm controls: the layer pill alone, bottom centre; the images button joins the end edge's bottom group */
+  .wx .fmc { position: static; }
+  .wx .fmc > .fmc-chip:first-child { position: absolute; z-index: 30; left: 50%; bottom: 14px; transform: translateX(-50%); }
+  .wx .fmc > .fmc-chip:first-child > button { height: 48px; padding: 0 18px; font-size: 15px; border-radius: 24px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+  .wx .fmc > .fmc-chip:nth-child(2), .wx .fmc .fmc-alert { display: none; }
+  .wx .fmc > .fmc-chip:has(.fmc-images) { position: absolute; z-index: 30; right: 22px; bottom: 110px; }
+    .wx .fmc .fmc-images { width: 40px; height: 40px; }
+  /* the map's column: search at the top, weather and location at the bottom of the same edge, nothing between */
+  .wx:has(.wx-phone-top) .gis-map-tools { top: 12px; bottom: 14px; }
+  .wx:has(.wx-phone-top) .gis-tools-col, .wx:has(.wx-phone-top) .gis-controls { height: 100%; }
+  .wx:has(.wx-phone-top) .gis-controls .gis-ctl-fit, .wx:has(.wx-phone-top) .gis-controls .gis-ctl-layers,
+  .wx:has(.wx-phone-top) .gis-controls .wt-point-btn, .wx:has(.wx-phone-top) .gis-controls .gis-ctl-3d { display: none; }
+  .wx:has(.wx-phone-top) .gis-controls .gis-ctl-search { order: 0; width: 48px; height: 48px; }
+  .wx:has(.wx-phone-top) .gis-controls .wt-live-btn { order: 2; margin-top: auto; }
+  .wx:has(.wx-phone-top) .gis-controls .gis-ctl-locate { order: 3; }
+  .wx:has(.wx-phone-top) .gis-controls > * { order: 1; }
+  /* the scale and the dates strip clear the bottom pill */
+  .wx:has(.wx-phone-top) .wx-legends { bottom: 74px; }
+  /* Arabic too: the scale keeps the left edge, the right one is the map's column */
+  [dir="rtl"] .wx:has(.wx-phone-top) .wx-legends { left: 12px; right: auto; align-items: flex-start; }
+  [dir="rtl"] .wx .fmc > .fmc-chip:has(.fmc-images) { right: 14px; }
+  .wx .fds { bottom: 72px; right: 64px; }
+}
+/* the layer sheet's extra rows (phones) */
+.fls-row { display: flex; align-items: center; gap: 12px; padding: 4px 4px 0; font-size: 14px; color: var(--text-2); }
+.fls-row > span { flex: none; }
+.fls-chips--sm button { height: 32px; padding: 0 12px; font-size: 13px; }
+.fls-link { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14.5px; text-align: start; cursor: pointer; }
+.fls-link span { flex: 1; }

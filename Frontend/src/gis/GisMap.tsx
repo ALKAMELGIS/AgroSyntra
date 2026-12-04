@@ -1265,7 +1265,7 @@ export function GisMap(p: Props) {
             )}
             <div className="gis-controls">
               <button type="button" onClick={() => { const c = map.current?.getCenter(); setSearchNear(c ? [c.lng, c.lat] : null); setLayersOpen(false); setSearchOpen((o) => !o); }} aria-label="Search a place" title="Search a place"
-                aria-expanded={searchOpen} className={searchOpen ? "active" : undefined}><Search size={16} /></button>
+                aria-expanded={searchOpen} className={`gis-ctl-search${searchOpen ? " active" : ""}`}><Search size={16} /></button>
               <button className="gis-ctl-zoom" onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
               <button className="gis-ctl-zoom" onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
               <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={`gis-ctl-3d${threeD ? " active" : ""}`}
@@ -1273,9 +1273,9 @@ export function GisMap(p: Props) {
               {p.onSplitView && (
                 <button type="button" onClick={p.onSplitView} aria-label="Split view" title="Split view: compare two dates side by side"><Columns2 size={16} /></button>
               )}
-              <button onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
-              <button onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
-              <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={layersOpen ? "active" : undefined}
+              <button className="gis-ctl-fit" onClick={fitAll} aria-label="Show all fields" title="Show all fields"><Scan size={16} /></button>
+              <button className="gis-ctl-locate" onClick={locate} aria-label="My location" title="My location"><Crosshair size={16} /></button>
+              <button type="button" aria-label="Layers and basemap" title="Layers and basemap" aria-expanded={layersOpen} className={`gis-ctl-layers${layersOpen ? " active" : ""}`}
                 onClick={() => { setWeatherOpen(false); setSearchOpen(false); setLayersOpen((o) => !o); }}>
                 <Layers size={16} />
               </button>

@@ -140,3 +140,5 @@
 .wt-style select { grid-column: 1 / -1; }
 /* phones: while the rail is open the cards give it room */
 @media (max-width: 520px) { .gis-map:has(.wt-rail) .wt-cards { width: min(250px, calc(100% - 176px)); } .gis-map:has(.wt-rail) .wt-style { grid-template-columns: 1fr; } }
+.gis-controls .wt-rail-point { display: none; }
+@media (max-width: 520px) { .wx:has(.wx-phone-top) .gis-controls .wt-rail-point { display: grid; } } /* where the column drops its point button */

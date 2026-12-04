@@ -116,7 +116,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   const buttons = (
     <>
       <span className="wt-rail-anchor">
-        <button type="button" aria-pressed={live} aria-expanded={rail} className={live || rail ? "active" : undefined}
+        <button type="button" aria-pressed={live} aria-expanded={rail} className={`wt-live-btn${live || rail ? " active" : ""}`}
           onClick={() => { if (!rail && !live) setLive(true); setRail((r) => !r); }}
           aria-label={L("Live weather on the fields", "الطقس المباشر على الحقول")} title={L("Weather layers", "طبقات الطقس")}>
           <CloudSun size={16} />{live && <i className="wt-on-dot" aria-hidden />}
@@ -134,12 +134,16 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
               </span>
             ))}
             <i className="wt-rail-sep" aria-hidden />
+            {/* phones keep the map's column short: the point tool lives here there */}
+            <button type="button" className={`wt-rail-btn wt-rail-set wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point}
+              onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else setRail(false); }}
+              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={15} aria-hidden /></button>
             <button type="button" className={`wt-rail-btn wt-rail-set${settings ? " is-on" : ""}`} aria-expanded={settings} aria-label={L("Model and style", "النموذج والنمط")} title={L("Model and style", "النموذج والنمط")}
               onClick={() => { if (!live) setLive(true); setSettings((v) => !v); }}><SlidersHorizontal size={15} aria-hidden /></button>
           </span>
         )}
       </span>
-      <button type="button" aria-pressed={point} className={point ? "active" : undefined} onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } }}
+      <button type="button" aria-pressed={point} className={`wt-point-btn${point ? " active" : ""}`} onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } }}
         aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc clears)", "الطقس في نقطة: انقر على الخريطة (Esc للمسح)")}><LocateFixed size={16} /></button>
     </>
   );

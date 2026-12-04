@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Hash, Images } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Hash, Images, Layers } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
@@ -22,7 +22,7 @@ function Pill({ button, label, pressed, children }: { button: ReactNode; label: 
 
 /** The phone's "Map layer" sheet, as farm apps lay it out: a tile per colour family (and No fill), the indices of the
  *  chosen family as chips, then the colour mode. The desktop menu's long lists stay hidden on the phone. */
-function LayerSheet({ fill, setFill }: { fill: FarmFill; setFill: (f: FarmFill) => void }) {
+function LayerSheet({ fill, setFill, value, setValue, close }: { fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void; close: () => void }) {
   const ix = fill.index;
   const group = ix ? INDEX_GROUPS.find((g) => g.indices.includes(ix)) : null;
   return (
@@ -55,6 +55,18 @@ function LayerSheet({ fill, setFill }: { fill: FarmFill; setFill: (f: FarmFill) 
           ))}
         </div>
       )}
+      {/* phones keep only the layer pill on the map: the values written on fields and the basemap live here */}
+      <div className="fls-row">
+        <span>Label</span>
+        <div className="fls-chips fls-chips--sm" role="radiogroup" aria-label="Values on fields">
+          {([["none", "None"], ["index", ix ? INDEX_INFO[ix].label : "NDVI"], ["area", "Area"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
+            <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "is-on" : undefined} onClick={() => setValue(id)}>{lbl}</button>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="fls-link" onClick={() => { close(); window.setTimeout(() => document.querySelector<HTMLButtonElement>(".gis-ctl-layers")?.click(), 0); }}>
+        <Layers size={17} aria-hidden /><span>Basemap and map layers</span><ChevronRight size={16} className="wx-flip" aria-hidden />
+      </button>
     </div>
   );
 }
@@ -78,7 +90,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
       </>}>
         {(close) => (
           <>
-            <LayerSheet fill={fill} setFill={setFill} />
+            <LayerSheet fill={fill} setFill={setFill} value={value} setValue={setValue} close={close} />
             {ix && (
               <div className="fmc-scale fmc-desk">
                 <div className="ixd-mode" role="group" aria-label="Colour scale">

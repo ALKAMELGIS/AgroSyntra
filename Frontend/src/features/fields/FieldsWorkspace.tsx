@@ -1,4 +1,5 @@
-import { Columns2 } from "lucide-react";
+import { ChevronsUpDown, Columns2, Folder, Plus } from "lucide-react";
+import { currentLang } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
@@ -562,6 +563,20 @@ export default function FieldsWorkspace() {
               {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
+              {!selected && !tool && !drawing && !fleetMode && (
+                /* phones: the farm and season at the top corner (opens the field list) and add a field, as farm apps do */
+                <div className="wx-phone-top" data-no-i18n>
+                  <button type="button" className="wx-farm-pill" onClick={() => setListOpen(true)} aria-label={currentLang() === "ar" ? "قائمة الحقول" : "Field list"}>
+                    <Folder size={19} aria-hidden />
+                    <span className="wx-farm-pill-text">
+                      <b className="truncate">{farms.data?.find((f) => f.id === farmId)?.name ?? (currentLang() === "ar" ? "كل الحقول" : "All fields")}</b>
+                      <small className="truncate num">{scoped.length} {currentLang() === "ar" ? "حقول" : scoped.length === 1 ? "field" : "fields"}{seasons.data?.find((x) => x.id === seasonId) ? ` · ${seasons.data.find((x) => x.id === seasonId)!.name}` : ""}</small>
+                    </span>
+                    <ChevronsUpDown size={16} aria-hidden />
+                  </button>
+                  {can("fields:write") && <button type="button" className="wx-phone-add" onClick={() => startDraw()} aria-label={currentLang() === "ar" ? "إضافة حقل" : "Add a field"}><Plus size={20} aria-hidden /></button>}
+                </div>
+              )}
               {!selected && !tool && !drawing && !fleetMode && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
