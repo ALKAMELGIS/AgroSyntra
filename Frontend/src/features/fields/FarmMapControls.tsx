@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Hash } from "lucide-react";
+import { Check, ChevronDown, Hash, Images } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
@@ -22,9 +22,11 @@ function Pill({ button, label, pressed, children }: { button: ReactNode; label: 
 
 /** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
  *  and the number written on each field. */
-export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
+export function FarmMapControls({ fill, setFill, value, setValue, counts, images }: {
   fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void;
   counts?: { filled: number; total: number; dropped: number };
+  /** the images the map is calculated from: how many, and the strip that lists them */
+  images?: { count: number; open: boolean; toggle: () => void };
 }) {
   const ix = fill.index;
   const classes = ix && !fill.contrast ? indexClasses(ix) : null;
@@ -87,6 +89,15 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts }: {
           </div>
         )}
       </Pill>
+      {images && ix && (
+        <div className="fmc-chip">
+          <button type="button" className={`fmc-images${images.open ? " is-on" : ""}`} aria-pressed={images.open} onClick={images.toggle}
+            aria-label="Images used in the calculation" title="Images used in the calculation">
+            <Images size={16} aria-hidden />
+            {images.count > 0 && <span className="fmc-badge num">{images.count > 99 ? "99+" : images.count}</span>}
+          </button>
+        </div>
+      )}
       {counts && ix && counts.dropped > 0 && <span className="fmc-alert">▼ {counts.dropped} field{counts.dropped > 1 ? "s" : ""} dropped</span>}
     </div>
   );

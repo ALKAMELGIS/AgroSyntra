@@ -28,6 +28,7 @@ import { BottomAnalytics } from "./BottomAnalytics";
 import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
 import { defaultFilters, FieldExplorer, filterFields, type ExplorerFilters } from "./FieldExplorer";
 import { FarmMapControls, type FarmFill, type FarmValue } from "./FarmMapControls";
+import { FarmDatesStrip, type FarmDate } from "./FarmDatesStrip";
 import { FieldMapLayer } from "./FieldMapLayer";
 import { IndexDock } from "./IndexDock";
 import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldModals";
@@ -445,14 +446,20 @@ export default function FieldsWorkspace() {
     const t = window.setInterval(() => { if (Date.now() > until) { window.clearInterval(t); setAwaiting([]); return; } void fields.reload(); }, 5000);
     return () => window.clearInterval(t);
   }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
-  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}`;
+  // the images the farm map is calculated from: a strip opened from the images button, a date picked in it
+  const [datesOpen, setDatesOpen] = useLocalState("ags.ws.dates.v1", false);
+  const [farmDate, setFarmDate] = useState<string | null>(null);
+  useEffect(() => setFarmDate(null), [farmFill.index, farmId]);
+  const farmDates = useApi<{ fields: number; dates: FarmDate[] }>(farmFill.index && !selected ? `/farm-dates?index=${farmFill.index}${farmId ? `&farm_id=${farmId}` : ""}` : null,
+    [farmFill.index, farmId, !selected, fieldsVersion(mapFields)], { cache: true });
+  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
     if (activeObservation && fields.data && !fields.data.some((f) => f.id === selected?.id)) setActiveObservation(null);
   }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!liveCfg || !farmFill.index || !mapFields.length) { setFarmOverlay(null); return; }
-    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined);
+    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate);
     if (!t) { setFarmOverlay(null); return; }
     let live = true;
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
@@ -555,7 +562,12 @@ export default function FieldsWorkspace() {
               {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
               {!selected && !tool && !drawing && !fleetMode && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
-                  counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }} />
+                  counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
+                  images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }} />
+              )}
+              {datesOpen && farmFill.index && !selected && !tool && !drawing && !fleetMode && (
+                <FarmDatesStrip ix={farmFill.index} dates={farmDates.data?.dates ?? []} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
+                  at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
               )}
               {dock && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} />}
               {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
@@ -564,7 +576,7 @@ export default function FieldsWorkspace() {
                 <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
               <div className="wx-legends">
-                {farmFill.index && !fieldId && !layers.legend && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} />}
+                {farmFill.index && !fieldId && !layers.legend && !datesOpen && <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} />}
                 <Legend spec={layers.legend} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>

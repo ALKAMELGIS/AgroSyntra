@@ -1475,7 +1475,8 @@ button.fp-scene:focus-visible { outline: 2px solid var(--focus, #2E90FA); outlin
 /* tablet: the field list floats over the map — the farm-map filters start beside it, never under it */
 @media (min-width: 561px) and (max-width: 860px) {
   .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: calc(min(320px, 88vw) + 12px); top: 64px; max-width: calc(100% - min(320px, 88vw) - 72px); }
-  [dir="rtl"] .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { left: auto; right: calc(min(320px, 88vw) + 12px); }
+  /* the list stays on the left in Arabic too (left: 0 above), so the filters keep their left offset */
+  [dir="rtl"] .wx:has(.wx-explorer:not(.is-collapsed)) .fmc { right: auto; }
 }
 
 /* a tool opened inside the field page (zones, soil sampling, notes): breadcrumb back to its tab */
@@ -2306,3 +2307,23 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
 .wb-dash--soil { border-top-color: #2E7FC0; }
 .ix-legend-help { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-start: 6px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 11px; font-weight: 600; text-decoration: none; vertical-align: 1px; }
 .ix-legend-help:hover { background: rgba(255,255,255,.14); color: #fff; }
+
+/* ---------- farm map: the images the map is calculated from (button beside the index pill, strip at the bottom) */
+.fmc-chip > button.fmc-images { position: relative; overflow: visible; }
+.fmc-chip > button.fmc-images.is-on { background: #fff; color: #14201A; border-color: #fff; }
+.fmc-badge { position: absolute; top: -5px; inset-inline-end: -7px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center;
+  border-radius: 9px; background: #167046; color: #fff; font-size: 10.5px; font-weight: 600; box-shadow: 0 0 0 2px rgba(15, 18, 22, .82); }
+.fds-card { align-items: flex-start; }
+.fds-dot { width: 24px; height: 24px; border-radius: 50%; margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.fds-of { font-size: 10.5px; color: rgba(255,255,255,.55); margin-top: 2px; }
+/* the farm images strip: where the Fields drawer lies over the map (tablet), it sits in the part of the map left in view */
+@media (min-width: 521px) and (max-width: 860px) {
+  .wx .fds { left: 8px; right: 8px; width: auto; max-width: none; transform: none; }
+  .wx:has(.wx-explorer:not(.is-collapsed)) .fds { left: calc(min(320px, 88vw) + 8px); }
+  .wx .fds .ixd-bar { flex-wrap: wrap; height: auto; padding-block: 6px; }
+}
+/* touch: a thin scale with a full tap area per class, as on the field's own strip */
+@media (pointer: coarse) {
+  .fds .ixd-legend .ix-scale.is-interactive { height: 28px; gap: 2px; align-items: stretch; }
+  .fds .ixd-legend .ix-scale.is-interactive .ix-scale-band { min-height: 0; min-width: 0; padding: 9px 0; background-clip: content-box !important; box-shadow: none; } /* !important: inline background shorthand */
+}

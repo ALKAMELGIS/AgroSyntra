@@ -513,6 +513,39 @@ def _contrast_shares(index: str, sid: str, shape, lo: float, hi: float) -> list[
     return [float(c) / v.size for c in counts]
 
 
+@router.get("/farm-dates")
+def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None, days: int = Query(default=180, ge=7, le=800)):
+    """The images the farm map is calculated from: every date with a clear image of `index` on at least one field,
+    with the area-weighted mean over the fields clear that day, how many of the farm's fields that is, and the change
+    from the date before."""
+    if index not in indices.INDEX_DEFS:
+        raise BadRequest("Unknown index")
+    q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
+    if farm_id:
+        q = q.where(Field.farm_id == farm_id)
+    area = {f.id: f.area_ha or 0 for f in ctx.db.scalars(q)}
+    if not area:
+        return {"index": index, "fields": 0, "dates": []}
+    since = date.today() - timedelta(days=days)
+    by_day: dict = {}
+    for fid, d, mean, vf in ctx.db.execute(
+        select(IndexObservation.field_id, IndexObservation.acquired_on, IndexObservation.mean, IndexObservation.valid_fraction)
+        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(list(area)), IndexObservation.index == index,
+               IndexObservation.acquired_on >= since, IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
+    ):
+        e = by_day.setdefault(d, {})
+        if fid not in e or vf > e[fid][1]:
+            e[fid] = (mean, vf)
+    out, prev = [], None
+    for d in sorted(by_day):
+        e = by_day[d]
+        w = sum(area[f] or 1 for f in e)
+        m = sum(v[0] * (area[f] or 1) for f, v in e.items()) / w
+        out.append({"date": d.isoformat(), "mean": round(m, 3), "fields": len(e), "change": round(m - prev, 3) if prev is not None else None})
+        prev = m
+    return {"index": index, "fields": len(area), "dates": out}
+
+
 @router.get("/farm-class-areas")
 async def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None,
                            mode: str = Query(default="contrast", pattern="^(contrast|absolute)$")):
@@ -631,8 +664,26 @@ _FARM_TTL = 30.0
 _farm_lock = threading.Lock()
 
 
-def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | None, v: str | None) -> list:
-    key = (ctx.org.id, layer, mode, farm_id, v)
+def _on_date(ctx: OrgContext, field_ids: list, index: str, day: date) -> dict:
+    """Per field: its clear observation of `index` on `day`, in the same shape as `_latest_clear` (the farm map on a
+    date picked from the images strip)."""
+    out: dict = {}
+    if not field_ids:
+        return out
+    for fid, sid, d, mean, p10, p90, shares in ctx.db.execute(
+        select(IndexObservation.field_id, IndexObservation.scene_id, IndexObservation.acquired_on, IndexObservation.mean, IndexObservation.p10, IndexObservation.p90,
+               IndexObservation.class_shares)
+        .where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(field_ids), IndexObservation.index == index,
+               IndexObservation.acquired_on == day, IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
+        .order_by(IndexObservation.valid_fraction.desc())
+    ):
+        if fid not in out:
+            out[fid] = {"own": [{"scene_id": sid, "date": d.isoformat(), "mean": mean, "p10": p10, "p90": p90, "class_shares": shares}], "ndvi": []}
+    return out
+
+
+def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | None, v: str | None, day: date | None = None) -> list:
+    key = (ctx.org.id, layer, mode, farm_id, v, day)
     now = time.monotonic()
     with _farm_lock:
         hit = _FARM_SNAP.get(key)
@@ -642,7 +693,9 @@ def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | 
     if farm_id:
         q = q.where(Field.farm_id == farm_id)
     fields = list(ctx.db.scalars(q))
-    latest = _latest_clear(ctx, [f.id for f in fields], layer if layer in indices.INDEX_DEFS else "ndvi")
+    ids = [f.id for f in fields]
+    lyr = layer if layer in indices.INDEX_DEFS else "ndvi"
+    latest = _on_date(ctx, ids, lyr, day) if day else _latest_clear(ctx, ids, lyr)
     items = []
     for f in fields:
         e = latest.get(f.id)
@@ -672,8 +725,10 @@ async def farm_tile(
     mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"),
     farm_id: uuid.UUID | None = None,
     v: str | None = Query(default=None, max_length=40),
+    day: date | None = Query(default=None, alias="date"),
 ):
-    """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition."""
+    """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition, or
+    from its image of `date` (fields without a clear image that day stay empty)."""
     if not (0 <= z <= 20 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise BadRequest("Invalid tile")
     if layer not in indices.INDEX_DEFS and layer != "truecolor":
@@ -694,7 +749,7 @@ async def farm_tile(
     tb = (lon(x0), lat(y0), lon(x1), lat(y1))
     tile = box(*tb)
     parts, key = [], []
-    for shape, (bx0, by0, bx1, by1), sid, lo, hi, k in _farm_snapshot(ctx, layer, mode, farm_id, v):
+    for shape, (bx0, by0, bx1, by1), sid, lo, hi, k in _farm_snapshot(ctx, layer, mode, farm_id, v, day):
         if bx1 < tb[0] or bx0 > tb[2] or by1 < tb[1] or by0 > tb[3] or not shape.intersects(tile):
             continue
         parts.append((sid, shape, lo, hi))
