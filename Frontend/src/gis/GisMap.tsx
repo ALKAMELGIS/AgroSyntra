@@ -1266,8 +1266,8 @@ export function GisMap(p: Props) {
             <div className="gis-controls">
               <button type="button" onClick={() => { const c = map.current?.getCenter(); setSearchNear(c ? [c.lng, c.lat] : null); setLayersOpen(false); setSearchOpen((o) => !o); }} aria-label="Search a place" title="Search a place"
                 aria-expanded={searchOpen} className={searchOpen ? "active" : undefined}><Search size={16} /></button>
-              <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
-              <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
+              <button className="gis-ctl-zoom" onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
+              <button className="gis-ctl-zoom" onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
               <button type="button" onClick={() => setThreeDState((v) => !v)} aria-pressed={threeD} className={threeD ? "active" : undefined}
                 aria-label={threeD ? "2D view" : "3D view"} title={threeD ? "Back to 2D (flat)" : "3D globe: the Earth, terrain and tilt — right-drag to turn"}><Box size={16} /></button>
               {p.onSplitView && (
