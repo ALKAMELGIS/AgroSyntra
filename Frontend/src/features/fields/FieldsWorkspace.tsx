@@ -52,7 +52,7 @@ import {
 import "./fields.css";
 import "./workspace.css";
 
-function Legend({ spec }: { spec: LegendSpec }) {
+function Legend({ spec, focus, onFocus }: { spec: LegendSpec; focus?: number | null; onFocus?: (z: number | null) => void }) {
   if (!spec) return null;
   if (spec.ramp && spec.labels) {
     return (
@@ -66,7 +66,13 @@ function Legend({ spec }: { spec: LegendSpec }) {
     <div className={`gis-legend ${spec.message && !spec.items ? "gis-legend--message" : ""}`}>
       <strong>{spec.title}</strong>
       {spec.subtitle && spec.subtitle !== spec.title && <span className="gis-legend-sub">{spec.subtitle}</span>}
-      {spec.items?.map((it) => (
+      {spec.items?.map((it) => it.zone != null && onFocus ? (
+        // a zone row: a tap shows only that zone on the map, a second tap the whole field again
+        <button key={it.label} type="button" className={`wx-legend-row is-pick${focus === it.zone ? " is-on" : focus != null ? " is-dim" : ""}`} aria-pressed={focus === it.zone}
+          title={focus === it.zone ? "Show all zones" : "Show this zone on the map"} onClick={() => onFocus(focus === it.zone ? null : it.zone!)}>
+          <span style={{ background: it.color }} />{it.label}
+        </button>
+      ) : (
         <div key={it.label} className="wx-legend-row"><span style={{ background: it.color }} />{it.label}</div>
       ))}
       {spec.message && !spec.items && <span>{spec.message}</span>}
@@ -108,6 +114,10 @@ export default function FieldsWorkspace() {
   const [listOpen, setListOpen] = useLocalState("ags.ws.listOpen", true);
   const [bottomOpen, setBottomOpen] = useLocalState("ags.ws.bottomOpen", false);
   const [layers, setLayersState] = useState<MapLayers>(emptyLayers);
+  // a zone picked in the legend (prescription preview, zones): only it at full colour on the map; a new legend starts clear
+  const [zoneFocus, setZoneFocus] = useState<number | null>(null);
+  const legendKey = `${layers.legend?.title ?? ""}|${layers.legend?.subtitle ?? ""}|${layers.zones ? 1 : 0}`;
+  useEffect(() => { setZoneFocus(null); }, [legendKey]);
   const [tool, setToolState] = useState<MapTool | null>(null);
   const [drawing, setDrawing] = useState<{ farmId?: string } | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
@@ -532,6 +542,7 @@ export default function FieldsWorkspace() {
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing ? null : farmOverlay}
                 zones={zonesOnMap}
+                zoneFocus={zoneFocus}
                 points={layers.points}
                 notes={layers.notes}
                 fleet={vra || drawing ? null : fleetLayer}
@@ -601,7 +612,7 @@ export default function FieldsWorkspace() {
                     <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} /></div>
                   </>
                 )}
-                <Legend spec={layers.legend} />
+                <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>
             </div>

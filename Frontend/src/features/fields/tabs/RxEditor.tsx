@@ -169,11 +169,11 @@ export function RxEditor({ field, zoneMaps, existing, initialZoneMapId, initialK
     const vals = classes.map((c) => p.rates[String(c.zone_class)] ?? p.standard_rate);
     const lo = Math.min(...vals), hi = Math.max(...vals);
     setLayers({ zones: { fc, n: zm.n_zones, colorBy: "rate" }, trialStrips: trial.enabled ? preview?.trial_geojson ?? null : null,
-      legend: { title: `${p.name} · ${p.unit}`, subtitle: "Prescription preview", items: classes.map((c) => {
+      legend: { title: `${p.name.trim() || kindOf(kind).label} · ${p.unit}`, subtitle: "Prescription preview", items: classes.map((c) => {
         const v = p.rates[String(c.zone_class)] ?? p.standard_rate;
-        return { color: rxColor(c.zone_class, zm.n_zones, v, lo, hi), label: `${c.name} · ${fmtRate(v)}` };
-      }).concat(trial.enabled ? [{ color: "#0E1210", label: `Control strips · ${fmtRate(p.standard_rate)}` }] : []) } });
-  }, [zm, p, classes, trial.enabled, preview?.trial_geojson, setLayers]);
+        return { color: rxColor(c.zone_class, zm.n_zones, v, lo, hi), label: `${c.name} · ${fmtRate(v)}`, zone: c.zone_class as number | undefined };
+      }).concat(trial.enabled ? [{ color: "#0E1210", label: `Control strips · ${fmtRate(p.standard_rate)}`, zone: undefined as number | undefined }] : []) } });
+  }, [zm, p, kind, classes, trial.enabled, preview?.trial_geojson, setLayers]);
   useEffect(() => { if (zm) setLayers({ source: sourceSpecFor(zm, kindOf(kind).label) }); }, [zm, kind, setLayers]);
   useEffect(() => () => setLayers({ zones: null, trialStrips: null, legend: null, source: null }), [setLayers]);
 

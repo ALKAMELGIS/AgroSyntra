@@ -8,7 +8,8 @@ export type LegendSpec = {
   subtitle?: string;
   ramp?: string;
   labels?: [string, string];
-  items?: { color: string; label: string }[];
+  /** `zone`: the zone class the row stands for — the row becomes a button that shows only that class on the map. */
+  items?: { color: string; label: string; zone?: number }[];
   message?: string;
 } | null;
 

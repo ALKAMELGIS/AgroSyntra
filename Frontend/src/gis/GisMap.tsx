@@ -39,6 +39,8 @@ type Props = {
   /** Live index filling for every field (farm map), drawn under the selected field's overlay. */
   farmOverlay?: Overlay;
   zones?: ZoneLayer;
+  /** A zone class picked in the legend: it stays at full colour, the others fade. */
+  zoneFocus?: number | null;
   points?: GeoJSON.FeatureCollection | null;
   notes?: GeoJSON.FeatureCollection | null;
   /** Fleet & live tracking: machines, the selected machine's track (segments with speed `v` / working `w`), worked area, replay marker. */
@@ -859,14 +861,16 @@ export function GisMap(p: Props) {
     vis("farm-overlay", ls.imagery.visible);
     overlayIds.current.forEach((id) => { if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", (p.overlay?.opacity ?? 1) * ls.imagery.opacity); });
     ["zones-fill", "zones-line", "zones-selected"].forEach((id) => vis(id, ls.zones.visible));
-    m.setPaintProperty("zones-fill", "fill-opacity", ls.zones.opacity);
+    m.setPaintProperty("zones-fill", "fill-opacity", p.zoneFocus != null
+      ? ["case", ["==", ["to-number", ["get", "zone"]], p.zoneFocus], ls.zones.opacity, ls.zones.opacity * 0.15] : ls.zones.opacity);
+    m.setPaintProperty("zones-line", "line-width", p.zoneFocus != null ? ["case", ["==", ["to-number", ["get", "zone"]], p.zoneFocus], 2.2, 0.6] : 1);
     ["trial-strips-fill", "trial-strips-line"].forEach((id) => vis(id, ls.trial.visible));
     vis("points-circle", ls.samples.visible);
     vis("notes-circle", ls.notes.visible);
     vis("notes-halo", ls.notes.visible);
     const fv = ls.fleet?.visible ?? true;
     ["fleet-coverage", "fleet-quality", "fleet-quality-line", "fleet-track-casing", "fleet-track", "fleet-halo", "fleet-dot", "fleet-arrow", "fleet-play", "fleet-play-arrow"].forEach((id) => vis(id, fv));
-  }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity]);
+  }, [ready, ls, p.overlay?.url, p.overlay?.tiles?.[0], p.farmOverlay?.tiles?.[0], p.overlay?.opacity, p.zoneFocus]);
 
   // the just-drawn AOI: exactly the drawn geometry, kept on top of every layer added later (imagery, GIS layers, fillings)
   useEffect(() => {

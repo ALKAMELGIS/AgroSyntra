@@ -278,8 +278,8 @@ export function ZonesTab({ field, onUseForRx }: { field: FieldT; onUseForRx?: (z
     let stop = false, held = false;
     const img = zm.image_url;
     const items = zm.class_names
-      ? zm.class_names.map((n, i) => ({ color: zoneColor(i + 1, zm.n_zones), label: `${n} · ${ha(zm.zones.filter((z) => z.zone_class === i + 1).reduce((s, z) => s + z.area_ha, 0))}` }))
-      : zm.zones.map((z) => ({ color: zoneColor(z.zone_class, zm.n_zones), label: `Zone ${z.zone_class} · ${ha(z.area_ha)}` }));
+      ? zm.class_names.map((n, i) => ({ color: zoneColor(i + 1, zm.n_zones), label: `${n} · ${ha(zm.zones.filter((z) => z.zone_class === i + 1).reduce((s, z) => s + z.area_ha, 0))}`, zone: i + 1 }))
+      : zm.zones.map((z) => ({ color: zoneColor(z.zone_class, zm.n_zones), label: `Zone ${z.zone_class} · ${ha(z.area_ha)}`, zone: z.zone_class }));
     if (view === "zones" || !img || !zm.corners) {
       setLayers({ analysisOverlay: null, zones: { fc: zm.geojson, n: zm.n_zones, selected: picked, onZoneClick: editing ? onZoneClick : undefined },
         legend: { title: zm.source === "vegetation" ? "Vegetation zones" : "Productivity zones", subtitle: zm.name, items } });
