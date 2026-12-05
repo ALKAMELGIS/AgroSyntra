@@ -1,10 +1,10 @@
 import type { Map as MlMap } from "maplibre-gl";
-import { ChevronDown, Cloud, CloudRain, CloudSun, Droplet, Droplets, Leaf, LocateFixed, RefreshCw, SlidersHorizontal, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, Cloud, CloudRain, CloudSun, Droplet, Droplets, Leaf, LocateFixed, RefreshCw, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
 import { DEFAULT_STYLE, LAYERS, layerOf, type LayerDef, type LayerId, type Style } from "./layers";
-import { forecast, MODELS, savedModel, saveModel, type ModelId, type Place } from "./openMeteo";
+import { forecast, MODELS, savedModel, type ModelId, type Place } from "./openMeteo";
 import { diseaseFor } from "./rules";
 import { clock, DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
@@ -48,8 +48,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   const live = !!saved.on;
   const [rail, setRail] = useState(false);
   const [point, setPoint] = useState(false);
-  const [model, setModelState] = useState<ModelId>(savedModel);
-  const setModel = (m: ModelId) => { saveModel(m); setModelState(m); };
+  const [model] = useState<ModelId>(savedModel);
   const save = (s: Saved) => { setSaved(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private */ } };
   const setLive = (on: boolean) => save({ ...saved, on });
   /** a layer of the rail: on (and drawn), or off when it is the one already on */
@@ -73,7 +72,6 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   }, [live, ids, model, tick]);
 
   const [layerState, setLayerState] = useState<LayerState>({ status: "idle" });
-  const [settings, setSettings] = useState(false);
   const [reload, setReload] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -155,8 +153,6 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             <button type="button" className={`wt-rail-btn wt-rail-set wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point}
               onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else setRail(false); }}
               aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={15} aria-hidden /></button>
-            <button type="button" className={`wt-rail-btn wt-rail-set${settings ? " is-on" : ""}`} aria-expanded={settings} aria-label={L("Model and style", "النموذج والنمط")} title={L("Model and style", "النموذج والنمط")}
-              onClick={() => { if (!live) setLive(true); setSettings((v) => !v); }}><SlidersHorizontal size={15} aria-hidden /></button>
           </span>
         )}
       </span>
@@ -177,19 +173,8 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
               aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
 
           <div className="wt-cards" ref={colRef}>
-            {live && (settings || layerState.status === "error") && (
+            {live && layerState.status === "error" && (
               <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
-                {settings && (
-                  <div className="wt-style">
-                    <select aria-label={L("Weather model", "نموذج الطقس")} value={model} onChange={(e) => setModel(e.target.value as ModelId)} data-testid="wt-model-select">
-                      {MODELS.map((m) => <option key={m.id} value={m.id}>{L(m.en, m.ar)}</option>)}
-                    </select>
-                    <label>{L("Opacity", "الشفافية")}<input type="range" min={0.2} max={1} step={0.05} value={saved.style.opacity} onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: Number(e.target.value) } })} /></label>
-                    <label>{L("Colour strength", "شدة اللون")}<input type="range" min={0.4} max={2} step={0.1} value={saved.style.strength} onChange={(e) => save({ ...saved, style: { ...saved.style, strength: Number(e.target.value) } })} /></label>
-                    <label className="wt-check"><input type="checkbox" checked={saved.style.edges} onChange={(e) => save({ ...saved, style: { ...saved.style, edges: e.target.checked } })} />{L("Model cell edges", "حدود خلايا النموذج")}</label>
-                    <label className="wt-check"><input type="checkbox" checked={saved.style.streaks} onChange={(e) => save({ ...saved, style: { ...saved.style, streaks: e.target.checked } })} />{L("Wind streaks", "خطوط الرياح")}</label>
-                  </div>
-                )}
                 {layerState.status === "error" && <small className="wt-status">{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></small>}
               </div>
             )}

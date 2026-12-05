@@ -139,12 +139,7 @@ for (const lang of ["en", "ar"] as const) {
     await pick("temperature");
     await expect(page.locator(".wt-extreme")).toHaveCount(2);
 
-    // the model switch refetches; a pan makes no grid request until the map stops
-    const before = calls.length;
-    await page.getByRole("button", { name: T("Model and style", "النموذج والنمط") }).click();
-    await page.getByTestId("wt-model-select").selectOption("gfs_seamless");
-    await expect.poll(() => calls.filter((c) => c.model === "gfs_seamless").length).toBeGreaterThanOrEqual(2); // grid + fields
-    expect(calls.length).toBeGreaterThan(before);
+    // a pan makes no grid request until the map stops
     await page.waitForTimeout(800);
     const settled = calls.length;
     const box = (await page.locator(".gis-canvas canvas, .maplibregl-canvas").first().boundingBox())!;
