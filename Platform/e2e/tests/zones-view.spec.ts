@@ -58,15 +58,6 @@ test("productivity report: a choice shows where and how much; Undo steps back; D
   await expect(page.locator(".zv-info b")).toHaveText(zoneName);
   await expect(page.locator(".fp-table--pick tbody tr td:nth-child(3)").first()).not.toHaveText("—");
 
-  // the map key: one chip per zone with its share; a tap shows that zone, the ↺ shows the whole field
-  const keys = page.locator(".fd-keychips button[aria-pressed]");
-  await expect(keys.first()).toContainText("%");
-  await keys.first().click();
-  await expect(keys.first()).toHaveAttribute("aria-pressed", "true");
-  await page.locator(".fd-keychips-reset").click();
-  await expect(keys.first()).toHaveAttribute("aria-pressed", "false");
-  await row.click();
-
   // Undo → the part again; Default → nothing chosen; Undo after Default → the part is back
   await undo.click();
   await expect(row).toHaveAttribute("aria-selected", "false");
@@ -89,6 +80,13 @@ test("productivity report: a choice shows where and how much; Undo steps back; D
   await expect(page.locator(".ps-card").nth(1).locator(".ps-reset")).toBeEnabled();
   await page.locator(".ps-card").nth(1).locator(".ps-reset").click();
   await expect(page.locator(".zv-cap-title")).not.toContainText("Season");
+  // the map key: one chip per zone with its share; a tap shows that zone, the ↺ shows the whole field
+  const keys = page.locator(".fd-keychips button[aria-pressed]");
+  await expect(keys.first()).toContainText("%");
+  await keys.first().click();
+  await expect(keys.first()).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".fd-keychips-reset").click();
+  await expect(keys.first()).toHaveAttribute("aria-pressed", "false");
   await page.screenshot({ path: `test-results/zones-view-${info.project.name}.png` });
 });
 
