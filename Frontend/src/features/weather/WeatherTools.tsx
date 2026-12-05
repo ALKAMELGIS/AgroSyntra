@@ -144,7 +144,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                 {LAYERS.filter((l) => l.group === g).map((l) => { const Icon = ICON[l.id]; const on = live && saved.layer === l.id; return (
                   <button key={l.id} type="button" role="radio" aria-checked={on} className={`wt-rail-btn${on ? " is-on" : ""}`} data-testid={`wt-layer-${l.id}`}
                     style={{ ["--hue" as string]: HUE[l.id] }} onClick={() => pickLayer(l.id)} aria-label={L(l.en, l.ar)} title={L(l.en, l.ar)}>
-                    <Icon size={15} strokeWidth={2} aria-hidden />
+                    <Icon size={14} strokeWidth={2} aria-hidden />
                   </button>); })}
               </span>
             ))}
@@ -152,7 +152,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             {/* phones keep the map's column short: the point tool lives here there */}
             <button type="button" className={`wt-rail-btn wt-rail-set wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point}
               onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else setRail(false); }}
-              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={15} aria-hidden /></button>
+              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={14} aria-hidden /></button>
           </span>
         )}
       </span>

@@ -202,3 +202,11 @@
 .wt-card-head .wt-card-title small { display: block; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wt-card-head > small { padding-top: 2px; }
 @media (max-width: 520px) { .wt-card-head .wt-card-title b { font-size: 13px; } .wt-card-head .wt-card-title small { display: block; font-size: 11px; } }
+/* smaller chips, drawn whole: the scrolling column clips anything outside its box, so it keeps 6px of clear room on
+   every side for the chosen chip's white ring and shadow (and the hover lift), and moves out by the same 6px */
+.wt-rail { padding: 6px; right: calc(100% + 2px); top: -6px; gap: 6px; }
+.gis-controls .wt-rail-btn { width: 30px; height: 30px; }
+.gis-controls .wt-rail-btn.is-on { box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, .3); }
+.gis-controls .wt-rail-btn:hover { transform: scale(1.05); }
+.wt-key.is-beside-rail { right: calc(100% + 48px); }
+@media (pointer: coarse) { .gis-controls .wt-rail-btn { width: 34px; height: 34px; } .wt-key.is-beside-rail { right: calc(100% + 52px); } }
