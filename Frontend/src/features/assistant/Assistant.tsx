@@ -14,19 +14,20 @@ const PlantCamera = lazy(() => import("./PlantCamera"));
 
 /** The agent's face: the mascot, animated where it invites a question (still when motion is reduced). */
 type Mood = "idle" | "thinking" | "listening" | "speaking";
-/** The Advisor: a small 3D head (soft clay finish, visor with eyes, antennae, headset) drawn in CSS, alive by mood —
- *  floats and turns when idle, tilts in while listening, its mouth moves while it answers, eyes look about with
- *  thinking dots while it works. Everything stands still with prefers-reduced-motion. */
+/** The Advisor's mark: a speech bubble with the AI spark — "ask me". Thinking: the spark twinkles; listening: a ring
+ *  pulses; speaking: the spark becomes a voice wave. Everything stands still with prefers-reduced-motion. */
+const SPARK = "M30 14c.6 5.6 3.4 8.4 9 9v1.1c-5.6.6-8.4 3.4-9 9h-1.1c-.6-5.6-3.4-8.4-9-9V23c5.6-.6 8.4-3.4 9-9z";
 function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
   return (
     <span className={`agent-face is-${mood}`} aria-hidden>
-      <span className="ab-float">
-        <span className="ab-head">
-          <i className="ab-ant" /><i className="ab-ant is-r" /><i className="ab-ear" /><i className="ab-ear is-r" />
-          <span className="ab-visor"><span className="ab-eyes"><i /><i /></span><i className="ab-mouth" /></span>
-        </span>
-      </span>
-      {mood === "thinking" && <span className="agent-dots"><i /><i /><i /></span>}
+      <svg viewBox="0 0 60 60">
+        <circle className="af-ring" cx="30" cy="30" r="28" />
+        <path className="af-bub" d="M10 8h40a6 6 0 016 6v24a6 6 0 01-6 6H26l-10 9v-9h-6a6 6 0 01-6-6V14a6 6 0 016-6z" />
+        {mood === "speaking"
+          ? <g className="af-wave">{[0, 1, 2, 3].map((i) => <rect key={i} x={20.5 + i * 5.5} y="20" width="3.4" height="12" rx="1.7" />)}</g>
+          : <path className="af-spark" d={SPARK} />}
+        <circle className="af-dot" cx="50" cy="10" r="5.5" />
+      </svg>
     </span>
   );
 }
