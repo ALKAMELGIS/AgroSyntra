@@ -182,13 +182,14 @@ for (const lang of ["en", "ar"] as const) {
     await expect(page.locator(".wt-pin")).toHaveCount(0);
     await expect(pc).toBeHidden();
 
-    // the weather stays on: closing the rail and reloading keep the layer; the card's ✕ turns it off
+    // the weather stays on: closing the rail and reloading keep the layer; tapping the chosen layer again turns it off
     await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
     await expect(page.locator(".wt-rail")).toHaveCount(0);
     await expect(legend).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("wt-legend")).toBeVisible({ timeout: 30000 });
-    await page.getByRole("button", { name: T("Turn the weather off", "إيقاف الطقس") }).click();
+    await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
+    await page.getByTestId("wt-layer-temperature").click();
     await expect(page.getByTestId("wt-legend")).toHaveCount(0);
     expect(errors).toEqual([]);
   });

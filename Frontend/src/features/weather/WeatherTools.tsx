@@ -19,11 +19,13 @@ function load(): Saved {
 }
 /** each layer's button in the rail: its icon on its own colours (the legend's), so the column reads at a glance */
 const ICON: Record<LayerId, LucideIcon> = { temperature: Thermometer, wind: Wind, rain: CloudRain, clouds: Cloud, humidity: Droplet, et0: Droplets, heat: ThermometerSun, frost: Snowflake, disease: Leaf, spray: SprayCan };
-function swatch(d: LayerDef): string {
-  if (d.pair) return `linear-gradient(160deg, ${d.pair[1]}, #EEF0EC 55%, ${d.pair[0]})`;
-  if (d.kind === "cloud") return "linear-gradient(160deg, #F2F4F2, #A4AEA8)";
+/** each layer's own hue: the icon's colour in the rail, its fill when chosen */
+const HUE: Record<LayerId, string> = { temperature: "#E4572E", wind: "#7B5EA7", rain: "#2E7FC0", clouds: "#7D8790", humidity: "#2B9FB5", et0: "#C98A04", heat: "#D9480F", frost: "#3B82C4", disease: "#3E8E41", spray: "#C2410C" };
+/** the key's bar: low at the bottom, high at the top */
+function keyRamp(d: LayerDef): string {
+  if (d.pair) return `linear-gradient(0deg, ${d.pair[1]}, #F2F2EE 50%, ${d.pair[0]})`;
   const c = d.legend.map(([x]) => x).filter((x) => x !== "transparent");
-  return `linear-gradient(160deg, ${c.join(", ")})`;
+  return `linear-gradient(0deg, ${(c.length > 1 ? c : ["#F2F4F2", ...c]).join(", ")})`;
 }
 const timeNow = (at?: number) => (at ? new Date(at).toLocaleTimeString(L("en-GB", "ar"), { hour: "2-digit", minute: "2-digit" }) : "");
 const SCALE_NOTE = () => L("Air values come from the weather model's cell (a few km): neighbouring fields share them.", "قيم الهواء من خلية نموذج الطقس (بضعة كيلومترات): الحقول المتجاورة تتشارك القيم نفسها.");
@@ -111,7 +113,6 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   const colRef = useFreeColumn(host, live || point);
   const sel = selected && fieldWx.places && fieldWx.ids ? fieldWx.places[fieldWx.ids.indexOf(selected.id)] : undefined;
   const pin = pins.find((p) => p.id === activePin);
-  const def = layerOf(saved.layer);
 
   const buttons = (
     <>
@@ -121,6 +122,21 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
           aria-label={L("Live weather on the fields", "الطقس المباشر على الحقول")} title={L("Weather layers", "طبقات الطقس")}>
           <CloudSun size={16} />{live && <i className="wt-on-dot" aria-hidden />}
         </button>
+        {live && (() => {
+          const d = layerOf(saved.layer);
+          const ex = layerState.extremes ?? [];
+          const hi = ex.find((e) => e.hi)?.v, lo = ex.find((e) => !e.hi)?.v;
+          const dec = d.unit === "mm/h" ? 1 : 0;
+          const u = d.unit === "°C" ? "°" : "";
+          const top = hi != null ? `${hi.toFixed(dec)}${u}` : L(...(d.legend[d.legend.length - 1].slice(1) as [string, string]));
+          const bottom = lo != null ? `${lo.toFixed(dec)}${u}` : "";
+          return (
+            <span className={`wt-key${rail ? " is-beside-rail" : ""}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
+              <span className="wt-key-labels num" dir="ltr"><b>{top}</b>{d.unit && <small>{d.unit}</small>}<b>{bottom}</b></span>
+              <i className="wt-key-bar" style={{ background: keyRamp(d) }} />
+            </span>
+          );
+        })()}
         {rail && (
           <span className="wt-rail" role="radiogroup" aria-label={L("Weather layer", "طبقة الطقس")} data-no-i18n>
             {(["weather", "risk"] as const).map((g, gi) => (
@@ -128,7 +144,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                 {gi > 0 && <i className="wt-rail-sep" aria-hidden />}
                 {LAYERS.filter((l) => l.group === g).map((l) => { const Icon = ICON[l.id]; const on = live && saved.layer === l.id; return (
                   <button key={l.id} type="button" role="radio" aria-checked={on} className={`wt-rail-btn${on ? " is-on" : ""}`} data-testid={`wt-layer-${l.id}`}
-                    style={{ background: swatch(l) }} onClick={() => pickLayer(l.id)} aria-label={L(l.en, l.ar)} title={L(l.en, l.ar)}>
+                    style={{ ["--hue" as string]: HUE[l.id] }} onClick={() => pickLayer(l.id)} aria-label={L(l.en, l.ar)} title={L(l.en, l.ar)}>
                     <Icon size={15} strokeWidth={2} aria-hidden />
                   </button>); })}
               </span>
@@ -160,13 +176,8 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
               aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
 
           <div className="wt-cards" ref={colRef}>
-            {live && (
+            {live && (settings || layerState.status === "error") && (
               <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
-                <div className="wt-bar-row">
-                  <b className="wt-bar-name">{L(def.en, def.ar)}{def.unit ? <small className="num"> · {def.unit}</small> : null}</b>
-                  <button type="button" className="wt-icon" aria-label={L("Turn the weather off", "إيقاف الطقس")} title={L("Turn the weather off", "إيقاف الطقس")}
-                    onClick={() => { setLive(false); setRail(false); setSettings(false); }}><X size={15} /></button>
-                </div>
                 {settings && (
                   <div className="wt-style">
                     <select aria-label={L("Weather model", "نموذج الطقس")} value={model} onChange={(e) => setModel(e.target.value as ModelId)} data-testid="wt-model-select">
@@ -178,14 +189,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                     <label className="wt-check"><input type="checkbox" checked={saved.style.streaks} onChange={(e) => save({ ...saved, style: { ...saved.style, streaks: e.target.checked } })} />{L("Wind streaks", "خطوط الرياح")}</label>
                   </div>
                 )}
-                <div className="wt-legend" title={L(def.ruleEn, def.ruleAr)} data-testid="wt-legend" data-layer={def.id}>
-                  <span className="wt-legend-stops">{def.legend.map(([c, en, ar]) => <span key={en}><i style={{ background: c }} className={c === "transparent" ? "is-clear" : undefined} />{L(en, ar)}</span>)}</span>
-                </div>
-                <small className="wt-status num">
-                  {layerState.status === "loading" ? L("Loading…", "جارٍ التحميل…")
-                    : layerState.status === "error" ? <>{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></>
-                    : layerState.at ? `${L("Updated", "حُدّث")} ${timeNow(layerState.at)} · ${L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}` : ""}
-                </small>
+                {layerState.status === "error" && <small className="wt-status">{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></small>}
               </div>
             )}
             {point && pin && (
@@ -218,9 +222,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                     : !sel ? <div className="wt-skel" />
                     : <FieldBody p={sel} field={selected} expanded={expanded} />}
                 </section>
-              ) : (
-                <p className="wt-hint">{L("Select a field to see its weather", "اختر حقلاً لعرض طقسه")}</p>
-              )
+              ) : null
             )}
           </div>
 

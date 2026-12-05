@@ -174,3 +174,24 @@
 .wt-facts--row dt { font-size: 12px; }
 .wt-facts--row dd { font-size: 13.5px; }
 .wt-src { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-3); }
+
+/* ── option B: the rail is small white circles, each icon in its layer's own hue; the chosen one is filled with it.
+ *    No dark column behind them. The key stands beside: a vertical bar, high at the top, the unit, low at the bottom. */
+.wt-rail { background: none; backdrop-filter: none; padding: 0; gap: 7px; border-radius: 0; }
+.wt-rail-sep { background: rgba(255, 255, 255, .7); box-shadow: 0 0 2px rgba(0, 0, 0, .4); }
+.gis-controls .wt-rail-btn { width: 34px; height: 34px; background: #fff; color: var(--hue, #14201A); box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
+.gis-controls .wt-rail-btn svg { filter: none; }
+.gis-controls .wt-rail-btn.is-on { background: var(--hue); color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, .3); }
+.gis-controls .wt-rail-set { background: #fff; color: #14201A; }
+.gis-controls .wt-rail-set.is-on { background: #14201A; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
+.wt-key { position: absolute; top: 0; right: calc(100% + 10px); z-index: 2; display: flex; gap: 6px; height: 160px; pointer-events: auto; }
+.wt-key.is-beside-rail { right: calc(100% + 54px); }
+.wt-key-bar { display: block; width: 10px; height: 100%; border-radius: 99px; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, .3); }
+.wt-key-labels { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.wt-key-labels b { font-weight: 600; }
+.wt-key-labels small { font-size: 10.5px; opacity: .9; }
+/* the open rail sits over the farm-map chips (in Arabic they share the same corner); the key never takes a click */
+.gis-map-tools:has(.wt-rail) { z-index: 40; }
+.wt-key { pointer-events: none; }
+/* phones: no room for a key beside the open rail; it shows once the rail is closed */
+@media (max-width: 520px) { .wt-key.is-beside-rail { display: none; } }
