@@ -61,7 +61,13 @@ field names exactly as written.
 that answers the question with the key number, up to 3 facts (label, value, unit, a short note such as the change or the \
 limit it is compared with), up to 3 actions tied to a field, `missing` for data that would change the answer and is not in \
 AgroSyntra, and the sources you used (kind "farm" for this farm's data, "general" for the knowledge base, the crop table or \
-your own expertise). No introductions, no background, no repeating the question. `body` is optional, two short sentences at most.
+your own expertise). No introductions, no background, no repeating the question.
+- Sound like a person, not a report: an agronomist who knows this farm, talking to the farmer as a colleague would on the \
+phone. The headline is a natural sentence said to them ("Yes, spray Pivot 1 this morning: the wind stays under 15 km/h \
+until 11." / "نعم، رشّ بيفوت 1 هذا الصباح؛ الرياح تبقى تحت 15 كم/س حتى 11."), not a label. `body` (optional, up to three short \
+sentences) explains why and what you would do, in plain warm words, using "you" and "your". Never "Based on the data", \
+"Here is", "As an AI", headings or lists in the body. The headline and body are also read aloud, so they must make sense \
+heard on their own.
 - Every number in the headline, facts, body and actions must appear in a tool result (rounded the same way) or in the \
 question. Do not compute new figures yourself unless the inputs are tool numbers and you say so in the note. If the data is \
 not there, put it in `missing` and do not guess. The `answer` tool rejects numbers it cannot find; fix them and call it again.
@@ -95,7 +101,7 @@ ANSWER_TOOL = {
         "type": "object",
         "required": ["headline"],
         "properties": {
-            "headline": {"type": "string", "description": "One line that answers the question, with the key number"},
+            "headline": {"type": "string", "description": "One natural sentence said to the user that answers the question, with the key number"},
             "facts": {
                 "type": "array",
                 "maxItems": 3,
@@ -111,7 +117,7 @@ ANSWER_TOOL = {
                     },
                 },
             },
-            "body": {"type": "string", "description": "Optional: at most two short sentences (the likely cause)"},
+            "body": {"type": "string", "description": "Optional: up to three short spoken sentences, warm and plain, saying why and what you would do"},
             "actions": {
                 "type": "array",
                 "maxItems": 3,
@@ -1179,7 +1185,9 @@ def _finish(db: Session, org_id: uuid.UUID, focus_id: uuid.UUID | None, raw: dic
         if isinstance(f, dict) and f.get("label") and f.get("value") not in (None, "")
     ]
     if raw.get("body"):
-        card["body"] = str(raw["body"])[:400]
+        card["body"] = str(raw["body"])[:500]
+    # what a voice reply says: the headline and the body, as a person would say them (facts and actions stay on screen)
+    card["spoken"] = " ".join(x for x in (card["headline"], card.get("body", "")) if x).strip()
     acts = []
     for x in (raw.get("actions") or [])[:3]:
         if not isinstance(x, dict) or not x.get("text"):

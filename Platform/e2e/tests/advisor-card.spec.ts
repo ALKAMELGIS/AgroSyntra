@@ -107,3 +107,28 @@ for (const ar of [false, true]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("advisor voice: a spoken question is sent when the speaker stops and the answer is read aloud", async ({ page }) => {
+  await login(page);
+  await page.addInitScript(() => {
+    // a fake microphone that hears one question, and a speaker that records what it says
+    const w = window as unknown as Record<string, unknown>;
+    w.__said = [] as string[];
+    class FakeSR {
+      lang = ""; interimResults = false; continuous = false;
+      onresult: ((e: unknown) => void) | null = null; onend: (() => void) | null = null; onerror: ((e: unknown) => void) | null = null;
+      start() { setTimeout(() => { this.onresult?.({ results: [[{ transcript: "Which field is weakest and why?" }]] }); this.onend?.(); }, 300); }
+      stop() { this.onend?.(); }
+    }
+    w.SpeechRecognition = FakeSR; w.webkitSpeechRecognition = FakeSR;
+    const synth = { speaking: false, cancel() {}, getVoices: () => [], speak(u: { text: string; onend?: () => void }) { (w.__said as string[]).push(u.text); setTimeout(() => u.onend?.(), 50); } };
+    Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+    w.SpeechSynthesisUtterance = function (this: { text: string }, t: string) { this.text = t; } as unknown;
+  });
+  await fakeAdvisor(page, false);
+  await page.goto(`${APP}/assistant`);
+  await page.getByRole("button", { name: "Talk to the advisor" }).click();
+  await expect(page.locator(".asst-msg.user, .asst-msg.is-user").or(page.getByText("Which field is weakest and why?")).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".adv-card").last()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __said: string[] }).__said ?? []).join(" | ")), { timeout: 10_000 }).toContain("weakest");
+});

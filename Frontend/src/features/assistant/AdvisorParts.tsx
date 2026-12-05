@@ -15,7 +15,7 @@ export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampli
 export type ReportFile = { format: "pdf" | "xlsx" | "docx"; label: string; url: string; name: string };
 export type Report = { report: string; title: string; field: string | null; field_id: string | null; files: ReportFile[] };
 export type Card = {
-  headline: string; facts: Fact[]; body?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
+  headline: string; facts: Fact[]; body?: string; /** what a voice reply says (headline + body) */ spoken?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
   follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
   /** the places the answer is about, by Location ID (the map highlights them) */
   locations?: AgentLocation[];

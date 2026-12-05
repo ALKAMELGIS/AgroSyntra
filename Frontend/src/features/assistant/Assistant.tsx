@@ -145,6 +145,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const rec = useRef<SR | null>(null);
+  const handsFree = useRef(false); // a voice conversation: question by voice → answer aloud → listen again, until stopped
   const page = variant === "page";
   const attached = files ?? [];
   const fieldId = page ? scope.id : routeField;
@@ -173,21 +174,26 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   }, []);
   useEffect(() => { if (pending) { void ask(pending); onPendingDone?.(); } }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function speak(text: string, i: number) {
+  /** Reads an answer aloud in the most natural voice the device has (neural / online voices first). */
+  function speak(text: string, i: number, then?: () => void) {
     const s = window.speechSynthesis;
     if (!s) return;
-    if (speaking === i) { s.cancel(); setSpeaking(null); return; }
+    if (speaking === i) { s.cancel(); setSpeaking(null); handsFree.current = false; return; }
     s.cancel();
     const u = new SpeechSynthesisUtterance(plain(text));
-    u.lang = ar ? "ar-AE" : "en-US";
-    const v = s.getVoices().find((x) => x.lang.toLowerCase().startsWith(ar ? "ar" : "en"));
+    const want = ar || /[\u0600-\u06FF]/.test(text) ? "ar" : "en";
+    u.lang = want === "ar" ? "ar-AE" : "en-US";
+    const voices = s.getVoices().filter((x) => x.lang.toLowerCase().startsWith(want));
+    const v = voices.find((x) => /natural|neural|online|premium|enhanced/i.test(x.name)) ?? voices.find((x) => /google/i.test(x.name)) ?? voices[0];
     if (v) u.voice = v;
-    u.onend = () => setSpeaking(null);
+    u.rate = 1; u.pitch = 1;
+    u.onend = () => { setSpeaking(null); then?.(); };
+    u.onerror = () => setSpeaking(null);
     setSpeaking(i);
     s.speak(u);
   }
 
-  async function ask(text: string) {
+  async function ask(text: string, viaVoice = false) {
     const message = text.trim();
     if (!message || busy) return;
     rec.current?.stop();
@@ -213,7 +219,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       const trace: Trace | undefined = steps.length ? { secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), steps, checked: r.card ? (checked ?? r.card.checked) : undefined } : undefined;
       setMsgs((m) => {
         const next = [...m, { role: "assistant" as const, content: r.answer, source: r.source, tools: r.tools?.length ? [...new Set(r.tools)] : undefined, card: r.card, used: r.used, trace, fresh: true }];
-        if (autoSpeak) setTimeout(() => speak(r.answer, next.length - 1), 0);
+        // a spoken question gets a spoken answer (as a person would reply), then the mic listens again for the next one
+        const say = r.card?.spoken || r.card?.headline || r.answer;
+        if (viaVoice || autoSpeak) setTimeout(() => speak(say, next.length - 1, () => { if (viaVoice && handsFree.current) dictate(true); }), 0);
         return next;
       });
       if (r.suggestions?.length) setSugg(r.suggestions);
@@ -287,34 +295,39 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     try { localStorage.setItem(VKEY, v); } catch { /* storage blocked */ }
   }
 
-  function dictate() {
+  /** Voice: the question is heard, sent as soon as the speaker stops, and answered aloud; then it listens again
+   *  (hands-free) until the mic is tapped or nothing is said. `again` = called after an answer was read. */
+  function dictate(again = false) {
+    if (listening) { handsFree.current = false; rec.current?.stop(); return; }
+    if (!again) { window.speechSynthesis?.cancel(); setSpeaking(null); }
+    handsFree.current = true;
+    const base = !again && q ? `${q.trimEnd()} ` : "";
+    const done = (t: string) => {
+      const text = (base + t).trim();
+      if (text) { setQ(""); void ask(text, true); } else { handsFree.current = false; input.current?.focus(); }
+    };
     // the Android app: the phone's own speech recognizer (dialects included); the page gets the text back
     const nat = native();
     if (nat?.listen) {
-      const base = q ? `${q.trimEnd()} ` : "";
-      (window as unknown as { __agsSpeech?: (t: string | null) => void }).__agsSpeech = (t) => {
-        setListening(false);
-        if (t) setQ(base + t);
-        input.current?.focus();
-      };
+      (window as unknown as { __agsSpeech?: (t: string | null) => void }).__agsSpeech = (t) => { setListening(false); done(t ?? ""); };
       setListening(true);
       nat.listen(voice);
       return;
     }
     if (!SRClass) return;
-    if (listening) { rec.current?.stop(); return; }
     const r = new SRClass();
     r.lang = voice === "ar" ? "ar-AE" : voice;
     r.interimResults = true;
     r.continuous = false;
-    const base = q ? `${q.trimEnd()} ` : "";
+    let heard = "";
     r.onresult = (e) => {
       let t = "";
       for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      heard = t;
       setQ(base + t);
     };
-    r.onerror = (e) => { if (e.error === "not-allowed") toast(ar ? "لم يُسمح باستخدام الميكروفون" : "Microphone permission was denied", true); };
-    r.onend = () => { setListening(false); rec.current = null; input.current?.focus(); };
+    r.onerror = (e) => { handsFree.current = false; if (e.error === "not-allowed") toast(ar ? "لم يُسمح باستخدام الميكروفون" : "Microphone permission was denied", true); };
+    r.onend = () => { setListening(false); rec.current = null; done(heard); };
     rec.current = r;
     setListening(true);
     r.start();
@@ -340,7 +353,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
     } catch (e) { toast(errorMessage(e), true); } finally { setPlanning(false); }
   };
-  const reset = () => { setConvId(newId()); setMsgs([]); setSugg(starters); setHistOpen(false); window.speechSynthesis?.cancel(); };
+  const reset = () => { handsFree.current = false; setConvId(newId()); setMsgs([]); setSugg(starters); setHistOpen(false); window.speechSynthesis?.cancel(); };
   const pick = (id: string) => { const c = convs.find((x) => x.id === id); if (!c) return; setConvId(id); setMsgs(c.msgs); setSugg(starters); setHistOpen(false); setTab("chat"); };
   const drop = (id: string) => { setConvs((cs) => { const n = cs.filter((c) => c.id !== id); saveConvs(n); return n; }); if (id === convId) { setConvId(newId()); setMsgs([]); } };
   const convList = <ConvList convs={convs} current={convId} onPick={pick} onNew={() => { reset(); setTab("chat"); }} onDelete={drop} />;
@@ -484,11 +497,11 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         </div>
         {busy && live ? (
           <button type="button" className="asst-send adv-stop" onClick={() => stopper.current?.abort()} aria-label={ar ? "إيقاف" : "Stop"} title={ar ? "إيقاف" : "Stop"}><i /></button>
-        ) : q.trim() || !(SRClass || native()?.listen) ? (
+        ) : !listening && (q.trim() || !(SRClass || native()?.listen)) ? (
           <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><SendHorizontal size={19} /></button>
         ) : (
-          <button type="button" className={`asst-send asst-mic ${listening ? "is-rec" : ""}`} onClick={dictate} aria-pressed={listening}
-            aria-label={listening ? "Stop dictation" : "Speak your question"} title={listening ? (ar ? "إيقاف" : "Stop") : (ar ? "تحدّث بسؤالك" : "Speak your question")}>
+          <button type="button" className={`asst-send asst-mic ${listening ? "is-rec" : ""}`} onClick={() => dictate()} aria-pressed={listening}
+            aria-label={listening ? "Stop listening" : "Talk to the advisor"} title={listening ? (ar ? "إيقاف الاستماع" : "Stop listening") : (ar ? "تحدّث مع المستشار: يسمعك ويجيبك بالصوت" : "Talk to the advisor: it listens and answers aloud")}>
             {listening ? <Square size={16} fill="currentColor" /> : <Mic size={20} />}
           </button>
         )}
