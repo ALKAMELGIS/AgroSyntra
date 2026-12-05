@@ -328,10 +328,11 @@ class Composite:
     season_labels: list[str] = field(default_factory=list)
 
 
-def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_fraction: float = 0.5, groups: list[int] | None = None) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
+def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_fraction: float = 0.5, groups: list[int] | None = None, kept: list[int] | None = None) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
     """Each element: (index, valid). Normalises each scene by its field mean; averages per group (season) first when
     `groups` is given so every season weighs the same however many clear scenes it had. Returns
-    (composite, valid, per-group composites)."""
+    (composite, valid, per-group composites). `kept`, when given, receives the group of each per-group composite (a group
+    whose scenes were all unusable has none, so the list can be shorter than the groups)."""
     shape0 = stacks[0][0].shape
     groups = groups if groups is not None else list(range(len(stacks)))
     per_group: dict[int, list[np.ndarray]] = {}
@@ -347,6 +348,8 @@ def productivity_index(stacks: list[tuple[np.ndarray, np.ndarray]], min_obs_frac
     if not per_group:
         raise BadRequest("No clear scenes with vegetated crop cover were found for this field")
     season_composites = []
+    if kept is not None:
+        kept[:] = sorted(per_group)
     for g in sorted(per_group):
         arr = np.stack(per_group[g])
         with warnings.catch_warnings():
@@ -427,14 +430,17 @@ def build_composite(geom4326, cfg: ZoneConfig, today: date, report: "Callable[[f
     if not arrays:
         raise BadRequest("No clear scenes with vegetated crop cover were found for this field")
     group_ids = {g: i for i, g in enumerate(dict.fromkeys(map(str, groups)))}
-    pi, valid, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [group_ids[str(g)] for g in groups])
+    kept: list[int] = []
+    pi, valid, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [group_ids[str(g)] for g in groups], kept)
     valid &= ref.inside
-    season_keys = list(group_ids)
+    keys = list(group_ids)
+    season_keys = [keys[i] for i in kept]
     if cfg.weighting != "season":  # stability is always judged per season
         seasons = [str(s["season"]) for s in scenes if any(u["id"] == s["id"] for u in used)]
         sid = {g: i for i, g in enumerate(dict.fromkeys(seasons))}
-        _, _, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [sid[s] for s in seasons])
-        season_keys = list(sid)
+        _, _, season_stacks = productivity_index(arrays, cfg.min_obs_fraction, [sid[s] for s in seasons], kept)
+        keys = list(sid)
+        season_keys = [keys[i] for i in kept]  # one label per season composite, in the same order
     season_of = {sc["id"]: str(sc["season"]) for sc in scenes}
     labels = [season_label([u["date"] for u in used if season_of.get(u["id"]) == k]) for k in season_keys]
     report(0.85)

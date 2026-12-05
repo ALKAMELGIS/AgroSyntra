@@ -139,9 +139,19 @@ function useSeasons(scenes: SceneCandidate[], grid: ZoneGrid | null | undefined)
     }
     const list = [...by.values()].map((l) => {
       const used = l.filter((s) => s.status !== "skipped").length;
-      return { label: seasonLabel(l.map((s) => s.date)), used, total: l.length, pct: l.length ? (used / l.length) * 100 : 0, gridIndex: -1 };
+      // the server names a season from the dates it used, so the same name is needed to find it in the grid
+      // (from all dates a season over the new year, e.g. 2024/25, could read differently and its stalk would not open)
+      const usedDates = l.filter((s) => s.status !== "skipped").map((s) => s.date);
+      return { label: seasonLabel(l.map((s) => s.date)), key: usedDates.length ? seasonLabel(usedDates) : null, year: l[0].date.slice(0, 4),
+        used, total: l.length, pct: l.length ? (used / l.length) * 100 : 0, gridIndex: -1 };
     });
-    for (const s of list) s.gridIndex = grid?.seasons.findIndex((g) => g.label === s.label) ?? -1;
+    for (const s of list) {
+      const gs = grid?.seasons ?? [];
+      let i = gs.findIndex((g) => g.label === s.key || g.label === s.label);
+      // last resort: one grid season that starts in the same year
+      if (i < 0 && s.used > 0) { const m = gs.map((g, k) => (g.label.startsWith(s.year) ? k : -1)).filter((k) => k >= 0); if (m.length === 1) i = m[0]; }
+      s.gridIndex = i;
+    }
     return list.sort((a, b) => a.label.localeCompare(b.label));
   }, [scenes, grid]);
 }
