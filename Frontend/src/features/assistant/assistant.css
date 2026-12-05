@@ -573,7 +573,9 @@
     background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
   }
   html.ags-agent-dock .asst-fab { display: none; }
-  html.ags-agent-dock:not([dir="rtl"]) .gis-map-tools { right: 394px; }
+  /* only a map that reaches the screen's edge steps aside; in split view the main map ends at the split line, clear of
+     the column, so its tools stay at its own edge (they used to land in the middle of the field) */
+  html.ags-agent-dock:not([dir="rtl"]) .ws-map-canvas:not(.is-split) .gis-map-tools { right: 394px; }
   html.ags-agent-dock:not([dir="rtl"]) .wx-reopen { right: 444px; }
 }
 
