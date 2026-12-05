@@ -1213,7 +1213,7 @@ test("map: the cube switches the 3D globe (Earth, terrain and tilt) on and off, 
   await page.goto(`${APP}/fields`);
   await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap), undefined, { timeout: 30_000 });
   type M = { getPitch: () => number; getTerrain: () => unknown; getProjection: () => { type?: unknown } | undefined };
-  const state = () => page.evaluate(() => { const m = (window as unknown as { __agsMap: M }).__agsMap; return { tilted: m.getPitch() > 30, terrain: !!m.getTerrain(), globe: m.getProjection()?.type === "globe" }; });
+  const state = () => page.evaluate(() => { const m = (window as unknown as { __agsMap: M }).__agsMap; return { tilted: m.getPitch() > 30, terrain: !!m.getTerrain(), globe: m.getProjection()?.type === "globe" || JSON.stringify(m.getProjection()?.type ?? "").includes('10,"vertical-perspective",12,"mercator"') }; }); // the globe preset (a sphere, flattening into Mercator from zoom 12)
   await page.getByRole("button", { name: "3D view" }).click();
   await expect.poll(state, { timeout: 25_000 }).toEqual({ tilted: true, terrain: true, globe: true });
   await expect(page.getByRole("button", { name: "2D view" })).toHaveAttribute("aria-pressed", "true");
@@ -1224,6 +1224,41 @@ test("map: the cube switches the 3D globe (Earth, terrain and tilt) on and off, 
   await expect.poll(state, { timeout: 25_000 }).toEqual({ tilted: false, terrain: false, globe: false });
   await expect(page.getByRole("button", { name: "Show all fields" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test.describe("map 3D move", () => {
+  test.use({ reducedMotion: "no-preference" });
+  test("2D ↔ 3D is one continuous move: Web Mercator blends into the globe and back, never a cut", async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "map controls");
+    test.setTimeout(150_000);
+    const errors = collectErrors(page);
+    await login(page);
+    await page.addInitScript(() => localStorage.setItem("ags.map.3d", "0"));
+    await page.goto(`${APP}/fields`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap), undefined, { timeout: 30_000 });
+    type M = { getPitch: () => number; getTerrain: () => { exaggeration?: number } | null; getProjection: () => { type?: unknown } | undefined; on: (e: string, f: () => void) => void };
+    // record the projection, the terrain and the tilt on every rendered frame of the move
+    await page.evaluate(() => {
+      const m = (window as unknown as { __agsMap: M }).__agsMap;
+      const w = window as unknown as { __frames: string[] };
+      w.__frames = [];
+      m.on("render", () => w.__frames.push(JSON.stringify([m.getProjection()?.type, m.getTerrain()?.exaggeration ?? 0, Math.round(m.getPitch())])));
+    });
+    await page.getByRole("button", { name: "3D view" }).click();
+    await page.waitForTimeout(2500);
+    await page.getByRole("button", { name: "2D view" }).click();
+    await page.waitForTimeout(2500);
+    const frames = await page.evaluate(() => (window as unknown as { __frames: string[] }).__frames.map((f) => JSON.parse(f) as [unknown, number, number]));
+    // the projection never flips to a plain name mid-way (that rebuilds it and reloads every tile: a flash)
+    const plain = frames.filter(([t]) => typeof t === "string");
+    expect(plain, "no plain-name projection during the move").toHaveLength(0);
+    // the terrain rises and sinks gradually, and the move ends flat
+    const ex = frames.map((f) => f[1]);
+    expect(ex.some((e) => e > 0.01 && e < 1.59), "terrain in between").toBe(true);
+    expect(frames.at(-1)![1]).toBe(0);
+    expect(frames.at(-1)![2]).toBe(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 // Phone: menus and panels are never covered by other parts of the screen and never run off it
