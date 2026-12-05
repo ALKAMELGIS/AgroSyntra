@@ -166,11 +166,17 @@ for (const lang of ["en", "ar"] as const) {
     await page.getByTestId("wt-analysis-btn").click();
     const an = page.getByTestId("wt-analysis");
     await expect(an).toBeVisible();
-    await expect(an).toContainText(T("Next 24 hours", "الساعات الـ24 القادمة"));
+    await expect(an).toContainText(T("Rain, next 24 h", "المطر، 24 س القادمة"));
     await expect(an.locator(".wa-risks li").filter({ hasText: T("Heavy rain", "مطر غزير") })).toHaveCount(1);
     await expect(an.locator(".wa-risks li .wa-when.forecast").first()).toBeVisible();
     await expect(an.locator(".wa-chart")).toBeVisible();
+    await expect(an.locator(".wa-bars li")).toHaveCount(4);
     await page.screenshot({ path: `test-results/wt-analysis-${lang}-${info.project.name}.png` });
+    // the report: ten sections, the period and the sources
+    const [rep] = await Promise.all([page.waitForEvent("popup"), an.getByTestId("wt-analysis-report").click()]);
+    await expect(rep.locator("h2").first()).toContainText("1. Executive summary", { timeout: 15_000 });
+    await expect(rep.locator("h2")).toHaveCount(11);
+    await rep.close();
     await an.getByRole("button", { name: T("Close", "إغلاق") }).click();
     await expect(an).toHaveCount(0);
     await page.screenshot({ path: `test-results/wt-${lang}-${info.project.name}.png` });

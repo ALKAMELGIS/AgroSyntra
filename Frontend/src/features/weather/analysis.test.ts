@@ -52,3 +52,20 @@ describe("weather analysis", () => {
     expect(analyse([place(54, 24, () => ({})), place(55, 24, () => ({}))])!.risks).toEqual([]);
   });
 });
+
+describe("administrative areas", () => {
+  it("point in polygon counts holes and islands (even–odd)", async () => {
+    const { inPolygon } = await import("./regions");
+    const outer: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+    const hole: [number, number][] = [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]];
+    expect(inPolygon(2, 2, [outer, hole])).toBe(true);
+    expect(inPolygon(5, 5, [outer, hole])).toBe(false);
+    expect(inPolygon(11, 5, [outer, hole])).toBe(false);
+  });
+  it("places points in their country (Natural Earth): Abu Dhabi in the UAE, Riyadh in Saudi Arabia", async () => {
+    const { byCountry } = await import("./regions");
+    const mk = (lon: number, lat: number) => ({ lon, lat, nowIndex: 0, utcOffset: 0, current: { t: 30, wind: 10, gust: 20 }, hourly: { rain: [0] } }) as unknown as Place;
+    const r = await byCountry([mk(54.37, 24.45), mk(46.68, 24.71), mk(46.7, 24.6)]);
+    expect(Object.fromEntries(r.map((x) => [x.name, x.points]))).toEqual({ "Saudi Arabia": 2, "United Arab Emirates": 1 });
+  });
+});
