@@ -7,13 +7,18 @@ export const BASEMAP_URL = (import.meta.env.VITE_BASEMAP_URL as string | undefin
 export const BASEMAP_ATTRIBUTION = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined)
   || "Imagery © Esri, Maxar, Earthstar Geographics";
 
-export function satelliteStyle(basemapId = currentBasemapId()): StyleSpecification {
+/** Web Mercator at every zoom, kept inside the globe projection (see setThreeD): the map starts in it, so going to 3D
+ *  never has to rebuild the projection (which reloads every tile: a flash). Drawn exactly as Web Mercator. */
+const MERCATOR = ["interpolate", ["linear"], ["zoom"], -100, "vertical-perspective", -99, "mercator"];
+
+export function satelliteStyle(basemapId = currentBasemapId(), globeReady = false): StyleSpecification {
   const id = basemapId || defaultBasemapId();
   const preset = ALL_BASEMAPS.find((b) => b.id === id && isBasemapAvailable(b))
     ?? ALL_BASEMAPS.find((b) => b.id === defaultBasemapId())
     ?? ALL_BASEMAPS[0];
   return {
     version: 8,
+    ...(globeReady ? { projection: { type: MERCATOR as unknown as "mercator" } } : {}),
     sources: { sat: basemapRasterSource(preset) },
     layers: [
       { id: "bg", type: "background", paint: { "background-color": "#0E1210" } },
@@ -140,8 +145,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 const blend = (zoom: number, merc: number) => ["interpolate", ["linear"], ["zoom"], zoom - merc, "vertical-perspective", zoom - merc + 1, "mercator"];
 /** MapLibre's own globe preset: the sphere up to zoom 10, Mercator from 12. */
 const GLOBE = ["interpolate", ["linear"], ["zoom"], 10, "vertical-perspective", 12, "mercator"];
-/** Web Mercator at every zoom, kept inside the globe projection so the next 3D move needs no rebuild. */
-const MERCATOR = ["interpolate", ["linear"], ["zoom"], -100, "vertical-perspective", -99, "mercator"];
+
 /**
  * Change the projection without rebuilding it. `map.setProjection` with a new expression replaces the projection object
  * and reloads every tile (a flash each frame of an animation); the globe projection's own type, updated in place, only
@@ -159,6 +163,27 @@ function projectionTo(map: MlMap, type: unknown[]): void {
     return;
   }
   map.setProjection({ type: type as unknown as "mercator" });
+}
+
+/**
+ * Change the terrain's exaggeration without rebuilding it. `map.setTerrain` destroys the terrain and its
+ * render-to-texture pipeline and makes new ones on every call (a stutter and a flash each frame of an animation); the
+ * live terrain's own exaggeration, changed in place, is read by the next frame's shaders and elevation lookups.
+ */
+function terrainTo(map: MlMap, ex: number): void {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const t = (map as any).terrain;
+  if (t && typeof t.exaggeration === "number") {
+    t.exaggeration = ex;
+    t.options = { ...t.options, exaggeration: ex };
+    if (t.coverage) { t.coverage.exaggeration = ex; t.coverage.reset?.(); }
+    t.resetElevationCache?.();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (map as any).painter?.markTerrainDepthDirty?.();
+    map.triggerRepaint();
+    return;
+  }
+  map.setTerrain({ source: "ags-dem", exaggeration: ex });
 }
 
 export function setThreeD(map: MlMap, on: boolean, animate = true): void {
@@ -186,7 +211,7 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
     anims.delete(map);
     if (on) {
       projectionTo(map, GLOBE); // the globe preset: a sphere from space, flattening into the field view
-      map.setTerrain({ source: "ags-dem", exaggeration: EXAGGERATION });
+      terrainTo(map, EXAGGERATION);
       if (map.getLayer("ags-hillshade")) map.setPaintProperty("ags-hillshade", "hillshade-exaggeration", 0.35);
     } else {
       map.setTerrain(null);
@@ -195,23 +220,38 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
       if (map.getLayer("ags-hillshade")) map.removeLayer("ags-hillshade");
     }
   };
-  map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: instant ? 0 : 1200, easing: ease });
-  if (instant) { finish(); return; }
-  const t0 = performance.now(), D = 1200;
+  // the terrain exists from the first frame (flat), so it is built once and only its height changes afterwards
+  if (on && !map.getTerrain()) map.setTerrain({ source: "ags-dem", exaggeration: 0 });
+  if (instant) { map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: 0 }); finish(); return; }
   // share of Mercator: the globe preset is the sphere up to zoom 10 and Mercator from 12, so the move ends exactly on it
   const preset = (z: number) => Math.max(0, Math.min(1, (z - 10) / 2));
   const startEx = map.getTerrain()?.exaggeration ?? 0;
+  let t0 = 0;
+  const D = 1200;
   const frame = () => {
+    if (!t0) { // start: the camera and the blend begin together
+      t0 = performance.now();
+      map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: D, easing: ease });
+    }
     const k = ease(Math.min(1, (performance.now() - t0) / D));
     const z = map.getZoom();
     try {
       projectionTo(map, blend(z, on ? 1 - k * (1 - preset(z)) : preset(z) + k * (1 - preset(z))));
-      const ex = on ? EXAGGERATION * k : startEx * (1 - k);
-      map.setTerrain(ex > 0.01 ? { source: "ags-dem", exaggeration: ex } : null);
+      terrainTo(map, on ? EXAGGERATION * k : startEx * (1 - k));
       if (map.getLayer("ags-hillshade")) map.setPaintProperty("ags-hillshade", "hillshade-exaggeration", 0.35 * (on ? k : 1 - k));
     } catch { /* the style is being replaced: the end state is set below */ }
     if (k < 1) anims.set(map, requestAnimationFrame(frame));
     else finish();
   };
+  // going to 3D, the elevation of the view is loaded first (at most 400 ms), so the ground rises in one piece instead of
+  // tile by tile
+  if (on && !map.isSourceLoaded("ags-dem")) {
+    const go = () => { window.clearTimeout(timer); map.off("sourcedata", check); if (anims.get(map) === -1) anims.set(map, requestAnimationFrame(frame)); };
+    const check = () => { if (map.isSourceLoaded("ags-dem")) go(); };
+    const timer = window.setTimeout(go, 400);
+    map.on("sourcedata", check);
+    anims.set(map, -1);
+    return;
+  }
   anims.set(map, requestAnimationFrame(frame));
 }

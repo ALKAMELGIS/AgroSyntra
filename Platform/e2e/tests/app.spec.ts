@@ -1243,20 +1243,25 @@ test.describe("map 3D move", () => {
       const w = window as unknown as { __frames: string[] };
       w.__frames = [];
       m.on("render", () => w.__frames.push(JSON.stringify([m.getProjection()?.type, m.getTerrain()?.exaggeration ?? 0, Math.round(m.getPitch())])));
+      // count terrain and projection rebuilds (each one reloads tiles / the render pipeline: a flash)
+      const mm = m as unknown as Record<string, (...a: unknown[]) => unknown>, c = window as unknown as { __rebuilds: number };
+      c.__rebuilds = 0;
+      for (const k of ["setTerrain", "setProjection"]) { const f = mm[k].bind(m); mm[k] = (...a: unknown[]) => { c.__rebuilds++; return f(...a); }; }
     });
     await page.getByRole("button", { name: "3D view" }).click();
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "2D view" }).click();
-    await page.waitForTimeout(2500);
+    // the move ends flat: no terrain, no tilt
+    await expect.poll(() => page.evaluate(() => { const f = (window as unknown as { __frames: string[] }).__frames; return f[f.length - 1]; }), { timeout: 15_000 }).toMatch(/,0,0\]$/);
     const frames = await page.evaluate(() => (window as unknown as { __frames: string[] }).__frames.map((f) => JSON.parse(f) as [unknown, number, number]));
     // the projection never flips to a plain name mid-way (that rebuilds it and reloads every tile: a flash)
+    // the terrain is made once going up and removed once at the end; the projection is never rebuilt
+    expect(await page.evaluate(() => (window as unknown as { __rebuilds: number }).__rebuilds)).toBeLessThanOrEqual(2);
     const plain = frames.filter(([t]) => typeof t === "string");
     expect(plain, "no plain-name projection during the move").toHaveLength(0);
     // the terrain rises and sinks gradually, and the move ends flat
     const ex = frames.map((f) => f[1]);
     expect(ex.some((e) => e > 0.01 && e < 1.59), "terrain in between").toBe(true);
-    expect(frames.at(-1)![1]).toBe(0);
-    expect(frames.at(-1)![2]).toBe(0);
     expect(errors).toEqual([]);
   });
 });

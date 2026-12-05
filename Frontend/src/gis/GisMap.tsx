@@ -331,7 +331,7 @@ export function GisMap(p: Props) {
   // init
   useEffect(() => {
     installClassFilterProtocol(maplibregl);
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: false,
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId, true), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: false,
       // live Sentinel-2 tiles from our API need the session headers
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
         ? { url, headers: authHeaders() } : { url }) });
