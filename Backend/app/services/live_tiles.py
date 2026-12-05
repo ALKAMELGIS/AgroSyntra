@@ -249,7 +249,7 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
     inside = geometry_mask([g3857], out_shape=(TILE, TILE), transform=transform, invert=True, all_touched=False) if g3857 is not None else np.ones((TILE, TILE), bool)
     if not inside.any():
         return None
-    cloud = inside & ~nodata & np.isin(scl, indices.SCL_INVALID)
+    cloud = inside & ~nodata & indices.scl_masked(scl, data)
     valid = inside & ~nodata & ~cloud
     if layer in indices.COMPOSITES:
         rgb = np.stack([data[b] for b in indices.COMPOSITES[layer]], axis=-1)

@@ -26,6 +26,22 @@ from app.services.geo import project
 SCL_INVALID = (0, 1, 3, 8, 9, 10, 11)
 
 
+def scl_masked(scl: np.ndarray, bands: dict[str, np.ndarray]) -> np.ndarray:
+    """Pixels the scene classification (Sen2Cor SCL) says to drop — checked against the pixel's own reflectance, because
+    on Gulf farms Sen2Cor often takes bright bare sand for cloud (class 8/9) and a dense, dark irrigated crop for cloud
+    shadow (class 3); those patches then hid part of the field on many dates. A "cloud" with blue reflectance under
+    0.20 is not a cloud (thick cloud is > 0.25 in blue), and a "shadow" with NIR ≥ 0.20 and NDVI ≥ 0.30 is a crop in
+    the sun (a shadow darkens NIR too). Without the bands the classification is taken as it is."""
+    bad = np.isin(scl, SCL_INVALID)
+    blue, red, nir = bands.get("blue"), bands.get("red"), bands.get("nir")
+    if blue is not None and blue.shape == scl.shape:
+        bad &= ~(np.isin(scl, (8, 9)) & (blue < 0.20))
+    if red is not None and nir is not None and red.shape == scl.shape and nir.shape == scl.shape:
+        ndvi = (nir - red) / np.maximum(nir + red, 1e-6)
+        bad &= ~((scl == 3) & (nir >= 0.20) & (ndvi >= 0.30))
+    return bad
+
+
 def _nd(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return (a - b) / (a + b)
 
@@ -427,7 +443,7 @@ def read_bands(scene: dict, geom4326, names: list[str], ref: str = "red") -> Ban
     except rasterio.errors.RasterioIOError as e:
         raise UpstreamError(f"Could not read imagery for scene {scene['id']}: {e}") from e
     inside = geometry_mask([geom_proj], out_shape=shape, transform=transform, invert=True)
-    valid = inside & ~raw_nodata & ~np.isin(out["scl"], SCL_INVALID)
+    valid = inside & ~raw_nodata & ~scl_masked(out["scl"], out)
     return BandStack(out, inside, valid, transform, crs, geom_proj)
 
 
@@ -620,7 +636,7 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-RENDER_VERSION = "5"  # stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
+RENDER_VERSION = "6"  # 6 = sand / dense crop no longer taken for cloud / shadow (scl_masked); stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
 # 5 = ColorBrewer classes for every index
 
 

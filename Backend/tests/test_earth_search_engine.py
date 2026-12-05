@@ -44,7 +44,10 @@ def local_scene(tmp_path):
     assets = {}
     for key, val in {"blue": 400, "green": 700, "red": 500, "nir": 4500}.items():
         p = tmp_path / f"{key}.tif"
-        _cog(p, np.full((n10, n10), val, np.uint16), 10)
+        arr = np.full((n10, n10), val, np.uint16)
+        if key == "blue":
+            arr[:10, :] = 4000  # the cloud is bright in blue, as real clouds are (sand under 0.20 is not taken for cloud)
+        _cog(p, arr, 10)
         assets[key] = {"href": str(p), "scale": 0.0001, "offset": 0}
     for key, val in {"rededge1": 1500, "rededge2": 3000, "rededge3": 3800, "nir08": 4600, "swir16": 2500, "swir22": 1500}.items():
         p = tmp_path / f"{key}.tif"

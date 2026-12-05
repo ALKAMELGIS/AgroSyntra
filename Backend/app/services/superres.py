@@ -145,7 +145,7 @@ def analyze(scene: dict, geom4326, index: str, resolution: float = 2.5) -> dict[
     bands5 = {b: y[i, r0:r1, c0:c1] for i, b in enumerate(bands_in)}
     transform = t5 * Affine.translation(c0, r0)
     inside = inside_all[r0:r1, c0:c1]
-    ok10 = ~nodata & ~np.isin(wide.bands["scl"], indices.SCL_INVALID)
+    ok10 = ~nodata & ~indices.scl_masked(wide.bands["scl"], wide.bands)
     ok5 = np.repeat(np.repeat(ok10, f, axis=0), f, axis=1)[r0:r1, c0:c1]
     bands5["scl"] = np.repeat(np.repeat(wide.bands["scl"], f, axis=0), f, axis=1)[r0:r1, c0:c1]
     stack = indices.BandStack(bands5, inside, inside & ok5, transform, wide.crs, geom_proj)

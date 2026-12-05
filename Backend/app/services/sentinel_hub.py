@@ -135,7 +135,7 @@ def _evalscript(sh: list[str]) -> str:
 def read_bands(scene: dict, geom4326, names: list[str]):
     """Field-clipped reflectance for one acquisition via the Process API (10 m, field UTM zone)."""
     from app.services.geo import to_utm
-    from app.services.indices import SCL_INVALID, BandStack
+    from app.services.indices import BandStack, scl_masked
 
     want = [n for n in dict.fromkeys(names) if n != "scl"]
     unknown = [n for n in want if n not in SH_BANDS]
@@ -172,5 +172,5 @@ def read_bands(scene: dict, geom4326, names: list[str]):
     bands["scl"] = scl
     transform = Affine(10, 0, minx, 0, -10, maxy)
     inside = geometry_mask([gp], out_shape=(h, w), transform=transform, invert=True)
-    valid = inside & data & ~np.isin(scl, SCL_INVALID)
+    valid = inside & data & ~scl_masked(scl, bands)
     return BandStack(bands, inside, valid, transform, crs, gp)
