@@ -795,7 +795,15 @@ class Advisor:
                     )
                 )
             lines.append(f"- **{name}**: " + ("؛ " if self.ar else "; ").join(parts) + ".")
-        crit = [a for a in self.s["alerts"] if a["severity"] in ("warning", "critical")]
+        crit, seen = [], set()
+        for a in self.s["alerts"]:
+            if a["severity"] not in ("warning", "critical") or a["title"] in seen:
+                continue  # the same alert twice (e.g. raised on two days) is one line
+            seen.add(a["title"])
+            # an irrigation alert for a field already named above says nothing new
+            if water and any(n in a["title"] for n in water) and "rrigat" in a["title"]:
+                continue
+            crit.append(a)
         if crit:
             # alert titles are stored in English; the app's translator renders them in Arabic on screen
             for a in crit[:2]:

@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from pydantic import Field as PField
 from sqlalchemy import select
 
@@ -29,14 +29,28 @@ router = APIRouter(tags=["assistant"])
 IMAGE_TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
 
+HISTORY_TURNS = 20
+TURN_CHARS = 6000
+
+
 class Turn(BaseModel):
     role: str = PField(pattern="^(user|assistant)$")
-    content: str = PField(max_length=6000)
+    content: str
+
+    @field_validator("content")
+    @classmethod
+    def _cut(cls, v: str) -> str:
+        return v[:TURN_CHARS]  # a long answer (a farm brief, a report) is cut, never a reason to refuse the question
 
 
 class AskIn(BaseModel):
     message: str = PField(min_length=1, max_length=2000)
-    history: list[Turn] = PField(default_factory=list, max_length=20)
+    history: list[Turn] = PField(default_factory=list)
+
+    @field_validator("history")
+    @classmethod
+    def _recent(cls, v: list[Turn]) -> list[Turn]:
+        return v[-HISTORY_TURNS:]  # a long chat keeps its latest turns; it used to fail with "Invalid request" after 20
     field_id: uuid.UUID | None = None
     files: list[uuid.UUID] = PField(default_factory=list, max_length=5)
     lang: str = "en"

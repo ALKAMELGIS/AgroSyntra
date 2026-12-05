@@ -191,7 +191,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     const message = text.trim();
     if (!message || busy) return;
     rec.current?.stop();
-    const history = msgs.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
+    const history = msgs.filter((m) => !m.error).slice(-20).map(({ role, content }) => ({ role, content: content.slice(0, 6000) })); // the advisor reads the latest 20 turns
     const refs = attached.map(({ id, name, kind }) => ({ id, name, kind }));
     setMsgs((m) => [...m, { role: "user", content: message, files: refs.length ? refs : undefined }]);
     setQ("");
