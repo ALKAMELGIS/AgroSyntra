@@ -23,6 +23,8 @@ type Props = {
   legendTitle?: string;
   showLegend?: boolean;
   overlayOpacity?: number;
+  /** "nearest" for a class map (one image pixel per cell: blending would blur the cells and mix their colours). */
+  overlayResampling?: "linear" | "nearest";
   showNav?: boolean;
   canPrev?: boolean;
   canNext?: boolean;
@@ -68,6 +70,7 @@ export function FieldScenePreview({
   legendTitle,
   showLegend = false,
   overlayOpacity = 0.82,
+  overlayResampling = "linear",
   showNav = false,
   canPrev,
   canNext,
@@ -174,8 +177,16 @@ export function FieldScenePreview({
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready) return;
+    const cur = m.getSource("overlay") as maplibregl.ImageSource | undefined;
+    if (overlayUrl && corners?.length === 4 && cur && m.getLayer("overlay")) {
+      // a new picture of the same place: swap it in place (no flash of an empty map between two views)
+      cur.updateImage({ url: overlayUrl, coordinates: corners as maplibregl.Coordinates });
+      m.setPaintProperty("overlay", "raster-opacity", overlayOpacity);
+      m.setPaintProperty("overlay", "raster-resampling", overlayResampling);
+      return;
+    }
     if (m.getLayer("overlay")) m.removeLayer("overlay");
-    if (m.getSource("overlay")) m.removeSource("overlay");
+    if (cur) m.removeSource("overlay");
     if (overlayUrl && corners?.length === 4) {
       m.addSource("overlay", { type: "image", url: overlayUrl, coordinates: corners });
       m.addLayer(
@@ -186,13 +197,13 @@ export function FieldScenePreview({
           paint: {
             "raster-opacity": overlayOpacity,
             "raster-fade-duration": 0,
-            "raster-resampling": "linear",
+            "raster-resampling": overlayResampling,
           },
         },
         "field-line",
       );
     }
-  }, [ready, overlayUrl, corners, overlayOpacity]);
+  }, [ready, overlayUrl, corners, overlayOpacity, overlayResampling]);
 
   useEffect(() => {
     const m = mapRef.current;

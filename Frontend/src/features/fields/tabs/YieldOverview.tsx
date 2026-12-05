@@ -83,7 +83,7 @@ export function YieldOverview({ field, id, stats, corners, src, expected, childr
   return (
     <div className="yl-split">
       <div className="ylo-map">
-        <FieldScenePreview field={field} label={L("Yield map, t/ha", "خريطة الحصاد · طن/هكتار")} overlayUrl={overlay ?? src} corners={corners} overlayOpacity={1} showLegend
+        <FieldScenePreview field={field} label={L("Yield map, t/ha", "خريطة الحصاد · طن/هكتار")} overlayUrl={overlay ?? src} corners={corners} overlayOpacity={1} showLegend overlayResampling={overlay && view.mode === "classes" ? "nearest" : "linear"}
           ramp={view.mode === "classes" && grid ? classRampCss(grid.n) : YIELD_RAMP_CSS}
           rampLabels={yc.data?.breaks.length ? [`<${num(yc.data.breaks[0], 1)}`, `${num(yc.data.breaks[yc.data.breaks.length - 1], 1)}+`] : [num(stats.p10_t_ha, 1), num(stats.p90_t_ha, 1)]}
           placeholder={!src && !overlay ? <span className="spinner" /> : undefined}

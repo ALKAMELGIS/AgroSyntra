@@ -690,8 +690,10 @@
 .fp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 48px 24px; border: 1px dashed var(--border-strong); border-radius: 16px; color: var(--text-2); }
 .fp-empty svg { color: var(--accent); }
 .fp-empty p { max-width: 520px; margin: 0; }
-.fp-report { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
-.fp-report .fd-preview { aspect-ratio: auto; min-height: 360px; height: 100%; border-radius: 14px; }
+/* the map keeps one height: it never follows the side column (a choice there changes its text and so its height, and a
+ * taller box made the map re-fit, larger each time) */
+.fp-report { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.fp-report .fd-preview { aspect-ratio: auto; min-height: 0; height: clamp(360px, 58vh, 500px); border-radius: 14px; }
 .fp-report-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fp-report-side .zt-kpi { min-height: 150px; }
 .fp-box { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
@@ -1736,7 +1738,7 @@ button.sm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
   .sm-tr--pts { grid-template-columns: 44px 44px minmax(150px, 1.6fr) minmax(70px, 1fr); }
 }
 .fp-report-map { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.fp-report-map .fd-preview { flex: 1 1 auto; }
+.fp-report-map .fd-preview { flex: none; }
 /* phone: the whole map, key included, fits the half-open panel, so the key never hides under the bottom bar */
 @media (max-width: 720px) { .fp-report .fd-preview { min-height: 0; height: 300px; } }
 .zv-cap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(320px, 70vw); }

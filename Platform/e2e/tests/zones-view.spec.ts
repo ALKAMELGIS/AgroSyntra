@@ -38,6 +38,9 @@ test("productivity report: a choice shows where and how much; Undo steps back; D
   await expect(def).toBeDisabled();
   await expect(page.locator(".zv-info")).toHaveCount(0);
 
+  // the map keeps its size whatever is chosen beside it (it used to grow with the side column and re-fit, blurring)
+  const mapBox = () => page.locator(".fp-report .fd-preview").evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  const h0 = await mapBox();
   // a stability part → the map box says how much and where, the card's own reset wakes up
   const chips = page.locator(".ps-card").first().locator(".ps-chips button[aria-pressed]");
   await chips.first().click();
@@ -73,6 +76,7 @@ test("productivity report: a choice shows where and how much; Undo steps back; D
   const stalk = page.locator(".ps-stalks button:not([disabled])").first();
   await stalk.click();
   await expect(page.locator(".zv-cap-title")).toContainText("Season");
+  expect(await mapBox(), "the map keeps its height").toBe(h0);
   await expect(page.locator(".ps-card").nth(1).locator(".ps-reset")).toBeEnabled();
   await page.locator(".ps-card").nth(1).locator(".ps-reset").click();
   await expect(page.locator(".zv-cap-title")).not.toContainText("Season");
