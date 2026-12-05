@@ -653,6 +653,19 @@
 .fd-zone-keys button.is-dim { opacity: .35; }
 .fd-zone-keys button.is-on { box-shadow: 0 0 0 1.5px #fff; }
 .fd-zone-keys button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* the map key as chips, like the stability card's: each zone's colour and its share; a tap shows that zone */
+.fd-preview-legend--keys { padding: 4px; gap: 4px; background: rgba(255, 255, 255, .96); color: var(--text, #14201A); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); backdrop-filter: none; }
+.fd-keychips { display: flex; align-items: center; gap: 4px; }
+.fd-keychips button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid #E3E7E3; border-radius: 999px;
+  background: #F4F6F3; color: #14201A; font: 600 12px/1 inherit; cursor: pointer; }
+.fd-keychips button:hover { background: #fff; border-color: #C9D0CA; }
+.fd-keychips button[aria-pressed="true"] { background: #E3F0E8; border-color: #167046; }
+.fd-keychips button:focus-visible { outline: 2px solid #167046; outline-offset: 1px; }
+.fd-keychips i { width: 9px; height: 9px; border-radius: 2px; }
+.fd-keychips .fd-keychips-reset { width: 26px; padding: 0; justify-content: center; border-color: #167046; background: #fff; }
+.fd-preview-legend--keys .fd-edges-toggle { color: #14201A; margin: 0; }
+.fd-preview-legend--keys .fd-edges-toggle:hover { background: #EEF1ED; }
+@media (pointer: coarse) { .fd-keychips button { height: 32px; } .fd-keychips .fd-keychips-reset { width: 32px; } }
 /* the zone borders' eye toggle, inside the layer legend (gis/FieldScenePreview) */
 .fd-edges-key { position: absolute; left: 10px; bottom: 10px; z-index: 5; padding: 3px; border-radius: 99px; background: rgba(14, 18, 16, .78); color: #fff; backdrop-filter: blur(6px); }
 .fd-edges-toggle { width: 22px; height: 22px; display: grid; place-items: center; margin-inline: 0 -5px; border: none; border-radius: 99px; background: none; color: inherit; cursor: pointer; opacity: .75; }

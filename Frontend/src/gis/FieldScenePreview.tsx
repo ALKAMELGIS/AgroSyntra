@@ -19,6 +19,8 @@ type Props = {
   corners: Corners | null;
   ramp?: string;
   rampLabels?: [string, string];
+  /** Keys that replace the ramp in the legend (e.g. clickable zone chips with their share of the field). */
+  legendKeys?: ReactNode;
   /** Legend title (e.g. NDMI · Oct 10, 2026) — matches main map gis-legend. */
   legendTitle?: string;
   showLegend?: boolean;
@@ -67,6 +69,7 @@ export function FieldScenePreview({
   corners,
   ramp,
   rampLabels = ["0.0", "0.9"],
+  legendKeys,
   legendTitle,
   showLegend = false,
   overlayOpacity = 0.82,
@@ -380,6 +383,7 @@ export function FieldScenePreview({
         </div>
       )}
       {hasLegend ? (
+        legendKeys ? <div className="fd-preview-legend fd-preview-legend--keys">{legendKeys}{edgesToggle}</div> :
         <div className="fd-preview-legend" title={legendTitle ?? label}>
           <span className="num">{rampLabels[0]}</span>
           {hasEdges && zoneColors?.length ? (

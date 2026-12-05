@@ -269,6 +269,25 @@ export function ReportPage({ field, fields, zoneMaps, onOpenZones }: { field: Fi
             zoneColors={Array.from({ length: zm.n_zones }, (_, i) => zoneColor(i + 1, zm.n_zones))}
             ramp={zv.view.mode === "classes" || zv.view.season >= 0 || shapes ? zoneRampCss(zm.n_zones) : PRODUCTIVITY_RAMP} rampLabels={["Low", "High"]} showLegend overlayOpacity={1}
             overlayResampling={overlay && !(zv.view.mode === "smooth" && zv.view.season < 0) ? "nearest" : "linear"}
+            legendKeys={classes.length ? (
+              <span className="fd-keychips" role="group" aria-label={L("Productivity zones: tap one to see it on the map", "مناطق الإنتاجية: اضغط واحدة لتراها على الخريطة")}>
+                {classes.map((c) => {
+                  const on = selKs(zv.view.sel).includes(c.cls);
+                  const pct = grid && zv.view.season >= 0 ? seasonShares?.[c.cls - 1]?.pct ?? c.pct : c.pct;
+                  return (
+                    <button key={c.cls} type="button" aria-pressed={on} title={`${c.name} · ${num(c.area, 1)} ${ha}`} aria-label={`${c.name} · ${num(pct, 0)}%`}
+                      onClick={() => zv.pickClass(c.cls)}>
+                      <i style={{ background: zoneColor(c.cls, zm.n_zones) }} /><span className="num">{num(pct, 0)}%</span>
+                    </button>
+                  );
+                })}
+                {zv.view.sel?.type === "zone" && (
+                  <button type="button" className="fd-keychips-reset" onClick={zv.clearSel} aria-label={L("Show the whole field", "إظهار الحقل كاملاً")} title={L("Show the whole field", "إظهار الحقل كاملاً")}>
+                    <RotateCcw size={12} aria-hidden />
+                  </button>
+                )}
+              </span>
+            ) : undefined}
             placeholder={zm.image_url && !src && !overlay ? <span className="spinner" /> : undefined}
             topLeft={<ZoneViewCaption zm={zm} view={zv.view} where={where} season={grid?.seasons[zv.view.season]?.label ?? null} />} />
           <div className="zvb" role="toolbar" aria-label={L("Map view", "عرض الخريطة")}>
