@@ -19,12 +19,12 @@ export function savedModel(): ModelId {
 }
 export function saveModel(m: ModelId) { try { localStorage.setItem(MODEL_KEY, m); } catch { /* private mode */ } }
 
-const CURRENT = ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "precipitation", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "is_day"];
-const HOURLY = ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "precipitation", "precipitation_probability", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "et0_fao_evapotranspiration"];
+const CURRENT = ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "precipitation", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "is_day", "pressure_msl"];
+const HOURLY = ["temperature_2m", "apparent_temperature", "relative_humidity_2m", "precipitation", "precipitation_probability", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "et0_fao_evapotranspiration", "pressure_msl", "cape"];
 const DAILY = ["weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_sum", "precipitation_probability_max", "et0_fao_evapotranspiration"];
 
-export type Current = { time: number; t: number; feels: number; rh: number; rain: number; code: number; cloud: number; wind: number; dir: number; gust: number | null; isDay: boolean };
-export type Hourly = { time: number[]; t: number[]; feels: number[]; rh: number[]; rain: number[]; prob: (number | null)[]; code: number[]; cloud: number[]; wind: number[]; dir: number[]; gust: (number | null)[]; et0: number[] };
+export type Current = { time: number; t: number; feels: number; rh: number; rain: number; code: number; cloud: number; wind: number; dir: number; gust: number | null; isDay: boolean; pressure: number | null };
+export type Hourly = { time: number[]; t: number[]; feels: number[]; rh: number[]; rain: number[]; prob: (number | null)[]; code: number[]; cloud: number[]; wind: number[]; dir: number[]; gust: (number | null)[]; et0: number[]; pressure: (number | null)[]; cape: (number | null)[] };
 export type Daily = { time: number[]; code: number[]; tmax: number[]; tmin: number[]; rain: number[]; prob: (number | null)[]; et0: number[] };
 export type Place = { lat: number; lon: number; utcOffset: number; current: Current; hourly: Hourly; daily: Daily; nowIndex: number };
 
@@ -38,7 +38,7 @@ function parse(r: Raw): Place {
   const hourly: Hourly = {
     time: z(h.time), t: z(h.temperature_2m), feels: z(h.apparent_temperature), rh: z(h.relative_humidity_2m), rain: z(h.precipitation),
     prob: h.precipitation_probability ?? [], code: z(h.weather_code), cloud: z(h.cloud_cover), wind: z(h.wind_speed_10m), dir: z(h.wind_direction_10m),
-    gust: h.wind_gusts_10m ?? [], et0: z(h.et0_fao_evapotranspiration),
+    gust: h.wind_gusts_10m ?? [], et0: z(h.et0_fao_evapotranspiration), pressure: h.pressure_msl ?? [], cape: h.cape ?? [],
   };
   const now = c.time ?? Date.now() / 1000;
   let nowIndex = hourly.time.findIndex((t) => t > now) - 1;
@@ -46,7 +46,7 @@ function parse(r: Raw): Place {
   return {
     lat: r.latitude, lon: r.longitude, utcOffset: r.utc_offset_seconds ?? 0, nowIndex,
     current: { time: now, t: c.temperature_2m, feels: c.apparent_temperature, rh: c.relative_humidity_2m, rain: c.precipitation ?? 0, code: c.weather_code, cloud: c.cloud_cover ?? 0,
-      wind: c.wind_speed_10m, dir: c.wind_direction_10m, gust: c.wind_gusts_10m ?? null, isDay: c.is_day !== 0 },
+      wind: c.wind_speed_10m, dir: c.wind_direction_10m, gust: c.wind_gusts_10m ?? null, isDay: c.is_day !== 0, pressure: c.pressure_msl ?? null },
     hourly,
     daily: { time: z(d.time), code: z(d.weather_code), tmax: z(d.temperature_2m_max), tmin: z(d.temperature_2m_min), rain: z(d.precipitation_sum), prob: d.precipitation_probability_max ?? [], et0: z(d.et0_fao_evapotranspiration) },
   };

@@ -1,13 +1,17 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { anomalyScale, layerOf, rgba, sample, type Grid, type LayerId, type Style } from "./layers";
-import { forecast, type ModelId } from "./openMeteo";
+import { forecast, type ModelId, type Place } from "./openMeteo";
 
 const PAD = 0.3; // the painted canvas reaches 30 % past the map on every side
 const CELL = 4; // painted at a quarter of the screen resolution, smoothed by the browser
 
 type Painted = { west: number; south: number; east: number; north: number };
-export type LayerState = { status: "idle" | "loading" | "ready" | "error"; error?: string; at?: number; extremes?: { lon: number; lat: number; v: number; hi: boolean }[] };
+export type LayerState = {
+  status: "idle" | "loading" | "ready" | "error"; error?: string; at?: number; extremes?: { lon: number; lat: number; v: number; hi: boolean }[];
+  /** the model points inside the map view and the view's bounds: what the analysis is computed on */
+  inView?: Place[]; bounds?: { west: number; south: number; east: number; north: number };
+};
 
 /**
  * The weather layer over the map: one grid request per view and model when the map stops (debounced, stale requests
@@ -35,7 +39,7 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     const a = map.project([p.west, p.north]), b = map.project([p.east, p.south]);
     Object.assign(c.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` });
     const def = layerOf(lid.current);
-    setLabels(extremes.current.map((e) => { const q = map.project([e.lon, e.lat]); return { x: q.x, y: q.y, hi: e.hi, text: `${e.v.toFixed(def.unit === "mm/h" ? 2 : 0)}${def.unit === "%" ? " %" : def.unit === "°C" ? "°" : ""}` }; }));
+    setLabels(extremes.current.map((e) => { const q = map.project([e.lon, e.lat]); return { x: q.x, y: q.y, hi: e.hi, text: `${e.v.toFixed(def.unit === "mm/h" ? 2 : 0)}${def.unit === "%" ? " %" : def.unit === "°C" ? "°" : def.unit === "hPa" ? " hPa" : ""}` }; }));
   };
 
   const paint = () => {
@@ -71,16 +75,19 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     painted.current = { west: tl.lng, north: tl.lat, east: br.lng, south: br.lat };
     // label the warmest and coolest points in view (anomaly layers)
     extremes.current = [];
-    if (def.kind === "anomaly") {
+    if (def.kind === "anomaly" || def.kind === "scale") {
       const b = map.getBounds();
-      const inView = g.places.map((p, i) => ({ p, v: vals[i] })).filter(({ p }) => b.contains([p.lon, p.lat]));
+      const inView = g.places.map((p, i) => ({ p, v: vals[i] })).filter(({ p, v }) => Number.isFinite(v) && b.contains([p.lon, p.lat]));
       if (inView.length > 1) {
         const hi = inView.reduce((m, x) => (x.v > m.v ? x : m)), lo = inView.reduce((m, x) => (x.v < m.v ? x : m));
         if (hi.v !== lo.v) extremes.current = [{ lon: hi.p.lon, lat: hi.p.lat, v: hi.v, hi: true }, { lon: lo.p.lon, lat: lo.p.lat, v: lo.v, hi: false }];
       }
     }
     place();
-    cb.current({ status: "ready", at: Date.now(), extremes: extremes.current });
+    const vb = map.getBounds();
+    const inside = g.places.filter((p) => vb.contains([p.lon, p.lat]));
+    cb.current({ status: "ready", at: Date.now(), extremes: extremes.current, inView: inside.length >= 2 ? inside : g.places,
+      bounds: { west: vb.getWest(), south: vb.getSouth(), east: vb.getEast(), north: vb.getNorth() } });
   };
 
   // fetch the grid when the map stops (debounced); cancel the stale request
@@ -92,7 +99,7 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
       ctl = new AbortController();
       const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
       const tl = map.unproject([-W * PAD, -H * PAD]), br = map.unproject([W * (1 + PAD), H * (1 + PAD)]);
-      const cols = 9, rows = Math.max(4, Math.min(9, Math.round(9 * (H / Math.max(1, W)))));
+      const cols = 16, rows = Math.max(6, Math.min(16, Math.round(16 * (H / Math.max(1, W))))); // up to 256 model points: fronts and hotspots show
       const west = tl.lng, east = br.lng, north = Math.min(85, tl.lat), south = Math.max(-85, br.lat);
       const pts: [number, number][] = [];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) pts.push([west + ((east - west) * c) / (cols - 1), south + ((north - south) * r) / (rows - 1)]);

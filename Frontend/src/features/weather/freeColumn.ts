@@ -17,6 +17,15 @@ export function useFreeColumn(host: HTMLElement | null, active: boolean) {
       const el = col.current;
       if (!el) return;
       const m = host.getBoundingClientRect();
+      // a side panel lying over the map's left edge (the fields list, a field page): the column starts after it
+      let inset = 0;
+      for (const o of document.querySelectorAll<HTMLElement>(".wx-explorer, .wx-detail, .fdx, [data-map-cover]")) {
+        if (o.contains(host)) continue;
+        const r = o.getBoundingClientRect(), s = getComputedStyle(o);
+        if (s.display === "none" || s.visibility === "hidden" || r.width < 40 || r.height < m.height * 0.5) continue;
+        if (r.left <= m.left + 4 && r.right > m.left && r.right < m.left + m.width * 0.6) inset = Math.max(inset, r.right - m.left);
+      }
+      el.style.setProperty("--wt-left", `${Math.round(inset)}px`);
       const left = m.left + el.offsetLeft, right = left + el.offsetWidth;
       const gap = 8;
       // horizontal bands taken by other chrome over the column's x-range

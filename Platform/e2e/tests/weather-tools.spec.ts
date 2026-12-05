@@ -161,6 +161,18 @@ for (const lang of ["en", "ar"] as const) {
     expect(calls.length).toBe(settled);
     await page.mouse.up();
     await expect.poll(() => calls.length, { timeout: 5000 }).toBe(settled + 1);
+    // the analysis of the view: where / when / how strong, the wet cells flagged as forecast heavy rain with their rule
+    if (!(await page.getByTestId("wt-analysis-btn").isVisible())) await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
+    await page.getByTestId("wt-analysis-btn").click();
+    const an = page.getByTestId("wt-analysis");
+    await expect(an).toBeVisible();
+    await expect(an).toContainText(T("Next 24 hours", "الساعات الـ24 القادمة"));
+    await expect(an.locator(".wa-risks li").filter({ hasText: T("Heavy rain", "مطر غزير") })).toHaveCount(1);
+    await expect(an.locator(".wa-risks li .wa-when.forecast").first()).toBeVisible();
+    await expect(an.locator(".wa-chart")).toBeVisible();
+    await page.screenshot({ path: `test-results/wt-analysis-${lang}-${info.project.name}.png` });
+    await an.getByRole("button", { name: T("Close", "إغلاق") }).click();
+    await expect(an).toHaveCount(0);
     await page.screenshot({ path: `test-results/wt-${lang}-${info.project.name}.png` });
 
     // point tool: pin + card; Esc clears

@@ -1,14 +1,15 @@
 import type { Map as MlMap } from "maplibre-gl";
-import { ChevronDown, Cloud, CloudRain, CloudSun, Droplet, Droplets, Leaf, LocateFixed, RefreshCw, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, X, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronDown, Cloud, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, LocateFixed, RefreshCw, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
-import { DEFAULT_STYLE, LAYERS, layerOf, type LayerDef, type LayerId, type Style } from "./layers";
+import { DEFAULT_STYLE, LAYERS, layerOf, scaleColor, type LayerDef, type LayerId, type Style } from "./layers";
 import { forecast, MODELS, savedModel, type ModelId, type Place } from "./openMeteo";
 import { diseaseFor } from "./rules";
 import { clock, DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
+import { WeatherAnalysis } from "./WeatherAnalysis";
 import { usePlaceName } from "@/lib/places";
 import "./weather-tools.css";
 
@@ -19,11 +20,16 @@ function load(): Saved {
   return { layer: "temperature", style: DEFAULT_STYLE };
 }
 /** each layer's button in the rail: its icon on its own colours (the legend's), so the column reads at a glance */
-const ICON: Record<LayerId, LucideIcon> = { temperature: Thermometer, wind: Wind, rain: CloudRain, clouds: Cloud, humidity: Droplet, et0: Droplets, heat: ThermometerSun, frost: Snowflake, disease: Leaf, spray: SprayCan };
+const ICON: Record<LayerId, LucideIcon> = { temperature: Thermometer, wind: Wind, rain: CloudRain, clouds: Cloud, humidity: Droplet, pressure: Gauge, et0: Droplets, heat: ThermometerSun, frost: Snowflake, disease: Leaf, spray: SprayCan };
 /** each layer's own hue: the icon's colour in the rail, its fill when chosen */
-const HUE: Record<LayerId, string> = { temperature: "#E4572E", wind: "#7B5EA7", rain: "#2E7FC0", clouds: "#7D8790", humidity: "#2B9FB5", et0: "#C98A04", heat: "#D9480F", frost: "#3B82C4", disease: "#3E8E41", spray: "#C2410C" };
+const HUE: Record<LayerId, string> = { temperature: "#E4572E", wind: "#7B5EA7", rain: "#2E7FC0", clouds: "#7D8790", humidity: "#2B9FB5", pressure: "#5B4FB8", et0: "#C98A04", heat: "#D9480F", frost: "#3B82C4", disease: "#3E8E41", spray: "#C2410C" };
 /** the key's bar: low at the bottom, high at the top */
-function keyRamp(d: LayerDef): string {
+function keyRamp(d: LayerDef, lo?: number, hi?: number): string {
+  if (d.stops) { // the part of the fixed scale the view spans, so the key's colours are the map's
+    const a = lo ?? d.stops[0][0], b = hi ?? d.stops[d.stops.length - 1][0];
+    const c = Array.from({ length: 7 }, (_, i) => `rgb(${scaleColor(d.stops!, a + ((b - a) * i) / 6).join(",")})`);
+    return `linear-gradient(0deg, ${c.join(", ")})`;
+  }
   if (d.pair) return `linear-gradient(0deg, ${d.pair[1]}, #F2F2EE 50%, ${d.pair[0]})`;
   const c = d.legend.map(([x]) => x).filter((x) => x !== "transparent");
   return `linear-gradient(0deg, ${(c.length > 1 ? c : ["#F2F4F2", ...c]).join(", ")})`;
@@ -74,6 +80,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
   const [layerState, setLayerState] = useState<LayerState>({ status: "idle" });
   const [reload, setReload] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
 
   // ── point tool ──
   const [pins, setPins] = useState<Pin[]>([]);
@@ -132,7 +139,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
           return (
             <span className={`wt-key${rail ? " is-beside-rail" : ""}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
               <span className="wt-key-labels num" dir="ltr"><b>{top}</b>{d.unit && <small>{d.unit}</small>}<b>{bottom}</b></span>
-              <i className="wt-key-bar" style={{ background: keyRamp(d) }} />
+              <i className="wt-key-bar" style={{ background: keyRamp(d, lo, hi) }} />
             </span>
           );
         })()}
@@ -153,6 +160,9 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             <button type="button" className={`wt-rail-btn wt-rail-set wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point}
               onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else setRail(false); }}
               aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={14} aria-hidden /></button>
+            <button type="button" className={`wt-rail-btn wt-rail-set${analysisOpen ? " is-on" : ""}`} aria-pressed={analysisOpen} data-testid="wt-analysis-btn"
+              onClick={() => { if (!live) setLive(true); setAnalysisOpen((v) => !v); }}
+              aria-label={L("Weather analysis of this view", "تحليل الطقس للمنطقة الظاهرة")} title={L("Weather analysis: where, when, how strong, what to watch", "تحليل الطقس: أين، متى، ما الشدة، ماذا نتابع")}><BarChart3 size={14} aria-hidden /></button>
           </span>
         )}
       </span>
@@ -178,7 +188,10 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                 {layerState.status === "error" && <small className="wt-status">{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></small>}
               </div>
             )}
-            {point && pin && (
+            {live && analysisOpen && layerState.inView && layerState.bounds && (
+              <WeatherAnalysis map={map} places={layerState.inView} bounds={layerState.bounds} model={model} at={layerState.at} onClose={() => setAnalysisOpen(false)} />
+            )}
+            {!analysisOpen && point && pin && (
               <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
                 <header className="wt-card-head">
                   <CardTitle lon={pin.lon} lat={pin.lat} field={fields.find((f) => pin.lon >= f.bbox[0] && pin.lon <= f.bbox[2] && pin.lat >= f.bbox[1] && pin.lat <= f.bbox[3])?.name} />
@@ -195,7 +208,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
                   </>}
               </section>
             )}
-            {live && !(point && pin) && (
+            {live && !analysisOpen && !(point && pin) && (
               selected ? (
                 <section className={`wt-card ${expanded ? "is-open" : ""}`} aria-label={L("Weather of the field", "طقس الحقل")} data-testid="wt-field-card">
                   <header className="wt-card-head">

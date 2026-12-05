@@ -10,7 +10,7 @@
 
 /* the map tools are on the physical right in both directions, the layer chip at top left and the image dates along the bottom:
    the weather column sits on the left between them and scrolls inside when tall */
-.wt-cards { position: absolute; left: 12px; top: var(--wt-top, 68px); width: min(330px, calc(100% - 84px)); max-height: calc(100% - var(--wt-top, 68px) - var(--wt-bottom, 260px)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; scrollbar-width: thin; }
+.wt-cards { position: absolute; left: calc(var(--wt-left, 0px) + 12px); top: var(--wt-top, 68px); width: min(330px, calc(100% - 84px)); max-height: calc(100% - var(--wt-top, 68px) - var(--wt-bottom, 260px)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; scrollbar-width: thin; }
 .wt-card, .wt-hint, .wt-bar { pointer-events: auto; flex: none; }
 .wt-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md, 0 6px 20px rgba(16,24,40,.14)); font-size: 13px; }
 .wt-hint { margin: 0; align-self: flex-start; padding: 8px 12px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.15)); }
@@ -81,13 +81,13 @@
 .wt-status { color: var(--text-3); font-size: 11px; }
 /* tablets and phones: clear of the field list's edge button; the card shows now + spraying until it is opened */
 @media (max-width: 1024px) {
-  .wt-cards { left: 56px; width: min(330px, calc(100% - 120px)); }
+  .wt-cards { left: calc(var(--wt-left, 0px) + 56px); width: min(330px, calc(100% - 120px)); }
   .wt-card:not(.is-open) .wt-risks, .wt-card:not(.is-open) .wt-facts, .wt-card:not(.is-open) .wt-now-facts { display: none; }
   .wt-status { display: none; }
 }
 /* phones: a small column — one line of layer controls, the legend as swatches, and a two-line card */
 @media (max-width: 640px) {
-  .wt-cards { --wt-top: 62px; left: 56px; width: min(250px, calc(100% - 116px)); gap: 6px; }
+  .wt-cards { --wt-top: 62px; left: calc(var(--wt-left, 0px) + 56px); width: min(250px, calc(100% - 116px)); gap: 6px; }
   .wt-bar { padding: 6px 8px; gap: 4px; border-radius: 12px; }
   .wt-bar-row { gap: 4px; }
   .wt-bar select { height: 28px; padding: 0 4px; font-size: 12px; border-radius: 7px; }
@@ -210,3 +210,40 @@
 .gis-controls .wt-rail-btn:hover { transform: scale(1.05); }
 .wt-key.is-beside-rail { right: calc(100% + 48px); }
 @media (pointer: coarse) { .gis-controls .wt-rail-btn { width: 34px; height: 34px; } .wt-key.is-beside-rail { right: calc(100% + 52px); } }
+
+/* ── weather analysis card: where / when / how strong / to watch, from the view's own model points ── */
+.wa { gap: 10px; max-height: calc(100cqh - 120px); overflow-y: auto; }
+.wa h4 { margin: 2px 0 0; display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.wa h4 small { font-weight: 500; color: var(--text-3); }
+.wa-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.wa-rows > div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: baseline; }
+.wa-rows dt { font-size: 12px; color: var(--text-3); }
+.wa-rows dd { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.wa-rows dd small { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.wa-rows dd > span { flex-basis: 100%; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.wa-where { padding: 0; border: 0; background: none; color: var(--accent-strong, #1E6B47); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; }
+.wa-where:hover { color: var(--text); }
+.wa-trend { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: var(--surface-sunken); }
+.wa-seg { display: flex; gap: 4px; }
+.wa-seg button { flex: 1; height: 28px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.wa-seg button[aria-pressed="true"] { border-color: var(--accent, #167046); color: var(--text); font-weight: 600; }
+.wa-chart { width: 100%; height: auto; display: block; }
+.wa-band { fill: color-mix(in srgb, var(--accent, #167046) 16%, transparent); }
+.wa-line { fill: none; stroke: var(--accent, #167046); stroke-width: 2; stroke-linejoin: round; }
+.wa-bar { fill: #2E7FC0; }
+.wa-now { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; }
+.wa-ax { font-size: 9px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.wa-risks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wa-risks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); border-inline-start: 3px solid #E8A33A; font-size: 12.5px; }
+.wa-risks li.lv2 { border-inline-start-color: #C2410C; }
+.wa-risks li b { font-weight: 600; }
+.wa-risks li small { color: var(--text-3); }
+.wa-when { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.wa-when.now { background: #FDE7D9; color: #9A3412; }
+.wa-when.forecast { background: var(--surface-sunken); color: var(--text-2); }
+.wa-calm { margin: 0; font-size: 12.5px; color: var(--text-2); }
+.wa-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.wa-foot small { font-size: 11px; color: var(--text-3); line-height: 1.45; }
+.wa-ai { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.wa-ai:hover { border-color: var(--accent, #167046); }
+@media (max-width: 520px) { .wa-rows > div { grid-template-columns: 1fr; gap: 0; } .wa-rows dd { font-size: 13px; } }
