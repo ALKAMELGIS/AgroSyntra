@@ -29,25 +29,27 @@ async function expectApart(page: Page, sel: string) {
 }
 
 for (const ar of [false, true]) {
-  test(`status gauges (${ar ? "AR" : "EN"}): one slim bar: four readings with live icons, the actions at its end; nothing overlaps`, async ({ page }) => {
+  test(`status gauges (${ar ? "AR" : "EN"}): four readings, each a figure on a bar that says why, the actions at the end; nothing overlaps`, async ({ page }) => {
     await openStatus(page, ar);
     const cards = page.locator(".sg-card");
     await expect(cards).toHaveCount(4);
     for (const label of ar ? ["ماء التربة", "NDVI", "المعدل المتغير", "الطقس الآن"] : ["Soil water", "NDVI", "VRA potential", "Weather now"]) {
       await expect(page.locator(".sg-label", { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
     }
-    // each reading has its live icon, drawn from the reading itself
+    // each reading has its icon and its bar
     for (const kind of ["soil", "ndvi", "vra", "sky"]) await expect(page.locator(`.sg-icon[data-kind="${kind}"]`)).toHaveCount(1);
     await expect(page.locator('.sg-icon[data-kind="vra"]')).toHaveAttribute("data-zones", /^[1-3]$/, { timeout: 20_000 });
     await expect(page.locator('.sg-icon[data-kind="sky"]')).toHaveAttribute("data-sky", /^(sun|cloud|rain|wind)$/);
+    await expect(page.locator(".sg-card .sg-bar")).toHaveCount(4);
+    await expect(page.locator(".sg-bar--hours i")).toHaveCount(14);
     await expect(page.locator(".sg-add, .sg-crop")).toHaveCount(1);
     await expect(page.locator(".fv")).toHaveCount(0); // the old sentence banner is gone
     await expectApart(page, ".sg-card");
-    await expectApart(page, ".sg-side > button");
+    await expectApart(page, ".sg-side button");
     for (const card of await page.locator(".sg-main").all()) expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth), "reading spills").toBeLessThanOrEqual(1);
     // compact: the readings in one row on a wide screen, never taller than the readings two by two plus the actions
     const h = await page.locator(".sg").evaluate((e) => e.getBoundingClientRect().height);
-    expect(h).toBeLessThanOrEqual(page.viewportSize()!.width >= 1100 ? 140 : 220);
+    expect(h).toBeLessThanOrEqual(page.viewportSize()!.width >= 1100 ? 170 : 280);
     // the actions answer by name even when only their icon shows
     await expect(page.getByRole("button", { name: ar ? "اسأل عن هذا الحقل" : "Ask about this field" })).toBeVisible();
     await expectNoHorizontalScroll(page);

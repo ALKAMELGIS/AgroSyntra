@@ -1,24 +1,40 @@
-/* ---------- field Status: one slim bar, four readings with live icons, the actions at its end */
+/* ---------- field Status: four readings, each a figure on a small bar that says why, the actions at the end */
 .sg-wrap { container-type: inline-size; }
-.sg { display: flex; align-items: stretch; min-height: 72px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
-  color: var(--text); overflow: hidden; }
-.sg-gauges { flex: 1 1 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; }
-.sg-card { display: flex; min-width: 0; border-inline-end: 1px solid var(--border); }
-.sg-card.is-warn { background: color-mix(in srgb, #F79009 7%, var(--surface)); }
-.sg-main { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 16px; border: 0; background: transparent;
+.sg { display: flex; align-items: stretch; gap: 10px; color: var(--text); }
+.sg-gauges { flex: 1 1 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.sg-card { display: flex; min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+/* what needs you: a coloured edge on the start side, nothing else */
+.sg-card.is-warn { border-inline-start: 3px solid var(--sg-edge); }
+.sg-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 16px; border: 0; background: transparent;
   color: inherit; font: inherit; text-align: start; }
 button.sg-main { cursor: pointer; transition: background-color .2s; }
 button.sg-main:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.sg-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sg-label { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.sg-value { font-size: 20px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sg-tag { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sg-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sg-icon { flex: none; display: grid; place-items: center; color: var(--text-3); }
+.sg-label { min-width: 0; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-tag { margin-inline-start: auto; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sg-value { font-size: 24px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sg-note { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* the actions */
-.sg-side { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
-.sg-side > button { flex: none; height: 40px; border-radius: 10px; font: inherit; cursor: pointer; }
+/* the bars: soil water against the refill line, NDVI on its ramp, the zones, today's spray hours */
+.sg-bar { position: relative; display: flex; gap: 2px; height: 6px; border-radius: 3px; background: var(--surface-sunken); }
+.sg-bar-ok { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 3px 3px 0; background: color-mix(in srgb, #1E7B4C 16%, transparent); }
+.sg-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.sg-bar-tick { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.sg-bar--ramp { background: linear-gradient(90deg, #D73027, #FC8D59, #FEE08B, #91CF60, #1A9850); }
+.sg-bar-mark { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px var(--text); }
+.sg-bar--split, .sg-bar--hours { background: none; }
+.sg-bar--split i, .sg-bar--hours i { display: block; min-width: 0; border-radius: 2px; }
+.sg-bar--hours i { flex: 1; background: var(--surface-sunken); }
+.sg-bar--hours i.is-ok { background: color-mix(in srgb, #1E7B4C 30%, var(--surface)); }
+.sg-bar--hours i.is-no { background: #E8A33A; }
+.sg-bar--hours i[data-now] { box-shadow: 0 0 0 1.5px var(--text); }
+
+/* the actions: the one primary action, then three icons under it */
+.sg-side { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.sg-side-icons { display: flex; justify-content: space-between; gap: 6px; }
+.sg-side button { flex: none; height: 40px; border-radius: 10px; font: inherit; cursor: pointer; }
 .sg-go { padding: 0 16px; border: 0; background: var(--accent); color: #fff; font-size: 14px !important; font-weight: 500; white-space: nowrap; }
 .sg-go:hover { background: var(--accent-strong); }
 .sg-add, .sg-ask { width: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
@@ -29,65 +45,23 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
 .sg-crop b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-crop small { font-size: 11px; color: var(--text-3); }
 
-/* ---------- live icons: calm, looping motion; a spring on entry and on hover */
-.sg-icon { flex: none; overflow: visible; animation: sgi-in .7s cubic-bezier(.34, 1.56, .64, 1) backwards; transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-button.sg-main:hover .sg-icon { transform: scale(1.12); }
-.sg-card:nth-child(2) .sg-icon { animation-delay: .06s; } .sg-card:nth-child(3) .sg-icon { animation-delay: .12s; } .sg-card:nth-child(4) .sg-icon { animation-delay: .18s; }
-.sgi-bob, .sgi-shadow, .sgi-sway, .sgi-spin, .sgi-stalk, .sgi-gust { transform-box: fill-box; }
-.sgi-bob { animation: sgi-bob 2.8s cubic-bezier(.45, 0, .55, 1) infinite; transform-origin: center; }
-.sgi-shadow { animation: sgi-shadow 2.8s cubic-bezier(.45, 0, .55, 1) infinite; transform-origin: center; }
-.sgi-wave { animation: sgi-wave 2.4s linear infinite; }
-.sgi-sway { animation: sgi-sway 3.6s cubic-bezier(.45, 0, .55, 1) infinite; transform-origin: 10% 95%; }
-.sgi-zone { animation: sgi-zone 3.6s cubic-bezier(.45, 0, .55, 1) infinite; }
-.sgi-stalk { animation: sgi-stalk 3.4s cubic-bezier(.45, 0, .55, 1) infinite; transform-origin: 50% 100%; }
-.sgi-d1 { animation-delay: .7s; } .sgi-d2 { animation-delay: 1.4s; }
-.sgi-zone.sgi-d1 { animation-delay: 1.2s; } .sgi-zone.sgi-d2 { animation-delay: 2.4s; }
-.sgi-live { animation: sgi-live 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
-.sgi-spin { animation: sgi-spin 18s linear infinite; transform-origin: center; }
-.sgi-glow { animation: sgi-glow 3s cubic-bezier(.45, 0, .55, 1) infinite; }
-.sgi-drift { animation: sgi-drift 5s cubic-bezier(.45, 0, .55, 1) infinite; }
-.sgi-rain { animation: sgi-rain 1.1s linear infinite; }
-.sgi-gust { animation: sgi-gust 2.2s cubic-bezier(.45, 0, .55, 1) infinite; transform-origin: left center; }
-@keyframes sgi-in { from { transform: scale(.55) translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes sgi-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-@keyframes sgi-shadow { 0%, 100% { transform: scaleX(1); opacity: .2; } 50% { transform: scaleX(.72); opacity: .08; } }
-@keyframes sgi-wave { to { transform: translateX(-16px); } }
-@keyframes sgi-sway { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(3deg) scale(1.03); } }
-@keyframes sgi-zone { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
-@keyframes sgi-stalk { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-@keyframes sgi-live { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
-@keyframes sgi-spin { to { transform: rotate(360deg); } }
-@keyframes sgi-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(252, 196, 25, 0)); } 50% { filter: drop-shadow(0 0 3px rgba(252, 196, 25, .75)); } }
-@keyframes sgi-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2px); } }
-@keyframes sgi-rain { 0% { transform: translateY(-2px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(4px); opacity: 0; } }
-@keyframes sgi-gust { 0%, 100% { transform: translateX(0); opacity: 1; } 50% { transform: translateX(3px); opacity: .6; } }
-@media (prefers-reduced-motion: reduce) {
-  .sg-icon, .sg-icon * { animation: none !important; transition: none !important; }
-}
-
-/* ---------- a panel: the four readings stay on one row, the actions in a thin row underneath */
-@container (max-width: 940px) {
+/* ---------- a panel: the four readings stay on one row, the actions in a row underneath */
+@container (max-width: 1040px) {
   .sg { flex-direction: column; }
-  .sg-card:last-child { border-inline-end: 0; }
-  .sg-main { min-height: 64px; gap: 10px; padding: 0 12px; }
-  .sg-value { font-size: 18px; }
-  .sg-side { padding: 8px 12px; border-top: 1px solid var(--border); }
-  .sg-go { flex: 1 1 auto !important; }
-  .sg-crop { flex: 1 1 auto !important; max-width: none; }
+  .sg-main { padding: 10px 12px; gap: 6px; }
+  .sg-value { font-size: 20px; }
+  .sg-side { flex-direction: row; align-items: center; }
+  .sg-side-icons { gap: 8px; }
+  .sg-go, .sg-crop { flex: 1 1 auto !important; max-width: none; }
 }
-/* ---------- a phone: the readings two by two inside the card, the actions underneath */
+/* ---------- a phone: the readings two by two, the actions underneath */
 @container (max-width: 600px) {
-  .sg { gap: 8px; padding: 12px; }
   .sg-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .sg-card { border: 0; border-radius: 10px; background: var(--surface-sunken); }
-  .sg-card.is-warn { background: color-mix(in srgb, #F79009 10%, var(--surface)); }
-  .sg-main { min-height: 56px; border-radius: 10px; }
-  .sg-value { font-size: 17px; }
-  .sg-side { padding: 0; border-top: 0; }
-  .sg-side > button { height: 44px; }
+  .sg-value { font-size: 19px; }
+  .sg-side button { height: 44px; }
   .sg-add, .sg-ask { width: 44px; }
 }
 @container (max-width: 340px) {
-  .sg-main { padding: 0 8px; gap: 8px; }
+  .sg-main { padding: 10px; }
   .sg-tag { display: none; }
 }
