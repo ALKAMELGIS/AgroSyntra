@@ -336,12 +336,15 @@ export function LiveProgress({ live }: { live: Live }) {
     : run ? L(`Reading ${toolName(run.tool)}${run.field ? ` · ${run.field}` : ""}…`, `يقرأ ${toolName(run.tool)}${run.field ? ` · ${run.field}` : ""}…`)
     : live.steps.length === 0 ? L("Understanding the question…", "يفهم السؤال…")
     : L("Putting the findings together…", "يربط النتائج…");
-  const done = live.steps.filter((s) => s.state === "done").length;
-  const pct = live.phase === "check" || live.phase === "fix" ? 90 : Math.min(85, 12 + done * 12 + (run ? 6 : 0));
   const uniq = [...new Map(live.steps.map((s) => [s.tool + (s.field ?? ""), s])).values()];
   return (
     <div className="adv-live" role="status" aria-live="polite" data-no-i18n>
-      <span className="adv-live-line"><i className="adv-spin" aria-hidden /><span className="adv-live-t">{line}</span><small>{secs} {L("s", "ث")}</small></span>
+      {/* where the answer will appear: three dots and the step in words, a soft light running across it */}
+      <span className="adv-live-line">
+        <span className="adv-dots" aria-hidden><i /><i /><i /></span>
+        <span className="adv-live-t" key={line}>{line}</span>
+      </span>
+      <small className="adv-live-secs num">{secs} {L("s", "ث")}</small>
       {lastDone && live.phase === "read" && <span className="adv-live-found" dir="auto">{toolName(lastDone.tool)}: {lastDone.finding}</span>}
       {uniq.length > 0 && (
         <span className="adv-live-chips">
@@ -353,7 +356,6 @@ export function LiveProgress({ live }: { live: Live }) {
           <span className={`adv-lchip ${live.phase === "check" || live.phase === "fix" ? "is-now" : "is-off"}`}>{L("Number check", "التحقق من الأرقام")}</span>
         </span>
       )}
-      <span className="adv-live-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
       {live.draft && (
         <div className="adv-draft">
           <small>{L("Quick answer from your data · the AI is still checking", "إجابة سريعة من بياناتك · الذكاء الاصطناعي ما زال يتحقق")}</small>
