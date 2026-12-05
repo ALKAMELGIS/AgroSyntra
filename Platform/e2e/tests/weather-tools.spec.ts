@@ -70,6 +70,8 @@ async function stubOpenMeteo(page: Page) {
     const body = lats.map((la, i) => place(la, lons[i], grid ? (["hot", "cold", "wet", "normal"] as const)[i % 4] : "normal", model));
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(body.length === 1 ? body[0] : body) });
   });
+  await page.route(/photon\.komoot\.io\/reverse/, (route: Route) => route.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ features: [{ properties: { type: "city", city: "Habshan", state: "Abu Dhabi Emirate" } }] }) }));
   return calls;
 }
 
@@ -99,6 +101,7 @@ for (const lang of ["en", "ar"] as const) {
     const card = page.getByTestId("wt-field-card");
     await expect(card).toBeVisible();
     await expect(card).toContainText(T(f.name, f.name));
+    await expect(card.getByTestId("wt-place")).toContainText("Habshan, Abu Dhabi Emirate");
     await card.getByRole("button", { name: T("Next hours and days", "الساعات والأيام القادمة") }).click();
     await expect(card.getByTestId("wt-spray")).toContainText(T("Good until", "مناسب حتى"));
     await expect(card).toContainText(T("Heat", "حرارة"));
@@ -111,7 +114,7 @@ for (const lang of ["en", "ar"] as const) {
       await expect(water).toContainText(`${Math.round(m3).toLocaleString(loc)} m³`);
       await expect(water).toContainText(`Kc ${kc.toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
     }
-    await expect(card.locator(".wt-hours li")).toHaveCount(12);
+    await expect(card.locator(".wt-hours li")).toHaveCount(6);
     await expect(card.locator(".wt-days li")).toHaveCount(4);
     expect(await weatherOverlaps(page), "the open card overlaps nothing").toEqual([]);
     await card.getByRole("button", { name: T("Fewer details", "تفاصيل أقل") }).click(); // back to the compact card

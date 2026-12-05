@@ -9,6 +9,7 @@ import { diseaseFor } from "./rules";
 import { clock, DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
+import { usePlaceName } from "@/lib/places";
 import "./weather-tools.css";
 
 const KEY = "ags.wx.tools";
@@ -195,7 +196,7 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
             {point && pin && (
               <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
                 <header className="wt-card-head">
-                  <b className="truncate">{fields.find((f) => pin.lon >= f.bbox[0] && pin.lon <= f.bbox[2] && pin.lat >= f.bbox[1] && pin.lat <= f.bbox[3])?.name ?? L("This point", "هذه النقطة")}</b>
+                  <CardTitle lon={pin.lon} lat={pin.lat} field={fields.find((f) => pin.lon >= f.bbox[0] && pin.lon <= f.bbox[2] && pin.lat >= f.bbox[1] && pin.lat <= f.bbox[3])?.name} />
                   {pin.place && <small className="subtle num">{L("Updated", "حُدّث")} {clock(pin.place, pin.place.current.time)}</small>}
                   <button type="button" className="wt-x" aria-label={L("Close", "إغلاق")} onClick={() => { setPins((ps) => ps.filter((x) => x.id !== pin.id)); setActivePin(null); }}><X size={15} /></button>
                 </header>
@@ -213,14 +214,17 @@ export function WeatherTools({ map, fields, selected, pickRef }: {
               selected ? (
                 <section className={`wt-card ${expanded ? "is-open" : ""}`} aria-label={L("Weather of the field", "طقس الحقل")} data-testid="wt-field-card">
                   <header className="wt-card-head">
-                    <b className="truncate">{selected.name}</b>
+                    <CardTitle lon={(selected.bbox[0] + selected.bbox[2]) / 2} lat={(selected.bbox[1] + selected.bbox[3]) / 2} field={selected.name} />
                     <small className="subtle num" title={SCALE_NOTE()}>{fieldWx.at ? `${L("Updated", "حُدّث")} ${timeNow(fieldWx.at)}` : ""}</small>
                     <button type="button" className="wt-x" aria-expanded={expanded} aria-label={expanded ? L("Fewer details", "تفاصيل أقل") : L("Next hours and days", "الساعات والأيام القادمة")} onClick={() => setExpanded((v) => !v)}>
                       <ChevronDown size={16} style={{ transform: expanded ? "rotate(180deg)" : undefined }} /></button>
                   </header>
                   {fieldWx.error && !sel ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {fieldWx.error} <button type="button" className="wt-link" onClick={() => setTick((x) => x + 1)}><RefreshCw size={12} /> {L("Retry", "إعادة المحاولة")}</button></p>
                     : !sel ? <div className="wt-skel" />
-                    : <FieldBody p={sel} field={selected} expanded={expanded} />}
+                    : <>
+                      <FieldBody p={sel} field={selected} expanded={expanded} />
+                      <footer className="wt-src num"><span dir="ltr">{((selected.bbox[1] + selected.bbox[3]) / 2).toFixed(4)}, {((selected.bbox[0] + selected.bbox[2]) / 2).toFixed(4)}</span><span>Open-Meteo · {L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}</span></footer>
+                    </>}
                 </section>
               ) : null
             )}
@@ -237,7 +241,7 @@ function FieldWork({ p }: { p: Place }) {
   const s = sprayText(p);
   return (
     <dl className="wt-facts wt-facts--row">
-      <div><dt>{L("Spray window", "نافذة الرش")}</dt><dd className={`wt-spray s${s.score * 2}`}>{s.text}</dd></div>
+      <div><dt>{L("Spray window", "نافذة الرش")}</dt><dd className={`wt-spray s${s.score * 2}`} data-testid="wt-spray">{s.text}</dd></div>
       <div><dt>{L("Rain, 3 days", "المطر خلال 3 أيام")}</dt><dd className="num">{mm(rainNext(p, 72))}</dd></div>
       <div><dt>ET₀ {L("today", "اليوم")}</dt><dd className="num">{mm(waterToday(p, null, 0).et0)}</dd></div>
     </dl>
@@ -247,35 +251,42 @@ function FieldWork({ p }: { p: Place }) {
 function FieldBody({ p, field, expanded }: { p: Place; field: FieldT; expanded: boolean }) {
   const crop = field.crops?.[0]?.crop ?? null;
   const model = diseaseFor(crop);
-  const s = sprayText(p);
   const risks = risks3(p, crop);
   const w = waterToday(p, field.latest_ndvi, field.area_ha);
   return (
     <>
       <NowBlock p={p} />
-      <div className={`wt-spray-row s${s.score * 2}`} title={L("Do not spray: rain ≥ 0.2 mm, wind > 20 km/h, gusts > 35, T > 32 °C. Marginal: wind < 3 or > 15, T > 28, gusts > 25", "لا ترش: مطر ≥ 0.2 مم، رياح > 20 كم/س، هبات > 35، حرارة > 32 °م. حدّي: رياح < 3 أو > 15، حرارة > 28، هبات > 25")}>
-        <span>{L("Spraying", "الرش")}</span><b data-testid="wt-spray">{s.text}</b>
-      </div>
-      <div className="wt-risks">
-        <h4>{L("Risks, next 3 days", "المخاطر، الأيام الثلاثة القادمة")}</h4>
-        {risks.length ? (
-          <ul>{risks.map((r, i) => <li key={i} title={r.rule} className={`wt-risk k-${r.kind}`}><i data-level={Math.round(r.v * 4)} /><span>{r.text}</span><small>{r.day} · {riskWord(r.v)}</small></li>)}</ul>
-        ) : <p className="subtle">{L("No heat, frost, heavy rain or disease risk.", "لا خطر حرارة أو صقيع أو مطر غزير أو أمراض.")}</p>}
-      </div>
-      <dl className="wt-facts" data-testid="wt-water">
-        <div title={w.kc != null ? L(`ET₀ × Kc from the NDVI of ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1, 0.15–1.2)`, `ET₀ × Kc من NDVI بتاريخ ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1، بين 0.15 و1.2)`) : undefined}>
-          <dt><Droplets size={13} aria-hidden /> {L("Crop water use today", "استهلاك المحصول للماء اليوم")}</dt>
-          <dd className="num">{w.mm != null ? <>{mm(w.mm)} · {ltrText(`${fmtNum(w.m3!, 0)} m³`)} <small className="subtle">Kc {fmtNum(w.kc!, 2)}</small></> : <span className="subtle">{L(`ET₀ ${fmtNum(w.et0, 1)} mm; no clear NDVI yet for Kc`, `ET₀ ‏${fmtNum(w.et0, 1)} مم؛ لا يوجد NDVI صافٍ بعد لحساب Kc`)}</span>}</dd>
-        </div>
-        <div title={L(model.ruleEn, model.ruleAr)}><dt>{L("Disease model", "نموذج المرض")}</dt><dd>{L(model.en, model.ar)}{crop ? <small className="subtle"> · {crop}</small> : null}</dd></div>
-      </dl>
+      <HoursRow p={p} n={6} />
+      <DaysRows p={p} n={4} />
+      <FieldWork p={p} />
       {expanded && <>
-        <h4>{L("Next 12 hours", "الساعات الـ12 القادمة")}</h4>
-        <HoursRow p={p} n={12} />
-        <h4>{L("4 days", "4 أيام")}</h4>
-        <DaysRows p={p} n={4} />
+        <div className="wt-risks">
+          <h4>{L("Risks, next 3 days", "المخاطر، الأيام الثلاثة القادمة")}</h4>
+          {risks.length ? (
+            <ul>{risks.map((r, i) => <li key={i} title={r.rule} className={`wt-risk k-${r.kind}`}><i data-level={Math.round(r.v * 4)} /><span>{r.text}</span><small>{r.day} · {riskWord(r.v)}</small></li>)}</ul>
+          ) : <p className="subtle">{L("No heat, frost, heavy rain or disease risk.", "لا خطر حرارة أو صقيع أو مطر غزير أو أمراض.")}</p>}
+        </div>
+        <dl className="wt-facts" data-testid="wt-water">
+          <div title={w.kc != null ? L(`ET₀ × Kc from the NDVI of ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1, 0.15–1.2)`, `ET₀ × Kc من NDVI بتاريخ ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1، بين 0.15 و1.2)`) : undefined}>
+            <dt><Droplets size={13} aria-hidden /> {L("Crop water use today", "استهلاك المحصول للماء اليوم")}</dt>
+            <dd className="num">{w.mm != null ? <>{mm(w.mm)} · {ltrText(`${fmtNum(w.m3!, 0)} m³`)} <small className="subtle">Kc {fmtNum(w.kc!, 2)}</small></> : <span className="subtle">{L(`ET₀ ${fmtNum(w.et0, 1)} mm; no clear NDVI yet for Kc`, `ET₀ ‏${fmtNum(w.et0, 1)} مم؛ لا يوجد NDVI صافٍ بعد لحساب Kc`)}</span>}</dd>
+          </div>
+          <div title={L(model.ruleEn, model.ruleAr)}><dt>{L("Disease model", "نموذج المرض")}</dt><dd>{L(model.en, model.ar)}{crop ? <small className="subtle"> · {crop}</small> : null}</dd></div>
+        </dl>
         <p className="wt-note">{SCALE_NOTE()}</p>
       </>}
     </>
+  );
+}
+
+/** The card's title as a weather app gives it: the place ("Habshan, Abu Dhabi Emirate"); over a field, the field's name
+ *  with the place under it. */
+function CardTitle({ lon, lat, field }: { lon: number; lat: number; field?: string }) {
+  const place = usePlaceName(lon, lat);
+  return (
+    <span className="wt-card-title" data-testid="wt-place">
+      <b>{field ?? place ?? L("This point", "هذه النقطة")}</b>
+      {field && place && <small>{place}</small>}
+    </span>
   );
 }

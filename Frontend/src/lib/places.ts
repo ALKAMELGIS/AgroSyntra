@@ -49,3 +49,33 @@ export function usePlaces(q: string, near?: [number, number] | null, limit = 5):
   return out;
 }
 
+
+const nameCache = new Map<string, string>();
+/** The place a point is in, as a weather app names it: "Habshan, Abu Dhabi Emirate" (Photon reverse, OpenStreetMap,
+ *  free, no key). Cached per ~1 km; offline or blocked → null and the card shows the coordinates only. */
+export function usePlaceName(lon: number | null | undefined, lat: number | null | undefined): string | null {
+  const lang = getLang() === "ar" ? "default" : "en";
+  const key = lon == null || lat == null ? "" : `${lang}:${lon.toFixed(2)},${lat.toFixed(2)}`;
+  const [name, setName] = useState<string | null>(() => nameCache.get(key) ?? null);
+  useEffect(() => {
+    if (!key) { setName(null); return; }
+    const hit = nameCache.get(key);
+    if (hit != null) { setName(hit || null); return; }
+    setName(null);
+    const ctl = new AbortController();
+    fetch(`https://photon.komoot.io/reverse?lon=${lon!.toFixed(5)}&lat=${lat!.toFixed(5)}&lang=${lang}&limit=1`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { features?: { properties: Record<string, string | undefined> }[] } | null) => {
+        const pr = j?.features?.[0]?.properties;
+        if (!pr) { nameCache.set(key, ""); return; }
+        const town = pr.city ?? pr.town ?? pr.village ?? pr.district ?? pr.county ?? (pr.type !== "house" && pr.type !== "street" ? pr.name : undefined);
+        const parts = [town, pr.state ?? pr.country].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+        const n = parts.join(", ");
+        nameCache.set(key, n);
+        setName(n || null);
+      })
+      .catch(() => { /* offline or blocked: coordinates only */ });
+    return () => ctl.abort();
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return name;
+}
