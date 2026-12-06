@@ -1,9 +1,9 @@
 import { dominantWind, type Spot } from "./analysis";
-import { FORECAST_URL, type ModelId, type Place } from "./openMeteo";
+import { FORECAST_URL, limitPausedUntil, noteLimit, type ModelId, type Place } from "./openMeteo";
 
 /**
  * Winds aloft: the model's wind on three pressure levels — 850 hPa (about 1.5 km), 700 hPa (about 3 km) and 500 hPa
- * (about 5.5 km) — at up to 49 of the view's points, for the current hour. With the 10 m wind it shows shear (how much
+ * (about 5.5 km) — at up to 16 of the view's points, for the current hour. With the 10 m wind it shows shear (how much
  * stronger the wind is above), which drives dust, spray drift and storm organisation.
  */
 export const LEVELS = [850, 700, 500] as const;
@@ -14,7 +14,7 @@ const cache = new Map<string, Aloft>();
 
 export async function windsAloft(places: Place[], model: ModelId, signal?: AbortSignal): Promise<Aloft | null> {
   if (!places.length) return null;
-  const step = Math.max(1, Math.ceil(places.length / 49));
+  const step = Math.max(1, Math.ceil(places.length / 16));
   const pts = places.filter((_, i) => i % step === 0);
   const vars = LEVELS.flatMap((l) => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `geopotential_height_${l}hPa`]);
   const q = new URLSearchParams({
@@ -25,8 +25,14 @@ export async function windsAloft(places: Place[], model: ModelId, signal?: Abort
   const url = `${FORECAST_URL}?${q}`;
   const hit = cache.get(url);
   if (hit) return hit;
+  if (limitPausedUntil()) return null;
   const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`Open-Meteo: ${res.status}`);
+  if (!res.ok) {
+    let reason = `${res.status}`;
+    try { reason = (await res.json()).reason ?? reason; } catch { /* not json */ }
+    if (noteLimit(res.status, reason)) return null;
+    throw new Error(`Open-Meteo: ${reason}`);
+  }
   const body = await res.json();
   const raws = (Array.isArray(body) ? body : [body]) as { hourly: Record<string, (number | null)[]> }[];
   const now = Date.now() / 1000;

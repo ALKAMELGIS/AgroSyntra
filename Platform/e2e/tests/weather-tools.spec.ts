@@ -66,8 +66,10 @@ async function stubOpenMeteo(page: Page) {
     const lats = u.searchParams.get("latitude")!.split(",").map(Number), lons = u.searchParams.get("longitude")!.split(",").map(Number);
     const model = u.searchParams.get("models");
     calls.push({ n: lats.length, model });
-    const grid = lats.length >= 20;
-    const body = lats.map((la, i) => place(la, lons[i], grid ? (["hot", "cold", "wet", "normal"] as const)[i % 4] : "normal", model));
+    // a place's weather follows its position (the layer asks only for lattice points it has not got yet), the point tool's single place is normal
+    const grid = lats.length > 1;
+    const kindAt = (la: number, lo: number) => (["hot", "cold", "wet", "normal"] as const)[(((Math.round(la * 100) + 3 * Math.round(lo * 100)) % 4) + 4) % 4];
+    const body = lats.map((la, i) => place(la, lons[i], grid ? kindAt(la, lons[i]) : "normal", model));
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(body.length === 1 ? body[0] : body) });
   });
   await page.route(/photon\.komoot\.io\/reverse/, (route: Route) => route.fulfill({ contentType: "application/json",
@@ -147,6 +149,9 @@ for (const lang of ["en", "ar"] as const) {
     }
     await expect(page.locator(".wt-extreme")).toHaveCount(0); // spray is a mask layer: no warmest / coolest labels
     await pick("temperature");
+    // the grid is a fixed lattice no finer than 0.01° (the models' own scale): over one field few model points are in view,
+    // so step out to the farm to see the warmest / coolest labels
+    await page.evaluate(() => (window as unknown as { __agsMap: { setZoom(z: number): void; getZoom(): number } }).__agsMap.setZoom((window as unknown as { __agsMap: { getZoom(): number } }).__agsMap.getZoom() - 2));
     await expect(page.locator(".wt-extreme")).toHaveCount(2);
 
     // a pan makes no grid request until the map stops
@@ -170,7 +175,10 @@ for (const lang of ["en", "ar"] as const) {
     for (let i = 1; i <= 8; i++) { await page.mouse.move(free!.x - i * 8, free!.y - i * 5); await page.waitForTimeout(60); }
     expect(calls.length).toBe(settled);
     await page.mouse.up();
-    await expect.poll(() => calls.length, { timeout: 5000 }).toBe(settled + 1);
+    // after it stops, at most one request, and only for lattice points not fetched yet (a short pan often needs none)
+    await page.waitForTimeout(1500);
+    expect(calls.length - settled).toBeLessThanOrEqual(1);
+    if (calls.length > settled) expect(calls[calls.length - 1].n).toBeLessThan(calls[settled - 1].n);
     // the analysis of the view: where / when / how strong, the wet cells flagged as forecast heavy rain with their rule
     if (!(await page.getByTestId("wt-analysis-btn").isVisible())) await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
     await page.getByTestId("wt-analysis-btn").click();

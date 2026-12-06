@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
 import { DEFAULT_STYLE, LAYERS, layerOf, scaleColor, type LayerDef, type LayerId, type Style } from "./layers";
-import { forecast, MODELS, savedModel, type ModelId, type Place } from "./openMeteo";
+import { forecast, isLimitError, LIMIT, limitText, MODELS, savedModel, type ModelId, type Place } from "./openMeteo";
 import { L } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
@@ -91,7 +91,7 @@ export function WeatherTools({ map, fields, pickRef }: {
     setActivePin(id);
     forecast([ll], model, { pastDays: 1, days: 4 })
       .then(([place]) => setPins((ps) => ps.map((p) => (p.id === id ? { ...p, place } : p))))
-      .catch((e) => setPins((ps) => ps.map((p) => (p.id === id ? { ...p, error: e instanceof Error ? e.message : String(e) } : p))));
+      .catch((e) => setPins((ps) => ps.map((p) => (p.id === id ? { ...p, error: isLimitError(e) ? LIMIT : e instanceof Error ? e.message : String(e) } : p))));
     return true;
   }, [model]);
   useEffect(() => {
@@ -191,7 +191,7 @@ export function WeatherTools({ map, fields, pickRef }: {
           <div className="wt-cards" ref={colRef}>
             {live && layerState.status === "error" && (
               <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
-                {layerState.status === "error" && <small className="wt-status">{L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></small>}
+                {layerState.status === "error" && <small className="wt-status">{layerState.error === LIMIT ? limitText(L) : L("Layer could not be loaded", "تعذّر تحميل الطبقة")} <button type="button" className="wt-link" onClick={() => setReload((x) => x + 1)}>{L("Retry", "إعادة")}</button></small>}
               </div>
             )}
             {live && analysisOpen && layerState.inView && layerState.bounds && (

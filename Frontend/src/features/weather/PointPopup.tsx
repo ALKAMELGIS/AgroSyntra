@@ -2,7 +2,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { Droplet, Wind, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaceName } from "@/lib/places";
-import type { Place } from "./openMeteo";
+import { LIMIT, limitText, type Place } from "./openMeteo";
 import { clock, DaysRows, deg, HoursRow, kmh, L, ltrText, mm, rainNext, SkyIcon, skyWords, sprayText, todayIndex, waterToday } from "./WeatherCards";
 
 const W = 360, GAP = 18, EDGE = 10;
@@ -73,7 +73,7 @@ export function PointPopup({ map, lon, lat, place, error, field, model, onClose 
         {place && <span className="wpp-upd num">{L("Updated", "حُدّث")}<br />{clock(place, place.current.time)}</span>}
         {place && <span className="wpp-sky"><SkyIcon code={place.current.code} day={place.current.isDay} size={42} /></span>}
       </header>
-      {error ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {error}</p>
+      {error ? <p className="wt-err">{error === LIMIT ? limitText(L) : <>{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {error}</>}</p>
         : !place ? <div className="wt-skel" /> : <>
           <div className="wpp-now">
             <span className="wpp-t num" dir="ltr">{place.current.t.toFixed(1)}<sup>°C</sup></span>

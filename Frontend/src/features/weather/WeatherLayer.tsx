@@ -1,7 +1,7 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { anomalyScale, layerOf, rgba, sample, type Grid, type LayerId, type Style } from "./layers";
-import { forecast, type ModelId, type Place } from "./openMeteo";
+import { forecast, isLimitError, LIMIT, type ModelId, type Place } from "./openMeteo";
 
 const PAD = 0.3; // the painted canvas reaches 30 % past the map on every side
 const CELL = 4; // painted at a quarter of the screen resolution, smoothed by the browser
@@ -99,15 +99,27 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
       ctl = new AbortController();
       const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
       const tl = map.unproject([-W * PAD, -H * PAD]), br = map.unproject([W * (1 + PAD), H * (1 + PAD)]);
-      const cols = 16, rows = Math.max(6, Math.min(16, Math.round(16 * (H / Math.max(1, W))))); // up to 256 model points: fronts and hotspots show
-      const west = tl.lng, east = br.lng, north = Math.min(85, tl.lat), south = Math.max(-85, br.lat);
+      // a fixed lattice (round degree steps): a pan asks only for the new edge, about 10 × 10 places per view
+      const nice = (span: number, n: number) => { // 1, 2, 2.5, 5 × 10^k degrees
+        const raw = Math.max(0.01, span / n), k = Math.pow(10, Math.floor(Math.log10(raw)));
+        return ([1, 2, 2.5, 5, 10].find((m) => m * k >= raw - 1e-12) ?? 10) * k;
+      };
+      const n = 10, nr = Math.max(5, Math.min(10, Math.round(10 * (H / Math.max(1, W)))));
+      const sx = nice(br.lng - tl.lng, n), sy = nice(Math.min(85, tl.lat) - Math.max(-85, br.lat), nr);
+      const west = Math.floor(tl.lng / sx) * sx, east = Math.ceil(br.lng / sx) * sx;
+      const south = Math.max(-85, Math.floor(Math.max(-85, br.lat) / sy) * sy), north = Math.min(85, Math.ceil(Math.min(85, tl.lat) / sy) * sy);
+      const cols = Math.max(2, Math.round((east - west) / sx) + 1), rows = Math.max(2, Math.round((north - south) / sy) + 1);
       const pts: [number, number][] = [];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) pts.push([west + ((east - west) * c) / (cols - 1), south + ((north - south) * r) / (rows - 1)]);
       cb.current({ status: "loading" });
       const sig = ctl.signal;
       forecast(pts, model, { pastDays: 1, days: 2, signal: sig })
         .then((places) => { if (sig.aborted) return; grid.current = { cols, rows, west, east, south, north, places }; paint(); })
-        .catch((e) => { if (!sig.aborted) cb.current({ status: "error", error: e instanceof Error ? e.message : String(e) }); });
+        .catch((e) => {
+          if (sig.aborted) return;
+          if (isLimitError(e) && grid.current) { paint(); return; } // keep the last grid on the map
+          cb.current({ status: "error", error: isLimitError(e) ? LIMIT : e instanceof Error ? e.message : String(e) });
+        });
     };
     const onMove = () => { moving.current = true; place(); };
     const onEnd = () => { moving.current = false; place(); window.clearTimeout(timer); timer = window.setTimeout(load, 450); };

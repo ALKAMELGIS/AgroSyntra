@@ -1,5 +1,5 @@
 /**
- * Open-Meteo (free, no key): many places in one request, one chosen model, cached for 30 minutes.
+ * Open-Meteo (free, no key): many places in one request, one chosen model; each place cached for 30 minutes.
  * Air values are the model cell's (a few km): neighbouring fields share them.
  * Note: the free API is for non-commercial use; a commercial plan (customer-api.open-meteo.com + key) is needed before launch.
  */
@@ -52,31 +52,69 @@ function parse(r: Raw): Place {
   };
 }
 
-const cache = new Map<string, { at: number; data: Place[] }>();
+const cache = new Map<string, { at: number; data: Place }>();
 const TTL = 30 * 60_000;
+const CHUNK = 100;
 
-/** Forecast for up to 1,000 points ([lon, lat]) in one request. */
+/** The free plan counts every place in a request as a call; past the hourly limit Open-Meteo answers 429 until the next hour. */
+export class LimitError extends Error { constructor(public until: number) { super("Open-Meteo: hourly request limit reached"); } }
+let pausedUntil = 0;
+export const limitPausedUntil = () => (Date.now() < pausedUntil ? pausedUntil : 0);
+/** Called by other Open-Meteo requests (winds aloft) so one limit pauses them all. */
+export function noteLimit(status: number, reason: string): LimitError | null {
+  if (status !== 429 && !/limit exceeded/i.test(reason)) return null;
+  const now = new Date();
+  pausedUntil = /daily/i.test(reason) ? now.getTime() + 6 * 3600_000 : new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 1).getTime();
+  return new LimitError(pausedUntil);
+}
+/** Marker passed to the UI in place of the raw message. */
+export const LIMIT = "__open_meteo_limit__";
+export function limitText(L: (en: string, ar: string) => string): string {
+  const u = limitPausedUntil();
+  const at = u ? new Date(u).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  return u ? L(`Weather requests are paused until ${at} (hourly limit of the weather service).`, `طلبات الطقس متوقفة حتى ${at} (الحد الساعي لخدمة الطقس).`)
+    : L("The weather service's hourly limit was reached. Try again shortly.", "بلغت خدمة الطقس حدها الساعي. أعد المحاولة بعد قليل.");
+}
+export const isLimitError = (e: unknown) => e instanceof LimitError || /limit (reached|exceeded)/i.test(String((e as Error)?.message ?? e));
+
+/** Forecast for points ([lon, lat]); each place is cached on its own, so a pan asks only for the new ones. */
 export async function forecast(points: [number, number][], model: ModelId, opt: { pastDays?: number; days?: number; signal?: AbortSignal; maxAgeMs?: number } = {}): Promise<Place[]> {
   if (!points.length) return [];
-  const q = new URLSearchParams({
-    latitude: points.map((p) => p[1].toFixed(3)).join(","), longitude: points.map((p) => p[0].toFixed(3)).join(","),
-    current: CURRENT.join(","), hourly: HOURLY.join(","), daily: DAILY.join(","), timezone: "auto", timeformat: "unixtime",
-    past_days: String(opt.pastDays ?? 1), forecast_days: String(opt.days ?? 4), wind_speed_unit: "kmh",
-  });
-  if (model !== "best_match") q.set("models", model);
-  const url = `${FORECAST_URL}?${q}`;
-  const hit = cache.get(url);
-  if (hit && Date.now() - hit.at < (opt.maxAgeMs ?? TTL)) return hit.data;
-  const res = await fetch(url, { signal: opt.signal });
-  if (!res.ok) {
-    let reason = `${res.status}`;
-    try { reason = (await res.json()).reason ?? reason; } catch { /* not json */ }
-    throw new Error(`Open-Meteo: ${reason}`);
+  const pd = opt.pastDays ?? 1, days = opt.days ?? 4, maxAge = opt.maxAgeMs ?? TTL;
+  const key = (p: [number, number]) => `${model}|${pd}|${days}|${p[1].toFixed(3)}|${p[0].toFixed(3)}`;
+  const keys = points.map(key);
+  const fresh = (k: string) => { const h = cache.get(k); return h && Date.now() - h.at < maxAge; };
+  const missing = [...new Set(keys.filter((k) => !fresh(k)))];
+  const stale = () => {
+    if (!keys.every((k) => cache.has(k))) return null;
+    return keys.map((k) => cache.get(k)!.data);
+  };
+  if (missing.length && limitPausedUntil()) {
+    const s = stale(); if (s) return s;
+    throw new LimitError(pausedUntil);
   }
-  const body = (await res.json()) as Raw | Raw[];
-  const data = (Array.isArray(body) ? body : [body]).map(parse);
-  cache.set(url, { at: Date.now(), data });
-  return data;
+  const byKey = new Map(points.map((p, i) => [keys[i], p] as const));
+  for (let i = 0; i < missing.length; i += CHUNK) {
+    const part = missing.slice(i, i + CHUNK).map((k) => byKey.get(k)!);
+    const q = new URLSearchParams({
+      latitude: part.map((p) => p[1].toFixed(3)).join(","), longitude: part.map((p) => p[0].toFixed(3)).join(","),
+      current: CURRENT.join(","), hourly: HOURLY.join(","), daily: DAILY.join(","), timezone: "auto", timeformat: "unixtime",
+      past_days: String(pd), forecast_days: String(days), wind_speed_unit: "kmh",
+    });
+    if (model !== "best_match") q.set("models", model);
+    const res = await fetch(`${FORECAST_URL}?${q}`, { signal: opt.signal });
+    if (!res.ok) {
+      let reason = `${res.status}`;
+      try { reason = (await res.json()).reason ?? reason; } catch { /* not json */ }
+      const lim = noteLimit(res.status, reason);
+      if (lim) { const s = stale(); if (s) return s; throw lim; }
+      throw new Error(`Open-Meteo: ${reason}`);
+    }
+    const body = (await res.json()) as Raw | Raw[];
+    const at = Date.now();
+    (Array.isArray(body) ? body : [body]).map(parse).forEach((d, j) => cache.set(key(part[j]), { at, data: d }));
+  }
+  return keys.map((k) => cache.get(k)!.data);
 }
 
 /** The hours around now as rule inputs. */
