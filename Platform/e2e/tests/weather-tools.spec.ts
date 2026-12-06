@@ -108,29 +108,21 @@ for (const lang of ["en", "ar"] as const) {
     expect(page.url(), "a weather pick does not open the field page").toBe(urlBefore);
     await expect(card).toContainText(T(f.name, f.name));
     await expect(card.getByTestId("wt-place")).toContainText("Habshan, Abu Dhabi Emirate");
-    await card.getByRole("button", { name: T("Risks and water use", "المخاطر واستهلاك الماء") }).click();
     await expect(card.getByTestId("wt-spray")).toContainText(T("Good until", "مناسب حتى"));
-    await expect(card).toContainText(T("Heat", "حرارة"));
-    const water = card.getByTestId("wt-water");
-    if (f.latest_ndvi != null) {
-      const kc = Math.min(1.2, Math.max(0.15, 1.25 * f.latest_ndvi + 0.1));
-      const etcMm = 6 * kc, m3 = etcMm * f.area_ha * 10;
-      const loc = lang === "ar" ? "ar" : "en";
-      await expect(water).toContainText(etcMm.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-      await expect(water).toContainText(`${Math.round(m3).toLocaleString(loc)} m³`);
-      await expect(water).toContainText(`Kc ${kc.toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-    }
+    // it stands on its pin (a pop-up with a tail), not in a side column
+    const pinBox = (await page.locator(".wt-pin").first().boundingBox())!, cardBox = (await card.boundingBox())!;
+    if ((info.project.name) !== "phone") expect(pinBox.x + pinBox.width / 2, "the pop-up is over its pin").toBeGreaterThan(cardBox.x);
     await expect(card.locator(".wt-hours li")).toHaveCount(6);
     await expect(card.locator(".wt-days li")).toHaveCount(4);
     expect(await weatherOverlaps(page), "the open card overlaps nothing").toEqual([]);
-    await card.getByRole("button", { name: T("Fewer details", "تفاصيل أقل") }).click(); // back to the compact card
-    expect(await weatherOverlaps(page), "the compact card overlaps nothing").toEqual([]);
     await page.keyboard.press("Escape"); // the point tool off, its pin gone
     await expect(card).toBeHidden();
 
     // every layer paints and its legend matches
     // the icon opened the rail of layers (round buttons) and turned the weather on with the last layer
     const legend = page.getByTestId("wt-legend");
+    // (on phones the point tool closed the rail: open it again)
+    if (!(await page.locator(".wt-rail").count())) await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
     const pick = (id: string) => page.getByTestId(`wt-layer-${id}`).click();
     for (const id of ["temperature", "wind", "rain", "clouds", "humidity", "et0", "heat", "frost", "disease", "spray"]) {
       if (id !== "temperature") await pick(id);

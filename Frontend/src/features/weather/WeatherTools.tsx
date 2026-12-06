@@ -1,17 +1,16 @@
 import type { Map as MlMap } from "maplibre-gl";
-import { ChevronDown, Cloud, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, LocateFixed, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, X, type LucideIcon } from "lucide-react";
+import { Cloud, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
 import { DEFAULT_STYLE, LAYERS, layerOf, scaleColor, type LayerDef, type LayerId, type Style } from "./layers";
 import { forecast, MODELS, savedModel, type ModelId, type Place } from "./openMeteo";
-import { diseaseFor } from "./rules";
-import { clock, DaysRows, fmtNum, HoursRow, L, ltrText, mm, NowBlock, rainNext, riskWord, risks3, sprayText, waterToday } from "./WeatherCards";
+import { L } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
 import { WeatherAnalysis } from "./WeatherAnalysis";
+import { PointPopup } from "./PointPopup";
 import { inPolygon } from "./regions";
-import { usePlaceName } from "@/lib/places";
 import "./weather-tools.css";
 
 const KEY = "ags.wx.tools";
@@ -35,6 +34,13 @@ function keyRamp(d: LayerDef, lo?: number, hi?: number): string {
   const c = d.legend.map(([x]) => x).filter((x) => x !== "transparent");
   return `linear-gradient(0deg, ${(c.length > 1 ? c : ["#F2F4F2", ...c]).join(", ")})`;
 }
+/** The point tool's own mark: a map pin with a small sun beside it — "the weather here". */
+const PinWeatherIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M10 21s-6-5.6-6-10.5A6 6 0 0116 10.5C16 15.4 10 21 10 21z" /><circle cx="10" cy="10.5" r="2.2" />
+    <circle cx="19" cy="5" r="2" /><path d="M19 1.2v.8M22.8 5H22M21.7 2.3l-.6.6" />
+  </svg>
+);
 /** The analysis tool's own mark: a dashed frame (this view) with three bars in it (its numbers). */
 const AreaChartIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden>
@@ -46,7 +52,6 @@ const AreaChartIcon = () => (
 const inField = (f: FieldT, lon: number, lat: number) =>
   lon >= f.bbox[0] && lon <= f.bbox[2] && lat >= f.bbox[1] && lat <= f.bbox[3]
   && (f.geometry?.coordinates ?? []).some((poly) => inPolygon(lon, lat, poly as [number, number][][]));
-const SCALE_NOTE = () => L("Air values come from the weather model's cell (a few km): neighbouring fields share them.", "قيم الهواء من خلية نموذج الطقس (بضعة كيلومترات): الحقول المتجاورة تتشارك القيم نفسها.");
 
 type Pin = { id: number; lon: number; lat: number; place?: Place; error?: string };
 
@@ -73,7 +78,6 @@ export function WeatherTools({ map, fields, pickRef }: {
 
   const [layerState, setLayerState] = useState<LayerState>({ status: "idle" });
   const [reload, setReload] = useState(0);
-  const [expanded, setExpanded] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
 
   // ── point tool ──
@@ -152,18 +156,16 @@ export function WeatherTools({ map, fields, pickRef }: {
               </span>
             ))}
             <i className="wt-rail-sep" aria-hidden />
-            {/* phones keep the map's column short: the point tool lives here there */}
-            <button type="button" className={`wt-rail-btn wt-rail-set wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point}
-              onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else setRail(false); }}
-              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point", "الطقس في نقطة")}><LocateFixed size={14} aria-hidden /></button>
-            <button type="button" className={`wt-rail-btn wt-rail-analysis${analysisOpen ? " is-on" : ""}`} aria-pressed={analysisOpen} data-testid="wt-analysis-btn"
+            {/* the two tools of the weather, square (layers are round): weather at a point, and the analysis of the view */}
+            <button type="button" className={`wt-rail-btn wt-rail-tool wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point} data-testid="wt-point-btn"
+              onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else if (window.innerWidth < 521) setRail(false); }}
+              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc stops)", "الطقس في نقطة: انقر على الخريطة (Esc للإيقاف)")}><PinWeatherIcon /></button>
+            <button type="button" className={`wt-rail-btn wt-rail-tool wt-rail-analysis${analysisOpen ? " is-on" : ""}`} aria-pressed={analysisOpen} data-testid="wt-analysis-btn"
               onClick={() => { if (!live) setLive(true); setAnalysisOpen((v) => !v); }}
               aria-label={L("Weather analysis of this view", "تحليل الطقس للمنطقة الظاهرة")} title={L("Weather analysis: where, when, how strong, what to watch", "تحليل الطقس: أين، متى، ما الشدة، ماذا نتابع")}><AreaChartIcon /></button>
           </span>
         )}
       </span>
-      <button type="button" aria-pressed={point} className={`wt-point-btn${point ? " active" : ""}`} onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } }}
-        aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc clears)", "الطقس في نقطة: انقر على الخريطة (Esc للمسح)")}><LocateFixed size={16} /></button>
     </>
   );
   if (!host) return buttons;
@@ -178,6 +180,14 @@ export function WeatherTools({ map, fields, pickRef }: {
             <button key={p.id} type="button" className={`wt-pin ${p.id === activePin ? "is-active" : ""}`} style={{ left: q.x, top: q.y }} onClick={() => setActivePin(p.id)}
               aria-label={L("Weather at this point", "الطقس في هذه النقطة")} />); })}
 
+          {point && !pin && (
+            <div className="wt-hint-pick" role="status">{L("Click the map: the weather of that spot opens here · Esc stops", "انقر على الخريطة: يظهر طقس ذلك المكان هنا · Esc للإيقاف")}</div>
+          )}
+          {!analysisOpen && point && pin && map && (
+            <PointPopup map={map} lon={pin.lon} lat={pin.lat} place={pin.place} error={pin.error} field={pinField?.name}
+              model={L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}
+              onClose={() => { setPins((ps) => ps.filter((x) => x.id !== pin.id)); setActivePin(null); }} />
+          )}
           <div className="wt-cards" ref={colRef}>
             {live && layerState.status === "error" && (
               <div className="wt-bar" role="group" aria-label={L("Weather layer", "طبقة الطقس")}>
@@ -186,27 +196,6 @@ export function WeatherTools({ map, fields, pickRef }: {
             )}
             {live && analysisOpen && layerState.inView && layerState.bounds && (
               <WeatherAnalysis map={map} places={layerState.inView} bounds={layerState.bounds} model={model} at={layerState.at} onClose={() => setAnalysisOpen(false)} />
-            )}
-            {!analysisOpen && point && pin && (
-              <section className="wt-card" aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
-                <header className="wt-card-head">
-                  <CardTitle lon={pin.lon} lat={pin.lat} field={pinField?.name} />
-                  {pin.place && <small className="subtle num">{L("Updated", "حُدّث")} {clock(pin.place, pin.place.current.time)}</small>}
-                  {pinField && pin.place && <button type="button" className="wt-x" aria-expanded={expanded} aria-label={expanded ? L("Fewer details", "تفاصيل أقل") : L("Risks and water use", "المخاطر واستهلاك الماء")} onClick={() => setExpanded((v) => !v)}>
-                    <ChevronDown size={16} style={{ transform: expanded ? "rotate(180deg)" : undefined }} /></button>}
-                  <button type="button" className="wt-x" aria-label={L("Close", "إغلاق")} onClick={() => { setPins((ps) => ps.filter((x) => x.id !== pin.id)); setActivePin(null); }}><X size={15} /></button>
-                </header>
-                {pin.error ? <p className="wt-err">{L("Weather could not be loaded:", "تعذّر تحميل الطقس:")} {pin.error}</p>
-                  : !pin.place ? <div className="wt-skel" /> : <>
-                    {pinField ? <FieldBody p={pin.place} field={pinField} expanded={expanded} /> : <>
-                      <NowBlock p={pin.place} />
-                      <HoursRow p={pin.place} n={6} />
-                      <DaysRows p={pin.place} n={4} />
-                      <FieldWork p={pin.place} />
-                    </>}
-                    <footer className="wt-src num"><span dir="ltr">{pin.lat.toFixed(4)}, {pin.lon.toFixed(4)}</span><span>Open-Meteo · {L(MODELS.find((m) => m.id === model)!.en, MODELS.find((m) => m.id === model)!.ar)}</span></footer>
-                  </>}
-              </section>
             )}
           </div>
 
@@ -217,56 +206,5 @@ export function WeatherTools({ map, fields, pickRef }: {
   );
 }
 
-function FieldWork({ p }: { p: Place }) {
-  const s = sprayText(p);
-  return (
-    <dl className="wt-facts wt-facts--row">
-      <div><dt>{L("Spray window", "نافذة الرش")}</dt><dd className={`wt-spray s${s.score * 2}`} data-testid="wt-spray">{s.text}</dd></div>
-      <div><dt>{L("Rain, 3 days", "المطر خلال 3 أيام")}</dt><dd className="num">{mm(rainNext(p, 72))}</dd></div>
-      <div><dt>ET₀ {L("today", "اليوم")}</dt><dd className="num">{mm(waterToday(p, null, 0).et0)}</dd></div>
-    </dl>
-  );
-}
 
-function FieldBody({ p, field, expanded }: { p: Place; field: FieldT; expanded: boolean }) {
-  const crop = field.crops?.[0]?.crop ?? null;
-  const model = diseaseFor(crop);
-  const risks = risks3(p, crop);
-  const w = waterToday(p, field.latest_ndvi, field.area_ha);
-  return (
-    <>
-      <NowBlock p={p} />
-      <HoursRow p={p} n={6} />
-      <DaysRows p={p} n={4} />
-      <FieldWork p={p} />
-      {expanded && <>
-        <div className="wt-risks">
-          <h4>{L("Risks, next 3 days", "المخاطر، الأيام الثلاثة القادمة")}</h4>
-          {risks.length ? (
-            <ul>{risks.map((r, i) => <li key={i} title={r.rule} className={`wt-risk k-${r.kind}`}><i data-level={Math.round(r.v * 4)} /><span>{r.text}</span><small>{r.day} · {riskWord(r.v)}</small></li>)}</ul>
-          ) : <p className="subtle">{L("No heat, frost, heavy rain or disease risk.", "لا خطر حرارة أو صقيع أو مطر غزير أو أمراض.")}</p>}
-        </div>
-        <dl className="wt-facts" data-testid="wt-water">
-          <div title={w.kc != null ? L(`ET₀ × Kc from the NDVI of ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1, 0.15–1.2)`, `ET₀ × Kc من NDVI بتاريخ ${field.latest_ndvi_date ?? ""} (Kc = 1.25 · NDVI + 0.1، بين 0.15 و1.2)`) : undefined}>
-            <dt><Droplets size={13} aria-hidden /> {L("Crop water use today", "استهلاك المحصول للماء اليوم")}</dt>
-            <dd className="num">{w.mm != null ? <>{mm(w.mm)} · {ltrText(`${fmtNum(w.m3!, 0)} m³`)} <small className="subtle">Kc {fmtNum(w.kc!, 2)}</small></> : <span className="subtle">{L(`ET₀ ${fmtNum(w.et0, 1)} mm; no clear NDVI yet for Kc`, `ET₀ ‏${fmtNum(w.et0, 1)} مم؛ لا يوجد NDVI صافٍ بعد لحساب Kc`)}</span>}</dd>
-          </div>
-          <div title={L(model.ruleEn, model.ruleAr)}><dt>{L("Disease model", "نموذج المرض")}</dt><dd>{L(model.en, model.ar)}{crop ? <small className="subtle"> · {crop}</small> : null}</dd></div>
-        </dl>
-        <p className="wt-note">{SCALE_NOTE()}</p>
-      </>}
-    </>
-  );
-}
 
-/** The card's title as a weather app gives it: the place ("Habshan, Abu Dhabi Emirate"); over a field, the field's name
- *  with the place under it. */
-function CardTitle({ lon, lat, field }: { lon: number; lat: number; field?: string }) {
-  const place = usePlaceName(lon, lat);
-  return (
-    <span className="wt-card-title" data-testid="wt-place">
-      <b>{field ?? place ?? L("This point", "هذه النقطة")}</b>
-      {field && place && <small>{place}</small>}
-    </span>
-  );
-}
