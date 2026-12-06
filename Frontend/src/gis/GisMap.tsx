@@ -908,12 +908,12 @@ export function GisMap(p: Props) {
     const el2 = m.getContainer();
     const w = el2.clientWidth, h = el2.clientHeight;
     if (w < 40 || h < 40) return;
-    // the default view of a field: on a roomy map it takes about 60 % of the free space (above the date strip), with its
+    // the default view of a field: on a roomy map it takes about 57 % of the free height (above the date strip), with its
     // neighbours and the land round it in view; a small map (phone) keeps the tight fit so the field stays readable
     userMoved.current = false;
     const extraWide = Math.min(fitPadBottom.current, Math.max(0, h - 200));
     if (w >= 700 && h - extraWide >= 420) {
-      const px = Math.round(w * 0.2), py = Math.round((h - extraWide) * 0.2);
+      const px = Math.round(w * 0.2), py = Math.round((h - extraWide) * 0.215);
       m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: py, left: px, right: px, bottom: py + extraWide }, duration, maxZoom: 16.5 });
       return;
     }
@@ -936,6 +936,12 @@ export function GisMap(p: Props) {
     ro.observe(m.getContainer());
     return () => { ro.disconnect(); window.clearTimeout(t); m.off("movestart", moved); };
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the date strip / sheet appears after the first fit (its images load later): fit again above it, unless the user moved the map
+  useEffect(() => {
+    if (!ready || userMoved.current || !lastFit.current) return;
+    const t = window.setTimeout(() => fitNow(450), 60);
+    return () => window.clearTimeout(t);
+  }, [ready, p.fitPaddingBottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- polygon / line drafting
   useEffect(() => {
