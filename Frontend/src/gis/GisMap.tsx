@@ -908,13 +908,13 @@ export function GisMap(p: Props) {
     const el2 = m.getContainer();
     const w = el2.clientWidth, h = el2.clientHeight;
     if (w < 40 || h < 40) return;
-    // the default view of a field: on a roomy map it takes about 57 % of the free height (above the date strip), with its
-    // neighbours and the land round it in view; a small map (phone) keeps the tight fit so the field stays readable
+    // the default view of a field: on a roomy map it is about 44 % of the map's height, a little above the middle, so
+    // the date strip and legend under it stay clear and its neighbours show round it; a small map (phone) keeps the tight fit
     userMoved.current = false;
     const extraWide = Math.min(fitPadBottom.current, Math.max(0, h - 200));
     if (w >= 700 && h - extraWide >= 420) {
-      const px = Math.round(w * 0.2), py = Math.round((h - extraWide) * 0.215);
-      m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: py, left: px, right: px, bottom: py + extraWide }, duration, maxZoom: 16.5 });
+      const px = Math.round(w * 0.2), top = Math.round(h * 0.224), bottom = Math.max(Math.round(h * 0.336), extraWide + 16);
+      m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top, left: px, right: px, bottom }, duration, maxZoom: 16.5 });
       return;
     }
     const pad = Math.max(16, Math.min(80, Math.round(Math.min(w, h) * 0.08)));
