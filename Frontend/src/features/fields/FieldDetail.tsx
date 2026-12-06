@@ -2,7 +2,7 @@ import { currentLang, t } from "@/lib/i18n";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -10,19 +10,23 @@ import { ha } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { FieldThumb } from "./FieldExplorer";
 import { ConfirmDialog, FieldAttributesModal, STATUS_LABEL } from "./FieldModals";
-import { CreateVraModal } from "./tabs/CreateVra";
-import { DataPage, ReportPage, RxGallery } from "./tabs/FieldPages";
 import type { RxKind } from "./tabs/RxEditor";
-import { NotesTab } from "./tabs/NotesTab";
-import { RxTool } from "./tabs/RxTool";
-import { SamplingTab } from "./tabs/SamplingTab";
 import { StatusPage } from "./tabs/StatusPage";
-import { IrrigationPage } from "./tabs/IrrigationPage";
-import { MachineryPage } from "./tabs/MachineryPage";
-import { YieldTab } from "./tabs/YieldTab";
-import { ZonesTab } from "./tabs/ZonesTab";
 import { useWorkspace } from "./workspace";
-import { SpectralLab } from "./tabs/SpectralLab";
+
+// the field's pages and tools load the first time they open: the map and the Status page come first
+const CreateVraModal = lazy(() => import("./tabs/CreateVra").then((m) => ({ default: m.CreateVraModal })));
+const NotesTab = lazy(() => import("./tabs/NotesTab").then((m) => ({ default: m.NotesTab })));
+const RxTool = lazy(() => import("./tabs/RxTool").then((m) => ({ default: m.RxTool })));
+const SamplingTab = lazy(() => import("./tabs/SamplingTab").then((m) => ({ default: m.SamplingTab })));
+const IrrigationPage = lazy(() => import("./tabs/IrrigationPage").then((m) => ({ default: m.IrrigationPage })));
+const MachineryPage = lazy(() => import("./tabs/MachineryPage").then((m) => ({ default: m.MachineryPage })));
+const YieldTab = lazy(() => import("./tabs/YieldTab").then((m) => ({ default: m.YieldTab })));
+const ZonesTab = lazy(() => import("./tabs/ZonesTab").then((m) => ({ default: m.ZonesTab })));
+const SpectralLab = lazy(() => import("./tabs/SpectralLab").then((m) => ({ default: m.SpectralLab })));
+const DataPage = lazy(() => import("./tabs/FieldPages").then((m) => ({ default: m.DataPage })));
+const ReportPage = lazy(() => import("./tabs/FieldPages").then((m) => ({ default: m.ReportPage })));
+const RxGallery = lazy(() => import("./tabs/FieldPages").then((m) => ({ default: m.RxGallery })));
 
 export type SheetSize = "peek" | "half" | "full";
 
@@ -226,6 +230,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               <span aria-hidden>/</span><b>{TOOL_TITLE[tool.kind]}</b>
             </nav>
           )}
+          <Suspense fallback={<div className="fdx-loading" aria-busy="true"><span className="spinner" aria-hidden /></div>}>
           {tool?.kind === "zones" && <ZonesTab field={field} onUseForRx={(id) => { setPage("rx"); setToolMode({ kind: "rx", zm: id }); }} />}
           {tool?.kind === "rx" && <RxTool field={field} rxId={tool.selId} zoneMapId={tool.zm} kind={tool.rxKind}
             onExit={() => { setPage("rx"); setToolMode(null); void zms.reload(); }} onEditZones={() => { setPage("report"); setToolMode({ kind: "zones" }); }} />}
@@ -244,13 +249,14 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} onYield={() => setPage("yield")} />}
           {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } })}
             onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}
+          </Suspense>
         </div>
       </div>
 
       {modal === "attrs" && <FieldAttributesModal field={field} farms={farms} groups={groups} onGroupsChanged={onGroupsChanged} onClose={() => setModal(null)} onSaved={() => { setModal(null); onChanged(); }} />}
       {modal === "vra" && (
-        <CreateVraModal field={field} zoneMaps={zms.data ?? []} onClose={() => setModal(null)}
-          onReady={(k, zm) => { setModal(null); setPage("rx"); void zms.reload(); openTool({ kind: "rx", isNew: true, zm, rxKind: k }); }} />
+        <Suspense fallback={null}><CreateVraModal field={field} zoneMaps={zms.data ?? []} onClose={() => setModal(null)}
+          onReady={(k, zm) => { setModal(null); setPage("rx"); void zms.reload(); openTool({ kind: "rx", isNew: true, zm, rxKind: k }); }} /></Suspense>
       )}
       {modal === "delete" && (
         <ConfirmDialog title={`Delete “${field.name}”?`} onClose={() => setModal(null)}

@@ -1,5 +1,5 @@
 import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, ChevronLeft, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned, BookOpen } from "lucide-react";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { useApi } from "@/lib/hooks";
 import { num } from "@/lib/format";
@@ -11,7 +11,6 @@ import { preloadAllPages, preloadPage } from "@/lib/pages";
 import { Logo } from "@/design-system/components";
 import { AlertsBell, openAlerts } from "@/features/fields/AlertsBell";
 import { useAuth } from "@/lib/auth";
-import { Assistant } from "@/features/assistant/Assistant";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
@@ -301,7 +300,22 @@ export function AppShell() {
         </Suspense>
       </div>
       <CommandPalette open={cmdk} onClose={closeCmdk} toggleTheme={toggleTheme} />
-      <Assistant />
+      <LazyAssistant />
     </div>
   );
+}
+
+const Assistant = lazy(() => import("@/features/assistant/Assistant").then((m) => ({ default: m.Assistant })));
+/** The advisor (button + conversation) loads once the page is idle, or at once when something opens it. */
+function LazyAssistant() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (on) return;
+    const go = () => setOn(true);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
+    const h = w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 1500 }) : window.setTimeout(go, 800);
+    window.addEventListener("ags:assistant", go);
+    return () => { window.removeEventListener("ags:assistant", go); if (w.cancelIdleCallback) w.cancelIdleCallback(h); else window.clearTimeout(h); };
+  }, [on]);
+  return on ? <Suspense fallback={null}><Assistant /></Suspense> : null;
 }

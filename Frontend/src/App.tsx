@@ -4,10 +4,10 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Spinner } from "./design-system/components";
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from "./features/auth/AuthPages";
 import { AppShell } from "./features/shell/AppShell";
-import { AssistantPage } from "./features/assistant/Assistant";
 import { justSignedOut, useAuth } from "./lib/auth";
 import { pages } from "./lib/pages";
 
+const AssistantPage = lazy(() => import("./features/assistant/Assistant").then((m) => ({ default: m.AssistantPage })));
 const HomePage = lazy(pages.home);
 const FieldsWorkspace = lazy(pages.fields);
 const OperationsPage = lazy(pages.operations);

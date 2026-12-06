@@ -2,16 +2,18 @@ import { Layers3,
   ArrowDown, ArrowUp, ChevronRight, Copy, Download, Eye, EyeOff, Filter, Info, MoreVertical, Palette, Pencil, Plus, RefreshCw, Shapes,
   SlidersHorizontal, Table2, Trash2, Type, ZoomIn,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, authHeaders } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { AddDataDialog } from "./AddDataDialog";
 import { AttributeTable } from "./AttributeTable";
-import { FilterDialog, PropertiesDialog, StyleDialog } from "./GisDialogs";
 import { type GisLayer, deleteLayer, duplicateLayer, moveLayer, patchLayer, refreshLayer, SOURCE_LABEL, useGisLayers } from "./store";
 import "./gis-layers.css";
+const FilterDialog = lazy(() => import("./GisDialogs").then((m) => ({ default: m.FilterDialog })));
+const PropertiesDialog = lazy(() => import("./GisDialogs").then((m) => ({ default: m.PropertiesDialog })));
+const StyleDialog = lazy(() => import("./GisDialogs").then((m) => ({ default: m.StyleDialog })));
+const AddDataDialog = lazy(() => import("./AddDataDialog").then((m) => ({ default: m.AddDataDialog })));
 
 export type Dialog =
   | { kind: "style"; id: string; section: "color" | "symbol" | "transparency" }
@@ -221,10 +223,10 @@ export function GisDialogsHost({ onZoom }: { onZoom: (bbox: [number, number, num
   const d = "id" in dialog ? layers?.find((l) => l.id === dialog.id) ?? null : null;
   return (
     <div data-keep-layer-panel>
-      {dialog.kind === "add" && <AddDataDialog onClose={close} onAdded={(made) => { const b = made.find((m) => m.bbox)?.bbox; if (b) onZoom(b); }} />}
-      {dialog.kind === "style" && d && <StyleDialog layer={d} section={dialog.section} onClose={close} />}
-      {dialog.kind === "props" && d && <PropertiesDialog layer={d} tab={dialog.tab} canWrite={write} onClose={close} />}
-      {dialog.kind === "filter" && d && <FilterDialog layer={d} onClose={close} />}
+      {dialog.kind === "add" && <Suspense fallback={null}><AddDataDialog onClose={close} onAdded={(made) => { const b = made.find((m) => m.bbox)?.bbox; if (b) onZoom(b); }} /></Suspense>}
+      {dialog.kind === "style" && d && <Suspense fallback={null}><StyleDialog layer={d} section={dialog.section} onClose={close} /></Suspense>}
+      {dialog.kind === "props" && d && <Suspense fallback={null}><PropertiesDialog layer={d} tab={dialog.tab} canWrite={write} onClose={close} /></Suspense>}
+      {dialog.kind === "filter" && d && <Suspense fallback={null}><FilterDialog layer={d} onClose={close} /></Suspense>}
       {dialog.kind === "table" && d && <AttributeTable layer={d} canWrite={write} onZoom={onZoom} onClose={close} />}
     </div>
   );

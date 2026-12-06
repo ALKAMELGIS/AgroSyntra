@@ -7,7 +7,7 @@ import { ToastProvider } from "./design-system/components";
 import { ErrorBoundary, reloadIfStale } from "./design-system/ErrorBoundary";
 import { AuthProvider } from "./lib/auth";
 import { installErrorReporting } from "./lib/errorReport";
-import { initI18n } from "./lib/i18n";
+import { i18nReady, initI18n } from "./lib/i18n";
 
 // a lazy page whose file was replaced by an update: reload once instead of failing
 window.addEventListener("vite:preloadError", (e) => { if (reloadIfStale(String((e as Event & { payload?: Error }).payload?.message ?? "dynamically imported module"))) e.preventDefault(); });
@@ -35,7 +35,8 @@ function DemoBridge() {
 const isDemo = Boolean((window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__);
 const Router = (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__ ? MemoryRouter : BrowserRouter;
 
-createRoot(document.getElementById("root")!).render(
+// Arabic: render once its dictionary is in, so the first paint is already translated (English renders at once)
+void i18nReady().then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Router {...(isDemo ? { initialEntries: ["/fields"] } : { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || undefined })}>
       {isDemo && <DemoBridge />}
@@ -46,4 +47,5 @@ createRoot(document.getElementById("root")!).render(
       </AuthProvider>
     </Router>
   </StrictMode>,
-);
+));
+

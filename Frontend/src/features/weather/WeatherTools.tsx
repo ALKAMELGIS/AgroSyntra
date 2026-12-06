@@ -1,6 +1,6 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { Cloud, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
 import { DEFAULT_STYLE, LAYERS, layerOf, scaleColor, type LayerDef, type LayerId, type Style } from "./layers";
@@ -8,10 +8,10 @@ import { forecast, isLimitError, LIMIT, limitText, MODELS, savedModel, type Mode
 import { L } from "./WeatherCards";
 import { WeatherLayer, type LayerState } from "./WeatherLayer";
 import { useFreeColumn } from "./freeColumn";
-import { WeatherAnalysis } from "./WeatherAnalysis";
 import { PointPopup } from "./PointPopup";
 import { inPolygon } from "./regions";
 import "./weather-tools.css";
+const WeatherAnalysis = lazy(() => import("./WeatherAnalysis").then((m) => ({ default: m.WeatherAnalysis })));
 
 const KEY = "ags.wx.tools";
 type Saved = { layer: LayerId; style: Style; on?: boolean };
@@ -201,7 +201,7 @@ export function WeatherTools({ map, fields, pickRef }: {
               </div>
             )}
             {live && analysisOpen && layerState.inView && layerState.bounds && (
-              <WeatherAnalysis map={map} places={layerState.inView} bounds={layerState.bounds} model={model} at={layerState.at} onClose={() => setAnalysisOpen(false)} />
+              <Suspense fallback={null}><WeatherAnalysis map={map} places={layerState.inView} bounds={layerState.bounds} model={model} at={layerState.at} onClose={() => setAnalysisOpen(false)} /></Suspense>
             )}
           </div>
 

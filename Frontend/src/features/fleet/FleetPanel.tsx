@@ -2,7 +2,7 @@ import { askConfirm } from "@/design-system/confirm";
 import {
   ArrowLeft, Battery, MoreHorizontal, Cable, ChevronRight, ClipboardCheck, FileBarChart, Fuel, Gauge, MapPin, Pause, Pencil, Play, Plus, Search, Timer, Tractor, Truck, Upload, User, X, Plane, Wheat, Wrench,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WorkspaceModes } from "@/features/fields/WorkspaceModes";
 import { useSearchParams } from "react-router-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -11,11 +11,11 @@ import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
-import { ConnectionsModal } from "./ConnectionsModal";
-import { FleetReport } from "./FleetReport";
 import { WorkSessions, type WorkSessionT } from "./WorkSessions";
 import "./fleet.css";
 import { KINDS, STATUS_COLOR, STATUS_LABEL, ago, type FleetAssetT, type FleetLive, type FleetStatus, type TrackT } from "./types";
+const FleetReport = lazy(() => import("./FleetReport").then((m) => ({ default: m.FleetReport })));
+const ConnectionsModal = lazy(() => import("./ConnectionsModal").then((m) => ({ default: m.ConnectionsModal })));
 
 const KIND_ICON: Record<string, ReactNode> = {
   tractor: <Tractor size={16} />, sprayer: <Tractor size={16} />, combine: <Wheat size={16} />, truck: <Truck size={16} />, pickup: <Truck size={16} />,
@@ -164,10 +164,10 @@ export function FleetPanel({ live, selectedId, onSelect, onTrack, onPlayhead, on
           </button>
         ))}
       </div>
-      {conns && <ConnectionsModal onClose={() => setConns(false)} />}
+      {conns && <Suspense fallback={null}><ConnectionsModal onClose={() => setConns(false)} /></Suspense>}
       {workOpen && <WorkSessions items={sessions.data ?? []} loading={sessions.loading} onClose={() => setWorkOpen(false)} onChanged={() => void reloadSessions()}
         onShow={(id) => { setWorkOpen(false); onSelect(id); }} />}
-      {report && <FleetReport onClose={() => setReport(false)} onSelect={(id) => onSelect(id)} />}
+      {report && <Suspense fallback={null}><FleetReport onClose={() => setReport(false)} onSelect={(id) => onSelect(id)} /></Suspense>}
       {addOpen && <AssetModal onClose={() => setAddOpen(false)} onSaved={(a) => { setAddOpen(false); onSelect(a.id); }} />}
     </aside>
   );

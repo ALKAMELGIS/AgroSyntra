@@ -1,6 +1,6 @@
 import { PenLine, Satellite, MessagesSquare, Sprout, Upload, X } from "lucide-react";
 import { useState } from "react";
-import { openAssistant } from "@/features/assistant/Assistant";
+import { openAssistant } from "@/features/assistant/events";
 import type { FieldT } from "@/lib/api";
 import "./verdict.css";
 

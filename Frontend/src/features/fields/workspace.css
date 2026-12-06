@@ -2460,3 +2460,4 @@ button.wx-legend-row.is-pick.is-on { background: rgba(255, 255, 255, .16); box-s
 button.wx-legend-row.is-pick.is-dim { opacity: .5; }
 button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (pointer: coarse) { button.wx-legend-row.is-pick { min-height: 32px; } }
+.fdx-loading { display: grid; place-items: center; min-height: 160px; }

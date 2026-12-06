@@ -8,7 +8,6 @@ import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/senso
 import { WeatherTools } from "@/features/weather/WeatherTools";
 import { onMapFocus, onMapHighlight } from "@/features/assistant/mapLink";
 import { GreenhousesPanel } from "@/features/greenhouses/GreenhousesPanel";
-import { GreenhousePage } from "@/features/greenhouses/GreenhousePage";
 import { GreenhouseForm } from "@/features/greenhouses/GreenhouseForm";
 import { L, STATUS_COLOR, type Greenhouse } from "@/features/greenhouses/model";
 import { bimPick } from "@/features/bim/bridge";
@@ -51,6 +50,7 @@ import {
   isIndexLayer, type FieldMapLabel, type ImageRes, type FieldPanelMode, type LayerState, type LegendSpec, type MapLayers, type MapLayerSelection, type MapTool, type WorkspaceCtx, COMPOSITES } from "./workspace";
 import "./fields.css";
 import "./workspace.css";
+const GreenhousePage = lazy(() => import("@/features/greenhouses/GreenhousePage").then((m) => ({ default: m.GreenhousePage })));
 
 function Legend({ spec, focus, onFocus }: { spec: LegendSpec; focus?: number | null; onFocus?: (z: number | null) => void }) {
   if (!spec) return null;
@@ -652,9 +652,9 @@ export default function FieldsWorkspace() {
           )}
           {ghOpen && gh && (
             <aside className="wx-detail" data-sheet="full" aria-label={`${gh.code} details`}>
-              <GreenhousePage key={gh.id} gh={gh} field={all.find((f) => f.id === gh.field_id)} farms={farms.data ?? []} canWrite={can("fields:write")}
+              <Suspense fallback={null}><GreenhousePage key={gh.id} gh={gh} field={all.find((f) => f.id === gh.field_id)} farms={farms.data ?? []} canWrite={can("fields:write")}
                 onEdit={() => setGhForm(gh)} onShowMap={() => { nav("/greenhouses"); zoomTo(gh.bbox); }} onClose={() => nav("/greenhouses")}
-                onChanged={() => void ghs.reload()} onDeleted={() => { void ghs.reload(); nav("/greenhouses"); }} />
+                onChanged={() => void ghs.reload()} onDeleted={() => { void ghs.reload(); nav("/greenhouses"); }} /></Suspense>
             </aside>
           )}
           {selected && fieldPanel === "minimized" && !tool && !drawing && (

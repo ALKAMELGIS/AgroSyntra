@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { openAssistant } from "@/features/assistant/Assistant";
+import { openAssistant } from "@/features/assistant/events";
 import { currentLang, setLang, t } from "@/lib/i18n";
 import { scrollInside } from "@/lib/scrollInside";
 

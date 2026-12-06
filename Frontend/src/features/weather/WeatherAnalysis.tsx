@@ -1,7 +1,7 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { FileText, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { openAssistant } from "@/features/assistant/Assistant";
+import { openAssistant } from "@/features/assistant/events";
 import { windsAloft, type Aloft } from "./aloft";
 import { analyse, compass, sideOf, type Analysis, type Risk, type Series, type Spot } from "./analysis";
 import { reportHtml, snapshot } from "./analysisReport";

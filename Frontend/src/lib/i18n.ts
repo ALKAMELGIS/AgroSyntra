@@ -8,7 +8,12 @@
  * User data (field names, notes, crops typed by the user) never matches the dictionary and stays as written.
  * Numbers stay in Latin digits (common in the UAE). Switching language reloads the page.
  */
-import { AR, AR_PATTERNS } from "./i18n-ar";
+// the Arabic dictionary (~180 KB of source) is fetched only when Arabic is on: English never downloads it
+let AR: Record<string, string> = {};
+let AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [];
+let ready: Promise<void> = Promise.resolve();
+/** Resolves once the interface language is ready to render (the Arabic dictionary loaded, when Arabic is on). */
+export const i18nReady = () => ready;
 
 export type Lang = "en" | "ar";
 const KEY = "ags.lang";
@@ -151,8 +156,12 @@ export function initI18n(): Lang {
       new MutationObserver(fix).observe(titleEl, { childList: true, characterData: true, subtree: true });
     }
   };
-  if (document.body) start();
-  else document.addEventListener("DOMContentLoaded", start, { once: true });
+  ready = import("./i18n-ar").then((m) => {
+    AR = m.AR;
+    AR_PATTERNS = m.AR_PATTERNS as typeof AR_PATTERNS;
+    if (document.body) start();
+    else document.addEventListener("DOMContentLoaded", start, { once: true });
+  }).catch(() => { /* offline before the dictionary was cached: the interface stays in English */ });
   return lang;
 }
 

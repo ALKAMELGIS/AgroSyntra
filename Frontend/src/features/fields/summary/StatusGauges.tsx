@@ -1,6 +1,6 @@
 import { ClipboardPen, Cloud, CloudRain, CloudSun, Droplet, Grid2x2, Leaf, MessageCircleQuestion, Plus, Sprout, Wind } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { openAssistant } from "@/features/assistant/Assistant";
+import { openAssistant } from "@/features/assistant/events";
 import type { FieldT, Observation, ZoneMapT } from "@/lib/api";
 import { date, dateShort, num } from "@/lib/format";
 import { useApi } from "@/lib/hooks";

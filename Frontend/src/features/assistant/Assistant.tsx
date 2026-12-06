@@ -1,4 +1,5 @@
 import { Camera, ClipboardCheck, CloudSun, Droplets, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { takePendingOpen } from "./events";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
@@ -532,6 +533,8 @@ export function Assistant() {
   useEffect(() => {
     const onOpen = (e: Event) => { setOpen(true); const text = (e as CustomEvent<string>).detail; if (text) setPending(text); };
     window.addEventListener("ags:assistant", onOpen);
+    const early = takePendingOpen(); // opened before this code had loaded
+    if (early !== null) { setOpen(true); if (early) setPending(early); }
     return () => window.removeEventListener("ags:assistant", onOpen);
   }, []);
   useEffect(() => { if (onPage) setOpen(false); }, [onPage]);
@@ -657,6 +660,4 @@ function AssistantHome() {
 }
 
 /** Open the assistant from anywhere (optionally with a question). */
-export function openAssistant(question?: string) {
-  window.dispatchEvent(new CustomEvent("ags:assistant", { detail: question ?? "" }));
-}
+export { openAssistant } from "./events";
