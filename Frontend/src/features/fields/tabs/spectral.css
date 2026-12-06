@@ -119,3 +119,6 @@
   .sl-main .sl-chips .sl-chip { flex: none; }
   .sl-main .sl-empty { min-height: 0; }
 }
+/* From / To in the narrow column: one line each, the calendar glyph dropped (the field opens a calendar anyway) */
+.sl-pair .dp-trigger { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 10px; gap: 6px; }
+@media (min-width: 861px) { .sl-pair .dp-trigger > svg { display: none; } }
