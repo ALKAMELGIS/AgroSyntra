@@ -255,3 +255,14 @@
 .wa-note { margin: 0; font-size: 12px; color: var(--text-2); }
 .wa-acts { display: flex; gap: 8px; }
 @media (max-width: 520px) { .wa-bars li { grid-template-columns: 62px 30px minmax(40px, 1fr) 34px; gap: 2px 6px; font-size: 12px; } }
+
+/* no scroll bars anywhere in the weather tools: the column and the cards still scroll (wheel, touch), quietly; the
+   hours row fits its six columns and never scrolls */
+.wt-cards, .wt-card, .wa, .wt-rail, .wt-hours { scrollbar-width: none; }
+.wt-cards::-webkit-scrollbar, .wt-card::-webkit-scrollbar, .wa::-webkit-scrollbar, .wt-rail::-webkit-scrollbar, .wt-hours::-webkit-scrollbar { display: none; }
+.wt-hours { grid-auto-columns: minmax(0, 1fr); overflow: hidden; }
+
+/* the analysis tool: its own shape (a rounded square, not a layer's circle) after a gap, so a tool never reads as a layer */
+.gis-controls .wt-rail-btn.wt-rail-analysis { margin-top: 6px; border-radius: 9px; background: #fff; color: #14201A; }
+.gis-controls .wt-rail-btn.wt-rail-analysis.is-on { background: #14201A; color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, .3); }
+@media (max-width: 520px) { .gis-map:has(.wt-card) .wt-key, body:has(.wt-card) .wt-key { display: none; } } /* a phone has no room for both: the card wins */

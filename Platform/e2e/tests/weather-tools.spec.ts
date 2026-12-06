@@ -87,7 +87,7 @@ for (const lang of ["en", "ar"] as const) {
       const raw = localStorage.getItem("ags.session") ?? sessionStorage.getItem("ags.session");
       const s = raw ? JSON.parse(raw) : null;
       const r = await fetch("/api/v1/fields", { headers: s ? { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id } : {} });
-      return (await r.json()) as { id: string; name: string; area_ha: number; latest_ndvi: number | null }[];
+      return (await r.json()) as { id: string; name: string; area_ha: number; latest_ndvi: number | null; centroid: [number, number] }[];
     });
     const f = fields.find((x) => x.latest_ndvi != null) ?? fields[0];
     await page.goto(`${APP}/fields/${f.id}`);
@@ -97,12 +97,18 @@ for (const lang of ["en", "ar"] as const) {
     await expect(tool).toBeVisible({ timeout: 30000 });
     await tool.click();
 
-    // field card: now, spraying with "until", the 3-day risks, the field's water use
-    const card = page.getByTestId("wt-field-card");
+    // the field's weather: the point tool, a click inside the field → that field's card (now, spraying with "until",
+    // the 3-day risks, the field's water use). The same click never opens the field's status page.
+    const urlBefore = page.url();
+    await page.getByRole("button", { name: T("Weather at a point", "الطقس في نقطة"), exact: true }).click();
+    const at = await page.evaluate((c) => { const m = (window as unknown as { __agsMap: { project: (ll: [number, number]) => { x: number; y: number }; getCanvas: () => HTMLCanvasElement } }).__agsMap; const p = m.project(c); const r = m.getCanvas().getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; }, f.centroid);
+    await page.mouse.click(at.x, at.y);
+    const card = page.getByTestId("wt-point-card");
     await expect(card).toBeVisible();
+    expect(page.url(), "a weather pick does not open the field page").toBe(urlBefore);
     await expect(card).toContainText(T(f.name, f.name));
     await expect(card.getByTestId("wt-place")).toContainText("Habshan, Abu Dhabi Emirate");
-    await card.getByRole("button", { name: T("Next hours and days", "الساعات والأيام القادمة") }).click();
+    await card.getByRole("button", { name: T("Risks and water use", "المخاطر واستهلاك الماء") }).click();
     await expect(card.getByTestId("wt-spray")).toContainText(T("Good until", "مناسب حتى"));
     await expect(card).toContainText(T("Heat", "حرارة"));
     const water = card.getByTestId("wt-water");
@@ -119,6 +125,8 @@ for (const lang of ["en", "ar"] as const) {
     expect(await weatherOverlaps(page), "the open card overlaps nothing").toEqual([]);
     await card.getByRole("button", { name: T("Fewer details", "تفاصيل أقل") }).click(); // back to the compact card
     expect(await weatherOverlaps(page), "the compact card overlaps nothing").toEqual([]);
+    await page.keyboard.press("Escape"); // the point tool off, its pin gone
+    await expect(card).toBeHidden();
 
     // every layer paints and its legend matches
     // the icon opened the rail of layers (round buttons) and turned the weather on with the last layer
@@ -199,7 +207,8 @@ for (const lang of ["en", "ar"] as const) {
     await expect(pc).toBeHidden();
 
     // the weather stays on: closing the rail and reloading keep the layer; tapping the chosen layer again turns it off
-    await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
+    // (on phones the point tool already closed the rail)
+    if (await page.locator(".wt-rail").count()) await page.getByRole("button", { name: T("Live weather on the fields", "الطقس المباشر على الحقول") }).click();
     await expect(page.locator(".wt-rail")).toHaveCount(0);
     await expect(legend).toBeVisible();
     await page.reload();
