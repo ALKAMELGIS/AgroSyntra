@@ -35,8 +35,11 @@ export const LAYERS: LayerDef[] = [
     ruleEn: "Wind at 10 m on a fixed scale; streaks flow with it", ruleAr: "الرياح على ارتفاع 10 م بمقياس ثابت؛ الخطوط تتحرك معها",
     legend: [["#3A5AA8", "0", "0"], ["#45B36B", "20", "20"], ["#E37B35", "50", "50"], ["#8E2C8C", "100", "100"]] },
   { id: "rain", en: "Rain", ar: "المطر", group: "weather", kind: "mask", unit: "mm/h", value: (p) => p.current.rain, color: radar,
+    // as weather maps draw it: no rain is no colour (the map shows through), light rain a faint blue that grows
+    // stronger and turns green, yellow, orange and red as it gets heavier — one continuous ramp, no bands
+    stops: [[0.1, "#7DB3E8"], [0.6, "#3F7FD9"], [1.5, "#2E9E55"], [4, "#E6D63A"], [8, "#F28A2E"], [15, "#D6253A"]],
     ruleEn: "Rain this hour, shown from 0.1 mm/h", ruleAr: "المطر في هذه الساعة، يظهر من 0.1 مم/ساعة",
-    legend: [["#9BE15D", "0.1", "0.1"], ["#3CB44B", "0.5", "0.5"], ["#FFE119", "2", "2"], ["#F58231", "5", "5"], ["#E6194B", "10+", "10+"]] },
+    legend: [["#7DB3E8", "0.1", "0.1"], ["#3F7FD9", "0.6", "0.6"], ["#2E9E55", "1.5", "1.5"], ["#E6D63A", "4", "4"], ["#F28A2E", "8", "8"], ["#D6253A", "15+", "15+"]] },
   { id: "clouds", en: "Clouds", ar: "الغيوم", group: "weather", kind: "cloud", unit: "%", value: (p) => p.current.cloud,
     ruleEn: "Cloud cover; clear sky stays clear", ruleAr: "نسبة الغيوم؛ السماء الصافية تبقى صافية",
     legend: [["rgba(255,255,255,.25)", "30 %", "30 %"], ["rgba(255,255,255,.55)", "60 %", "60 %"], ["rgba(255,255,255,.85)", "100 %", "100 %"]] },
@@ -110,6 +113,11 @@ export function scaleColor(stops: [number, string][], v: number): [number, numbe
 export function rgba(def: LayerDef, v: number, scale: { mid: number; spread: number } | null, st: Style): [number, number, number, number] {
   if (def.kind === "scale") return Number.isFinite(v) ? [...scaleColor(def.stops!, v), Math.round(255 * st.opacity)] as [number, number, number, number] : [0, 0, 0, 0];
   if (def.kind === "cloud") return v < 20 ? [0, 0, 0, 0] : [255, 255, 255, Math.round(255 * Math.min(1, (v - 20) / 80) * 0.9 * st.opacity)];
+  if (def.kind === "mask" && def.stops) { // rain: transparent where dry, fading in from 0.05 mm/h, stronger as it gets heavier
+    if (!(v >= 0.05)) return [0, 0, 0, 0];
+    const k = Math.min(1, Math.log10(v / 0.05 + 1) / Math.log10(4 / 0.05 + 1)); // 0 at none … 1 from 4 mm/h
+    return [...scaleColor(def.stops, v), Math.round(255 * st.opacity * (0.28 + 0.62 * k))] as [number, number, number, number];
+  }
   if (def.kind === "mask") { const c = def.color!(v); return c ? [...hex(c), Math.round(255 * st.opacity)] as [number, number, number, number] : [0, 0, 0, 0]; }
   const d = (v - scale!.mid) / scale!.spread;
   const a = Math.min(1, Math.abs(d) * st.strength);
