@@ -908,9 +908,17 @@ export function GisMap(p: Props) {
     const el2 = m.getContainer();
     const w = el2.clientWidth, h = el2.clientHeight;
     if (w < 40 || h < 40) return;
+    // the default view of a field: on a roomy map it takes about 60 % of the free space (above the date strip), with its
+    // neighbours and the land round it in view; a small map (phone) keeps the tight fit so the field stays readable
+    userMoved.current = false;
+    const extraWide = Math.min(fitPadBottom.current, Math.max(0, h - 200));
+    if (w >= 700 && h - extraWide >= 420) {
+      const px = Math.round(w * 0.2), py = Math.round((h - extraWide) * 0.2);
+      m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: py, left: px, right: px, bottom: py + extraWide }, duration, maxZoom: 16.5 });
+      return;
+    }
     const pad = Math.max(16, Math.min(80, Math.round(Math.min(w, h) * 0.08)));
     const extra = Math.min(fitPadBottom.current, Math.max(0, h - 2 * pad - 160));
-    userMoved.current = false;
     m.fitBounds([[a, b], [c, d]] as LngLatBoundsLike, { padding: { top: pad, left: pad, right: pad, bottom: pad + extra }, duration, maxZoom: 16.5 });
   };
   // the map changes size (window resized, split view opened, side panel or sheet moved): keep the field fully in
