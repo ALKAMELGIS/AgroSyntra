@@ -3,7 +3,7 @@
 .sl-intro { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--surface-2, var(--surface-sunken)); border: 1px solid var(--border); }
 .sl-intro-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; color: #fff; background: linear-gradient(140deg, #2FA56B, var(--brand, #17824B)); }
 .sl-intro div { display: flex; flex-direction: column; gap: 2px; }
-.sl-intro b { font-size: 14px; } .sl-intro span { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+.sl-intro b { font-size: 14px; } .sl-intro div > span { font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
 .sl-controls { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
 .sl-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .sl-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; }
