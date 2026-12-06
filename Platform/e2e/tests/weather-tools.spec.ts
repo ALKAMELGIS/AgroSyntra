@@ -153,6 +153,15 @@ for (const lang of ["en", "ar"] as const) {
     // so step out to the farm to see the warmest / coolest labels
     await page.evaluate(() => (window as unknown as { __agsMap: { setZoom(z: number): void; getZoom(): number } }).__agsMap.setZoom((window as unknown as { __agsMap: { getZoom(): number } }).__agsMap.getZoom() - 2));
     await expect(page.locator(".wt-extreme")).toHaveCount(2);
+    // the opacity slider under the key: solid by default, lighter on demand, remembered
+    const alphaAt = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=wt-layer-canvas]")!; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; });
+    const solid = await alphaAt();
+    expect(solid).toBeGreaterThan(200);
+    if (info.project.name !== "phone") {
+      await page.getByTestId("wt-opacity").fill("40");
+      await expect.poll(alphaAt).toBeLessThan(120);
+      await page.getByTestId("wt-opacity").fill("85");
+    }
     // turned / tilted (3D): the layer is an image on the ground drawn by the map (a screen canvas cannot follow a
     // perspective view), and back on the flat map it is the canvas again
     type TM = { easeTo(o: object): void; getSource(id: string): unknown };

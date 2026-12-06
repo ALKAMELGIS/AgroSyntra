@@ -83,7 +83,7 @@ export function sample(g: Grid, vals: number[], lon: number, lat: number): numbe
 const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
 export type Style = { opacity: number; strength: number; edges: boolean; streaks: boolean };
-export const DEFAULT_STYLE: Style = { opacity: 0.75, strength: 1, edges: false, streaks: true };
+export const DEFAULT_STYLE: Style = { opacity: 0.85, strength: 1, edges: false, streaks: true };
 
 /** The middle and spread of an anomaly layer (the view's own median; spread at least a sensible minimum per unit). */
 export function anomalyScale(def: LayerDef, vals: number[]) {
@@ -108,11 +108,11 @@ export function scaleColor(stops: [number, string][], v: number): [number, numbe
 
 /** RGBA of one value of a layer. */
 export function rgba(def: LayerDef, v: number, scale: { mid: number; spread: number } | null, st: Style): [number, number, number, number] {
-  if (def.kind === "scale") return Number.isFinite(v) ? [...scaleColor(def.stops!, v), Math.round(255 * 0.72 * st.opacity)] as [number, number, number, number] : [0, 0, 0, 0];
+  if (def.kind === "scale") return Number.isFinite(v) ? [...scaleColor(def.stops!, v), Math.round(255 * st.opacity)] as [number, number, number, number] : [0, 0, 0, 0];
   if (def.kind === "cloud") return v < 20 ? [0, 0, 0, 0] : [255, 255, 255, Math.round(255 * Math.min(1, (v - 20) / 80) * 0.9 * st.opacity)];
   if (def.kind === "mask") { const c = def.color!(v); return c ? [...hex(c), Math.round(255 * st.opacity)] as [number, number, number, number] : [0, 0, 0, 0]; }
   const d = (v - scale!.mid) / scale!.spread;
   const a = Math.min(1, Math.abs(d) * st.strength);
   if (a < 0.08) return [0, 0, 0, 0];
-  return [...hex(d > 0 ? def.pair![0] : def.pair![1]), Math.round(255 * a * 0.85 * st.opacity)] as [number, number, number, number];
+  return [...hex(d > 0 ? def.pair![0] : def.pair![1]), Math.round(255 * a * st.opacity)] as [number, number, number, number];
 }

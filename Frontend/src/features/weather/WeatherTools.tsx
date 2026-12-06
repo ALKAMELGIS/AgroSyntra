@@ -140,6 +140,12 @@ export function WeatherTools({ map, fields, pickRef }: {
             <span className={`wt-key${rail ? " is-beside-rail" : ""}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
               <span className="wt-key-labels num" dir="ltr"><b>{top}</b>{d.unit && <small>{d.unit}</small>}<b>{bottom}</b></span>
               <i className="wt-key-bar" style={{ background: keyRamp(d, lo, hi) }} />
+              <label className="wt-opacity" title={L("Layer opacity", "شفافية الطبقة")}>
+                <Droplet size={13} aria-hidden />
+                <input type="range" min={20} max={100} step={5} value={Math.round(saved.style.opacity * 100)} data-testid="wt-opacity"
+                  aria-label={L("Layer opacity", "شفافية الطبقة")} aria-valuetext={`${Math.round(saved.style.opacity * 100)} %`}
+                  onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: +e.target.value / 100 } })} />
+              </label>
             </span>
           );
         })()}
