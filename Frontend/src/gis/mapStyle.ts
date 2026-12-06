@@ -135,7 +135,7 @@ const DEM_ATTR = 'Elevation: <a href="https://registry.opendata.aws/terrain-tile
  * The change is one continuous move (1.2 s, eased), never a cut: the projection is blended from one to the other at the
  * camera's own zoom (an interpolate expression whose stops slide past the current zoom frame by frame, so the mix of
  * globe and Mercator goes 0 → 1), the terrain rises from flat (exaggeration 0 → 1.6) or sinks back before it is removed,
- * the relief shading fades, and the camera tilts at the same time. Sources are added before the move, so no tile pops
+ * and the camera tilts at the same time. Sources are added before the move, so no tile pops
  * in mid-way. A new toggle stops the running one where it is; reduced motion makes it instant.
  */
 const EXAGGERATION = 1.6;
@@ -192,16 +192,15 @@ export function setThreeD(map: MlMap, on: boolean, animate = true, keepCamera = 
   if (prev) cancelAnimationFrame(prev);
   const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const instant = !animate || reduce;
-  if (!map.getSource("ags-dem")) map.addSource("ags-dem", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: DEM_ATTR });
-  if (!map.getSource("ags-dem-hs")) map.addSource("ags-dem-hs", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 15, encoding: "terrarium" });
-  if (on && !map.getLayer("ags-hillshade")) {
-    const firstField = map.getLayersOrder().find((id) => id.startsWith("fields"));
-    map.addLayer({ id: "ags-hillshade", type: "hillshade", source: "ags-dem-hs", paint: { "hillshade-exaggeration": 0, "hillshade-shadow-color": "#1d2a22" } }, firstField);
-  }
+  // one DEM, zoom 13 at most (≈ 19 m cells, finer than farmland relief needs): a second DEM for hillshade and zoom-15
+  // tiles made 3D load four times the tiles and stall; the imagery already carries its own shading
+  if (!map.getSource("ags-dem")) map.addSource("ags-dem", { type: "raster-dem", tiles: DEM_TILES, tileSize: 256, maxzoom: 13, encoding: "terrarium", attribution: DEM_ATTR });
   if (on) {
-    map.setSky({ "sky-color": "#0b1f3a", "horizon-color": "#9fc4e8", "fog-color": "#d8e6f2", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.4,
-      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 6, 0.6, 10, 0] });
-    map.setMaxPitch(78);
+    // no ground fog: the atmosphere glows round the globe from space and is gone by field zoom; the tilt stops before
+    // the horizon (60°), where far, low-detail tiles showed as blocks under a haze
+    map.setSky({ "sky-color": "#0b1f3a", "horizon-color": "#9fc4e8", "fog-color": "#d8e6f2", "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.1, "fog-ground-blend": 1,
+      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 6, 0.6, 9, 0] });
+    map.setMaxPitch(60);
     map.dragRotate.enable();
     map.touchZoomRotate.enableRotation();
   } else {
@@ -213,17 +212,16 @@ export function setThreeD(map: MlMap, on: boolean, animate = true, keepCamera = 
     if (on) {
       projectionTo(map, GLOBE); // the globe preset: a sphere from space, flattening into the field view
       terrainTo(map, EXAGGERATION);
-      if (map.getLayer("ags-hillshade")) map.setPaintProperty("ags-hillshade", "hillshade-exaggeration", 0.35);
     } else {
       map.setTerrain(null);
       projectionTo(map, MERCATOR); // Web Mercator at every zoom (drawn by the globe projection's Mercator side)
       map.setSky({ "atmosphere-blend": 0 });
-      if (map.getLayer("ags-hillshade")) map.removeLayer("ags-hillshade");
+      map.setMaxPitch(60);
     }
   };
   // the terrain exists from the first frame (flat), so it is built once and only its height changes afterwards
   if (on && !map.getTerrain()) map.setTerrain({ source: "ags-dem", exaggeration: 0 });
-  if (instant) { if (!keepCamera) map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: 0 }); finish(); return; }
+  if (instant) { if (!keepCamera) map.easeTo({ pitch: on ? 55 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: 0 }); finish(); return; }
   // share of Mercator: the globe preset is the sphere up to zoom 10 and Mercator from 12, so the move ends exactly on it
   const preset = (z: number) => Math.max(0, Math.min(1, (z - 10) / 2));
   const startEx = map.getTerrain()?.exaggeration ?? 0;
@@ -232,14 +230,13 @@ export function setThreeD(map: MlMap, on: boolean, animate = true, keepCamera = 
   const frame = () => {
     if (!t0) { // start: the camera and the blend begin together
       t0 = performance.now();
-      if (!keepCamera) map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: D, easing: ease });
+      if (!keepCamera) map.easeTo({ pitch: on ? 55 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: D, easing: ease });
     }
     const k = ease(Math.min(1, (performance.now() - t0) / D));
     const z = map.getZoom();
     try {
       projectionTo(map, blend(z, on ? 1 - k * (1 - preset(z)) : preset(z) + k * (1 - preset(z))));
       terrainTo(map, on ? EXAGGERATION * k : startEx * (1 - k));
-      if (map.getLayer("ags-hillshade")) map.setPaintProperty("ags-hillshade", "hillshade-exaggeration", 0.35 * (on ? k : 1 - k));
     } catch { /* the style is being replaced: the end state is set below */ }
     if (k < 1) anims.set(map, requestAnimationFrame(frame));
     else finish();
