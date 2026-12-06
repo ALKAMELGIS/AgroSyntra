@@ -186,7 +186,8 @@ function terrainTo(map: MlMap, ex: number): void {
   map.setTerrain({ source: "ags-dem", exaggeration: ex });
 }
 
-export function setThreeD(map: MlMap, on: boolean, animate = true): void {
+/** keepCamera: the user is turning the map with the right mouse button — the globe and terrain blend in, the camera stays theirs */
+export function setThreeD(map: MlMap, on: boolean, animate = true, keepCamera = false): void {
   const prev = anims.get(map);
   if (prev) cancelAnimationFrame(prev);
   const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -204,7 +205,7 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
     map.dragRotate.enable();
     map.touchZoomRotate.enableRotation();
   } else {
-    map.dragRotate.disable();
+    // right-drag stays on in 2D: turning or tilting the map is how 3D starts (GisMap switches to 3D on it)
     map.touchZoomRotate.disableRotation();
   }
   const finish = () => {
@@ -222,7 +223,7 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
   };
   // the terrain exists from the first frame (flat), so it is built once and only its height changes afterwards
   if (on && !map.getTerrain()) map.setTerrain({ source: "ags-dem", exaggeration: 0 });
-  if (instant) { map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: 0 }); finish(); return; }
+  if (instant) { if (!keepCamera) map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: 0 }); finish(); return; }
   // share of Mercator: the globe preset is the sphere up to zoom 10 and Mercator from 12, so the move ends exactly on it
   const preset = (z: number) => Math.max(0, Math.min(1, (z - 10) / 2));
   const startEx = map.getTerrain()?.exaggeration ?? 0;
@@ -231,7 +232,7 @@ export function setThreeD(map: MlMap, on: boolean, animate = true): void {
   const frame = () => {
     if (!t0) { // start: the camera and the blend begin together
       t0 = performance.now();
-      map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: D, easing: ease });
+      if (!keepCamera) map.easeTo({ pitch: on ? 62 : 0, bearing: on ? map.getBearing() || -18 : 0, duration: D, easing: ease });
     }
     const k = ease(Math.min(1, (performance.now() - t0) / D));
     const z = map.getZoom();

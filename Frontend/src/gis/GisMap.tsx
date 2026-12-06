@@ -331,7 +331,7 @@ export function GisMap(p: Props) {
   // init
   useEffect(() => {
     installClassFilterProtocol(maplibregl);
-    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId, true), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: false,
+    const m = new maplibregl.Map({ container: el.current!, style: satelliteStyle(basemapId, true), center: START_VIEW.center, zoom: START_VIEW.zoom, attributionControl: ATTRIBUTION, dragRotate: true,
       // live Sentinel-2 tiles from our API need the session headers
       transformRequest: (url) => ((url.includes("/api/v1/fields/") && url.includes("/tiles/")) || url.includes("/api/v1/farm-tiles/") || url.includes("/api/v1/gis/")
         ? { url, headers: authHeaders() } : { url }) });
@@ -988,12 +988,30 @@ export function GisMap(p: Props) {
 
   // 3D view on / off (also restored on load)
   const firstThreeD = useRef(true);
+  const threeDNow = useRef(threeD);
+  threeDNow.current = threeD;
+  const turnedBy = useRef(false);
+  // 2D: the right mouse button turns / tilts the map, and that starts the 3D view (the camera stays where the user takes it)
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const go = (e: { originalEvent?: Event }) => {
+      if (!e.originalEvent || threeDNow.current) return;
+      turnedBy.current = true;
+      setThreeDState(true);
+    };
+    m.on("rotatestart", go);
+    m.on("pitchstart", go);
+    return () => { m.off("rotatestart", go); m.off("pitchstart", go); };
+  }, [ready]);
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
     try { localStorage.setItem("ags.map.3d", threeD ? "1" : "0"); } catch { /* storage blocked */ }
     if (firstThreeD.current) { firstThreeD.current = false; if (!threeD) return; } // flat on load: nothing to undo
-    try { setThreeD(m, threeD); } catch { /* elevation unavailable: stays flat */ }
+    const keep = turnedBy.current;
+    turnedBy.current = false;
+    try { setThreeD(m, threeD, true, keep); } catch { /* elevation unavailable: stays flat */ }
   }, [ready, threeD]);
   // the SVG preview follows the map while it pans / zooms
   useEffect(() => {

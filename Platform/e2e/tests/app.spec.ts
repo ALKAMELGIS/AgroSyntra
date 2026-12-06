@@ -1277,6 +1277,24 @@ test.describe("map 3D move", () => {
   });
 });
 
+test("2D: dragging with the right mouse button turns the map and starts the 3D view", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse");
+  await login(page);
+  await page.addInitScript(() => localStorage.setItem("ags.map.3d", "0"));
+  await page.goto(`${APP}/fields`);
+  await page.waitForFunction(() => Boolean((window as unknown as { __agsMap?: unknown }).__agsMap), undefined, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "3D view" })).toBeVisible();
+  const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x = box.x + box.width * 0.6, y = box.y + box.height * 0.4;
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(x + i * 12, y - i * 6); await page.waitForTimeout(30); }
+  await page.mouse.up({ button: "right" });
+  await expect(page.getByRole("button", { name: "2D view" })).toBeVisible(); // now in 3D
+  const cam = await page.evaluate(() => { const m = (window as unknown as { __agsMap: { getBearing(): number; getPitch(): number } }).__agsMap; return [m.getBearing(), m.getPitch()]; });
+  expect(Math.abs(cam[0]) + cam[1], "the map turned or tilted with the drag").toBeGreaterThan(3);
+});
+
 // Phone: menus and panels are never covered by other parts of the screen and never run off it
 test("phone: menus and panels sit on top and inside the screen", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "phone layout");
