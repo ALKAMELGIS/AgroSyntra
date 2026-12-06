@@ -69,6 +69,7 @@ export function WeatherTools({ map, fields, pickRef }: {
   // the weather stays on (and is remembered) until it is turned off: closing the rail, other tools or a reload keep it
   const live = !!saved.on;
   const [rail, setRail] = useState(false);
+  const [opa, setOpa] = useState(false); // the opacity slider, opened from its icon under the key
   const [point, setPoint] = useState(false);
   const [model] = useState<ModelId>(savedModel);
   const save = (s: Saved) => { setSaved(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private */ } };
@@ -140,12 +141,18 @@ export function WeatherTools({ map, fields, pickRef }: {
             <span className={`wt-key${rail ? " is-beside-rail" : ""}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
               <span className="wt-key-labels num" dir="ltr"><b>{top}</b>{d.unit && <small>{d.unit}</small>}<b>{bottom}</b></span>
               <i className="wt-key-bar" style={{ background: keyRamp(d, lo, hi) }} />
-              <label className="wt-opacity" title={L("Layer opacity", "شفافية الطبقة")}>
-                <Droplet size={13} aria-hidden />
-                <input type="range" min={20} max={100} step={5} value={Math.round(saved.style.opacity * 100)} data-testid="wt-opacity"
-                  aria-label={L("Layer opacity", "شفافية الطبقة")} aria-valuetext={`${Math.round(saved.style.opacity * 100)} %`}
-                  onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: +e.target.value / 100 } })} />
-              </label>
+              <span className={`wt-opacity${opa ? " is-open" : ""}`}>
+                <button type="button" className="wt-opacity-btn" data-testid="wt-opacity-btn" aria-expanded={opa} onClick={() => setOpa((o) => !o)}
+                  aria-label={L("Layer opacity", "شفافية الطبقة")} title={`${L("Layer opacity", "شفافية الطبقة")} · ${Math.round(saved.style.opacity * 100)} %`}>
+                  <Droplet size={14} aria-hidden />
+                </button>
+                {opa && (
+                  <input type="range" min={20} max={100} step={5} value={Math.round(saved.style.opacity * 100)} data-testid="wt-opacity" autoFocus
+                    aria-label={L("Layer opacity", "شفافية الطبقة")} aria-valuetext={`${Math.round(saved.style.opacity * 100)} %`}
+                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpa(false); } }}
+                    onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: +e.target.value / 100 } })} />
+                )}
+              </span>
             </span>
           );
         })()}

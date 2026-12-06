@@ -157,7 +157,11 @@ for (const lang of ["en", "ar"] as const) {
     const alphaAt = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("[data-testid=wt-layer-canvas]")!; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; });
     const solid = await alphaAt();
     expect(solid).toBeGreaterThan(200);
+    // opacity is one icon under the key; the slider opens from it
+    await expect(page.getByTestId("wt-opacity")).toHaveCount(0);
     if (info.project.name !== "phone") {
+      await expect(page.getByTestId("wt-opacity-btn")).toBeVisible();
+      await page.getByTestId("wt-opacity-btn").click();
       await page.getByTestId("wt-opacity").fill("40");
       await expect.poll(alphaAt).toBeLessThan(120);
       await page.getByTestId("wt-opacity").fill("85");

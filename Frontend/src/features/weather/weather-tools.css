@@ -327,3 +327,13 @@
   background: rgba(15, 20, 17, .62); color: #fff; pointer-events: auto; backdrop-filter: blur(6px); }
 .wt-opacity input { width: 84px; height: 16px; margin: 0; accent-color: #fff; cursor: pointer; }
 @media (pointer: coarse) { .wt-opacity input { width: 110px; height: 28px; } }
+
+/* opacity: one round icon under the key; it opens the slider beside it */
+.wt-opacity { padding: 0; gap: 0; background: none; backdrop-filter: none; }
+.wt-opacity-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(15, 20, 17, .62); color: #fff; backdrop-filter: blur(6px); }
+.wt-opacity-btn:hover, .wt-opacity.is-open .wt-opacity-btn { background: rgba(15, 20, 17, .8); }
+.wt-opacity.is-open { gap: 6px; padding: 0 0 0 10px; border-radius: 99px; background: rgba(15, 20, 17, .62); backdrop-filter: blur(6px); }
+.wt-opacity.is-open .wt-opacity-btn { background: none; backdrop-filter: none; }
+.wt-opacity { flex-direction: row-reverse; }
+@media (pointer: coarse) { .wt-opacity-btn { width: 40px; height: 40px; } }
