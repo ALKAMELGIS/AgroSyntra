@@ -45,14 +45,16 @@ function Reading({ label, about, icon, kind, attrs, value, valueColor, tag, tagC
       <span className="sg-head">
         <span className="sg-icon" data-kind={kind} {...Object.fromEntries(Object.entries(attrs ?? {}).map(([k, v]) => [`data-${k}`, String(v)]))} aria-hidden>{icon}</span>
         <span className="sg-label">{label}</span>
-        {tag && <span className="sg-tag" style={{ color: tagColor }}>{tag}</span>}
       </span>
-      <b className="sg-value num" style={{ color: valueColor }}>{value}</b>
+      <span className="sg-line">
+        <b className="sg-value num" style={{ color: valueColor }}>{value}</b>
+        {tag && <span className="sg-tag" style={{ color: tagColor, ["--sg-tag" as string]: tagColor ?? "var(--text-2)" }}>{tag}</span>}
+      </span>
       {bar}
-      <span className="sg-note">{note}</span>
     </>
   );
-  const title = about ?? "";
+  // the line of detail lives in the tooltip: the card stays two lines and a bar
+  const title = [note, about].filter(Boolean).join("\n");
   return (
     <div className={`sg-card${warn ? " is-warn" : ""}${onClick ? " is-link" : ""}`} style={warn ? { ["--sg-edge" as string]: warn } : undefined}>
       {onClick

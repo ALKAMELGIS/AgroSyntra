@@ -20,10 +20,10 @@ export function FieldMachines({ fieldId }: { fieldId: string }) {
     <section className="fs" aria-label="Machines of this field">
       <div className="fs-head">
         <h3><Tractor size={15} /> Machines</h3>
+        {!here.length && <span className="subtle fs-empty">{write ? "None on this field" : "No machine on this field yet."}</span>}
         <span className="grow" />
         {write && <button type="button" className="fs-link" onClick={() => setAdd(true)}><Plus size={14} aria-hidden /> Add machine</button>}
       </div>
-      {!here.length && <p className="subtle fs-empty">No machine on this field yet.</p>}
       {here.map((a) => (
         <button key={a.id} type="button" className="fs-item" onClick={() => nav(`/fleet/${a.id}`)}>
           <span className="fs-item-name"><span className="sn-dot" style={{ background: STATUS_COLOR[a.status] }} /><span className="truncate">{a.name}</span></span>

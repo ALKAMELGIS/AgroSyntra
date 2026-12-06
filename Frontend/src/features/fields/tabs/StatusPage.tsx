@@ -270,9 +270,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     <div className="fp">
       <StatusGauges field={field} ndvi={obs.pick("ndvi").data} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
         onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
-      <CropTimeline field={field} onOpen={onEditCrop} />
+      <div className="fp-rows">
+        <CropTimeline field={field} onOpen={onEditCrop} />
+        <FieldMachines fieldId={field.id} />
+      </div>
       <FieldSensors fieldId={field.id} />
-      <FieldMachines fieldId={field.id} />
 
       <div className="fp-sat-head">
         <h3>Satellite data</h3>

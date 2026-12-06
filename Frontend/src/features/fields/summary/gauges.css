@@ -65,3 +65,12 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
   .sg-main { padding: 10px; }
   .sg-tag { display: none; }
 }
+
+/* compact readings (option B, Dec 2026): name, then the figure with its status chip on one line, then a thin bar; the detail is in the tooltip */
+.sg-main { gap: 6px; padding: 9px 12px; }
+.sg-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sg-value { font-size: 20px; }
+.sg-line .sg-tag { margin-inline-start: 0; padding: 2px 8px; border-radius: 999px; font-size: 11px; line-height: 1.3;
+  background: color-mix(in srgb, var(--sg-tag) 12%, transparent); }
+.sg-bar { height: 4px; }
+.sg-bar-tick, .sg-bar-mark { top: -3px; height: 10px; }
