@@ -1,9 +1,9 @@
-import { ArrowRightLeft, Beaker, Download, LineChart as LineIcon, Layers3, Play, Satellite, X } from "lucide-react";
+import { ArrowRightLeft, Beaker, Download, LineChart as LineIcon, Layers3, Play, Satellite, Settings2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axis, ChartLegend, ChartTip, cursorLine, grid, line } from "@/design-system/charts";
-import { Alert, Segmented } from "@/design-system/components";
+import { Alert, InfoTip, Switch } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { api, type Corners, type FieldT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -137,66 +137,53 @@ export function SpectralLab({ field }: { field: FieldT }) {
   const bands = cat.data?.bands ?? [];
   const sceneLabel = (s: Scene) => `${date(s.date)} · ${s.cloud_cover != null ? `${Math.round(s.cloud_cover)}% cloud` : ""}`;
 
+  const modeTabs: { id: Mode; label: string; Icon: typeof Layers3 }[] = [
+    { id: "composite", label: "Composite", Icon: Layers3 }, { id: "index", label: "Index", Icon: Beaker },
+    { id: "compare", label: "Compare dates", Icon: ArrowRightLeft }, { id: "series", label: "Time series", Icon: LineIcon }];
+
   return (
     <div className="sl">
-      <div className="sl-intro">
-        <span className="sl-intro-ico"><Satellite size={18} aria-hidden /></span>
-        <div><b>Spectral lab</b><span>All 12 Sentinel-2 L2A bands, read straight from the satellite archive for this field only. Clouds and shadows are masked from the scene classification.</span></div>
+      <div className="sl-head">
+        <span className="sl-intro-ico"><Satellite size={16} aria-hidden /></span>
+        <b>Spectral lab</b>
+        <span className="sl-head-sub">Sentinel-2 L2A · 12 bands</span>
+        <InfoTip label="About the spectral lab">All 12 Sentinel-2 L2A bands, read straight from the satellite archive for this field only. Clouds and shadows are masked from the scene classification.</InfoTip>
       </div>
 
-      <div className="sl-controls">
-        <div className="sl-row">
+      <div className="sl-grid">
+      <aside className="sl-controls" aria-label="Spectral lab controls">
+        <div className="sl-daterow">
           <label className="sl-field"><span>Date</span>
             <select className="select" value={sceneId} onChange={(e) => setSceneId(e.target.value)} disabled={!list.length}>
               {!list.length && <option>{scenes.loading ? "Searching the archive…" : "No clear scenes in the last year"}</option>}
               {list.map((s) => <option key={s.id} value={s.id}>{sceneLabel(s)}</option>)}
             </select>
           </label>
-          <label className="sl-field sl-field--sm"><span>Pixel size</span>
-            <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value as "10" | "native")}>
-              <option value="10">10 m (all bands on one grid)</option><option value="native">Native (coarsest band used)</option>
-            </select>
-          </label>
+          <SettingsMenu resolution={resolution} setResolution={setResolution} composite={mode === "composite"}
+            stretch={stretch} setStretch={setStretch} maskClouds={maskClouds} setMaskClouds={setMaskClouds} />
         </div>
-        <Segmented<Mode> value={mode} onChange={(m) => { setMode(m); setRes(null); setErr(null); }}
-          options={[{ id: "composite", label: "Composite" }, { id: "index", label: "Index" }, { id: "compare", label: "Compare dates" }, { id: "series", label: "Time series" }]} />
+
+        <div className="sl-modes" role="tablist" aria-label="What to make">
+          {modeTabs.map(({ id, label, Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""}
+              onClick={() => { setMode(id); setRes(null); setErr(null); }}><Icon size={15} aria-hidden />{label}</button>
+          ))}
+        </div>
 
         {mode === "composite" && (
-          <>
-            <div className="sl-chips" role="list">
-              {(cat.data?.composites ?? []).map((c) => (
-                <button key={c.id} type="button" role="listitem" className={`sl-chip${rgb.join() === c.bands.join() ? " on" : ""}`} title={c.about} onClick={() => pickComposite(c)}>
-                  <Layers3 size={13} aria-hidden />{c.name}<small>{c.bands.join(" ")}</small>
-                </button>
-              ))}
-            </div>
-            <div className="sl-row">
-              {(["Red", "Green", "Blue"] as const).map((ch, i) => (
-                <label key={ch} className={`sl-field sl-field--sm sl-ch sl-ch--${ch.toLowerCase()}`}><span>{ch}</span>
-                  <select className="select" value={rgb[i]} onChange={(e) => setRgb(rgb.map((b, j) => (j === i ? e.target.value : b)))}>
-                    {bands.map((b) => <option key={b.code} value={b.code}>{b.code} · {b.name}</option>)}
-                  </select>
-                </label>
-              ))}
-              <label className="sl-field sl-field--sm"><span>Stretch</span>
-                <select className="select" value={stretch} onChange={(e) => setStretch(e.target.value as "auto" | "fixed")}>
-                  <option value="auto">Auto (2–98 %)</option><option value="fixed">Fixed reflectance</option>
+          <div className="sl-stack">
+            {(["Red", "Green", "Blue"] as const).map((ch, i) => (
+              <label key={ch} className={`sl-field sl-ch sl-ch--${ch.toLowerCase()}`}><span>{ch}</span>
+                <select className="select" value={rgb[i]} onChange={(e) => setRgb(rgb.map((b, j) => (j === i ? e.target.value : b)))}>
+                  {bands.map((b) => <option key={b.code} value={b.code}>{b.code} · {b.name}</option>)}
                 </select>
               </label>
-              <label className="sl-check"><input type="checkbox" checked={maskClouds} onChange={(e) => setMaskClouds(e.target.checked)} /> Hide clouds</label>
-            </div>
-          </>
+            ))}
+          </div>
         )}
 
         {mode !== "composite" && (
-          <>
-            <div className="sl-chips" role="list">
-              {(cat.data?.indices ?? []).map((p) => (
-                <button key={p.id} type="button" role="listitem" className={`sl-chip${preset === p.id ? " on" : ""}`} title={`${p.about} ${p.expr}`} onClick={() => pickPreset(p)}>
-                  <Beaker size={13} aria-hidden />{p.name}
-                </button>
-              ))}
-            </div>
+          <div className="sl-stack">
             <label className="sl-field sl-formula"><span>Formula</span>
               <input className="input" dir="ltr" spellCheck={false} value={expr} onChange={(e) => { setExpr(e.target.value); setPreset(""); }}
                 onKeyDown={(e) => { if (e.key === "Enter") void run({ preset: null }); }} placeholder="(B08 - B04) / (B08 + B04)" aria-describedby="sl-help" />
@@ -208,35 +195,33 @@ export function SpectralLab({ field }: { field: FieldT }) {
                 </button>
               ))}
             </div>
-            <p className="sl-help" id="sl-help">Bands B01–B12 and B8A as surface reflectance (0–1), numbers, + − × ÷ ^ and {cat.data?.functions.join(", ")}.</p>
-            <div className="sl-row">
-              {mode === "compare" && (
-                <label className="sl-field"><span>Compare with</span>
-                  <select className="select" value={sceneB} onChange={(e) => setSceneB(e.target.value)}>
-                    {list.filter((s) => s.id !== sceneId).map((s) => <option key={s.id} value={s.id}>{sceneLabel(s)}</option>)}
+            <p className="sl-help" id="sl-help">Bands as reflectance (0–1), numbers, + − × ÷ ^ and {cat.data?.functions.join(", ")}.</p>
+            {mode === "compare" && (
+              <label className="sl-field"><span>Compare with</span>
+                <select className="select" value={sceneB} onChange={(e) => setSceneB(e.target.value)}>
+                  {list.filter((s) => s.id !== sceneId).map((s) => <option key={s.id} value={s.id}>{sceneLabel(s)}</option>)}
+                </select>
+              </label>
+            )}
+            {mode === "series" && (
+              <div className="sl-pair">
+                <label className="sl-field"><span>From</span><DateInput value={from} max={to} onChange={setFrom} clearable={false} aria-label="From" /></label>
+                <label className="sl-field"><span>To</span><DateInput value={to} min={from} onChange={setTo} clearable={false} aria-label="To" /></label>
+                <label className="sl-field"><span>Max cloud (scene)</span>
+                  <select className="select" value={maxCloud} onChange={(e) => setMaxCloud(+e.target.value)}>
+                    {[10, 20, 40, 60, 80].map((c) => <option key={c} value={c}>{c}%</option>)}
                   </select>
                 </label>
-              )}
-              {mode === "series" && (
-                <>
-                  <label className="sl-field sl-field--sm"><span>From</span><DateInput value={from} max={to} onChange={setFrom} clearable={false} aria-label="From" /></label>
-                  <label className="sl-field sl-field--sm"><span>To</span><DateInput value={to} min={from} onChange={setTo} clearable={false} aria-label="To" /></label>
-                  <label className="sl-field sl-field--sm"><span>Max cloud (scene)</span>
-                    <select className="select" value={maxCloud} onChange={(e) => setMaxCloud(+e.target.value)}>
-                      {[10, 20, 40, 60, 80].map((c) => <option key={c} value={c}>{c}%</option>)}
-                    </select>
-                  </label>
-                </>
-              )}
-              {mode === "index" && (
-                <label className="sl-field sl-field--sm"><span>Colours</span>
-                  <select className="select" value={ramp} onChange={(e) => { setRamp(e.target.value); setPreset(""); }}>
-                    {Object.keys(cat.data?.ramps ?? {}).map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-          </>
+              </div>
+            )}
+            {mode === "index" && (
+              <label className="sl-field"><span>Colours</span>
+                <select className="select" value={ramp} onChange={(e) => { setRamp(e.target.value); setPreset(""); }}>
+                  {Object.keys(cat.data?.ramps ?? {}).map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
         )}
 
         {mode === "series" ? (
@@ -245,12 +230,12 @@ export function SpectralLab({ field }: { field: FieldT }) {
               <LineIcon size={15} aria-hidden /> Build time series
             </button>
             {(job?.status === "queued" || job?.status === "running") ? (
-              <>
+              <div className="sl-runline">
                 <div className="sl-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}><i style={{ width: `${Math.max(4, job.progress * 100)}%` }} /></div>
                 <span className="sl-status num">{Math.round(job.progress * 100)}%</span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={cancelSeries}><X size={14} aria-hidden /> Cancel</button>
-              </>
-            ) : <span className="sl-status">Every clear scene in the range, read for this field only. 1 time-series credit.</span>}
+              </div>
+            ) : <span className="sl-status">Every clear scene in the range · 1 time-series credit</span>}
           </div>
         ) : (
         <div className="sl-run">
@@ -259,11 +244,30 @@ export function SpectralLab({ field }: { field: FieldT }) {
             {mode === "compare" ? "Compare" : "Compute"}
           </button>
           <span className="sl-status" aria-live="polite">
-            {busy ? `Reading ${usedBands.length} band${usedBands.length === 1 ? "" : "s"} for this field from the archive · ${elapsed.toFixed(1)} s` : "1 credit per new result; results you already made are free."}
+            {busy ? `Reading ${usedBands.length} band${usedBands.length === 1 ? "" : "s"} · ${elapsed.toFixed(1)} s` : "1 credit per new result; results you already made are free"}
           </span>
         </div>
         )}
-      </div>
+      </aside>
+
+      <section className="sl-main">
+        {mode === "composite" ? (
+          <div className="sl-chips" role="list">
+            {(cat.data?.composites ?? []).map((c) => (
+              <button key={c.id} type="button" role="listitem" className={`sl-chip${rgb.join() === c.bands.join() ? " on" : ""}`} title={c.about} onClick={() => pickComposite(c)}>
+                <Layers3 size={13} aria-hidden />{c.name}<small>{c.bands.join(" ")}</small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="sl-chips" role="list">
+            {(cat.data?.indices ?? []).map((p) => (
+              <button key={p.id} type="button" role="listitem" className={`sl-chip${preset === p.id ? " on" : ""}`} title={`${p.about} ${p.expr}`} onClick={() => pickPreset(p)}>
+                <Beaker size={13} aria-hidden />{p.name}
+              </button>
+            ))}
+          </div>
+        )}
 
       {err && <Alert tone="error">{err}</Alert>}
 
@@ -315,7 +319,52 @@ export function SpectralLab({ field }: { field: FieldT }) {
           </div>
         </div>
       )}
-      {!res && !busy && !err && mode !== "series" && <p className="sl-empty">Pick a date and a composite or index, then Compute. The result appears on the field with its statistics and the scene's details.</p>}
+      {!res && !busy && !err && mode !== "series" && <p className="sl-empty">Pick a date and a composite or index, then Compute. The result appears here on the field with its statistics and the scene's details.</p>}
+      {mode === "series" && !job && !err && <p className="sl-empty">Choose an index and a date range, then Build time series. Click a point of the chart to open that date's map.</p>}
+      </section>
+      </div>
+    </div>
+  );
+}
+
+/** Pixel size, stretch and clouds: set once, so they live behind the ⚙ button instead of on the page. */
+function SettingsMenu({ resolution, setResolution, composite, stretch, setStretch, maskClouds, setMaskClouds }: {
+  resolution: "10" | "native"; setResolution: (v: "10" | "native") => void; composite: boolean;
+  stretch: "auto" | "fixed"; setStretch: (v: "auto" | "fixed") => void; maskClouds: boolean; setMaskClouds: (v: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("pointerdown", off);
+    window.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", off); window.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  return (
+    <div className="sl-set" ref={box}>
+      <button type="button" className={`sl-set-btn${open ? " on" : ""}`} aria-label="Settings" title="Settings" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Settings2 size={16} aria-hidden /></button>
+      {open && (
+        <div className="sl-set-pop" role="dialog" aria-label="Spectral lab settings">
+          <b>Settings</b>
+          <label className="sl-field"><span>Pixel size</span>
+            <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value as "10" | "native")}>
+              <option value="10">10 m (all bands on one grid)</option><option value="native">Native (coarsest band used)</option>
+            </select>
+          </label>
+          {composite && (
+            <>
+              <label className="sl-field"><span>Stretch</span>
+                <select className="select" value={stretch} onChange={(e) => setStretch(e.target.value as "auto" | "fixed")}>
+                  <option value="auto">Auto (2–98 %)</option><option value="fixed">Fixed reflectance</option>
+                </select>
+              </label>
+              <Switch checked={maskClouds} onChange={setMaskClouds} label="Hide clouds" />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

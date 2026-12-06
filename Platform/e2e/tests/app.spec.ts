@@ -153,10 +153,15 @@ test("spectral lab computes a composite and an index for a field", async ({ page
   await login(page);
   await page.locator(".wx-row, [data-field-id]").first().click();
   await page.getByRole("tab", { name: "Spectral lab" }).click();
-  await expect(page.getByText("All 12 Sentinel-2 L2A bands", { exact: false })).toBeVisible();
+  await expect(page.locator(".sl-head")).toContainText("Spectral lab");
+  // pixel size, stretch and clouds sit behind the settings button
+  await page.locator(".sl-set-btn").click();
+  await expect(page.locator(".sl-set-pop")).toContainText("Pixel size");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sl-set-pop")).toHaveCount(0);
   await page.getByRole("listitem").filter({ hasText: "True colour" }).click();
   await expect(page.locator(".sl-meta")).toContainText("EPSG:", { timeout: 20000 });
-  await page.getByRole("button", { name: "Index", exact: true }).click();
+  await page.locator(".sl-modes").getByRole("tab", { name: "Index", exact: true }).click();
   await page.getByRole("listitem").filter({ hasText: "NDMI" }).click();
   await expect(page.locator(".sl-stats")).toContainText("Mean", { timeout: 20000 });
 });
