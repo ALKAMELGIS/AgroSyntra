@@ -316,3 +316,31 @@
 @media (max-width: 720px) { .rail-label--ph { display: block; } }
 /* a plain chevron points the way the rail moves; in Arabic the rail is on the right, so it turns round */
 [dir="rtl"] .rail-collapse svg { transform: scaleX(-1); }
+
+/* ── the slim icon rail (option A): 60 px, icons only (the name is the tooltip and the accessible name), 40 px targets,
+   groups split by short hairlines, the page you are on a soft green tile, the account a round mark at the foot.
+   Tablets and desktops; phones keep the bottom bar. ── */
+@media (min-width: 721px) {
+  .rail:not(.rail--wide) { width: 60px; gap: 6px; }
+  .rail:not(.rail--wide) .rail-items, .rail:not(.rail--wide) .rail-group-items { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; }
+  .rail:not(.rail--wide) .rail-group { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+  .rail:not(.rail--wide) .rail-item { width: 40px; height: 40px; min-height: 40px; padding: 0; gap: 0; border-radius: 11px; position: relative; }
+  .rail:not(.rail--wide) .rail-item svg { width: 20px; height: 20px; }
+  .rail:not(.rail--wide) .rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .rail:not(.rail--wide) .rail-sep { width: 22px; margin: 5px auto; }
+  .rail:not(.rail--wide) .rail-avatar { width: 30px; height: 30px; font-size: 12px; }
+  .rail:not(.rail--wide) .rail-item.active { background: rgba(95, 211, 154, .16); color: #5FD39A; }
+  .rail:not(.rail--wide) .rail-item.active svg { color: #5FD39A; }
+  .rail:not(.rail--wide) .rail-item.active::before, .rail:not(.rail--wide) .rail-item.active::after { content: none; }
+  :root:not([data-theme="dark"]) .rail:not(.rail--wide) .rail-item.active { background: #E3F0E8; color: #167046; }
+  :root:not([data-theme="dark"]) .rail:not(.rail--wide) .rail-item.active svg { color: #167046; }
+  :root:not([data-theme="dark"]) .rail:not(.rail--wide) .rail-item:not(.active) { color: #5B6660; }
+}
+/* the wide sidebar fits a 900 px-high screen without scrolling: rows 32 px, headings closer to their items */
+@media (min-width: 721px) and (max-height: 1000px) {
+  .rail--wide .rail-item { min-height: 32px; }
+  .rail--wide .rail-heading { margin-top: 6px; margin-bottom: 0; }
+  .rail--wide { gap: 4px; }
+}
+/* a screen under 960 px high has no room for the recent fields in the wide sidebar; they stay in the search (Ctrl K) */
+@media (min-width: 721px) and (max-height: 960px) { .rail--wide .rail-recent { display: none; } }

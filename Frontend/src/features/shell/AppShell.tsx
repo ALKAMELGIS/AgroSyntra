@@ -49,11 +49,12 @@ const NAV = [
 ] as const;
 // Organization tools (integrations, team, billing) live in the account menu and Settings, not in the sidebar
 const GROUPS = ["", "Planning", "Monitoring"] as const;
-/** wide sidebar (labels, groups) or the compact icon rail; remembered per browser, wide by default from 1280 px */
+/** wide sidebar (labels, groups) or the slim icon rail (option A: icons only, names in tooltips); remembered per
+ *  browser, slim by default */
 function useWideRail(): [boolean, () => void] {
   const [wide, setWide] = useState(() => {
     try { const v = localStorage.getItem("ags.rail.wide"); if (v != null) return v === "1"; } catch { /* private mode */ }
-    return typeof window !== "undefined" && window.innerWidth >= 1280;
+    return false;
   });
   const toggle = useCallback(() => setWide((w) => { try { localStorage.setItem("ags.rail.wide", w ? "0" : "1"); } catch { /* ignore */ } return !w; }), []);
   return [wide, toggle];
