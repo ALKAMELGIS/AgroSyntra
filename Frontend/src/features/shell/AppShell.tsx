@@ -1,4 +1,4 @@
-import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, PanelLeftClose, PanelLeftOpen, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned, BookOpen } from "lucide-react";
+import { BarChart3, Bell, CalendarRange, ChevronDown, ChevronRight, ClipboardList, Layers, ChevronLeft, RadioTower, Repeat2, CreditCard, FlaskConical, LogOut, Map, Menu, Moon, Plug, Search, Settings, Shield, MessagesSquare, Sun, Tractor, Users, X, House, MapPinned, BookOpen } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { useApi } from "@/lib/hooks";
@@ -158,7 +158,7 @@ export function AppShell() {
             </div>
           ) : <div className="rail-logo"><Logo size={40} withText={false} light={theme === "dark"} /></div>}
           <button type="button" className="rail-collapse" onClick={toggleWide} aria-label={wide ? "Collapse sidebar" : "Expand sidebar"} title={`${wide ? "Collapse sidebar" : "Expand sidebar"} (Ctrl+B)`} aria-keyshortcuts="Control+B">
-            {wide ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
+            {wide ? <ChevronLeft size={17} strokeWidth={2} aria-hidden /> : <ChevronRight size={17} strokeWidth={2} aria-hidden />}
           </button>
         </div>
         {wide && (

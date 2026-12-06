@@ -314,3 +314,5 @@
 
 .rail-label--ph { display: none; }
 @media (max-width: 720px) { .rail-label--ph { display: block; } }
+/* a plain chevron points the way the rail moves; in Arabic the rail is on the right, so it turns round */
+[dir="rtl"] .rail-collapse svg { transform: scaleX(-1); }
