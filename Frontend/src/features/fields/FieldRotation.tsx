@@ -1,6 +1,6 @@
-import { Check, Layers3, Leaf, Map as MapIcon, Pencil, Plus, RefreshCw, ScanLine, Sprout, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Layers3, Leaf, Map as MapIcon, MoreHorizontal, Pencil, Plus, RefreshCw, ScanLine, Sprout, Trash2, TriangleAlert, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "@/design-system/DatePicker";
 import { Alert, Button, Field, Input, Select, useToast } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -114,18 +114,16 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
 
   return (
     <RotPage title={meta.name.trim() || field.name} kicker="Field editing" backLabel={backLabel ?? "Field"} onClose={onClose} wide
-      topAction={write && cur ? (
-        <button type="button" className={`fe-remove ${cur.out ? "is-undo" : ""}`} onClick={() => toggleOut(curIdx)}>
-          {cur.out ? <><Plus size={14} /> {`Add field to ${cur.season.name}`}</> : <><Trash2 size={14} /> {`Remove field from ${cur.season.name}`}</>}
-        </button>
-      ) : undefined}
       titleNode={
-        <label className="fe-name">
-          <small>Enter field name</small>
+        <label className="fe-name" title="Field name: click to rename">
           <input value={meta.name} disabled={!write} onChange={(e) => setMeta({ ...meta, name: e.target.value })} aria-label="Field name" maxLength={200} />
+          {write && <Pencil size={16} aria-hidden className="fe-name-pen" />}
         </label>
       }
       footer={write ? <>
+      {cur && <MoreMenu items={[cur.out
+        ? { label: `Add field to ${cur.season.name}`, icon: <Plus size={15} />, onClick: () => toggleOut(curIdx) }
+        : { label: `Remove field from ${cur.season.name}`, icon: <Trash2 size={15} />, danger: true, onClick: () => toggleOut(curIdx) }]} />}
       <Button icon={<X size={15} />} disabled={busy || (!changed.length && !metaChanged)} onClick={discard}>Cancel</Button>
       <Button variant="primary" icon={<Check size={15} />} loading={busy} disabled={!rows || bad || !meta.name.trim() || (!changed.length && !metaChanged)} onClick={() => void save()}>Save</Button>
     </> : <Button onClick={onClose}>Close</Button>}>
@@ -133,11 +131,11 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         <div className="fe-map">
           <FieldScenePreview field={field} label="" overlayUrl={null} corners={null} />
           <span className="fe-area num">{num(field.area_ha, 1)} ha</span>
+          {write && <button type="button" className="fe-edit-border" onClick={onEditBoundary} title="Edit the boundary on the map; satellite statistics are recomputed for the new shape"><Pencil size={14} aria-hidden /> Edit boundary</button>}
         </div>
         <div className="fe-side">
           <section className="fe-sec fe-sec--first">
-        <h2>Field details</h2>
-        <p className="subtle">These details belong to the field in every season.</p>
+        <h2 title="These details belong to the field in every season">Field details</h2>
         <div className="fe-grid">
           <Field label="Irrigation"><Select value={meta.irrigation} disabled={!write} onChange={(e) => setMeta({ ...meta, irrigation: e.target.value })} options={IRRIGATION} /></Field>
           <Field label="Soil texture"><Select value={meta.soil_type} disabled={!write} onChange={(e) => setMeta({ ...meta, soil_type: e.target.value })} options={SOILS.map((x) => ({ value: x, label: x || "Not set" }))} /></Field>
@@ -148,11 +146,6 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
         <Field label="Notes"><textarea className="textarea" value={meta.notes} disabled={!write} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} rows={2} /></Field>
       </section>
 
-        <div className="fe-border">
-          <h2>Field border editing</h2>
-          <p>Edit the boundary on the map if the field has changed. Satellite statistics are recomputed for the new shape.</p>
-          {write && <Button icon={<Pencil size={15} />} onClick={onEditBoundary}>Edit boundaries</Button>}
-        </div>
         </div>
       </div>
 
@@ -218,6 +211,32 @@ export function FieldRotationPage({ field, focusSeason, onClose, onSaved, onNewS
       {sec === "soil" && <SoilMaps fieldId={field.id} />}
       {sec === "health" && <PlantHealth fieldId={field.id} />}
     </RotPage>
+  );
+}
+
+/** The page's less common actions (remove the field from this season) behind one quiet ⋯ button beside Save. */
+function MoreMenu({ items }: { items: { label: string; icon: ReactNode; danger?: boolean; onClick: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("pointerdown", off);
+    window.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", off); window.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  return (
+    <span className="fe-more" ref={box}>
+      <button type="button" className="btn fe-more-btn" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreHorizontal size={16} /></button>
+      {open && (
+        <span className="fe-more-pop" role="menu">
+          {items.map((it) => (
+            <button key={it.label} type="button" role="menuitem" className={it.danger ? "is-danger" : ""} onClick={() => { setOpen(false); it.onClick(); }}>{it.icon}{it.label}</button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 

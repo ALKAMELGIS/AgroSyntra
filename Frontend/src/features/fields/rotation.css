@@ -545,3 +545,32 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .fp-rows > .fs > .fs-item { flex: 1 1 100%; padding: 6px 8px; }
 @media (max-width: 860px) { .fp-rows { grid-template-columns: minmax(0, 1fr); } }
 .fp-rows:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+
+/* field editing, option A (Dec 2026): the name edits in place, the map carries Edit boundary and the area beside the
+   details (no empty block, no separate border card), rare actions behind ⋯ */
+.fe-name { flex-direction: row; align-items: center; gap: 8px; margin: 4px 0; }
+.fe-name input { font-size: 30px; width: auto; field-sizing: content; min-width: 4ch; max-width: 100%; }
+.fe-name-pen { flex: none; color: var(--text-3); }
+.fe-name:hover .fe-name-pen, .fe-name:focus-within .fe-name-pen { color: var(--accent-strong, var(--accent)); }
+.fe-top { grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); align-items: stretch; }
+.fe-map { height: auto; min-height: 280px; }
+.fe-edit-border { position: absolute !important; inset: 12px auto auto 12px !important; width: auto !important; height: 34px !important; z-index: 3; display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 12px; border: 0; border-radius: 9px !important; background: var(--surface); color: var(--text); font: 600 13px var(--font-body); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.fe-edit-border:hover { background: var(--surface-2); }
+[dir="rtl"] .fe-edit-border { inset: 12px 12px auto auto !important; }
+.fe-area { inset: auto 12px 12px auto !important; border-radius: 9px !important; padding: 6px 11px; font-size: 13px; }
+[dir="rtl"] .fe-area { inset: auto auto 12px 12px !important; border-radius: 9px !important; }
+.fe-sec--first h2 { font-size: 15px; margin: 0 0 10px; }
+.fe-side .textarea { min-height: 64px; height: 64px; resize: vertical; }
+.fe-more { position: relative; display: inline-flex; }
+.fe-more-btn { width: 38px; padding: 0; justify-content: center; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+.fe-more-btn:hover { border-color: var(--border-strong, var(--border)); color: var(--text); }
+.fe-more-pop { position: absolute; z-index: 40; top: calc(100% + 6px); inset-inline-end: 0; min-width: 230px; display: flex; flex-direction: column; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, .14); }
+.fe-more-pop button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--text);
+  font: 500 13px var(--font-body); text-align: start; cursor: pointer; white-space: nowrap; }
+.fe-more-pop button:hover { background: var(--surface-2); }
+.fe-more-pop button.is-danger { color: #B42318; }
+.fe-more-pop button.is-danger:hover { background: color-mix(in srgb, #D92D20 8%, transparent); }
+@media (max-width: 860px) { .fe-top { grid-template-columns: minmax(0, 1fr); } .fe-map { min-height: 220px; } .fe-name input { font-size: 24px; } }
+.fe-map .fd-preview-label, .fe-map .fsp-head { display: none !important; }

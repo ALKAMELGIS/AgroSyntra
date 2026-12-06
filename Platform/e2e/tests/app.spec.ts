@@ -775,7 +775,13 @@ test("field editing page: name, picture, border editing, field details and crop 
   await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
   await expect(page).toHaveURL(/\/manage\//);
   await expect(page.getByLabel("Field name")).toHaveValue("Pivot 2", { timeout: 15000 });
-  for (const h of ["Field border editing", "Field details"]) await expect(page.getByRole("heading", { name: h })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Field details" })).toBeVisible();
+  await expect(page.locator(".fe-map").getByRole("button", { name: "Edit boundary" })).toBeVisible(); // on the map picture
+  // removing the field from the season is behind the ⋯ menu beside Save
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: /Remove field from/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Crop rotation" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
@@ -793,7 +799,7 @@ test("field editing page: name, picture, border editing, field details and crop 
   await expect(page).toHaveURL(/\/rotation$/);
   // Edit boundaries opens the map with the boundary editor on that field
   await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
-  await page.getByRole("button", { name: "Edit boundaries" }).click();
+  await page.getByRole("button", { name: "Edit boundary" }).click();
   await expect(page).toHaveURL(/\/fields\//);
   await expect(page.getByText(/Editing Pivot 2/).first()).toBeAttached({ timeout: 20000 }); // the boundary editor is on (phones hide its long label)
   await expect(page.getByRole("button", { name: /Save boundary/ }).first()).toBeVisible();
