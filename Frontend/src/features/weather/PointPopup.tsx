@@ -1,6 +1,6 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { Droplet, Wind, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaceName } from "@/lib/places";
 import type { Place } from "./openMeteo";
 import { clock, DaysRows, deg, HoursRow, kmh, L, ltrText, mm, rainNext, SkyIcon, skyWords, sprayText, todayIndex, waterToday } from "./WeatherCards";
@@ -19,7 +19,10 @@ export function PointPopup({ map, lon, lat, place, error, field, model, onClose 
   const name = usePlaceName(lon, lat);
   const ref = useRef<HTMLElement>(null);
   const [h, setH] = useState(560);
-  useLayoutEffect(() => { const el = ref.current; if (el && Math.abs(el.offsetHeight - h) > 2) setH(el.offsetHeight); });
+  useLayoutEffect(() => { const el = ref.current; if (el && Math.abs(el.scrollHeight - h) > 2) setH(el.scrollHeight); }); // its full height, even when shown shorter
+  // the map's chips and strips come and go (the date strip loads, a legend opens): look again twice a second
+  const [, tick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => tick((x) => x + 1), 500); return () => window.clearInterval(t); }, []);
   const box = map.getContainer();
   const mw = box.clientWidth, mh = box.clientHeight;
   const q = map.project([lon, lat]);
@@ -28,7 +31,7 @@ export function PointPopup({ map, lon, lat, place, error, field, model, onClose 
   // the tools on the map's edges (its column, the weather rail and its key) take what they cover, on whichever side
   const mr = box.getBoundingClientRect();
   let end = mw, start = 0;
-  for (const el of box.parentElement?.querySelectorAll<HTMLElement>(".gis-controls, .wt-rail, .wt-key") ?? []) {
+  for (const el of document.querySelectorAll<HTMLElement>(".gis-controls, .wt-rail, .wt-key")) {
     const r = el.getBoundingClientRect();
     if (!r.width || r.height < 40) continue;
     const x0 = r.left - mr.left, x1 = r.right - mr.left;
@@ -36,16 +39,34 @@ export function PointPopup({ map, lon, lat, place, error, field, model, onClose 
   }
   const minL = EDGE + start, maxL = end - W - EDGE;
   const left = Math.min(Math.max(q.x - W / 2, minL), Math.max(minL, maxL));
-  // up or down: above the pin, else under it, else wherever it fits (then without its tail)
-  let top = q.y - GAP - h, side: "above" | "below" | "free" = "above";
-  if (top < EDGE) { top = q.y + GAP; side = "below"; }
-  if (top + h > mh - EDGE) { top = Math.max(EDGE, Math.min(q.y - GAP - h, mh - h - EDGE)); side = top + h <= q.y - GAP + 1 ? "above" : "free"; }
+  // up or down: the band between the map's top chips (index, grid, images, the pick hint) and its bottom things (the
+  // date strip, legends, the advisor) over the pop-up's width; above the pin, else under it, else in the band without
+  // its tail (shorter, scrolling, when the band is short) — it never covers a control
+  let bandTop = EDGE, bandBottom = mh - EDGE;
+  for (const el of document.querySelectorAll<HTMLElement>(".fmc, .wt-hint-pick, .ixd-strip, .ixd-legend, .ixd-bar, .gis-legend, .wx-hlegend, .vramp-v, .asst-fab")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const x0 = r.left - mr.left, x1 = r.right - mr.left, y0 = r.top - mr.top, y1 = r.bottom - mr.top;
+    if (x1 <= left || x0 >= left + W || y1 <= 0 || y0 >= mh) continue;
+    if ((y0 + y1) / 2 < mh / 2) bandTop = Math.max(bandTop, y1 + 8); else bandBottom = Math.min(bandBottom, y0 - 8);
+  }
+  // directly above the pin when it fits, else under it; when neither side holds it whole, the roomier side holds a
+  // shorter pop-up (it scrolls) so the pin is never covered; only a very short map lets it cover the pin
+  const above = q.y - GAP - bandTop, below = bandBottom - (q.y + GAP);
+  let side: "above" | "below" | "free" = "above", hh = h, top: number;
+  if (h <= above) top = q.y - GAP - h;
+  else if (h <= below) { side = "below"; top = q.y + GAP; }
+  else if (Math.max(above, below) >= 280) {
+    hh = Math.max(above, below);
+    if (above >= below) top = q.y - GAP - hh; else { side = "below"; top = q.y + GAP; }
+  } else { side = "free"; hh = Math.min(h, bandBottom - bandTop); top = Math.max(bandTop, bandBottom - hh); }
+  const room = hh;
   const tail = Math.min(Math.max(q.x - left, 22), W - 22);
-  const style = docked ? undefined : { left, top, width: W, ["--tail" as string]: `${tail}px` };
+  const style = docked ? undefined : { left, top, width: W, maxHeight: room, ["--tail" as string]: `${tail}px` };
   const d0 = place ? todayIndex(place) : 0;
   const spray = place ? sprayText(place) : null;
   return (
-    <section ref={ref} className={`wpp${docked ? " is-docked" : side === "below" ? " is-below" : side === "free" ? " is-free" : ""}`} style={style} aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
+    <section ref={ref} className={`wpp${docked ? " is-docked" : side === "below" ? " is-below" : side === "free" ? " is-free" : ""}${!docked && hh < h ? " is-short" : ""}`} style={style} aria-label={L("Weather at a point", "الطقس في نقطة")} data-testid="wt-point-card">
       <button type="button" className="wpp-x" aria-label={L("Close", "إغلاق")} onClick={onClose}><X size={16} /></button>
       <header className="wpp-head">
         <b className="wpp-title" data-testid="wt-place">{field ? <>{field}<small>{name ?? ""}</small></> : name ?? L("This point", "هذه النقطة")}</b>

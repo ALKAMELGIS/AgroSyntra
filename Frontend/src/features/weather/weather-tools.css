@@ -316,3 +316,8 @@
   background: rgba(20, 32, 26, .88); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .wpp.is-free::after { content: none; }
 .wt-root:has(.wpp) { z-index: 35; } /* the pop-up stands over the map's tools while it is open */
+.wpp.is-short { overflow-y: auto; scrollbar-width: none; } /* shorter than its content only when the map is short (the tail goes: it would be clipped) */
+.wpp.is-short::after { content: none; }
+.wpp::-webkit-scrollbar { display: none; }
+.wt-root:has(.wpp) { z-index: 8; } /* with the pop-up placed clear of the map's chips, it no longer needs to stand over them */
+.wpp > * { flex-shrink: 0; } /* a short pop-up scrolls; its rows never squeeze */

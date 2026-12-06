@@ -111,7 +111,17 @@ for (const lang of ["en", "ar"] as const) {
     await expect(card.getByTestId("wt-spray")).toContainText(T("Good until", "مناسب حتى"));
     // it stands on its pin (a pop-up with a tail), not in a side column
     const pinBox = (await page.locator(".wt-pin").first().boundingBox())!, cardBox = (await card.boundingBox())!;
-    if ((info.project.name) !== "phone") expect(pinBox.x + pinBox.width / 2, "the pop-up is over its pin").toBeGreaterThan(cardBox.x);
+    if ((info.project.name) !== "phone") {
+      expect(pinBox.x + pinBox.width / 2, "the pop-up is over its pin").toBeGreaterThan(cardBox.x);
+      // and clear of every control on the map: the chips at the top, the rails, the date strip, the legends
+      const hits = await page.evaluate(() => {
+        const c = document.querySelector("[data-testid=wt-point-card]")!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(".fmc, .gis-controls, .wt-rail, .wt-key, .ixd-strip, .ixd-legend, .ixd-bar, .gis-legend, .vramp-v, .asst-fab, .wt-hint-pick")]
+          .filter((o) => { const r = o.getBoundingClientRect(); return r.width && r.height && Math.min(c.right, r.right) - Math.max(c.left, r.left) > 1 && Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top) > 1; })
+          .map((o) => o.className.toString().slice(0, 30));
+      });
+      expect(hits, "the pop-up covers no control").toEqual([]);
+    }
     await expect(card.locator(".wt-hours li")).toHaveCount(6);
     await expect(card.locator(".wt-days li")).toHaveCount(4);
     expect(await weatherOverlaps(page), "the open card overlaps nothing").toEqual([]);
