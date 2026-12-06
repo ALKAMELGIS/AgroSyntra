@@ -36,10 +36,59 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
   const place = () => {
     const c = canvas.current, p = painted.current;
     if (!c || !p) return;
-    const a = map.project([p.west, p.north]), b = map.project([p.east, p.south]);
-    Object.assign(c.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` });
+    if (!tilted()) {
+      const a = map.project([p.west, p.north]), b = map.project([p.east, p.south]);
+      Object.assign(c.style, { display: "", left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` });
+    } else if (c.style.display !== "none" && !map.getSource("wt-ground")) c.style.display = "none"; // turned mid-move: the ground image takes over when the map stops
     const def = layerOf(lid.current);
-    setLabels(extremes.current.map((e) => { const q = map.project([e.lon, e.lat]); return { x: q.x, y: q.y, hi: e.hi, text: `${e.v.toFixed(def.unit === "mm/h" ? 2 : 0)}${def.unit === "%" ? " %" : def.unit === "°C" ? "°" : def.unit === "hPa" ? " hPa" : ""}` }; }));
+    const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+    setLabels(extremes.current.map((e) => { const q = map.project([e.lon, e.lat]); return { x: q.x, y: q.y, hi: e.hi, text: `${e.v.toFixed(def.unit === "mm/h" ? 2 : 0)}${def.unit === "%" ? " %" : def.unit === "°C" ? "°" : def.unit === "hPa" ? " hPa" : ""}` }; })
+      .filter((l) => Number.isFinite(l.x) && l.x >= 0 && l.y >= 0 && l.x <= W && l.y <= H));
+  };
+
+  /**
+   * Turned or tilted (3D): the screen-aligned canvas cannot follow a perspective view (its far corners project to huge
+   * or invalid sizes, which stalled the page), so the grid is painted once in longitude / latitude and handed to the map
+   * as an image on the ground: the map's own renderer drapes it over the globe and terrain, nothing moves per frame.
+   */
+  const tilted = () => map.getPitch() > 0.5 || Math.abs(map.getBearing()) > 0.5;
+  const SRC = "wt-ground", LYR = "wt-ground";
+  const dropGround = () => { try { if (map.getLayer(LYR)) map.removeLayer(LYR); if (map.getSource(SRC)) map.removeSource(SRC); } catch { /* map gone */ } };
+  const paintGround = (g: Grid, def: ReturnType<typeof layerOf>, vals: number[], scale: ReturnType<typeof anomalyScale> | null) => {
+    const cw = 256, ch = 256;
+    const off = document.createElement("canvas");
+    off.width = cw; off.height = ch;
+    const ctx = off.getContext("2d")!;
+    const img = ctx.createImageData(cw, ch);
+    const s = st.current;
+    // rows evenly spaced in Web Mercator y: the map stretches an image linearly in that space
+    const my = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    const lat = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
+    const yn = my(g.north), ys = my(g.south);
+    for (let j = 0; j < ch; j++) {
+      const la = lat(yn + ((ys - yn) * (j + 0.5)) / ch);
+      for (let i = 0; i < cw; i++) {
+        const lo = g.west + ((g.east - g.west) * (i + 0.5)) / cw;
+        let v = sample(g, vals, lo, la);
+        if (s.edges) {
+          const gx = Math.round(((lo - g.west) / (g.east - g.west)) * (g.cols - 1)), gy = Math.round(((la - g.south) / (g.north - g.south)) * (g.rows - 1));
+          v = vals[Math.max(0, Math.min(g.rows - 1, gy)) * g.cols + Math.max(0, Math.min(g.cols - 1, gx))];
+        }
+        const [r, gg, b, a] = rgba(def, v, scale, s);
+        const k = (j * cw + i) * 4;
+        img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = a;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const coords: [[number, number], [number, number], [number, number], [number, number]] = [[g.west, g.north], [g.east, g.north], [g.east, g.south], [g.west, g.south]];
+    const url = off.toDataURL();
+    const src = map.getSource(SRC) as unknown as { updateImage?: (o: { url: string; coordinates: typeof coords }) => void } | undefined;
+    if (src?.updateImage) src.updateImage({ url, coordinates: coords });
+    else {
+      map.addSource(SRC, { type: "image", url, coordinates: coords });
+      const below = map.getLayersOrder().find((id) => id.startsWith("fields"));
+      map.addLayer({ id: LYR, type: "raster", source: SRC, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, below);
+    }
   };
 
   const paint = () => {
@@ -48,6 +97,14 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     const def = layerOf(lid.current);
     const vals = g.places.map(def.value);
     const scale = def.kind === "anomaly" ? anomalyScale(def, vals) : null;
+    if (tilted()) {
+      c.style.display = "none";
+      try { paintGround(g, def, vals, scale); } catch { /* style not ready: the next stop repaints */ }
+      painted.current = { west: g.west, north: g.north, east: g.east, south: g.south };
+      finish(g, def, vals);
+      return;
+    }
+    dropGround();
     const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
     const x0 = -W * PAD, y0 = -H * PAD, w = W * (1 + 2 * PAD), h = H * (1 + 2 * PAD);
     const cw = Math.ceil(w / CELL), ch = Math.ceil(h / CELL);
@@ -73,6 +130,10 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     ctx.putImageData(img, 0, 0);
     const tl = map.unproject([x0, y0]), br = map.unproject([x0 + w, y0 + h]);
     painted.current = { west: tl.lng, north: tl.lat, east: br.lng, south: br.lat };
+    finish(g, def, vals);
+  };
+
+  const finish = (g: Grid, def: ReturnType<typeof layerOf>, vals: number[]) => {
     // label the warmest and coolest points in view (anomaly layers)
     extremes.current = [];
     if (def.kind === "anomaly" || def.kind === "scale") {
@@ -98,7 +159,11 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
       ctl?.abort();
       ctl = new AbortController();
       const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
-      const tl = map.unproject([-W * PAD, -H * PAD]), br = map.unproject([W * (1 + PAD), H * (1 + PAD)]);
+      let tl = { lng: 0, lat: 0 }, br = { lng: 0, lat: 0 };
+      if (tilted()) { // the view's ground footprint (the map clips it at the horizon), 30 % wider
+        const b = map.getBounds(), dx = (b.getEast() - b.getWest()) * PAD, dy = (b.getNorth() - b.getSouth()) * PAD;
+        tl = { lng: b.getWest() - dx, lat: Math.min(85, b.getNorth() + dy) }; br = { lng: b.getEast() + dx, lat: Math.max(-85, b.getSouth() - dy) };
+      } else { tl = map.unproject([-W * PAD, -H * PAD]); br = map.unproject([W * (1 + PAD), H * (1 + PAD)]); }
       // a fixed lattice (round degree steps): a pan asks only for the new edge, about 10 × 10 places per view
       const nice = (span: number, n: number) => { // 1, 2, 2.5, 5 × 10^k degrees
         const raw = Math.max(0.01, span / n), k = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -126,7 +191,7 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     map.on("move", onMove);
     map.on("moveend", onEnd);
     load();
-    return () => { map.off("move", onMove); map.off("moveend", onEnd); window.clearTimeout(timer); ctl?.abort(); };
+    return () => { map.off("move", onMove); map.off("moveend", onEnd); window.clearTimeout(timer); ctl?.abort(); dropGround(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, model]);
 
@@ -173,7 +238,7 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     const tick = () => {
       raf = requestAnimationFrame(tick);
       if (document.hidden) return;
-      if (moving.current) { ctx.clearRect(0, 0, W, H); fade = 0; builtFor = null; return; }
+      if (moving.current || tilted()) { ctx.clearRect(0, 0, W, H); fade = 0; builtFor = null; return; } // streaks are drawn on the flat map only
       if (!grid.current) return;
       if (builtFor !== grid.current || !field) { build(); builtFor = grid.current; }
       fade = Math.min(1, fade + 0.03);

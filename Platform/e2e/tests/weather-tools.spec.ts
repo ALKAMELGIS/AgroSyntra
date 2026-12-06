@@ -153,6 +153,15 @@ for (const lang of ["en", "ar"] as const) {
     // so step out to the farm to see the warmest / coolest labels
     await page.evaluate(() => (window as unknown as { __agsMap: { setZoom(z: number): void; getZoom(): number } }).__agsMap.setZoom((window as unknown as { __agsMap: { getZoom(): number } }).__agsMap.getZoom() - 2));
     await expect(page.locator(".wt-extreme")).toHaveCount(2);
+    // turned / tilted (3D): the layer is an image on the ground drawn by the map (a screen canvas cannot follow a
+    // perspective view), and back on the flat map it is the canvas again
+    type TM = { easeTo(o: object): void; getSource(id: string): unknown };
+    await page.evaluate(() => (window as unknown as { __agsMap: TM }).__agsMap.easeTo({ pitch: 50, bearing: -20, duration: 0 }));
+    await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __agsMap: TM }).__agsMap.getSource("wt-ground"))), { timeout: 8000 }).toBe(true);
+    await expect(page.getByTestId("wt-layer-canvas")).toBeHidden();
+    await page.evaluate(() => (window as unknown as { __agsMap: TM }).__agsMap.easeTo({ pitch: 0, bearing: 0, duration: 0 }));
+    await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __agsMap: TM }).__agsMap.getSource("wt-ground"))), { timeout: 8000 }).toBe(false);
+    await expect(page.getByTestId("wt-layer-canvas")).toBeVisible();
 
     // a pan makes no grid request until the map stops
     await page.waitForTimeout(800);
