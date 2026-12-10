@@ -7,7 +7,7 @@ test.describe("public site", () => {
   test("landing renders every section cleanly", async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(SITE);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Every field");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Shed light on every field");
     // one branch, one story: the hero, three lamp pages, the moving cards, pricing and the closing page
     const order = await page.locator("body section").evaluateAll((els) => els.map((e) => e.id || e.className));
     expect(order).toEqual(["story story-hero", "satellite", "water", "harvest", "platform", "pricing", "story story-end"]);
