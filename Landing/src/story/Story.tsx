@@ -139,7 +139,7 @@ export type StoryLinks = { start: string; demo: string; pricing: string };
 const TX = {
   en: {
     eyebrow: "Precision agriculture, from orbit to row",
-    h1: ["Shed light on", "every field."],
+    h1: ["See what grows", "before it shows."],
     lead: "Satellite intelligence, variable-rate maps and machinery on one calm map. Where the light falls, the field comes back to life: every pass shows what is growing and what needs you first.",
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -157,7 +157,7 @@ const TX = {
   },
   ar: {
     eyebrow: "زراعة دقيقة، من المدار إلى الحقل",
-    h1: ["سلّط الضوء", "على كل حقل."],
+    h1: ["ترى ما ينمو", "قبل أن يظهر."],
     lead: "صور الأقمار الصناعية وخرائط التسميد بالمعدل المتغير ومتابعة الآليات على خريطة واحدة هادئة. حيث يقع الضوء يعود الحقل إلى الحياة: كل مرور للقمر يُظهر ما ينمو وما يحتاجك أولاً.",
     start: "ابدأ مجاناً", demo: "جرّب النسخة الحية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
