@@ -1,10 +1,10 @@
 import { LEGAL_LINKS } from "./legal/docs";
 import "./legal/legal.css";
-import { ArrowRight, ArrowUpRight, Check, Menu, Moon, Sun, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Menu, Moon, Sun, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { FaFacebookF, FaGithub, FaLinkedinIn, FaTwitter, FaWhatsapp } from "react-icons/fa";
-import { demoSrc, LiveScreen, useTour, type DemoStep } from "./live/LiveApp";
-import type { DevicesController } from "./scene/devicesScene";
+import { demoSrc } from "./live/LiveApp";
+import { StoryCards, StoryEnd, StoryHero, StoryPages, type StoryLinks } from "./story/Story";
 
 /** Opened inside the App Store / Google Play app: no prices or plan sign-up there (store payment rules). */
 const STORE_APP = (() => { try { return /AgroSyntra(Android|iOS)\//.test(navigator.userAgent); } catch { return false; } })();
@@ -31,11 +31,9 @@ const BASE = import.meta.env.BASE_URL;
 /** A tour step of the 3D devices: [screen, tab label, laptop chip, phone chip]. */
 type Shot = [ShotId, string, string, string];
 type ShotId = "home" | "map" | "report" | "rx" | "water" | "analytics";
-/** What the phone shows beside each laptop screen (a phone and a laptop on the same farm, not the same page twice). */
-const PHONE_OF: Record<ShotId, string> = { home: "map", map: "home", report: "map", rx: "analytics", water: "home", analytics: "analytics" };
 
 const TX_EN = {
-  nav: ["Platform", "Devices", "Pricing"], stripLabel: "Indices, data and integrations", signin: "Sign in", start: "Start free", lang: "العربية",
+  nav: ["Satellite", "Irrigation", "Platform", "Pricing"], stripLabel: "Indices, data and integrations", signin: "Sign in", start: "Start free", lang: "العربية",
   eyebrow: "Precision agriculture — from orbit to row",
   h1a: "Every field,", h1b: "seen from space.",
   lead: "Satellite intelligence, variable-rate maps and machinery on one calm map — for farms that run on data.",
@@ -47,7 +45,7 @@ const TX_EN = {
   shots: [["home", "Dashboard", "Farm at a glance", "Live NDVI · Pivot 1"], ["map", "NDVI map", "Sentinel-2 L2A · 10 m", "Farm dashboard"],
     ["report", "Productivity zones", "4 seasons · 98% stable", "NDVI 0.81 ▲ 0.07"], ["rx", "Prescription maps", "Variable-rate · ISOXML", "Season analytics"],
     ["water", "Irrigation", "Root-zone water 28%", "Today's weather"], ["analytics", "Analytics", "Crop structure · 444 ha", "Latest NDVI by field"]] as Shot[],
-  tour: [["map", "NDVI map"], ["status", "Field status"], ["report", "Productivity zones"], ["rx", "Prescription maps"], ["water", "Irrigation"], ["yield", "Yield analysis"], ["fleet", "Fleet live"], ["analytics", "Analytics"]] as [DemoStep, string][],
+  tour: [["map", "NDVI map"], ["status", "Field status"], ["report", "Productivity zones"], ["rx", "Prescription maps"], ["water", "Irrigation"], ["yield", "Yield analysis"], ["fleet", "Fleet live"], ["analytics", "Analytics"]] as [string, string][],
   strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "The workspace you use in the office is the one in your pocket on the pivot — web, tablet and phone.",
   orbEy: "Satellite intelligence", orbT: "Watching from", orbT2: "seven hundred kilometres up.",
@@ -83,7 +81,7 @@ const TX_EN = {
   footPlatform: "Explore", footStart: "Get started", footLegal: "Legal",
 };
 const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
-  nav: ["المنصة", "الأجهزة", "الأسعار"], stripLabel: "المؤشرات ومصادر البيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
+  nav: ["الأقمار الصناعية", "الري", "المنصة", "الأسعار"], stripLabel: "المؤشرات ومصادر البيانات والتكاملات", signin: "تسجيل الدخول", start: "ابدأ مجاناً", lang: "English",
   eyebrow: "زراعة دقيقة، من المدار إلى الحقل",
   h1a: "حقولك كلها،", h1b: "تراها من الفضاء.",
   lead: "صور الأقمار الصناعية، وخرائط التسميد بالمعدل المتغير، ومتابعة الآليات — كلها على خريطة واحدة واضحة، لمزارع تتخذ قرارها بالأرقام.",
@@ -95,7 +93,7 @@ const TX: Record<Lang, Copy> = { en: TX_EN, ar: {
   shots: [["home", "لوحة التحكم", "المزرعة في لمحة", "NDVI لحظي · Pivot 1"], ["map", "خريطة NDVI", "Sentinel-2 · دقة 10 م", "ملخص المزرعة"],
     ["report", "المناطق الإنتاجية", "4 مواسم · ثبات 98%", "NDVI 0.81 ▲ 0.07"], ["rx", "التسميد المتغير", "معدل متغير · ISOXML", "تحليلات الموسم"],
     ["water", "الري", "رطوبة منطقة الجذور 28%", "طقس اليوم"], ["analytics", "التحليلات", "تركيبة المحاصيل · 444 هكتار", "آخر NDVI لكل حقل"]] as Shot[],
-  tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "التسميد المتغير"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول لحظياً"], ["analytics", "التحليلات"]] as [DemoStep, string][],
+  tour: [["map", "خريطة NDVI"], ["status", "حالة الحقل"], ["report", "المناطق الإنتاجية"], ["rx", "التسميد المتغير"], ["water", "الري"], ["yield", "تحليل الإنتاجية"], ["fleet", "الأسطول لحظياً"], ["analytics", "التحليلات"]] as [string, string][],
   strip: ["NDVI", "NDRE", "NDMI", "EVI", "SAVI", "Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp", "PDF · Word · Excel"],
   devP: "ما تراه على شاشة المكتب تجده في جيبك وأنت عند المحور — على الويب والتابلت والجوال.",
   orbEy: "ذكاء الأقمار الصناعية", orbT: "مراقبة من", orbT2: "سبعمئة كيلومتر.",
@@ -153,155 +151,11 @@ function Logo() {
   );
 }
 
-/** Mounts one of the lazy canvas scenes into a box. */
-function Canvas({ load, className, deps = [] }: { load: () => Promise<(el: HTMLElement) => () => void>; className: string; deps?: unknown[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let off: (() => void) | undefined, alive = true;
-    void load().then((mount) => { if (alive && ref.current) off = mount(ref.current); });
-    return () => { alive = false; off?.(); };
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={ref} className={className} />;
-}
-
-/** iPhone-style frame: titanium edge, thin bezel, Dynamic Island, status bar, side buttons, home indicator. */
-function IPhone({ children }: { children: ReactNode }) {
-  return (
-    <div className="phone" aria-label="AgroSyntra on iPhone">
-      <span className="ib ib-action" /><span className="ib ib-vol1" /><span className="ib ib-vol2" /><span className="ib ib-power" /><span className="ib ib-cam" />
-      <div className="phone-glass">
-        <div className="phone-screen">
-          <div className="phone-status" aria-hidden="true">
-            <b>9:41</b><span className="island" />
-            <span className="sb-icons"><i className="sig"><em /><em /><em /><em /></i><i className="wifi" /><i className="bat"><em /></i></span>
-          </div>
-          <div className="glass-screen phone-view">{children}</div>
-          <span className="home-ind" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function useMedia(q: string) {
-  const [m, setM] = useState(() => window.matchMedia?.(q).matches ?? false);
-  useEffect(() => {
-    const mq = window.matchMedia?.(q);
-    if (!mq) return;
-    const on = () => setM(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [q]);
-  return m;
-}
-
-/** Holds a tour while someone is using a device, and lets it go a few seconds after they leave. */
-function useHold() {
-  const [hold, setHold] = useState(false);
-  const t = useRef(0);
-  const interact = (on: boolean) => { window.clearTimeout(t.current); if (on) setHold(true); else t.current = window.setTimeout(() => setHold(false), 5000); };
-  return [hold, interact] as const;
-}
 
 
-/** A thin aluminium laptop and a titanium phone in 3D, showing screens captured from the app, stepped by the tour. */
-function Devices({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  const ctl = useRef<DevicesController | null>(null);
-  const [hold, interact] = useHold();
-  const [i, setI] = useTour(t.shots.map(([s]) => s as unknown as DemoStep), 5600, hold);
-  const [failed, setFailed] = useState(false);
-  const shotLang = lang === "ar" ? "ar" : "en";
-  const shot = (k: number) => {
-    const [id, , a, b] = t.shots[k];
-    return { laptop: `${BASE}showcase/laptop-${shotLang}-${id}.webp`, phone: `${BASE}showcase/phone-${shotLang}-${PHONE_OF[id]}.webp`, chips: [a, b] as [string, string] };
-  };
-  useEffect(() => {
-    let alive = true;
-    void import("./scene/devicesScene").then(({ mountDevices }) => {
-      if (!alive || !host.current) return;
-      try { ctl.current = mountDevices(host.current, { theme: theme === "dark" ? "dark" : "light" }); ctl.current.show(shot(i)); }
-      catch { setFailed(true); } // no WebGL: the screens are shown flat
-    });
-    return () => { alive = false; ctl.current?.dispose(); ctl.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { ctl.current?.show(shot(i)); }, [i, shotLang]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { ctl.current?.setTheme(theme === "dark" ? "dark" : "light"); }, [theme]);
-  const now = shot(i);
-  return (
-    <section id="devices" className="sec devices">
-      <div className="sec-head reveal">
-        <p className="eyebrow">{t.devEy}</p>
-        <h2>{t.devT} <em>{t.devT2}</em></h2>
-        <p className="sec-lead">{t.devP}</p>
-      </div>
-      <div className="stage dv-stage" dir="ltr" onPointerEnter={() => interact(true)} onPointerLeave={() => interact(false)}>
-        <div ref={host} className="dv-3d" role="img" aria-label={`${t.shots[i][1]} — AgroSyntra on a laptop and a phone`} />
-        {failed && (
-          <div className="dv-flat">
-            <img src={now.laptop} alt={`${t.shots[i][1]} — AgroSyntra on a laptop`} className="dv-flat-l" />
-            <img src={now.phone} alt={`${t.shots[i][1]} — AgroSyntra on a phone`} className="dv-flat-p" />
-          </div>
-        )}
-        <div className="glow" aria-hidden="true" />
-      </div>
-      <div className="tour" role="tablist" aria-label={t.shotTag}>
-        <span className="tour-live"><i />{t.shotTag}</span>
-        {t.shots.map(([s, label], k) => (
-          <button key={s} type="button" role="tab" aria-selected={k === i} className={k === i ? "on" : ""} onClick={() => { setI(k); interact(true); interact(false); }}>
-            {label}{k === i && <span className="tour-bar" style={{ animationPlayState: hold ? "paused" : "running" }} />}
-          </button>
-        ))}
-      </div>
-      <p className="tour-hint">{t.shotHint} <a href={demoSrc(theme, lang)} target="_blank" rel="noopener">{t.tryLive} <ArrowUpRight size={14} aria-hidden /></a></p>
-    </section>
-  );
-}
 
-const CH_STEP: DemoStep[] = ["map", "status", "rx", "report", "fleet", "yield"];
 
-/** The six capabilities; the device beside them shows each one live in the real app as you read. */
-function Chapters({ t, theme, lang }: { t: Copy; theme: string; lang: string }) {
-  const [on, setOn] = useState(0);
-  const refs = useRef<(HTMLElement | null)[]>([]);
-  const narrow = useMedia("(max-width: 1020px)");
-  useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setOn(Number((e.target as HTMLElement).dataset.i)); }), { rootMargin: "-45% 0px -45% 0px" });
-    refs.current.forEach((el) => el && io.observe(el));
-    return () => io.disconnect();
-  }, [t]);
-  const screen = <LiveScreen device={narrow ? "phone" : "laptop"} step={CH_STEP[on]} theme={theme} lang={lang} label={t.chapters[on][0]} />;
-  return (
-    <section id="platform" className="sec chapters">
-      <div className="sec-head reveal">
-        <p className="eyebrow">{t.chEy}</p>
-        <h2>{t.chT} <em>{t.chT2}</em></h2>
-      </div>
-      <div className="ch-grid">
-        <ol className="ch-list">
-          {t.chapters.map(([tag, h, p], i) => (
-            <li key={tag} ref={(el) => { refs.current[i] = el; }} data-i={i} className={i === on ? "on" : ""} onClick={() => setOn(i)}>
-              <span className="ch-n">{String(i + 1).padStart(2, "0")}</span>
-              <div>
-                <span className="ch-tag" dir="auto">{tag}</span>
-                <h3>{h}</h3>
-                <p>{p}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className="ch-view">
-          {narrow ? <div className="ch-phone"><IPhone>{screen}</IPhone></div> : (
-            <div className="ch-frame glass">
-              <div className="ch-screen">{screen}</div>
-              
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
+
 
 function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
@@ -366,11 +220,12 @@ export function Home() {
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [lang]);
-  const ids = ["platform", "devices", "pricing"];
+  const ids = ["satellite", "water", "platform", "pricing"];
+  const links: StoryLinks = { start: `${APP}/register`, demo: demoSrc(theme, lang), pricing: "#pricing" };
 
   return (
     <div id="top">
-      <header className={`nav ${scrolled ? "scrolled" : ""}`}>
+      <header className={`nav ${scrolled ? "scrolled" : "on-dark"}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
           {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`}>{n}</a>))}
@@ -383,32 +238,13 @@ export function Home() {
         </div>
       </header>
 
-      <section className="hero">
-        <Canvas key={`m-${theme}`} className="moon" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountMoon }) => (el: HTMLElement) => mountMoon(el, { theme, y: window.innerWidth <= 720 ? 0.34 : window.innerWidth <= 1020 ? 0.36 : 0.47, r: window.innerWidth <= 720 ? 0.15 : 0.18, alpha: theme === "dark" ? 0.06 : 0.12 }))} />
-        <Canvas key={theme} className="tree" deps={[theme]} load={() => import("./scene/treeScene").then(({ mountTree }) => (el: HTMLElement) => mountTree(el, { theme, moon: false }))} />
-        <div className="chip glass c1" dir="ltr"><span>{t.chips[0][0]}</span><b>{t.chips[0][1]}</b><i className="up">▲</i></div>
-        <div className="chip glass c2" dir="ltr"><span>{t.chips[1][0]}</span><b>{t.chips[1][1]}</b></div>
-        <div className="hero-in">
-          <div className="hero-copy">
-            <p className="eyebrow">{t.eyebrow}</p>
-            <h1>{t.h1a}<br /><em>{t.h1b}</em></h1>
-          </div>
-          <div className="hero-side">
-            <p>{t.lead}</p>
-            <div className="cta">
-              <a className="btn btn-pill" href={`${APP}/register`}>{t.start} <ArrowRight size={16} className="flip" /></a>
-              <a className="link" href="#platform">{t.seeAll} <ArrowRight size={15} className="flip" /></a>
-            </div>
-          </div>
-        </div>
-        <ul className="hero-strip" aria-label={t.stripLabel}>{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
-      </section>
-
-      <Chapters t={t} theme={theme} lang={lang} />
-
-      <Devices t={t} theme={theme} lang={lang} />
+      <StoryHero lang={lang} links={links} />
+      <StoryPages lang={lang} links={links} />
+      <StoryCards lang={lang} />
 
       {!STORE_APP && <Pricing t={t} lang={lang} />}
+
+      <StoryEnd lang={lang} links={links} />
 
       <footer className="footer">
         <div className="footer-top">

@@ -8,10 +8,9 @@ test.describe("public site", () => {
     const errors = collectErrors(page);
     await page.goto(SITE);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Every field");
-    // four parts only: the hero, the platform, the devices and pricing, in the navigation's order
+    // one branch, one story: the hero, three lamp pages, the moving cards, pricing and the closing page
     const order = await page.locator("body section").evaluateAll((els) => els.map((e) => e.id || e.className));
-    expect(order).toEqual(["hero", "platform", "devices", "pricing"]);
-    await expect(page.locator("#orbit, .faq, .final")).toHaveCount(0);
+    expect(order).toEqual(["story story-hero", "satellite", "water", "harvest", "platform", "pricing", "story story-end"]);
     await expectNoHorizontalScroll(page);
     await expectNamedControls(page);
     await expectImageAlts(page);
@@ -19,30 +18,34 @@ test.describe("public site", () => {
     expect(errors).toEqual([]);
   });
 
-  test("devices: a 3D laptop and phone show screens captured from the app, and the tour changes them", async ({ page }) => {
+  test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+  test("the lamp: it lights the branch on its own, follows the pointer, and reads NDVI under it", async ({ page }) => {
     const errors = collectErrors(page);
-    const shots: string[] = [];
-    page.on("response", (r) => { if (r.url().includes("/showcase/") && r.ok()) shots.push(r.url().split("/showcase/")[1]); });
     await page.goto(SITE);
-    await page.locator("#devices .dv-stage").scrollIntoViewIfNeeded();
-    await expect(page.locator("#devices .dv-3d canvas")).toBeAttached();
-    await expect(page.locator("#devices .dv-3d.ready")).toBeAttached({ timeout: 20_000 });
-    await expect(page.locator("#devices .dv-chip").first()).toHaveText("Farm at a glance", { timeout: 15_000 });
-    await page.getByRole("tab", { name: "Productivity zones" }).click();
-    await expect(page.locator("#devices .dv-chip").first()).toHaveText("4 seasons · 98% stable", { timeout: 15_000 });
-    expect(shots).toContain("laptop-en-report.webp");
-    expect(shots).toContain("phone-en-map.webp");
-    await expect(page.getByRole("link", { name: /Try the live demo/ })).toHaveAttribute("href", /demo=1/);
-    await expectNoHorizontalScroll(page);
+    const hero = page.locator(".story-hero .lamp");
+    // the light grows out of nothing and wanders along the branch
+    await expect.poll(async () => parseFloat(await hero.evaluate((e) => getComputedStyle(e).getPropertyValue("--r"))), { timeout: 8000 }).toBeGreaterThan(100);
+    const box = (await hero.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3);
+    await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.32, { steps: 4 });
+    await expect.poll(async () => parseFloat(await hero.evaluate((e) => getComputedStyle(e).getPropertyValue("--sx"))), { timeout: 5000 }).toBeGreaterThan(70);
+    // the NDVI page: a reading follows the light
+    await page.locator("#satellite").scrollIntoViewIfNeeded();
+    await expect(page.locator("#satellite .lamp-chip")).toHaveText(/^NDVI -?\d\.\d\d$/, { timeout: 12_000 });
+    // six moving cards, one reading each
+    await expect(page.locator("#platform .sc-card")).toHaveCount(6);
+    await expect(page.locator("#platform .sc-lock").nth(1)).toContainText("NDVI");
+    await expect(page.getByRole("link", { name: "Try the live demo" }).first()).toHaveAttribute("href", /demo=1/);
     expect(errors).toEqual([]);
   });
+  });
 
-  test("navigation links reach their sections, all on one page frame", async ({ page }) => {
+  test("navigation links reach their sections", async ({ page }) => {
     await page.goto(SITE);
     const links = page.locator("header.nav nav a");
-    await expect(links).toHaveText(["Platform", "Devices", "Pricing"]);
-    const lefts = await page.locator("section.hero .hero-in, #platform .sec-head, #devices .sec-head, #pricing .sec-head").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(new Set(lefts).size, `section edges ${lefts}`).toBe(1);
+    await expect(links).toHaveText(["Satellite", "Irrigation", "Platform", "Pricing"]);
+    for (const id of ["satellite", "water", "platform", "pricing"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
   });
 
   test("Arabic and black theme switch", async ({ page }) => {
