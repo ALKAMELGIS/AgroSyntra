@@ -33,9 +33,14 @@ test.describe("public site", () => {
     // the NDVI page: a reading follows the light
     await page.locator("#satellite").scrollIntoViewIfNeeded();
     await expect(page.locator("#satellite .lamp-chip")).toHaveText(/^NDVI -?\d\.\d\d$/, { timeout: 12_000 });
-    // six moving cards, one reading each
-    await expect(page.locator("#platform .sc-card")).toHaveCount(6);
-    await expect(page.locator("#platform .sc-lock").nth(1)).toContainText("NDVI");
+    // one reading at a time: six tabs with plain names; a tab changes the picture and its explanation
+    const tabs = page.locator("#platform [role=tab]");
+    await expect(tabs).toHaveCount(6);
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#platform .sc-side h3")).toHaveText("How green and dense the crop is");
+    await tabs.nth(4).click();
+    await expect(page.locator("#platform .sc-side h3")).toHaveText("How much water the plants hold");
+    await expect(page.locator("#platform .sc-lay")).toHaveAttribute("src", /ndmi\.webp$/);
     await expect(page.getByRole("link", { name: "Try the live demo" }).first()).toHaveAttribute("href", /demo=1/);
     expect(errors).toEqual([]);
   });

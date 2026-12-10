@@ -1,5 +1,5 @@
-import { ArrowRight } from "lucide-react";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type React from "react";
 import { NDMI, NDVI, ZONES } from "./grids";
 import "./story.css";
 
@@ -150,9 +150,16 @@ const TX = {
     ],
     say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zone ${1 + Math.round(v * 4)} of 5` },
     note: "Colours under the light are worked out from the photo, to show the idea.",
-    cardsEy: "The platform", cardsH: ["Six disciplines,", "one map."], cardsP: "One branch, six ways the satellite reads it.",
-    cards: [["01", "Every farm on one map", "GIS", "edges"], ["02", "22 indices, every pass", "NDVI", "ndvi"], ["03", "Rates that follow the field", "Zones", "zones"],
-      ["04", "Decisions, explained", "NDRE", "ndre"], ["05", "Water where the roots are", "NDMI", "ndmi"], ["06", "A season you can read", "Heat", "heat"]],
+    cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. The picture shows it on a plant; in the app it is drawn on every field, after every clear satellite pass.",
+    cardsCta: "See it on your field", under: "Under the light",
+    cards: [
+      { name: "Map", ix: "GIS", layer: "edges", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
+      { name: "Vigour", ix: "NDVI", layer: "ndvi", title: "How green and dense the crop is", what: "Red is weak, green is strong. A new map after every clear pass.", key: ["Weak", "Strong"], does: ["Spot weak patches early", "Compare two dates side by side", "A season curve for every field"] },
+      { name: "Zones", ix: "Zones", layer: "zones", title: "Where the field gives more, or less", what: "Stable high and low zones from several seasons.", key: ["Low", "High"], does: ["Five zones per field", "Rate maps for seed, fertiliser and water", "Sent to John Deere and ISOXML terminals"] },
+      { name: "Chlorophyll", ix: "NDRE", layer: "ndre", title: "How well the crop is fed", what: "A red-edge reading for nitrogen, later in the season.", key: ["Low", "High"], does: ["Find hungry areas", "Time the top dressing", "Reads dense canopies"] },
+      { name: "Water", ix: "NDMI", layer: "ndmi", title: "How much water the plants hold", what: "Brown is dry, teal is wet, with a daily soil-water balance behind it.", key: ["Dry", "Wet"], does: ["When and how much to irrigate", "Root-zone water for each field", "Alerts before stress"] },
+      { name: "Heat", ix: "Heat", layer: "heat", title: "Where the canopy runs hot", what: "Heat and frost risk from the weather, field by field.", key: ["Cool", "Hot"], does: ["Heat and frost alerts on WhatsApp", "Spray windows", "A season you can read in reports"] },
+    ],
     endH: ["Your fields are already", "being photographed."], endP: "Start reading them.",
   },
   ar: {
@@ -168,9 +175,16 @@ const TX = {
     ],
     say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `المنطقة ${1 + Math.round(v * 4)} من 5` },
     note: "الألوان تحت الضوء محسوبة من الصورة لتوضيح الفكرة.",
-    cardsEy: "المنصة", cardsH: ["ست قدرات،", "على خريطة واحدة."], cardsP: "غصن واحد، وست طرق يقرؤه بها القمر الصناعي.",
-    cards: [["01", "مزرعتك كلها على خريطة واحدة", "GIS", "edges"], ["02", "22 مؤشراً في كل مرور", "NDVI", "ndvi"], ["03", "معدّلات تتبع الحقل", "Zones", "zones"],
-      ["04", "قرارات مع أسبابها", "NDRE", "ndre"], ["05", "الماء حيث الجذور", "NDMI", "ndmi"], ["06", "موسم تقرؤه بوضوح", "Heat", "heat"]],
+    cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر قراءة. الصورة تعرضها على نبتة، وفي التطبيق تُرسم على كل حقل بعد كل مرور صافٍ للقمر الصناعي.",
+    cardsCta: "شاهدها على حقلك", under: "تحت الضوء",
+    cards: [
+      { name: "الخريطة", ix: "GIS", layer: "edges", title: "مزرعتك كلها على خريطة واحدة", what: "الحقول والمناطق والآليات والملاحظات كطبقات لخريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات على الخريطة نفسها", "Shapefile وGeoJSON وISOXML"] },
+      { name: "النشاط", ix: "NDVI", layer: "ndvi", title: "مدى خضرة المحصول وكثافته", what: "الأحمر ضعيف والأخضر قوي. خريطة جديدة بعد كل مرور صافٍ.", key: ["ضعيف", "قوي"], does: ["اكتشف البقع الضعيفة مبكراً", "قارن تاريخين جنباً إلى جنب", "منحنى موسم لكل حقل"] },
+      { name: "المناطق", ix: "Zones", layer: "zones", title: "أين يعطي الحقل أكثر أو أقل", what: "مناطق ثابتة عالية ومنخفضة من عدة مواسم.", key: ["منخفض", "مرتفع"], does: ["خمس مناطق لكل حقل", "خرائط معدّلات للبذور والسماد والماء", "تُرسل إلى أجهزة John Deere وISOXML"] },
+      { name: "الكلوروفيل", ix: "NDRE", layer: "ndre", title: "مدى تغذية المحصول", what: "قراءة الحافة الحمراء للنيتروجين، في وقت متأخر من الموسم.", key: ["منخفض", "مرتفع"], does: ["حدّد المناطق الجائعة", "وقّت التسميد الإضافي", "تقرأ الغطاء الكثيف"] },
+      { name: "الماء", ix: "NDMI", layer: "ndmi", title: "كم من الماء تحمل النباتات", what: "البني جاف والفيروزي رطب، ووراءه موازنة يومية لماء التربة.", key: ["جاف", "رطب"], does: ["متى وكم تروي", "ماء منطقة الجذور لكل حقل", "تنبيهات قبل الإجهاد"] },
+      { name: "الحرارة", ix: "Heat", layer: "heat", title: "أين يسخن الغطاء النباتي", what: "خطر الحر والصقيع من الطقس، حقلاً بحقل.", key: ["بارد", "حار"], does: ["تنبيهات الحر والصقيع على WhatsApp", "نوافذ الرش", "موسم تقرؤه في التقارير"] },
+    ],
     endH: ["حقولك تُصوَّر", "الآن بالفعل."], endP: "ابدأ بقراءتها.",
   },
 };
@@ -233,34 +247,56 @@ export function StoryPages({ lang, links }: { lang: "en" | "ar"; links: StoryLin
   );
 }
 
-/** Page 5: wide moving cards in a row, one reading each — the branch with a light drifting over it and, under the
- *  light, the reading (as the partner cards of askorth.com). Two images and a moving mask per card, no video. */
-export function StoryCards({ lang }: { lang: "en" | "ar" }) {
+/** Page 5: one reading at a time. Tabs with plain names (the index second); a large moving picture of the branch with
+ *  the reading under a drifting light and its colour key; beside it what the reading is, three things you do with it
+ *  and a button. Two images and a moving mask, no video. */
+const KEY_RAMP: Record<string, string> = {
+  ndvi: RAMP.ndvi, ndmi: RAMP.ndmi, zones: RAMP.zones,
+  ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
+  heat: "linear-gradient(90deg,#000004,#57106E,#BC3754,#F98E09,#FCFFA4)",
+};
+export function StoryCards({ lang, start }: { lang: "en" | "ar"; start: string }) {
   const t = TX[lang];
-  const row = useRef<HTMLDivElement>(null);
-  const step = (d: number) => row.current?.scrollBy({ left: d * (row.current.clientWidth * 0.7) * (lang === "ar" ? -1 : 1), behavior: "smooth" });
+  const [i, setI] = useState(1);
+  const c = t.cards[i];
+  const tabs = useRef<HTMLDivElement>(null);
+  const key = (e: React.KeyboardEvent) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const n = (i + d * (lang === "ar" ? -1 : 1) + t.cards.length) % t.cards.length;
+    setI(n);
+    (tabs.current?.children[n] as HTMLElement | undefined)?.focus();
+  };
   return (
     <section id="platform" className="story-cards">
       <div className="sc-head">
-        <div>
-          <p className="story-ey">{t.cardsEy}</p>
-          <h2 className="sc-h">{t.cardsH[0]} <em>{t.cardsH[1]}</em></h2>
-          <p className="sc-p">{t.cardsP}</p>
-        </div>
-        <div className="sc-nav">
-          <button type="button" aria-label={lang === "ar" ? "السابق" : "Previous"} onClick={() => step(-1)}><ArrowRight size={18} className="flip-b" /></button>
-          <button type="button" aria-label={lang === "ar" ? "التالي" : "Next"} onClick={() => step(1)}><ArrowRight size={18} className="flip" /></button>
-        </div>
+        <p className="story-ey">{t.cardsEy}</p>
+        <h2 className="sc-h">{t.cardsH[0]} <em>{t.cardsH[1]}</em></h2>
+        <p className="sc-p">{t.cardsP}</p>
       </div>
-      <div className="sc-row" ref={row}>
-        {t.cards.map(([n, title, ix, layer], i) => (
-          <article key={n} className="sc-card">
-            <img src={img("base")} alt="" aria-hidden loading="lazy" />
-            <img className="sc-lay" src={img(layer)} alt="" aria-hidden loading="lazy" style={{ animationName: `sc-path${i % 3}`, animationDuration: `${7 + i * 1.3}s` }} />
-            <div className="sc-lock" dir="ltr"><span>AgroSyntra</span><i /><span>{ix}</span></div>
-            <div className="sc-t"><small>{n}</small><b>{title}</b></div>
-          </article>
+      <div className="sc-tabs" role="tablist" aria-label={t.cardsEy} ref={tabs} onKeyDown={key}>
+        {t.cards.map((x, k) => (
+          <button key={x.ix} type="button" role="tab" id={`sc-tab-${k}`} aria-selected={k === i} aria-controls="sc-panel" tabIndex={k === i ? 0 : -1} onClick={() => setI(k)}>
+            {x.name}{x.ix !== x.name && <small dir="ltr">{x.ix}</small>}
+          </button>
         ))}
+      </div>
+      <div className="sc-stage" id="sc-panel" role="tabpanel" aria-labelledby={`sc-tab-${i}`}>
+        <div className="sc-media">
+          <img src={img("base")} alt="" aria-hidden loading="lazy" />
+          <img key={c.layer} className="sc-lay" src={img(c.layer)} alt="" aria-hidden loading="lazy" />
+          <span className="sc-under" dir="ltr">{t.under}: {c.ix}</span>
+          {c.key && KEY_RAMP[c.layer] && <span className="sc-key" dir="ltr"><span>{c.key[0]}</span><i style={{ background: KEY_RAMP[c.layer] }} /><span>{c.key[1]}</span></span>}
+        </div>
+        <div className="sc-side" key={i}>
+          <p className="story-ey">{c.name} · <span dir="ltr">{c.ix}</span></p>
+          <h3>{c.title}</h3>
+          <p className="sc-what">{c.what}</p>
+          <ul>{c.does.map((d) => <li key={d}>{d}</li>)}</ul>
+          <a className="sbtn fill" href={start}>{t.cardsCta}</a>
+          <p className="sc-note">{t.note}</p>
+        </div>
       </div>
     </section>
   );

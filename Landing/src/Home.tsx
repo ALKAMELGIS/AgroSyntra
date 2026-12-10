@@ -240,7 +240,7 @@ export function Home() {
 
       <StoryHero lang={lang} links={links} />
       <StoryPages lang={lang} links={links} />
-      <StoryCards lang={lang} />
+      <StoryCards lang={lang} start={links.start} />
 
       {!STORE_APP && <Pricing t={t} lang={lang} />}
 
