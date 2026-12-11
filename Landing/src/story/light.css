@@ -84,3 +84,18 @@
   box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(20,21,15,.04), 0 10px 24px -16px rgba(20,21,15,.35); }
 :root[data-theme="light"] #pricing .plan .btn-glass:hover, :root[data-theme="light"] .nav .btn-glass:hover, :root[data-theme="light"] .sc-nav button:hover { background: #fff; border-color: rgba(20,21,15,.18); }
 :root[data-theme="light"] #pricing .toggle button[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, rgba(38,40,36,.9), rgba(14,15,12,.94)); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+
+/* pricing, light: real glass needs something behind it — soft sage and mist light under the cards, frosted panes over it */
+:root[data-theme="light"] #pricing { position: relative; isolation: isolate; }
+:root[data-theme="light"] #pricing::before { content: ""; position: absolute; z-index: -1; inset: 30% 4% 4%; pointer-events: none; filter: blur(60px);
+  background: radial-gradient(28% 45% at 22% 55%, rgba(30,107,71,.24), transparent 70%), radial-gradient(30% 50% at 62% 45%, rgba(120,160,190,.24), transparent 70%),
+    radial-gradient(26% 40% at 86% 62%, rgba(214,196,160,.28), transparent 70%); }
+:root[data-theme="light"] #pricing .plan {
+  background: linear-gradient(160deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.42) 48%, rgba(255,255,255,.62) 100%);
+  border: 1px solid rgba(255,255,255,.9); outline: 1px solid rgba(20,21,15,.06); outline-offset: -2px;
+  -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -18px 40px -30px rgba(255,255,255,.9), 0 1px 2px rgba(20,21,15,.04), 0 30px 60px -34px rgba(20,21,15,.32); }
+:root[data-theme="light"] #pricing .plan::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(115deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.25) 100%); }
+:root[data-theme="light"] #pricing .plan > * { position: relative; z-index: 1; }
+:root[data-theme="light"] #pricing .plan.featured { border-color: rgba(30,107,71,.5); outline-color: rgba(255,255,255,.7); }
