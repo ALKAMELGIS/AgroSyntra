@@ -1,5 +1,6 @@
 import { PlanGate } from "@/features/billing/PlanGate";
 import { Activity, Check, ClipboardList, FileText, MapPin, Pencil, Plus, RotateCcw, Shapes, Sprout, TestTubes, Tractor, Undo2, X, ArrowLeft, Shovel } from "lucide-react";
+import { SubTabs, useSubTab } from "./SubTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@/design-system/components";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
@@ -496,6 +497,7 @@ type DataView = "operations" | "reports" | "ec" | "soil" | "as_applied";
  *  result of a click is always in view; Operations, the everyday record, stays listed under the cards. */
 export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; seasons: Season[]; onTool: (t: "sampling" | "notes") => void; onYield?: () => void }) {
   const [view, setView] = useState<DataView | null>(null);
+  const [sub, setSub] = useSubTab("data", ["records", "import"] as const, "records");
   const imports = [
     { id: "ec", label: "Electrical conductivity", hint: "Veris, EM38 or Shapefile surveys → soil EC map", icon: Activity, act: () => setView("ec") },
     { id: "soil", label: "Soil analysis results", hint: "Lab results per point → a map for each property", icon: TestTubes, act: () => setView("soil") },
@@ -525,23 +527,18 @@ export function DataPage({ field, seasons, onTool, onYield }: { field: FieldT; s
   }
   return (
     <div className="fp" ref={top}>
-      <h4 className="fp-group">Import field data</h4>
+      <SubTabs label="Data views" value={sub} onChange={setSub} tabs={[
+        { id: "records", label: "Records", Icon: ClipboardList },
+        { id: "import", label: "Import field data", Icon: Activity },
+      ]} />
       <div className="fp-tiles">
-        {imports.map((t) => (
+        {(sub === "import" ? imports : tiles).map((t) => (
           <button key={t.id} type="button" className="fp-tile" onClick={t.act}>
             <t.icon size={18} /><b>{t.label}</b><small>{t.hint}</small>
           </button>
         ))}
       </div>
-      <h4 className="fp-group">Records</h4>
-      <div className="fp-tiles">
-        {tiles.map((t) => (
-          <button key={t.id} type="button" className="fp-tile" onClick={t.act}>
-            <t.icon size={18} /><b>{t.label}</b><small>{t.hint}</small>
-          </button>
-        ))}
-      </div>
-      <div className="fp-box"><OperationsTab field={field} seasons={seasons} /></div>
+      {sub === "records" && <div className="fp-box"><OperationsTab field={field} seasons={seasons} /></div>}
     </div>
   );
 }

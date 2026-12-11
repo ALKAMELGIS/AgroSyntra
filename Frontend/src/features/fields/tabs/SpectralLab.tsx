@@ -1,4 +1,5 @@
 import { ArrowRightLeft, Beaker, Download, LineChart as LineIcon, Layers3, Play, Satellite, Settings2, X } from "lucide-react";
+import { SubTabs } from "./SubTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "@/design-system/DatePicker";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -150,6 +151,8 @@ export function SpectralLab({ field }: { field: FieldT }) {
         <InfoTip label="About the spectral lab">All 12 Sentinel-2 L2A bands, read straight from the satellite archive for this field only. Clouds and shadows are masked from the scene classification.</InfoTip>
       </div>
 
+      <SubTabs label="What to make" value={mode} onChange={(id) => { setMode(id); setRes(null); setErr(null); }} tabs={modeTabs} />
+
       <div className="sl-grid">
       <aside className="sl-controls" aria-label="Spectral lab controls">
         <div className="sl-daterow">
@@ -163,12 +166,6 @@ export function SpectralLab({ field }: { field: FieldT }) {
             stretch={stretch} setStretch={setStretch} maskClouds={maskClouds} setMaskClouds={setMaskClouds} />
         </div>
 
-        <div className="sl-modes" role="tablist" aria-label="What to make">
-          {modeTabs.map(({ id, label, Icon }) => (
-            <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""}
-              onClick={() => { setMode(id); setRes(null); setErr(null); }}><Icon size={15} aria-hidden />{label}</button>
-          ))}
-        </div>
 
         {mode === "composite" && (
           <div className="sl-stack">

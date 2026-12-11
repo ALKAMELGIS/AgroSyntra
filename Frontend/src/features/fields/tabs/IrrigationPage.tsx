@@ -1,4 +1,5 @@
-import { Clock, Droplets, Gauge, Info, Plus, Repeat, Ruler, Settings2, Timer, Waves } from "lucide-react";
+import { ChartColumn, Clock, Droplets, Gauge, Info, Plus, Repeat, Ruler, Settings2, Timer, Waves } from "lucide-react";
+import { SubTabs, useSubTab } from "./SubTabs";
 import { currentLang } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -253,6 +254,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
   const plan = useApi<Plan>(`/fields/${field.id}/irrigation`, [field.id]);
   const [cfgOpen, setCfgOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [sub, setSub] = useSubTab("water", ["today", "balance"] as const, "today");
 
   if (plan.loading) return <Spinner />;
   if (plan.error || !plan.data) {
@@ -275,14 +277,22 @@ export function IrrigationPage({ field }: { field: FieldT }) {
   const s = p.schedule;
   return (
     <div className="ir">
+      <SubTabs label="Irrigation views" value={sub} onChange={setSub} tabs={[
+        { id: "today", label: "Root zone today", Icon: Droplets, reading: st.label, warn: p.status !== "ok" },
+        { id: "balance", label: "Water balance", Icon: ChartColumn, reading: p.next_irrigation ? fmtDay(p.next_irrigation) : null },
+      ]} />
+      {sub === "today" && <>
       <RootZone days={[...p.history.slice(-7), ...p.forecast]} today={p.today} tawMm={p.soil.taw_mm} rawMm={p.soil.raw_mm} rootDepthM={p.config.root_depth_m}
         soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} />
       <IrrigationSummary p={p} canLog={can("operations:write")} canSet={can("fields:write")} onLog={() => setLogOpen(true)} onSettings={() => setCfgOpen(true)} />
+      </>}
 
+      {sub === "balance" && <>
       <WaterBalance days={chart} today={p.today} line={rawLine} />
 
       <p className="ir-note"><Info size={13} /> Kc: {p.kc_source}. Soil holds {num(p.soil.taw_mm, 0)} mm in the root zone ({num(p.config.awc_mm_m, 0)} mm/m × {num(p.config.root_depth_m, 1)} m);
         irrigate before {num(p.soil.raw_mm, 0)} mm are used. Start: {p.soil.start_assumption}. Log every irrigation to keep the balance accurate.</p>
+      </>}
 
       {cfgOpen && <ConfigModal field={field} cfg={p.config} onClose={() => setCfgOpen(false)} onSaved={() => { setCfgOpen(false); plan.reload(); }} />}
       {logOpen && <LogModal field={field} hasFlow={!!p.config.flow_m3h} suggestMm={Math.round(s.type === "pivot" ? (s.gross_mm_per_pass ?? 0) : (s.gross_mm_per_day ?? 0))}

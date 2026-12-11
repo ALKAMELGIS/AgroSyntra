@@ -161,7 +161,7 @@ test("spectral lab computes a composite and an index for a field", async ({ page
   await expect(page.locator(".sl-set-pop")).toHaveCount(0);
   await page.getByRole("listitem").filter({ hasText: "True colour" }).click();
   await expect(page.locator(".sl-meta")).toContainText("EPSG:", { timeout: 20000 });
-  await page.locator(".sl-modes").getByRole("tab", { name: "Index", exact: true }).click();
+  await page.locator(".fp-sub").getByRole("tab", { name: "Index", exact: true }).click();
   await page.getByRole("listitem").filter({ hasText: "NDMI" }).click();
   await expect(page.locator(".sl-stats")).toContainText("Mean", { timeout: 20000 });
 });
@@ -181,6 +181,7 @@ test("field data: an EC survey becomes a map of the field", async ({ page, viewp
   });
   await page.getByText("Olive block A").first().click();
   await page.getByRole("tab", { name: "Data" }).click();
+  await page.getByRole("tab", { name: /Import field data/ }).click();
   await page.getByRole("button", { name: /Electrical conductivity/ }).click();
   await page.locator(".ly-drop input[type=file]").setInputFiles(require("path").join(__dirname, "..", "fixtures", "veris_olive_block_a.txt"));
   await expect(page.getByText("EC_SH", { exact: true })).toBeVisible({ timeout: 20000 });

@@ -2507,3 +2507,20 @@ button.wx-legend-row.is-pick.is-dim { opacity: .5; }
 button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (pointer: coarse) { button.wx-legend-row.is-pick { min-height: 32px; } }
 .fdx-loading { display: grid; place-items: center; min-height: 160px; }
+
+/* Inner tabs of a field page (design B · underlined tabs with a reading): icon, name and the view's headline value */
+.fp-sub { display: flex; gap: 22px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); margin-top: -4px; }
+.fp-sub::-webkit-scrollbar { display: none; }
+.fp-sub-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; margin: 0 0 -1px; padding: 10px 1px 9px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: color var(--motion-fast), border-color var(--motion-fast);
+}
+.fp-sub-tab svg { flex: none; opacity: .75; }
+.fp-sub-tab:hover { color: var(--text); }
+.fp-sub-tab[aria-selected="true"] { color: var(--accent-strong); border-bottom-color: var(--accent); font-weight: 600; }
+.fp-sub-tab[aria-selected="true"] svg { opacity: 1; }
+.fp-sub-tab:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--accent), 0 0 0 1px var(--accent); border-radius: 4px 4px 0 0; }
+.fp-sub-tab em { font-style: normal; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; background: var(--surface-sunken); color: var(--text-2); }
+.fp-sub-tab em.is-warn { background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--warn-text); }
+.ir > .fp-sub, .sl .fp-sub { margin-bottom: 14px; }

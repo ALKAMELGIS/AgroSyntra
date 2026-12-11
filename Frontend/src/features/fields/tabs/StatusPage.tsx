@@ -1,4 +1,5 @@
-import { Download, RefreshCw } from "lucide-react";
+import { CloudSun, Download, LayoutGrid, LineChart, RadioTower, RefreshCw, Satellite } from "lucide-react";
+import { SubTabs, useSubTab, type SubTab } from "./SubTabs";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { FieldMachines } from "@/features/fleet/FieldMachines";
@@ -266,16 +267,36 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   };
 
 
+  const SUBS = ["overview", "maps", "trend", "weather", "sensors"] as const;
+  const [sub, setSub] = useSubTab("status", SUBS, "overview");
+  const t0 = wx.data?.current?.temperature_2m;
+  const subTabs: SubTab<(typeof SUBS)[number]>[] = [
+    { id: "overview", label: "Overview", Icon: LayoutGrid },
+    { id: "maps", label: "Satellite maps", Icon: Satellite, reading: cur ? fmtDay(cur.date) : null },
+    { id: "trend", label: "Index trend", Icon: LineChart, reading: cur?.mean != null ? cur.mean.toFixed(2) : null },
+    { id: "weather", label: "Weather", Icon: CloudSun, reading: t0 != null ? `${t0 > 0 ? "+" : ""}${Math.round(t0)}°` : null },
+    { id: "sensors", label: "Sensors", Icon: RadioTower },
+  ];
+  const range = (
+    <div className="fp-period">
+      <DateRangePicker value={[period.start, period.end]} presets={presets} onChange={(range, label) => setPeriod({ range, label })} />
+    </div>
+  );
+
   return (
     <div className="fp">
+      <SubTabs tabs={subTabs} value={sub} onChange={setSub} label="Status views" />
+      {sub === "overview" && <>
       <StatusGauges field={field} ndvi={obs.pick("ndvi").data} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
         onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
       <div className="fp-rows">
         <CropTimeline field={field} onOpen={onEditCrop} />
         <FieldMachines fieldId={field.id} />
       </div>
-      <FieldSensors fieldId={field.id} />
+      </>}
+      {sub === "sensors" && <FieldSensors fieldId={field.id} />}
 
+      {sub === "maps" && <>
       <div className="fp-sat-head">
         <h3>Satellite data</h3>
         <DataDatePicker dates={list.map((o) => o.date)} cloudy={cloudyDays} value={cur?.date ?? null} latest={list[list.length - 1]?.date ?? null} live={live}
@@ -289,12 +310,10 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
           placeholder={cur && !idxSrc ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />
       </div>
+      </>}
 
-      <div className="fp-period">
-        <DateRangePicker value={[period.start, period.end]} presets={presets} onChange={(range, label) => setPeriod({ range, label })} />
-      </div>
-
-      <div className="fc-stack">
+      {(sub === "trend" || sub === "weather") && range}
+      {sub === "trend" && (
         <IndexTrendCard ix={ix} rows={rows} cur={cur} period={period} onPick={(o) => { setActiveObservation(o); setIndexLayerVisible(true); }}
           filling={jobId && reading ? `Reading ${date(reading.start)} – ${date(reading.end)} · ${Math.round((job?.progress ?? 0) * 100)} %`
             : gap && !jobId && can("analysis:run") && has("timeseries") ? { label: `No images read ${date(gap.start)} – ${date(gap.end)}`, run: () => void startHistory(false, gap) } : null}
@@ -309,12 +328,14 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
             )}
             <button type="button" className="wx-icon-btn" title="Export CSV" aria-label="Export CSV" onClick={exportCsv} disabled={!inPeriod.length}><Download size={15} /></button>
           </>} />
+      )}
+      {sub === "weather" && (
         <div className="fc-pair">
           <RainCard days={wxDays} period={period} loading={season.loading} error={season.error?.message ?? null} normals={normals.data ?? null} />
           <HeatCard days={wxDays} baseTemp={season.data?.base_temp ?? baseTemp} loading={season.loading} normals={normals.data ?? null}
             stages={stages} fromSowing={!!crop?.sowing_date && crop.sowing_date === period.start} />
         </div>
-      </div>
+      )}
 
       {/* on the page body, over everything: the whole app (top bar included) dims behind the card */}
       {wxOpen && createPortal(

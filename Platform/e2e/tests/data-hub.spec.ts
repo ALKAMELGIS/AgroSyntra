@@ -12,6 +12,12 @@ async function api(page: Page, p: string, method = "GET") {
   }, [p, method] as const);
 }
 
+// the Data page's inner tabs: Records (operations, sampling, notes, reports) · Import field data
+const IMPORTS = ["Electrical conductivity", "Soil analysis results", "As-applied maps", "Yield maps"];
+async function dataView(page: Page, imports: boolean) {
+  await page.locator(".fp-sub .fp-sub-tab").nth(imports ? 1 : 0).evaluate((e: HTMLElement) => e.click());
+}
+
 async function openData(page: Page) {
   await login(page);
   const fields = await api(page, "/fields");
@@ -38,6 +44,7 @@ test("every Data card opens its own page and comes back", async ({ page }) => {
     ["Reports", /Field report/],
   ];
   for (const [card, content] of pages) {
+    await dataView(page, IMPORTS.includes(card));
     await page.locator(".fp-tile", { hasText: card }).first().evaluate((e: HTMLElement) => e.click());
     const crumb = page.locator(".fdx-crumbs");
     await expect(crumb).toContainText(card);
@@ -47,6 +54,7 @@ test("every Data card opens its own page and comes back", async ({ page }) => {
     await expect(page.locator(".fp-tile").first()).toBeVisible();
   }
   for (const [card, title] of [["Soil sampling", "Soil sampling"], ["Scouting notes", "Scouting notes"]]) {
+    await dataView(page, false);
     await page.locator(".fp-tile", { hasText: card }).first().evaluate((e: HTMLElement) => e.click());
     await expect(page.locator(".fdx-crumbs")).toContainText(title);
     await page.locator(".fdx-crumbs .fdx-back").click();
@@ -56,6 +64,7 @@ test("every Data card opens its own page and comes back", async ({ page }) => {
 test("soil lab results per point become one map per property", async ({ page }) => {
   test.setTimeout(120_000);
   const f = await openData(page);
+  await dataView(page, true);
   await page.locator(".fp-tile", { hasText: "Soil analysis results" }).first().evaluate((e: HTMLElement) => e.click());
   await page.locator(".ly-drop input[type=file]").setInputFiles(path.join(__dirname, "..", "fixtures", "soil-points-pivot1.csv"));
   await expect(page.locator(".ly-col", { hasText: "pH" })).toBeVisible({ timeout: 20_000 });
