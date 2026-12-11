@@ -57,7 +57,7 @@ test.describe("public site", () => {
     await page.goto(SITE);
     // the language is one round icon; its menu lists the four languages, each in itself
     await page.getByRole("button", { name: "Language" }).click();
-    await expect(page.getByRole("menuitemradio")).toHaveText(["العربية", "English", "Français", "Srpski"]);
+    await expect(page.getByRole("menuitemradio")).toHaveText(["AR", "EN", "FR", "SR"]);
     await page.getByRole("menuitemradio", { name: "Français" }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Voyez ce qui pousse");

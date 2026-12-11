@@ -121,8 +121,8 @@ function LangMenu({ lang, setLang, label }: { lang: Lang; setLang: (l: Lang) => 
       {open && (
         <div className="lang-pop" role="menu" aria-label={label}>
           {LANGS.map(([k, name, tag]) => (
-            <button key={k} type="button" role="menuitemradio" aria-checked={k === lang} lang={tag} dir={k === "ar" ? "rtl" : "ltr"} onClick={() => { setLang(k); setOpen(false); }}>
-              <span>{name}</span>{k === lang && <Check size={15} />}
+            <button key={k} type="button" role="menuitemradio" aria-checked={k === lang} aria-label={name} title={name} lang={tag} onClick={() => { setLang(k); setOpen(false); }}>
+              {k.toUpperCase()}
             </button>
           ))}
         </div>
