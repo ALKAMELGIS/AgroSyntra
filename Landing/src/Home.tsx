@@ -203,12 +203,12 @@ export function Home() {
       setScrolled(window.scrollY > 8);
       // the header turns dark while it sits over a dark section (story pages, the platform)
       const el = document.elementFromPoint(window.innerWidth / 2, 80);
-      setOverDark(!!el?.closest(".story, .story-cards"));
+      setOverDark(document.documentElement.dataset.theme !== "light" && !!el?.closest(".story, .story-cards"));
     };
     h();
     window.addEventListener("scroll", h, { passive: true });
     return () => window.removeEventListener("scroll", h);
-  }, []);
+  }, [theme]);
   useEffect(() => {
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));

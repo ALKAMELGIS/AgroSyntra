@@ -3,6 +3,7 @@ import type React from "react";
 import { PivotScene, type SceneLayer } from "./PivotScene";
 import { FARM, type Pivot } from "./farm";
 import "./story.css";
+import "./light.css";
 
 export type Lang = "en" | "ar" | "fr" | "sr";
 
@@ -224,10 +225,23 @@ const RAMP: Record<string, string> = {
   zones: "linear-gradient(90deg,#E9D8A6,#C9D77E,#8CC46B,#4FA65F,#1F7A4D)",
 };
 
-const HERO_SCENES: [string, string][] = [[img("charred"), img("bloom")], [img("bloom"), img("ndvi")], [img("bloom"), img("ndmi")], [img("bloom"), img("zones")]];
+/** The light theme shows the branch cut out of its night, in its real colours on pearl paper (scripts/branch-cutout.py). */
+function useLight() {
+  const read = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
+  const [light, setLight] = useState(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setLight(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  return light;
+}
+const imgT = (n: string, light: boolean) => img(light ? `${n}-l` : n);
+const heroScenes = (l: boolean): [string, string][] => [[imgT("charred", l), imgT("bloom", l)], [imgT("bloom", l), imgT("ndvi", l)], [imgT("bloom", l), imgT("ndmi", l)], [imgT("bloom", l), imgT("zones", l)]];
 
 export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
+  const light = useLight();
   // the headline stays; its ending turns every few seconds and the branch under the lamp shows that reading
   const [k, setK] = useState(-1);
   useEffect(() => {
@@ -240,7 +254,7 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const cur = Math.max(0, k);
   return (
     <section className="story story-hero" aria-label={t.h1.join(" ")}>
-      <Lamp base={img("charred")} top={img("bloom")} scenes={HERO_SCENES} scene={cur}>
+      <Lamp base={imgT("charred", light)} top={imgT("bloom", light)} scenes={heroScenes(light)} scene={cur}>
         <div className="story-in">
           <div className="story-head">
             <p className="story-ey">{t.eyebrow}</p>
@@ -392,9 +406,10 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
 
 export function StoryEnd({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
+  const light = useLight();
   return (
     <section className="story story-end">
-      <Lamp base={img("charred")} top={img("bloom")} phase={5}>
+      <Lamp base={imgT("charred", light)} top={imgT("bloom", light)} phase={5}>
         <div className="story-in story-in--end">
           <h2 className="story-h"><Rise lines={t.endH} dim={1} /></h2>
           <p className="story-p">{t.endP}</p>
