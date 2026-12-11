@@ -147,7 +147,7 @@ const TX = {
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
     note: "Real readings: farms near Basaita, Al Jouf, from one Sentinel-2 pass; surface temperature from Landsat.",
-    cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. Every card shows the same 27 pivots in Al Jouf, read from one real satellite pass; in the app it is drawn on your fields after every clear pass.",
+    cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. Every card shows the same 25 pivots in Al Jouf, read from one real satellite pass; in the app it is drawn on your fields after every clear pass.",
     cardsCta: "See it on your field", under: "Layer",
     cards: [
       { name: "Map", ix: "GIS", layer: "map", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
@@ -166,7 +166,7 @@ const TX = {
     start: "ابدأ مجاناً", demo: "جرّب النسخة التفاعلية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
     note: "قراءات حقيقية لمزارع قرب بسيطا في الجوف من مرور واحد لـ Sentinel-2، وحرارة السطح من Landsat.",
-    cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر مؤشراً: كل بطاقة تعرض المحاور الـ 27 نفسها في الجوف، مقروءة من مرور حقيقي واحد للقمر الصناعي، وفي المنصة يُحسب لحقولك بعد كل مرور صافٍ.",
+    cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر مؤشراً: كل بطاقة تعرض المحاور الـ 25 نفسها في الجوف، مقروءة من مرور حقيقي واحد للقمر الصناعي، وفي المنصة يُحسب لحقولك بعد كل مرور صافٍ.",
     cardsCta: "اعرضه على حقلك", under: "الطبقة",
     cards: [
       { name: "الخريطة", ix: "GIS", layer: "map", title: "مزرعتك كاملة على خريطة واحدة", what: "الحقول ومناطق الإنتاجية والآليات والملاحظات، طبقاتٌ على خريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات في مواقعها على الخريطة", "استيراد وتصدير Shapefile وGeoJSON وISOXML"] },
@@ -185,7 +185,7 @@ const TX = {
     start: "Commencer gratuitement", demo: "Essayer la démo en direct",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
     note: "Lectures réelles : fermes près de Basaita (Al Jouf), un passage Sentinel-2 ; température de surface Landsat.",
-    cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. Chaque carte montre les mêmes 27 pivots d’Al Jouf, lus sur un vrai passage satellite ; dans l’application, elle est tracée sur vos parcelles après chaque passage clair.",
+    cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. Chaque carte montre les mêmes 25 pivots d’Al Jouf, lus sur un vrai passage satellite ; dans l’application, elle est tracée sur vos parcelles après chaque passage clair.",
     cardsCta: "La voir sur votre parcelle", under: "Couche",
     cards: [
       { name: "Carte", ix: "GIS", layer: "map", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
@@ -204,7 +204,7 @@ const TX = {
     start: "Počnite besplatno", demo: "Isprobajte demo uživo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
     note: "Stvarna očitavanja: farme kod Basaite (Al Džuf), jedan prelet Sentinel-2; temperatura površine iz Landsata.",
-    cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Svaka kartica prikazuje istih 27 pivota u Al Džufu, očitanih sa jednog stvarnog satelitskog preleta; u aplikaciji se crta na vašim parcelama posle svakog vedrog preleta.",
+    cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Svaka kartica prikazuje istih 25 pivota u Al Džufu, očitanih sa jednog stvarnog satelitskog preleta; u aplikaciji se crta na vašim parcelama posle svakog vedrog preleta.",
     cardsCta: "Pogledajte na svojoj parceli", under: "Sloj",
     cards: [
       { name: "Mapa", ix: "GIS", layer: "map", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
@@ -267,6 +267,8 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   );
 }
 
+const DWELL = 8000; // ms a reading stays in the platform reel
+
 const KEY_RAMP: Record<string, string> = {
   ndvi: RAMP.ndvi, ndmi: RAMP.ndmi, zones: RAMP.zones,
   ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
@@ -279,9 +281,15 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
   const [i, setI] = useState(1);
   const row = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  // it plays like the hero reel: each reading for DWELL, then the next; hover, focus or the section out of view pause it
+  const [hover, setHover] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [run, setRun] = useState(0);
+  const paused = hover || !seen || reducedMotion();
   const go = (n: number, smooth = true) => {
     const k = (n + t.cards.length) % t.cards.length;
     setI(k);
+    setRun((r) => r + 1);
     const card = row.current?.children[k] as HTMLElement | undefined;
     const r = row.current;
     if (card && r) r.scrollTo({ left: r.scrollLeft + card.getBoundingClientRect().left + card.offsetWidth / 2 - r.getBoundingClientRect().left - r.clientWidth / 2, behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
@@ -309,7 +317,21 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
     r.addEventListener("scroll", on, { passive: true });
     return () => { r.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
   }, []);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setTimeout(() => go(i + 1), DWELL);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i, run, paused]);
   const dir = lang === "ar" ? -1 : 1;
+  const c = t.cards[i];
   const key = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
@@ -331,14 +353,7 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
           <button type="button" aria-label={lang === "ar" ? "التالي" : "Next"} onClick={() => go(i + 1)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flip"><path d="M9 6l6 6-6 6" /></svg></button>
         </div>
       </div>
-      <div className="sc-tabs" role="tablist" aria-label={t.cardsEy} ref={tabs} onKeyDown={key}>
-        {t.cards.map((x, k) => (
-          <button key={x.ix} type="button" role="tab" id={`sc-tab-${k}`} aria-selected={k === i} aria-controls={`sc-panel-${k}`} tabIndex={k === i ? 0 : -1} onClick={() => go(k)}>
-            {x.name}{x.ix !== x.name && <small dir="ltr">{x.ix}</small>}
-          </button>
-        ))}
-      </div>
-      <div className="sc-row" ref={row}>
+      <div className="sc-row" ref={row} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
         {t.cards.map((x, k) => (
           <article key={x.ix} className={`sc-card${k === i ? " on" : ""}`} id={`sc-panel-${k}`} role="tabpanel" aria-labelledby={`sc-tab-${k}`} onClick={() => k !== i && go(k)}>
             <div className="sc-media is-map">
@@ -347,16 +362,25 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
               <span className="sc-under" dir="ltr">{t.under}: {x.ix}</span>
               {x.key && KEY_RAMP[x.layer] && <span className="sc-key" dir="ltr"><span>{x.key[0]}</span><i style={{ background: KEY_RAMP[x.layer] }} /><span>{x.key[1]}</span></span>}
             </div>
-            <div className="sc-cap">
-              <div>
-                <p className="story-ey">{x.name} · <span dir="ltr">{x.ix}</span></p>
-                <h3>{x.title}</h3>
-                <p className="sc-what">{x.what}</p>
-              </div>
-              <ul>{x.does.map((d) => <li key={d}>{d}</li>)}</ul>
-            </div>
           </article>
         ))}
+      </div>
+      <div className={`sc-bars${paused ? " paused" : ""}`} role="tablist" aria-label={t.cardsEy} ref={tabs} onKeyDown={key}>
+        {t.cards.map((x, k) => (
+          <button key={x.ix} type="button" role="tab" id={`sc-tab-${k}`} aria-selected={k === i} aria-controls={`sc-panel-${k}`} tabIndex={k === i ? 0 : -1} onClick={() => go(k)}
+            className={k < i ? "seen" : undefined}>
+            <i>{k === i && <b key={`${i}-${run}`} style={{ animationDuration: `${DWELL}ms` }} />}</i>
+            <span>{x.name}{x.ix !== x.name && <small dir="ltr">{x.ix}</small>}</span>
+          </button>
+        ))}
+      </div>
+      <div className="sc-cap" key={i} aria-live="polite">
+        <div>
+          <p className="story-ey">{c.name} · <span dir="ltr">{c.ix}</span></p>
+          <h3>{c.title}</h3>
+          <p className="sc-what">{c.what}</p>
+        </div>
+        <ul>{c.does.map((d) => <li key={d}>{d}</li>)}</ul>
       </div>
       <div className="sc-foot">
         <a className="sbtn fill" href={start}>{t.cardsCta}</a>

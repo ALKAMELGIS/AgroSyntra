@@ -240,3 +240,28 @@
 .sc-card:not(.on) .pv-map .pv-ring { animation: none; stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: reduce) { .pv-map .pv-ring { animation: none; stroke-dashoffset: 0; } }
 @media (max-width: 767px) { .pv .pv-chip { font-size: 64px; } }
+
+/* platform reel: the bars under the card (as the hero's), name under each; the current one fills, seen ones stay white */
+.story-cards .sc-tabs { display: none; }
+.sc-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 18px calc((100% - min(1040px, 74vw)) / 2 + 4px) 0; }
+.sc-bars button { display: grid; gap: 10px; padding: 6px 0; border: 0; background: none; color: rgba(255,255,255,.5); font: 500 13.5px var(--font); text-align: start; cursor: pointer; transition: color .25s; }
+.sc-bars button:hover, .sc-bars button[aria-selected="true"] { color: #fff; }
+.sc-bars button:focus-visible { outline: 2px solid #7FC79A; outline-offset: 4px; border-radius: 4px; }
+.sc-bars i { position: relative; display: block; height: 2px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
+.sc-bars .seen i { background: rgba(255,255,255,.85); }
+.sc-bars i b { position: absolute; inset: 0; background: #fff; transform-origin: left; animation: sc-bar linear forwards; }
+[dir="rtl"] .sc-bars i b { transform-origin: right; }
+.sc-bars.paused i b { animation-play-state: paused; }
+.sc-bars small { margin-inline-start: 6px; font-size: 10.5px; opacity: .6; }
+@keyframes sc-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.story-cards .sc-foot { padding-top: 22px; }
+.story-cards .sc-cap { padding-top: 18px; }
+@media (max-width: 767px) {
+  .sc-bars { gap: 6px; padding-inline: 7vw; }
+  .sc-bars span { font-size: 0; } .sc-bars button[aria-selected="true"] span { font-size: 12px; white-space: nowrap; }
+  .sc-bars small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sc-bars i b { animation: none; transform: none; } }
+.story-cards .sc-cap { padding: 22px calc((100% - min(1040px, 74vw)) / 2 + 4px) 0; animation: story-up .5s cubic-bezier(.22,1,.36,1) both; }
+@media (max-width: 767px) { .story-cards .sc-cap { padding-inline: 7vw; } }
+@media (prefers-reduced-motion: reduce) { .story-cards .sc-cap { animation: none; } }
