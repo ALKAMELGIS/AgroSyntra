@@ -196,3 +196,14 @@
 
 /* the header over dark sections, after scrolling: dark glass */
 .nav.scrolled.on-dark { background: rgba(7,8,10,.62); border-color: rgba(255,255,255,.08); color: #fff; }
+
+/* Map tab: a real farm, live imagery, the NDVI painted behind each pivot arm; no vignette */
+.sc-media.is-map { background: #1d1a14; }
+.sc-media.is-map::after { content: none; }
+.pv { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 60% 45%; animation: pv-drift 28s ease-in-out infinite alternate; }
+@keyframes pv-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.2%, .8%); } }
+.pv-chip { display: inline-block; margin: 0 auto; width: max-content; max-width: 300px; padding: 8px 18px; border-radius: 999px; font: 600 21px var(--font); color: #fff; white-space: nowrap;
+  background: rgba(10,12,11,.42); border: 1px solid rgba(255,255,255,.28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); position: relative; left: 50%; transform: translateX(-50%); }
+.pv-attr { position: absolute; z-index: 2; right: 14px; bottom: 10px; font-size: 10.5px; color: rgba(255,255,255,.82); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+@media (prefers-reduced-motion: reduce) { .pv { animation: none; } }
+@media (max-width: 767px) { .pv-attr { font-size: 9px; left: 14px; } }

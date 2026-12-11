@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type React from "react";
 import { NDMI, NDVI, ZONES } from "./grids";
+import { PivotScene } from "./PivotScene";
+import { FARM } from "./farm";
 import "./story.css";
 
 export type Lang = "en" | "ar" | "fr" | "sr";
@@ -15,6 +17,7 @@ export type Lang = "en" | "ar" | "fr" | "sr";
    they show the idea, they are not a measurement, and the page says so. */
 
 const BASE = import.meta.env.BASE_URL;
+const PIVOT_WORD: Record<Lang, string> = { en: "Pivot", ar: "محور", fr: "Pivot", sr: "Pivot" };
 const img = (n: string) => `${BASE}story/${n}.webp`;
 type Pt = [number, number];
 const RATIO = 1400 / 791;
@@ -335,9 +338,18 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
         ))}
       </div>
       <div className="sc-stage" id="sc-panel" role="tabpanel" aria-labelledby={`sc-tab-${i}`}>
-        <div className="sc-media">
-          <img key={`b-${c.layer}`} src={img(c.layer === "pivot" ? "pivot-bare" : "base")} alt="" aria-hidden loading="lazy" />
-          <img key={c.layer} className="sc-lay" src={img(c.layer)} alt="" aria-hidden loading="lazy" />
+        <div className={`sc-media${c.layer === "pivot" ? " is-map" : ""}`}>
+          {c.layer === "pivot" ? (
+            <>
+              <PivotScene label={(p) => `${PIVOT_WORD[lang]} ${p.name.slice(-1)} · NDVI ${p.ndvi.toFixed(2)}`} />
+              <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · NDVI Sentinel-2 L2A © Copernicus, {FARM.date}</span>
+            </>
+          ) : (
+            <>
+              <img src={img("base")} alt="" aria-hidden loading="lazy" />
+              <img key={c.layer} className="sc-lay" src={img(c.layer)} alt="" aria-hidden loading="lazy" />
+            </>
+          )}
           <span className="sc-under" dir="ltr">{t.under}: {c.ix}</span>
           {c.key && KEY_RAMP[c.layer] && <span className="sc-key" dir="ltr"><span>{c.key[0]}</span><i style={{ background: KEY_RAMP[c.layer] }} /><span>{c.key[1]}</span></span>}
         </div>
@@ -347,7 +359,7 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
           <p className="sc-what">{c.what}</p>
           <ul>{c.does.map((d) => <li key={d}>{d}</li>)}</ul>
           <a className="sbtn fill" href={start}>{t.cardsCta}</a>
-          <p className="sc-note">{t.note}</p>
+          {c.layer !== "pivot" && <p className="sc-note">{t.note}</p>}
         </div>
       </div>
     </section>
