@@ -51,11 +51,11 @@ type Copy = typeof TX_EN;
 const TX: Record<Lang, Copy> = {
   en: TX_EN,
   ar: {
-    nav: ["الأقمار الصناعية", "الري", "المنصة", "الأسعار"], signin: "تسجيل الدخول", start: "ابدأ مجاناً", language: "اللغة", tryLive: "جرّب النسخة الحية",
-    priceEy: "الأسعار", priceT: "أسعار واضحة، حسب مساحتك.", monthly: "شهري", yearly: "سنوي", popular: "الأكثر اختياراً", free: "مجاناً", perM: "شهرياً", perY: "سنوياً",
+    nav: ["الأقمار الصناعية", "الري", "المنصة", "الأسعار"], signin: "تسجيل الدخول", start: "ابدأ مجاناً", language: "اللغة", tryLive: "جرّب النسخة التفاعلية",
+    priceEy: "الأسعار", priceT: "أسعار واضحة، بحسب المساحة.", monthly: "شهري", yearly: "سنوي", popular: "الأكثر اختياراً", free: "مجاناً", perM: "شهرياً", perY: "سنوياً",
     credits: "رصيد شهرياً", unlimited: "مساحة غير محدودة", ha: "هكتار", choose: "اشترك في", priceErr: "تعذّر عرض الأسعار حالياً.",
-    foot: "يتضمن بيانات معدّلة من Copernicus Sentinel، وبيانات الطقس من Open-Meteo.",
-    footAbout: "صور الأقمار الصناعية وخرائط التسميد بالمعدل المتغير ومتابعة الآليات على خريطة واحدة، لمزارع تتخذ قرارها بالأرقام.",
+    foot: "يتضمّن بيانات Copernicus Sentinel معدّلة، وبيانات الطقس من Open-Meteo.",
+    footAbout: "صور الأقمار الصناعية، وخرائط التطبيق بمعدلات متغيرة، وتتبّع الآليات في منصة واحدة، لمزارع تبني قراراتها على البيانات.",
     footPlatform: "تصفّح", footStart: "ابدأ", footLegal: "قانوني", follow: "حساباتنا", legalNav: "الصفحات القانونية",
     legal: ["الخصوصية", "الشروط", "ملفات الارتباط"],
   },
@@ -82,14 +82,14 @@ const TX: Record<Lang, Copy> = {
 const LI = { en: 0, ar: 1, fr: 2, sr: 3 } as const;
 const money = (c: number, cur: string) => new Intl.NumberFormat("en", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(c / 100);
 const FEATURES: Record<string, [string, string, string, string]> = {
-  fields: ["Field management", "إدارة الحقول", "Gestion des parcelles", "Upravljanje parcelama"], ndvi: ["NDVI monitoring", "متابعة NDVI", "Suivi NDVI", "Praćenje NDVI"],
+  fields: ["Field management", "إدارة الحقول", "Gestion des parcelles", "Upravljanje parcelama"], ndvi: ["NDVI monitoring", "رصد الغطاء النباتي (NDVI)", "Suivi NDVI", "Praćenje NDVI"],
   ndmi: ["Moisture (NDMI)", "رطوبة النبات (NDMI)", "Humidité (NDMI)", "Vlažnost (NDMI)"], ndwi: ["Water (NDWI)", "المياه السطحية (NDWI)", "Eau (NDWI)", "Voda (NDWI)"],
   timeseries: ["Season curves", "منحنيات الموسم", "Courbes de saison", "Krive sezone"], mapswipe: ["Map compare", "مقارنة الخرائط", "Comparaison de cartes", "Poređenje mapa"],
-  zones: ["Productivity zones", "المناطق الإنتاجية", "Zones de productivité", "Zone produktivnosti"], prescriptions: ["Variable-rate maps", "خرائط المعدل المتغير", "Cartes de modulation", "Mape promenljive norme"],
+  zones: ["Productivity zones", "المناطق الإنتاجية", "Zones de productivité", "Zone produktivnosti"], prescriptions: ["Variable-rate maps", "خرائط التطبيق بمعدلات متغيرة", "Cartes de modulation", "Mape promenljive norme"],
   sampling: ["Soil sampling", "تخطيط عينات التربة", "Échantillonnage du sol", "Uzorkovanje zemljišta"], trials: ["Field trials", "التجارب الحقلية", "Essais au champ", "Ogledi na polju"],
   weather: ["Weather", "توقعات الطقس", "Météo", "Vremenska prognoza"], notes: ["Scouting notes", "ملاحظات الكشف الميداني", "Notes d’observation", "Beleške sa terena"],
   operations: ["Operations", "إدارة العمليات", "Interventions", "Radne operacije"], reports: ["Reports", "التقارير", "Rapports", "Izveštaji"],
-  advanced_indices: ["Advanced indices", "مؤشرات متقدمة", "Indices avancés", "Napredni indeksi"], insights: ["Decision support", "دعم القرار", "Aide à la décision", "Podrška odlučivanju"],
+  advanced_indices: ["Advanced indices", "مؤشرات طيفية متقدمة", "Indices avancés", "Napredni indeksi"], insights: ["Decision support", "دعم القرار", "Aide à la décision", "Podrška odlučivanju"],
   api: ["API access", "الربط عبر API", "Accès API", "API pristup"], priority_support: ["Priority support", "دعم فني بأولوية", "Support prioritaire", "Prioritetna podrška"],
 };
 /** Plan names as a reader of each language expects them (English is the API's own name). */
