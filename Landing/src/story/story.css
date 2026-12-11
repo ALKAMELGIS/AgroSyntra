@@ -12,10 +12,6 @@
     linear-gradient(to top, rgba(7,8,10,.94) 0%, rgba(7,8,10,.76) 15%, rgba(7,8,10,.3) 33%, rgba(7,8,10,0) 47%); }
 @media (max-width: 767px) { .lamp-shade { background: radial-gradient(120% 90% at 55% 40%, rgba(7,8,10,0) 0%, rgba(7,8,10,.5) 64%, rgba(7,8,10,.88) 100%),
   linear-gradient(to top, rgba(7,8,10,.94) 0%, rgba(7,8,10,.86) 34%, rgba(7,8,10,.55) 48%, rgba(7,8,10,.2) 62%, rgba(7,8,10,0) 74%); } }
-.lamp-chip { position: absolute; z-index: 15; left: var(--sx); top: var(--sy); transform: translate(18px, -50%); padding: 6px 12px; border-radius: 999px; pointer-events: none;
-  background: rgba(10,12,11,.72); border: 1px solid rgba(255,255,255,.16); color: #fff; font: 500 12.5px/1.2 var(--font); white-space: nowrap; opacity: 0; transition: opacity .4s;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-variant-numeric: tabular-nums; }
-[dir="rtl"] .lamp-chip { transform: translate(-100%, -50%) translateX(-18px); }
 
 .story-in { position: relative; z-index: 20; margin: 0 auto; min-height: max(640px, 100svh); width: 100%; max-width: 1400px; display: flex; flex-direction: column; justify-content: space-between;
   padding: clamp(104px, 14vh, 150px) clamp(24px, 4vw, 56px) clamp(36px, 6vh, 64px); pointer-events: none; }
@@ -43,15 +39,8 @@
 .sbtn.line:hover { background: rgba(255,255,255,.08); border-color: #fff; }
 .sbtn:focus-visible { outline: 2px solid #eaeddd; outline-offset: 3px; }
 .story-strip { display: flex; flex-wrap: wrap; gap: 10px 34px; list-style: none; margin: 40px 0 0; padding: 22px 0 0; border-top: 1px solid rgba(255,255,255,.12); font: 600 13px var(--font); color: rgba(255,255,255,.42); letter-spacing: .02em; }
-.story-key { position: absolute; z-index: 20; right: clamp(24px, 4vw, 56px); bottom: clamp(40px, 6vh, 68px); display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,.7); }
-.story-key i { width: 180px; height: 6px; border-radius: 3px; }
-[dir="rtl"] .story-key { right: auto; left: clamp(24px, 4vw, 56px); }
-.story-note { position: absolute; z-index: 20; right: clamp(24px, 4vw, 56px); bottom: clamp(16px, 3vh, 34px); margin: 0; font-size: 11px; color: rgba(255,255,255,.4); }
-[dir="rtl"] .story-note { right: auto; left: clamp(24px, 4vw, 56px); }
 .story-in--end { justify-content: center; gap: 18px; }
 @media (max-width: 767px) {
-  .story-key { position: static; margin-top: 22px; } .story-key i { width: 140px; }
-  .story-note { position: static; margin-top: 10px; }
   .sbtn { height: 48px; padding: 0 22px; }
   .story-strip { gap: 8px 20px; font-size: 12px; }
 }
@@ -117,10 +106,6 @@
 .nav.on-dark .icon-btn.glass { box-shadow: inset 0 1px 0 rgba(255,255,255,.2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 
 /* the reading under the light, the colour key and the card labels: small glass pills */
-.lamp-chip { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.24); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 24px -8px rgba(0,0,0,.6);
-  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
-.story-key { padding: 9px 14px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
 .sc-lock { inset: 50% auto auto 50%; transform: translate(-50%, -50%); padding: 14px 26px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
   -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); white-space: nowrap; }
 .sc-t { inset: auto 16px 16px; padding: 12px 16px; border-radius: 14px; background: rgba(10,12,11,.32); border: 1px solid rgba(255,255,255,.12);
@@ -129,8 +114,8 @@
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 :root[data-theme="dark"] .sc-nav button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
 @media (prefers-reduced-transparency: reduce) {
-  .sbtn, .nav.on-dark nav, .lamp-chip, .story-key, .sc-lock, .sc-t, .sc-nav button { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .sbtn.line, .lamp-chip, .story-key, .sc-lock { background: rgba(20,22,21,.85); }
+  .sbtn, .nav.on-dark nav, .sc-lock, .sc-t, .sc-nav button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .sbtn.line, .sc-lock { background: rgba(20,22,21,.85); }
 }
 
 /* page 5, option B: one reading at a time */
@@ -207,3 +192,25 @@
 .pv-attr { position: absolute; z-index: 2; right: 14px; bottom: 10px; font-size: 10.5px; color: rgba(255,255,255,.82); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 @media (prefers-reduced-motion: reduce) { .pv { animation: none; } }
 @media (max-width: 767px) { .pv-attr { font-size: 9px; left: 14px; } }
+
+
+/* hero: the reading under the lamp changes with the headline's ending */
+.lamp-scene { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s cubic-bezier(.4,0,.2,1); }
+.lamp-scene.on { opacity: 1; }
+.swap { display: grid; }
+.swap > span { grid-area: 1 / 1; opacity: 0; transform: translateY(70%); transition: transform .9s cubic-bezier(.22,1,.36,1), opacity .6s ease; }
+.swap > span.on { opacity: 1; transform: none; }
+.swap > span.was { opacity: 0; transform: translateY(-70%); }
+/* three figures as proof, glass, on the end side under the headline */
+.story-stats { position: absolute; z-index: 20; top: clamp(120px, 18vh, 190px); inset-inline-end: clamp(24px, 4vw, 56px); margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; width: 228px; }
+.story-stats li { padding: 13px 16px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.13);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.story-stats b { display: block; font: 600 24px/1.1 var(--font); color: #fff; letter-spacing: -.01em; }
+.story-stats span { display: block; margin-top: 3px; font-size: 12.5px; color: rgba(255,255,255,.66); }
+:lang(ar) .story-stats li { text-align: right; }
+@media (max-width: 1023px) {
+  .story-stats { position: static; width: auto; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 22px 0 0; }
+  .story-stats li { padding: 10px 12px; } .story-stats b { font-size: 18px; } .story-stats span { font-size: 11px; }
+}
+@media (prefers-reduced-transparency: reduce) { .story-stats li { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20,22,21,.85); } }
+@media (prefers-reduced-motion: reduce) { .lamp-scene, .swap > span { transition: none; } }

@@ -10,7 +10,7 @@ test.describe("public site", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("See what grows before it shows");
     // one branch, one story: the hero, three lamp pages, the moving cards, pricing and the closing page
     const order = await page.locator("body section").evaluateAll((els) => els.map((e) => e.id || e.className));
-    expect(order).toEqual(["story story-hero", "satellite", "water", "harvest", "platform", "pricing", "story story-end"]);
+    expect(order).toEqual(["story story-hero", "platform", "pricing", "story story-end"]);
     await expectNoHorizontalScroll(page);
     await expectNamedControls(page);
     await expectImageAlts(page);
@@ -20,7 +20,7 @@ test.describe("public site", () => {
 
   test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
-  test("the lamp: it lights the branch on its own, follows the pointer, and reads NDVI under it", async ({ page }) => {
+  test("the lamp: it lights the branch on its own, follows the pointer, and turns the headline and the reading under it", async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(SITE);
     const hero = page.locator(".story-hero .lamp");
@@ -30,9 +30,10 @@ test.describe("public site", () => {
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3);
     await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.32, { steps: 4 });
     await expect.poll(async () => parseFloat(await hero.evaluate((e) => getComputedStyle(e).getPropertyValue("--sx"))), { timeout: 5000 }).toBeGreaterThan(70);
-    // the NDVI page: a reading follows the light
-    await page.locator("#satellite").scrollIntoViewIfNeeded();
-    await expect(page.locator("#satellite .lamp-chip")).toHaveText(/^NDVI -?\d\.\d\d$/, { timeout: 12_000 });
+    // the headline's ending turns, and the branch under the lamp shows that reading
+    await expect(page.locator(".story-hero .swap .on")).toHaveText("before it weakens.", { timeout: 8000 });
+    await expect(page.locator(".story-hero .lamp-scene.on .lamp-top")).toHaveAttribute("src", /ndvi\.webp$/);
+    await expect(page.locator(".story-stats li")).toHaveCount(3);
     // one reading at a time: six tabs with plain names; a tab changes the picture and its explanation
     const tabs = page.locator("#platform [role=tab]");
     await expect(tabs).toHaveCount(6);
@@ -50,7 +51,12 @@ test.describe("public site", () => {
     await page.goto(SITE);
     const links = page.locator("header.nav nav a");
     await expect(links).toHaveText(["Satellite", "Irrigation", "Platform", "Pricing"]);
-    for (const id of ["satellite", "water", "platform", "pricing"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+    for (const id of ["platform", "pricing"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+    // Irrigation opens the platform on its Water reading (desktop: the links are in the bar)
+    if (await links.nth(1).isVisible()) {
+      await links.nth(1).click();
+      await expect(page.locator("#platform .sc-side h3")).toHaveText("How much water the plants hold");
+    }
   });
 
   test("Arabic and black theme switch", async ({ page }) => {

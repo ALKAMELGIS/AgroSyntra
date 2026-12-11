@@ -4,7 +4,7 @@ import { Check, Globe, Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FaFacebookF, FaGithub, FaLinkedinIn, FaTwitter, FaWhatsapp } from "react-icons/fa";
 import { appHref, demoSrc } from "./live/LiveApp";
-import { StoryCards, StoryEnd, StoryHero, StoryPages, type StoryLinks } from "./story/Story";
+import { StoryCards, StoryEnd, StoryHero, type StoryLinks } from "./story/Story";
 
 /** Opened inside the App Store / Google Play app: no prices or plan sign-up there (store payment rules). */
 const STORE_APP = (() => { try { return /AgroSyntra(Android|iOS)\//.test(navigator.userAgent); } catch { return false; } })();
@@ -214,7 +214,10 @@ export function Home() {
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [lang]);
-  const ids = ["satellite", "water", "platform", "pricing"];
+  const ids = ["platform", "platform", "platform", "pricing"];
+  // Satellite and Irrigation open the platform section on their reading (Vigour, Water)
+  const tabFor = [1, 4, -1, -1];
+  const go = (i: number) => () => { if (tabFor[i] >= 0) dispatchEvent(new CustomEvent("ags-tab", { detail: tabFor[i] })); };
   const links: StoryLinks = { start: appHref("/register", theme, lang), demo: demoSrc(theme, lang === "ar" ? "ar" : "en"), pricing: "#pricing" };
 
   return (
@@ -222,7 +225,7 @@ export function Home() {
       <header className={`nav${scrolled ? " scrolled" : ""}${overDark ? " on-dark" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-          {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`}>{n}</a>))}
+          {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`} onClick={go(i)}>{n}</a>))}
         </nav>
         <div className="nav-end">
           <LangMenu lang={lang} setLang={setLang} label={t.language} />
@@ -233,7 +236,6 @@ export function Home() {
       </header>
 
       <StoryHero lang={lang} links={links} />
-      <StoryPages lang={lang} links={links} />
       <StoryCards lang={lang} start={links.start} />
 
       {!STORE_APP && <Pricing t={t} lang={lang} />}
@@ -259,7 +261,7 @@ export function Home() {
             <nav aria-label={t.footPlatform}>
               <h3>{t.footPlatform}</h3>
               <ul>
-                {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <li key={n}><a href={`#${ids[i]}`}>{n}</a></li>))}
+                {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <li key={n}><a href={`#${ids[i]}`} onClick={go(i)}>{n}</a></li>))}
               </ul>
             </nav>
             <nav aria-label={t.footStart}>

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type React from "react";
-import { NDMI, NDVI, ZONES } from "./grids";
 import { PivotScene } from "./PivotScene";
 import { FARM } from "./farm";
 import "./story.css";
@@ -12,9 +11,9 @@ export type Lang = "en" | "ar" | "fr" | "sr";
    variables written to the node, no React state per frame). Until someone moves, the lamp wanders along the branch
    on its own path; after the first touch it follows the pointer. Under reduced motion it rests on the flowers.
 
-   Pages 2–4 use the same lamp over the flowering branch, and under it the branch is shown as a reading: NDVI,
-   NDMI, productivity zones. Those colours are worked out from the photo's own greenness (scripts/story-layers.py):
-   they show the idea, they are not a measurement, and the page says so. */
+   The headline's ending turns every few seconds (before it shows · weakens · dries · harvest) and the lamp shows
+   the matching reading on the branch: NDVI, NDMI, productivity zones. Those colours are worked out from the photo's
+   own greenness (scripts/story-layers.py): they show the idea, they are not a measurement. */
 
 const BASE = import.meta.env.BASE_URL;
 const PIVOT_WORD: Record<Lang, string> = { en: "Pivot", ar: "محور", fr: "Pivot", sr: "Pivot" };
@@ -35,22 +34,15 @@ const branchY = (x: number) => {
 const reducedMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 
 /** A reading under the lamp: the grid of the layer (64 × 36, 0–254, 255 = no plant) and how to word it. */
-type Reading = { grid: string; say: (v: number) => string };
-const decode = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
-function Lamp({ base, top, phase = 0, reading, className = "", children }: { base: string; top: string; phase?: number; reading?: Reading; className?: string; children: ReactNode }) {
+function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, children }: { base: string; top: string; phase?: number; className?: string; scenes?: [string, string][]; scene?: number; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
-  const chip = useRef<HTMLSpanElement>(null);
-  const say = useRef(reading?.say);
-  say.current = reading?.say;
-  const grid = reading?.grid;
   useEffect(() => {
     const node = stage.current;
     if (!node) return;
     const el: HTMLDivElement = node;
     const reduced = reducedMotion();
-    const cells = grid ? decode(grid) : null;
-    let w = el.clientWidth, h = el.clientHeight, raf = 0, on = false, t0 = 0, grabbed = false, last = "";
+    let w = el.clientWidth, h = el.clientHeight, raf = 0, on = false, t0 = 0, grabbed = false;
     const target = { x: REST[0], y: REST[1] }, cur = { x: REST[0], y: REST[1] };
     const ro = new ResizeObserver(([e]) => { w = e.contentRect.width; h = e.contentRect.height; });
     ro.observe(el);
@@ -81,13 +73,6 @@ function Lamp({ base, top, phase = 0, reading, className = "", children }: { bas
       el.style.setProperty("--sx", `${(cur.x * 100).toFixed(2)}%`);
       el.style.setProperty("--sy", `${(cur.y * 100).toFixed(2)}%`);
       el.style.setProperty("--r", `${(full * e).toFixed(1)}px`);
-      if (cells && chip.current && say.current) {
-        // the reading at the centre of the lamp, in photo coordinates
-        const xi = (cur.x * w - ox) / sw, yi = (cur.y * h - oy) / sh;
-        const c = cells[Math.min(35, Math.max(0, Math.floor(yi * 36))) * 64 + Math.min(63, Math.max(0, Math.floor(xi * 64)))];
-        const txt = c === 255 ? "" : say.current(c / 254);
-        if (txt !== last) { last = txt; chip.current.textContent = txt; chip.current.style.opacity = txt && e > 0.6 ? "1" : "0"; }
-      }
       if (!reduced || grabbed) raf = requestAnimationFrame(frame);
     }
     const lead = (x: number, y: number) => {
@@ -101,14 +86,17 @@ function Lamp({ base, top, phase = 0, reading, className = "", children }: { bas
     el.addEventListener("pointermove", pm);
     el.addEventListener("touchmove", tm, { passive: true });
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); el.removeEventListener("pointermove", pm); el.removeEventListener("touchmove", tm); };
-  }, [phase, grid]);
+  }, [phase]);
   return (
     <div ref={stage} className={`lamp ${className}`} style={{ "--sx": `${REST[0] * 100}%`, "--sy": `${REST[1] * 100}%`, "--r": reducedMotion() ? "390px" : "0px" } as CSSProperties}>
-      <img className="lamp-img" src={base} alt="" aria-hidden draggable={false} />
-      <img className="lamp-img lamp-top" src={top} alt="" aria-hidden draggable={false} />
+      {(scenes ?? [[base, top]]).map(([b, tp], i) => (
+        <div key={i} className={`lamp-scene${i === scene ? " on" : ""}`} aria-hidden>
+          <img className="lamp-img" src={b} alt="" draggable={false} loading={i ? "lazy" : undefined} />
+          <img className="lamp-img lamp-top" src={tp} alt="" draggable={false} loading={i ? "lazy" : undefined} />
+        </div>
+      ))}
       <div className="lamp-glow" aria-hidden />
       <div className="lamp-shade" aria-hidden />
-      {reading && <span ref={chip} className="lamp-chip" aria-hidden />}
       {children}
     </div>
   );
@@ -144,16 +132,10 @@ export type StoryLinks = { start: string; demo: string; pricing: string };
 const TX = {
   en: {
     eyebrow: "Precision agriculture, from orbit to row",
-    h1: ["See what grows", "before it shows."],
+    h1: ["See what grows", "before it shows."], ends: ["before it shows.", "before it weakens.", "before it dries.", "before harvest."], stats: [["22", "indices from Sentinel-2"], ["5 days", "between Sentinel-2 passes"], ["Daily", "soil-water balance"]] as [string, string][],
     lead: "Satellite intelligence, variable-rate maps and machinery on one calm map. Where the light falls, the field comes back to life: every pass shows what is growing and what needs you first.",
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    pages: [
-      { id: "satellite", ey: "Satellite intelligence", h: ["It greens up.", "You see it first."], p: "Each clear Sentinel-2 pass becomes a vigour map of every field, cloud-filtered and charted over the season: 22 indices, about every five days.", key: ["Low", "High"], cta: "See the indices" },
-      { id: "water", ey: "Irrigation", h: ["Water you can't see.", "Until now."], p: "A daily soil-water balance for each field: what the roots hold, what the crop will use this week and how much to put back.", key: ["Dry", "Wet"], cta: "Plan irrigation" },
-      { id: "harvest", ey: "Precision agriculture", h: ["From flower", "to harvest."], p: "Stable high and low zones from several seasons become rate maps for seed, fertiliser and water, sent to John Deere, ISOXML and Shapefile terminals.", key: ["Low", "High"], cta: "Make a rate map" },
-    ],
-    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zone ${1 + Math.round(v * 4)} of 5` },
     note: "Colours under the light are worked out from the photo, to show the idea.",
     cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. The picture shows it on a plant; in the app it is drawn on every field, after every clear satellite pass.",
     cardsCta: "See it on your field", under: "Under the light",
@@ -169,16 +151,10 @@ const TX = {
   },
   ar: {
     eyebrow: "زراعة دقيقة، من المدار إلى الحقل",
-    h1: ["ترى ما ينمو", "قبل أن يظهر."],
+    h1: ["ترى ما ينمو", "قبل أن يظهر."], ends: ["قبل أن يظهر.", "قبل أن يضعف.", "قبل أن يجف.", "قبل الحصاد."], stats: [["22", "مؤشراً من Sentinel-2"], ["5 أيام", "بين مرورين لـ Sentinel-2"], ["يومياً", "موازنة ماء التربة"]] as [string, string][],
     lead: "صور الأقمار الصناعية وخرائط التسميد بالمعدل المتغير ومتابعة الآليات على خريطة واحدة هادئة. حيث يقع الضوء يعود الحقل إلى الحياة: كل مرور للقمر يُظهر ما ينمو وما يحتاجك أولاً.",
     start: "ابدأ مجاناً", demo: "جرّب النسخة الحية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    pages: [
-      { id: "satellite", ey: "صور الأقمار الصناعية", h: ["يخضرّ الحقل،", "وتراه أنت أولاً."], p: "كل مرور صافٍ لـ Sentinel-2 يصبح خريطة نشاط لكل حقل، منقّاة من الغيوم ومرسومة على منحنى الموسم: 22 مؤشراً، كل خمسة أيام تقريباً.", key: ["منخفض", "مرتفع"], cta: "اطّلع على المؤشرات" },
-      { id: "water", ey: "الري", h: ["ماء لا تراه،", "حتى الآن."], p: "موازنة يومية لماء التربة في كل حقل: ما تحتفظ به الجذور، وما سيستهلكه المحصول هذا الأسبوع، وكم يلزم أن تعيد.", key: ["جاف", "رطب"], cta: "خطّط الري" },
-      { id: "harvest", ey: "الزراعة الدقيقة", h: ["من الزهرة", "إلى الحصاد."], p: "المناطق الثابتة العالية والمنخفضة عبر عدة مواسم تصبح خرائط معدّلات للبذور والسماد والماء، تُرسل إلى أجهزة John Deere وISOXML وShapefile.", key: ["منخفض", "مرتفع"], cta: "أنشئ خريطة معدّلات" },
-    ],
-    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `المنطقة ${1 + Math.round(v * 4)} من 5` },
     note: "الألوان تحت الضوء محسوبة من الصورة لتوضيح الفكرة.",
     cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر قراءة. الصورة تعرضها على نبتة، وفي التطبيق تُرسم على كل حقل بعد كل مرور صافٍ للقمر الصناعي.",
     cardsCta: "شاهدها على حقلك", under: "تحت الضوء",
@@ -194,16 +170,10 @@ const TX = {
   },
   fr: {
     eyebrow: "Agriculture de précision, de l’orbite au rang",
-    h1: ["Voyez ce qui pousse", "avant que ça se voie."],
+    h1: ["Voyez ce qui pousse", "avant que ça se voie."], ends: ["avant que ça se voie.", "avant qu’il faiblisse.", "avant qu’il ait soif.", "avant la récolte."], stats: [["22", "indices Sentinel-2"], ["5 jours", "entre deux passages Sentinel-2"], ["Chaque jour", "bilan hydrique du sol"]] as [string, string][],
     lead: "Imagerie satellite, cartes de modulation et machines sur une seule carte apaisée. Là où tombe la lumière, la parcelle reprend vie : chaque passage montre ce qui pousse et ce qui a besoin de vous en premier.",
     start: "Commencer gratuitement", demo: "Essayer la démo en direct",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    pages: [
-      { id: "satellite", ey: "Imagerie satellite", h: ["Ça verdit.", "Vous le voyez d’abord."], p: "Chaque passage clair de Sentinel-2 devient une carte de vigueur de chaque parcelle, sans nuages et tracée sur la saison : 22 indices, environ tous les cinq jours.", key: ["Faible", "Fort"], cta: "Voir les indices" },
-      { id: "water", ey: "Irrigation", h: ["L’eau qu’on ne voit pas.", "Jusqu’à maintenant."], p: "Un bilan hydrique quotidien pour chaque parcelle : ce que retiennent les racines, ce que la culture consommera cette semaine et combien rendre.", key: ["Sec", "Humide"], cta: "Planifier l’irrigation" },
-      { id: "harvest", ey: "Agriculture de précision", h: ["De la fleur", "à la récolte."], p: "Les zones fortes et faibles stables sur plusieurs saisons deviennent des cartes de modulation pour les semences, l’engrais et l’eau, envoyées aux consoles John Deere, ISOXML et Shapefile.", key: ["Faible", "Forte"], cta: "Créer une carte de modulation" },
-    ],
-    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zone ${1 + Math.round(v * 4)} sur 5` },
     note: "Les couleurs sous la lumière sont calculées à partir de la photo, pour illustrer l’idée.",
     cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. L’image la montre sur une plante ; dans l’application, elle est tracée sur chaque parcelle après chaque passage clair.",
     cardsCta: "La voir sur votre parcelle", under: "Sous la lumière",
@@ -219,16 +189,10 @@ const TX = {
   },
   sr: {
     eyebrow: "Precizna poljoprivreda, od orbite do reda",
-    h1: ["Vidite šta raste", "pre nego što se vidi."],
+    h1: ["Vidite šta raste", "pre nego što se vidi."], ends: ["pre nego što se vidi.", "pre nego što oslabi.", "pre nego što se osuši.", "pre žetve."], stats: [["22", "indeksa iz Sentinel-2"], ["5 dana", "između preleta Sentinel-2"], ["Dnevno", "vodni bilans zemljišta"]] as [string, string][],
     lead: "Satelitski podaci, mape promenljive norme i mehanizacija na jednoj mirnoj mapi. Gde padne svetlo, parcela oživi: svaki prelet pokazuje šta raste i šta vas prvo čeka.",
     start: "Počnite besplatno", demo: "Isprobajte demo uživo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    pages: [
-      { id: "satellite", ey: "Satelitski podaci", h: ["Ozeleni.", "Vi to vidite prvi."], p: "Svaki vedar prelet Sentinel-2 postaje mapa bujnosti svake parcele, bez oblaka i ucrtana kroz sezonu: 22 indeksa, otprilike na svakih pet dana.", key: ["Slabo", "Jako"], cta: "Pogledajte indekse" },
-      { id: "water", ey: "Navodnjavanje", h: ["Voda koju ne vidite.", "Do sada."], p: "Dnevni bilans vode u zemljištu za svaku parcelu: koliko korenje drži, koliko će usev potrošiti ove nedelje i koliko treba vratiti.", key: ["Suvo", "Vlažno"], cta: "Isplanirajte navodnjavanje" },
-      { id: "harvest", ey: "Precizna poljoprivreda", h: ["Od cveta", "do žetve."], p: "Stabilne jake i slabe zone iz više sezona postaju mape promenljive norme za seme, đubrivo i vodu, poslate na John Deere, ISOXML i Shapefile terminale.", key: ["Nisko", "Visoko"], cta: "Napravite mapu norme" },
-    ],
-    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zona ${1 + Math.round(v * 4)} od 5` },
     note: "Boje pod svetlom izračunate su iz fotografije, da prikažu ideju.",
     cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Slika ga pokazuje na biljci; u aplikaciji se crta na svakoj parceli posle svakog vedrog preleta.",
     cardsCta: "Pogledajte na svojoj parceli", under: "Pod svetlom",
@@ -250,20 +214,42 @@ const RAMP: Record<string, string> = {
   zones: "linear-gradient(90deg,#E9D8A6,#C9D77E,#8CC46B,#4FA65F,#1F7A4D)",
 };
 
+const HERO_SCENES: [string, string][] = [[img("charred"), img("bloom")], [img("bloom"), img("ndvi")], [img("bloom"), img("ndmi")], [img("bloom"), img("zones")]];
+
 export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
+  // the headline stays; its ending turns every few seconds and the branch under the lamp shows that reading
+  const [k, setK] = useState(-1);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let n = 0;
+    setK(-1);
+    const id = window.setInterval(() => { if (!document.hidden) { n = (n + 1) % TX[lang].ends.length; setK(n); } }, 4200);
+    return () => window.clearInterval(id);
+  }, [lang]);
+  const cur = Math.max(0, k);
   return (
     <section className="story story-hero" aria-label={t.h1.join(" ")}>
-      <Lamp base={img("charred")} top={img("bloom")}>
+      <Lamp base={img("charred")} top={img("bloom")} scenes={HERO_SCENES} scene={cur}>
         <div className="story-in">
           <div className="story-head">
             <p className="story-ey">{t.eyebrow}</p>
-            <h1 className="story-h"><Rise lines={t.h1} /></h1>
+            <h1 className="story-h" aria-label={t.h1.join(" ")}>
+              {k < 0 ? <Rise lines={t.h1} dim={1} /> : (
+                <>
+                  <span className="rise-line">{t.h1[0]}</span>{" "}
+                  <span className="rise-line dim swap" aria-hidden>
+                    {t.ends.map((e, i) => <span key={e} className={i === cur ? "on" : i === (cur + t.ends.length - 1) % t.ends.length ? "was" : ""}>{e}</span>)}
+                  </span>
+                </>
+              )}
+            </h1>
           </div>
+          <ul className="story-stats">{t.stats.map(([b, s2]) => <li key={s2}><b>{b}</b><span>{s2}</span></li>)}</ul>
           <div className="story-foot">
             <p className="story-p">{t.lead}</p>
             <Buttons primary={{ href: links.start, label: t.start }} secondary={{ href: links.demo, label: t.demo, ext: true }} />
-            <ul className="story-strip" dir="ltr">{t.strip.map((s) => <li key={s}>{s}</li>)}</ul>
+            <ul className="story-strip" dir="ltr">{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
         </div>
       </Lamp>
@@ -271,48 +257,20 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   );
 }
 
-export function StoryPages({ lang, links }: { lang: Lang; links: StoryLinks }) {
-  const t = TX[lang];
-  const layer = ["ndvi", "ndmi", "zones"] as const;
-  const grids = { ndvi: NDVI, ndmi: NDMI, zones: ZONES };
-  return (
-    <>
-      {t.pages.map((pg, i) => {
-        const k = layer[i];
-        return (
-          <section key={pg.id} id={pg.id} className="story story-page">
-            <Lamp base={img("bloom")} top={img(k)} phase={i + 1} reading={{ grid: grids[k], say: t.say[k] }}>
-              <div className="story-in">
-                <div className="story-head">
-                  <p className="story-ey">{pg.ey}</p>
-                  <h2 className="story-h"><Rise lines={pg.h} dim={1} /></h2>
-                </div>
-                <div className="story-foot">
-                  <p className="story-p">{pg.p}</p>
-                  <Buttons primary={{ href: links.start, label: pg.cta }} />
-                </div>
-                <div className="story-key" dir="ltr"><span>{pg.key[0]}</span><i style={{ background: RAMP[k] }} /><span>{pg.key[1]}</span></div>
-                <p className="story-note">{t.note}</p>
-              </div>
-            </Lamp>
-          </section>
-        );
-      })}
-    </>
-  );
-}
-
-/** Page 5: one reading at a time. Tabs with plain names (the index second); a large moving picture of the branch with
- *  the reading under a drifting light and its colour key; beside it what the reading is, three things you do with it
- *  and a button. Two images and a moving mask, no video. */
 const KEY_RAMP: Record<string, string> = {
   ndvi: RAMP.ndvi, ndmi: RAMP.ndmi, zones: RAMP.zones,
   ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
   heat: "linear-gradient(90deg,#000004,#57106E,#BC3754,#F98E09,#FCFFA4)",
 };
+
 export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
   const t = TX[lang];
   const [i, setI] = useState(1);
+  useEffect(() => {
+    const on = (e: Event) => setI((e as CustomEvent<number>).detail);
+    addEventListener("ags-tab", on);
+    return () => removeEventListener("ags-tab", on);
+  }, []);
   const c = t.cards[i];
   const tabs = useRef<HTMLDivElement>(null);
   const key = (e: React.KeyboardEvent) => {
