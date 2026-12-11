@@ -144,7 +144,12 @@ def landsat_lst(bbox, when, tr, w, h):
     if not feats:
         return None, None
     f = sorted(feats, key=lambda f: abs(_days(f["properties"]["datetime"][:10]) - _days(d)))[0]
-    tok = requests.get("https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2", timeout=60).json()["token"]
+    tok = None
+    for i in range(6):  # the token service rate-limits now and then
+        tok = requests.get("https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2", timeout=60).json().get("token")
+        if tok:
+            break
+        import time; time.sleep(10 * (i + 1))
     dn = read(f["assets"]["lwir11"]["href"] + "?" + tok, tr, w, h)
     lst = np.where(dn > 0, dn * 0.00341802 + 149.0 - 273.15, np.nan)
     return lst.astype(np.float32), f["properties"]["datetime"][:10]
