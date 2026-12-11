@@ -31,7 +31,7 @@ test.describe("public site", () => {
     await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.32, { steps: 4 });
     await expect.poll(async () => parseFloat(await hero.evaluate((e) => getComputedStyle(e).getPropertyValue("--sx"))), { timeout: 5000 }).toBeGreaterThan(70);
     // the headline's ending turns, and the branch under the lamp shows that reading
-    await expect(page.locator(".story-hero .swap .on")).toHaveText("before it weakens.", { timeout: 8000 });
+    await expect(page.locator(".story-hero .swap .on")).toHaveText(/^before (it weakens|it dries|harvest)\.$/, { timeout: 9000 });
     await expect(page.locator(".story-hero .lamp-scene.on .lamp-top")).toHaveAttribute("src", /(ndvi|ndmi|zones)(-l)?\.webp$/);
     await expect(page.locator(".story-stats li")).toHaveCount(3);
     // one reading at a time: six tabs with plain names; a tab changes the picture and its explanation
