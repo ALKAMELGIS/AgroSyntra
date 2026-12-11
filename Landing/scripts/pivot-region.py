@@ -155,8 +155,11 @@ def fields(peak, bright, px):
         # a pivot is greener inside than just outside it (an inner ring of a bigger pivot, or a circle drawn in a
         # rectangular field, has crop on both sides and fails here)
         # and at least part of its rim is a crop edge, not only lines on the ground (tracks of a rectangular block)
-        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.45 or frac(outer) > 0.55 or ring(x2, y2, r2, edn) < 0.3:
+        # a rim confirmed nearly all round is a pivot even inside a cropped block (pivots set in a grid of fields)
+        strong = sc >= 0.75 and ring(x2, y2, r2, edn) >= 0.5
+        if not strong and (peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.45 or frac(outer) > 0.55 or ring(x2, y2, r2, edn) < 0.3):
             continue
+        print("pivot", x2, y2, r2, round(sc, 2), "strong" if strong else "")
         cands.append((sc * r2, int(x2), int(y2), int(r2)))
     piv = []
     for _, x, y, r in sorted(cands, reverse=True):
