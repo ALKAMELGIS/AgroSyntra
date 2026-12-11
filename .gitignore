@@ -58,3 +58,4 @@ Frontend/dist-pages/
 Landing/dist-online/
 Mobile/android/app/src/main/assets/site/
 .backup-ssh/
+.pages-dist/
