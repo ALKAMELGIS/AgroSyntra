@@ -7,20 +7,21 @@ export const LEGAL_PATHS: Record<string, DocId> = { "/privacy": "privacy", "/ter
 
 /** One legal page (privacy, terms, cookies) in the site's language, with links to the other two. */
 export function Legal({ id }: { id: DocId }) {
-  const [lang, setLang] = useState<Lang>(() => { try { return (localStorage.getItem("ags.lang") as Lang) || (navigator.language.startsWith("ar") ? "ar" : "en"); } catch { return "en"; } });
+  // the legal texts are in English and Arabic; French and Serbian readers get the English text
+  const [lang, setLang] = useState<Lang>(() => { try { const s = localStorage.getItem("ags.lang"); return s ? (s === "ar" ? "ar" : "en") : navigator.language.startsWith("ar") ? "ar" : "en"; } catch { return "en"; } });
   const doc = DOCS[id][lang];
   const ar = lang === "ar";
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = ar ? "rtl" : "ltr";
-    try { document.documentElement.dataset.theme = localStorage.getItem("ags.home.theme") || "light"; localStorage.setItem("ags.lang", lang); } catch { /* storage blocked */ }
+    try { document.documentElement.dataset.theme = localStorage.getItem("ags.home.theme") || "light"; } catch { /* storage blocked */ }
     document.title = `${doc.title} · AgroSyntra`;
   }, [lang, ar, doc.title]);
   return (
     <div className="legal">
       <header className="legal-top">
         <a href={import.meta.env.BASE_URL} className="legal-home"><ArrowLeft size={16} className="flip" aria-hidden /> AgroSyntra</a>
-        <button type="button" className="lang" onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button>
+        <button type="button" className="lang" onClick={() => { const n = ar ? "en" : "ar"; setLang(n); try { localStorage.setItem("ags.lang", n); } catch { /* storage blocked */ } }}>{ar ? "English" : "العربية"}</button>
       </header>
       <main className="legal-doc">
         {!REVIEWED && (

@@ -3,6 +3,8 @@ import type React from "react";
 import { NDMI, NDVI, ZONES } from "./grids";
 import "./story.css";
 
+export type Lang = "en" | "ar" | "fr" | "sr";
+
 /* The landing as one story about one branch, after the "spotlight reveal" hero: two photos of the same branch lie on
    top of each other, framed the same, and a radial mask on the upper one is a lamp. Only the mask moves (CSS
    variables written to the node, no React state per frame). Until someone moves, the lamp wanders along the branch
@@ -187,6 +189,56 @@ const TX = {
     ],
     endH: ["حقولك تُصوَّر", "الآن بالفعل."], endP: "ابدأ بقراءتها.",
   },
+  fr: {
+    eyebrow: "Agriculture de précision, de l’orbite au rang",
+    h1: ["Voyez ce qui pousse", "avant que ça se voie."],
+    lead: "Imagerie satellite, cartes de modulation et machines sur une seule carte apaisée. Là où tombe la lumière, la parcelle reprend vie : chaque passage montre ce qui pousse et ce qui a besoin de vous en premier.",
+    start: "Commencer gratuitement", demo: "Essayer la démo en direct",
+    strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
+    pages: [
+      { id: "satellite", ey: "Imagerie satellite", h: ["Ça verdit.", "Vous le voyez d’abord."], p: "Chaque passage clair de Sentinel-2 devient une carte de vigueur de chaque parcelle, sans nuages et tracée sur la saison : 22 indices, environ tous les cinq jours.", key: ["Faible", "Fort"], cta: "Voir les indices" },
+      { id: "water", ey: "Irrigation", h: ["L’eau qu’on ne voit pas.", "Jusqu’à maintenant."], p: "Un bilan hydrique quotidien pour chaque parcelle : ce que retiennent les racines, ce que la culture consommera cette semaine et combien rendre.", key: ["Sec", "Humide"], cta: "Planifier l’irrigation" },
+      { id: "harvest", ey: "Agriculture de précision", h: ["De la fleur", "à la récolte."], p: "Les zones fortes et faibles stables sur plusieurs saisons deviennent des cartes de modulation pour les semences, l’engrais et l’eau, envoyées aux consoles John Deere, ISOXML et Shapefile.", key: ["Faible", "Forte"], cta: "Créer une carte de modulation" },
+    ],
+    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zone ${1 + Math.round(v * 4)} sur 5` },
+    note: "Les couleurs sous la lumière sont calculées à partir de la photo, pour illustrer l’idée.",
+    cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. L’image la montre sur une plante ; dans l’application, elle est tracée sur chaque parcelle après chaque passage clair.",
+    cardsCta: "La voir sur votre parcelle", under: "Sous la lumière",
+    cards: [
+      { name: "Carte", ix: "GIS", layer: "edges", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
+      { name: "Vigueur", ix: "NDVI", layer: "ndvi", title: "À quel point la culture est verte et dense", what: "Le rouge est faible, le vert est fort. Une nouvelle carte après chaque passage clair.", key: ["Faible", "Forte"], does: ["Repérez tôt les zones faibles", "Comparez deux dates côte à côte", "Une courbe de saison par parcelle"] },
+      { name: "Zones", ix: "Zones", layer: "zones", title: "Où la parcelle donne plus, ou moins", what: "Des zones fortes et faibles stables sur plusieurs saisons.", key: ["Faible", "Forte"], does: ["Cinq zones par parcelle", "Modulation des semences, de l’engrais et de l’eau", "Envoyé aux consoles John Deere et ISOXML"] },
+      { name: "Chlorophylle", ix: "NDRE", layer: "ndre", title: "À quel point la culture est nourrie", what: "Une lecture du red-edge pour l’azote, plus tard dans la saison.", key: ["Faible", "Forte"], does: ["Trouvez les zones carencées", "Placez l’apport au bon moment", "Lit les couverts denses"] },
+      { name: "Eau", ix: "NDMI", layer: "ndmi", title: "Combien d’eau contiennent les plantes", what: "Le brun est sec, le turquoise est humide, avec un bilan hydrique quotidien derrière.", key: ["Sec", "Humide"], does: ["Quand et combien irriguer", "L’eau de la zone racinaire par parcelle", "Alertes avant le stress"] },
+      { name: "Chaleur", ix: "Heat", layer: "heat", title: "Où le couvert chauffe", what: "Risque de chaleur et de gel d’après la météo, parcelle par parcelle.", key: ["Frais", "Chaud"], does: ["Alertes chaleur et gel sur WhatsApp", "Fenêtres de pulvérisation", "Une saison lisible dans les rapports"] },
+    ],
+    endH: ["Vos parcelles sont déjà", "photographiées."], endP: "Commencez à les lire.",
+  },
+  sr: {
+    eyebrow: "Precizna poljoprivreda, od orbite do reda",
+    h1: ["Vidite šta raste", "pre nego što se vidi."],
+    lead: "Satelitski podaci, mape promenljive norme i mehanizacija na jednoj mirnoj mapi. Gde padne svetlo, parcela oživi: svaki prelet pokazuje šta raste i šta vas prvo čeka.",
+    start: "Počnite besplatno", demo: "Isprobajte demo uživo",
+    strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
+    pages: [
+      { id: "satellite", ey: "Satelitski podaci", h: ["Ozeleni.", "Vi to vidite prvi."], p: "Svaki vedar prelet Sentinel-2 postaje mapa bujnosti svake parcele, bez oblaka i ucrtana kroz sezonu: 22 indeksa, otprilike na svakih pet dana.", key: ["Slabo", "Jako"], cta: "Pogledajte indekse" },
+      { id: "water", ey: "Navodnjavanje", h: ["Voda koju ne vidite.", "Do sada."], p: "Dnevni bilans vode u zemljištu za svaku parcelu: koliko korenje drži, koliko će usev potrošiti ove nedelje i koliko treba vratiti.", key: ["Suvo", "Vlažno"], cta: "Isplanirajte navodnjavanje" },
+      { id: "harvest", ey: "Precizna poljoprivreda", h: ["Od cveta", "do žetve."], p: "Stabilne jake i slabe zone iz više sezona postaju mape promenljive norme za seme, đubrivo i vodu, poslate na John Deere, ISOXML i Shapefile terminale.", key: ["Nisko", "Visoko"], cta: "Napravite mapu norme" },
+    ],
+    say: { ndvi: (v: number) => `NDVI ${(0.1 + 0.8 * v).toFixed(2)}`, ndmi: (v: number) => `NDMI ${(-0.3 + 0.8 * v).toFixed(2)}`, zones: (v: number) => `Zona ${1 + Math.round(v * 4)} od 5` },
+    note: "Boje pod svetlom izračunate su iz fotografije, da prikažu ideju.",
+    cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Slika ga pokazuje na biljci; u aplikaciji se crta na svakoj parceli posle svakog vedrog preleta.",
+    cardsCta: "Pogledajte na svojoj parceli", under: "Pod svetlom",
+    cards: [
+      { name: "Mapa", ix: "GIS", layer: "edges", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
+      { name: "Bujnost", ix: "NDVI", layer: "ndvi", title: "Koliko je usev zelen i gust", what: "Crveno je slabo, zeleno je jako. Nova mapa posle svakog vedrog preleta.", key: ["Slabo", "Jako"], does: ["Rano uočite slabe delove", "Uporedite dva datuma jedan pored drugog", "Kriva sezone za svaku parcelu"] },
+      { name: "Zone", ix: "Zones", layer: "zones", title: "Gde parcela daje više, a gde manje", what: "Stabilne jake i slabe zone iz više sezona.", key: ["Nisko", "Visoko"], does: ["Pet zona po parceli", "Mape norme za seme, đubrivo i vodu", "Šalje se na John Deere i ISOXML terminale"] },
+      { name: "Hlorofil", ix: "NDRE", layer: "ndre", title: "Koliko je usev ishranjen", what: "Očitavanje crvene ivice za azot, kasnije u sezoni.", key: ["Nisko", "Visoko"], does: ["Pronađite gladne delove", "Tempirajte prihranu", "Čita i gust sklop"] },
+      { name: "Voda", ix: "NDMI", layer: "ndmi", title: "Koliko vode biljke drže", what: "Smeđe je suvo, tirkizno je vlažno, a iza toga dnevni bilans vode u zemljištu.", key: ["Suvo", "Vlažno"], does: ["Kada i koliko navodnjavati", "Voda u zoni korena za svaku parcelu", "Upozorenja pre stresa"] },
+      { name: "Toplota", ix: "Heat", layer: "heat", title: "Gde se usev pregreva", what: "Rizik od vrućine i mraza iz vremenske prognoze, parcelu po parcelu.", key: ["Hladno", "Toplo"], does: ["Upozorenja na vrućinu i mraz na WhatsApp", "Prozori za prskanje", "Sezona koju čitate u izveštajima"] },
+    ],
+    endH: ["Vaše parcele se već", "fotografišu."], endP: "Počnite da ih čitate.",
+  },
 };
 
 const RAMP: Record<string, string> = {
@@ -195,7 +247,7 @@ const RAMP: Record<string, string> = {
   zones: "linear-gradient(90deg,#E9D8A6,#C9D77E,#8CC46B,#4FA65F,#1F7A4D)",
 };
 
-export function StoryHero({ lang, links }: { lang: "en" | "ar"; links: StoryLinks }) {
+export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
   return (
     <section className="story story-hero" aria-label={t.h1.join(" ")}>
@@ -216,7 +268,7 @@ export function StoryHero({ lang, links }: { lang: "en" | "ar"; links: StoryLink
   );
 }
 
-export function StoryPages({ lang, links }: { lang: "en" | "ar"; links: StoryLinks }) {
+export function StoryPages({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
   const layer = ["ndvi", "ndmi", "zones"] as const;
   const grids = { ndvi: NDVI, ndmi: NDMI, zones: ZONES };
@@ -255,7 +307,7 @@ const KEY_RAMP: Record<string, string> = {
   ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
   heat: "linear-gradient(90deg,#000004,#57106E,#BC3754,#F98E09,#FCFFA4)",
 };
-export function StoryCards({ lang, start }: { lang: "en" | "ar"; start: string }) {
+export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
   const t = TX[lang];
   const [i, setI] = useState(1);
   const c = t.cards[i];
@@ -302,7 +354,7 @@ export function StoryCards({ lang, start }: { lang: "en" | "ar"; start: string }
   );
 }
 
-export function StoryEnd({ lang, links }: { lang: "en" | "ar"; links: StoryLinks }) {
+export function StoryEnd({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
   return (
     <section className="story story-end">

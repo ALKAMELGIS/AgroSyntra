@@ -55,7 +55,17 @@ test.describe("public site", () => {
 
   test("Arabic and black theme switch", async ({ page }) => {
     await page.goto(SITE);
-    await page.getByRole("button", { name: "العربية" }).click();
+    // the language is one round icon; its menu lists the four languages, each in itself
+    await page.getByRole("button", { name: "Language" }).click();
+    await expect(page.getByRole("menuitemradio")).toHaveText(["العربية", "English", "Français", "Srpski"]);
+    await page.getByRole("menuitemradio", { name: "Français" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Voyez ce qui pousse");
+    await page.getByRole("button", { name: "Langue" }).click();
+    await page.getByRole("menuitemradio", { name: "Srpski" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Vidite šta raste");
+    await page.getByRole("button", { name: "Jezik" }).click();
+    await page.getByRole("menuitemradio", { name: "العربية" }).click();
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await page.getByRole("button", { name: "Theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
