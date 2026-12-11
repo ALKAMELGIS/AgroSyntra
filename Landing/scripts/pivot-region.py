@@ -115,9 +115,9 @@ def pivots(ndvi, px):
     from skimage.feature import canny
     from skimage.transform import hough_circle, hough_circle_peaks
     edges = canny(ndvi, sigma=2.0, low_threshold=0.04, high_threshold=0.10)
-    radii = np.arange(int(170 / px), int(560 / px), 1)
+    radii = np.arange(int(320 / px), int(620 / px), 1)  # whole pivots, not their inner rings
     acc = hough_circle(edges, radii)
-    _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(250 / px), min_ydistance=int(250 / px), threshold=0.35, total_num_peaks=120)
+    _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(250 / px), min_ydistance=int(250 / px), threshold=0.30, total_num_peaks=160)
     h, w = ndvi.shape
     yy, xx = np.mgrid[0:h, 0:w]
     keep = []
@@ -127,7 +127,7 @@ def pivots(ndvi, px):
         if any(math.hypot(x - k[0], y - k[1]) < (r + k[2]) * 0.92 for k in keep):
             continue
         m = (xx - x) ** 2 + (yy - y) ** 2 <= (r * 0.9) ** 2
-        if ndvi[m].mean() < 0.25:
+        if ndvi[m].mean() < 0.2:
             continue
         keep.append((int(x), int(y), int(r)))
     return keep
