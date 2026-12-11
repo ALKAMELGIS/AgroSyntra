@@ -143,7 +143,7 @@ export type StoryLinks = { start: string; demo: string; pricing: string };
 const TX = {
   en: {
     eyebrow: "Precision agriculture, from orbit to row",
-    h1: ["See what grows", "before it shows."], ends: ["before it shows.", "before it weakens.", "before it dries.", "before harvest."], stats: [["22", "indices from Sentinel-2"], ["5 days", "between Sentinel-2 passes"], ["Daily", "soil-water balance"]] as [string, string][],
+    h1: ["See what grows", "before it shows."], ends: ["before it shows.", "before it weakens.", "before it dries.", "before harvest."], stats: [["22", "indices from Sentinel-2"], ["3–5 days", "between Sentinel-2 passes"], ["Daily", "soil-water balance"]] as [string, string][],
     lead: "Satellite intelligence, variable-rate maps and machinery on one calm map. Where the light falls, the field comes back to life: every pass shows what is growing and what needs you first.",
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -162,7 +162,7 @@ const TX = {
   },
   ar: {
     eyebrow: "الزراعة الدقيقة، من المدار إلى خط الزراعة",
-    h1: ["ترى ما ينمو", "قبل أن يظهر."], ends: ["قبل أن يظهر.", "قبل أن يضعف.", "قبل أن يعطش.", "قبل الحصاد."], stats: [["22", "مؤشراً طيفياً من Sentinel-2"], ["5 أيام", "زمن إعادة مرور القمر"], ["يومياً", "ميزان ماء التربة لكل حقل"]] as [string, string][],
+    h1: ["ترى ما ينمو", "قبل أن يظهر."], ends: ["قبل أن يظهر.", "قبل أن يضعف.", "قبل أن يعطش.", "قبل الحصاد."], stats: [["22", "مؤشراً طيفياً من Sentinel-2"], ["3–5 أيام", "زمن إعادة مرور القمر"], ["يومياً", "ميزان ماء التربة لكل حقل"]] as [string, string][],
     lead: "صور الأقمار الصناعية، وخرائط التطبيق بمعدلات متغيرة، وتتبّع الآليات، في خريطة واحدة. كل مرور صافٍ لـ Sentinel-2 يكشف حالة المحصول حقلاً بحقل، ويضع أمامك أولاً ما يحتاج إلى تدخّلك.",
     start: "ابدأ مجاناً", demo: "جرّب النسخة التفاعلية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -181,7 +181,7 @@ const TX = {
   },
   fr: {
     eyebrow: "Agriculture de précision, de l’orbite au rang",
-    h1: ["Voyez ce qui pousse", "avant que ça se voie."], ends: ["avant que ça se voie.", "avant qu’il faiblisse.", "avant qu’il ait soif.", "avant la récolte."], stats: [["22", "indices Sentinel-2"], ["5 jours", "entre deux passages Sentinel-2"], ["Chaque jour", "bilan hydrique du sol"]] as [string, string][],
+    h1: ["Voyez ce qui pousse", "avant que ça se voie."], ends: ["avant que ça se voie.", "avant qu’il faiblisse.", "avant qu’il ait soif.", "avant la récolte."], stats: [["22", "indices Sentinel-2"], ["3–5 jours", "entre deux passages Sentinel-2"], ["Chaque jour", "bilan hydrique du sol"]] as [string, string][],
     lead: "Imagerie satellite, cartes de modulation et machines sur une seule carte apaisée. Là où tombe la lumière, la parcelle reprend vie : chaque passage montre ce qui pousse et ce qui a besoin de vous en premier.",
     start: "Commencer gratuitement", demo: "Essayer la démo en direct",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -200,7 +200,7 @@ const TX = {
   },
   sr: {
     eyebrow: "Precizna poljoprivreda, od orbite do reda",
-    h1: ["Vidite šta raste", "pre nego što se vidi."], ends: ["pre nego što se vidi.", "pre nego što oslabi.", "pre nego što se osuši.", "pre žetve."], stats: [["22", "indeksa iz Sentinel-2"], ["5 dana", "između preleta Sentinel-2"], ["Dnevno", "vodni bilans zemljišta"]] as [string, string][],
+    h1: ["Vidite šta raste", "pre nego što se vidi."], ends: ["pre nego što se vidi.", "pre nego što oslabi.", "pre nego što se osuši.", "pre žetve."], stats: [["22", "indeksa iz Sentinel-2"], ["3–5 dana", "između preleta Sentinel-2"], ["Dnevno", "vodni bilans zemljišta"]] as [string, string][],
     lead: "Satelitski podaci, mape promenljive norme i mehanizacija na jednoj mirnoj mapi. Gde padne svetlo, parcela oživi: svaki prelet pokazuje šta raste i šta vas prvo čeka.",
     start: "Počnite besplatno", demo: "Isprobajte demo uživo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
