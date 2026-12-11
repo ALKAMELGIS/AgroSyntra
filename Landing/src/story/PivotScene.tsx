@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FARM, PIVOTS, type Pivot } from "./farm";
+import { BLOCKS, FARM, PIVOTS, type Pivot } from "./farm";
 
 /* A real pivot farm area, live: Esri World Imagery (as in the app) with one reading painted in behind each pivot arm as
    it turns. Every card shows the same farms; the reading is read from one Sentinel-2 pass (surface temperature from
@@ -16,6 +16,12 @@ function wedge(cx: number, cy: number, r: number, a: number) {
   const s = -Math.PI / 2, e = s + a;
   return `M${cx},${cy}L${cx + r * Math.cos(s)},${cy + r * Math.sin(s)}A${r},${r} 0 ${a > Math.PI ? 1 : 0},1 ${cx + r * Math.cos(e)},${cy + r * Math.sin(e)}Z`;
 }
+
+/** Each other field: its outline and the box a sweep crosses (left to right, like a pass over the block). */
+const BOX = BLOCKS.map((b) => {
+  const xs = b.pts.map((q) => q[0]), ys = b.pts.map((q) => q[1]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), d: b.pts.map((q) => q.join(",")).join(" ") };
+});
 
 /** A few pivots to name: the largest, kept apart so their chips never touch. */
 const LABELLED = (() => {
@@ -37,6 +43,11 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const masks = PIVOTS.map((_, i) => svg.querySelector<SVGPathElement>(`#${id}-w${i}`)!);
     const arms = PIVOTS.map((_, i) => svg.querySelector<SVGGElement>(`#${id}-a${i}`)!);
+    const wipes = BLOCKS.map((_, i) => svg.querySelector<SVGRectElement>(`#${id}-b${i}`)!);
+    const sweep = (t: number) => BLOCKS.forEach((_, i) => {
+      const cyc = (t / 1000 / turn(i + 3) + i * 0.29) % 1.5;
+      wipes[i]?.setAttribute("width", String(BOX[i].w * (cyc > 1.42 ? 0 : Math.min(cyc, 1))));
+    });
     const draw = (t: number) => PIVOTS.forEach((p, i) => {
       // one turn paints the reading, it stays for half a turn, then the next turn paints it again
       const cyc = (t / 1000 / turn(i) + i * 0.37) % 1.5;
@@ -44,9 +55,9 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
       masks[i]?.setAttribute("d", wedge(p.cx, p.cy, p.r + 2, cyc > 1.42 ? 0 : a));
       arms[i]?.setAttribute("transform", `rotate(${(a * 180) / Math.PI} ${p.cx} ${p.cy})`);
     });
-    if (reduce || !active) { PIVOTS.forEach((p, i) => { masks[i]?.setAttribute("d", wedge(p.cx, p.cy, p.r + 2, 7)); arms[i]?.setAttribute("transform", `rotate(${(i * 47) % 360} ${p.cx} ${p.cy})`); }); return; }
+    if (reduce || !active) { BLOCKS.forEach((_, i) => wipes[i]?.setAttribute("width", String(BOX[i].w))); PIVOTS.forEach((p, i) => { masks[i]?.setAttribute("d", wedge(p.cx, p.cy, p.r + 2, 7)); arms[i]?.setAttribute("transform", `rotate(${(i * 47) % 360} ${p.cx} ${p.cy})`); }); return; }
     let raf = 0, on = false;
-    const loop = (t: number) => { draw(t); raf = requestAnimationFrame(loop); };
+    const loop = (t: number) => { draw(t); sweep(t); raf = requestAnimationFrame(loop); };
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !on) { on = true; raf = requestAnimationFrame(loop); }
       if (!e.isIntersecting && on) { on = false; cancelAnimationFrame(raf); }
@@ -64,7 +75,13 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
 
   return (
     <svg ref={root} className={`pv${map ? " pv-map" : ""}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
-      {!map && <defs>{PIVOTS.map((_, i) => <clipPath key={i} id={`${id}-c${i}`}><path id={`${id}-w${i}`} d="" /></clipPath>)}</defs>}
+      {!map && (
+        <defs>
+          {PIVOTS.map((_, i) => <clipPath key={i} id={`${id}-c${i}`}><path id={`${id}-w${i}`} d="" /></clipPath>)}
+          {BOX.map((b, i) => <clipPath key={`b${i}`} id={`${id}-p${i}`}><polygon points={b.d} /></clipPath>)}
+          {BOX.map((b, i) => <clipPath key={`s${i}`} id={`${id}-s${i}`}><rect id={`${id}-b${i}`} x={b.x} y={b.y} width={b.w} height={b.h} /></clipPath>)}
+        </defs>
+      )}
       {esri.map(([tx, ty]) => <image key={`e${tx}-${ty}`} href={ESRI(EZ, tx, ty)} x={tx * size - x0} y={ty * size - y0} width={size + 1} height={size + 1} />)}
       {PIVOTS.map((p, i) => (
         <g key={p.name}>
@@ -79,6 +96,16 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
             {[0.25, 0.5, 0.75, 1].map((f) => <circle key={f} cx={p.cx} cy={p.cy - p.r * f} r="11" />)}
           </g>
           <circle cx={p.cx} cy={p.cy} r="15" fill="#fff" />
+        </g>
+      ))}
+      {BOX.map((b, i) => (
+        <g key={`blk${i}`}>
+          {!map && (
+            <g clipPath={`url(#${id}-p${i})`}>
+              <g clipPath={`url(#${id}-s${i})`}><image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} /></g>
+            </g>
+          )}
+          <polygon className="pv-ring" points={b.d} pathLength={100} />
         </g>
       ))}
       {PIVOTS.map((p, k) => LABELLED.has(k) && (
