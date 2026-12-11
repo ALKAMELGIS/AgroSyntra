@@ -131,7 +131,7 @@ function Buttons({ primary, secondary }: { primary: Btn; secondary?: Btn }) {
   return (
     <div className="sbtns">
       <a className="sbtn fill" href={primary.href} {...(primary.ext ? { target: "_blank", rel: "noopener" } : {})}>{primary.label}</a>
-      {secondary && <a className="sbtn line" href={secondary.href} {...(secondary.ext ? { target: "_blank", rel: "noopener" } : {})}>{secondary.label}</a>}
+      {secondary && <a className="sbtn line" href={secondary.href} {...(secondary.ext ? { target: "_blank", rel: "noopener" } : {})}>{secondary.label}<svg className="sbtn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>}
     </div>
   );
 }

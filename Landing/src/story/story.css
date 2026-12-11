@@ -181,3 +181,27 @@
 .lang-pop button { height: 34px; border: 0; border-radius: 11px; background: none; color: inherit; opacity: .7; font: 600 12.5px var(--font); letter-spacing: .06em; cursor: pointer; }
 .lang-pop button:hover { background: rgba(127,127,127,.14); opacity: 1; }
 .lang-pop button[aria-checked="true"] { opacity: 1; background: rgba(127,127,127,.2); }
+
+/* ---- buttons, option C (Dec 2026): bone with a passing light; the second action an underlined link ---- */
+.sbtns { align-items: center; gap: 28px; }
+.sbtn.fill { color: #15160f; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: radial-gradient(70% 80% at 30% 20%, #fbfaf2, #eaeddd 70%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(120,125,100,.25), 0 14px 34px -14px rgba(234,237,221,.45); }
+.sbtn.fill::before { content: none; }
+.sbtn.fill::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.8), transparent); animation: sbtn-sheen 3.6s ease-in-out infinite; }
+@keyframes sbtn-sheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.sbtn.fill:hover { background: radial-gradient(70% 80% at 30% 20%, #fff, #f1f3e6 70%); transform: translateY(-1px); box-shadow: inset 0 1px 0 #fff, 0 18px 40px -14px rgba(234,237,221,.6); }
+.sbtn.line { height: auto; padding: 0 2px 6px; gap: 10px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 1px solid rgba(255,255,255,.4); overflow: visible; }
+.sbtn.line::before { content: none; }
+.sbtn.line:hover { background: none; border-bottom-color: #fff; transform: none; }
+.sbtn-arrow { transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.sbtn.line:hover .sbtn-arrow { transform: translateX(4px); }
+[dir="rtl"] .sbtn-arrow { transform: scaleX(-1); } [dir="rtl"] .sbtn.line:hover .sbtn-arrow { transform: scaleX(-1) translateX(4px); }
+/* on the paper section the main button is ink with bone text, the same passing light */
+.story-cards .sbtn.fill { color: #f3f4ea; background: radial-gradient(70% 80% at 30% 20%, #2b2f2a, #15160f 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 30px -14px rgba(0,0,0,.45); }
+.story-cards .sbtn.fill::after { background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); }
+:root[data-theme="dark"] .story-cards .sbtn.fill { color: #15160f; background: radial-gradient(70% 80% at 30% 20%, #fbfaf2, #eaeddd 70%); }
+@media (prefers-reduced-motion: reduce) { .sbtn.fill::after { animation: none; display: none; } }
+@media (max-width: 767px) { .sbtns { gap: 22px; } }
