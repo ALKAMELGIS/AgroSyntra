@@ -119,17 +119,19 @@ def fields(peak, bright, px):
     h, w = peak.shape
     crop = morphology.binary_opening(peak > 0.35, morphology.disk(2))
     # edges of the crop (peak NDVI) and of the ground itself (brightness): a pivot's fallow half still shows its rim
-    edges = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12) | canny(bright, sigma=2.0, low_threshold=0.015, high_threshold=0.04)
+    edn = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12)
+    edges = edn | canny(bright, sigma=2.0, low_threshold=0.015, high_threshold=0.04)
     radii = np.arange(int(380 / px), int(640 / px), 1)  # these farms: 380–640 m (web mercator) — no smaller circles
     acc = hough_circle(edges, radii)
     _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(140 / px), min_ydistance=int(140 / px), threshold=0.25, total_num_peaks=400)
     yy, xx = np.mgrid[0:h, 0:w]
     ed = morphology.binary_dilation(edges, morphology.disk(1))
+    edn = morphology.binary_dilation(edn, morphology.disk(1))
     th = np.linspace(0, 2 * np.pi, 180, endpoint=False)
 
-    def ring(x, y, r):  # share of the circumference that sits on an edge
+    def ring(x, y, r, e=None):  # share of the circumference that sits on an edge
         px_ = np.clip(np.round(x + r * np.cos(th)).astype(int), 0, w - 1); py_ = np.clip(np.round(y + r * np.sin(th)).astype(int), 0, h - 1)
-        return ed[py_, px_].mean()
+        return (ed if e is None else e)[py_, px_].mean()
 
     def frac(mask):
         return crop[mask].mean() if mask.any() else 0
@@ -152,7 +154,8 @@ def fields(peak, bright, px):
         outer = (d2 >= (r2 * 1.12) ** 2) & (d2 <= (r2 * 1.3) ** 2)
         # a pivot is greener inside than just outside it (an inner ring of a bigger pivot, or a circle drawn in a
         # rectangular field, has crop on both sides and fails here)
-        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.45 or frac(outer) > 0.55:
+        # and at least part of its rim is a crop edge, not only lines on the ground (tracks of a rectangular block)
+        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.45 or frac(outer) > 0.55 or ring(x2, y2, r2, edn) < 0.3:
             continue
         cands.append((sc * r2, int(x2), int(y2), int(r2)))
     piv = []
@@ -172,10 +175,10 @@ def fields(peak, bright, px):
         minr, minc, maxr, maxc = reg.bbox
         if minr < 2 or minc < 2 or maxr > h - 2 or maxc > w - 2:
             continue
-        m = np.pad(reg.image, 1)
+        m = np.pad(morphology.binary_closing(morphology.binary_opening(reg.image, morphology.disk(2)), morphology.disk(3)), 4)
         c = max(measure.find_contours(m.astype(float), 0.5), key=len)
-        c = measure.approximate_polygon(c, tolerance=1.6)
-        polys.append(np.stack([c[:, 1] + minc - 1, c[:, 0] + minr - 1], -1))
+        c = measure.approximate_polygon(c, tolerance=2.2)
+        polys.append(np.stack([c[:, 1] + minc - 4, c[:, 0] + minr - 4], -1))
     return piv, polys
 
 
