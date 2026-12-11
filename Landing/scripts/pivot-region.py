@@ -120,7 +120,7 @@ def fields(peak, bright, px):
     crop = morphology.binary_opening(peak > 0.35, morphology.disk(2))
     # edges of the crop (peak NDVI) and of the ground itself (brightness): a pivot's fallow half still shows its rim
     edges = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12) | canny(bright, sigma=2.0, low_threshold=0.015, high_threshold=0.04)
-    radii = np.arange(int(280 / px), int(640 / px), 1)
+    radii = np.arange(int(380 / px), int(640 / px), 1)  # these farms: 380–640 m (web mercator) — no smaller circles
     acc = hough_circle(edges, radii)
     _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(140 / px), min_ydistance=int(140 / px), threshold=0.25, total_num_peaks=400)
     yy, xx = np.mgrid[0:h, 0:w]
