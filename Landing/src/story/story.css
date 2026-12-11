@@ -47,7 +47,7 @@
 @media (prefers-reduced-motion: reduce) { .rise-w > span, .story-p, .sbtns { animation: none; transform: none; opacity: 1; } }
 
 /* page 5: wide moving cards in a row */
-.story-cards { position: relative; background: radial-gradient(60% 45% at 30% 38%, rgba(234,237,221,.07), transparent 70%), radial-gradient(40% 35% at 80% 70%, rgba(46,125,82,.10), transparent 70%), #07080a; color: #fff; padding: clamp(96px, 11vw, 150px) 0; overflow: hidden; }
+.story-cards { position: relative; background: radial-gradient(60% 45% at 30% 38%, rgba(234,237,221,.07), transparent 70%), radial-gradient(40% 35% at 80% 70%, rgba(46,125,82,.10), transparent 70%), #07080a; color: #fff; padding: clamp(56px, 6vw, 88px) 0 clamp(96px, 11vw, 150px); overflow: hidden; scroll-margin-top: 64px; }
 .story-cards::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.1), transparent); }
 .story-cards .story-ey { color: rgba(255,255,255,.55); }
 .sc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 0 clamp(24px, 5vw, 80px); margin-bottom: 40px; }
