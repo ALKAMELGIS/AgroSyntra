@@ -155,7 +155,7 @@ const TX = {
     cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. The picture shows it on a plant; in the app it is drawn on every field, after every clear satellite pass.",
     cardsCta: "See it on your field", under: "Under the light",
     cards: [
-      { name: "Map", ix: "GIS", layer: "edges", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
+      { name: "Map", ix: "GIS", layer: "pivot", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
       { name: "Vigour", ix: "NDVI", layer: "ndvi", title: "How green and dense the crop is", what: "Red is weak, green is strong. A new map after every clear pass.", key: ["Weak", "Strong"], does: ["Spot weak patches early", "Compare two dates side by side", "A season curve for every field"] },
       { name: "Zones", ix: "Zones", layer: "zones", title: "Where the field gives more, or less", what: "Stable high and low zones from several seasons.", key: ["Low", "High"], does: ["Five zones per field", "Rate maps for seed, fertiliser and water", "Sent to John Deere and ISOXML terminals"] },
       { name: "Chlorophyll", ix: "NDRE", layer: "ndre", title: "How well the crop is fed", what: "A red-edge reading for nitrogen, later in the season.", key: ["Low", "High"], does: ["Find hungry areas", "Time the top dressing", "Reads dense canopies"] },
@@ -180,7 +180,7 @@ const TX = {
     cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر قراءة. الصورة تعرضها على نبتة، وفي التطبيق تُرسم على كل حقل بعد كل مرور صافٍ للقمر الصناعي.",
     cardsCta: "شاهدها على حقلك", under: "تحت الضوء",
     cards: [
-      { name: "الخريطة", ix: "GIS", layer: "edges", title: "مزرعتك كلها على خريطة واحدة", what: "الحقول والمناطق والآليات والملاحظات كطبقات لخريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات على الخريطة نفسها", "Shapefile وGeoJSON وISOXML"] },
+      { name: "الخريطة", ix: "GIS", layer: "pivot", title: "مزرعتك كلها على خريطة واحدة", what: "الحقول والمناطق والآليات والملاحظات كطبقات لخريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات على الخريطة نفسها", "Shapefile وGeoJSON وISOXML"] },
       { name: "النشاط", ix: "NDVI", layer: "ndvi", title: "مدى خضرة المحصول وكثافته", what: "الأحمر ضعيف والأخضر قوي. خريطة جديدة بعد كل مرور صافٍ.", key: ["ضعيف", "قوي"], does: ["اكتشف البقع الضعيفة مبكراً", "قارن تاريخين جنباً إلى جنب", "منحنى موسم لكل حقل"] },
       { name: "المناطق", ix: "Zones", layer: "zones", title: "أين يعطي الحقل أكثر أو أقل", what: "مناطق ثابتة عالية ومنخفضة من عدة مواسم.", key: ["منخفض", "مرتفع"], does: ["خمس مناطق لكل حقل", "خرائط معدّلات للبذور والسماد والماء", "تُرسل إلى أجهزة John Deere وISOXML"] },
       { name: "الكلوروفيل", ix: "NDRE", layer: "ndre", title: "مدى تغذية المحصول", what: "قراءة الحافة الحمراء للنيتروجين، في وقت متأخر من الموسم.", key: ["منخفض", "مرتفع"], does: ["حدّد المناطق الجائعة", "وقّت التسميد الإضافي", "تقرأ الغطاء الكثيف"] },
@@ -205,7 +205,7 @@ const TX = {
     cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. L’image la montre sur une plante ; dans l’application, elle est tracée sur chaque parcelle après chaque passage clair.",
     cardsCta: "La voir sur votre parcelle", under: "Sous la lumière",
     cards: [
-      { name: "Carte", ix: "GIS", layer: "edges", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
+      { name: "Carte", ix: "GIS", layer: "pivot", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
       { name: "Vigueur", ix: "NDVI", layer: "ndvi", title: "À quel point la culture est verte et dense", what: "Le rouge est faible, le vert est fort. Une nouvelle carte après chaque passage clair.", key: ["Faible", "Forte"], does: ["Repérez tôt les zones faibles", "Comparez deux dates côte à côte", "Une courbe de saison par parcelle"] },
       { name: "Zones", ix: "Zones", layer: "zones", title: "Où la parcelle donne plus, ou moins", what: "Des zones fortes et faibles stables sur plusieurs saisons.", key: ["Faible", "Forte"], does: ["Cinq zones par parcelle", "Modulation des semences, de l’engrais et de l’eau", "Envoyé aux consoles John Deere et ISOXML"] },
       { name: "Chlorophylle", ix: "NDRE", layer: "ndre", title: "À quel point la culture est nourrie", what: "Une lecture du red-edge pour l’azote, plus tard dans la saison.", key: ["Faible", "Forte"], does: ["Trouvez les zones carencées", "Placez l’apport au bon moment", "Lit les couverts denses"] },
@@ -230,7 +230,7 @@ const TX = {
     cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Slika ga pokazuje na biljci; u aplikaciji se crta na svakoj parceli posle svakog vedrog preleta.",
     cardsCta: "Pogledajte na svojoj parceli", under: "Pod svetlom",
     cards: [
-      { name: "Mapa", ix: "GIS", layer: "edges", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
+      { name: "Mapa", ix: "GIS", layer: "pivot", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
       { name: "Bujnost", ix: "NDVI", layer: "ndvi", title: "Koliko je usev zelen i gust", what: "Crveno je slabo, zeleno je jako. Nova mapa posle svakog vedrog preleta.", key: ["Slabo", "Jako"], does: ["Rano uočite slabe delove", "Uporedite dva datuma jedan pored drugog", "Kriva sezone za svaku parcelu"] },
       { name: "Zone", ix: "Zones", layer: "zones", title: "Gde parcela daje više, a gde manje", what: "Stabilne jake i slabe zone iz više sezona.", key: ["Nisko", "Visoko"], does: ["Pet zona po parceli", "Mape norme za seme, đubrivo i vodu", "Šalje se na John Deere i ISOXML terminale"] },
       { name: "Hlorofil", ix: "NDRE", layer: "ndre", title: "Koliko je usev ishranjen", what: "Očitavanje crvene ivice za azot, kasnije u sezoni.", key: ["Nisko", "Visoko"], does: ["Pronađite gladne delove", "Tempirajte prihranu", "Čita i gust sklop"] },
@@ -336,7 +336,7 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
       </div>
       <div className="sc-stage" id="sc-panel" role="tabpanel" aria-labelledby={`sc-tab-${i}`}>
         <div className="sc-media">
-          <img src={img("base")} alt="" aria-hidden loading="lazy" />
+          <img key={`b-${c.layer}`} src={img(c.layer === "pivot" ? "pivot-bare" : "base")} alt="" aria-hidden loading="lazy" />
           <img key={c.layer} className="sc-lay" src={img(c.layer)} alt="" aria-hidden loading="lazy" />
           <span className="sc-under" dir="ltr">{t.under}: {c.ix}</span>
           {c.key && KEY_RAMP[c.layer] && <span className="sc-key" dir="ltr"><span>{c.key[0]}</span><i style={{ background: KEY_RAMP[c.layer] }} /><span>{c.key[1]}</span></span>}
