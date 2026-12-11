@@ -151,8 +151,8 @@ export default function FieldsWorkspace() {
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
   const [layout, setLayout] = useState<"wide" | "side" | "vra">("wide");
   const wide = layout === "wide";
-  /** Field page on desktop: a dock along the bottom, its height a share of the screen (vh), dragged by its grip. */
-  const [dockH, setDockH] = useLocalState<number>("ags.ws.fdock", 42);
+  /** Field page on desktop: a dock along the bottom, edge to edge like the Time series dock (300 px), resized by its grip. */
+  const [dockH, setDockH] = useLocalState<number>("ags.ws.fdock.px", 300);
   const deskWide = typeof window !== "undefined" && window.matchMedia("(min-width: 861px)").matches;
   // crop rotation is its own full page (/rotation, also in the side rail)
   const rotation = false;
@@ -564,7 +564,7 @@ export default function FieldsWorkspace() {
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
                 aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
-                fitPaddingBottom={panelOpen && wide && deskWide ? Math.round(window.innerHeight * dockH / 100) + 24 : dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
+                fitPaddingBottom={panelOpen && wide && deskWide ? dockH + 24 : dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
                 onSplitView={selected ? () => setSplitOpen(true) : undefined}
                 fieldLabels={vra ? [] : mapFieldLabels}
@@ -635,17 +635,17 @@ export default function FieldsWorkspace() {
             {selected && <BottomAnalytics field={selected} open={bottomOpen} setOpen={setBottomOpen} />}
           </section>
           {panelOpen && (
-            <aside className="wx-detail" data-sheet={sheet} aria-label={`${selected.name} details`} style={{ ["--fdx-dock" as string]: dockH }}>
+            <aside className="wx-detail" data-sheet={sheet} aria-label={`${selected.name} details`} style={{ ["--fdx-dock" as string]: `${dockH}px` }}>
               <button type="button" className="wx-dock-grip" aria-label="Resize the field panel" title="Drag to resize · double-click to expand"
-                onDoubleClick={() => setDockH((h) => (h > 60 ? 42 : 86))}
+                onDoubleClick={() => setDockH((h) => (h > 300 ? 300 : Math.round(window.innerHeight * .7)))}
                 onPointerDown={(e) => {
-                  const y0 = e.clientY, h0 = dockH, vh = window.innerHeight / 100;
+                  const y0 = e.clientY, h0 = dockH, max = window.innerHeight - 160;
                   (e.target as HTMLElement).setPointerCapture(e.pointerId);
-                  const move = (ev: PointerEvent) => setDockH(Math.round(Math.min(88, Math.max(26, h0 + (y0 - ev.clientY) / vh))));
+                  const move = (ev: PointerEvent) => setDockH(Math.round(Math.min(max, Math.max(220, h0 + y0 - ev.clientY))));
                   const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
                   window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
                 }}
-                onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setDockH((h) => Math.min(88, Math.max(26, h + (e.key === "ArrowUp" ? 4 : -4)))); } }}><span /></button>
+                onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setDockH((h) => Math.min(window.innerHeight - 160, Math.max(220, h + (e.key === "ArrowUp" ? 24 : -24)))); } }}><span /></button>
               <FieldDetail
                 sheet={sheet}
                 onSheet={setSheet}
