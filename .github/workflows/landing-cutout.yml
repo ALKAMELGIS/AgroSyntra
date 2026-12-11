@@ -1,0 +1,27 @@
+# Light theme: cuts the branch photographs out of their black ground (Landing/scripts/branch-cutout.py).
+# Run by hand; the results go to the branch landing-region for review, then into Landing/public/story.
+name: Landing cutout
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "rembg[cpu]" pillow numpy
+      - run: python Landing/scripts/branch-cutout.py out
+      - name: Publish the results to the landing-region branch
+        run: |
+          cd out
+          git init -q -b landing-region
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "cutout (run ${{ github.run_id }})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" landing-region
