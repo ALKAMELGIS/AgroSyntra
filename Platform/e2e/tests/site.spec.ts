@@ -41,7 +41,7 @@ test.describe("public site", () => {
     await expect(page.locator("#platform .sc-card.on h3")).toHaveText("How green and dense the crop is");
     await tabs.nth(4).click();
     await expect(page.locator("#platform .sc-card.on h3")).toHaveText("How much water the plants hold");
-    await expect(page.locator("#platform .sc-card.on .sc-lay")).toHaveAttribute("src", /ndmi\.webp$/);
+    await expect(page.locator("#platform .sc-card.on image[href$='ndmi.webp']").first()).toHaveCount(1);
     await expect(page.getByRole("link", { name: "Try the live demo" }).first()).toHaveAttribute("href", /demo=1/);
     expect(errors).toEqual([]);
   });

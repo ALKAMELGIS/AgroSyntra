@@ -1,11 +1,15 @@
 import { useEffect, useRef } from "react";
-import { FARM, PIVOTS } from "./farm";
+import { FARM, PIVOTS, type Pivot } from "./farm";
 
-/* A real farm, live: Esri World Imagery (as in the app) with the pivots' real Sentinel-2 NDVI painted in
-   behind each pivot arm as it turns. No vignette; the picture drifts slowly. */
+/* A real pivot farm area, live: Esri World Imagery (as in the app) with one reading painted in behind each pivot arm as
+   it turns. Every card shows the same farms; the reading is read from one Sentinel-2 pass (surface temperature from
+   Landsat), see scripts/pivot-region.py. No vignette; the picture drifts slowly. */
+export type SceneLayer = "map" | "ndvi" | "zones" | "ndre" | "ndmi" | "heat";
+
 const BASE = import.meta.env.BASE_URL;
 const ESRI = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
-const TURN = [14, 18, 16]; // seconds a turn, per pivot
+const EZ = 15; // imagery zoom: FARM is in z16 pixels, so a z15 tile covers 512 of them
+const turn = (k: number) => 13 + (k * 7) % 9; // seconds a turn, a little different per pivot
 
 function wedge(cx: number, cy: number, r: number, a: number) {
   if (a >= Math.PI * 2 - 1e-3) return `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
@@ -13,22 +17,34 @@ function wedge(cx: number, cy: number, r: number, a: number) {
   return `M${cx},${cy}L${cx + r * Math.cos(s)},${cy + r * Math.sin(s)}A${r},${r} 0 ${a > Math.PI ? 1 : 0},1 ${cx + r * Math.cos(e)},${cy + r * Math.sin(e)}Z`;
 }
 
-export function PivotScene({ label }: { label: (p: { name: string; ndvi: number }) => string }) {
+/** A few pivots to name: the largest, kept apart so their chips never touch. */
+const LABELLED = (() => {
+  const out: number[] = [];
+  [...PIVOTS.keys()].sort((a, b) => PIVOTS[b].r - PIVOTS[a].r).forEach((k) => {
+    const p = PIVOTS[k];
+    if (out.length < 5 && p.cx > FARM.w * 0.12 && p.cx < FARM.w * 0.88 && p.cy > FARM.h * 0.12 && p.cy < FARM.h * 0.86
+      && out.every((j) => Math.hypot(PIVOTS[j].cx - p.cx, PIVOTS[j].cy - p.cy) > 900)) out.push(k);
+  });
+  return new Set(out);
+})();
+
+export function PivotScene({ layer, label, active = true }: { layer: SceneLayer; label: (p: Pivot) => string; active?: boolean }) {
   const root = useRef<SVGSVGElement>(null);
+  const id = `pv-${layer}`;
   useEffect(() => {
     const svg = root.current;
     if (!svg) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const masks = PIVOTS.map((_, i) => svg.querySelector<SVGPathElement>(`#pv-w${i}`)!);
-    const arms = PIVOTS.map((_, i) => svg.querySelector<SVGGElement>(`#pv-a${i}`)!);
+    const masks = PIVOTS.map((_, i) => svg.querySelector<SVGPathElement>(`#${id}-w${i}`)!);
+    const arms = PIVOTS.map((_, i) => svg.querySelector<SVGGElement>(`#${id}-a${i}`)!);
     const draw = (t: number) => PIVOTS.forEach((p, i) => {
-      // one turn paints the index, it stays for half a turn, then the next turn paints it again
-      const cyc = (t / 1000 / TURN[i] + i * 0.37) % 1.5;
+      // one turn paints the reading, it stays for half a turn, then the next turn paints it again
+      const cyc = (t / 1000 / turn(i) + i * 0.37) % 1.5;
       const a = Math.min(cyc, 1) * Math.PI * 2;
-      masks[i].setAttribute("d", wedge(p.cx, p.cy, p.r + 2, cyc > 1.42 ? 0 : a));
-      arms[i].setAttribute("transform", `rotate(${(a * 180) / Math.PI} ${p.cx} ${p.cy})`);
+      masks[i]?.setAttribute("d", wedge(p.cx, p.cy, p.r + 2, cyc > 1.42 ? 0 : a));
+      arms[i]?.setAttribute("transform", `rotate(${(a * 180) / Math.PI} ${p.cx} ${p.cy})`);
     });
-    if (reduce) { draw(TURN[0] * 999); PIVOTS.forEach((p, i) => masks[i].setAttribute("d", wedge(p.cx, p.cy, p.r + 2, 7))); return; }
+    if (reduce || !active) { PIVOTS.forEach((p, i) => { masks[i]?.setAttribute("d", wedge(p.cx, p.cy, p.r + 2, 7)); arms[i]?.setAttribute("transform", `rotate(${(i * 47) % 360} ${p.cx} ${p.cy})`); }); return; }
     let raf = 0, on = false;
     const loop = (t: number) => { draw(t); raf = requestAnimationFrame(loop); };
     const io = new IntersectionObserver(([e]) => {
@@ -37,42 +53,36 @@ export function PivotScene({ label }: { label: (p: { name: string; ndvi: number 
     });
     io.observe(svg);
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, []);
+  }, [id, active]);
 
   const { x0, y0, w, h } = FARM;
+  const s = 2 ** (16 - EZ), size = 256 * s;
   const esri: [number, number][] = [];
-  for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + h) / 256); ty++)
-    for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + w) / 256); tx++) esri.push([tx, ty]);
-  const ndvi: [number, number][] = [];
-  for (let ty = Math.floor(y0 / 512); ty <= Math.floor((y0 + h) / 512); ty++)
-    for (let tx = Math.floor(x0 / 512); tx <= Math.floor((x0 + w) / 512); tx++) ndvi.push([tx, ty]);
+  for (let ty = Math.floor(y0 / size); ty <= Math.floor((y0 + h) / size); ty++)
+    for (let tx = Math.floor(x0 / size); tx <= Math.floor((x0 + w) / size); tx++) esri.push([tx, ty]);
+  const map = layer === "map";
 
   return (
-    <svg ref={root} className="pv" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        {PIVOTS.map((p, i) => (
-          <clipPath key={i} id={`pv-c${i}`}><path id={`pv-w${i}`} d="" /></clipPath>
-        ))}
-      </defs>
-      <g className="pv-drift">
-        {esri.map(([tx, ty]) => <image key={`e${tx}-${ty}`} href={ESRI(16, tx, ty)} x={tx * 256 - x0} y={ty * 256 - y0} width="256.5" height="256.5" />)}
-        {PIVOTS.map((p, i) => (
-          <g key={p.name}>
-            <g clipPath={`url(#pv-c${i})`} opacity=".86">
-              {ndvi.map(([tx, ty]) => <image key={`n${tx}-${ty}`} href={`${BASE}story/farm/${tx}-${ty}.webp`} x={tx * 512 - x0} y={ty * 512 - y0} width="512" height="512" style={{ imageRendering: "auto" }} />)}
+    <svg ref={root} className={`pv${map ? " pv-map" : ""}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
+      {!map && <defs>{PIVOTS.map((_, i) => <clipPath key={i} id={`${id}-c${i}`}><path id={`${id}-w${i}`} d="" /></clipPath>)}</defs>}
+      {esri.map(([tx, ty]) => <image key={`e${tx}-${ty}`} href={ESRI(EZ, tx, ty)} x={tx * size - x0} y={ty * size - y0} width={size + 1} height={size + 1} />)}
+      {PIVOTS.map((p, i) => (
+        <g key={p.name}>
+          {!map && (
+            <g clipPath={`url(#${id}-c${i})`}>
+              <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} />
             </g>
-            <polygon points={p.pts} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="2" />
-            <g id={`pv-a${i}`}>
-              <line x1={p.cx} y1={p.cy} x2={p.cx} y2={p.cy - p.r} stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-              <line x1={p.cx + 3} y1={p.cy + 3} x2={p.cx + 3} y2={p.cy - p.r + 3} stroke="rgba(0,0,0,.35)" strokeWidth="3" strokeLinecap="round" />
-              {[0.25, 0.5, 0.75, 1].map((f) => <circle key={f} cx={p.cx} cy={p.cy - p.r * f} r="4.5" fill="#fff" />)}
-            </g>
-            <circle cx={p.cx} cy={p.cy} r="6" fill="#fff" />
+          )}
+          <circle className="pv-ring" cx={p.cx} cy={p.cy} r={p.r} pathLength={100} />
+          <g id={`${id}-a${i}`} className="pv-arm">
+            <line x1={p.cx} y1={p.cy} x2={p.cx} y2={p.cy - p.r} />
+            {[0.25, 0.5, 0.75, 1].map((f) => <circle key={f} cx={p.cx} cy={p.cy - p.r * f} r="11" />)}
           </g>
-        ))}
-      </g>
-      {PIVOTS.map((p) => (
-        <foreignObject key={p.name} x={p.cx - 150} y={p.cy + p.r * 0.4} width="300" height="56">
+          <circle cx={p.cx} cy={p.cy} r="15" fill="#fff" />
+        </g>
+      ))}
+      {PIVOTS.map((p, k) => LABELLED.has(k) && (
+        <foreignObject key={p.name} x={p.cx - 400} y={p.cy + p.r * 0.36} width="800" height="130">
           <div className="pv-chip">{label(p)}</div>
         </foreignObject>
       ))}

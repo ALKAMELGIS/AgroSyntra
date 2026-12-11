@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type React from "react";
-import { PivotScene } from "./PivotScene";
-import { FARM } from "./farm";
+import { PivotScene, type SceneLayer } from "./PivotScene";
+import { FARM, type Pivot } from "./farm";
 import "./story.css";
 
 export type Lang = "en" | "ar" | "fr" | "sr";
@@ -17,6 +17,16 @@ export type Lang = "en" | "ar" | "fr" | "sr";
 
 const BASE = import.meta.env.BASE_URL;
 const PIVOT_WORD: Record<Lang, string> = { en: "Pivot", ar: "محور", fr: "Pivot", sr: "Pivot" };
+const HA: Record<Lang, string> = { en: "ha", ar: "هكتار", fr: "ha", sr: "ha" };
+/** The chip on a named pivot: its own reading of the card's index (zones: its size, five zones each). */
+function pivotLabel(layer: string, p: Pivot, lang: Lang) {
+  const n = `${PIVOT_WORD[lang]} ${p.name.split(" ")[1]}`;
+  if (layer === "ndvi") return `${n} · NDVI ${p.ndvi.toFixed(2)}`;
+  if (layer === "ndmi") return `${n} · NDMI ${p.ndmi.toFixed(2)}`;
+  if (layer === "ndre") return `${n} · NDRE ${p.ndre.toFixed(2)}`;
+  if (layer === "heat" && p.lst != null) return `${n} · ${p.lst.toFixed(1)} °C`;
+  return `${n} · ${p.ha} ${HA[lang]}`;
+}
 const img = (n: string) => `${BASE}story/${n}.webp`;
 type Pt = [number, number];
 const RATIO = 1400 / 791;
@@ -136,16 +146,16 @@ const TX = {
     lead: "Satellite intelligence, variable-rate maps and machinery on one calm map. Where the light falls, the field comes back to life: every pass shows what is growing and what needs you first.",
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    note: "Colours under the light are worked out from the photo, to show the idea.",
-    cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. The picture shows it on a plant; in the app it is drawn on every field, after every clear satellite pass.",
-    cardsCta: "See it on your field", under: "Under the light",
+    note: "Real readings: farms near Basaita, Al Jouf, from one Sentinel-2 pass; surface temperature from Landsat.",
+    cardsEy: "The platform", cardsH: ["What AgroSyntra", "reads in your fields."], cardsP: "Pick a reading. Every card shows the same 27 pivots in Al Jouf, read from one real satellite pass; in the app it is drawn on your fields after every clear pass.",
+    cardsCta: "See it on your field", under: "Layer",
     cards: [
-      { name: "Map", ix: "GIS", layer: "pivot", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
+      { name: "Map", ix: "GIS", layer: "map", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
       { name: "Vigour", ix: "NDVI", layer: "ndvi", title: "How green and dense the crop is", what: "Red is weak, green is strong. A new map after every clear pass.", key: ["Weak", "Strong"], does: ["Spot weak patches early", "Compare two dates side by side", "A season curve for every field"] },
       { name: "Zones", ix: "Zones", layer: "zones", title: "Where the field gives more, or less", what: "Stable high and low zones from several seasons.", key: ["Low", "High"], does: ["Five zones per field", "Rate maps for seed, fertiliser and water", "Sent to John Deere and ISOXML terminals"] },
       { name: "Chlorophyll", ix: "NDRE", layer: "ndre", title: "How well the crop is fed", what: "A red-edge reading for nitrogen, later in the season.", key: ["Low", "High"], does: ["Find hungry areas", "Time the top dressing", "Reads dense canopies"] },
       { name: "Water", ix: "NDMI", layer: "ndmi", title: "How much water the plants hold", what: "Brown is dry, teal is wet, with a daily soil-water balance behind it.", key: ["Dry", "Wet"], does: ["When and how much to irrigate", "Root-zone water for each field", "Alerts before stress"] },
-      { name: "Heat", ix: "Heat", layer: "heat", title: "Where the canopy runs hot", what: "Heat and frost risk from the weather, field by field.", key: ["Cool", "Hot"], does: ["Heat and frost alerts on WhatsApp", "Spray windows", "A season you can read in reports"] },
+      { name: "Heat", ix: "Heat", layer: "heat", title: "Where the canopy runs hot", what: "Surface temperature from Landsat; heat and frost risk from the weather, field by field.", key: ["Cool", "Hot"], does: ["Heat and frost alerts on WhatsApp", "Spray windows", "A season you can read in reports"] },
     ],
     endH: ["Your fields are already", "being photographed."], endP: "Start reading them.",
   },
@@ -155,16 +165,16 @@ const TX = {
     lead: "صور الأقمار الصناعية، وخرائط التطبيق بمعدلات متغيرة، وتتبّع الآليات، في خريطة واحدة. كل مرور صافٍ لـ Sentinel-2 يكشف حالة المحصول حقلاً بحقل، ويضع أمامك أولاً ما يحتاج إلى تدخّلك.",
     start: "ابدأ مجاناً", demo: "جرّب النسخة التفاعلية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    note: "الألوان تحت الضوء مشتقّة من الصورة نفسها لتوضيح الفكرة، وليست قياساً.",
-    cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر مؤشراً: الصورة توضّحه على نبتة، وفي المنصة يُحسب لكل حقل بعد كل مرور صافٍ للقمر الصناعي.",
-    cardsCta: "اعرضه على حقلك", under: "تحت الضوء",
+    note: "قراءات حقيقية لمزارع قرب بسيطا في الجوف من مرور واحد لـ Sentinel-2، وحرارة السطح من Landsat.",
+    cardsEy: "المنصة", cardsH: ["ما يقرؤه AgroSyntra", "في حقولك."], cardsP: "اختر مؤشراً: كل بطاقة تعرض المحاور الـ 27 نفسها في الجوف، مقروءة من مرور حقيقي واحد للقمر الصناعي، وفي المنصة يُحسب لحقولك بعد كل مرور صافٍ.",
+    cardsCta: "اعرضه على حقلك", under: "الطبقة",
     cards: [
-      { name: "الخريطة", ix: "GIS", layer: "pivot", title: "مزرعتك كاملة على خريطة واحدة", what: "الحقول ومناطق الإنتاجية والآليات والملاحظات، طبقاتٌ على خريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات في مواقعها على الخريطة", "استيراد وتصدير Shapefile وGeoJSON وISOXML"] },
+      { name: "الخريطة", ix: "GIS", layer: "map", title: "مزرعتك كاملة على خريطة واحدة", what: "الحقول ومناطق الإنتاجية والآليات والملاحظات، طبقاتٌ على خريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات في مواقعها على الخريطة", "استيراد وتصدير Shapefile وGeoJSON وISOXML"] },
       { name: "قوة النمو", ix: "NDVI", layer: "ndvi", title: "كثافة الغطاء النباتي ونشاطه", what: "مؤشر NDVI: الأحمر نموّ ضعيف والأخضر نموّ قوي. خريطة جديدة بعد كل مرور صافٍ.", key: ["ضعيف", "قوي"], does: ["رصد بؤر الضعف مبكراً", "مقارنة تاريخين جنباً إلى جنب", "منحنى نموّ لكل حقل على مدار الموسم"] },
       { name: "مناطق الإنتاجية", ix: "Zones", layer: "zones", title: "أين يعطي الحقل أكثر، وأين أقل", what: "مناطق إنتاجية مستقرة، عالية ومنخفضة، مستخلصة من عدة مواسم.", key: ["منخفضة", "مرتفعة"], does: ["خمس مناطق إنتاجية لكل حقل", "خرائط تطبيق بمعدلات متغيرة للبذور والسماد والماء", "تصدير مباشر إلى أجهزة John Deere وISOXML"] },
       { name: "الكلوروفيل", ix: "NDRE", layer: "ndre", title: "الحالة الغذائية للمحصول", what: "مؤشر الحافة الحمراء NDRE يقدّر الكلوروفيل والنيتروجين، ويبقى حسّاساً في الغطاء الكثيف حين يتشبّع NDVI.", key: ["منخفض", "مرتفع"], does: ["تحديد المناطق الفقيرة بالنيتروجين", "توقيت التسميد التكميلي", "قراءة دقيقة في أواخر الموسم"] },
       { name: "رطوبة النبات", ix: "NDMI", layer: "ndmi", title: "محتوى الماء في الغطاء النباتي", what: "مؤشر NDMI: البني جاف والفيروزي رطب، ويدعمه ميزان مائي يومي للتربة.", key: ["جاف", "رطب"], does: ["متى تروي، وبأي كمية", "ماء منطقة الجذور لكل حقل", "تنبيه قبل الإجهاد المائي"] },
-      { name: "الحرارة", ix: "Heat", layer: "heat", title: "الإجهاد الحراري ومخاطر الصقيع", what: "مخاطر الحرّ والصقيع من بيانات الطقس، حقلاً بحقل.", key: ["بارد", "حار"], does: ["تنبيهات الحرّ والصقيع عبر WhatsApp", "أنسب نوافذ الرش", "سجلّ الموسم في التقارير"] },
+      { name: "الحرارة", ix: "Heat", layer: "heat", title: "الإجهاد الحراري ومخاطر الصقيع", what: "حرارة سطح الحقل من Landsat، ومخاطر الحرّ والصقيع من بيانات الطقس، حقلاً بحقل.", key: ["بارد", "حار"], does: ["تنبيهات الحرّ والصقيع عبر WhatsApp", "أنسب نوافذ الرش", "سجلّ الموسم في التقارير"] },
     ],
     endH: ["حقولك تُرصد من الفضاء", "في هذه اللحظة."], endP: "ابدأ بقراءتها اليوم.",
   },
@@ -174,16 +184,16 @@ const TX = {
     lead: "Imagerie satellite, cartes de modulation et machines sur une seule carte apaisée. Là où tombe la lumière, la parcelle reprend vie : chaque passage montre ce qui pousse et ce qui a besoin de vous en premier.",
     start: "Commencer gratuitement", demo: "Essayer la démo en direct",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    note: "Les couleurs sous la lumière sont calculées à partir de la photo, pour illustrer l’idée.",
-    cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. L’image la montre sur une plante ; dans l’application, elle est tracée sur chaque parcelle après chaque passage clair.",
-    cardsCta: "La voir sur votre parcelle", under: "Sous la lumière",
+    note: "Lectures réelles : fermes près de Basaita (Al Jouf), un passage Sentinel-2 ; température de surface Landsat.",
+    cardsEy: "La plateforme", cardsH: ["Ce qu’AgroSyntra", "lit dans vos parcelles."], cardsP: "Choisissez une lecture. Chaque carte montre les mêmes 27 pivots d’Al Jouf, lus sur un vrai passage satellite ; dans l’application, elle est tracée sur vos parcelles après chaque passage clair.",
+    cardsCta: "La voir sur votre parcelle", under: "Couche",
     cards: [
-      { name: "Carte", ix: "GIS", layer: "pivot", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
+      { name: "Carte", ix: "GIS", layer: "map", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
       { name: "Vigueur", ix: "NDVI", layer: "ndvi", title: "À quel point la culture est verte et dense", what: "Le rouge est faible, le vert est fort. Une nouvelle carte après chaque passage clair.", key: ["Faible", "Forte"], does: ["Repérez tôt les zones faibles", "Comparez deux dates côte à côte", "Une courbe de saison par parcelle"] },
       { name: "Zones", ix: "Zones", layer: "zones", title: "Où la parcelle donne plus, ou moins", what: "Des zones fortes et faibles stables sur plusieurs saisons.", key: ["Faible", "Forte"], does: ["Cinq zones par parcelle", "Modulation des semences, de l’engrais et de l’eau", "Envoyé aux consoles John Deere et ISOXML"] },
       { name: "Chlorophylle", ix: "NDRE", layer: "ndre", title: "À quel point la culture est nourrie", what: "Une lecture du red-edge pour l’azote, plus tard dans la saison.", key: ["Faible", "Forte"], does: ["Trouvez les zones carencées", "Placez l’apport au bon moment", "Lit les couverts denses"] },
       { name: "Eau", ix: "NDMI", layer: "ndmi", title: "Combien d’eau contiennent les plantes", what: "Le brun est sec, le turquoise est humide, avec un bilan hydrique quotidien derrière.", key: ["Sec", "Humide"], does: ["Quand et combien irriguer", "L’eau de la zone racinaire par parcelle", "Alertes avant le stress"] },
-      { name: "Chaleur", ix: "Heat", layer: "heat", title: "Où le couvert chauffe", what: "Risque de chaleur et de gel d’après la météo, parcelle par parcelle.", key: ["Frais", "Chaud"], does: ["Alertes chaleur et gel sur WhatsApp", "Fenêtres de pulvérisation", "Une saison lisible dans les rapports"] },
+      { name: "Chaleur", ix: "Heat", layer: "heat", title: "Où le couvert chauffe", what: "Température de surface Landsat ; risque de chaleur et de gel d’après la météo, parcelle par parcelle.", key: ["Frais", "Chaud"], does: ["Alertes chaleur et gel sur WhatsApp", "Fenêtres de pulvérisation", "Une saison lisible dans les rapports"] },
     ],
     endH: ["Vos parcelles sont déjà", "photographiées."], endP: "Commencez à les lire.",
   },
@@ -193,16 +203,16 @@ const TX = {
     lead: "Satelitski podaci, mape promenljive norme i mehanizacija na jednoj mirnoj mapi. Gde padne svetlo, parcela oživi: svaki prelet pokazuje šta raste i šta vas prvo čeka.",
     start: "Počnite besplatno", demo: "Isprobajte demo uživo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
-    note: "Boje pod svetlom izračunate su iz fotografije, da prikažu ideju.",
-    cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Slika ga pokazuje na biljci; u aplikaciji se crta na svakoj parceli posle svakog vedrog preleta.",
-    cardsCta: "Pogledajte na svojoj parceli", under: "Pod svetlom",
+    note: "Stvarna očitavanja: farme kod Basaite (Al Džuf), jedan prelet Sentinel-2; temperatura površine iz Landsata.",
+    cardsEy: "Platforma", cardsH: ["Šta AgroSyntra", "čita na vašim parcelama."], cardsP: "Izaberite očitavanje. Svaka kartica prikazuje istih 27 pivota u Al Džufu, očitanih sa jednog stvarnog satelitskog preleta; u aplikaciji se crta na vašim parcelama posle svakog vedrog preleta.",
+    cardsCta: "Pogledajte na svojoj parceli", under: "Sloj",
     cards: [
-      { name: "Mapa", ix: "GIS", layer: "pivot", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
+      { name: "Mapa", ix: "GIS", layer: "map", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
       { name: "Bujnost", ix: "NDVI", layer: "ndvi", title: "Koliko je usev zelen i gust", what: "Crveno je slabo, zeleno je jako. Nova mapa posle svakog vedrog preleta.", key: ["Slabo", "Jako"], does: ["Rano uočite slabe delove", "Uporedite dva datuma jedan pored drugog", "Kriva sezone za svaku parcelu"] },
       { name: "Zone", ix: "Zones", layer: "zones", title: "Gde parcela daje više, a gde manje", what: "Stabilne jake i slabe zone iz više sezona.", key: ["Nisko", "Visoko"], does: ["Pet zona po parceli", "Mape norme za seme, đubrivo i vodu", "Šalje se na John Deere i ISOXML terminale"] },
       { name: "Hlorofil", ix: "NDRE", layer: "ndre", title: "Koliko je usev ishranjen", what: "Očitavanje crvene ivice za azot, kasnije u sezoni.", key: ["Nisko", "Visoko"], does: ["Pronađite gladne delove", "Tempirajte prihranu", "Čita i gust sklop"] },
       { name: "Voda", ix: "NDMI", layer: "ndmi", title: "Koliko vode biljke drže", what: "Smeđe je suvo, tirkizno je vlažno, a iza toga dnevni bilans vode u zemljištu.", key: ["Suvo", "Vlažno"], does: ["Kada i koliko navodnjavati", "Voda u zoni korena za svaku parcelu", "Upozorenja pre stresa"] },
-      { name: "Toplota", ix: "Heat", layer: "heat", title: "Gde se usev pregreva", what: "Rizik od vrućine i mraza iz vremenske prognoze, parcelu po parcelu.", key: ["Hladno", "Toplo"], does: ["Upozorenja na vrućinu i mraz na WhatsApp", "Prozori za prskanje", "Sezona koju čitate u izveštajima"] },
+      { name: "Toplota", ix: "Heat", layer: "heat", title: "Gde se usev pregreva", what: "Temperatura površine iz Landsata; rizik od vrućine i mraza iz prognoze, parcelu po parcelu.", key: ["Hladno", "Toplo"], does: ["Upozorenja na vrućinu i mraz na WhatsApp", "Prozori za prskanje", "Sezona koju čitate u izveštajima"] },
     ],
     endH: ["Vaše parcele se već", "fotografišu."], endP: "Počnite da ih čitate.",
   },
@@ -260,7 +270,7 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
 const KEY_RAMP: Record<string, string> = {
   ndvi: RAMP.ndvi, ndmi: RAMP.ndmi, zones: RAMP.zones,
   ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
-  heat: "linear-gradient(90deg,#000004,#57106E,#BC3754,#F98E09,#FCFFA4)",
+  heat: "linear-gradient(90deg,#313695,#4575b4,#74add1,#fee090,#fdae61,#f46d43,#a50026)",
 };
 
 export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
@@ -308,7 +318,6 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
     go(n);
     (tabs.current?.children[n] as HTMLElement | undefined)?.focus();
   };
-  const c = t.cards[i];
   return (
     <section id="platform" className="story-cards">
       <div className="sc-head">
@@ -332,18 +341,9 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
       <div className="sc-row" ref={row}>
         {t.cards.map((x, k) => (
           <article key={x.ix} className={`sc-card${k === i ? " on" : ""}`} id={`sc-panel-${k}`} role="tabpanel" aria-labelledby={`sc-tab-${k}`} onClick={() => k !== i && go(k)}>
-            <div className={`sc-media${x.layer === "pivot" ? " is-map" : ""}`}>
-              {x.layer === "pivot" ? (
-                <>
-                  <PivotScene label={(p) => `${PIVOT_WORD[lang]} ${p.name.slice(-1)} · NDVI ${p.ndvi.toFixed(2)}`} />
-                  <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · NDVI Sentinel-2 L2A © Copernicus, {FARM.date}</span>
-                </>
-              ) : (
-                <>
-                  <img src={img("base")} alt="" aria-hidden loading="lazy" />
-                  <img className="sc-lay" src={img(x.layer)} alt="" aria-hidden loading="lazy" />
-                </>
-              )}
+            <div className="sc-media is-map">
+              <PivotScene layer={x.layer as SceneLayer} active={k === i} label={(p) => pivotLabel(x.layer, p, lang)} />
+              <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · {x.layer === "heat" ? `Landsat 8/9 C2 L2 (USGS), ${FARM.lstDate}` : `Sentinel-2 L2A © Copernicus, ${FARM.date}`}</span>
               <span className="sc-under" dir="ltr">{t.under}: {x.ix}</span>
               {x.key && KEY_RAMP[x.layer] && <span className="sc-key" dir="ltr"><span>{x.key[0]}</span><i style={{ background: KEY_RAMP[x.layer] }} /><span>{x.key[1]}</span></span>}
             </div>
@@ -360,7 +360,7 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
       </div>
       <div className="sc-foot">
         <a className="sbtn fill" href={start}>{t.cardsCta}</a>
-        {c.layer !== "pivot" && <p className="sc-note">{t.note}</p>}
+        <p className="sc-note">{t.note}</p>
       </div>
     </section>
   );
