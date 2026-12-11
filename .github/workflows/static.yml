@@ -6,7 +6,7 @@ name: Publish landing to gh-pages
 on:
   push:
     branches: ["main"]
-    paths: ["Landing/**", "Platform/deploy/pages.sh", ".github/workflows/static.yml"]
+    paths: ["Landing/**", "Frontend/**", "Platform/deploy/pages.sh", ".github/workflows/static.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: Landing/package-lock.json
+          cache-dependency-path: |
+            Landing/package-lock.json
+            Frontend/package-lock.json
       - name: Build and commit to gh-pages
         run: |
           git config user.name "github-actions[bot]"

@@ -6,9 +6,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 REMOTE="$(git -C "$ROOT" remote get-url origin)"
 REPO="$(basename "${REMOTE%.git}")"; [ "$REPO" = "agrosyntra" ] && REPO="AgroSyntra"
+# The public build must carry no keys: the web app reads the repo-root .env, so never build it where one exists.
+if [ -f "$ROOT/.env" ]; then echo "pages: $ROOT/.env exists (keys would go into the public build) - run this in GitHub Actions or a clean clone"; exit 1; fi
+# Landing at /<repo>/; Sign in / Start open the app's demo at /<repo>/app/ until a hosted server exists (VITE_APP_URL).
 cd "$ROOT/Landing"
 [ -d node_modules ] || npm ci
-npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
+VITE_APP_URL="/$REPO/app" VITE_PUBLIC_DEMO=1 npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
+# The web app in demo mode (recorded data, nothing saved) at /<repo>/app/
+cd "$ROOT/Frontend"
+[ -d node_modules ] || npm ci
+npx vite build --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app" --emptyOutDir
 touch "$ROOT/.pages-dist/.nojekyll"                 # serve files as they are, no Jekyll
 cp "$ROOT/.pages-dist/index.html" "$ROOT/.pages-dist/404.html"
 TMP="$(mktemp -d)"

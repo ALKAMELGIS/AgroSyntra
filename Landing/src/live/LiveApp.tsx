@@ -16,6 +16,12 @@ export function demoSrc(theme: string, lang: string) {
   return `${DEMO}${DEMO.includes("?") ? "&" : "?"}theme=${theme}&lang=${lang}`;
 }
 
+/** The public site (GitHub Pages) has no server yet: Sign in / Start open the demo until VITE_APP_URL names the hosted app. */
+export const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "1";
+export function appHref(path: string, theme: string, lang: string) {
+  return PUBLIC_DEMO ? demoSrc(theme, lang === "ar" ? "ar" : "en") : `${APP}${path}`;
+}
+
 /** Steps a tour on a timer; pauses while `hold` is true and when reduced motion is requested. */
 export function useTour(steps: DemoStep[], ms: number, hold: boolean) {
   const [i, setI] = useState(0);

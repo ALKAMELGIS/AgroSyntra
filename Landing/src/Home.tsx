@@ -3,7 +3,7 @@ import "./legal/legal.css";
 import { Check, Globe, Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FaFacebookF, FaGithub, FaLinkedinIn, FaTwitter, FaWhatsapp } from "react-icons/fa";
-import { demoSrc } from "./live/LiveApp";
+import { appHref, demoSrc } from "./live/LiveApp";
 import { StoryCards, StoryEnd, StoryHero, StoryPages, type StoryLinks } from "./story/Story";
 
 /** Opened inside the App Store / Google Play app: no prices or plan sign-up there (store payment rules). */
@@ -20,7 +20,6 @@ const SOCIAL = [
   { label: "WhatsApp", href: env("VITE_SOCIAL_WHATSAPP"), Icon: FaWhatsapp },
   { label: "LinkedIn", href: env("VITE_SOCIAL_LINKEDIN"), Icon: FaLinkedinIn },
 ];
-const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
 
 import type { Lang } from "./story/Story";
 export type { Lang };
@@ -173,7 +172,7 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
                 <div className="plan-top"><h3>{name}</h3>{featured && <span className="tag">{t.popular}</span>}</div>
                 <div className="price">{price === 0 ? t.free : <bdi dir="ltr">{money(price, p.currency)}</bdi>}{price > 0 && <small>{yearly ? t.perY : t.perM}</small>}</div>
                 <p className="plan-meta">{p.monthly_credits.toLocaleString("en")} {t.credits} · {p.limits.max_area_ha != null ? `${p.limits.max_area_ha.toLocaleString("en")} ${t.ha}` : t.unlimited}</p>
-                <a className={`btn ${featured ? "btn-pill" : "btn-glass"}`} href={`${APP}/register?plan=${p.code}`}>{price === 0 ? t.start : `${t.choose} ${lang === "ar" ? PLAN_AR_FULL[p.code] ?? name : name}`}</a>
+                <a className={`btn ${featured ? "btn-pill" : "btn-glass"}`} href={appHref(`/register?plan=${p.code}`, document.documentElement.dataset.theme ?? "dark", lang)}>{price === 0 ? t.start : `${t.choose} ${lang === "ar" ? PLAN_AR_FULL[p.code] ?? name : name}`}</a>
                 <ul>{p.features.slice(0, 6).map((f) => <li key={f}><Check size={14} />{FEATURES[f]?.[LI[lang]] ?? f.replace(/_/g, " ")}</li>)}</ul>
               </div>
             );
@@ -216,7 +215,7 @@ export function Home() {
     return () => io.disconnect();
   }, [lang]);
   const ids = ["satellite", "water", "platform", "pricing"];
-  const links: StoryLinks = { start: `${APP}/register`, demo: demoSrc(theme, lang === "ar" ? "ar" : "en"), pricing: "#pricing" };
+  const links: StoryLinks = { start: appHref("/register", theme, lang), demo: demoSrc(theme, lang === "ar" ? "ar" : "en"), pricing: "#pricing" };
 
   return (
     <div id="top">
@@ -228,7 +227,7 @@ export function Home() {
         <div className="nav-end">
           <LangMenu lang={lang} setLang={setLang} label={t.language} />
           <button type="button" className="icon-btn glass" aria-label="Theme" onClick={() => { const n = theme === "dark" ? "light" : "dark"; setTheme(n); try { localStorage.setItem("ags.theme", n); } catch { /* storage blocked */ } }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-          <a href={`${APP}/login`} className="btn btn-glass sm hide-s">{t.signin}</a>
+          <a href={appHref("/login", theme, lang)} className="btn btn-glass sm hide-s">{t.signin}</a>
           <button className="icon-btn glass burger" onClick={() => setMenu(!menu)} aria-label="Menu">{menu ? <X size={16} /> : <Menu size={16} />}</button>
         </div>
       </header>
@@ -266,8 +265,8 @@ export function Home() {
             <nav aria-label={t.footStart}>
               <h3>{t.footStart}</h3>
               <ul>
-                <li><a href={`${APP}/register`}>{t.start}</a></li>
-                <li><a href={`${APP}/login`}>{t.signin}</a></li>
+                <li><a href={appHref("/register", theme, lang)}>{t.start}</a></li>
+                <li><a href={appHref("/login", theme, lang)}>{t.signin}</a></li>
                 <li><a href={demoSrc(theme, lang === "ar" ? "ar" : "en")} target="_blank" rel="noopener">{t.tryLive}</a></li>
               </ul>
             </nav>
