@@ -265,60 +265,102 @@ const KEY_RAMP: Record<string, string> = {
 
 export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
   const t = TX[lang];
+  // one card per reading in a row that glides; the card in the middle is the current one, its neighbours peek in
   const [i, setI] = useState(1);
-  useEffect(() => {
-    const on = (e: Event) => setI((e as CustomEvent<number>).detail);
-    addEventListener("ags-tab", on);
-    return () => removeEventListener("ags-tab", on);
-  }, []);
-  const c = t.cards[i];
+  const row = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  const go = (n: number, smooth = true) => {
+    const k = (n + t.cards.length) % t.cards.length;
+    setI(k);
+    const card = row.current?.children[k] as HTMLElement | undefined;
+    const r = row.current;
+    if (card && r) r.scrollTo({ left: r.scrollLeft + card.getBoundingClientRect().left + card.offsetWidth / 2 - r.getBoundingClientRect().left - r.clientWidth / 2, behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
+  };
+  useEffect(() => {
+    const on = (e: Event) => go((e as CustomEvent<number>).detail);
+    addEventListener("ags-tab", on);
+    requestAnimationFrame(() => go(1, false));
+    return () => removeEventListener("ags-tab", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+  // the card nearest the middle becomes current as the row is swiped
+  useEffect(() => {
+    const r = row.current;
+    if (!r) return;
+    let raf = 0;
+    const pick = () => {
+      raf = 0;
+      const mid = r.getBoundingClientRect().left + r.clientWidth / 2;
+      let best = 0, d = Infinity;
+      Array.from(r.children).forEach((c, k) => { const b = c.getBoundingClientRect(); const dd = Math.abs(b.left + b.width / 2 - mid); if (dd < d) { d = dd; best = k; } });
+      setI(best);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(pick); };
+    r.addEventListener("scroll", on, { passive: true });
+    return () => { r.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, []);
+  const dir = lang === "ar" ? -1 : 1;
   const key = (e: React.KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const n = (i + d * (lang === "ar" ? -1 : 1) + t.cards.length) % t.cards.length;
-    setI(n);
+    const n = (i + d * dir + t.cards.length) % t.cards.length;
+    go(n);
     (tabs.current?.children[n] as HTMLElement | undefined)?.focus();
   };
+  const c = t.cards[i];
   return (
     <section id="platform" className="story-cards">
       <div className="sc-head">
-        <p className="story-ey">{t.cardsEy}</p>
-        <h2 className="sc-h">{t.cardsH[0]} <em>{t.cardsH[1]}</em></h2>
-        <p className="sc-p">{t.cardsP}</p>
+        <div>
+          <p className="story-ey">{t.cardsEy}</p>
+          <h2 className="sc-h">{t.cardsH[0]} <em>{t.cardsH[1]}</em></h2>
+          <p className="sc-p">{t.cardsP}</p>
+        </div>
+        <div className="sc-nav">
+          <button type="button" aria-label={lang === "ar" ? "السابق" : "Previous"} onClick={() => go(i - 1)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flip"><path d="M15 6l-6 6 6 6" /></svg></button>
+          <button type="button" aria-label={lang === "ar" ? "التالي" : "Next"} onClick={() => go(i + 1)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="flip"><path d="M9 6l6 6-6 6" /></svg></button>
+        </div>
       </div>
       <div className="sc-tabs" role="tablist" aria-label={t.cardsEy} ref={tabs} onKeyDown={key}>
         {t.cards.map((x, k) => (
-          <button key={x.ix} type="button" role="tab" id={`sc-tab-${k}`} aria-selected={k === i} aria-controls="sc-panel" tabIndex={k === i ? 0 : -1} onClick={() => setI(k)}>
+          <button key={x.ix} type="button" role="tab" id={`sc-tab-${k}`} aria-selected={k === i} aria-controls={`sc-panel-${k}`} tabIndex={k === i ? 0 : -1} onClick={() => go(k)}>
             {x.name}{x.ix !== x.name && <small dir="ltr">{x.ix}</small>}
           </button>
         ))}
       </div>
-      <div className="sc-stage" id="sc-panel" role="tabpanel" aria-labelledby={`sc-tab-${i}`}>
-        <div className={`sc-media${c.layer === "pivot" ? " is-map" : ""}`}>
-          {c.layer === "pivot" ? (
-            <>
-              <PivotScene label={(p) => `${PIVOT_WORD[lang]} ${p.name.slice(-1)} · NDVI ${p.ndvi.toFixed(2)}`} />
-              <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · NDVI Sentinel-2 L2A © Copernicus, {FARM.date}</span>
-            </>
-          ) : (
-            <>
-              <img src={img("base")} alt="" aria-hidden loading="lazy" />
-              <img key={c.layer} className="sc-lay" src={img(c.layer)} alt="" aria-hidden loading="lazy" />
-            </>
-          )}
-          <span className="sc-under" dir="ltr">{t.under}: {c.ix}</span>
-          {c.key && KEY_RAMP[c.layer] && <span className="sc-key" dir="ltr"><span>{c.key[0]}</span><i style={{ background: KEY_RAMP[c.layer] }} /><span>{c.key[1]}</span></span>}
-        </div>
-        <div className="sc-side" key={i}>
-          <p className="story-ey">{c.name} · <span dir="ltr">{c.ix}</span></p>
-          <h3>{c.title}</h3>
-          <p className="sc-what">{c.what}</p>
-          <ul>{c.does.map((d) => <li key={d}>{d}</li>)}</ul>
-          <a className="sbtn fill" href={start}>{t.cardsCta}</a>
-          {c.layer !== "pivot" && <p className="sc-note">{t.note}</p>}
-        </div>
+      <div className="sc-row" ref={row}>
+        {t.cards.map((x, k) => (
+          <article key={x.ix} className={`sc-card${k === i ? " on" : ""}`} id={`sc-panel-${k}`} role="tabpanel" aria-labelledby={`sc-tab-${k}`} onClick={() => k !== i && go(k)}>
+            <div className={`sc-media${x.layer === "pivot" ? " is-map" : ""}`}>
+              {x.layer === "pivot" ? (
+                <>
+                  <PivotScene label={(p) => `${PIVOT_WORD[lang]} ${p.name.slice(-1)} · NDVI ${p.ndvi.toFixed(2)}`} />
+                  <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · NDVI Sentinel-2 L2A © Copernicus, {FARM.date}</span>
+                </>
+              ) : (
+                <>
+                  <img src={img("base")} alt="" aria-hidden loading="lazy" />
+                  <img className="sc-lay" src={img(x.layer)} alt="" aria-hidden loading="lazy" />
+                </>
+              )}
+              <span className="sc-under" dir="ltr">{t.under}: {x.ix}</span>
+              {x.key && KEY_RAMP[x.layer] && <span className="sc-key" dir="ltr"><span>{x.key[0]}</span><i style={{ background: KEY_RAMP[x.layer] }} /><span>{x.key[1]}</span></span>}
+            </div>
+            <div className="sc-cap">
+              <div>
+                <p className="story-ey">{x.name} · <span dir="ltr">{x.ix}</span></p>
+                <h3>{x.title}</h3>
+                <p className="sc-what">{x.what}</p>
+              </div>
+              <ul>{x.does.map((d) => <li key={d}>{d}</li>)}</ul>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="sc-foot">
+        <a className="sbtn fill" href={start}>{t.cardsCta}</a>
+        {c.layer !== "pivot" && <p className="sc-note">{t.note}</p>}
       </div>
     </section>
   );

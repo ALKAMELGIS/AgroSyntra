@@ -38,10 +38,10 @@ test.describe("public site", () => {
     const tabs = page.locator("#platform [role=tab]");
     await expect(tabs).toHaveCount(6);
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#platform .sc-side h3")).toHaveText("How green and dense the crop is");
+    await expect(page.locator("#platform .sc-card.on h3")).toHaveText("How green and dense the crop is");
     await tabs.nth(4).click();
-    await expect(page.locator("#platform .sc-side h3")).toHaveText("How much water the plants hold");
-    await expect(page.locator("#platform .sc-lay")).toHaveAttribute("src", /ndmi\.webp$/);
+    await expect(page.locator("#platform .sc-card.on h3")).toHaveText("How much water the plants hold");
+    await expect(page.locator("#platform .sc-card.on .sc-lay")).toHaveAttribute("src", /ndmi\.webp$/);
     await expect(page.getByRole("link", { name: "Try the live demo" }).first()).toHaveAttribute("href", /demo=1/);
     expect(errors).toEqual([]);
   });
@@ -55,7 +55,7 @@ test.describe("public site", () => {
     // Irrigation opens the platform on its Water reading (desktop: the links are in the bar)
     if (await links.nth(1).isVisible()) {
       await links.nth(1).click();
-      await expect(page.locator("#platform .sc-side h3")).toHaveText("How much water the plants hold");
+      await expect(page.locator("#platform .sc-card.on h3")).toHaveText("How much water the plants hold");
     }
   });
 
