@@ -87,7 +87,7 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
         <g key={p.name}>
           {!map && (
             <g clipPath={`url(#${id}-c${i})`}>
-              <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} />
+              <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} transform={`translate(${p.cx} ${p.cy}) scale(${p.r / p.s[2]}) translate(${-p.s[0]} ${-p.s[1]})`} />
             </g>
           )}
           <circle className="pv-ring" cx={p.cx} cy={p.cy} r={p.r} pathLength={100} />
