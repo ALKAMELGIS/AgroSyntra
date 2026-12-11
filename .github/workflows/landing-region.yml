@@ -1,0 +1,31 @@
+# Reads the open satellite data for the landing's platform cards (Landing/scripts/pivot-region.py).
+# Run by hand: Actions ▸ Landing region ▸ Run workflow. The results come back as an artifact to review, then commit.
+name: Landing region
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview (candidate areas) or build (the chosen area)"
+        default: preview
+      bbox:
+        description: "build: w,s,e,n in degrees"
+        default: ""
+      scene:
+        description: "build: Sentinel-2 item id (optional)"
+        default: ""
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install rasterio numpy pillow requests scikit-image
+      - run: python Landing/scripts/pivot-region.py ${{ inputs.mode }} out ${{ inputs.bbox }} ${{ inputs.scene }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landing-region-${{ inputs.mode }}
+          path: out

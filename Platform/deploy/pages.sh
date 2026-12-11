@@ -16,6 +16,7 @@ VITE_APP_URL="/$REPO/app" VITE_PUBLIC_DEMO=1 npx vite build --base "/$REPO/" --o
 cd "$ROOT/Frontend"
 [ -d node_modules ] || npm ci
 npx vite build --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app" --emptyOutDir
+python3 "$ROOT/Platform/scripts/plans-json.py" "$ROOT/.pages-dist/plans.json"   # pricing without a server: the published default plans
 touch "$ROOT/.pages-dist/.nojekyll"                 # serve files as they are, no Jekyll
 cp "$ROOT/.pages-dist/index.html" "$ROOT/.pages-dist/404.html"
 TMP="$(mktemp -d)"; rmdir "$TMP"
