@@ -240,6 +240,20 @@ def build(out, bbox, scene=None):
     mean, peak = np.mean(stack, 0), np.max(stack, 0)
     bright = (b["red"] + b["green"] + b["blue"]) / 3
     piv, polys = fields(peak, bright, px)
+    # review on check.jpg: REVIEW="drop:x,y;...|pivot:x,y,r;..." in z16 pixels of the scene (dropped shapes, pivots
+    # drawn by hand where the edges were not enough — e.g. a half-sown pivot that came out as a sector)
+    rev = os.environ.get("REVIEW", "")
+    for part in filter(None, rev.split("|")):
+        kind, _, items = part.partition(":")
+        for it in filter(None, items.split(";")):
+            v = [float(t) / 4 for t in it.split(",")]  # z16 → grid pixels
+            near = lambda x, y, d: math.hypot(x - v[0], y - v[1]) < d
+            if kind == "drop":
+                piv = [q for q in piv if not near(q[0], q[1], 40)]
+                polys = [g for g in polys if not near(g[:, 0].mean(), g[:, 1].mean(), 75)]
+            elif kind == "pivot":
+                polys = [g for g in polys if not near(g[:, 0].mean(), g[:, 1].mean(), v[2] * 1.2)]
+                piv = [q for q in piv if not near(q[0], q[1], v[2])] + [(int(round(v[0])), int(round(v[1])), int(round(v[2])))]
     print("pivots", len(piv), "polygons", len(polys), main["id"])
     lst, lst_date = landsat_lst(bbox, main["properties"]["datetime"], tr, w, h)
     yy, xx = np.mgrid[0:h, 0:w]

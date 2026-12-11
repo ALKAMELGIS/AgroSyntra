@@ -15,6 +15,9 @@ on:
       scene:
         description: "build: Sentinel-2 item id (optional)"
         default: ""
+      review:
+        description: "build: drop:x,y;...|pivot:x,y,r;... in z16 px of the scene (after checking check.jpg)"
+        default: ""
 
 permissions:
   contents: write
@@ -29,6 +32,8 @@ jobs:
           python-version: "3.12"
       - run: pip install rasterio numpy pillow requests scikit-image
       - run: python Landing/scripts/pivot-region.py ${{ inputs.mode }} out ${{ inputs.bbox }} ${{ inputs.scene }}
+        env:
+          REVIEW: ${{ inputs.review }}
       - name: Publish the results to the landing-region branch
         run: |
           cd out
