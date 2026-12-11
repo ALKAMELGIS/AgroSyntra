@@ -18,11 +18,13 @@ cd "$ROOT/Frontend"
 npx vite build --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app" --emptyOutDir
 touch "$ROOT/.pages-dist/.nojekyll"                 # serve files as they are, no Jekyll
 cp "$ROOT/.pages-dist/index.html" "$ROOT/.pages-dist/404.html"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)"; rmdir "$TMP"
+# a worktree of this clone, so the push uses the same credentials (Actions' checkout token, or yours)
 if git -C "$ROOT" ls-remote --exit-code origin gh-pages >/dev/null 2>&1; then
-  git clone -q --depth 1 --branch gh-pages "$REMOTE" "$TMP"
+  git -C "$ROOT" fetch -q --depth 1 origin gh-pages:refs/remotes/origin/gh-pages
+  git -C "$ROOT" worktree add -q -f -B gh-pages "$TMP" origin/gh-pages
 else
-  git -C "$TMP" init -q && git -C "$TMP" checkout -q --orphan gh-pages && git -C "$TMP" remote add origin "$REMOTE"
+  git -C "$ROOT" worktree add -q --detach "$TMP" && git -C "$TMP" checkout -q --orphan gh-pages
 fi
 find "$TMP" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -a "$ROOT/.pages-dist/." "$TMP/"
@@ -33,4 +35,5 @@ if git -C "$TMP" diff --cached --quiet; then echo "pages: nothing changed"; else
   git -C "$TMP" push -q origin gh-pages
   echo "pages: published $(git -C "$ROOT" rev-parse --short HEAD)"
 fi
-rm -rf "$TMP" "$ROOT/.pages-dist"
+git -C "$ROOT" worktree remove -f "$TMP"; git -C "$ROOT" branch -q -D gh-pages 2>/dev/null || true
+rm -rf "$ROOT/.pages-dist"
