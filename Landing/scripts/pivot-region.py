@@ -110,27 +110,66 @@ def preview(out):
         print(name, f["id"], f["properties"]["eo:cloud_cover"], w, h)
 
 
-def pivots(ndvi, px):
-    """Centre-pivot circles from the NDVI edges (Hough), planted ones only, not overlapping, wholly inside."""
+def fields(peak, px):
+    """Fields from the season's peak NDVI: centre pivots (circles that the edges confirm all round) and, where the
+    cropped land is not a circle, polygons. Returns pivots [(x, y, r)] and polygons [array of (x, y)] in grid pixels."""
     from skimage.feature import canny
     from skimage.transform import hough_circle, hough_circle_peaks
-    edges = canny(ndvi, sigma=2.0, low_threshold=0.04, high_threshold=0.10)
-    radii = np.arange(int(320 / px), int(620 / px), 1)  # whole pivots, not their inner rings
+    from skimage import measure, morphology
+    h, w = peak.shape
+    crop = morphology.binary_opening(peak > 0.35, morphology.disk(2))
+    edges = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12)
+    radii = np.arange(int(150 / px), int(640 / px), 1)
     acc = hough_circle(edges, radii)
-    _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(250 / px), min_ydistance=int(250 / px), threshold=0.30, total_num_peaks=160)
-    h, w = ndvi.shape
+    _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(140 / px), min_ydistance=int(140 / px), threshold=0.25, total_num_peaks=400)
     yy, xx = np.mgrid[0:h, 0:w]
-    keep = []
-    for x, y, r in sorted(zip(cx, cy, rr), key=lambda t: -t[2]):
-        if x - r < 2 or y - r < 2 or x + r > w - 3 or y + r > h - 3:
+    ed = morphology.binary_dilation(edges, morphology.disk(1))
+    th = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+
+    def ring(x, y, r):  # share of the circumference that sits on an edge
+        px_ = np.clip(np.round(x + r * np.cos(th)).astype(int), 0, w - 1); py_ = np.clip(np.round(y + r * np.sin(th)).astype(int), 0, h - 1)
+        return ed[py_, px_].mean()
+
+    def frac(mask):
+        return crop[mask].mean() if mask.any() else 0
+
+    cands = []
+    for x, y, r in zip(cx, cy, rr):
+        # best radius and centre within a pixel or two of Hough's answer, by edge support all round
+        best = max(((ring(x + dx, y + dy, r + dr), x + dx, y + dy, r + dr) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dr in (-2, -1, 0, 1, 2)), key=lambda t: t[0])
+        sc, x2, y2, r2 = best
+        if x2 - r2 < 2 or y2 - r2 < 2 or x2 + r2 > w - 3 or y2 + r2 > h - 3 or sc < 0.55:
             continue
-        if any(math.hypot(x - k[0], y - k[1]) < (r + k[2]) * 0.92 for k in keep):
+        d2 = (xx - x2) ** 2 + (yy - y2) ** 2
+        inner = d2 <= (r2 * 0.95) ** 2
+        outer = (d2 >= (r2 * 1.12) ** 2) & (d2 <= (r2 * 1.3) ** 2)
+        # a pivot is cropped inside; just outside it is mostly not (an inner ring of a bigger pivot, or a circle
+        # drawn in a rectangular field, is surrounded by crop and fails here)
+        if frac(inner) < 0.6 or frac(outer) > 0.45:
             continue
-        m = (xx - x) ** 2 + (yy - y) ** 2 <= (r * 0.9) ** 2
-        if ndvi[m].mean() < 0.2:
+        cands.append((sc * r2, int(x2), int(y2), int(r2)))
+    piv = []
+    for _, x, y, r in sorted(cands, reverse=True):
+        if any(math.hypot(x - k[0], y - k[1]) < (r + k[2]) * 0.9 for k in piv):
             continue
-        keep.append((int(x), int(y), int(r)))
-    return keep
+        piv.append((x, y, r))
+    # polygons: cropped land that no pivot explains, one per block, simplified to its corners
+    taken = np.zeros((h, w), bool)
+    for x, y, r in piv:
+        taken |= (xx - x) ** 2 + (yy - y) ** 2 <= (r + 3) ** 2
+    rest = morphology.remove_small_objects(crop & ~taken, int(6e4 / px / px))
+    polys = []
+    for reg in measure.regionprops(measure.label(rest)):
+        if reg.area * px * px < 8e4 or reg.solidity < 0.8:  # 8 ha and a fairly compact block (strips along roads drop out)
+            continue
+        minr, minc, maxr, maxc = reg.bbox
+        if minr < 2 or minc < 2 or maxr > h - 2 or maxc > w - 2:
+            continue
+        m = np.pad(reg.image, 1)
+        c = max(measure.find_contours(m.astype(float), 0.5), key=len)
+        c = measure.approximate_polygon(c, tolerance=1.6)
+        polys.append(np.stack([c[:, 1] + minc - 1, c[:, 0] + minr - 1], -1))
+    return piv, polys
 
 
 def landsat_lst(bbox, when, tr, w, h):
@@ -178,32 +217,45 @@ def build(out, bbox, scene=None):
     b = bands(main, tr, w, h)
     ok = ~np.isin(b["scl"], [0, 1, 3, 8, 9, 10, 11])
     ndvi, ndmi, ndre = nd(b["nir"], b["red"]), nd(b["nir08"], b["swir16"]), nd(b["nir08"], b["rededge1"])
-    piv = pivots(np.where(ok, ndvi, 0), px)
-    print("pivots", len(piv), main["id"])
-    # productivity zones: mean NDVI over the season's other clear passes, five classes per pivot
+    # the season's clear passes: their mean gives the productivity zones, their peak the field shapes
     stack = [ndvi]
     for f in feats:
         if f["id"] == main["id"] or len(stack) >= 5:
             continue
         bb = {k: read(f["assets"][k]["href"], tr, w, h) * 1e-4 - 0.1 for k in ("red", "nir")}
         stack.append(nd(np.clip(bb["nir"], 0, 1.5), np.clip(bb["red"], 0, 1.5)))
-    mean = np.mean(stack, 0)
+    mean, peak = np.mean(stack, 0), np.max(stack, 0)
+    piv, polys = fields(peak, px)
+    print("pivots", len(piv), "polygons", len(polys), main["id"])
     lst, lst_date = landsat_lst(bbox, main["properties"]["datetime"], tr, w, h)
     yy, xx = np.mgrid[0:h, 0:w]
     inside = np.zeros((h, w), bool)
     zones = np.zeros((h, w), np.int8) - 1
     rows = []
-    for k, (x, y, r) in enumerate(piv):
-        m = ((xx - x) ** 2 + (yy - y) ** 2 <= r * r) & ok
-        inside |= (xx - x) ** 2 + (yy - y) ** 2 <= r * r
+    from skimage.draw import polygon as fill_poly
+    cos = math.cos(math.radians((bbox[1] + bbox[3]) / 2))
+    def stats(m):
+        return {"ndvi": round(float(np.nanmean(ndvi[m])), 2), "ndmi": round(float(np.nanmean(ndmi[m])), 2), "ndre": round(float(np.nanmean(ndre[m])), 2),
+                "lst": None if lst is None else round(float(np.nanmean(lst[m])), 1), "ha": round(float(m.sum()) * (px * cos) ** 2 / 1e4)}
+    def zone(m):
         q = np.quantile(mean[m], [0.2, 0.4, 0.6, 0.8])
         zones[m] = np.digitize(mean[m], q)
-        rows.append({
-            "name": f"Pivot {k + 1}", "cx": round((x + 0.5) * px / Z16, 1), "cy": round((y + 0.5) * px / Z16, 1), "r": round(r * px / Z16, 1),
-            "ha": round(math.pi * (r * px * math.cos(math.radians((bbox[1] + bbox[3]) / 2))) ** 2 / 1e4),
-            "ndvi": round(float(np.nanmean(ndvi[m])), 2), "ndmi": round(float(np.nanmean(ndmi[m])), 2), "ndre": round(float(np.nanmean(ndre[m])), 2),
-            "lst": None if lst is None else round(float(np.nanmean(lst[m])), 1),
-        })
+    for k, (x, y, r) in enumerate(piv):
+        disk = (xx - x) ** 2 + (yy - y) ** 2 <= r * r
+        m = disk & ok
+        inside |= disk
+        zone(m)
+        rows.append({"name": f"Pivot {k + 1}", "cx": round((x + 0.5) * px / Z16, 1), "cy": round((y + 0.5) * px / Z16, 1), "r": round(r * px / Z16, 1), **stats(m)})
+    blocks = []
+    for k, pg in enumerate(polys):
+        rr_, cc_ = fill_poly(pg[:, 1], pg[:, 0], (h, w))
+        shape = np.zeros((h, w), bool); shape[rr_, cc_] = True
+        m = shape & ok
+        if m.sum() < 20:
+            continue
+        inside |= shape
+        zone(m)
+        blocks.append({"name": f"Field {k + 1}", "pts": [[round((x + 0.5) * px / Z16, 1), round((y + 0.5) * px / Z16, 1)] for x, y in pg], **stats(m)})
     def save(name, rgb, mask):
         a = (mask * 255).astype(np.uint8)
         Image.fromarray(np.dstack([rgb, a])).save(f"{out}/{name}.webp", lossless=False, quality=88, alpha_quality=100, method=6)
@@ -217,11 +269,18 @@ def build(out, bbox, scene=None):
     if lst is not None:
         save("heat", HEAT(np.nan_to_num(lst, nan=0)), inside & np.isfinite(lst))
     truecolor(b).save(f"{out}/rgb.jpg", quality=86)
+    from PIL import ImageDraw
+    chk = truecolor(b).resize((w * 2, h * 2)); dr = ImageDraw.Draw(chk)
+    for x, y, r in piv:
+        dr.ellipse([(x - r) * 2, (y - r) * 2, (x + r) * 2, (y + r) * 2], outline=(255, 255, 255), width=2)
+    for pg in polys:
+        dr.polygon([(float(x) * 2, float(y) * 2) for x, y in pg], outline=(255, 220, 0), width=2)
+    chk.save(f"{out}/check.jpg", quality=86)
     x0 = round((tr.c + math.pi * R) / Z16); y0 = round((math.pi * R - tr.f) / Z16)
     meta = {"x0": x0, "y0": y0, "w": round(w * px / Z16), "h": round(h * px / Z16), "date": main["properties"]["datetime"][:10],
             "scene": main["id"], "zonesFrom": len(stack), "lstDate": lst_date, "bbox": bbox}
     with open(f"{out}/farm.json", "w") as fh:
-        json.dump({"farm": meta, "pivots": rows}, fh, indent=1)
+        json.dump({"farm": meta, "pivots": rows, "blocks": blocks}, fh, indent=1)
     print(json.dumps(meta))
 
 
