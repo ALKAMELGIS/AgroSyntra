@@ -1,13 +1,13 @@
 /* Light theme of the landing: the same pages, glass and type, in daylight — pearl paper, ink text, white frosted glass,
    the branch cut out of its night in its real colours. Dark stays the default (story.css). */
 :root[data-theme="light"] {
-  --pearl: radial-gradient(70% 60% at 70% 30%, #fbfaf6 0%, #f1eee7 60%, #ebe7de 100%);
+  --pearl: radial-gradient(80% 70% at 65% 25%, #ffffff 0%, #fbfbfa 55%, #f4f5f4 100%);  /* luxury white, no beige */
   --ink: #14150f;
 }
 :root[data-theme="light"] .story, :root[data-theme="light"] .story-cards { background: var(--pearl); color: var(--ink); }
-:root[data-theme="light"] .lamp-shade { background: linear-gradient(90deg, rgba(241,238,231,.94) 0%, rgba(241,238,231,.78) 30%, rgba(241,238,231,0) 56%); }  /* pearl behind the words, the branch free on the right */
-[dir="rtl"]:root[data-theme="light"] .lamp-shade, :root[data-theme="light"][dir="rtl"] .lamp-shade { background: linear-gradient(270deg, rgba(241,238,231,.94) 0%, rgba(241,238,231,.78) 30%, rgba(241,238,231,0) 56%); }
-@media (max-width: 767px) { :root[data-theme="light"] .lamp-shade { background: linear-gradient(180deg, rgba(241,238,231,.85) 0%, rgba(241,238,231,.4) 40%, rgba(241,238,231,.85) 70%, rgba(241,238,231,.95) 100%); } }
+:root[data-theme="light"] .lamp-shade { background: linear-gradient(90deg, rgba(250,250,249,.94) 0%, rgba(250,250,249,.78) 30%, rgba(250,250,249,0) 56%); }  /* pearl behind the words, the branch free on the right */
+[dir="rtl"]:root[data-theme="light"] .lamp-shade, :root[data-theme="light"][dir="rtl"] .lamp-shade { background: linear-gradient(270deg, rgba(250,250,249,.94) 0%, rgba(250,250,249,.78) 30%, rgba(250,250,249,0) 56%); }
+@media (max-width: 767px) { :root[data-theme="light"] .lamp-shade { background: linear-gradient(180deg, rgba(250,250,249,.85) 0%, rgba(250,250,249,.4) 40%, rgba(250,250,249,.85) 70%, rgba(250,250,249,.95) 100%); } }
 :root[data-theme="light"] .lamp-glow { background: radial-gradient(circle calc(var(--r, 0px) * 1.2) at var(--sx, 50%) var(--sy, 44%), rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 70%); }
 :root[data-theme="light"] .lamp-img { filter: drop-shadow(0 30px 40px rgba(40,36,25,.22)); }
 :root[data-theme="light"] .story-ey { color: rgba(20,21,15,.55); }
@@ -66,3 +66,21 @@
 :root[data-theme="light"] #pricing .toggle { background: rgba(255,255,255,.7); border: 1px solid rgba(20,21,15,.1); box-shadow: inset 0 1px 0 #fff; }
 @media (prefers-reduced-transparency: reduce) { :root[data-theme="light"] #pricing .plan, :root[data-theme="light"] .story-stats li { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; } }
 @media (prefers-reduced-motion: reduce) { :root[data-theme="light"] #pricing .plan:hover { transform: none; } }
+
+/* page behind the other sections and the header: the same white */
+:root[data-theme="light"] body, :root[data-theme="light"] .sec, :root[data-theme="light"] footer { background-color: #fbfbfa; }
+:root[data-theme="light"] .nav.scrolled { background: rgba(255,255,255,.72); }
+
+/* buttons as glass: the main one smoked glass, the others clear white glass — hairline, bright top edge, soft shadow */
+:root[data-theme="light"] .sbtn.fill, :root[data-theme="light"] .story-cards .sbtn.fill, :root[data-theme="light"] #pricing .plan .btn-pill {
+  color: #fff; border: 1px solid rgba(255,255,255,.18);
+  background: linear-gradient(180deg, rgba(38,40,36,.86), rgba(14,15,12,.92));
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.3), 0 16px 34px -16px rgba(20,21,15,.5); }
+:root[data-theme="light"] #pricing .plan .btn-glass, :root[data-theme="light"] .nav .btn-glass, :root[data-theme="light"] .nav .icon-btn.glass, :root[data-theme="light"] .sc-nav button {
+  color: #14150f; border: 1px solid rgba(20,21,15,.1);
+  background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6));
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(20,21,15,.04), 0 10px 24px -16px rgba(20,21,15,.35); }
+:root[data-theme="light"] #pricing .plan .btn-glass:hover, :root[data-theme="light"] .nav .btn-glass:hover, :root[data-theme="light"] .sc-nav button:hover { background: #fff; border-color: rgba(20,21,15,.18); }
+:root[data-theme="light"] #pricing .toggle button[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, rgba(38,40,36,.9), rgba(14,15,12,.94)); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
