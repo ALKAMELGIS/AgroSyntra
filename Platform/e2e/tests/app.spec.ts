@@ -1056,7 +1056,7 @@ test("free plan: indices and tools outside the plan are shown locked and explain
 
 test("entry: the app's / is the public site; its Sign in → /login → dashboard; Back to home and sign out → the site", async ({ page }) => {
   const errors = collectErrors(page);
-  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); localStorage.setItem("ags.home.theme", "light"); });
+  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); localStorage.setItem("ags.theme", "light"); });
   // one landing page: the app's own address forwards to the public site
   await page.goto(`${APP}/`);
   await expect(page).toHaveURL(/:5174\/$/);

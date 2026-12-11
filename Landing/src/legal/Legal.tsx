@@ -14,7 +14,7 @@ export function Legal({ id }: { id: DocId }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = ar ? "rtl" : "ltr";
-    try { document.documentElement.dataset.theme = localStorage.getItem("ags.home.theme") || "light"; } catch { /* storage blocked */ }
+    try { document.documentElement.dataset.theme = localStorage.getItem("ags.theme") || "dark"; } catch { /* storage blocked */ }
     document.title = `${doc.title} · AgroSyntra`;
   }, [lang, ar, doc.title]);
   return (

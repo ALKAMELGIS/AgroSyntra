@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { SITE, collectErrors, expectImageAlts, expectNamedControls, expectNoHorizontalScroll } from "./helpers";
 
 test.describe("public site", () => {
-  test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); localStorage.setItem("ags.home.theme", "light"); }); });
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); localStorage.setItem("ags.theme", "light"); }); });
 
   test("landing renders every section cleanly", async ({ page }) => {
     const errors = collectErrors(page);

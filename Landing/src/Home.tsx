@@ -186,7 +186,7 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
 
 export function Home() {
   const [lang, setLang] = useState<Lang>(pickLang);
-  const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.home.theme") as Theme) || "light"; } catch { return "light"; } });
+  const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.theme") as Theme) || "dark"; } catch { return "dark"; } });
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [overDark, setOverDark] = useState(true);
@@ -198,7 +198,6 @@ export function Home() {
   }, [lang]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("ags.home.theme", theme); } catch { /* storage blocked */ }
   }, [theme]);
   useEffect(() => {
     const h = () => {
@@ -228,7 +227,7 @@ export function Home() {
         </nav>
         <div className="nav-end">
           <LangMenu lang={lang} setLang={setLang} label={t.language} />
-          <button type="button" className="icon-btn glass" aria-label="Theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+          <button type="button" className="icon-btn glass" aria-label="Theme" onClick={() => { const n = theme === "dark" ? "light" : "dark"; setTheme(n); try { localStorage.setItem("ags.theme", n); } catch { /* storage blocked */ } }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
           <a href={`${APP}/login`} className="btn btn-glass sm hide-s">{t.signin}</a>
           <button className="icon-btn glass burger" onClick={() => setMenu(!menu)} aria-label="Menu">{menu ? <X size={16} /> : <Menu size={16} />}</button>
         </div>
