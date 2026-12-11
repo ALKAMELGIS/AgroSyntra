@@ -139,6 +139,12 @@ def fields(peak, bright, px):
         # best radius and centre within a pixel or two of Hough's answer, by edge support all round
         best = max(((ring(x + dx, y + dy, r + dr), x + dx, y + dy, r + dr) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dr in (-2, -1, 0, 1, 2)), key=lambda t: t[0])
         sc, x2, y2, r2 = best
+        # Hough keeps one radius per centre, often an inner wheel track: take the outermost rim the edges confirm
+        for rb in range(int(r2 * 1.08), min(int(r2 * 1.9), int(640 / px)) + 1):
+            if ring(x2, y2, rb) >= 0.55 and x2 - rb >= 2 and y2 - rb >= 2 and x2 + rb <= w - 3 and y2 + rb <= h - 3:
+                sl = (slice(y2 - rb, y2 + rb + 1), slice(x2 - rb, x2 + rb + 1))
+                if crop[sl][(xx[sl] - x2) ** 2 + (yy[sl] - y2) ** 2 <= (rb * 0.95) ** 2].mean() >= 0.45:
+                    r2, sc = rb, ring(x2, y2, rb)
         if x2 - r2 < 2 or y2 - r2 < 2 or x2 + r2 > w - 3 or y2 + r2 > h - 3 or sc < 0.55:
             continue
         d2 = (xx - x2) ** 2 + (yy - y2) ** 2
@@ -146,7 +152,7 @@ def fields(peak, bright, px):
         outer = (d2 >= (r2 * 1.12) ** 2) & (d2 <= (r2 * 1.3) ** 2)
         # a pivot is greener inside than just outside it (an inner ring of a bigger pivot, or a circle drawn in a
         # rectangular field, has crop on both sides and fails here)
-        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.3:
+        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.45 or frac(outer) > 0.55:
             continue
         cands.append((sc * r2, int(x2), int(y2), int(r2)))
     piv = []
