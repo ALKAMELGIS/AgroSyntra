@@ -1,5 +1,6 @@
 # Reads the open satellite data for the landing's platform cards (Landing/scripts/pivot-region.py).
-# Run by hand: Actions ▸ Landing region ▸ Run workflow. The results come back as an artifact to review, then commit.
+# Run by hand: Actions ▸ Landing region ▸ Run workflow. The results go to the branch landing-region (only the out/
+# folder, one commit per run) to review; the chosen files are then copied into Landing/ on main.
 name: Landing region
 
 on:
@@ -15,6 +16,9 @@ on:
         description: "build: Sentinel-2 item id (optional)"
         default: ""
 
+permissions:
+  contents: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -25,7 +29,10 @@ jobs:
           python-version: "3.12"
       - run: pip install rasterio numpy pillow requests scikit-image
       - run: python Landing/scripts/pivot-region.py ${{ inputs.mode }} out ${{ inputs.bbox }} ${{ inputs.scene }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: landing-region-${{ inputs.mode }}
-          path: out
+      - name: Publish the results to the landing-region branch
+        run: |
+          cd out
+          git init -q -b landing-region
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "${{ inputs.mode }} ${{ inputs.bbox }} (run ${{ github.run_id }})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" landing-region
