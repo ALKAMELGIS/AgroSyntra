@@ -110,7 +110,7 @@ def preview(out):
         print(name, f["id"], f["properties"]["eo:cloud_cover"], w, h)
 
 
-def fields(peak, px):
+def fields(peak, bright, px):
     """Fields from the season's peak NDVI: centre pivots (circles that the edges confirm all round) and, where the
     cropped land is not a circle, polygons. Returns pivots [(x, y, r)] and polygons [array of (x, y)] in grid pixels."""
     from skimage.feature import canny
@@ -118,8 +118,9 @@ def fields(peak, px):
     from skimage import measure, morphology
     h, w = peak.shape
     crop = morphology.binary_opening(peak > 0.35, morphology.disk(2))
-    edges = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12)
-    radii = np.arange(int(150 / px), int(640 / px), 1)
+    # edges of the crop (peak NDVI) and of the ground itself (brightness): a pivot's fallow half still shows its rim
+    edges = canny(peak, sigma=1.6, low_threshold=0.05, high_threshold=0.12) | canny(bright, sigma=2.0, low_threshold=0.015, high_threshold=0.04)
+    radii = np.arange(int(280 / px), int(640 / px), 1)
     acc = hough_circle(edges, radii)
     _, cx, cy, rr = hough_circle_peaks(acc, radii, min_xdistance=int(140 / px), min_ydistance=int(140 / px), threshold=0.25, total_num_peaks=400)
     yy, xx = np.mgrid[0:h, 0:w]
@@ -143,9 +144,9 @@ def fields(peak, px):
         d2 = (xx - x2) ** 2 + (yy - y2) ** 2
         inner = d2 <= (r2 * 0.95) ** 2
         outer = (d2 >= (r2 * 1.12) ** 2) & (d2 <= (r2 * 1.3) ** 2)
-        # a pivot is cropped inside; just outside it is mostly not (an inner ring of a bigger pivot, or a circle
-        # drawn in a rectangular field, is surrounded by crop and fails here)
-        if frac(inner) < 0.6 or frac(outer) > 0.45:
+        # a pivot is greener inside than just outside it (an inner ring of a bigger pivot, or a circle drawn in a
+        # rectangular field, has crop on both sides and fails here)
+        if peak[inner].mean() - peak[outer].mean() < 0.12 or frac(inner) < 0.3:
             continue
         cands.append((sc * r2, int(x2), int(y2), int(r2)))
     piv = []
@@ -225,7 +226,8 @@ def build(out, bbox, scene=None):
         bb = {k: read(f["assets"][k]["href"], tr, w, h) * 1e-4 - 0.1 for k in ("red", "nir")}
         stack.append(nd(np.clip(bb["nir"], 0, 1.5), np.clip(bb["red"], 0, 1.5)))
     mean, peak = np.mean(stack, 0), np.max(stack, 0)
-    piv, polys = fields(peak, px)
+    bright = (b["red"] + b["green"] + b["blue"]) / 3
+    piv, polys = fields(peak, bright, px)
     print("pivots", len(piv), "polygons", len(polys), main["id"])
     lst, lst_date = landsat_lst(bbox, main["properties"]["datetime"], tr, w, h)
     yy, xx = np.mgrid[0:h, 0:w]
