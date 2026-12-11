@@ -189,6 +189,7 @@ export function Home() {
   const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.home.theme") as Theme) || "light"; } catch { return "light"; } });
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [overDark, setOverDark] = useState(true);
   const t = TX[lang];
   useEffect(() => {
     document.documentElement.lang = LANGS.find(([k]) => k === lang)?.[2] ?? lang;
@@ -200,7 +201,12 @@ export function Home() {
     try { localStorage.setItem("ags.home.theme", theme); } catch { /* storage blocked */ }
   }, [theme]);
   useEffect(() => {
-    const h = () => setScrolled(window.scrollY > 8);
+    const h = () => {
+      setScrolled(window.scrollY > 8);
+      // the header turns dark while it sits over a dark section (story pages, the platform)
+      const el = document.elementFromPoint(window.innerWidth / 2, 80);
+      setOverDark(!!el?.closest(".story, .story-cards"));
+    };
     h();
     window.addEventListener("scroll", h, { passive: true });
     return () => window.removeEventListener("scroll", h);
@@ -215,7 +221,7 @@ export function Home() {
 
   return (
     <div id="top">
-      <header className={`nav ${scrolled ? "scrolled" : "on-dark"}`}>
+      <header className={`nav${scrolled ? " scrolled" : ""}${overDark ? " on-dark" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
           {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`}>{n}</a>))}
