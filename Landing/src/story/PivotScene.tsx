@@ -34,7 +34,10 @@ const LABELLED = (() => {
   return new Set(out);
 })();
 
-export function PivotScene({ layer, label, active = true }: { layer: SceneLayer; label: (p: Pivot) => string; active?: boolean }) {
+/** Productivity zones as three classes (low · medium · high), one picture each, so the key can bring one forward. */
+export const ZONE_CLASSES = [1, 2, 3] as const;
+
+export function PivotScene({ layer, label, active = true, focus = 0 }: { layer: SceneLayer; label: (p: Pivot) => string; active?: boolean; focus?: number }) {
   const root = useRef<SVGSVGElement>(null);
   const id = `pv-${layer}`;
   useEffect(() => {
@@ -72,9 +75,13 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
   for (let ty = Math.floor(y0 / size); ty <= Math.floor((y0 + h) / size); ty++)
     for (let tx = Math.floor(x0 / size); tx <= Math.floor((x0 + w) / size); tx++) esri.push([tx, ty]);
   const map = layer === "map";
+  const zones = layer === "zones";
+  const reading = (attrs: { transform?: string }) => zones
+    ? ZONE_CLASSES.map((c) => <image key={c} className={`pv-z pv-z${c}`} href={`${BASE}story/farm/zones-c${c}.webp`} x="0" y="0" width={w} height={h} {...attrs} />)
+    : <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} {...attrs} />;
 
   return (
-    <svg ref={root} className={`pv${map ? " pv-map" : ""}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <svg ref={root} className={`pv${map ? " pv-map" : ""}`} data-focus={zones && focus ? focus : undefined} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
       {!map && (
         <defs>
           {PIVOTS.map((_, i) => <clipPath key={i} id={`${id}-c${i}`}><path id={`${id}-w${i}`} d="" /></clipPath>)}
@@ -87,7 +94,7 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
         <g key={p.name}>
           {!map && (
             <g clipPath={`url(#${id}-c${i})`}>
-              <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} transform={`translate(${p.cx} ${p.cy}) scale(${p.r / p.s[2]}) translate(${-p.s[0]} ${-p.s[1]})`} />
+              {reading({ transform: `translate(${p.cx} ${p.cy}) scale(${p.r / p.s[2]}) translate(${-p.s[0]} ${-p.s[1]})` })}
             </g>
           )}
           <circle className="pv-ring" cx={p.cx} cy={p.cy} r={p.r} pathLength={100} />
@@ -102,7 +109,7 @@ export function PivotScene({ layer, label, active = true }: { layer: SceneLayer;
         <g key={`blk${i}`}>
           {!map && (
             <g clipPath={`url(#${id}-p${i})`}>
-              <g clipPath={`url(#${id}-s${i})`}><image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} /></g>
+              <g clipPath={`url(#${id}-s${i})`}>{reading({})}</g>
             </g>
           )}
           <polygon className="pv-ring" points={b.d} pathLength={100} />

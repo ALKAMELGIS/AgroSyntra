@@ -153,7 +153,7 @@ const TX = {
     cards: [
       { name: "Map", ix: "GIS", layer: "map", title: "Every farm on one map", what: "Fields, zones, machines and notes as layers of one map.", key: null, does: ["Draw or import field boundaries", "Machines and notes on the same map", "Shapefile, GeoJSON and ISOXML"] },
       { name: "Vigour", ix: "NDVI", layer: "ndvi", title: "How green and dense the crop is", what: "Red is weak, green is strong. A new map after every clear pass.", key: ["Weak", "Strong"], does: ["Spot weak patches early", "Compare two dates side by side", "A season curve for every field"] },
-      { name: "Zones", ix: "Zones", layer: "zones", title: "Where the field gives more, or less", what: "Stable high and low zones from several seasons.", key: ["Low", "High"], does: ["Five zones per field", "Rate maps for seed, fertiliser and water", "Sent to John Deere and ISOXML terminals"] },
+      { name: "Zones", ix: "Zones", layer: "zones", title: "Where the field gives more, or less", what: "Stable high and low zones from several seasons.", key: ["Low", "High"], does: ["Three zone classes per field", "Rate maps for seed, fertiliser and water", "Sent to John Deere and ISOXML terminals"] },
       { name: "Chlorophyll", ix: "NDRE", layer: "ndre", title: "How well the crop is fed", what: "A red-edge reading for nitrogen, later in the season.", key: ["Low", "High"], does: ["Find hungry areas", "Time the top dressing", "Reads dense canopies"] },
       { name: "Water", ix: "NDMI", layer: "ndmi", title: "How much water the plants hold", what: "Brown is dry, teal is wet, with a daily soil-water balance behind it.", key: ["Dry", "Wet"], does: ["When and how much to irrigate", "Root-zone water for each field", "Alerts before stress"] },
       { name: "Heat", ix: "Heat", layer: "heat", title: "Where the canopy runs hot", what: "Surface temperature from Landsat; heat and frost risk from the weather, field by field.", key: ["Cool", "Hot"], does: ["Heat and frost alerts on WhatsApp", "Spray windows", "A season you can read in reports"] },
@@ -172,7 +172,7 @@ const TX = {
     cards: [
       { name: "الخريطة", ix: "GIS", layer: "map", title: "مزرعتك كاملة على خريطة واحدة", what: "الحقول ومناطق الإنتاجية والآليات والملاحظات، طبقاتٌ على خريطة واحدة.", key: null, does: ["ارسم حدود الحقول أو استوردها", "الآليات والملاحظات في مواقعها على الخريطة", "استيراد وتصدير Shapefile وGeoJSON وISOXML"] },
       { name: "قوة النمو", ix: "NDVI", layer: "ndvi", title: "كثافة الغطاء النباتي ونشاطه", what: "مؤشر NDVI: الأحمر نموّ ضعيف والأخضر نموّ قوي. خريطة جديدة بعد كل مرور صافٍ.", key: ["ضعيف", "قوي"], does: ["رصد بؤر الضعف مبكراً", "مقارنة تاريخين جنباً إلى جنب", "منحنى نموّ لكل حقل على مدار الموسم"] },
-      { name: "مناطق الإنتاجية", ix: "Zones", layer: "zones", title: "أين يعطي الحقل أكثر، وأين أقل", what: "مناطق إنتاجية مستقرة، عالية ومنخفضة، مستخلصة من عدة مواسم.", key: ["منخفضة", "مرتفعة"], does: ["خمس مناطق إنتاجية لكل حقل", "خرائط تطبيق بمعدلات متغيرة للبذور والسماد والماء", "تصدير مباشر إلى أجهزة John Deere وISOXML"] },
+      { name: "مناطق الإنتاجية", ix: "Zones", layer: "zones", title: "أين يعطي الحقل أكثر، وأين أقل", what: "مناطق إنتاجية مستقرة، عالية ومنخفضة، مستخلصة من عدة مواسم.", key: ["منخفضة", "مرتفعة"], does: ["ثلاث فئات إنتاجية لكل حقل", "خرائط تطبيق بمعدلات متغيرة للبذور والسماد والماء", "تصدير مباشر إلى أجهزة John Deere وISOXML"] },
       { name: "الكلوروفيل", ix: "NDRE", layer: "ndre", title: "الحالة الغذائية للمحصول", what: "مؤشر الحافة الحمراء NDRE يقدّر الكلوروفيل والنيتروجين، ويبقى حسّاساً في الغطاء الكثيف حين يتشبّع NDVI.", key: ["منخفض", "مرتفع"], does: ["تحديد المناطق الفقيرة بالنيتروجين", "توقيت التسميد التكميلي", "قراءة دقيقة في أواخر الموسم"] },
       { name: "رطوبة النبات", ix: "NDMI", layer: "ndmi", title: "محتوى الماء في الغطاء النباتي", what: "مؤشر NDMI: البني جاف والفيروزي رطب، ويدعمه ميزان مائي يومي للتربة.", key: ["جاف", "رطب"], does: ["متى تروي، وبأي كمية", "ماء منطقة الجذور لكل حقل", "تنبيه قبل الإجهاد المائي"] },
       { name: "الحرارة", ix: "Heat", layer: "heat", title: "الإجهاد الحراري ومخاطر الصقيع", what: "حرارة سطح الحقل من Landsat، ومخاطر الحرّ والصقيع من بيانات الطقس، حقلاً بحقل.", key: ["بارد", "حار"], does: ["تنبيهات الحرّ والصقيع عبر WhatsApp", "أنسب نوافذ الرش", "سجلّ الموسم في التقارير"] },
@@ -191,7 +191,7 @@ const TX = {
     cards: [
       { name: "Carte", ix: "GIS", layer: "map", title: "Toute l’exploitation sur une carte", what: "Parcelles, zones, machines et notes en couches d’une seule carte.", key: null, does: ["Dessinez ou importez les contours", "Machines et notes sur la même carte", "Shapefile, GeoJSON et ISOXML"] },
       { name: "Vigueur", ix: "NDVI", layer: "ndvi", title: "À quel point la culture est verte et dense", what: "Le rouge est faible, le vert est fort. Une nouvelle carte après chaque passage clair.", key: ["Faible", "Forte"], does: ["Repérez tôt les zones faibles", "Comparez deux dates côte à côte", "Une courbe de saison par parcelle"] },
-      { name: "Zones", ix: "Zones", layer: "zones", title: "Où la parcelle donne plus, ou moins", what: "Des zones fortes et faibles stables sur plusieurs saisons.", key: ["Faible", "Forte"], does: ["Cinq zones par parcelle", "Modulation des semences, de l’engrais et de l’eau", "Envoyé aux consoles John Deere et ISOXML"] },
+      { name: "Zones", ix: "Zones", layer: "zones", title: "Où la parcelle donne plus, ou moins", what: "Des zones fortes et faibles stables sur plusieurs saisons.", key: ["Faible", "Forte"], does: ["Trois classes par parcelle", "Modulation des semences, de l’engrais et de l’eau", "Envoyé aux consoles John Deere et ISOXML"] },
       { name: "Chlorophylle", ix: "NDRE", layer: "ndre", title: "À quel point la culture est nourrie", what: "Une lecture du red-edge pour l’azote, plus tard dans la saison.", key: ["Faible", "Forte"], does: ["Trouvez les zones carencées", "Placez l’apport au bon moment", "Lit les couverts denses"] },
       { name: "Eau", ix: "NDMI", layer: "ndmi", title: "Combien d’eau contiennent les plantes", what: "Le brun est sec, le turquoise est humide, avec un bilan hydrique quotidien derrière.", key: ["Sec", "Humide"], does: ["Quand et combien irriguer", "L’eau de la zone racinaire par parcelle", "Alertes avant le stress"] },
       { name: "Chaleur", ix: "Heat", layer: "heat", title: "Où le couvert chauffe", what: "Température de surface Landsat ; risque de chaleur et de gel d’après la météo, parcelle par parcelle.", key: ["Frais", "Chaud"], does: ["Alertes chaleur et gel sur WhatsApp", "Fenêtres de pulvérisation", "Une saison lisible dans les rapports"] },
@@ -210,7 +210,7 @@ const TX = {
     cards: [
       { name: "Mapa", ix: "GIS", layer: "map", title: "Celo gazdinstvo na jednoj mapi", what: "Parcele, zone, mašine i beleške kao slojevi jedne mape.", key: null, does: ["Nacrtajte ili uvezite granice parcela", "Mašine i beleške na istoj mapi", "Shapefile, GeoJSON i ISOXML"] },
       { name: "Bujnost", ix: "NDVI", layer: "ndvi", title: "Koliko je usev zelen i gust", what: "Crveno je slabo, zeleno je jako. Nova mapa posle svakog vedrog preleta.", key: ["Slabo", "Jako"], does: ["Rano uočite slabe delove", "Uporedite dva datuma jedan pored drugog", "Kriva sezone za svaku parcelu"] },
-      { name: "Zone", ix: "Zones", layer: "zones", title: "Gde parcela daje više, a gde manje", what: "Stabilne jake i slabe zone iz više sezona.", key: ["Nisko", "Visoko"], does: ["Pet zona po parceli", "Mape norme za seme, đubrivo i vodu", "Šalje se na John Deere i ISOXML terminale"] },
+      { name: "Zone", ix: "Zones", layer: "zones", title: "Gde parcela daje više, a gde manje", what: "Stabilne jake i slabe zone iz više sezona.", key: ["Nisko", "Visoko"], does: ["Tri klase po parceli", "Mape norme za seme, đubrivo i vodu", "Šalje se na John Deere i ISOXML terminale"] },
       { name: "Hlorofil", ix: "NDRE", layer: "ndre", title: "Koliko je usev ishranjen", what: "Očitavanje crvene ivice za azot, kasnije u sezoni.", key: ["Nisko", "Visoko"], does: ["Pronađite gladne delove", "Tempirajte prihranu", "Čita i gust sklop"] },
       { name: "Voda", ix: "NDMI", layer: "ndmi", title: "Koliko vode biljke drže", what: "Smeđe je suvo, tirkizno je vlažno, a iza toga dnevni bilans vode u zemljištu.", key: ["Suvo", "Vlažno"], does: ["Kada i koliko navodnjavati", "Voda u zoni korena za svaku parcelu", "Upozorenja pre stresa"] },
       { name: "Toplota", ix: "Heat", layer: "heat", title: "Gde se usev pregreva", what: "Temperatura površine iz Landsata; rizik od vrućine i mraza iz prognoze, parcelu po parcelu.", key: ["Hladno", "Toplo"], does: ["Upozorenja na vrućinu i mraz na WhatsApp", "Prozori za prskanje", "Sezona koju čitate u izveštajima"] },
@@ -283,6 +283,14 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
 
 const DWELL = 8000; // ms a reading stays in the platform reel
 
+/** The three zone classes of the farm and their share of its cropped area (zones-c1..3.webp, from the five-zone map:
+ *  zones 1–2 low, 3 medium, 4–5 high). */
+const ZONE_KEY: { c: number; share: number; name: Record<string, string> }[] = [
+  { c: 3, share: 40, name: { en: "High", ar: "مرتفعة", fr: "Forte", sr: "Visoko" } },
+  { c: 2, share: 20, name: { en: "Medium", ar: "متوسطة", fr: "Moyenne", sr: "Srednje" } },
+  { c: 1, share: 40, name: { en: "Low", ar: "منخفضة", fr: "Faible", sr: "Nisko" } },
+];
+
 const KEY_RAMP: Record<string, string> = {
   ndvi: RAMP.ndvi, ndmi: RAMP.ndmi, zones: RAMP.zones,
   ndre: "linear-gradient(90deg,#440154,#3B528B,#21918C,#5EC962,#FDE725)",
@@ -300,6 +308,8 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
   const [seen, setSeen] = useState(false);
   const [run, setRun] = useState(0);
   const paused = hover || !seen || reducedMotion();
+  const [zone, setZone] = useState(0); // class picked on the zones key (0 = all)
+  const [zoneHover, setZoneHover] = useState(0);
   const go = (n: number, smooth = true) => {
     const k = (n + t.cards.length) % t.cards.length;
     setI(k);
@@ -371,10 +381,20 @@ export function StoryCards({ lang, start }: { lang: Lang; start: string }) {
         {t.cards.map((x, k) => (
           <article key={x.ix} className={`sc-card${k === i ? " on" : ""}`} id={`sc-panel-${k}`} role="tabpanel" aria-labelledby={`sc-tab-${k}`} onClick={() => k !== i && go(k)}>
             <div className="sc-media is-map">
-              <PivotScene layer={x.layer as SceneLayer} active={k === i} label={(p) => pivotLabel(x.layer, p, lang)} />
+              <PivotScene layer={x.layer as SceneLayer} active={k === i} focus={x.layer === "zones" ? zoneHover || zone : 0} label={(p) => pivotLabel(x.layer, p, lang)} />
               <span className="pv-attr" dir="ltr">Imagery © Esri, Maxar · {x.layer === "heat" ? `Landsat 8/9 C2 L2 (USGS), ${FARM.lstDate}` : `Sentinel-2 L2A © Copernicus, ${FARM.date}`}</span>
               <span className="sc-under" dir="ltr">{t.under}: {x.ix}</span>
-              {x.key && KEY_RAMP[x.layer] && <span className="sc-key" dir="ltr"><span>{x.key[0]}</span><i style={{ background: KEY_RAMP[x.layer] }} /><span>{x.key[1]}</span></span>}
+              {x.layer === "zones" && (
+                <div className="sc-zkey" role="group" aria-label={x.ix} onClick={(e) => e.stopPropagation()} onMouseLeave={() => setZoneHover(0)}>
+                  {ZONE_KEY.map((z) => (
+                    <button key={z.c} type="button" className={`sc-zk sc-zk${z.c}`} aria-pressed={zone === z.c} tabIndex={k === i ? 0 : -1}
+                      onClick={() => setZone(zone === z.c ? 0 : z.c)} onMouseEnter={() => setZoneHover(z.c)} onFocus={() => setZoneHover(z.c)} onBlur={() => setZoneHover(0)}>
+                      <i aria-hidden /><span>{z.name[lang] ?? z.name.en}</span><b dir="ltr">{z.share}%</b>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {x.layer !== "zones" && x.key && KEY_RAMP[x.layer] && <span className="sc-key" dir="ltr"><span>{x.key[0]}</span><i style={{ background: KEY_RAMP[x.layer] }} /><span>{x.key[1]}</span></span>}
             </div>
           </article>
         ))}
