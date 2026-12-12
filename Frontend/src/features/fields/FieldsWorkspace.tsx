@@ -152,7 +152,9 @@ export default function FieldsWorkspace() {
   const [layout, setLayout] = useState<"wide" | "side" | "vra">("wide");
   const wide = layout === "wide";
   /** Field page on desktop: a dock along the bottom, edge to edge like the Time series dock (300 px), resized by its grip. */
-  const [dockH, setDockH] = useLocalState<number>("ags.ws.fdock.px", 300);
+  // 0 = tall (the default: the page as it opened before, the map a strip above it); otherwise the height the grip set, in px
+  const [dockH, setDockH] = useLocalState<number>("ags.ws.fdock.h", 0);
+  const dockPx = () => (dockH > 0 ? dockH : window.innerHeight - 56 - 120);
   const [peek, setPeek] = useState(false);
   const deskWide = typeof window !== "undefined" && window.matchMedia("(min-width: 861px)").matches;
   // crop rotation is its own full page (/rotation, also in the side rail)
@@ -565,7 +567,7 @@ export default function FieldsWorkspace() {
                 fitTo={fit?.bbox ?? null}
                 fitKey={fit?.key ?? null}
                 aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
-                fitPaddingBottom={panelOpen && wide && deskWide ? (peek ? 57 : dockH) + 24 : dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
+                fitPaddingBottom={panelOpen && wide && deskWide ? (peek ? 57 : dockPx()) + 24 : dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
                 weatherField={selected ? { id: selected.id, name: selected.name } : null}
                 onSplitView={selected ? () => setSplitOpen(true) : undefined}
                 fieldLabels={vra ? [] : mapFieldLabels}
@@ -636,17 +638,17 @@ export default function FieldsWorkspace() {
             {selected && <BottomAnalytics field={selected} open={bottomOpen} setOpen={setBottomOpen} />}
           </section>
           {panelOpen && (
-            <aside className="wx-detail" onClickCapture={(e) => { if (peek && (e.target as HTMLElement).closest(".fdx-tabs")) setPeek(false); }} data-sheet={sheet} aria-label={`${selected.name} details`} style={{ ["--fdx-dock" as string]: `${dockH}px` }}>
+            <aside className="wx-detail" onClickCapture={(e) => { if (peek && (e.target as HTMLElement).closest(".fdx-tabs")) setPeek(false); }} data-sheet={sheet} aria-label={`${selected.name} details`} style={{ ["--fdx-dock" as string]: dockH > 0 ? `${dockH}px` : "calc(100% - 120px)" }}>
               <button type="button" className="wx-dock-grip" aria-label="Resize the field panel" title="Drag to resize · double-click to expand"
-                onDoubleClick={() => { const full = window.innerHeight - 160; if (peek) { setPeek(false); setDockH(300); } else if (dockH >= full - 8) setPeek(true); else setDockH(full); }}
+                onDoubleClick={() => { if (peek) { setPeek(false); setDockH(300); } else if (dockH === 0) setPeek(true); else setDockH(0); }}
                 onPointerDown={(e) => {
-                  setPeek(false); const y0 = e.clientY, h0 = peek ? 57 : dockH, max = window.innerHeight - 160;
+                  setPeek(false); const y0 = e.clientY, h0 = peek ? 57 : dockPx(), max = window.innerHeight - 160;
                   (e.target as HTMLElement).setPointerCapture(e.pointerId);
                   const move = (ev: PointerEvent) => setDockH(Math.round(Math.min(max, Math.max(220, h0 + y0 - ev.clientY))));
                   const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
                   window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
                 }}
-                onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setDockH((h) => Math.min(window.innerHeight - 160, Math.max(220, h + (e.key === "ArrowUp" ? 24 : -24)))); } }}><span /></button>
+                onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setDockH(Math.min(window.innerHeight - 160, Math.max(220, dockPx() + (e.key === "ArrowUp" ? 24 : -24)))); } }}><span /></button>
               <FieldDetail
                 sheet={sheet}
                 onSheet={setSheet}
