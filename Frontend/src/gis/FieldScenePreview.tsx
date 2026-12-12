@@ -321,7 +321,13 @@ export function FieldScenePreview({
   useEffect(() => {
     if (!ready || !mapRef.current || !el.current) return;
     const m = mapRef.current;
-    const fit = () => { m.resize(); const [w, s, e, n] = field.bbox; m.fitBounds([[w, s], [e, n]], FIT); };
+    const fit = () => {
+      m.resize();
+      const [w, s, e, n] = field.bbox;
+      // a short box (the field dock at its lowest) keeps the field large: the margins shrink with the box
+      const k = Math.min(1, (el.current?.clientHeight ?? 360) / 360), p = FIT.padding;
+      m.fitBounds([[w, s], [e, n]], { ...FIT, padding: { top: p.top * k, bottom: p.bottom * k, left: p.left * k, right: p.right * k } });
+    };
     fit();
     // the card's layout settles after the map is made (grid columns, fonts): re-fit whenever the box changes size
     let last = `${el.current.clientWidth}x${el.current.clientHeight}`;
