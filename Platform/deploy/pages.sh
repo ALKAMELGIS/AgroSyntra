@@ -28,7 +28,7 @@ d, base = pathlib.Path(sys.argv[1]), sys.argv[2]
 (d / "404.html").write_text(f"""<!doctype html><meta charset="utf-8"><script>
 (function () {{
   var app = location.pathname.indexOf({base + "app/"!r}) === 0;
-  var x = new XMLHttpRequest(); x.open("GET", app ? {base + "app/index.html"!r} : {base + "index.html"!r}, false); x.send();
+  var x = new XMLHttpRequest(); x.open("GET", (app ? {base + "app/index.html"!r} : {base + "index.html"!r}) + "?v=" + Date.now(), false); x.send();  // never a cached page that names last version's files
   document.open(); document.write(x.responseText); document.close();
 }})();
 </script>""", encoding="utf-8")
