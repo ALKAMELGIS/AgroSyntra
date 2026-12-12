@@ -183,8 +183,9 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     return () => { live = false; };
   }, [imageRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
   const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
-  // a date not analysed yet (live): draw the index from the live tiles at once, as the main map does
-  const liveIx = useLiveLayer(field, cur?.scene_id ?? "", cur?.date ?? "", ix, !!cur && !observationMapReady(cur) && !sr);
+  // the index of this date as live tiles (as the main map streams it): shown at once and whenever the stored picture is
+  // not there (a date not analysed yet, a picture still loading or that failed to load)
+  const liveIx = useLiveLayer(field, cur?.scene_id ?? "", cur?.date ?? "", ix, !!cur && !idxSrc);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
