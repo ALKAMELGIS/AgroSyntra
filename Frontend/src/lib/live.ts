@@ -184,6 +184,20 @@ var c=s.SCL;if(c==3||c==8||c==9||c==10||c==11)return[0.816,0.835,0.867,0.92];
 var v=${SH_EXPR[layer]};if(!isFinite(v))return[0,0,0,0];var r=colorBlend(v,S,C);return[r[0],r[1],r[2],1];}`;
 }
 
+/** Every field at once over the last weeks: per pixel, the newest acquisition where the field is clear. A cloudy pass
+ *  (Sentinel-2's own scene cover can be low while the field itself is under cloud) never greys a field that an earlier
+ *  pass saw clearly; grey only where no pass in the window was clear. */
+function evalscriptLatestClear(layer: FieldIndex, lo: number, hi: number, contrast = false): string {
+  const st = indexStops(layer, lo, hi, contrast);
+  return `//VERSION=3
+function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],output:{bands:4},mosaicking:"ORBIT"};}
+function preProcessScenes(c){c.scenes.orbits.sort(function(a,b){return new Date(b.dateFrom)-new Date(a.dateFrom);});return c;}
+var S=[${st.map(([v]) => v.toFixed(6)).join(",")}],C=[${st.map(([, c]) => hexRgb(c)).join(",")}];
+function evaluatePixel(ss){var seen=false;for(var i=0;i<ss.length;i++){var s=ss[i];if(!s.dataMask)continue;seen=true;
+var c=s.SCL;if(c==3||c==8||c==9||c==10||c==11)continue;var v=${SH_EXPR[layer]};if(!isFinite(v))continue;
+var r=colorBlend(v,S,C);return[r[0],r[1],r[2],1];}return seen?[0.816,0.835,0.867,0.92]:[0,0,0,0];}`;
+}
+
 const R = 6378137;
 const merc = ([lon, lat]: number[]) => [(lon * Math.PI / 180) * R, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * R];
 
@@ -273,8 +287,8 @@ export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSO
     })).join(",")})`;
     const q = new URLSearchParams({
       SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857", WIDTH: "512", HEIGHT: "512",
-      TIME: `${from.toISOString().slice(0, 10)}/${today.toISOString().slice(0, 10)}`, MAXCC: "30", PRIORITY: "mostRecent", SHOWLOGO: "false",
-      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi, contrast)), GEOMETRY: wkt,
+      TIME: `${from.toISOString().slice(0, 10)}/${today.toISOString().slice(0, 10)}`, MAXCC: "80", PRIORITY: "mostRecent", SHOWLOGO: "false",
+      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscriptLatestClear(layer, lo, hi, contrast)), GEOMETRY: wkt,
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
