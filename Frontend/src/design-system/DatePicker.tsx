@@ -319,14 +319,24 @@ export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onL
   const ar = currentLang() === "ar";
   const soft = useMemo(() => new Map((cloudy ?? []).map((c) => [c.date, ar ? `غائمة · ${Math.round(c.clear * 100)}% من الحقل صافٍ` : `Cloudy · ${Math.round(c.clear * 100)}% of the field clear`])), [cloudy, ar]);
   const next = nextPass(latest);
+  // Latest follows the calendar: the pill reads today's date (it turns over at midnight by itself) and shows the newest
+  // clear image as of today; the image's own date is in the tooltip and the calendar's footer
+  const [today, setToday] = useState(todayYmd);
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setToday((t) => (t === todayYmd() ? t : todayYmd())), 60_000);
+    return () => window.clearInterval(id);
+  }, [live]);
+  const shown = live ? today : value;
   return (
     <div className="ddp">
       <Popover open={open} setOpen={setOpen} align="end"
         trigger={
           <div className="dd-pill">
             <button type="button" aria-label="Previous date" disabled={!canPrev} onClick={onPrev}><ChevronLeft size={16} /></button>
-            <button type="button" className="dd-date" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {live && <i className="dd-live" aria-hidden />}<span className="num" data-no-i18n>{value ? fmtDay(value) : "—"}</span>
+            <button type="button" className="dd-date" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}
+              title={live && value ? `${ar ? "آخر صورة صافية" : "Latest clear image"}: ${fmtDay(value)}` : undefined}>
+              {live && <i className="dd-live" aria-hidden />}<span className="num" data-no-i18n>{shown ? fmtDay(shown) : "—"}</span>
             </button>
             <button type="button" aria-label="Next date" disabled={!canNext} onClick={onNext}><ChevronRight size={16} /></button>
           </div>
