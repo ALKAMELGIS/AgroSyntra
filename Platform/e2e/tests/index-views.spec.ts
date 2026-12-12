@@ -20,10 +20,6 @@ for (const ar of [false, true]) {
       if (await h.count()) await h.first().click();
     };
     await open();
-    // Status ▸ Index trend (the inner tabs: Overview · Satellite maps · Index trend · Weather · Sensors)
-    const sub = page.locator(".fp-sub .fp-sub-tab").nth(2);
-    await sub.waitFor({ state: "attached", timeout: 20_000 });
-    await sub.evaluate((e: HTMLElement) => e.click());
 
     const card = page.locator(".fc-card").filter({ has: page.locator(".ixv-switch") }).first();
     await expect(card).toBeAttached({ timeout: 30_000 });
