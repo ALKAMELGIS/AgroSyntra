@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><script>
 (function () {
   var app = location.pathname.indexOf('/AgroSyntra/app/') === 0;
-  var x = new XMLHttpRequest(); x.open("GET", app ? '/AgroSyntra/app/index.html' : '/AgroSyntra/index.html', false); x.send();
+  var x = new XMLHttpRequest(); x.open("GET", (app ? '/AgroSyntra/app/index.html' : '/AgroSyntra/index.html') + "?v=" + Date.now(), false); x.send();  // never a cached page that names last version's files
   document.open(); document.write(x.responseText); document.close();
 })();
 </script>
