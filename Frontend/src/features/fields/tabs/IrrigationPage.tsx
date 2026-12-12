@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { RootZone } from "./RootZone";
+import { WaterPivot } from "./WaterPivot";
 
 type Day = { date: string; et0: number; etc: number; rain: number; eff_rain: number; irrigation: number; depletion: number; soil_water_pct: number; forecast: boolean; estimated?: boolean };
 type Cfg = { system: string; efficiency: number; flow_m3h: number | null; pivot_mm_at_100: number | null; root_depth_m: number; depletion_p: number; awc_mm_m: number;
@@ -288,6 +289,8 @@ export function IrrigationPage({ field }: { field: FieldT }) {
       </>}
 
       {sub === "balance" && <>
+      <WaterPivot name={field.name} days={chart} today={p.today} line={rawLine} tawMm={p.soil.taw_mm} status={st}
+        irrigate={p.status === "irrigate_now" || p.status === "stress"} onPlan={can("operations:write") ? () => setLogOpen(true) : undefined} />
       <WaterBalance days={chart} today={p.today} line={rawLine} />
 
       <p className="ir-note"><Info size={13} /> Kc: {p.kc_source}. Soil holds {num(p.soil.taw_mm, 0)} mm in the root zone ({num(p.config.awc_mm_m, 0)} mm/m × {num(p.config.root_depth_m, 1)} m);

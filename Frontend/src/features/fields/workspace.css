@@ -2524,3 +2524,60 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .fp-sub-tab em { font-style: normal; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; background: var(--surface-sunken); color: var(--text-2); }
 .fp-sub-tab em.is-warn { background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--warn-text); }
 .ir > .fp-sub, .sl .fp-sub { margin-bottom: 14px; }
+
+/* Water balance as a pivot that fills with water (design C1, Dec 2026). The water rises to its real share on open,
+   its surface moves, the arm turns and drops water while the field is under the line; still with reduced motion. */
+.wp { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: center; padding: 18px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.wp-pivot { position: relative; width: 240px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; justify-self: center;
+  background: radial-gradient(circle at 50% 50%, #d9c39a 0 8%, #bfa070 8.5%); box-shadow: inset 0 0 0 3px #fff, 0 0 0 1px var(--border); }
+.wp-water { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#5aa9e6, #2c74b3); animation: wp-rise 1.6s cubic-bezier(.2, .7, .2, 1) both; transition: height .7s ease; }
+.wp-pivot .wp-water { background: linear-gradient(#5aa9e6d9, #2c74b3e6); }
+.wp-surf { position: absolute; left: 0; top: -9px; width: 200%; height: 12px; animation: wp-wave 5s linear infinite; }
+.wp-surf path { fill: #5aa9e6; }
+.wp-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #c0392b; }
+.wp-pivot .wp-line { border-top-color: rgba(255, 255, 255, .9); }
+.wp-arm { position: absolute; left: 50%; top: 50%; width: 50%; height: 3px; background: #fff; transform-origin: 0 50%; box-shadow: 0 0 6px rgba(0, 0, 0, .3); animation: wp-spin 9s linear infinite; }
+.wp-arm i { position: absolute; top: 2px; width: 6px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #8fc8f0; animation: wp-drop 1.4s ease-in infinite; }
+.wp-arm i:nth-child(1) { left: 30%; } .wp-arm i:nth-child(2) { left: 58%; animation-delay: .45s; } .wp-arm i:nth-child(3) { left: 84%; animation-delay: .9s; }
+.wp-hub { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, .15); }
+.wp-head { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.wp-pill { margin-inline-start: auto; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.wp-pill.is-ok { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-strong); }
+.wp-pill.is-soon { background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--warn-text); }
+.wp-pill.is-now, .wp-pill.is-stress { background: color-mix(in srgb, #d64b3a 14%, transparent); color: #b3261e; }
+:root[data-theme="dark"] .wp-pill.is-now, :root[data-theme="dark"] .wp-pill.is-stress { color: #f19a90; }
+.wp-now { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.wp-tank { position: relative; flex: none; width: 58px; height: 80px; border: 3px solid var(--border-strong, var(--border)); border-radius: 12px 12px 14px 14px; overflow: hidden; background: var(--surface-sunken); }
+.wp-fig { font-size: 42px; font-weight: 600; line-height: 1; }
+.wp-fig small { font-size: 15px; font-weight: 500; color: var(--text-3); margin-inline-start: 8px; }
+.wp-note { margin: 10px 0 0; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+.wp-note b { color: var(--text); }
+.wp-go { margin-top: 10px; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wp-go:hover { background: var(--accent-strong); }
+.wp-days { display: flex; gap: 10px; margin-top: 16px; }
+.wp-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border: 0; border-radius: 10px; background: none; color: var(--text-3); font: inherit; font-size: 11px; cursor: pointer; }
+.wp-day:hover { background: var(--surface-sunken); }
+.wp-day b { color: var(--text); font-size: 11.5px; }
+.wp-mini { position: relative; display: block; width: 46px; height: 68px; margin-bottom: 4px; border: 2px solid var(--border-strong, var(--border)); border-radius: 9px 9px 11px 11px; overflow: hidden; background: var(--surface-sunken); }
+.wp-mini .wp-surf { top: -5px; height: 7px; }
+.wp-mini .wp-line { border-top-width: 1.5px; }
+.wp-day.is-fc .wp-mini { border-style: dashed; }
+.wp-day.is-fc .wp-water { background: repeating-linear-gradient(45deg, #9bc8ec 0 4px, #cfe3f3 4px 8px); }
+.wp-day.is-empty .wp-mini { border-color: #e8a3a0; background: color-mix(in srgb, #d64b3a 7%, var(--surface)); }
+.wp-day.is-today { color: var(--text); font-weight: 600; }
+.wp-day.is-today .wp-mini { border-color: var(--text); }
+.wp-day[aria-selected="true"] { background: var(--surface-sunken); }
+.wp-day:focus-visible { outline: 1px solid var(--accent); }
+@keyframes wp-rise { from { transform: translateY(100%); } }
+@keyframes wp-wave { to { transform: translateX(-50%); } }
+@keyframes wp-spin { to { transform: rotate(360deg); } }
+@keyframes wp-drop { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wp-water, .wp-surf, .wp-arm, .wp-arm i { animation: none; } }
+@media (max-width: 760px) {
+  .wp { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .wp-pivot { width: 200px; }
+  .wp-fig { font-size: 34px; }
+  .wp-fig small { display: block; margin: 6px 0 0; font-size: 13px; }
+  .wp-days { gap: 4px; }
+  .wp-mini { width: 38px; height: 56px; }
+}
