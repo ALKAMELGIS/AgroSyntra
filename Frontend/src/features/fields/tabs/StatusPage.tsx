@@ -17,7 +17,7 @@ import { API_BASE, api, imageUrl, releaseImageUrl, type FieldT, type Job, type O
 import { useAuth } from "@/lib/auth";
 import { currentLang } from "@/lib/i18n";
 import { date, iso } from "@/lib/format";
-import { errorMessage, useApi, useJob } from "@/lib/hooks";
+import { errorMessage, useApi, useJob, useLocalState } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
 import { IndexPicker, ResolutionToggle } from "../IndexDock";
 import { superResOf, type SuperRes } from "../superres";
@@ -290,13 +290,18 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   };
 
 
+  const [recTab, setRecTab] = useLocalState<"crops" | "machines">("ags.fp.rec", "crops");
   return (
     <div className="fp">
       <StatusGauges field={field} ndvi={obs.pick("ndvi").data} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
         onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
-      <div className="fp-rows">
-        <CropTimeline field={field} onOpen={onEditCrop} />
-        <FieldMachines fieldId={field.id} />
+      {/* Crop history | Machines: one slim strip, two small tabs (design A, Dec 2026) */}
+      <div className="fp-rows fp-rec" data-tab={recTab}>
+        <div className="fp-rec-tabs" role="tablist" aria-label="Field records">
+          <button type="button" role="tab" aria-selected={recTab === "crops"} onClick={() => setRecTab("crops")}>Crop history</button>
+          <button type="button" role="tab" aria-selected={recTab === "machines"} onClick={() => setRecTab("machines")}>Machines</button>
+        </div>
+        {recTab === "crops" ? <CropTimeline field={field} onOpen={onEditCrop} /> : <FieldMachines fieldId={field.id} />}
       </div>
       <FieldSensors fieldId={field.id} />
 

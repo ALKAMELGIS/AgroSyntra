@@ -63,6 +63,8 @@ test("a machine added from a field's page belongs to that field", async ({ page 
   await page.waitForTimeout(600);
   const handle = page.locator(".fdx-handle");
   for (let i = 0; i < 2 && await handle.isVisible() && (await handle.getAttribute("aria-label")) === "Expand details"; i++) { await handle.click(); await page.waitForTimeout(500); }
+  // Status: Crop history | Machines share one strip; open the Machines tab
+  await page.getByRole("tab", { name: "Machines", exact: true }).first().click();
   const sec = page.getByRole("region", { name: "Machines of this field" });
   await sec.scrollIntoViewIfNeeded({ timeout: 30000 });
   await expect(sec).toBeVisible();

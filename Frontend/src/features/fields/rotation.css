@@ -574,3 +574,12 @@ button.fm-tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .fe-more-pop button.is-danger:hover { background: color-mix(in srgb, #D92D20 8%, transparent); }
 @media (max-width: 860px) { .fe-top { grid-template-columns: minmax(0, 1fr); } .fe-map { min-height: 220px; } .fe-name input { font-size: 24px; } }
 .fe-map .fd-preview-label, .fe-map .fsp-head { display: none !important; }
+
+/* Crop history | Machines as one strip (Status, design A): the tabs, then the active record on the same line */
+.fp-rec { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fp-rec-tabs { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-sunken); }
+.fp-rec-tabs button { height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.fp-rec-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.fp-rec > .ct, .fp-rec > .fs { flex: 1 1 auto; border: 0 !important; padding: 0 !important; background: none !important; } /* !important: the strip draws the frame, not the record (.fp-rows rules above) */
+.fp-rec .ct-head h3, .fp-rec .fs-head h3 { display: none; }
+.fp-rec > .fs { flex-wrap: nowrap; }

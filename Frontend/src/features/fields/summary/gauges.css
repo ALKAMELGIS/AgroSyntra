@@ -46,7 +46,7 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
 .sg-crop small { font-size: 11px; color: var(--text-3); }
 
 /* ---------- a panel: the four readings stay on one row, the actions in a row underneath */
-@container (max-width: 1040px) {
+@container (max-width: 760px) {
   .sg { flex-direction: column; }
   .sg-main { padding: 10px 12px; gap: 6px; }
   .sg-value { font-size: 20px; }
@@ -74,3 +74,14 @@ button.sg-main:focus-visible, .sg-side button:focus-visible { outline: 2px solid
   background: color-mix(in srgb, var(--sg-tag) 12%, transparent); }
 .sg-bar { height: 4px; }
 .sg-bar-tick, .sg-bar-mark { top: -3px; height: 10px; }
+
+/* the actions as a narrow column beside the readings (design A): Plan irrigation over the three icons */
+@container (min-width: 761px) and (max-width: 1240px) {
+  .sg-side { width: 176px; gap: 6px; }
+  .sg-side button { height: 34px; }
+  .sg-go { font-size: 13px !important; padding: 0 10px; } /* !important: matches the base rule's */
+  .sg-side-icons { gap: 6px; }
+  .sg-side-icons > button { flex: 1 1 0; width: auto; min-width: 0; }
+  .sg-crop { max-width: none; padding: 0 8px; }
+  .sg-crop small { display: none; }
+}
