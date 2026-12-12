@@ -185,7 +185,12 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
   // the index of this date as live tiles (as the main map streams it): shown at once and whenever the stored picture is
   // not there (a date not analysed yet, a picture still loading or that failed to load)
-  const liveIx = useLiveLayer(field, cur?.scene_id ?? "", cur?.date ?? "", ix, !!cur && !idxSrc);
+  // no analysed date yet: the clearest recent scene, as the main map streams it
+  const recent = useApi<{ id: string; date: string; cloud_cover: number | null }[]>(
+    !cur ? `/fields/${field.id}/scenes?start=${ymd(new Date(Date.now() - 120 * 864e5))}&end=${ymd(new Date())}&max_cloud=40` : null, [field.id, !cur], { cache: true });
+  const liveScene = cur ? { id: cur.scene_id, date: cur.date }
+    : [...(recent.data ?? [])].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100) || b.date.localeCompare(a.date))[0] ?? null;
+  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !idxSrc);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
@@ -287,7 +292,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
           onPrev={() => go(-1)} onNext={() => go(1)} canPrev={at > 0} canNext={at >= 0 && at < list.length - 1} />
       </div>
       <div className="fd-preview-row fp-previews">
-        <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${cur ? `, ${date(cur.date)}` : ""}`}
+        <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${liveScene ? `, ${date(liveScene.date)}` : ""}`}
           topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={idxSrc} corners={sr?.corners ?? cur?.corners ?? null} tiles={!idxSrc && liveIx ? [liveIx.url] : null}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
           placeholder={cur && !idxSrc && !liveIx ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
