@@ -1,6 +1,5 @@
 import { Download, RefreshCw } from "lucide-react";
-import { useLiveLayer } from "./useLiveLayer";
-import { farmTiles, type LiveConfig } from "@/lib/live";
+import { farmTiles, liveTiles, type LiveConfig } from "@/lib/live";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { FieldMachines } from "@/features/fleet/FieldMachines";
@@ -202,7 +201,11 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const analysed = !!cur && !cur.id.startsWith("live:") && cur.mean != null;
   const farmT = useMemo(() => (analysed && !showIdx && cur
     ? farmTiles({ provider: "tiles", wms_url: null } as LiveConfig, [field], ix, contrast, undefined, cur.date) : null), [analysed, showIdx, cur, field, ix, contrast]);
-  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !showIdx && !farmT);
+  // live: the index of that scene read by our own server straight from the Sentinel-2 images, the same way as the
+  // satellite image beside it (works with or without a Sentinel Hub instance)
+  const liveIx = useMemo(() => (liveScene && !showIdx && !farmT
+    ? (({ tiles, tileSize, bounds }) => ({ url: tiles[0], tileSize, bounds }))(liveTiles({ provider: "tiles", wms_url: null }, field, liveScene.id, liveScene.date, ix))
+    : null), [liveScene?.id, liveScene?.date, showIdx, farmT, field, ix]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
