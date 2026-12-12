@@ -1,5 +1,6 @@
 import { Download, RefreshCw } from "lucide-react";
 import { useLiveLayer } from "./useLiveLayer";
+import { farmTiles, type LiveConfig } from "@/lib/live";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
 import { FieldMachines } from "@/features/fleet/FieldMachines";
@@ -196,7 +197,12 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const placeable = Array.isArray(idxCorners) && idxCorners.length === 4 && idxCorners.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite));
   const [idxFailed, setIdxFailed] = useState<string | null>(null);
   const showIdx = idxSrc && placeable && idxFailed !== idxSrc ? idxSrc : null;
-  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !showIdx);
+  // an analysed date without its picture: the same farm tiles the main map fills the fields with (our own server, from
+  // the stored result of that day); a date not analysed yet: live tiles of the scene
+  const analysed = !!cur && !cur.id.startsWith("live:") && cur.mean != null;
+  const farmT = useMemo(() => (analysed && !showIdx && cur
+    ? farmTiles({ provider: "tiles", wms_url: null } as LiveConfig, [field], ix, contrast, undefined, cur.date) : null), [analysed, showIdx, cur, field, ix, contrast]);
+  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !showIdx && !farmT);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
@@ -300,9 +306,10 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${liveScene ? `, ${date(liveScene.date)}` : ""}`}
           topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={showIdx} corners={placeable ? idxCorners : null} onOverlayError={() => setIdxFailed(idxSrc)}
-          tiles={!showIdx && liveIx ? [liveIx.url] : null} tileSize={liveIx?.tileSize} tileBounds={liveIx?.bounds}
+          tiles={showIdx ? null : farmT ? farmT.tiles : liveIx ? [liveIx.url] : null}
+          tileSize={farmT ? farmT.tileSize : liveIx?.tileSize} tileBounds={farmT ? farmT.bounds : liveIx?.bounds}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
-          placeholder={cur && !showIdx && !liveIx ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
+          placeholder={cur && !showIdx && !liveIx && !farmT ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />
       </div>
 
