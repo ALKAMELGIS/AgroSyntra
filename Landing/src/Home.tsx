@@ -230,7 +230,7 @@ export function Home() {
         <div className="nav-end">
           <LangMenu lang={lang} setLang={setLang} label={t.language} />
           <button type="button" className="icon-btn glass" aria-label="Theme" onClick={() => { const n = theme === "dark" ? "light" : "dark"; setTheme(n); try { localStorage.setItem("ags.theme", n); } catch { /* storage blocked */ } }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-          <a href={appHref("/login", theme, lang)} className="btn btn-glass sm hide-s">{t.signin}</a>
+          <a href={appHref("/login", theme, lang)} className="btn btn-glass sm nav-signin" aria-label={t.signin}><span className="si-long">{t.signin}</span><span className="si-short" aria-hidden>{lang === "ar" ? "دخول" : lang === "fr" ? "Connexion" : t.signin}</span></a>
           <button className="icon-btn glass burger" onClick={() => setMenu(!menu)} aria-label="Menu">{menu ? <X size={16} /> : <Menu size={16} />}</button>
         </div>
       </header>
