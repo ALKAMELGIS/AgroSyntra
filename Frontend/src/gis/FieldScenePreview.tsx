@@ -44,6 +44,11 @@ type Props = {
   emptyText?: string;
   /** XYZ raster tiles drawn under the field outline (e.g. Sentinel-2 true colour of one date around the field). */
   tiles?: string[] | null;
+  /** Size of those tiles (512 for Sentinel Hub WMS, as the main map asks for them) and where they exist. */
+  tileSize?: number;
+  tileBounds?: [number, number, number, number];
+  /** The overlay picture could not be drawn (a broken or missing image): the owner can fall back to live tiles. */
+  onOverlayError?: () => void;
   /** Vector zones drawn over the field: each feature carries its own `color` property. */
   zones?: GeoJSON.FeatureCollection | null;
   /** Zone boundaries from the API: per-zone outlines (`zone` property) are drawn just inside each zone in its colour. */
@@ -96,7 +101,12 @@ export function FieldScenePreview({
   pin,
   onMapClick,
   tiles,
+  tileSize = 256,
+  tileBounds,
+  onOverlayError,
 }: Props) {
+  const overlayErr = useRef(onOverlayError);
+  overlayErr.current = onOverlayError;
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -127,6 +137,7 @@ export function FieldScenePreview({
     const unfollow = followBasemap(m);
     // when the basemap can't load, show a calm neutral ground and a lightly filled field rather than a black void
     m.on("error", (e) => {
+      if ((e as { sourceId?: string }).sourceId === "overlay") { overlayErr.current?.(); return; }
       if ((e as { sourceId?: string }).sourceId !== "sat") return;
       setBaseOff(true);
       const light = document.documentElement.dataset.theme !== "dark";
@@ -165,14 +176,14 @@ export function FieldScenePreview({
     };
   }, [field.id, expanded]);
 
-  const tilesKey = tiles?.join("|") ?? "";
+  const tilesKey = `${tiles?.join("|") ?? ""}#${tileSize}`;
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready) return;
     if (m.getLayer("scene-tiles")) m.removeLayer("scene-tiles");
     if (m.getSource("scene-tiles")) m.removeSource("scene-tiles");
     if (!tiles?.length) return;
-    m.addSource("scene-tiles", { type: "raster", tiles, tileSize: 256, minzoom: 10, maxzoom: liveMaxZoom(256) });
+    m.addSource("scene-tiles", { type: "raster", tiles, tileSize, ...(tileBounds ? { bounds: tileBounds } : {}), minzoom: 10, maxzoom: liveMaxZoom(tileSize) });
     m.addLayer({ id: "scene-tiles", type: "raster", source: "scene-tiles", paint: { "raster-fade-duration": 150 } },
       m.getLayer("neighbours-line") ? "neighbours-line" : "field-fill");
   }, [ready, tilesKey]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -172,7 +172,7 @@ function SceneViewer({ field, neighbours, scenes, at, setAt, index, onClose }: {
   const used = sc.status !== "skipped";
   const label = `${date(sc.date)}${m != null ? ` · ${INDEX_INFO[index].label} ${num(m)}` : ""} · ${used ? "Used in the map" : REASONS[sc.reason ?? ""] ?? "Not used"}`;
   return (
-    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={thumb?.url ?? null} corners={(thumb?.corners ?? null) as never} tiles={layer ? [layer.url] : null}
+    <FieldScenePreview field={field} neighbours={neighbours} label={label} overlayUrl={thumb?.url ?? null} corners={(thumb?.corners ?? null) as never} tiles={layer ? [layer.url] : null} tileSize={layer?.tileSize} tileBounds={layer?.bounds}
       ramp={indexRampCss(index, true)} rampLabels={["Min", "Max"]} showLegend overlayOpacity={1}
       expanded onCloseExpand={onClose} showNav canPrev={at > 0} canNext={at < scenes.length - 1} onPrev={() => setAt(at - 1)} onNext={() => setAt(at + 1)}
       placeholder={!thumb && !layer ? <span className="spinner" /> : undefined} />

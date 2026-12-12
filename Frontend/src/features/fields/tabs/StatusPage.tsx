@@ -190,7 +190,13 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     !cur ? `/fields/${field.id}/scenes?start=${ymd(new Date(Date.now() - 120 * 864e5))}&end=${ymd(new Date())}&max_cloud=40` : null, [field.id, !cur], { cache: true });
   const liveScene = cur ? { id: cur.scene_id, date: cur.date }
     : [...(recent.data ?? [])].sort((a, b) => (a.cloud_cover ?? 100) - (b.cloud_cover ?? 100) || b.date.localeCompare(a.date))[0] ?? null;
-  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !idxSrc);
+  // the stored picture is drawn only with a valid footprint (four corners); a missing, broken or unplaceable picture
+  // gives way to the live tiles
+  const idxCorners = sr?.corners ?? cur?.corners ?? null;
+  const placeable = Array.isArray(idxCorners) && idxCorners.length === 4 && idxCorners.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite));
+  const [idxFailed, setIdxFailed] = useState<string | null>(null);
+  const showIdx = idxSrc && placeable && idxFailed !== idxSrc ? idxSrc : null;
+  const liveIx = useLiveLayer(field, liveScene?.id ?? "", liveScene?.date ?? "", ix, !!liveScene && !showIdx);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
@@ -293,9 +299,10 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${liveScene ? `, ${date(liveScene.date)}` : ""}`}
-          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={idxSrc} corners={sr?.corners ?? cur?.corners ?? null} tiles={!idxSrc && liveIx ? [liveIx.url] : null}
+          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={showIdx} corners={placeable ? idxCorners : null} onOverlayError={() => setIdxFailed(idxSrc)}
+          tiles={!showIdx && liveIx ? [liveIx.url] : null} tileSize={liveIx?.tileSize} tileBounds={liveIx?.bounds}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
-          placeholder={cur && !idxSrc && !liveIx ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
+          placeholder={cur && !showIdx && !liveIx ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />
       </div>
 
