@@ -1,4 +1,5 @@
 import { CloudSun, Download, LayoutGrid, LineChart, RadioTower, RefreshCw, Satellite } from "lucide-react";
+import { useLiveLayer } from "./useLiveLayer";
 import { SubTabs, useSubTab, type SubTab } from "./SubTabs";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
@@ -183,6 +184,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     return () => { live = false; };
   }, [imageRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
   const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
+  // a date not analysed yet (live): draw the index from the live tiles at once, as the main map does
+  const liveIx = useLiveLayer(field, cur?.scene_id ?? "", cur?.date ?? "", ix, !!cur && !observationMapReady(cur) && !sr);
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
@@ -305,9 +308,9 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${cur ? `, ${date(cur.date)}` : ""}`}
-          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={idxSrc} corners={sr?.corners ?? cur?.corners ?? null}
+          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={idxSrc} corners={sr?.corners ?? cur?.corners ?? null} tiles={!idxSrc && liveIx ? [liveIx.url] : null}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
-          placeholder={cur && !idxSrc ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
+          placeholder={cur && !idxSrc && !liveIx ? <span className="spinner" /> : undefined} onExpand={onShowMap} />
         <TruecolorPreview field={field} obs={cur} neighbours={neighbours} />
       </div>
       </>}

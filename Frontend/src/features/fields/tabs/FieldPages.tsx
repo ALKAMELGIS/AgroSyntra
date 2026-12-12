@@ -7,7 +7,7 @@ import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { StaticBasemap } from "@/gis/StaticBasemap";
 import { zoneColor, zonePalette } from "@/gis/mapStyle";
 import { currentLang, t } from "@/lib/i18n";
-import { liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
+import { useLiveLayer } from "./useLiveLayer";
 import { API_BASE, authHeaders, imageUrl, releaseImageUrl, type FieldT, type Prescription, type SceneCandidate, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { date, ha, num } from "@/lib/format";
@@ -117,19 +117,6 @@ function useThumb(fieldId: string, sceneId: string, index: string, on: boolean) 
   return { thumb: t, failed };
 }
 
-/** The live index layer of one date, clipped to the field (AOI) — the same tiles the main map streams. */
-function useLiveLayer(field: FieldT, sceneId: string, sceneDate: string, index: FieldIndex, on: boolean) {
-  const cfg = useLiveConfig();
-  const [layer, setLayer] = useState<{ url: string; tileSize: number; bounds: [number, number, number, number] } | null>(null);
-  useEffect(() => {
-    if (!on || !cfg) return;
-    let live = true;
-    const t = liveTiles(cfg, field, sceneId, sceneDate, index);
-    void resolveLive(t).then((tiles) => { if (live) setLayer({ url: tiles[0], tileSize: t.tileSize, bounds: t.bounds }); });
-    return () => { live = false; };
-  }, [on, cfg, field, sceneId, sceneDate, index]);
-  return layer;
-}
 
 /** One date of the report on a satellite basemap: that date's index clipped to the field (one small picture per date,
  *  rendered once on the server and kept — a gallery of live tile layers would ask the server for ~100 tiles at
