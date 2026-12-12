@@ -2524,16 +2524,3 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .fp-sub-tab em { font-style: normal; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; background: var(--surface-sunken); color: var(--text-2); }
 .fp-sub-tab em.is-warn { background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--warn-text); }
 .ir > .fp-sub, .sl .fp-sub { margin-bottom: 14px; }
-
-/* Maps in the field dock (design A · two maps side by side, fit to height): the maps take the room left under the header
- * and the inner tabs and follow the dock's height; the date picker moves to the end of the inner-tab row. */
-@media (min-width: 861px) {
-  .wx--fdock .fp { position: relative; }
-  .wx--fdock .fp > .fp-sat-head { position: absolute; top: -8px; inset-inline-end: 0; margin: 0; }
-  .wx--fdock .fp > .fp-sat-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .wx--fdock .fp:has(> .fp-sat-head) > .fp-sub { padding-inline-end: 220px; }
-  .wx--fdock .fp:has(> .fp-sat-head) { gap: 12px; }
-  .wx--fdock .fp-previews .fd-preview { aspect-ratio: auto; min-height: 150px; height: calc(var(--fdx-dock, 300px) - 146px); }
-  .wx--fdock .fp-report .fd-preview { min-height: 180px; height: calc(var(--fdx-dock, 300px) - 86px); }
-  .wx--fdock .fdx-body:has(.fp-previews, .fp-report) { padding-bottom: 14px; }
-}
