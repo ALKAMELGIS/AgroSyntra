@@ -8,17 +8,30 @@ REMOTE="$(git -C "$ROOT" remote get-url origin)"
 REPO="$(basename "${REMOTE%.git}")"; [ "$REPO" = "agrosyntra" ] && REPO="AgroSyntra"
 # The public build must carry no keys: the web app reads the repo-root .env, so never build it where one exists.
 if [ -f "$ROOT/.env" ]; then echo "pages: $ROOT/.env exists (keys would go into the public build) - run this in GitHub Actions or a clean clone"; exit 1; fi
-# Landing at /<repo>/; Sign in / Start open the app's demo at /<repo>/app/ until a hosted server exists (VITE_APP_URL).
+# Landing at /<repo>/; Sign in / Start open the real app at /<repo>/app/, which finds the AgroSyntra server the way the
+# phone app does (the computer's link or the cloud server); with no server up it offers the recorded demo.
 cd "$ROOT/Landing"
 [ -d node_modules ] || npm ci
-VITE_APP_URL="/$REPO/app" VITE_PUBLIC_DEMO=1 npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
-# The web app in demo mode (recorded data, nothing saved) at /<repo>/app/
+VITE_APP_URL="/$REPO/app" npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
+# The web app at /<repo>/app/ (?demo=1: recorded data, nothing saved)
 cd "$ROOT/Frontend"
 [ -d node_modules ] || npm ci
 npx vite build --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app" --emptyOutDir
 python3 "$ROOT/Platform/scripts/plans-json.py" "$ROOT/.pages-dist/plans.json"   # pricing without a server: the published default plans
 touch "$ROOT/.pages-dist/.nojekyll"                 # serve files as they are, no Jekyll
-cp "$ROOT/.pages-dist/index.html" "$ROOT/.pages-dist/404.html"
+# Pages has one 404 page for the whole site: an address under /<repo>/app/ (a reload, a link to /login) is the app's,
+# anything else the landing page's
+python3 - "$ROOT/.pages-dist" "/$REPO/" <<'PY'
+import sys, pathlib
+d, base = pathlib.Path(sys.argv[1]), sys.argv[2]
+(d / "404.html").write_text(f"""<!doctype html><meta charset="utf-8"><script>
+(function () {{
+  var app = location.pathname.indexOf({base + "app/"!r}) === 0;
+  var x = new XMLHttpRequest(); x.open("GET", app ? {base + "app/index.html"!r} : {base + "index.html"!r}, false); x.send();
+  document.open(); document.write(x.responseText); document.close();
+}})();
+</script>""", encoding="utf-8")
+PY
 TMP="$(mktemp -d)"; rmdir "$TMP"
 # a worktree of this clone, so the push uses the same credentials (Actions' checkout token, or yours)
 if git -C "$ROOT" ls-remote --exit-code origin gh-pages >/dev/null 2>&1; then

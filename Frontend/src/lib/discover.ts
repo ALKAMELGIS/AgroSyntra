@@ -42,6 +42,7 @@ export function showOffline(retry: () => void): void {
       <h1 style="font-weight:500;font-size:28px;margin:0 0 12px">AgroSyntra</h1>
       <p style="color:#525252;line-height:1.55;margin:0 0 24px">The AgroSyntra server is not reachable right now. Open AgroSyntra on the computer (or wait for the cloud server to start), then try again.</p>
       <button id="ags-retry" style="height:44px;padding:0 20px;border:0;border-radius:10px;background:#17824B;color:#fff;font-size:15px">Try again</button>
+      <a href="?demo=1" style="margin-inline-start:16px;color:#17824B;font-size:15px">Open the demo</a>
     </div></div>`;
   document.getElementById("ags-retry")!.addEventListener("click", retry);
 }
