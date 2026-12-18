@@ -4,7 +4,7 @@
 set -euo pipefail
 cd /opt/agrosyntra
 IP=$(curl -fsS http://169.254.169.254/hetzner/v1/metadata/public-ipv4 2>/dev/null || curl -fsS https://api.ipify.org)
-DOMAIN="${IP//./-}.sslip.io"   # sslip.io: a name for this IP, so Caddy can get a real HTTPS certificate
+DOMAIN="${DOMAIN:-${IP//./-}.sslip.io}"   # your own domain (Hostinger: DOMAIN=farm.example bash …), else sslip.io: a name for this IP
 
 if [ ! -f .env ]; then
   {

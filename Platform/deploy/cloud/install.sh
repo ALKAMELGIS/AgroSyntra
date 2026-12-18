@@ -39,6 +39,16 @@ grep -q '^STORAGE_DIR=' .env || echo "STORAGE_DIR=/var/lib/agrosyntra/storage" >
 install -m 644 Platform/deploy/cloud/systemd/* /etc/systemd/system/
 install -m 644 Platform/deploy/cloud/Caddyfile /etc/caddy/Caddyfile
 install -d /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironment=DOMAIN=%s\n' "$(env_get DOMAIN)" > /etc/systemd/system/caddy.service.d/agrosyntra.conf
+# Caddy's site addresses: DOMAIN, plus SITE_ALIASES (e.g. "www.farm.example") when set
+SITES="$(env_get DOMAIN)"; [ -n "$(env_get SITE_ALIASES)" ] && SITES="$SITES, $(env_get SITE_ALIASES)"
+printf '[Service]\nEnvironment="DOMAIN=%s"\n' "$SITES" > /etc/systemd/system/caddy.service.d/agrosyntra.conf
+# firewall: only SSH (whatever port sshd listens on), HTTP and HTTPS
+if command -v ufw >/dev/null || apt-get install -y -qq ufw >/dev/null; then
+  for p in $(ss -tlnpH 2>/dev/null | awk '/sshd/ {n=split($4,a,":"); print a[n]}' | sort -u) 22; do ufw allow "$p/tcp" >/dev/null; done
+  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
+  ufw status | grep -q "Status: active" || ufw --force enable >/dev/null
+fi
+# the update log does not grow without end
+printf '/var/log/agrosyntra-update.log {\n  weekly\n  rotate 8\n  compress\n  missingok\n  notifempty\n  copytruncate\n}\n' > /etc/logrotate.d/agrosyntra
 systemctl daemon-reload
 systemctl enable agrosyntra-api.service agrosyntra-renewals.timer agrosyntra-backup.timer agrosyntra-update.timer >/dev/null 2>&1
