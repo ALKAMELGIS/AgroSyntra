@@ -68,7 +68,10 @@ def plan(db: Session, field_id: uuid.UUID) -> dict:
     # rows that outlive the field (or rows of other fields pointing at what goes): their link is cleared
     for t, col, parent, mode in edges:
         if mode != "CASCADE" and ids.get(parent):
-            n = db.scalar(select(func.count()).select_from(t).where(t.c[col].in_(ids[parent]), ~t.c.id.in_(ids.get(t.name) or {None})))
+            cond = [t.c[col].in_(ids[parent])]
+            if ids.get(t.name):  # "id NOT IN (NULL)" is never true in SQL: only exclude when there are rows to exclude
+                cond.append(~t.c.id.in_(ids[t.name]))
+            n = db.scalar(select(func.count()).select_from(t).where(*cond))
             if n:
                 nulls.append((t, col, ids[parent]))
     return {"delete": ids, "set_null": nulls}

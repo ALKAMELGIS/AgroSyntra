@@ -22,6 +22,7 @@ cross-farm access. Repeat it with `REVIEW=1 npx playwright test review-walk` (Pl
 | B2 | Hostinger | owner | The server could only take a `<ip>.sslip.io` address; no firewall; no way back to an earlier version | P1 | fixed: `Platform/deploy/hostinger` (own domain + www, ufw, rollback, log rotation) |
 | B3 | Team | grower, phone | A long e-mail pushed the Leave button out of the table; the address showed twice when there was no name | P2 | fixed, test `team-phone.spec.ts` |
 | B4 | Tests | — | The irrigation API test failed every winter (Hargreaves ET0 follows the sun) | P3 | fixed |
+| B6 | Fields | farmer | Deleting a field on PostgreSQL could leave machines and other records pointing at it (`NOT IN (NULL)` matched nothing); CI was red for it | P1 | fixed, `test_machine_has_its_own_field` |
 | B5 | Dashboard | any | Weather answers 502 when Open-Meteo cannot be reached; the page stays usable, the strip is empty | P3 | open: show "weather unavailable" |
 
 ## Test debt (the product works; the tests are out of date)
@@ -37,4 +38,4 @@ cross-farm access. Repeat it with `REVIEW=1 npx playwright test review-walk` (Pl
    (`indices-catalog`, `superres`, `weather-panel`, `weather-report`, `zones-view`, OpenLandMap). They pass on a
    machine with internet.
 
-Server tests: run them against a database (`TEST_DATABASE_URL=sqlite:////tmp/t.db pytest`); without one most are skipped.
+Server tests: 260 pass on PostgreSQL + PostGIS (as on Hostinger) and on SQLite. Without a database (`TEST_DATABASE_URL`) most are skipped.
