@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes the landing page to GitHub Pages without GitHub Actions:
-# builds Landing/ for https://<owner>.github.io/<repo>/ and commits the result to the gh-pages branch
+# builds Frontend/site/ for https://<owner>.github.io/<repo>/ and commits the result to the gh-pages branch
 # (Pages source: "Deploy from a branch" → gh-pages / root). Safe to repeat; history is kept (no force push).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -10,7 +10,7 @@ REPO="$(basename "${REMOTE%.git}")"; [ "$REPO" = "agrosyntra" ] && REPO="AgroSyn
 if [ -f "$ROOT/.env" ]; then echo "pages: $ROOT/.env exists (keys would go into the public build) - run this in GitHub Actions or a clean clone"; exit 1; fi
 # Landing at /<repo>/; Sign in / Start open the real app at /<repo>/app/, which finds the AgroSyntra server the way the
 # phone app does (the computer's link or the cloud server); with no server up it offers the recorded demo.
-cd "$ROOT/Landing"
+cd "$ROOT/Frontend/site"
 [ -d node_modules ] || npm ci
 VITE_APP_URL="/$REPO/app" npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
 # The web app at /<repo>/app/ (?demo=1: recorded data, nothing saved)

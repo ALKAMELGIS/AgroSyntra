@@ -1,7 +1,7 @@
 # Syntra UI — design system
 
 Single source of truth: [`Frontend/design-tokens/tokens.json`](../../Frontend/design-tokens/tokens.json). Run `node Frontend/design-tokens/build.mjs`
-to regenerate `Frontend/src/design-system/tokens.{css,ts}`, `Landing/src/tokens.css` and
+to regenerate `Frontend/src/design-system/tokens.{css,ts}`, `Frontend/site/src/tokens.css` and
 `Mobile/flutter/lib/core/theme/tokens.dart`.
 
 ## Identity

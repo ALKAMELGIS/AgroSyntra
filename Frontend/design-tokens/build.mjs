@@ -47,7 +47,7 @@ function dart() {
 const targets = [
   [join(root, "Frontend/src/design-system/tokens.css"), cssVars()],
   [join(root, "Frontend/src/design-system/tokens.ts"), tsRamps()],
-  [join(root, "Landing/src/tokens.css"), cssVars()],
+  [join(root, "Frontend/site/src/tokens.css"), cssVars()],
   [join(root, "Mobile/flutter/lib/core/theme/tokens.dart"), dart()],
 ];
 for (const [file, content] of targets) {

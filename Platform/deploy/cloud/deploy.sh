@@ -21,7 +21,7 @@ npm_ci() { local h; h=$(sha256sum package-lock.json | cut -c1-16); [ "$(cat node
 (cd Frontend && npm_ci && NODE_OPTIONS=--max-old-space-size=3072 VITE_API_URL="" VITE_SITE_URL="" VITE_BASEMAP_URL="$(env_get VITE_BASEMAP_URL)" \
   VITE_BASEMAP_ATTRIBUTION="$(env_get VITE_BASEMAP_ATTRIBUTION)" VITE_DEFAULT_BASEMAP="$(env_get VITE_DEFAULT_BASEMAP)" \
   VITE_MAPBOX_ACCESS_TOKEN="$(env_get VITE_MAPBOX_ACCESS_TOKEN)" npm run build --silent)
-(cd Landing && npm_ci && VITE_API_URL="" VITE_APP_URL="/" npx tsc -b && VITE_API_URL="" VITE_APP_URL="/" npx vite build --base /site/ --logLevel error)
+(cd Frontend/site && npm_ci && VITE_API_URL="" VITE_APP_URL="/" npx tsc -b && VITE_API_URL="" VITE_APP_URL="/" npx vite build --base /site/ --logLevel error)
 
 # the data of an old Docker server, once, before the new API starts
 if [ ! -f "$MARK" ] && command -v docker >/dev/null && docker ps -a --format '{{.Names}}' | grep -qx 'agrosyntra-db-1'; then
@@ -29,7 +29,7 @@ if [ ! -f "$MARK" ] && command -v docker >/dev/null && docker ps -a --format '{{
 fi
 
 rsync -a --delete Frontend/dist/ /var/www/agrosyntra/app/
-rsync -a --delete Landing/dist/ /var/www/agrosyntra/site/
+rsync -a --delete Frontend/site/dist/ /var/www/agrosyntra/site/
 systemctl start agrosyntra-migrate.service          # alembic upgrade head (waits until it is done)
 systemctl restart agrosyntra-api.service
 for _ in $(seq 60); do curl -fs http://127.0.0.1:8000/health >/dev/null && break; sleep 2; done

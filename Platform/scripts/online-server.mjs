@@ -1,5 +1,5 @@
 // Serves AgroSyntra on one address for the online link (Platform/scripts/phone-link.ps1 opens a tunnel to it):
-//   /            the public site (landing page), built with base /site/ (Landing/dist-online)
+//   /            the public site (landing page), built with base /site/ (Frontend/site/dist-online)
 //   /site/...    the site's files and its pages (privacy, terms, cookies)
 //   /api/...     forwarded to the API on this computer (streams too: the Advisor's live progress)
 //   anything else  the web app (Frontend/dist-phone), its routes falling back to its index.html
@@ -14,7 +14,7 @@ const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const PORT = Number(process.argv[2] || 5180);
 const API = new URL(process.argv[3] || "http://127.0.0.1:8000");
 const APP = join(root, "Frontend", "dist-phone");
-const SITE = join(root, "Landing", "dist-online");
+const SITE = join(root, "Frontend", "site", "dist-online");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",

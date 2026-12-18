@@ -73,23 +73,24 @@ function Need-Install([string]$dir) {
   }
   return $false
 }
-# the folders were reorganised (HomePage -> Landing, AndroidApp -> Mobile\android, scripts/deploy/docs/e2e/ML -> Platform).
+# the folders were reorganised (HomePage -> Landing -> Frontend\site, AndroidApp -> Mobile\android, scripts/deploy/docs/e2e/ML -> Platform).
 # Git moves the code; what Git does not track stays behind in the old folders: packages are carried over (no
 # reinstall), the rest goes to .local\old-folders (nothing is deleted), and the Windows shortcuts are pointed at the new
 # launcher. Does nothing on a folder that already has the new layout.
 function Move-Layout {
-  $carry = @{ 'HomePage\node_modules' = 'Landing\node_modules'; 'HomePage\dist-online' = 'Landing\dist-online'; 'e2e\node_modules' = 'Platform\e2e\node_modules' }
+  # the site's dev server was started inside HomePage or Landing: it keeps that folder open (and serves files that are gone)
+  if ((Test-Path (Join-Path $root 'HomePage')) -or (Test-Path (Join-Path $root 'Landing'))) {
+    Get-NetTCPConnection -LocalPort 5174 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+  }
+  $carry = @{ 'HomePage\node_modules' = 'Frontend\site\node_modules'; 'HomePage\dist-online' = 'Frontend\site\dist-online';
+              'Landing\node_modules' = 'Frontend\site\node_modules'; 'Landing\dist-online' = 'Frontend\site\dist-online'; 'e2e\node_modules' = 'Platform\e2e\node_modules' }
   foreach ($k in $carry.Keys) {
     $from = Join-Path $root $k; $to = Join-Path $root $carry[$k]
     if ((Test-Path $from) -and -not (Test-Path $to)) { try { Move-Item $from $to -ErrorAction Stop; Write-Host "Moved $k to $($carry[$k])" } catch { } }
   }
-  # the site's dev server was started inside HomePage: it keeps that folder open (and serves files that are gone)
-  if (Test-Path (Join-Path $root 'HomePage')) {
-    Get-NetTCPConnection -LocalPort 5174 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-    Start-Sleep -Seconds 2
-  }
   $old = Join-Path $root '.local\old-folders'
-  foreach ($d in 'HomePage', 'AndroidApp', 'DesignSystem', 'ML', 'e2e', 'docs', 'deploy', 'scripts', 'AgroSyntra-update', 'Mobile\build', 'Mobile\.dart_tool') {
+  foreach ($d in 'HomePage', 'Landing', 'AndroidApp', 'DesignSystem', 'ML', 'e2e', 'docs', 'deploy', 'scripts', 'AgroSyntra-update', 'Mobile\build', 'Mobile\.dart_tool') {
     $p = Join-Path $root $d
     if (-not (Test-Path $p)) { continue }
     if (& git -C $root ls-files -- ($d -replace '\\', '/') 2>$null) { continue }  # still holds tracked files: not a leftover
@@ -109,7 +110,7 @@ function Move-Layout {
   }
 }
 try { Move-Layout } catch { }
-$installs = @('Frontend', 'Landing') | Where-Object { Need-Install $_ }
+$installs = @('Frontend', 'Frontend\site') | Where-Object { Need-Install $_ }
 
 # automatic updates from GitHub (set up once with Platform\scripts\auto-update.ps1): keep its hidden watcher running
 function Start-Updater {
@@ -214,7 +215,7 @@ Pop-Location
 
 # 3) dependencies for the two web apps: install when any package is missing (also after an update adds one), and
 #    restart that app's dev server so it picks the new packages up
-$ports = @{ 'Frontend' = 5173; 'Landing' = 5174 }
+$ports = @{ 'Frontend' = 5173; 'Frontend\site' = 5174 }
 foreach ($d in $installs) {
   Write-Host "Installing packages for $d..."
   Push-Location $d; npm install --no-audit --no-fund; Pop-Location
@@ -255,7 +256,7 @@ foreach ($port in 5173, 5174) {
   if ($l -and -not ($l | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' })) { $l | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
 }
 if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 0.0.0.0 --port 5173' 'web.log' }
-if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\Landing" 'npm run dev -- --host 0.0.0.0' 'site.log' }
+if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\Frontend\site" 'npm run dev -- --host 0.0.0.0' 'site.log' }
 
 # the address to type in the phone app (it can also find it by itself)
 $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |

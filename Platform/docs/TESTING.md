@@ -35,11 +35,11 @@ Checks against the running platform: health, OpenAPI, SPA + deep links, landing 
 register → field → credits, live Sentinel-2 NDVI, PNG from storage, weather, owner CLI, admin RBAC, per-platform
 usage, renewals, Alembic head.
 
-## Frontend & Landing
+## Frontend (app and site)
 
 ```bash
 cd Frontend && npm run typecheck && npm test && npm run build
-cd Landing && npm run build
+cd Frontend/site && npm run build
 ```
 
 ## Mobile

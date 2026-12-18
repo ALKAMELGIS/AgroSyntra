@@ -1,6 +1,6 @@
 # Project structure
 
-Five folders, one job each. Everything else at the top level is a launcher or a settings file.
+Four folders, one job each: Frontend (what people see), Backend (the server), Mobile (the phone apps), Platform (how it runs and ships). Everything else at the top level is a launcher or a settings file.
 
 ```
 AgroSyntra/
@@ -26,9 +26,8 @@ AgroSyntra/
 │   │   ├── lib/             API client, auth, formatting, i18n (Arabic), hooks
 │   │   └── demo/ scene/     the guided demo and the 3D tree scene
 │   ├── public/              static files (brand, service worker, plant models)
-│   └── design-tokens/       tokens.json → generated CSS/TS/Dart (node Frontend/design-tokens/build.mjs)
-│
-├── Landing/                 the public landing page: product, pricing, legal pages (React · TypeScript · Vite)
+│   ├── design-tokens/       tokens.json → generated CSS/TS/Dart (node Frontend/design-tokens/build.mjs)
+│   └── site/                the public landing page: product, pricing, legal pages (its own package · Vite)
 │
 ├── Mobile/
 │   ├── android/             the Android app (WebView shell that finds the server by itself)
@@ -36,7 +35,7 @@ AgroSyntra/
 │
 ├── Platform/                everything that runs, ships or checks the product
 │   ├── scripts/             Windows launcher, auto-update, online link (start-all.ps1, phone-link.ps1 …)
-│   ├── deploy/              cloud server (deploy/cloud) and backups (deploy/backup)
+│   ├── deploy/              cloud server (deploy/cloud), Hostinger (deploy/hostinger), backups (deploy/backup), GitHub Pages (pages.sh)
 │   ├── docs/                architecture, API, deployment, security, testing, launch and scaling plans
 │   ├── e2e/                 Playwright tests (desktop, tablet, phone; English and Arabic)
 │   └── ml/                  training of the plant-disease models shipped in Frontend/public/models
@@ -55,7 +54,7 @@ AgroSyntra/
 | A screen of the app | `Frontend/src/features/<area>/` |
 | Colours, spacing, fonts | `Frontend/design-tokens/tokens.json`, then run its `build.mjs` |
 | An Arabic translation | `Frontend/src/lib/i18n-ar.ts` |
-| The landing page | `Landing/src/Home.tsx` |
+| The landing page | `Frontend/site/src/Home.tsx` |
 | How Windows starts it | `Platform/scripts/start-all.ps1` |
 | The cloud server | `Platform/deploy/cloud/` |
 

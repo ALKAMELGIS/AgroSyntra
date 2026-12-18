@@ -44,14 +44,14 @@ $front = Join-Path $root 'Frontend'
 $dist = Join-Path $front 'dist-phone'
 $stampFile = Join-Path $root '.local\phone-build.txt'
 function Source-Stamp {
-  $site = Join-Path $root 'Landing'
+  $site = Join-Path $root 'Frontend\site'
   $files = @(Get-ChildItem (Join-Path $front 'src'), (Join-Path $front 'public'), (Join-Path $site 'src'), (Join-Path $site 'public') -Recurse -File -ErrorAction SilentlyContinue) +
     @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'vite.config.ts'), (Join-Path $site 'package.json'), (Join-Path $site 'vite.config.ts'), (Join-Path $root 'Platform\scripts\online-server.mjs') -ErrorAction SilentlyContinue)
   "$(($files | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)-$($files.Count)"
 }
 function Build-App {
   $stamp = Source-Stamp
-  $siteDist = Join-Path $root 'Landing\dist-online'
+  $siteDist = Join-Path $root 'Frontend\site\dist-online'
   if ((Test-Path (Join-Path $dist 'index.html')) -and (Test-Path (Join-Path $siteDist 'index.html')) -and (Get-Content $stampFile -ErrorAction SilentlyContinue) -eq $stamp) { return $false }
   Log 'Building the app and the site for the online link...'
   # the app's home links lead to the site at /site/ on the same address; the site's Sign in leads to the app's /login
@@ -59,7 +59,7 @@ function Build-App {
   & cmd.exe /c "set VITE_SITE_URL=/site&& npx vite build --outDir dist-phone --emptyOutDir > ""$logs\phone-build.log"" 2>&1"
   $ok = $LASTEXITCODE -eq 0
   Pop-Location
-  Push-Location (Join-Path $root 'Landing')
+  Push-Location (Join-Path $root 'Frontend\site')
   & cmd.exe /c "set VITE_APP_URL=/&& set VITE_API_URL=&& npx vite build --base /site/ --outDir dist-online --emptyOutDir > ""$logs\site-build.log"" 2>&1"
   if ($LASTEXITCODE -ne 0) { Log 'Site build failed (see site-build.log): the link opens the sign-in page.' }
   Pop-Location

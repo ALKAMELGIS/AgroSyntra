@@ -12,7 +12,7 @@ AgroSyntra/
 │   ├── alembic/        migrations
 │   └── tests/          pytest (real PostGIS)
 ├── Frontend/       React 18 · TypeScript · Vite · MapLibre GL — farmer/agronomist workspace + /admin owner panel
-├── Landing/        React · TypeScript · Vite — public landing page (pricing from API)
+├── Frontend/site/        React · TypeScript · Vite — public landing page (pricing from API)
 ├── Mobile/         android/ (WebView app) · flutter/ (Android & iOS field app)
 ├── Platform/       scripts · deploy · docs · e2e · ml  (design tokens: Frontend/design-tokens)
 ```

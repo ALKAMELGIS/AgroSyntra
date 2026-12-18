@@ -1,4 +1,4 @@
-# Publishes the landing page (Landing/) to GitHub Pages through the gh-pages branch.
+# Publishes the landing page (Frontend/site/) to GitHub Pages through the gh-pages branch.
 # Pages source: Settings ▸ Pages ▸ "Deploy from a branch" ▸ gh-pages / (root).
 # The same script runs by hand when Actions cannot run (billing, outage):  bash Platform/deploy/pages.sh
 name: Publish landing to gh-pages
@@ -6,7 +6,7 @@ name: Publish landing to gh-pages
 on:
   push:
     branches: ["main"]
-    paths: ["Landing/**", "Frontend/**", "Platform/deploy/pages.sh", ".github/workflows/static.yml"]
+    paths: ["Frontend/site/**", "Frontend/**", "Platform/deploy/pages.sh", ".github/workflows/static.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
-            Landing/package-lock.json
+            Frontend/site/package-lock.json
             Frontend/package-lock.json
       - name: Build and commit to gh-pages
         run: |

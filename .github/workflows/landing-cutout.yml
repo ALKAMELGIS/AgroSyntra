@@ -1,5 +1,5 @@
-# Light theme: cuts the branch photographs out of their black ground (Landing/scripts/branch-cutout.py).
-# Run by hand; the results go to the branch landing-region for review, then into Landing/public/story.
+# Light theme: cuts the branch photographs out of their black ground (Frontend/site/scripts/branch-cutout.py).
+# Run by hand; the results go to the branch landing-region for review, then into Frontend/site/public/story.
 name: Landing cutout
 
 on:
@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "rembg[cpu]" pillow numpy
-      - run: python Landing/scripts/branch-cutout.py out
+      - run: python Frontend/site/scripts/branch-cutout.py out
       - name: Publish the results to the landing-region branch
         run: |
           cd out

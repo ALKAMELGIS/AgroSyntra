@@ -7,8 +7,7 @@ with multi-tenant accounts, subscriptions, a credit wallet and an owner admin pa
 | Folder | What | Stack |
 |---|---|---|
 | [`Backend/`](Backend) | REST API, GIS & remote-sensing engine, billing | FastAPI · SQLAlchemy 2 · PostGIS · rasterio |
-| [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel | React 18 · TypeScript · Vite · MapLibre GL |
-| [`Landing/`](Landing) | Public landing page (live pricing, legal pages) | React · TypeScript · Vite |
+| [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel; [`Frontend/site/`](Frontend/site) the public landing page | React 18 · TypeScript · Vite · MapLibre GL |
 | [`Mobile/`](Mobile) | Android app and Flutter field app | Android · Flutter |
 | [`Platform/`](Platform) | Launch scripts, deployment, docs, end-to-end tests, ML training | PowerShell · Bash · Playwright |
 
@@ -33,7 +32,7 @@ alembic upgrade head && uvicorn app.main:app --reload
 # web (proxies /api to :8000)
 cd Frontend && npm install && npm run dev
 # landing page
-cd Landing && npm install && npm run dev
+cd Frontend/site && npm install && npm run dev
 ```
 
 ## Documentation

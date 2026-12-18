@@ -1,6 +1,6 @@
-# Reads the open satellite data for the landing's platform cards (Landing/scripts/pivot-region.py).
+# Reads the open satellite data for the landing's platform cards (Frontend/site/scripts/pivot-region.py).
 # Run by hand: Actions ▸ Landing region ▸ Run workflow. The results go to the branch landing-region (only the out/
-# folder, one commit per run) to review; the chosen files are then copied into Landing/ on main.
+# folder, one commit per run) to review; the chosen files are then copied into Frontend/site/ on main.
 name: Landing region
 
 on:
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install rasterio numpy pillow requests scikit-image
-      - run: python Landing/scripts/pivot-region.py ${{ inputs.mode }} out ${{ inputs.bbox }} ${{ inputs.scene }}
+      - run: python Frontend/site/scripts/pivot-region.py ${{ inputs.mode }} out ${{ inputs.bbox }} ${{ inputs.scene }}
         env:
           REVIEW: ${{ inputs.review }}
       - name: Publish the results to the landing-region branch
