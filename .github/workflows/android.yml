@@ -20,8 +20,8 @@ jobs:
         working-directory: Frontend/site
         env: { VITE_APP_URL: "https://app.agrosyntra.invalid", VITE_API_URL: "https://app.agrosyntra.invalid" }
         run: |
-          npm ci && npx vite build --base /site/ --outDir ../Mobile/android/app/src/main/assets/site --emptyOutDir
-          python3 ../Platform/scripts/plans-json.py ../Mobile/android/app/src/main/assets/site/plans.json
+          npm ci && npx vite build --base /site/ --outDir ../../Mobile/android/app/src/main/assets/site --emptyOutDir
+          python3 ../../Platform/scripts/plans-json.py ../../Mobile/android/app/src/main/assets/site/plans.json
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }  # AGP 8.10 (Android 16 / API 36) needs Gradle 8.11.1+
       - name: Build
@@ -64,8 +64,8 @@ jobs:
         working-directory: Frontend/site
         env: { VITE_APP_URL: "https://app.agrosyntra.invalid", VITE_API_URL: "https://app.agrosyntra.invalid" }
         run: |
-          npm ci && npx vite build --base /site/ --outDir ../Mobile/android/app/src/main/assets/site --emptyOutDir
-          python3 ../Platform/scripts/plans-json.py ../Mobile/android/app/src/main/assets/site/plans.json
+          npm ci && npx vite build --base /site/ --outDir ../../Mobile/android/app/src/main/assets/site --emptyOutDir
+          python3 ../../Platform/scripts/plans-json.py ../../Mobile/android/app/src/main/assets/site/plans.json
       - uses: gradle/actions/setup-gradle@v4
         if: env.HAS_KEY == 'true'
         with: { gradle-version: "8.14.3" }
