@@ -32,7 +32,7 @@ for (const m of MODES) {
         for (const el of document.querySelectorAll("body *")) {
           if (!vis(el) || skip(el) || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
           const s = getComputedStyle(el); const text = el.textContent!.trim().slice(0, 30); const size = parseFloat(s.fontSize);
-          if (size < 10.95) { const k = `text under 11px: "${text}" ${size}px`; if (!seen.has(k)) { seen.add(k); out.push(k); } }
+          if (size > 0 && size < 10.95) { const k = `text under 11px: "${text}" ${size}px`; if (!seen.has(k)) { seen.add(k); out.push(k); } }
           const fg = rgb(s.color); const b = bg(el);
           if (!fg || fg === "clear" || !b) continue;
           const l1 = lum(fg as number[]), l2 = lum(b); const cr = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);

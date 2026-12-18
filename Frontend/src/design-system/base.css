@@ -3,15 +3,16 @@
 /* ---------- semantic theme: luxury white (default) and luxury black glass ([data-theme="dark"]).
    Two colours only — white/ink neutrals and the brand green. No gradients or glows on controls. */
 :root {
-  --bg: #F7F8F7;
-  --surface: #FFFFFF;
-  --surface-2: #FBFBFA;
-  --surface-sunken: #F1F3F2;
-  --border: #E5E8E6;
-  --border-strong: #D0D6D2;
-  --text: #0E1210;
-  --text-2: #4E5853;
-  --text-3: #66706B;
+  /* the landing's warm paper and ink (Frontend/site/src/home.css), so the site, sign-in and the app are one palette */
+  --bg: #EFEEEA;
+  --surface: #F7F6F2;
+  --surface-2: #FBFAF7;
+  --surface-sunken: #E8E7E2;
+  --border: rgba(14, 18, 16, .09);
+  --border-strong: rgba(14, 18, 16, .17);
+  --text: #121412;
+  --text-2: #4C504B;
+  --text-3: #5F635D;
   --accent: var(--c-green-600);
   --accent-strong: var(--c-green-700);
   --accent-soft: var(--c-green-50);
@@ -30,15 +31,16 @@
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #0A0C0B;
-  --surface: #121614;
-  --surface-2: #161A18;
-  --surface-sunken: #0E1110;
-  --border: rgba(255, 255, 255, .08);
-  --border-strong: rgba(255, 255, 255, .14);
-  --text: #EEF1EF;
-  --text-2: #A9B2AD;
-  --text-3: #7D8782;
+  /* the landing's warm graphite */
+  --bg: #0C0D0C;
+  --surface: #151716;
+  --surface-2: #1B1D1C;
+  --surface-sunken: #101211;
+  --border: rgba(237, 237, 232, .08);
+  --border-strong: rgba(237, 237, 232, .16);
+  --text: #EDEDE8;
+  --text-2: #B3B5AE;
+  --text-3: #8A8D86;
   --accent: #3FA772;
   --accent-strong: #6CC395;
   --accent-soft: rgba(63, 167, 114, .14);
@@ -105,10 +107,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .btn:active { transform: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--accent-strong); }
-[data-theme="dark"] .btn-primary { background: var(--c-green-600); }
-[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: var(--c-green-500); }
+/* the landing's ink pill: near-black on paper, off-white on graphite. Green is kept for data (NDVI, status, map). */
+.btn-primary { background: var(--text); color: var(--bg); }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
 .btn-secondary:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-2); }
 .btn-ghost { background: transparent; color: var(--text-2); }
@@ -523,3 +524,17 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 .ix-filter-sw i { width: 10px; height: 10px; border-radius: 3px; margin: 0; }
 .ix-filter-chip.has-ha > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ix-filter-chip.has-ha > span.num { font-variant-numeric: tabular-nums; }
+
+
+/* ---------- one brand with the landing (design B): its typeface, pill buttons, round icon buttons, softer shapes (the side rail keeps its own look) */
+:root {
+  --font-display: 'Geologica', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Geologica', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+h1 { font-weight: 500; letter-spacing: -0.03em; }
+[dir="rtl"] h1 { letter-spacing: 0; }
+.btn { border-radius: 999px; }
+.btn-icon, .btn-sm.btn-icon { border-radius: 50%; }
+.card, .card-flat, .table-wrap { border-radius: 20px; }
+.card-flat > .card-head { border-radius: 20px 20px 0 0; }
+.input, .select, .textarea { border-radius: 12px; }
