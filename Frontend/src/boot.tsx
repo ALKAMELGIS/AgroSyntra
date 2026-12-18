@@ -13,12 +13,22 @@ import { i18nReady, initI18n } from "./lib/i18n";
 window.addEventListener("vite:preloadError", (e) => { if (reloadIfStale(String((e as Event & { payload?: Error }).payload?.message ?? "dynamically imported module"))) e.preventDefault(); });
 
 installErrorReporting();
-initI18n();
 
-try {
-  const t = localStorage.getItem("ags.theme");
-  if (t) document.documentElement.dataset.theme = t;
-} catch { /* storage unavailable */ }
+// one theme for the landing, the sign-in page and the app: dark unless the person chose light. The landing passes its
+// theme and language in the link (?theme=, ?lang=), so they hold even when the site and the app are on different addresses.
+{
+  const q = new URLSearchParams(location.search);
+  const qt = q.get("theme"), ql = q.get("lang");
+  let t = "dark";
+  try {
+    if (qt === "dark" || qt === "light") localStorage.setItem("ags.theme", qt);
+    if (ql === "ar" || ql === "en") localStorage.setItem("ags.lang", ql);
+    t = localStorage.getItem("ags.theme") || "dark";
+  } catch { t = qt === "light" ? "light" : "dark"; }
+  document.documentElement.dataset.theme = t;
+  if (qt || ql) { q.delete("theme"); q.delete("lang"); history.replaceState(history.state, "", location.pathname + (q.toString() ? `?${q}` : "") + location.hash); }
+}
+initI18n();
 
 // offline: app shell + basemap tiles cached by the service worker (production builds only — Vite dev serves modules live)
 if (import.meta.env.PROD && import.meta.env.BASE_URL === "/" && "serviceWorker" in navigator && !(window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__) {

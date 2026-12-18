@@ -19,7 +19,10 @@ export function demoSrc(theme: string, lang: string) {
 /** The public site (GitHub Pages) has no server yet: Sign in / Start open the demo until VITE_APP_URL names the hosted app. */
 export const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "1";
 export function appHref(path: string, theme: string, lang: string) {
-  return PUBLIC_DEMO ? demoSrc(theme, lang === "ar" ? "ar" : "en") : `${APP}${path}`;
+  if (PUBLIC_DEMO) return demoSrc(theme, lang === "ar" ? "ar" : "en");
+  // the app opens in the landing's theme and language (it may be on another address, with its own storage)
+  const q = `theme=${theme === "light" ? "light" : "dark"}&lang=${lang === "ar" ? "ar" : "en"}`;
+  return `${APP}${path}${path.includes("?") ? "&" : "?"}${q}`;
 }
 
 /** Steps a tour on a timer; pauses while `hold` is true and when reduced motion is requested. */

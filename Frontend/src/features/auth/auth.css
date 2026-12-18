@@ -72,3 +72,41 @@
 .auth-logo { display: inline-flex; text-decoration: none; }
 @media (pointer: coarse) { .auth-remember { min-height: 44px; } .auth-home { min-height: 44px; } }
 .auth-legal { text-align: center; font-size: 13px; line-height: 1.5; margin: 0; }
+
+/* ---------- design B: the landing's picture and line beside the form; dark by default like the landing */
+.auth-hero { background: #0b0d0c !important; border-right-color: rgba(255, 255, 255, .06); }
+.auth-photo { position: absolute; inset: 0; background: url(/auth/bloom.webp) 38% 50% / cover no-repeat; }
+.auth-photo::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, .55) 100%); }
+.auth-hero-copy { top: auto; bottom: 56px; }
+.auth-hero h1 { color: #fff; font-weight: 700; font-size: clamp(36px, 3.6vw, 58px); line-height: 1.02; letter-spacing: -0.035em; }
+.auth-hero h1 span { display: block; color: rgba(255, 255, 255, .55); }
+[dir="rtl"] .auth-hero h1 { line-height: 1.25; letter-spacing: 0; }
+[data-theme="light"] .auth-hero { background: #F2F1ED !important; border-right-color: var(--border); }
+[data-theme="light"] .auth-photo { background-image: url(/auth/bloom-l.webp); background-size: cover; background-position: 32% 100%; }
+[data-theme="light"] .auth-hero-copy { top: 48px; bottom: auto; } /* light: the branch runs low, the line sits in the open sky above it */
+[data-theme="light"] .auth-photo::after { display: none; }
+[data-theme="light"] .auth-hero h1 { color: var(--text); }
+[data-theme="light"] .auth-hero h1 span { color: var(--text-3); }
+/* round glass icons like the landing's bar: language, theme */
+.auth-tools { display: flex; gap: 8px; }
+.auth-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+.auth-ic:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.auth-ic:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+/* the main button is the landing's pill: off-white on dark, ink on light */
+.auth-card .btn-primary { border-radius: 999px; background: var(--text); color: var(--surface); }
+.auth-card .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 86%, var(--surface)); }
+.auth-card .input { border-radius: 12px; }
+
+/* tablet and phone: the picture as a band above the form */
+@media (max-width: 1020px) {
+  .auth-hero { position: absolute; inset: 0 0 auto 0; height: 240px; display: block !important; z-index: 0; }
+  .auth-hero-copy { display: none; }
+  .auth-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .35), var(--surface) 98%); }
+  [data-theme="light"] .auth-photo::after { display: block; background: linear-gradient(180deg, transparent 40%, var(--surface) 98%); }
+  .auth-panel { padding-top: 16px; }
+  .auth-card { margin-top: 120px; background: var(--surface); }
+  .auth-top .auth-logo { color: #fff; }
+}
+@media (max-width: 480px) { .auth-hero { height: 200px; } .auth-card { margin-top: 90px; } }

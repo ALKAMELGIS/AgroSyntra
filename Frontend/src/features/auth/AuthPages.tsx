@@ -1,36 +1,31 @@
 import { HAS_SITE, SITE_URL } from "@/lib/site";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Globe, Moon, Sun } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Alert, Button, Field, Input, Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme";
 import { errorMessage } from "@/lib/hooks";
 import "./auth.css";
 
-function Scene() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let off: (() => void) | undefined;
-    let alive = true;
-    if (window.matchMedia("(max-width: 480px)").matches) return; // hidden on phones: don't download or run the 3D scene
-    import("@/scene/treeScene").then(({ mountTree }) => {
-      const dark = document.documentElement.dataset.theme === "dark";
-      if (alive && ref.current) off = mountTree(ref.current, { theme: dark ? "dark" : "light", moon: false });
-    });
-    return () => { alive = false; off?.(); };
-  }, []);
-  return <div ref={ref} className="auth-scene" />;
-}
+// the public site's first picture and line, so signing in reads as the next page of the landing
+const HERO: Record<string, [string, string]> = { en: ["See what grows", "before it shows."], ar: ["ترى ما ينمو", "قبل أن يظهر."] };
 
 function Frame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  const [theme, toggleTheme] = useTheme();
+  const ar = getLang() === "ar";
+  const [l1, l2] = HERO[ar ? "ar" : "en"];
   return (
     <div className="auth">
       <main className="auth-panel">
         <div className="auth-top">
           <a href={SITE_URL} className="auth-logo" aria-label="AgroSyntra — home"><Logo size={30} /></a>
-          <button type="button" className="auth-lang" data-no-i18n onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>{getLang() === "ar" ? "English" : "العربية"}</button>
+          <div className="auth-tools">
+            <button type="button" className="auth-ic" data-no-i18n aria-label={ar ? "English" : "العربية"} title={ar ? "English" : "العربية"} onClick={() => setLang(ar ? "en" : "ar")}><Globe size={16} /></button>
+            <button type="button" className="auth-ic" aria-label={theme === "dark" ? "Light theme" : "Dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+          </div>
         </div>
         <div className="auth-card">
           <h2>{title}</h2>
@@ -40,9 +35,9 @@ function Frame({ title, subtitle, children }: { title: string; subtitle: string;
         <p className="auth-foot subtle">© {new Date().getFullYear()} AgroSyntra</p>
       </main>
       <aside className="auth-hero" aria-hidden>
-        <Scene />
+        <div className="auth-photo" />
         <div className="auth-hero-copy">
-          <h1>Every field.<br /><span>Seen from space.</span></h1>
+          <h1>{l1}<span>{l2}</span></h1>
         </div>
       </aside>
     </div>
