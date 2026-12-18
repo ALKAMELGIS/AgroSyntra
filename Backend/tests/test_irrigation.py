@@ -35,6 +35,8 @@ def wx(monkeypatch):
         return {"days": [{"date": (start + timedelta(days=i)).isoformat(), "tmax": 41.0, "tmin": 27.0, "precipitation": 0.0} for i in range(n)]}
 
     monkeypatch.setattr(weather, "season_summary", season)
+    # the past days' ET0 comes from Hargreaves, which follows the sun's height: fixed here so the test means the same in December
+    monkeypatch.setattr(weather, "et0_hargreaves", lambda tmin, tmax, lat, day: 4.0)
 
 
 def test_irrigation_plan_schedule_log_and_alert(client, make_account, wx):
