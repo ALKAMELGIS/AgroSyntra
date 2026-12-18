@@ -18,8 +18,9 @@ from sqlalchemy import select
 
 from app.api.deps import OrgContext, get_owned, require
 from app.core.config import get_settings
-from app.core.errors import BadRequest, Conflict, NotFound
+from app.core.errors import BadRequest, Conflict, NotFound, TooManyRequests
 from app.core.permissions import Perm
+from app.core.ratelimit import limiter
 from app.db.session import SessionLocal
 from app.models import AssistantFile, Field, Note, PlantDetection
 from app.services import agent_actions, assistant, docs_ai, plant_ai, storage
@@ -57,8 +58,19 @@ class AskIn(BaseModel):
     send_photos: bool = False  # the user agreed to send attached photos to the AI service
 
 
+def _guard(ctx: OrgContext) -> None:
+    """Questions to the Advisor are limited per person per minute and per farm per day, so a loop or a shared login
+    cannot run up the AI provider's bill. Counted per API worker (in memory)."""
+    s = get_settings()
+    if not limiter.allow(f"advisor:u:{ctx.user.id}", s.assistant_rate_limit_per_minute):
+        raise TooManyRequests("Too many questions in a minute; wait a moment and ask again")
+    if not limiter.allow(f"advisor:o:{ctx.org.id}", s.assistant_daily_limit_per_org, 86_400):
+        raise TooManyRequests("This farm reached today's limit of questions to the Advisor")
+
+
 @router.post("/assistant/chat")
 def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    _guard(ctx)
     if body.field_id is not None:
         f = ctx.db.get(Field, body.field_id)
         if f is None or f.org_id != ctx.org.id:
@@ -95,6 +107,7 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
     """The same answer as /assistant/chat, streamed as server-sent events while the Advisor works: ``think`` before each
     model turn, ``step`` (run / done, with what it found and the data's date) for each data look-up, ``check`` and
     ``checked`` for the number check, then ``answer`` (the /assistant/chat body) and ``end``."""
+    _guard(ctx)
     if body.field_id is not None:
         f = ctx.db.get(Field, body.field_id)
         if f is None or f.org_id != ctx.org.id:

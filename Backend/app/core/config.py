@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     deere_environment: str = "production"  # production | sandbox
 
     login_rate_limit_per_minute: int = 10
+    # the Advisor's questions: per person per minute, and per farm (organisation) per day; caps the AI provider's bill
+    assistant_rate_limit_per_minute: int = 12
+    assistant_daily_limit_per_org: int = 400
 
     # Automatic monitoring: new Sentinel-2 images → stats + alerts, weather alerts. Runs inside the API process every
     # `monitoring_interval_hours` (one worker wins a database lock); or run `python -m app.cli monitor` from cron.

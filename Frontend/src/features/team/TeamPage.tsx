@@ -50,9 +50,9 @@ export default function TeamPage() {
           <thead><tr><th>Member</th><th>Role</th><th className="hide-sm">Joined</th><th></th></tr></thead>
           <tbody>{members.data?.map((m) => (
             <tr key={m.user_id}>
-              <td><div className="row" style={{ gap: 10 }}><span className="avatar" aria-hidden>{(m.full_name || m.email).slice(0, 1).toUpperCase()}</span><div><b>{m.full_name || m.email}</b><div className="subtle">{m.email}</div></div></div></td>
+              <td><div className="row" style={{ gap: 10 }}><span className="avatar" aria-hidden>{(m.full_name || m.email).slice(0, 1).toUpperCase()}</span><div style={{ minWidth: 0, overflowWrap: "anywhere" }}><b style={{ whiteSpace: "normal" }}>{m.full_name || m.email}</b>{m.full_name && <div className="subtle">{m.email}</div>}</div></div></td>
               <td>{can("members:manage") && m.user_id !== me?.user.id
-                ? <Select style={{ width: 160 }} value={m.role} onChange={(e) => setRole(m, e.target.value)} options={ROLES.map((r) => ({ value: r, label: titleCase(r) }))} />
+                ? <Select style={{ width: "min(160px, 32vw)" }} value={m.role} onChange={(e) => setRole(m, e.target.value)} options={ROLES.map((r) => ({ value: r, label: titleCase(r) }))} />
                 : <Badge tone="navy">{titleCase(m.role)}</Badge>}</td>
               <td className="hide-sm">{date(m.joined_at)}</td>
               <td>{(can("members:manage") || m.user_id === me?.user.id) && <Button size="sm" variant="ghost" onClick={() => remove(m)}>{m.user_id === me?.user.id ? "Leave" : "Remove"}</Button>}</td>
