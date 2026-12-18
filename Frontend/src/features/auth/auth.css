@@ -83,7 +83,9 @@
 .auth-hero h1 span { display: block; color: rgba(255, 255, 255, .55); }
 [dir="rtl"] .auth-hero h1 { line-height: 1.25; letter-spacing: 0; }
 [data-theme="light"] .auth-hero { background: #F2F1ED !important; border-right-color: var(--border); }
-[data-theme="light"] .auth-photo { background-image: url(/auth/bloom-l.webp); background-size: cover; background-position: 32% 100%; }
+/* light: the real photo (no cut-out, so no drawn edge) in a rounded frame on the paper-white page, like a print */
+[data-theme="light"] .auth-photo { inset: clamp(170px, 24vh, 230px) 40px 40px; border-radius: 28px; background-position: 40% 50%;
+  box-shadow: 0 18px 50px rgba(20, 24, 20, .16); }
 [data-theme="light"] .auth-hero-copy { top: 48px; bottom: auto; } /* light: the branch runs low, the line sits in the open sky above it */
 [data-theme="light"] .auth-photo::after { display: none; }
 [data-theme="light"] .auth-hero h1 { color: var(--text); }
@@ -104,7 +106,10 @@
   .auth-hero { position: absolute; inset: 0 0 auto 0; height: 240px; display: block !important; z-index: 0; }
   .auth-hero-copy { display: none; }
   .auth-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .35), var(--surface) 98%); }
-  [data-theme="light"] .auth-photo::after { display: block; background: linear-gradient(180deg, transparent 40%, var(--surface) 98%); }
+  /* light: the framed photo starts under the logo bar, so the logo and buttons stay on the page's own white */
+  [data-theme="light"] .auth-hero { background: transparent !important; border: 0; }
+  [data-theme="light"] .auth-photo { inset: 68px 12px 0; border-radius: 20px 20px 0 0; box-shadow: none; }
+  [data-theme="light"] .auth-photo::after { display: block; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, var(--surface) 98%); }
   .auth-panel { padding-top: 16px; }
   .auth-card { margin-top: 120px; background: var(--surface); }
   .auth-top .auth-logo { color: #fff; }
