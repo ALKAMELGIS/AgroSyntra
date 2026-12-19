@@ -38,6 +38,8 @@ type Props = {
   overlay?: Overlay;
   /** Live index filling for every field (farm map), drawn under the selected field's overlay. */
   farmOverlay?: Overlay;
+  /** play the dates: one overlay per date, all loaded first; `at` is the one shown; `onLoaded` counts the ready ones */
+  playback?: { key: string; frames: Overlay[]; at: number; onLoaded?: (n: number) => void } | null;
   zones?: ZoneLayer;
   /** A zone class picked in the legend: it stays at full colour, the others fade. */
   zoneFocus?: number | null;
@@ -282,6 +284,8 @@ export function GisMap(p: Props) {
   const [searchNear, setSearchNear] = useState<[number, number] | null>(null);
   const searchPin = useRef<maplibregl.Marker | null>(null);
   const ls = p.layerState ?? defaultLayerState;
+  const lsRef = useRef(ls);
+  lsRef.current = ls;
 
   // ---- boundary editing state (MultiPolygon rings without the closing vertex)
   const [edit, setEdit] = useState<number[][][][] | null>(null);
@@ -801,7 +805,7 @@ export function GisMap(p: Props) {
     m.addLayer({ id, type: "raster", source: id,
       paint: { "raster-opacity": (o.opacity ?? 1) * ls.imagery.opacity, "raster-fade-duration": 0, "raster-resampling": "linear" } },
     m.getLayer("zones-fill") ? "zones-fill" : undefined);
-    if (!ls.imagery.visible) m.setLayoutProperty(id, "visibility", "none");
+    if (!ls.imagery.visible || playing.current) m.setLayoutProperty(id, "visibility", "none");
     overlayIds.current = [...prev, id];
     if (!prev.length) return;
     let done = false;
@@ -819,22 +823,86 @@ export function GisMap(p: Props) {
   }, [ready, p.overlay?.url, p.overlay?.tiles?.[0], p.overlay?.corners ? JSON.stringify(p.overlay.corners) : "", p.overlay?.opacity, cfKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // farm filling (live tiles for every field)
+  // the new date is added over the old one, which goes only once the new tiles are in: never a blank map between dates
+  const farmIds = useRef<string[]>([]);
+  const farmSeq = useRef(0);
   useEffect(() => {
     if (!ready) return;
     const m = map.current!;
-    const drop = () => {
-      if (m.getLayer("farm-overlay")) m.removeLayer("farm-overlay");
-      if (m.getSource("farm-overlay")) m.removeSource("farm-overlay");
-    };
-    drop();
+    const drop = (ids: string[]) => ids.forEach((id) => { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); });
+    const prev = farmIds.current.filter((id) => m.getSource(id));
     const fo = p.farmOverlay;
-    if (!fo?.tiles?.length) return;
-    m.addSource("farm-overlay", { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
-    m.addLayer({ id: "farm-overlay", type: "raster", source: "farm-overlay", paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
-      overlayIds.current.find((id) => m.getLayer(id)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
-    if (!ls.imagery.visible) m.setLayoutProperty("farm-overlay", "visibility", "none");
-    return drop;
+    if (!fo?.tiles?.length) { drop(prev); farmIds.current = []; return; }
+    const id = `farm-overlay-${++farmSeq.current}`;
+    m.addSource(id, { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
+    m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
+      overlayIds.current.find((x) => m.getLayer(x)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
+    if (!ls.imagery.visible || playing.current) m.setLayoutProperty(id, "visibility", "none");
+    farmIds.current = [...prev, id];
+    if (!prev.length) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      m.off("sourcedata", onData);
+      window.clearTimeout(timer);
+      drop(prev);
+      farmIds.current = farmIds.current.filter((x) => !prev.includes(x));
+    };
+    const onData = (e: maplibregl.MapSourceDataEvent) => { if (e.sourceId === id && m.getSource(id) && m.isSourceLoaded(id)) finish(); };
+    m.on("sourcedata", onData);
+    const timer = window.setTimeout(finish, 6000);
   }, [ready, p.farmOverlay?.tiles?.[0], cfKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { farmIds.current = []; }, []);
+
+  // playback: every date of the period is a layer of its own, loaded in advance at opacity 0; playing only moves the
+  // opacity from one to the next (a cross-fade), so no date ever waits for its tiles or images
+  const playing = useRef(false);
+  const playIds = useRef<string[]>([]);
+  const pb = p.playback;
+  const pbKey = pb ? `${pb.key}:${cfKey}` : "";
+  useEffect(() => {
+    if (!ready || !pb?.frames.length) return;
+    const m = map.current!;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const ids = pb.frames.map((_, i) => `play-${pb.key}-${i}`.replace(/[^\w-]/g, "_"));
+    const before = m.getLayer("zones-fill") ? "zones-fill" : undefined;
+    pb.frames.forEach((o, i) => {
+      if (!o) return;
+      const id = ids[i];
+      if (o.tiles?.length) m.addSource(id, { type: "raster", tiles: o.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 10, maxzoom: liveMaxZoom(o.tileSize ?? 256) });
+      else if (o.url && o.corners) m.addSource(id, { type: "image", url: cf.colors.length ? filtered(o.url, cf.colors, cf.palette) : o.url, coordinates: overlayCoords(o.corners) });
+      else return;
+      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: reduce ? 0 : 420, delay: 0 }, "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
+    });
+    playIds.current = ids;
+    playing.current = true;
+    // the still layers step aside while it plays
+    const still = () => [...overlayIds.current, ...farmIds.current];
+    still().forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); });
+    const loaded = new Set<string>();
+    const check = () => {
+      let n = 0;
+      ids.forEach((id) => { if (!m.getSource(id) || loaded.has(id) || m.isSourceLoaded(id)) { loaded.add(id); n++; } }); // a date without an overlay is nothing to wait for
+      pb.onLoaded?.(n);
+    };
+    const onData = (e: maplibregl.MapSourceDataEvent) => { if (ids.includes(e.sourceId)) check(); };
+    m.on("sourcedata", onData);
+    const poll = window.setInterval(check, 500);
+    return () => {
+      m.off("sourcedata", onData);
+      window.clearInterval(poll);
+      ids.forEach((id) => { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); });
+      playIds.current = [];
+      playing.current = false;
+      still().forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", lsRef.current.imagery.visible ? "visible" : "none"); });
+    };
+  }, [ready, pbKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ready || !pb) return;
+    const m = map.current!;
+    playIds.current.forEach((id, i) => { if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", i === pb.at ? lsRef.current.imagery.opacity : 0); });
+  }, [ready, pbKey, pb?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // layer manager → map
   useEffect(() => {
@@ -857,8 +925,8 @@ export function GisMap(p: Props) {
       ["boolean", ["feature-state", "hover"], false], "#FFFFFF", ["get", "bulk"], "#93C5FD", "rgba(255,255,255,0.95)"]);
     m.setPaintProperty("fields-line", "line-width", ["case", ["get", "selected"], 3, ["boolean", ["feature-state", "hover"], false], 2.8, ["get", "bulk"], 2.6, 2.5]);
     m.setPaintProperty("fields-line", "line-opacity", ls.fields.opacity);
-    overlayIds.current.forEach((id) => vis(id, ls.imagery.visible));
-    vis("farm-overlay", ls.imagery.visible);
+    overlayIds.current.forEach((id) => vis(id, ls.imagery.visible && !playing.current));
+    farmIds.current.forEach((id) => vis(id, ls.imagery.visible && !playing.current));
     overlayIds.current.forEach((id) => { if (m.getLayer(id)) m.setPaintProperty(id, "raster-opacity", (p.overlay?.opacity ?? 1) * ls.imagery.opacity); });
     ["zones-fill", "zones-line", "zones-selected"].forEach((id) => vis(id, ls.zones.visible));
     m.setPaintProperty("zones-fill", "fill-opacity", p.zoneFocus != null

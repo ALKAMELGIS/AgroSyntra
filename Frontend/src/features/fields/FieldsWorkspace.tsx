@@ -43,6 +43,7 @@ import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
 import { INDEX_INFO, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
+import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -489,6 +490,27 @@ export default function FieldsWorkspace() {
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
     return () => { live = false; };
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // playing the index layer through its dates: every date's overlay is loaded on the map first, then they cross-fade
+  type Play = { key: string; label: string; frames: PlayFrame[]; overlays: import("@/gis/GisMap").Overlay[]; end: (i: number) => void; release?: () => void };
+  const [play, setPlay] = useState<Play | null>(null);
+  const [playAt, setPlayAt] = useState(0);
+  const [playLoaded, setPlayLoaded] = useState(0);
+  const startPlay = (pl: Play, at: number) => { setPlayLoaded(0); setPlayAt(Math.max(0, at)); setPlay(pl); };
+  const endPlay = (i: number) => { if (!play) return; play.end(i); play.release?.(); setPlay(null); };
+  useEffect(() => { if (play && (tool || drawing)) { play.release?.(); setPlay(null); } }, [tool, drawing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const playFarm = async () => {
+    const ds = farmDates.data?.dates ?? [];
+    if (!liveCfg || !farmFill.index || ds.length < 2) return;
+    const ix = farmFill.index;
+    const overlays = await Promise.all(ds.map(async (d) => {
+      const t = farmTiles(liveCfg, mapFields, ix, farmFill.contrast, farmId || undefined, d.date);
+      return t ? { tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize } : null;
+    }));
+    const cur = farmDate ? ds.findIndex((d) => d.date === farmDate) : -1;
+    startPlay({ key: `farm-${ix}-${farmFill.contrast}-${farmId}-${ds.length}`, label: INDEX_INFO[ix].label,
+      frames: ds.map((d) => ({ date: d.date, mean: d.mean, change: d.change })), overlays,
+      end: (i) => setFarmDate(i >= ds.length - 1 ? null : ds[i].date) }, cur >= 0 ? cur : 0);
+  };
   // farm map: open scouting notes of every field (OneSoil shows them on the overview too); click → that field's notes
   const farmNotes = useApi<import("@/lib/api").Note[]>(!selected && !tool ? "/notes?status=open" : null, [!selected && !tool]);
   useEffect(() => {
@@ -551,6 +573,7 @@ export default function FieldsWorkspace() {
                 onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; if (ghMode && ghByField.has(id)) { nav(`/greenhouses/${id}`); return; } openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing ? null : farmOverlay}
+                playback={play ? { key: play.key, frames: play.overlays, at: playAt, onLoaded: setPlayLoaded } : null}
                 zones={zonesOnMap}
                 zoneFocus={zoneFocus}
                 points={layers.points}
@@ -604,11 +627,13 @@ export default function FieldsWorkspace() {
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }} />
               )}
-              {datesOpen && farmFill.index && !selected && !tool && !drawing && (
-                <FarmDatesStrip ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
+              {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
+              {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (
+                <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
               )}
-              {dock && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} />}
+              {dock && !play && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
+                onPlay={(p, at) => startPlay({ ...p, end: (i) => { const o = p.obs[i]; if (o) { setActiveObservation(o); setIndexLayerVisible(true); } } }, at)} />}
               {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
               {split && mainMap && layers.source && <SourcePane main={mainMap} spec={layers.source} onClose={vra ? undefined : () => setSplitOn(false)} />}
               {layers.source && !split && !tool && !drawing && (

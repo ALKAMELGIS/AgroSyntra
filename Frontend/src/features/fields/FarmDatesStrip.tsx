@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { imageUrl, releaseImageUrl, type Corners, type FieldT } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
 import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
+import { PlayButton } from "./IndexPlayer";
 import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
 type FieldImage = { image_url: string; contrast_url: string | null; corners: Corners };
@@ -76,7 +77,9 @@ const dateShort = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(cu
 /** The images the farm map is calculated from, as the field's own strip shows them: one card per clear date (the
  *  farm's mean over the fields clear that day, its change, how many fields), the chosen one drawn on the map. Under it
  *  the colour mode and scale. Opened from the images button beside the farm's index pill. */
-export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading }: {
+export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading, onPlay }: {
+  /** play every date on the map */
+  onPlay?: () => void;
   ix: FieldIndex; dates: FarmDate[]; fields: FieldT[]; total: number; at: string | null; setAt: (d: string | null) => void;
   contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean;
 }) {
@@ -89,6 +92,7 @@ export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, 
   return (
     <div className="ixd fds" role="region" aria-label={ar ? "الصور المستخدمة في الحساب" : "Images used in the calculation"} data-no-i18n>
       <div className="ixd-strip" ref={strip} role="listbox" aria-label={ar ? "تواريخ الصور" : "Image dates"}>
+        {onPlay && dates.length > 1 && <PlayButton onClick={onPlay} />}
         {loading && !dates.length && Array.from({ length: 5 }, (_, i) => <span key={i} className="ixd-card ixd-card--ghost" />)}
         {!loading && !dates.length && <span className="ixd-empty">{ar ? "لا توجد صور صافية في آخر 6 أشهر" : "No clear images in the last 6 months"}</span>}
         {dates.map((d, i) => {
