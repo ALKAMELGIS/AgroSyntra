@@ -123,7 +123,7 @@ function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, childre
     <div ref={stage} className={`lamp ${className}`} style={{ "--sx": `${REST[0] * 100}%`, "--sy": `${REST[1] * 100}%`, "--r": reducedMotion() ? "390px" : "0px" } as CSSProperties}>
       {(scenes ?? [[base, top]]).map(([b, tp], i) => (
         <div key={i} className={`lamp-scene${i === scene ? " on" : ""}`} aria-hidden>
-          <Pic className="lamp-img" src={b} lazy={!!i} live={i === scene} />
+          <Pic className={`lamp-img${b === tp ? " lamp-dim" : ""}`} src={b} lazy={!!i} live={i === scene} />
           <Pic className="lamp-img lamp-top" src={tp} lazy={!!i} live={i === scene} />
         </div>
       ))}
@@ -258,7 +258,7 @@ function useLight() {
   return light;
 }
 const imgT = (n: string, light: boolean) => img(light ? `${n}-l` : n);
-const heroScenes = (l: boolean): [string, string][] => [[imgT("charred", l), imgT("bloom", l)], [imgT("bloom", l), imgT("ndvi", l)], [imgT("bloom", l), imgT("ndmi", l)], [imgT("bloom", l), imgT("zones", l)]];
+const heroScenes = (l: boolean): [string, string][] => [[imgT("bloom", l), imgT("bloom", l)], [imgT("bloom", l), imgT("ndvi", l)], [imgT("bloom", l), imgT("ndmi", l)], [imgT("bloom", l), imgT("zones", l)]];
 
 export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const t = TX[lang];
@@ -275,7 +275,7 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const cur = Math.max(0, k);
   return (
     <section className="story story-hero" aria-label={t.h1.join(" ")}>
-      <Lamp base={imgT("charred", light)} top={imgT("bloom", light)} scenes={heroScenes(light)} scene={cur}>
+      <Lamp base={imgT("bloom", light)} top={imgT("bloom", light)} scenes={heroScenes(light)} scene={cur}>
         <div className="story-in">
           <div className="story-head">
             <p className="story-ey">{t.eyebrow}</p>
@@ -450,7 +450,7 @@ export function StoryEnd({ lang, links }: { lang: Lang; links: StoryLinks }) {
   const light = useLight();
   return (
     <section className="story story-end">
-      <Lamp base={imgT("charred", light)} top={imgT("bloom", light)} phase={5}>
+      <Lamp base={imgT("bloom", light)} top={imgT("bloom", light)} phase={5}>
         <div className="story-in story-in--end">
           <h2 className="story-h"><Rise lines={t.endH} dim={1} /></h2>
           <p className="story-p">{t.endP}</p>

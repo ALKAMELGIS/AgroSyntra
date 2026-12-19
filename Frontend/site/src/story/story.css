@@ -308,3 +308,5 @@
 @media (prefers-reduced-transparency: reduce) { :root[data-theme="dark"] #pricing .plan { -webkit-backdrop-filter: none; backdrop-filter: none; background: #121413; } }
 @media (prefers-reduced-motion: reduce) { :root[data-theme="dark"] #pricing .plan:hover { transform: none; } }
 :root[data-theme="dark"] #pricing .plan-top { min-height: 30px; }
+/* the first scene: the same living branch at night (never dead wood); the moving light is the sunrise */
+.lamp-img.lamp-dim { filter: brightness(.32) saturate(.7); }

@@ -99,3 +99,5 @@
   background: linear-gradient(115deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.25) 100%); }
 :root[data-theme="light"] #pricing .plan > * { position: relative; z-index: 1; }
 :root[data-theme="light"] #pricing .plan.featured { border-color: rgba(30,107,71,.5); outline-color: rgba(255,255,255,.7); }
+/* by day the dimmed branch is a pale morning haze; the light brings its colour */
+:root[data-theme="light"] .lamp-img.lamp-dim { filter: grayscale(.75) brightness(1.08) opacity(.55) drop-shadow(0 30px 40px rgba(40,36,25,.12)); }
