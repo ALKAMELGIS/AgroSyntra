@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["trial: keep the 14-day trial for new farms (off in other tests)"]
 
 [tool.ruff]
 line-length = 210

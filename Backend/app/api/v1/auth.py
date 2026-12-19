@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, client_platform, get_current_user
 from app.core.config import get_settings
-from app.core.errors import BadRequest, Conflict, Forbidden, TooManyRequests, Unauthorized
+from app.core import totp
+from app.core.errors import BadRequest, Conflict, Forbidden, TooManyRequests, TwoFactorRequired, Unauthorized
 from app.core.permissions import ROLE_PERMISSIONS, Role
 from app.core.ratelimit import limiter
 from app.core.security import create_access_token, hash_password, hash_token, new_refresh_token, verify_password
@@ -94,7 +95,23 @@ def me_payload(db: Session, user: User) -> MeOut:
     for m, o in rows:
         code, feats = plan_of(o.id)
         out.append(MembershipOut(org_id=o.id, org_name=o.name, role=m.role, permissions=sorted(p.value for p in ROLE_PERMISSIONS[Role(m.role)]), plan=code, features=feats))
-    return MeOut(user=UserOut.model_validate(user), memberships=out)
+    return MeOut(user=UserOut.model_validate(user).model_copy(update={"two_factor": bool(user.totp_secret)}), memberships=out)
+
+
+def _farm_name(user: User) -> str:
+    who = (user.full_name or "").strip() or user.email.split("@")[0]
+    return f"{who}'s farm"[:200]
+
+
+def _new_farm(db: Session, user: User, name: str | None, country: str | None) -> Organization:
+    """A new account's own farm, on the trial (billing.provision_org); it is named in the first step after sign-up."""
+    db.flush()
+    org = Organization(name=(name or "").strip() or _farm_name(user), country=country.upper() if country else None, billing_email=user.email)
+    db.add(org)
+    db.flush()
+    db.add(Membership(user_id=user.id, org_id=org.id, role=Role.owner))
+    billing.provision_org(db, org)
+    return org
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)
@@ -107,11 +124,8 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db), 
     if db.scalars(select(User).where(User.email == email)).first():
         raise Conflict("An account with this email already exists")
     user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name)
-    org = Organization(name=body.org_name, country=body.country.upper() if body.country else None, billing_email=email)
-    db.add_all([user, org])
-    db.flush()
-    db.add(Membership(user_id=user.id, org_id=org.id, role=Role.owner))
-    billing.provision_org(db, org)
+    db.add(user)
+    org = _new_farm(db, user, body.org_name, body.country)
     if get_settings().local_owner and db.get_bind().dialect.name == "sqlite" and not db.scalar(select(func.count(User.id)).where(User.id != user.id)):
         billing.make_platform_owner(db, user)  # the first account on a single-machine install owns it
     audit(db, "user.registered", actor_id=user.id, org_id=org.id, ip=client_ip(request))
@@ -132,6 +146,11 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db), platfo
         raise Unauthorized("Invalid email or password")
     if not user.is_active:
         raise Forbidden("Account disabled")
+    if user.totp_secret:
+        if not body.otp:
+            raise TwoFactorRequired("Enter the 6-digit code from your authenticator app")
+        if not limiter.allow(f"otp:{user.id}", 6) or not totp.verify(user.totp_secret, body.otp):
+            raise Unauthorized("That code is not right, or it has expired")
     user.last_login_at = datetime.now(UTC)
     tokens = _issue(db, user, platform)
     audit(db, "user.login", actor_id=user.id, ip=client_ip(request), data={"platform": platform})
@@ -285,3 +304,99 @@ def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
         t.used_at = now
     audit(db, "user.password_reset", actor_id=user.id)
     db.commit()
+
+
+# ------------------------------------------------------------------ two-step sign-in (authenticator app)
+class OtpIn(BaseModel):
+    code: str
+
+
+@router.post("/2fa/setup")
+def two_factor_setup(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """A new secret for the authenticator app; it is kept only once confirmed (enable). Shown once."""
+    if user.totp_secret:
+        raise Conflict("Two-step sign-in is already on")
+    secret = totp.new_secret()
+    return {"secret": secret, "otpauth_url": totp.otpauth_url(secret, user.email)}
+
+
+class OtpEnableIn(BaseModel):
+    secret: str
+    code: str
+
+
+@router.post("/2fa/enable", status_code=204)
+def two_factor_enable(body: OtpEnableIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not totp.verify(body.secret, body.code):
+        raise BadRequest("That code is not right: check the time on the phone and try the new code")
+    user.totp_secret = body.secret
+    audit(db, "user.2fa_enabled", actor_id=user.id)
+    db.commit()
+
+
+@router.post("/2fa/disable", status_code=204)
+def two_factor_disable(body: OtpIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.totp_secret or not totp.verify(user.totp_secret, body.code):
+        raise BadRequest("That code is not right")
+    user.totp_secret = None
+    audit(db, "user.2fa_disabled", actor_id=user.id)
+    db.commit()
+
+
+# ------------------------------------------------------------------ Continue with Google
+@router.get("/providers")
+def providers(db: Session = Depends(get_db)):
+    """What the sign-in and sign-up pages can offer (no secrets: a Google client ID is public by design)."""
+    return {"google_client_id": get_setting(db, "google_client_id") or "", "signup_enabled": bool(get_setting(db, "signup_enabled"))}
+
+
+class GoogleIn(BaseModel):
+    credential: str  # the ID token Google's sign-in button returns
+
+
+def _google_claims(credential: str, client_id: str) -> dict:
+    """Google checks its own token (signature, expiry) at its tokeninfo endpoint; we check it was made for us."""
+    import httpx
+
+    try:
+        r = httpx.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": credential}, timeout=10)
+    except httpx.HTTPError as e:
+        raise BadRequest("Google could not be reached, try again") from e
+    if r.status_code != 200:
+        raise Unauthorized("Google did not accept this sign-in")
+    c = r.json()
+    if c.get("aud") != client_id or c.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise Unauthorized("This Google sign-in was not made for AgroSyntra")
+    if str(c.get("email_verified")).lower() != "true" or not c.get("email"):
+        raise Unauthorized("Google has not verified this e-mail address")
+    return c
+
+
+@router.post("/google", response_model=TokenOut)
+def google(body: GoogleIn, request: Request, db: Session = Depends(get_db), platform: str = Depends(client_platform)):
+    client_id = get_setting(db, "google_client_id") or ""
+    if not client_id:
+        raise BadRequest("Google sign-in is not set up")
+    if not limiter.allow(f"google:{client_ip(request)}", 20):
+        raise TooManyRequests("Too many attempts, try again in a minute")
+    c = _google_claims(body.credential, client_id)
+    email, sub = c["email"].lower(), str(c["sub"])
+    user = db.scalars(select(User).where(User.google_sub == sub)).first() or db.scalars(select(User).where(User.email == email)).first()
+    created = user is None
+    if created:
+        if not get_setting(db, "signup_enabled"):
+            raise Forbidden("Sign-up is currently disabled")
+        user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(32)), full_name=c.get("name") or "", email_verified_at=datetime.now(UTC))
+        db.add(user)
+        _new_farm(db, user, None, None)
+    if not user.is_active:
+        raise Forbidden("Account disabled")
+    if user.totp_secret:
+        raise TwoFactorRequired("This account uses two-step sign-in: sign in with your password and code")
+    user.google_sub = user.google_sub or sub
+    user.email_verified_at = user.email_verified_at or datetime.now(UTC)  # Google has checked the address
+    user.last_login_at = datetime.now(UTC)
+    tokens = _issue(db, user, platform)
+    audit(db, "user.registered" if created else "user.login", actor_id=user.id, ip=client_ip(request), data={"platform": platform, "via": "google"})
+    db.commit()
+    return tokens

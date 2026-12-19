@@ -61,6 +61,11 @@ def current_org(ctx: OrgContext = Depends(get_org_context)):
 @router.patch("/orgs/current", response_model=OrgOut)
 def update_org(body: OrgUpdate, ctx: OrgContext = Depends(require(Perm.org_manage))):
     for k, v in body.model_dump(exclude_unset=True).items():
+        if k == "onboarded":
+            ctx.org.onboarded_at = datetime.now(UTC) if v else None
+            continue
+        if k == "crops":
+            v = [c.strip()[:40] for c in (v or []) if c and c.strip()]
         setattr(ctx.org, k, v.upper() if k == "country" and v else v)
     audit(ctx.db, "org.updated", actor_id=ctx.user.id, org_id=ctx.org.id, data=body.model_dump(exclude_unset=True, mode="json"))
     ctx.db.commit()

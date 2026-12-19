@@ -131,14 +131,51 @@ def current_plan(db: Session, org_id: uuid.UUID) -> Plan:
 
 
 def provision_org(db: Session, org: Organization) -> Subscription:
-    """New organization: wallet + default plan + first credit grant."""
-    plan = plan_by_code(db, get_setting(db, "default_plan_code") or "free")
+    """New organization: wallet + plan + first credit grant. With a trial set (trial_days), the farm starts on the trial
+    plan for that many days without a card; the renewal run then moves it to the default plan, its data kept."""
     start = now()
+    days = int(get_setting(db, "trial_days") or 0)
+    trial = None
+    if days > 0:
+        try:
+            trial = plan_by_code(db, get_setting(db, "trial_plan_code") or "professional")
+        except Exception:  # noqa: BLE001 - no such plan: no trial
+            trial = None
+    credits.get_wallet(db, org.id)
+    if trial is not None:
+        sub = Subscription(org_id=org.id, plan_id=trial.id, status="trialing", interval="month", current_period_start=start,
+                           current_period_end=start + timedelta(days=days), auto_renew=False, payment_method="manual")
+        db.add(sub)
+        grant = int(get_setting(db, "trial_credits") or 0)
+        if grant:
+            credits.post(db, org.id, grant, "grant", action="trial_grant", reference=f"trial:{trial.code}", note=f"{days}-day trial credits")
+        return sub
+    plan = plan_by_code(db, get_setting(db, "default_plan_code") or "free")
     sub = Subscription(org_id=org.id, plan_id=plan.id, status="active", interval="month", current_period_start=start, current_period_end=add_interval(start, "month"), payment_method="manual")
     db.add(sub)
-    credits.get_wallet(db, org.id)
     if plan.monthly_credits:
         credits.post(db, org.id, plan.monthly_credits, "grant", action="plan_grant", reference=f"plan:{plan.code}", note=f"{plan.name} monthly credits")
+    return sub
+
+
+def extend_trial(db: Session, org_id: uuid.UUID, days: int) -> Subscription:
+    """The owner gives a farm more trial days (from today if the trial already ended and the farm is on the free plan)."""
+    sub = current_subscription(db, org_id)
+    if sub is None or sub.status != "trialing":
+        trial = plan_by_code(db, get_setting(db, "trial_plan_code") or "professional")
+        if sub is not None and sub.status in ("active", "past_due") and plan_price(db.get(Plan, sub.plan_id), sub.interval) > 0:
+            raise Conflict("This farm pays for its plan: there is no trial to extend")
+        start = now()
+        if sub is None:
+            sub = Subscription(org_id=org_id, plan_id=trial.id, status="trialing", interval="month", current_period_start=start,
+                               current_period_end=start + timedelta(days=days), auto_renew=False, payment_method="manual")
+            db.add(sub)
+        else:
+            sub.plan_id, sub.status, sub.auto_renew = trial.id, "trialing", False
+            sub.current_period_start, sub.current_period_end = start, start + timedelta(days=days)
+    else:
+        sub.current_period_end = max(sub.current_period_end, now()) + timedelta(days=days)
+    db.flush()
     return sub
 
 
@@ -368,10 +405,15 @@ def refund_payment(db: Session, pay: Payment, amount_cents: int | None, reason: 
 def run_renewals(db: Session, at: datetime | None = None) -> dict:
     at = at or now()
     stats = {"renewed": 0, "invoiced": 0, "past_due": 0, "downgraded": 0}
-    subs = db.scalars(select(Subscription).where(Subscription.current_period_end <= at, Subscription.status.in_(["active", "past_due"])).with_for_update(skip_locked=True)).all()
+    subs = db.scalars(select(Subscription).where(Subscription.current_period_end <= at, Subscription.status.in_(["active", "past_due", "trialing"])).with_for_update(skip_locked=True)).all()
     free = plan_by_code(db, "free")
     for sub in subs:
         plan = db.get(Plan, sub.plan_id)
+        if sub.status == "trialing" and not sub.auto_renew:
+            stats["trials_ended"] = stats.get("trials_ended", 0) + 1
+            _activate(db, sub.org_id, sub, plan_by_code(db, get_setting(db, "default_plan_code") or "free"), "month")
+            audit(db, "trial.ended", org_id=sub.org_id, data={"plan": plan.code})
+            continue
         if sub.cancel_at_period_end or not sub.auto_renew:
             stats["downgraded" if plan.id != free.id else "renewed"] += 1
             _activate(db, sub.org_id, sub, free, "month")

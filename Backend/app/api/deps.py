@@ -78,6 +78,13 @@ def require(perm: Perm):
     return dep
 
 
+def require_staff(user: User = Depends(get_current_user)) -> User:
+    """The platform owner, or support staff (sees every farm and may sign in as a customer; no money, no settings)."""
+    if not (user.is_superadmin or user.platform_role == "support"):
+        raise Forbidden("Platform staff access required")
+    return user
+
+
 def require_superadmin(user: User = Depends(get_current_user)) -> User:
     if not user.is_superadmin:
         raise Forbidden("Platform owner access required")

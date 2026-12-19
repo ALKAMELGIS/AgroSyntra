@@ -225,3 +225,13 @@ def _fresh_catalogue_cache():
         indices._BAND_STACK_CACHE.clear()
     shutil.rmtree(indices._band_dir(), ignore_errors=True)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_trial_by_default(request, monkeypatch):
+    """New farms start on a 14-day trial; the older tests were written for a farm that starts on the free plan.
+    Tests marked @pytest.mark.trial keep the trial."""
+    if request.node.get_closest_marker("trial") is None:
+        from app.services import settings_store
+
+        monkeypatch.setitem(settings_store.DEFAULTS, "trial_days", 0)

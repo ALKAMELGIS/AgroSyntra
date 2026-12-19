@@ -119,6 +119,8 @@ def _user_row(u: User, orgs: int) -> dict:
         "full_name": u.full_name,
         "is_active": u.is_active,
         "is_superadmin": u.is_superadmin,
+        "platform_role": u.platform_role,
+        "two_factor": bool(u.totp_secret),
         "last_login_at": u.last_login_at,
         "created_at": u.created_at,
         "organizations": orgs,
@@ -149,8 +151,12 @@ def update_user(user_id: uuid.UUID, request: Request, body: dict[str, Any] = Bod
     u = db.get(User, user_id)
     if u is None:
         raise NotFound("User")
-    allowed = {"is_active", "is_superadmin", "full_name"}
+    allowed = {"is_active", "is_superadmin", "full_name", "platform_role"}
     changes = {k: v for k, v in body.items() if k in allowed}
+    if "platform_role" in changes and changes["platform_role"] not in (None, "", "support"):
+        raise BadRequest("Platform role is support or none")
+    if "platform_role" in changes:
+        changes["platform_role"] = changes["platform_role"] or None
     if u.id == admin.id and (changes.get("is_superadmin") is False or changes.get("is_active") is False):
         raise Conflict("You cannot remove your own owner access")
     for k, v in changes.items():

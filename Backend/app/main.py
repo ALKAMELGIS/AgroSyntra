@@ -73,6 +73,8 @@ async def lifespan(_: FastAPI):
         tasks.append(asyncio.create_task(_reports_loop()))
         tasks.append(asyncio.create_task(_deere_loop()))
         tasks.append(asyncio.create_task(_sensors_loop()))
+    if settings.env != "test":  # money and account emails run even where satellite monitoring is off
+        tasks.append(asyncio.create_task(_billing_loop()))
     yield
     for t in tasks:
         t.cancel()
@@ -209,6 +211,35 @@ async def _reports_loop() -> None:
         except Exception:  # noqa: BLE001 - keep the loop alive
             log.exception("scheduled reports failed")
         await asyncio.sleep(300)
+
+
+async def _billing_loop() -> None:
+    """Renewals, trial ends and reminders, failed-payment notices, deletions after their grace (services.lifecycle), hourly."""
+    log = logging.getLogger("agrosyntra.lifecycle")
+    await asyncio.sleep(90)
+    while True:
+        try:
+
+            def run() -> dict:
+                from app.db.session import SessionLocal
+                from app.services import lifecycle
+
+                db = SessionLocal()
+                try:
+                    r = lifecycle.run(db)
+                    db.commit()
+                    return r
+                finally:
+                    db.close()
+
+            r = await asyncio.to_thread(run)
+            if any(r.values()):
+                log.info("lifecycle: %s", r)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - keep the loop alive
+            log.exception("lifecycle run failed")
+        await asyncio.sleep(3600)
 
 
 async def _monitoring_loop() -> None:

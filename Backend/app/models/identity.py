@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, IdMixin, TimestampMixin
-from app.db.types import UUID, DateTime
+from app.db.types import JSONB, UUID, DateTime
 
 
 class User(IdMixin, TimestampMixin, Base):
@@ -19,6 +19,10 @@ class User(IdMixin, TimestampMixin, Base):
     is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # platform staff below the owner (is_superadmin): "support" sees every farm and may sign in as a customer, no money
+    platform_role: Mapped[str | None] = mapped_column(String(20))
+    totp_secret: Mapped[str | None] = mapped_column(String(64))  # two-step sign-in (authenticator app), set once confirmed
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)  # "Continue with Google"
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -34,6 +38,9 @@ class Organization(IdMixin, TimestampMixin, Base):
     is_suspended: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     stripe_customer_id: Mapped[str | None] = mapped_column(String(100))
     billing_email: Mapped[str | None] = mapped_column(String(320))
+    crops: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)  # chosen at the start (onboarding)
+    onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delete_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # deletion asked: gone after this date
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="org", cascade="all, delete-orphan")
 

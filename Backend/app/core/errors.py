@@ -27,6 +27,13 @@ class Unauthorized(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED
 
 
+class TwoFactorRequired(AppError):
+    """Right password, the account has two-step sign-in: ask for the 6-digit code and send it again as `otp`."""
+
+    code = "two_factor_required"
+    status_code = status.HTTP_401_UNAUTHORIZED
+
+
 class Conflict(AppError):
     code = "conflict"
     status_code = status.HTTP_409_CONFLICT

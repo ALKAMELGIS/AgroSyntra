@@ -17,7 +17,13 @@ DEFAULTS: dict[str, Any] = {
         "trial_analysis": 1,
     },
     "signup_enabled": True,
+    # "Continue with Google": the OAuth client ID of a Google Cloud web client (empty = the button is hidden)
+    "google_client_id": "",
     "default_plan_code": "free",
+    # a new farm starts with every tool for this many days on the trial plan, no card; then the default plan (0 = no trial)
+    "trial_days": 14,
+    "trial_plan_code": "professional",
+    "trial_credits": 300,
     "invoice_prefix": "AGS",
     "tax_rate_percent": 0,
     "company": {"name": "AgroSyntra", "address": "", "tax_id": "", "email": "billing@agrosyntra.app"},

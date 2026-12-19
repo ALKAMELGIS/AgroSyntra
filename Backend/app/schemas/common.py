@@ -14,13 +14,15 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(default="", max_length=200)
-    org_name: str = Field(min_length=2, max_length=200)
+    # the farm is named in the first step after sign-up; until then it takes the person's name
+    org_name: str | None = Field(default=None, min_length=2, max_length=200)
     country: str | None = Field(default=None, min_length=2, max_length=2)
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+    otp: str | None = Field(default=None, max_length=10)  # the 6-digit code, for accounts with two-step sign-in
 
 
 class RefreshIn(BaseModel):
@@ -51,6 +53,8 @@ class UserOut(ORM):
     is_superadmin: bool
     created_at: datetime
     email_verified_at: datetime | None = None
+    platform_role: str | None = None
+    two_factor: bool = False
 
 
 class MeOut(BaseModel):
@@ -94,6 +98,8 @@ class OrgUpdate(BaseModel):
     timezone: str | None = Field(default=None, max_length=64)
     work_start_h: float | None = Field(default=None, ge=0, lt=24)
     work_end_h: float | None = Field(default=None, gt=0, le=24)
+    crops: list[str] | None = Field(default=None, max_length=30)
+    onboarded: bool | None = None  # true when the first-minutes steps are done (or skipped)
 
     @field_validator("timezone")
     @classmethod
@@ -118,6 +124,8 @@ class OrgOut(ORM):
     work_end_h: float = 20.0
     billing_email: str | None
     is_suspended: bool
+    crops: list[str] | None = None
+    onboarded_at: datetime | None = None
     created_at: datetime
 
 

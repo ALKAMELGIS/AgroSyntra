@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     admin,
+    admin_console,
     alerts,
     assistant,
     auth,
@@ -42,6 +43,7 @@ for module in (
     reports,
     billing,
     admin,
+    admin_console,
     assistant,
     spectral,
     field_layers,
