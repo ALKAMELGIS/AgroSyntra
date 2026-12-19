@@ -1,3 +1,4 @@
+import { useAfterFirstView } from "../motion/useAfterFirstView";
 import { useEffect, useRef } from "react";
 import { BLOCKS, FARM, PIVOTS, type Pivot } from "./farm";
 
@@ -39,6 +40,7 @@ export const ZONE_CLASSES = [1, 2, 3] as const;
 
 export function PivotScene({ layer, label, active = true, focus = 0 }: { layer: SceneLayer; label: (p: Pivot) => string; active?: boolean; focus?: number }) {
   const root = useRef<SVGSVGElement>(null);
+  const go = useAfterFirstView();
   const id = `pv-${layer}`;
   useEffect(() => {
     const svg = root.current;
@@ -76,7 +78,7 @@ export function PivotScene({ layer, label, active = true, focus = 0 }: { layer: 
     for (let tx = Math.floor(x0 / size); tx <= Math.floor((x0 + w) / size); tx++) esri.push([tx, ty]);
   const map = layer === "map";
   const zones = layer === "zones";
-  const reading = (attrs: { transform?: string }) => zones
+  const reading = (attrs: { transform?: string }) => !go ? null : zones
     ? ZONE_CLASSES.map((c) => <image key={c} className={`pv-z pv-z${c}`} href={`${BASE}story/farm/zones-c${c}.webp`} x="0" y="0" width={w} height={h} {...attrs} />)
     : <image href={`${BASE}story/farm/${layer}.webp`} x="0" y="0" width={w} height={h} {...attrs} />;
 

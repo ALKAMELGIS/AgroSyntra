@@ -1,3 +1,4 @@
+import { useAfterFirstView } from "../motion/useAfterFirstView";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type React from "react";
 import { PivotScene, type SceneLayer } from "./PivotScene";
@@ -49,6 +50,7 @@ const reducedMotion = () => { try { return window.matchMedia("(prefers-reduced-m
 
 /** A stage picture; the flowering branch comes alive (its flowers grow, sway and shed petals) while its scene is shown. */
 function Pic({ src, className, lazy, live }: { src: string; className: string; lazy: boolean; live: boolean }) {
+  const go = useAfterFirstView(lazy);
   const cv = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const m = /\/story\/(bloom(-l)?)\.webp$/.exec(src);
@@ -61,7 +63,7 @@ function Pic({ src, className, lazy, live }: { src: string; className: string; l
   }, [src, live]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <img className={className} src={src} alt="" draggable={false} loading={lazy ? "lazy" : undefined} style={ready && live ? { visibility: "hidden" } : undefined} />
+      <img className={className} src={go ? src : undefined} alt="" draggable={false} loading={lazy ? "lazy" : undefined} style={ready && live ? { visibility: "hidden" } : undefined} />
       {m && live && <canvas ref={cv} className={className} aria-hidden />}
     </>
   );

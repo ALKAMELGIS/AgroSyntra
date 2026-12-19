@@ -102,6 +102,18 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 1500,
-    rollupOptions: { output: { manualChunks: { maplibre: ["maplibre-gl"], charts: ["recharts"] } } },
+    rollupOptions: {
+      output: {
+        // React has its own chunk: when it sat in "charts" (recharts depends on it), every first page — sign in included —
+        // downloaded the whole chart library (≈ 575 KB) before anything showed.
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run)\//.test(id)) return "react";
+          if (id.includes("node_modules/maplibre-gl/")) return "maplibre";
+          if (/node_modules\/(recharts|d3-[^/]+|victory-vendor|internmap|decimal\.js-light|eventemitter3|recharts-scale)\//.test(id)) return "charts";
+          return undefined;
+        },
+      },
+    },
   },
 });
