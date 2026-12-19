@@ -111,8 +111,8 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
               </div>
             )}
             <div className="fmc-desk fmc-base">
-              <button type="button" role="menuitemradio" aria-checked={!ix} className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
-                <Square size={16} aria-hidden /><small>Boundaries</small>
+              <button type="button" role="menuitemradio" aria-checked={!ix} aria-label="Field boundaries, no filling" title="Field boundaries, no filling" className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
+                <Square size={16} aria-hidden />
               </button>
             </div>
             <div className="fmc-desk"><IndexFamilyTabs value={ix} onPick={(k) => { setFill({ ...fill, index: k }); close(); }} /></div>

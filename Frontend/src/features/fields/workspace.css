@@ -2610,7 +2610,6 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .ift-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
 .ift-text small { font-size: 11px; color: var(--text-3); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fmc-base { display: flex; gap: 4px; padding: 2px 0 4px; }
-.fmc-base button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; font: inherit; }
-.fmc-base button small { font-size: 11px; }
+.fmc-base button { display: grid; place-items: center; width: 40px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; font: inherit; }
 .fmc-base button:hover { background: var(--surface-sunken); }
 .fmc-base button.is-on { background: var(--accent-soft); color: var(--text); }

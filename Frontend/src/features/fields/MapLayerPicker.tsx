@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarPlus, ChartColumn, ChevronsUpDown, Layers, Satellite, Sprout, Wheat } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChartColumn, ChevronsUpDown, EyeOff, Layers, Ruler, Satellite, Sprout, Tags, Type, Wheat } from "lucide-react";
 import { IndexFamilyTabs } from "./IndexFamilyTabs";
 import { useToast } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
@@ -39,21 +39,22 @@ function layerTitle(layer: MapLayerSelection): string {
   }
 }
 
-const LABEL_OPTIONS: { id: FieldMapLabel; short: string }[] = [
-  { id: "name_area", short: "Name & area" },
-  { id: "field_name", short: "Name" },
-  { id: "crop", short: "Crop" },
-  { id: "area", short: "Area" },
-  { id: "none", short: "Off" },
+// icons only (the name is the tooltip and the accessible name): the row fits without text running into text
+const LABEL_OPTIONS: { id: FieldMapLabel; label: string; icon: typeof Sprout }[] = [
+  { id: "name_area", label: "Name & area", icon: Tags },
+  { id: "field_name", label: "Field name", icon: Type },
+  { id: "crop", label: "Crop", icon: Sprout },
+  { id: "area", label: "Area (ha)", icon: Ruler },
+  { id: "none", label: "No labels", icon: EyeOff },
 ];
 
 const BASE: { kind: "crop" | "productivity" | "satellite" | "yield" | "planting" | "harvest"; label: string; icon: typeof Sprout }[] = [
   { kind: "crop", label: "Crop", icon: Sprout },
-  { kind: "satellite", label: "Satellite", icon: Satellite },
-  { kind: "productivity", label: "Productivity", icon: ChartColumn },
+  { kind: "satellite", label: "Satellite image", icon: Satellite },
+  { kind: "productivity", label: "Productivity map", icon: ChartColumn },
   { kind: "yield", label: "Yield", icon: Wheat },
-  { kind: "planting", label: "Planting", icon: CalendarPlus },
-  { kind: "harvest", label: "Harvest", icon: CalendarCheck },
+  { kind: "planting", label: "Planting date", icon: CalendarPlus },
+  { kind: "harvest", label: "Harvest date", icon: CalendarCheck },
 ];
 
 export function MapLayerPicker({ field }: { field: FieldT }) {
@@ -136,8 +137,8 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
           {/* the map layers as small tiles; then the index families as colour tabs and only that family's indices */}
           <div className="map-layer-base" role="radiogroup" aria-label="Map layers">
             {BASE.map(({ kind, label, icon: Icon }) => (
-              <button key={kind} type="button" role="radio" aria-checked={rowSelected(kind)} className={rowSelected(kind) ? "selected" : undefined} onClick={() => pickLayer({ kind } as MapLayerSelection)}>
-                <Icon size={16} aria-hidden /><small>{label}</small>
+              <button key={kind} type="button" role="radio" aria-checked={rowSelected(kind)} aria-label={label} title={label} className={rowSelected(kind) ? "selected" : undefined} onClick={() => pickLayer({ kind } as MapLayerSelection)}>
+                <Icon size={17} aria-hidden />
               </button>
             ))}
           </div>
@@ -151,7 +152,7 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
             <small>Labels</small>
             <div className="map-layer-seg" role="radiogroup" aria-label="Field labels">
               {LABEL_OPTIONS.map((opt) => (
-                <button key={opt.id} type="button" role="radio" aria-checked={fieldMapLabel === opt.id} className={fieldMapLabel === opt.id ? "selected" : undefined} onClick={() => setFieldMapLabel(opt.id)}>{opt.short}</button>
+                <button key={opt.id} type="button" role="radio" aria-checked={fieldMapLabel === opt.id} aria-label={opt.label} title={opt.label} className={fieldMapLabel === opt.id ? "selected" : undefined} onClick={() => setFieldMapLabel(opt.id)}><opt.icon size={15} aria-hidden /></button>
               ))}
             </div>
           </div>
