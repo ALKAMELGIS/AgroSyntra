@@ -1,4 +1,5 @@
-import { Check, ChevronDown, ChevronRight, Hash, Images, Layers } from "lucide-react";
+import { IndexFamilyTabs } from "./IndexFamilyTabs";
+import { Check, ChevronDown, ChevronRight, Hash, Images, Layers, Square } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
@@ -109,24 +110,12 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
                 )}
               </div>
             )}
-            <div className="ixd-menu-group fmc-desk">
-              <button type="button" role="menuitemradio" aria-checked={!ix} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
-                <span className="ixd-menu-ramp" style={{ background: "transparent", boxShadow: "inset 0 0 0 1.5px var(--text-3)" }} />
-                <span className="ixd-menu-text"><b>Field boundaries</b><small>No filling</small></span>{!ix && <Check size={15} />}
+            <div className="fmc-desk fmc-base">
+              <button type="button" role="menuitemradio" aria-checked={!ix} className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
+                <Square size={16} aria-hidden /><small>Boundaries</small>
               </button>
             </div>
-            {INDEX_GROUPS.map((g) => (
-              <div key={g.id} className="ixd-menu-group fmc-desk">
-                <p>{g.label}</p>
-                {g.indices.map((k) => (
-                  <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} onClick={() => { setFill({ ...fill, index: k }); close(); }}>
-                    <span className="ixd-menu-ramp" style={{ background: indexChipCss(k) }} />
-                    <span className="ixd-menu-text" title={INDEX_INFO[k].formula}><b>{INDEX_INFO[k].label}</b><small>{INDEX_INFO[k].desc}</small></span>
-                    {k === ix && <Check size={15} />}
-                  </button>
-                ))}
-              </div>
-            ))}
+            <div className="fmc-desk"><IndexFamilyTabs value={ix} onPick={(k) => { setFill({ ...fill, index: k }); close(); }} /></div>
           </>
         )}
       </Pill>

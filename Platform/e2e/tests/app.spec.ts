@@ -1342,9 +1342,11 @@ test("phone: menus and panels sit on top and inside the screen", async ({ page }
   await field();
   await page.locator(".map-layer-picker button").first().click();
   await expect.poll(() => onTop(".map-layer-menu")).toBe("ok");
-  // a group opens in place (tap), inside the menu
-  await page.locator(".map-layer-row-btn").filter({ hasText: "Vegetation" }).tap();
-  await expect(page.locator(".map-layer-flyout")).toBeVisible();
+  // a family is a colour tab: its indices show in place, inside the menu, which stops above the field panel
+  await page.locator(".map-layer-menu").getByRole("tab", { name: "Open water" }).tap();
+  await expect(page.locator(".map-layer-menu .ift-list")).toContainText("NDWI");
+  const [menuBox, sheetBox] = await Promise.all([page.locator(".map-layer-menu").boundingBox(), page.locator(".fdx, .ws-dock, .field-sheet").first().boundingBox()]);
+  if (menuBox && sheetBox && sheetBox.y > menuBox.y) expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
 
   // the search results fit the screen
   await page.goto(`${APP}/fields`);
