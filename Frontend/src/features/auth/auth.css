@@ -78,20 +78,20 @@
 html .auth { display: block; background: linear-gradient(180deg, #F4F3EF 0%, var(--surface) 72%); }
 html[data-theme="dark"] .auth { background: radial-gradient(120% 80% at 60% 0%, #1A1D1B 0%, var(--bg) 62%); }
 html .auth-hero { position: absolute; inset: 0; z-index: 0; margin: 0; background: transparent !important; border: 0; border-radius: 0; display: block !important; }
-html .auth-photo { position: absolute; left: 4%; top: -9vw; width: 104vw; height: 58.8vw; /* the picture's own 1400 × 791 */
+html .auth-photo { position: absolute; left: -8vw; top: -11vw; width: 116vw; height: 65.6vw; /* runs off both edges */ /* the picture's own 1400 × 791 */
   background: url(/auth/bloom-l.webp) 0 0 / 100% auto no-repeat;
   /* the picture's cut edges fade out (start and bottom), so the branch never ends in a straight line */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%), linear-gradient(180deg, #000 52%, rgba(0,0,0,.55) 74%, transparent 96%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0, #000 7%), linear-gradient(180deg, #000 52%, rgba(0,0,0,.55) 74%, transparent 96%); mask-composite: intersect; }
-html[dir="rtl"] .auth-photo { left: auto; right: 4%; transform: scaleX(-1); } /* mirrored with the page */
+  -webkit-mask-image: linear-gradient(180deg, #000 52%, rgba(0,0,0,.55) 74%, transparent 96%);
+  mask-image: linear-gradient(180deg, #000 52%, rgba(0,0,0,.55) 74%, transparent 96%); }
+html[dir="rtl"] .auth-photo { left: auto; right: -8vw; transform: scaleX(-1); } /* mirrored with the page */
 /* mist under the branch, like the landing: a blurred, stretched echo of the picture drifts down to the line and
    melts into the page through soft cloud banks, so the branch never stops at a hard edge */
-html .auth-hero::before { content: ""; position: absolute; left: 4%; top: -4vw; width: 104vw; height: 58.8vw; pointer-events: none;
+html .auth-hero::before { content: ""; position: absolute; left: -8vw; top: -6vw; width: 116vw; height: 65.6vw; pointer-events: none;
   background: url(/auth/bloom-l.webp) 0 0 / 100% auto no-repeat; filter: blur(26px) saturate(.75); opacity: .5;
   transform: scaleY(1.45); transform-origin: 50% 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 2%, #000 16%), linear-gradient(180deg, transparent 18%, #000 46%, rgba(0,0,0,.4) 72%, transparent 100%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 2%, #000 16%), linear-gradient(180deg, transparent 18%, #000 46%, rgba(0,0,0,.4) 72%, transparent 100%); mask-composite: intersect; }
-html[dir="rtl"] .auth-hero::before { left: auto; right: 4%; transform: scale(-1.0, 1.45); }
+  -webkit-mask-image: linear-gradient(180deg, transparent 18%, #000 46%, rgba(0,0,0,.4) 72%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 18%, #000 46%, rgba(0,0,0,.4) 72%, transparent 100%); }
+html[dir="rtl"] .auth-hero::before { left: auto; right: -8vw; transform: scale(-1.0, 1.45); }
 html .auth-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background:
     radial-gradient(42% 16% at 30% 44%, color-mix(in srgb, var(--surface) 72%, transparent), transparent 70%),
