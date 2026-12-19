@@ -73,65 +73,45 @@
 @media (pointer: coarse) { .auth-remember { min-height: 44px; } .auth-home { min-height: 44px; } }
 .auth-legal { text-align: center; font-size: 13px; line-height: 1.5; margin: 0; }
 
-/* ---------- design B: the landing's picture and line beside the form; dark by default like the landing */
-.auth-hero { background: #0b0d0c !important; border-right-color: rgba(255, 255, 255, .06); }
-.auth-photo { position: absolute; inset: 0; background: url(/auth/bloom.webp) 38% 50% / cover no-repeat; }
-.auth-photo::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, .55) 100%); }
-.auth-hero-copy { top: auto; bottom: 56px; }
-.auth-hero h1 { color: #fff; font-weight: 700; font-size: clamp(36px, 3.6vw, 58px); line-height: 1.02; letter-spacing: -0.035em; }
-.auth-hero h1 span { display: block; color: rgba(255, 255, 255, .55); }
-[dir="rtl"] .auth-hero h1 { line-height: 1.25; letter-spacing: 0; }
-/* light: the real photo (no cut-out, so no drawn edge) in a rounded frame on the paper-white page, like a print */
-/* round glass icons like the landing's bar: language, theme */
+/* ---------- design 2 in both themes: one page, no split. The flowering branch crosses the top of the page and
+   its flowers lean over a floating card; the line sits low on the start side. Only the colours change with the theme. */
+html .auth { display: block; background: linear-gradient(180deg, #F4F3EF 0%, var(--surface) 72%); }
+html[data-theme="dark"] .auth { background: radial-gradient(120% 80% at 60% 0%, #1A1D1B 0%, var(--bg) 62%); }
+html .auth-hero { position: absolute; inset: 0; z-index: 0; margin: 0; background: transparent !important; border: 0; border-radius: 0; display: block !important; }
+html .auth-photo { position: absolute; left: 4%; top: -9vw; width: 104vw; height: 58.8vw; /* the picture's own 1400 × 791 */
+  background: url(/auth/bloom-l.webp) 0 0 / 100% auto no-repeat;
+  /* the picture's cut edges fade out (start and bottom), so the branch never ends in a straight line */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%), linear-gradient(180deg, #000 66%, transparent 100%); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14%), linear-gradient(180deg, #000 66%, transparent 100%); mask-composite: intersect; }
+html[dir="rtl"] .auth-photo { left: auto; right: 4%; transform: scaleX(-1); } /* mirrored with the page */
+html .auth-hero-copy { position: absolute; top: auto; bottom: 56px; inset-inline-start: 48px; z-index: 1; }
+html .auth-hero h1 { color: var(--text); font-weight: 700; font-size: clamp(36px, 3.6vw, 58px); line-height: 1.02; letter-spacing: -0.035em; }
+html .auth-hero h1 span { display: block; color: var(--text-3); }
+html[dir="rtl"] .auth-hero h1 { line-height: 1.25; letter-spacing: 0; }
+html .auth-panel { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; padding: 28px 48px; }
+html .auth-card { margin-block: auto; margin-inline: auto 6vw; width: min(420px, 100%); padding: 32px 36px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 48px rgba(20, 24, 20, .12); }
+html[data-theme="dark"] .auth-card { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px); box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
+html .auth-foot { text-align: end; }
+/* round buttons like the landing's bar: language, theme */
 .auth-tools { display: flex; gap: 8px; }
 .auth-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text);
-  background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
-.auth-ic:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(20, 24, 20, .08); }
+.auth-ic:hover { background: var(--surface-2); }
 .auth-ic:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 /* the main button is the landing's pill: off-white on dark, ink on light */
 .auth-card .btn-primary { border-radius: 999px; background: var(--text); color: var(--surface); }
 .auth-card .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 86%, var(--surface)); }
 .auth-card .input { border-radius: 12px; }
 
-/* tablet and phone: the picture as a band above the form */
+/* tablet and phone: the branch behind the logo bar, the card under it */
 @media (max-width: 1020px) {
-  .auth-hero { position: absolute; inset: 0 0 auto 0; height: 240px; display: block !important; z-index: 0; }
-  .auth-hero-copy { display: none; }
-  .auth-photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .35), var(--surface) 98%); }
-  .auth-panel { padding-top: 16px; }
-  .auth-card { margin-top: 120px; background: var(--surface); }
-  .auth-top .auth-logo { color: #fff; }
+  html .auth-photo { left: -18%; top: 40px; width: 150%; height: auto; aspect-ratio: 1400 / 791; }
+  html[dir="rtl"] .auth-photo { left: auto; right: -18%; }
+  html .auth-hero-copy { display: none; }
+  html .auth-panel { padding: 16px clamp(12px, 4vw, 40px); }
+  html .auth-card { margin: 170px auto auto; padding: 28px clamp(20px, 5vw, 36px); }
+  html .auth-foot { text-align: center; }
 }
-@media (max-width: 480px) { .auth-hero { height: 200px; } .auth-card { margin-top: 90px; } }
-
-
-/* ---------- light theme (design 2): one daylight page, no split. The clean branch crosses the top of the page and
-   its flowers lean over a floating card; the line sits low on the left. */
-[data-theme="light"] .auth { display: block; background: linear-gradient(180deg, #F4F3EF 0%, var(--surface) 72%); }
-[data-theme="light"] .auth-hero { position: absolute; inset: 0; z-index: 0; background: transparent !important; border: 0; }
-[data-theme="light"] .auth-photo { inset: auto; left: 4%; top: -9vw; width: 104vw; height: 58.8vw; /* the picture's own 1400 × 791 */
-  background: url(/auth/bloom-l.webp) 0 0 / 100% auto no-repeat;
-  /* the picture's cut edges fade out (start and bottom), so the branch never ends in a straight line */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%), linear-gradient(180deg, #000 66%, transparent 100%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14%), linear-gradient(180deg, #000 66%, transparent 100%); mask-composite: intersect; }
-[dir="rtl"][data-theme="light"] .auth-photo, [data-theme="light"] [dir="rtl"] .auth-photo { left: auto; right: 4%; transform: scaleX(-1); } /* mirrored with the page */
-[data-theme="light"] .auth-ic { background: var(--surface); border-color: var(--border); box-shadow: 0 2px 8px rgba(20, 24, 20, .08); }
-[data-theme="light"] .auth-photo::after { display: none; }
-[data-theme="light"] .auth-hero-copy { top: auto; bottom: 56px; inset-inline-start: 48px; }
-[data-theme="light"] .auth-hero h1 { color: var(--text); }
-[data-theme="light"] .auth-hero h1 span { color: var(--text-3); }
-[data-theme="light"] .auth-panel { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; padding: 28px 48px; }
-[data-theme="light"] .auth-card { margin-block: auto; margin-inline: auto 6vw; width: min(420px, 100%); padding: 32px 36px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 48px rgba(20, 24, 20, .12); }
-[data-theme="light"] .auth-foot { text-align: end; }
-@media (max-width: 1020px) {
-  [data-theme="light"] .auth-hero { position: absolute; inset: 0; height: auto; }
-  [data-theme="light"] .auth-photo { left: -18%; top: 40px; width: 150%; height: auto; aspect-ratio: 1400 / 791; }
-  [dir="rtl"][data-theme="light"] .auth-photo, [data-theme="light"] [dir="rtl"] .auth-photo { left: auto; right: -18%; }
-  [data-theme="light"] .auth-hero-copy { display: none; }
-  [data-theme="light"] .auth-panel { padding: 16px clamp(12px, 4vw, 40px); }
-  [data-theme="light"] .auth-card { margin: 170px auto auto; padding: 28px clamp(20px, 5vw, 36px); }
-  [data-theme="light"] .auth-foot { text-align: center; }
-}
-@media (min-width: 640px) and (max-width: 1020px) { [data-theme="light"] .auth-card { margin-top: 220px; } }
+@media (min-width: 640px) and (max-width: 1020px) { html .auth-card { margin-top: 220px; } }
