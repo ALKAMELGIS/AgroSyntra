@@ -152,7 +152,8 @@ test("spectral lab computes a composite and an index for a field", async ({ page
   test.skip((viewport?.width ?? 0) < 1100, "the wide field page (tabs beside the map) is a desktop layout");
   await login(page);
   await page.locator(".wx-row, [data-field-id]").first().click();
-  await page.getByRole("tab", { name: "Spectral lab" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Spectral lab" }).click();
   await expect(page.locator(".sl-head")).toContainText("Spectral lab");
   // pixel size, stretch and clouds sit behind the settings button
   await page.locator(".sl-set-btn").click();

@@ -1,7 +1,7 @@
 import { currentLang, t } from "@/lib/i18n";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
-import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
@@ -38,13 +38,13 @@ type Page = "status" | "report" | "rx" | "water" | "machinery" | "spectral" | "d
 /** Work that needs the map next to it: the panel narrows to a side column while it is open. */
 type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" } | { kind: "machinery"; sel?: string };
 
+// Spectral lab is opened from the field's ⋯ menu, not a tab of its own
 const PAGES: { id: Page; label: string }[] = [
   { id: "status", label: "Status" },
   { id: "report", label: "Field report" },
   { id: "rx", label: "Prescription maps" },
   { id: "water", label: "Irrigation" },
   { id: "machinery", label: "Machinery" },
-  { id: "spectral", label: "Spectral lab" },
   { id: "data", label: "Data" },
   { id: "yield", label: "Yield analysis" },
 ];
@@ -203,6 +203,8 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
               <button type="button" className="wx-icon-btn" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><MoreHorizontal size={18} /></button>
               <button type="button" className="wx-icon-btn" title="Close field (Esc)" aria-label="Close field" onClick={onDeselect}><X size={19} /></button>
               <Floating anchor={menuRef} open={menu} onClose={() => setMenu(false)} align="end" className="wx-pop fdx-menu" label="Field actions">
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setToolMode(null); setPage("spectral"); if (sheet === "peek") onSheet?.("half"); }}><FlaskConical size={14} /> Spectral lab</button>
+                  <hr />
                   {write && <button type="button" role="menuitem" onClick={() => { setMenu(false); nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } }); }}><Pencil size={14} /> Field settings</button>}
                   {write && <button type="button" role="menuitem" onClick={editBoundary}><Shapes size={14} /> Edit boundary on map</button>}
                   {write && <button type="button" role="menuitem" onClick={split}><Scissors size={14} /> Split field with a line</button>}
@@ -245,7 +247,15 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           {!tool && page === "water" && <IrrigationPage field={field} />}
           {!tool && page === "machinery" && <MachineryPage field={field} onShowMap={(sel) => openTool({ kind: "machinery", sel })} />}
           {tool?.kind === "machinery" && <MachineryPage key={tool.sel ?? "all"} field={field} compact initialSel={tool.sel} />}
-          {!tool && page === "spectral" && <SpectralLab field={field} />}
+          {!tool && page === "spectral" && (
+            <>
+              <nav className="fdx-crumbs" aria-label="Breadcrumb">
+                <button type="button" className="fdx-back" onClick={() => setPage("status")}><ArrowLeft size={15} /> Status</button>
+                <span aria-hidden>/</span><b>Spectral lab</b>
+              </nav>
+              <SpectralLab field={field} />
+            </>
+          )}
           {!tool && page === "data" && <DataPage field={field} seasons={seasons} onTool={(k) => openTool({ kind: k })} onYield={() => setPage("yield")} />}
           {!tool && page === "yield" && <YieldTab field={field} seasons={seasons} onEditCrop={() => nav(`/manage/${field.id}`, { state: { back: `/fields/${field.id}` } })}
             onOpenRx={(id) => { void zms.reload(); setPage("rx"); openTool({ kind: "rx", selId: id }); }} />}
