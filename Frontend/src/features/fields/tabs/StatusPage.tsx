@@ -125,7 +125,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const go = (d: -1 | 1) => { const n = list[at + d]; if (n) { setActiveObservation(n); setIndexLayerVisible(true); } };
   const newest = list[list.length - 1] ?? null;
   // "Latest": showing the newest clear date; it moves on by itself when a newer acquisition arrives
-  const live = !cur || !newest || cur.scene_id === newest.scene_id;
+  // the newest day is "latest" whichever tile of that day is on the map
+  const live = !cur || !newest || cur.scene_id === newest.scene_id || cur.date === newest.date;
   const prevNewest = useRef<string | null>(null);
   useEffect(() => {
     const was = prevNewest.current;
