@@ -42,6 +42,7 @@ import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
 import { INDEX_INFO, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
+import { MapDateChip } from "./MapDateChip";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -513,7 +514,7 @@ export default function FieldsWorkspace() {
           farmId={farmId} setFarmId={setFarmId} seasonId={seasonId} setSeasonId={setSeasonId}
           crop={filters.crop} setCrop={(c) => setFilters({ ...filters, crop: c })}
           selected={selected} onOpenField={(id) => openField(id)}
-          onPlace={zoomTo} imagery={imageryChip} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
+          onPlace={zoomTo} imagery={imageryChip} imageryControl={selected && imageryChip ? <MapDateChip field={selected} label={imageryChip.label} /> : undefined} onImageryClick={() => setBottomOpen(true)} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
         />
         <div className="wx-body">
           {modelsMode ? (

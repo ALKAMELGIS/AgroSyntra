@@ -9,20 +9,21 @@ import { analyse } from "../analyse";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
-import { DataDatePicker, DateRangePicker, fmtDay, RANGE_PRESETS, todayYmd, ymd, type RangePreset } from "@/design-system/DatePicker";
+import { DataDatePicker, DateRangePicker, fmtDay, ymd } from "@/design-system/DatePicker";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { StatusGauges } from "../summary/StatusGauges";
 import { WeatherMapPanel } from "@/gis/WeatherMapPanel";
 import { API_BASE, api, imageUrl, releaseImageUrl, type FieldT, type Job, type Observation, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { currentLang } from "@/lib/i18n";
-import { date, iso } from "@/lib/format";
+import { date } from "@/lib/format";
 import { errorMessage, useApi, useJob, useLocalState } from "@/lib/hooks";
 import type { FieldWeather } from "@/lib/weather";
 import { IndexPicker, ResolutionToggle } from "../IndexDock";
 import { superResOf, type SuperRes } from "../superres";
 import { INDEX_INFO, indexRampCss, observationImage, observationMapReady, type FieldIndex } from "../indices";
 import { useFieldIndexObservations } from "../useFieldIndexObservations";
+import { useFieldPeriod } from "../useFieldPeriod";
 import { isIndexLayer, mapLayerForIndex, useWorkspace } from "../workspace";
 import { HeatCard, IndexTrendCard, RainCard, type IxRow, type WxDay, type WxNormals } from "./FieldCharts";
 
@@ -30,24 +31,9 @@ type SeasonWx = {
   start: string; end: string; precipitation_mm: number; gdd: number; base_temp: number;
   days: { date: string; tmax: number; tmin: number; precipitation: number | null; gdd_cum: number; rain_cum: number }[];
 };
-type PeriodId = "season" | "12m" | "year";
-const DAY = 864e5;
 const CLEAR = 0.3;
 const historyRequested = new Set<string>();
 
-function usePeriod(field: FieldT, id: PeriodId): { start: string; end: string; label: string } {
-  return useMemo(() => {
-    const today = new Date();
-    const end = iso(today);
-    const crop = field.crops[0];
-    if (id === "season" && crop?.sowing_date && Date.parse(crop.sowing_date) > Date.now() - 395 * DAY) {
-      const hv = crop.harvest_date && Date.parse(crop.harvest_date) < Date.now() ? crop.harvest_date : end;
-      return { start: crop.sowing_date, end: hv, label: "This season" };
-    }
-    if (id === "12m") return { start: iso(new Date(Date.now() - 365 * DAY)), end, label: "Last 12 months" };
-    return { start: `${today.getFullYear()}-01-01`, end, label: `${today.getFullYear()}` };
-  }, [field.crops, id]);
-}
 
 function usePath(path: string | null) {
   const [src, setSrc] = useState<string | null>(null);
@@ -83,25 +69,12 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, period: wsPeriod, setPeriod, imageRes } = useWorkspace();
+  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setPeriod, imageRes } = useWorkspace();
   const info = INDEX_INFO[ix];
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
   const [wxOpen, setWxOpen] = useState(false);
-  const running = (() => { const c = currentCrop(field); return !!c?.sowing_date && Date.parse(c.sowing_date) <= Date.now() && (!c.harvest_date || Date.parse(c.harvest_date) >= Date.now()); })();
-  const defPeriod = usePeriod(field, running ? "season" : "year");
-  const sowing = currentCrop(field)?.sowing_date;
-  const presets = useMemo<RangePreset[]>(() => [
-    ...(sowing ? [{ label: "This season", range: (): [string, string] => [sowing, todayYmd()] }] : []),
-    ...RANGE_PRESETS,
-  ], [sowing]);
-  // the chosen range is shared by every view; a preset ("This year", "Last 30 days") always runs up to today
-  const period = useMemo(() => {
-    if (!wsPeriod) return defPeriod;
-    const pre = presets.find((x) => x.label === wsPeriod.label);
-    const [start, end] = pre ? pre.range() : wsPeriod.range;
-    return { start, end, label: wsPeriod.label ?? "" };
-  }, [wsPeriod, defPeriod, presets]);
+  const { period, presets } = useFieldPeriod(field);
   // degree-days use the crop's own base temperature when its stage table is known (wheat 0 °C, maize 10 °C, cotton 15.6 °C)
   const crop = currentCrop(field);
   const stages = cropStagesFor(crop?.crop);

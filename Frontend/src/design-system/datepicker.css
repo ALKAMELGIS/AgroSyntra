@@ -167,3 +167,23 @@ button.input.dp-trigger { width: 100%; justify-content: flex-start; }
 label > .dp { display: flex; width: 100%; }
 label > .dp > .dp-trigger { width: 100%; justify-content: flex-start; }
 .dd-tag { font: 500 11.5px/1 var(--font-body); color: var(--text-3); }
+
+/* the map's date: Start / End of the charts' period above the month, shaded on it */
+.dd-period { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.dd-se { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.dd-se > span { color: var(--text-3); font-size: 13px; }
+.dd-se button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2, var(--surface-sunken)); color: var(--text); font: inherit; cursor: pointer; text-align: start; }
+.dd-se button small { font-size: 10.5px; color: var(--text-3); }
+.dd-se button b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.dd-se button.is-on { border-color: var(--brand, #17824B); box-shadow: inset 0 0 0 1px var(--brand, #17824B); }
+.dd-presets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.dd-presets::-webkit-scrollbar { display: none; }
+.dd-presets button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-2, var(--surface-sunken)); color: var(--text-2);
+  font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.dd-presets button.is-on { background: var(--text); color: var(--surface); font-weight: 600; }
+.cal-day.edge:not(.sel) { box-shadow: inset 0 0 0 1.5px var(--brand, #17824B); border-radius: 8px; }
+.dd-hint { font-size: 11.5px; color: var(--text-3); }
+.dp-pop:has(.dd-period) { width: min(340px, calc(100vw - 24px)); }
+.dp-pop:has(.dd-period) .cal { width: auto; }
+.dd-presets { flex-wrap: wrap; overflow: visible; }

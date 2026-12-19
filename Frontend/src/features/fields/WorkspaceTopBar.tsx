@@ -24,6 +24,8 @@ type Props = {
   selected: FieldT | null;
   onOpenField: (id: string) => void;
   imagery: { label: string; date: string | null } | null;
+  /** the map date as a calendar (replaces the plain chip) */
+  imageryControl?: React.ReactNode;
   onImageryClick: () => void;
   /** keep what the map shows (index / band combination of this date) as a GIS layer */
   onSaveLayer?: () => void;
@@ -167,11 +169,11 @@ export function WorkspaceTopBar(p: Props) {
         options={crops.map((c) => ({ value: c, label: c }))} />
       <FieldSearch fields={p.fields} onOpen={p.onOpenField} selected={p.selected} onPlace={p.onPlace} />
       <span className="grow" />
-      {p.selected && p.imagery && (
+      {p.selected && p.imagery && (p.imageryControl ?? (
         <button type="button" className="wx-imagery-chip" onClick={p.onImageryClick} title="Satellite timeline">
           <Satellite size={15} /> <b>{p.imagery.label}</b> <span className="num">{p.imagery.date ? date(p.imagery.date) : "no image yet"}</span>
         </button>
-      )}
+      ))}
       {p.selected && p.imagery?.date && p.onSaveLayer && (
         <button type="button" className="wx-icon-btn wx-save-layer" onClick={p.onSaveLayer} disabled={p.savingLayer}
           title="Save this map as a layer" aria-label="Save this map as a layer">

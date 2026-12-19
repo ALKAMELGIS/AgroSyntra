@@ -25,7 +25,9 @@ type View = "days" | "months" | "years";
  * Calendar grid with day / month / year navigation. `mode="range"` picks a start and an end with two clicks.
  * `marks` are days that have data (a dot under the number). Nothing is restricted unless `min` / `max` are given.
  */
-function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max, soft }: {
+function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, max, soft, shade }: {
+  /** single mode: a period shown shaded under the days (its two ends marked) */
+  shade?: [string, string] | null;
   mode?: "single" | "range"; value?: string | null; range?: [string, string] | null; onPick?: (d: string) => void;
   onRange?: (r: [string, string]) => void; marks?: Set<string>; min?: string; max?: string;
   /** days with an acquisition too cloudy to use (a hollow dot; the reason on hover) */
@@ -84,10 +86,11 @@ function Calendar({ mode = "single", value, range, onPick, onRange, marks, min, 
           {weekdays().map((w, i) => <span key={i} className="cal-wd" aria-hidden>{w}</span>)}
           {cells.map(({ d, inMonth }) => {
             const sel = mode === "single" ? d === value : d === lo || d === hi;
-            const inRange = mode === "range" && lo && hi && d > lo && d < hi;
+            const inRange = (mode === "range" && lo && hi && d > lo && d < hi) || (mode === "single" && !!shade && d >= shade[0] && d <= shade[1]);
+            const edge = mode === "single" && !!shade && (d === shade[0] || d === shade[1]);
             return (
               <button key={d} type="button" role="gridcell" aria-selected={sel} disabled={off(d)} onClick={() => pick(d)} onMouseEnter={() => setHover(d)}
-                className={["cal-day", inMonth ? "" : "out", sel ? "sel" : "", inRange ? "in" : "", d === today ? "today" : "", marks?.has(d) ? "mark" : soft?.has(d) ? "mark mark--soft" : ""].filter(Boolean).join(" ")}
+                className={["cal-day", inMonth ? "" : "out", sel ? "sel" : "", inRange ? "in" : "", edge ? "edge" : "", d === today ? "today" : "", marks?.has(d) ? "mark" : soft?.has(d) ? "mark mark--soft" : ""].filter(Boolean).join(" ")}
                 aria-label={fmtDay(d)} title={!marks?.has(d) ? soft?.get(d) : undefined}>
                 {Number(d.slice(8))}
               </button>
@@ -310,11 +313,27 @@ function nextPass(latest: string | null): string | null {
  * button brings the newest back. Days with a clear acquisition carry a dot, cloudy ones a hollow dot; the footer says
  * today, the newest image and when the next pass is expected.
  */
-export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onLatest, onPrev, onNext, canPrev, canNext }: {
+export type DataPeriod = { value: [string, string]; presets: RangePreset[]; onChange: (r: [string, string], label?: string) => void };
+
+export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onLatest, onPrev, onNext, canPrev, canNext, period, trigger, align = "end" }: {
   dates: string[]; cloudy?: { date: string; clear: number }[]; value: string | null; latest: string | null; live: boolean; onPick: (d: string) => void; onLatest: () => void;
   onPrev?: () => void; onNext?: () => void; canPrev?: boolean; canNext?: boolean;
+  /** Start / End of the period the charts cover, above the month (shaded on it) */
+  period?: DataPeriod;
+  /** a button of its own instead of the date pill (gets open / toggle) */
+  trigger?: (open: boolean, toggle: () => void) => ReactNode;
+  align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
+  // while Start or End is chosen, a day on the calendar sets it; otherwise a day puts its image on the map
+  const [edge, setEdge] = useState<"start" | "end" | null>(null);
+  useEffect(() => { if (!open) setEdge(null); }, [open]);
+  const pickEdge = (d: string) => {
+    if (!period) return;
+    const [a, b] = period.value;
+    if (edge === "start") { period.onChange(d > b ? [d, d] : [d, b]); setEdge("end"); }
+    else { period.onChange(d < a ? [d, d] : [a, d]); setEdge(null); }
+  };
   const marks = useMemo(() => new Set(dates), [dates]);
   const ar = currentLang() === "ar";
   const soft = useMemo(() => new Map((cloudy ?? []).map((c) => [c.date, ar ? `غائمة · ${Math.round(c.clear * 100)}% من الحقل صافٍ` : `Cloudy · ${Math.round(c.clear * 100)}% of the field clear`])), [cloudy, ar]);
@@ -325,8 +344,8 @@ export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onL
   const shown = value ?? (live ? latest : null);
   return (
     <div className="ddp">
-      <Popover open={open} setOpen={setOpen} align="end"
-        trigger={
+      <Popover open={open} setOpen={setOpen} align={align}
+        trigger={trigger ? trigger(open, () => setOpen(!open)) :
           <div className="dd-pill">
             <button type="button" aria-label="Previous date" disabled={!canPrev} onClick={onPrev}><ChevronLeft size={16} /></button>
             <button type="button" className="dd-date" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -340,9 +359,31 @@ export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onL
           <button type="button" role="radio" aria-checked={live} onClick={() => { onLatest(); setOpen(false); }}><Radio size={13} aria-hidden /> Latest</button>
           <button type="button" role="radio" aria-checked={!live} onClick={() => undefined}>Historical</button>
         </div>
-        <Calendar value={value} marks={marks} soft={soft} onPick={(d) => { onPick(d); setOpen(false); }} />
+        {period && (
+          <div className="dd-period">
+            <div className="dd-se" data-no-i18n>
+              <button type="button" className={edge === "start" ? "is-on" : undefined} aria-pressed={edge === "start"} onClick={() => setEdge(edge === "start" ? null : "start")}>
+                <small>{ar ? "تاريخ البداية" : "Start date"}</small><b className="num">{fmtDay(period.value[0])}</b>
+              </button>
+              <span aria-hidden>{ar ? "←" : "→"}</span>
+              <button type="button" className={edge === "end" ? "is-on" : undefined} aria-pressed={edge === "end"} onClick={() => setEdge(edge === "end" ? null : "end")}>
+                <small>{ar ? "تاريخ النهاية" : "End date"}</small><b className="num">{fmtDay(period.value[1])}</b>
+              </button>
+            </div>
+            <div className="dd-presets">
+              {period.presets.map((p) => {
+                const [a, b] = p.range();
+                const on = a === period.value[0] && b === period.value[1];
+                return <button key={p.label} type="button" aria-pressed={on} className={on ? "is-on" : undefined} onClick={() => { period.onChange([a, b], p.label); setEdge(null); }}>{p.label}</button>;
+              })}
+            </div>
+          </div>
+        )}
+        <Calendar key={edge ?? "img"} value={edge ? period?.value[edge === "start" ? 0 : 1] : value} marks={marks} soft={soft} shade={period?.value}
+          onPick={(d) => { if (edge) { pickEdge(d); return; } onPick(d); setOpen(false); }} />
         <div className="dp-foot dd-foot">
           <span className="dp-legend"><i aria-hidden /> Clear image <i className="dp-legend-soft" aria-hidden /> Cloudy</span>
+          {period && <span className="dd-hint">{edge ? (ar ? `اختر ${edge === "start" ? "تاريخ البداية" : "تاريخ النهاية"} على التقويم` : `Pick the ${edge} date on the calendar`) : (ar ? "يوم عليه نقطة = صورته على الخريطة · البداية والنهاية = فترة الرسوم" : "A dotted day puts its image on the map · Start / End = the charts' period")}</span>}
           <span className="dd-facts" data-no-i18n>
             <span>{ar ? "اليوم" : "Today"} <b className="num">{fmtDay(todayYmd())}</b></span>
             {latest && <span>{ar ? "آخر صورة" : "Latest image"} <b className="num">{fmtDay(latest)}</b></span>}
