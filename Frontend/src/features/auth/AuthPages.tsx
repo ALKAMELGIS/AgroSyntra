@@ -9,10 +9,13 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { fullWidth, startBloom } from "../../../site/src/motion/bloomMotion";
 import { errorMessage } from "@/lib/hooks";
+import { ApiError } from "@/lib/api";
+import { GoogleButton } from "./GoogleButton";
 import "./auth.css";
 
 // the public site's first picture and line, so signing in reads as the next page of the landing
 const HERO: Record<string, [string, string]> = { en: ["See what grows", "before it shows."], ar: ["ترى ما ينمو", "قبل أن يظهر."] };
+const TRIAL_HERO: Record<string, [string, string]> = { en: ["Start free for 14 days", "no card needed."], ar: ["ابدأ مجاناً لمدة 14 يوماً", "دون بطاقة دفع."] };
 
 /** The flowering branch, alive: its flowers grow, sway and shed petals that fall behind the card (as on the landing). */
 function Bloom() {
@@ -31,10 +34,10 @@ function Bloom() {
   );
 }
 
-function Frame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+function Frame({ title, subtitle, children, hero = HERO }: { title: string; subtitle: string; children: ReactNode; hero?: Record<string, [string, string]> }) {
   const [theme, toggleTheme] = useTheme();
   const ar = getLang() === "ar";
-  const [l1, l2] = HERO[ar ? "ar" : "en"];
+  const [l1, l2] = hero[ar ? "ar" : "en"];
   return (
     <div className="auth">
       <main className="auth-panel">
@@ -71,23 +74,38 @@ export function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [otp, setOtp] = useState<string | null>(null); // asked for when the account has two-step sign-in
+  const { loginWithGoogle } = useAuth();
   // signed in already: straight to the dashboard (or the page that asked for a sign-in)
   if (me) return <Navigate to={loc.state?.from ?? "/dashboard"} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr("");
-    try { await login(email.trim(), password, remember); nav(loc.state?.from ?? "/dashboard", { replace: true }); }
-    catch (e) { setErr(errorMessage(e)); }
+    try { await login(email.trim(), password, remember, otp ?? undefined); nav(loc.state?.from ?? "/dashboard", { replace: true }); }
+    catch (e) {
+      if (e instanceof ApiError && e.code === "two_factor_required" && otp === null) setOtp("");
+      else setErr(errorMessage(e));
+    }
     finally { setBusy(false); }
+  };
+  const google = async (credential: string) => {
+    setErr("");
+    try { await loginWithGoogle(credential); nav(loc.state?.from ?? "/dashboard", { replace: true }); } catch (e) { setErr(errorMessage(e)); }
   };
   return (
     <Frame title="Sign in" subtitle="To your AgroSyntra workspace">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
+        {otp === null && <GoogleButton label="signin_with" onCredential={google} />}
         <Field label="Email"><Input type="email" autoComplete="username" inputMode="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password">
           <Input type="password" autoComplete="current-password" dir="ltr" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
+        {otp !== null && (
+          <Field label="Code from your authenticator app" hint="6 digits; it changes every 30 seconds">
+            <Input autoFocus inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={7} required value={otp} onChange={(e) => setOtp(e.target.value.replace(/[^0-9 ]/g, ""))} />
+          </Field>
+        )}
         <div className="auth-opts">
           <label className="auth-remember"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><span>Remember me</span></label>
           <Link to="/forgot-password">Forgot password?</Link>
@@ -101,36 +119,44 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { register, me } = useAuth();
+  const { register, loginWithGoogle, me } = useAuth();
   const nav = useNavigate();
-  const [f, setF] = useState({ full_name: "", email: "", password: "", org_name: "" });
+  const [f, setF] = useState({ full_name: "", email: "", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  if (me) return <Navigate to="/dashboard" replace />;
+  const fresh = useRef(false); // just created here: the first steps come next, not the dashboard
+  if (me) return <Navigate to={fresh.current ? "/welcome" : "/dashboard"} replace />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  // the farm is named in the first step after this (/welcome), so this page asks only who you are
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (f.password.length < 10) { setErr("Password must be at least 10 characters"); return; }
     setBusy(true); setErr("");
-    try { await register(f); nav("/dashboard", { replace: true }); }
-    catch (e) { setErr(errorMessage(e)); }
+    fresh.current = true;
+    try { await register({ ...f, email: f.email.trim() }); nav("/welcome", { replace: true }); }
+    catch (e) { fresh.current = false; setErr(errorMessage(e)); }
     finally { setBusy(false); }
   };
+  const google = async (credential: string) => {
+    setErr("");
+    fresh.current = true;
+    try { await loginWithGoogle(credential); nav("/welcome", { replace: true }); } catch (e) { setErr(errorMessage(e)); }
+  };
   return (
-    <Frame title="Create your workspace" subtitle="Free to start">
+    <Frame title="Create your account" subtitle="Every tool open for 14 days. No card needed." hero={TRIAL_HERO}>
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
+        <GoogleButton label="signup_with" onCredential={google} />
         <Field label="Your name"><Input autoComplete="name" value={f.full_name} onChange={set("full_name")} /></Field>
-        <Field label="Farm or company name"><Input required minLength={2} value={f.org_name} onChange={set("org_name")} /></Field>
-        <Field label="Email"><Input type="email" autoComplete="email" required value={f.email} onChange={set("email")} /></Field>
-        <Field label="Password" hint="At least 10 characters"><Input type="password" autoComplete="new-password" required value={f.password} onChange={set("password")} /></Field>
-        <Button variant="primary" size="lg" loading={busy} type="submit">Create account</Button>
+        <Field label="Work email"><Input type="email" autoComplete="email" inputMode="email" dir="ltr" required value={f.email} onChange={set("email")} /></Field>
+        <Field label="Password" hint="At least 10 characters"><Input type="password" autoComplete="new-password" dir="ltr" required value={f.password} onChange={set("password")} /></Field>
+        <Button variant="primary" size="lg" loading={busy} type="submit">Start free trial</Button>
         {HAS_SITE && (
           <p className="muted auth-legal" data-no-i18n>{getLang() === "ar"
             ? <>بإنشاء الحساب فإنك توافق على <a href={`${SITE_URL}terms`} target="_blank" rel="noopener">شروط الخدمة</a> و<a href={`${SITE_URL}privacy`} target="_blank" rel="noopener">سياسة الخصوصية</a>.</>
             : <>By creating an account you agree to the <a href={`${SITE_URL}terms`} target="_blank" rel="noopener">Terms of service</a> and the <a href={`${SITE_URL}privacy`} target="_blank" rel="noopener">Privacy policy</a>.</>}</p>
         )}
-        <p className="muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/login">Sign in</Link></p>
+        <p className="muted" style={{ textAlign: "center", margin: 0 }}>Already have an account? <Link to="/login">Sign in</Link></p>
       </form>
     </Frame>
   );

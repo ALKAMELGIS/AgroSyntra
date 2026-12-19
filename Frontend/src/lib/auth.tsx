@@ -9,14 +9,27 @@ type AuthState = {
   can: (perm: string) => boolean;
   /** the organisation's plan includes this feature (unknown plan → assume yes and let the API decide) */
   has: (feature: string) => boolean;
-  login: (email: string, password: string, remember?: boolean) => Promise<void>;
-  register: (data: { email: string; password: string; full_name: string; org_name: string }) => Promise<void>;
+  /** otp: the 6-digit code when the account has two-step sign-in (the first try answers "two_factor_required") */
+  login: (email: string, password: string, remember?: boolean, otp?: string) => Promise<void>;
+  /** "Continue with Google": the ID token Google's button returns */
+  loginWithGoogle: (credential: string) => Promise<void>;
+  register: (data: { email: string; password: string; full_name: string; org_name?: string }) => Promise<void>;
+  /** support: open a customer's account (tokens from the owner console); the staff session is kept to come back to */
+  signInAs: (tokens: { access_token: string; refresh_token: string }, label: string) => Promise<void>;
+  /** back to the staff session after signInAs */
+  endSignInAs: () => Promise<void>;
   logout: () => Promise<void>;
   switchOrg: (orgId: string) => void;
   reload: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthState | null>(null);
+
+const STAFF = "ags.staff-session";
+/** The customer a support person is signed in as (shown in a banner), or null. */
+export function signedInAs(): string | null {
+  try { return (JSON.parse(sessionStorage.getItem(STAFF) ?? "null") as { label?: string } | null)?.label ?? null; } catch { return null; }
+}
 
 let signedOut = false;
 /** True just after the person signed out on purpose: the next page is the landing page, not "please sign in".
@@ -54,9 +67,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       me, loading, org,
       can: (p) => !!org?.permissions.includes(p),
       has: (f) => !org?.features || org.features.includes("*") || org.features.includes(f),
-      login: async (email, password, remember = true) => {
-        const t = await api<{ access_token: string; refresh_token: string }>("/auth/login", { body: { email, password } });
+      login: async (email, password, remember = true, otp) => {
+        const t = await api<{ access_token: string; refresh_token: string }>("/auth/login", { body: otp ? { email, password, otp } : { email, password } });
         setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, remember);
+        await reload();
+      },
+      loginWithGoogle: async (credential) => {
+        const t = await api<{ access_token: string; refresh_token: string }>("/auth/google", { body: { credential } });
+        setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, true);
+        await reload();
+      },
+      signInAs: async (tokens, label) => {
+        const s = getSession();
+        try { if (s) sessionStorage.setItem(STAFF, JSON.stringify({ session: s, label })); } catch { /* private mode */ }
+        setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token }, false);
+        clearApiCache();
+        await reload();
+      },
+      endSignInAs: async () => {
+        let back: { session: { access_token: string; refresh_token: string; org_id?: string } } | null = null;
+        try { back = JSON.parse(sessionStorage.getItem(STAFF) ?? "null"); sessionStorage.removeItem(STAFF); } catch { /* none */ }
+        const s = getSession();
+        if (s) await api("/auth/logout", { body: { refresh_token: s.refresh_token } }).catch(() => {});
+        setSession(back?.session ?? null, true);
+        clearApiCache();
         await reload();
       },
       register: async (data) => {

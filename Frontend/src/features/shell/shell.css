@@ -344,3 +344,7 @@
 }
 /* a screen under 960 px high has no room for the recent fields in the wide sidebar; they stay in the search (Ctrl K) */
 @media (min-width: 721px) and (max-height: 960px) { .rail--wide .rail-recent { display: none; } }
+/* support signed in as a customer: a strip across the top of every page */
+.support-banner { position: fixed; top: 0; inset-inline: 0; z-index: 80; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  padding: 6px 12px calc(6px); padding-top: calc(6px + env(safe-area-inset-top)); background: #E2A336; color: #1a1306; font-size: 13px; font-weight: 500; }
+.support-banner button { all: unset; cursor: pointer; padding: 3px 12px; border-radius: 999px; background: #1a1306; color: #fff; font-size: 12.5px; }

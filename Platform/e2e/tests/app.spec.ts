@@ -994,10 +994,15 @@ test("new account: empty states explain the first step and 'Add a field' opens t
   await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
   await page.goto(`${APP}/register`);
   await page.getByLabel("Your name").fill("New Grower");
-  await page.getByLabel("Farm or company name").fill("New Farm");
-  await page.getByLabel("Email").fill(`e2e-${info.project.name}-${Date.now()}@example.com`);
+  await page.getByLabel("Work email").fill(`e2e-${info.project.name}-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("Str0ng-pass-123");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Start free trial" }).click();
+  // the first steps: name the farm, then the first field (here: later)
+  await page.waitForURL(/\/welcome/);
+  await page.getByLabel("Farm or company name").fill("New Farm");
+  await page.getByRole("button", { name: "Date palm" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Later" }).click();
   await page.waitForURL(/\/dashboard/);
   await page.goto(`${APP}/dashboard`);
   await expect(page.getByRole("heading", { name: "Set up your farm in three steps" })).toBeVisible(); // a new farm: the home page shows the first steps

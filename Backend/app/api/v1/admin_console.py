@@ -2,6 +2,7 @@
 Read and support actions (sign in as, password reset e-mail) are open to support staff; money, trials and deletion
 to the platform owner only. Every action is in the audit log."""
 
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -103,7 +104,7 @@ def _account_row(db: Session, o: Organization, now: datetime) -> dict:
         "plan_name": plan.name if plan else None,
         "status": status,
         "period_end": _aware(sub.current_period_end).isoformat() if sub else None,
-        "trial_days_left": max(0, (_aware(sub.current_period_end) - now).days) if sub and sub.status == "trialing" else None,
+        "trial_days_left": max(0, math.ceil((_aware(sub.current_period_end) - now).total_seconds() / 86400)) if sub and sub.status == "trialing" else None,
         "members": db.scalar(select(func.count(Membership.id)).where(Membership.org_id == o.id)) or 0,
         "fields": db.scalar(select(func.count(Field.id)).where(Field.org_id == o.id)) or 0,
         "area_ha": round(float(db.scalar(select(func.coalesce(func.sum(Field.area_ha), 0)).where(Field.org_id == o.id)) or 0), 1),
@@ -238,3 +239,20 @@ def run_lifecycle(admin: User = Depends(require_superadmin), db: Session = Depen
     r = lifecycle.run(db)
     db.commit()
     return r
+
+
+@router.get("/accounts/{org_id}/export.geojson")
+def export_fields(org_id: uuid.UUID, request: Request, admin: User = Depends(require_superadmin), db: Session = Depends(get_db)):
+    """The farm's fields with their crops, as the farm itself would export them (for a hand-over or a deletion)."""
+    import json
+
+    from fastapi.responses import Response
+    from sqlalchemy.orm import selectinload
+
+    from app.api.v1.fields import _fields_fc
+
+    o = _org(db, org_id)
+    fc = _fields_fc(db.scalars(select(Field).where(Field.org_id == o.id).options(selectinload(Field.crops)).order_by(Field.name)).all())
+    audit(db, "admin.data_exported", actor_id=admin.id, org_id=o.id, ip=client_ip(request))
+    db.commit()
+    return Response(json.dumps(fc), media_type="application/geo+json", headers={"Content-Disposition": 'attachment; filename="fields.geojson"'})

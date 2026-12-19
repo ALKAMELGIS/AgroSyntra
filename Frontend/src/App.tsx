@@ -23,6 +23,7 @@ const RotationPage = lazy(pages.rotation);
 const PlanningPage = lazy(pages.planning);
 const ManagePage = lazy(pages.manage);
 const AdminApp = lazy(pages.admin);
+const WelcomePage = lazy(() => import("./features/auth/WelcomePage").then((m) => ({ default: m.WelcomePage })));
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
@@ -34,7 +35,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
 function RequireOwner({ children }: { children: ReactNode }) {
   const { me } = useAuth();
-  if (!me?.user.is_superadmin) return <Navigate to="/dashboard" replace />;
+  if (!me?.user.is_superadmin && me?.user.platform_role !== "support") return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/welcome" element={<RequireAuth><WelcomePage /></RequireAuth>} />
         <Route path="/admin/*" element={<RequireAuth><RequireOwner><AdminApp /></RequireOwner></RequireAuth>} />
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route path="/dashboard" element={<HomePage />} />

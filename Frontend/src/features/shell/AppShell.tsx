@@ -10,7 +10,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { preloadAllPages, preloadPage } from "@/lib/pages";
 import { Logo } from "@/design-system/components";
 import { AlertsBell, openAlerts } from "@/features/fields/AlertsBell";
-import { useAuth } from "@/lib/auth";
+import { signedInAs, useAuth } from "@/lib/auth";
 import { CommandPalette } from "./CommandPalette";
 import "./shell.css";
 
@@ -129,8 +129,10 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleWide]);
   const secondaryActive = NAV.some((n) => !n.primary && loc.pathname.startsWith(n.to)) || ["/settings", "/admin"].some((p) => loc.pathname.startsWith(p));
+  const supportAs = signedInAs();
   return (
     <div className="shell">
+      {supportAs && <SupportBanner who={supportAs} />}
       <nav className={`rail ${wide ? "rail--wide" : ""}`} aria-label="Main">
         <div className="rail-top">
           {wide ? (
@@ -248,7 +250,7 @@ export function AppShell() {
               <NavLink key={to} to={to} role="menuitem" className="acct-item" onPointerEnter={() => preloadPage(to)}><Icon size={17} aria-hidden /><span>{label}</span></NavLink>
             ))}
             <NavLink to="/settings" role="menuitem" className="acct-item"><Settings size={17} aria-hidden /><span>Settings</span></NavLink>
-            {me?.user.is_superadmin && <NavLink to="/admin" role="menuitem" className="acct-item"><Shield size={17} aria-hidden /><span>Owner admin</span></NavLink>}
+            {(me?.user.is_superadmin || me?.user.platform_role === "support") && <NavLink to="/admin" role="menuitem" className="acct-item"><Shield size={17} aria-hidden /><span>{me?.user.is_superadmin ? "Owner console" : "Support console"}</span></NavLink>}
             <hr />
             <button type="button" role="menuitem" className="acct-item" onClick={() => { setAcct(false); setCmdk(true); }}><Search size={17} aria-hidden /><span>Search</span><kbd>Ctrl K</kbd></button>
             <button type="button" role="menuitem" className="acct-item" onClick={toggleTheme}>{theme === "dark" ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}<span>{theme === "dark" ? "Light theme" : "Dark theme"}</span></button>
@@ -269,7 +271,7 @@ export function AppShell() {
               {NAV.filter((n) => !n.primary).map(({ to, label, icon: Icon }) => (
                 <NavLink key={to} to={to} className="rail-sheet-item" role="menuitem"><Icon size={20} aria-hidden /><span>{label}</span></NavLink>
               ))}
-              {me?.user.is_superadmin && <NavLink to="/admin" className="rail-sheet-item" role="menuitem"><Shield size={20} aria-hidden /><span>Admin</span></NavLink>}
+              {(me?.user.is_superadmin || me?.user.platform_role === "support") && <NavLink to="/admin" className="rail-sheet-item" role="menuitem"><Shield size={20} aria-hidden /><span>Admin</span></NavLink>}
               {!inWorkspace && <button type="button" className="rail-sheet-item" role="menuitem" onClick={() => { setMore(false); openAlerts(); }}><Bell size={20} aria-hidden /><span>Notifications</span></button>}
               <button type="button" className="rail-sheet-item" role="menuitem" onClick={() => { setMore(false); setCmdk(true); }}><Search size={20} aria-hidden /><span>Search</span></button>
               <NavLink to="/settings" className="rail-sheet-item" role="menuitem"><Settings size={20} aria-hidden /><span>Settings</span></NavLink>
@@ -318,4 +320,16 @@ function LazyAssistant() {
     return () => { window.removeEventListener("ags:assistant", go); if (w.cancelIdleCallback) w.cancelIdleCallback(h); else window.clearTimeout(h); };
   }, [on]);
   return on ? <Suspense fallback={null}><Assistant /></Suspense> : null;
+}
+
+/** Support is looking at a customer's account (signed in as its owner from the console): always visible, one click back. */
+function SupportBanner({ who }: { who: string }) {
+  const { endSignInAs } = useAuth();
+  const nav = useNavigate();
+  return (
+    <div className="support-banner" role="status">
+      <span>Signed in as {who} · support session, recorded</span>
+      <button type="button" onClick={async () => { await endSignInAs(); nav("/admin/accounts"); }}>Back to the console</button>
+    </div>
+  );
 }

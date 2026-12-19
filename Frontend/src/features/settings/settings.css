@@ -139,3 +139,12 @@
 .set-del p { margin: 0; color: var(--text-2); font-size: 13.5px; }
 .set-del label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text); }
 @media (max-width: 639px) { .set-danger { grid-template-columns: 1fr; } .set-danger .btn { justify-self: start; } }
+/* two-step sign-in */
+.twostep h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.twostep-on { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #3FBF7F 16%, transparent); color: #1E8A55; }
+html[data-theme="dark"] .twostep-on { color: #6FD39C; }
+.twostep-setup { display: grid; grid-template-columns: 168px 1fr; gap: 18px; align-items: start; }
+.twostep-qr { background: #fff; border-radius: 12px; padding: 6px; width: 168px; }
+.twostep-qr svg { display: block; width: 100%; height: auto; }
+.twostep-key { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.1)); word-break: break-all; }
+@media (max-width: 560px) { .twostep-setup { grid-template-columns: 1fr; } }

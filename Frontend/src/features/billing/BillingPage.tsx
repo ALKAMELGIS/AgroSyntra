@@ -64,12 +64,16 @@ export default function BillingPage() {
   return (
     <div className="page">
       <PageHeader title="Billing & credits" icon={<CreditCard size={22} />} sub="Your plan, credit balance and invoices" />
+      {sub?.status === "trialing" && (() => {
+        const left = Math.max(0, Math.ceil((new Date(sub.current_period_end).getTime() - Date.now()) / 86400000));
+        return <Alert tone="info">Your free trial of {o.plan.name} ends {left ? `in ${left} day${left === 1 ? "" : "s"}` : "today"} ({date(sub.current_period_end)}). Choose a plan below to keep every tool; otherwise the farm moves to Free and keeps all its fields and data.</Alert>;
+      })()}
       {sub?.status === "past_due" && <Alert tone="warning">Your renewal invoice is unpaid. Pay it to keep {o.plan.name} features; the account moves to Free after the grace period.</Alert>}
       <div className="grid grid-3">
         <div className="card col stat">
           <span className="stat-label">Current plan</span>
           <span className="stat-value">{o.plan.name}</span>
-          {sub && <span className="subtle">{titleCase(sub.status)} · {sub.cancel_at_period_end ? "ends" : "renews"} {date(sub.current_period_end)} · {sub.interval}ly</span>}
+          {sub && <span className="subtle">{sub.status === "trialing" ? "Free trial" : titleCase(sub.status)} · {sub.cancel_at_period_end || sub.status === "trialing" ? "ends" : "renews"} {date(sub.current_period_end)} · {sub.interval}ly</span>}
           {o.pending_plan && <Badge tone="warn">Awaiting payment for {o.pending_plan.name}</Badge>}
           {can("billing:manage") && sub && o.plan.code !== "free" && (
             sub.cancel_at_period_end
