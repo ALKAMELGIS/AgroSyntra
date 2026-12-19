@@ -2666,3 +2666,8 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .ipl-start + .ixd-card { margin-inline-start: 8px; }
 @media (max-width: 640px) { .ipl { width: calc(100% - 24px); bottom: 72px; gap: 4px; padding: 6px 8px; } .ipl-btn:nth-of-type(2), .ipl-btn:nth-of-type(3) { display: none; } .ipl-now { font-size: 13px; top: 64px; } }
 @media (prefers-reduced-motion: reduce) { .ipl-fill, .ipl-track::after { transition: none; } }
+/* ▶ beside the map's layer pill (and the images button on the farm map): plays the dates */
+.fmc-chip > button.fmc-play { width: 32px; padding: 0; justify-content: center; background: #3FBF7F; color: #0f1110; border-color: transparent; }
+.fmc-chip > button.fmc-play:hover { background: #4fd08f; }
+.fmc-chip > button.fmc-play:disabled { opacity: .5; }
+.ws-map-canvas .map-layer-picker { display: flex; gap: 6px; align-items: flex-start; }

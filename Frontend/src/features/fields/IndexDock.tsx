@@ -12,8 +12,7 @@ import { useClassFilter } from "@/gis/classFilter";
 import { contrastRange } from "@/lib/live";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, indexPosition, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
-import { PlayButton, type PlayFrame } from "./IndexPlayer";
-import type { Overlay } from "@/gis/GisMap";
+import { PlayButton } from "./IndexPlayer";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
 import { fmtReading, useIndexMeans } from "./useIndexMeans";
 import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite, type ImageRes } from "./workspace";
@@ -67,12 +66,10 @@ function CardThumb({ field, ix, o, contrast }: { field: FieldT; ix: FieldIndex; 
  * OneSoil-style index dock on the map: a strip of date cards (thumbnail · date · value · change), and under it the
  * index selector ("Contrasted NDVI ▾") with a horizontal legend. Works on the existing workspace map only.
  */
-export type DockPlay = { key: string; label: string; frames: PlayFrame[]; overlays: Overlay[]; obs: Observation[]; release: () => void };
-
 export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
   field: FieldT; onSaveLayer?: () => void; savingLayer?: boolean;
-  /** play the clear dates on the map: their images are fetched first, then handed over */
-  onPlay?: (p: DockPlay, at: number) => void;
+  /** play the clear dates on the map (shown when there are two or more) */
+  onPlay?: { count: number; preparing: boolean; start: () => void };
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
@@ -173,24 +170,6 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
     } catch (e) { toast(errorMessage(e), true); } finally { setBusy((b) => (b === c.key ? null : b)); }
   };
 
-  // the clear, analysed dates (their stored images), oldest first: what the player runs through
-  const playable = useMemo(() => cards.map((c) => c.obs).filter((o): o is Observation => !!o && o.valid_fraction >= CLEAR && observationMapReady(o)), [cards]);
-  const [preparing, setPreparing] = useState(false);
-  const startPlay = async () => {
-    if (!onPlay || playable.length < 2 || preparing) return;
-    setPreparing(true);
-    const paths = playable.map((o) => observationImage(o as Parameters<typeof observationImage>[0], contrast));
-    try {
-      const urls = await Promise.all(paths.map((p) => imageUrl(p).catch(() => null)));
-      let prev: number | null = null;
-      const frames = playable.map((o) => { const ch = o.mean != null && prev != null ? o.mean - prev : null; if (o.mean != null) prev = o.mean; return { date: o.date, mean: o.mean, change: ch }; });
-      const at = Math.max(0, playable.findIndex((o) => o.scene_id === activeObservation?.scene_id));
-      onPlay({ key: `field-${field.id}-${ix}-${contrast}-${playable.length}`, label: info.label, frames, obs: playable,
-        overlays: playable.map((o, i) => (urls[i] && o.corners ? { url: urls[i]!, corners: o.corners } : null)),
-        release: () => paths.forEach((p, i) => { if (urls[i]) releaseImageUrl(p); }) }, at);
-    } finally { setPreparing(false); }
-  };
-
   const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
   // Contrast spreads the classes over this image's own range: their hectares come from the image's pixels, asked for
   // once a class is chosen
@@ -203,7 +182,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
   return (
     <div className="ixd" role="region" aria-label={`${info.label} by date`}>
       <div className="ixd-strip" ref={strip} role="listbox" aria-label="Satellite dates">
-        {onPlay && !comp && playable.length > 1 && <PlayButton onClick={() => void startPlay()} disabled={preparing} />}
+        {onPlay && !comp && onPlay.count > 1 && <PlayButton onClick={onPlay.start} disabled={onPlay.preparing} />}
         {loading && Array.from({ length: 5 }, (_, i) => <span key={i} className="ixd-card ixd-card--ghost" />)}
         {!loading && !cards.length && (
           <span className="ixd-empty">{scenes.error ? "Satellite catalogue unavailable — try again shortly" : "No Sentinel-2 dates in the last 6 months"}</span>

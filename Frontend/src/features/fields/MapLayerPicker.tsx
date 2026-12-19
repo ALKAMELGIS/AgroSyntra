@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarPlus, ChartColumn, Check, ChevronDown, EyeOff, Ruler, Satellite, Sprout, Tags, Type, Wheat } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChartColumn, Check, Play, ChevronDown, EyeOff, Ruler, Satellite, Sprout, Tags, Type, Wheat } from "lucide-react";
 import { LayerPanelTabs } from "./LayerPanelTabs";
 import { IndexFamilyTabs } from "./IndexFamilyTabs";
 import { useToast } from "@/design-system/components";
@@ -58,7 +58,7 @@ const BASE: { kind: "crop" | "productivity" | "satellite" | "yield" | "planting"
   { kind: "harvest", label: "Harvest date", icon: CalendarCheck },
 ];
 
-export function MapLayerPicker({ field }: { field: FieldT }) {
+export function MapLayerPicker({ field, onPlay }: { field: FieldT; onPlay?: { count: number; preparing: boolean; start: () => void } }) {
   const { has } = useAuth();
   const toast = useToast();
   const {
@@ -180,6 +180,11 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
           <ChevronDown size={14} aria-hidden />
         </button>
       </div>
+      {onPlay && onPlay.count > 1 && (
+        <div className="fmc-chip map-layer-pill">
+          <button type="button" className="fmc-play" onClick={onPlay.start} disabled={onPlay.preparing} aria-label="Play the dates on the map" title="Play the dates on the map"><Play size={14} fill="currentColor" aria-hidden /></button>
+        </div>
+      )}
     </div>
   );
 }

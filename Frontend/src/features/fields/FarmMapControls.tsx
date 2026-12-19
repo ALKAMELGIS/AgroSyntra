@@ -1,5 +1,5 @@
 import { IndexFamilyTabs } from "./IndexFamilyTabs";
-import { Check, ChevronDown, ChevronRight, Images, Layers, Square } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Images, Layers, Play, Square } from "lucide-react";
 import { LayerPanelTabs } from "./LayerPanelTabs";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
@@ -75,11 +75,13 @@ function LayerSheet({ fill, setFill, value, setValue, close }: { fill: FarmFill;
 
 /** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
  *  and the number written on each field. */
-export function FarmMapControls({ fill, setFill, value, setValue, counts, images }: {
+export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay }: {
   fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void;
   counts?: { filled: number; total: number; dropped: number };
   /** the images the map is calculated from: how many, and the strip that lists them */
   images?: { count: number; open: boolean; toggle: () => void };
+  /** play the dates on the map */
+  onPlay?: () => void;
 }) {
   const ix = fill.index;
   const classes = ix && !fill.contrast ? indexClasses(ix) : null;
@@ -150,6 +152,11 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
             <Images size={16} aria-hidden />
             {images.count > 0 && <span className="fmc-badge num">{images.count > 99 ? "99+" : images.count}</span>}
           </button>
+        </div>
+      )}
+      {onPlay && ix && (
+        <div className="fmc-chip">
+          <button type="button" className="fmc-play" onClick={onPlay} aria-label="Play the dates on the map" title="Play the dates on the map"><Play size={14} fill="currentColor" aria-hidden /></button>
         </div>
       )}
       {counts && ix && counts.dropped > 0 && <span className="fmc-alert">▼ {counts.dropped} field{counts.dropped > 1 ? "s" : ""} dropped</span>}

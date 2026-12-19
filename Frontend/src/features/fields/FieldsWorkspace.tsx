@@ -44,6 +44,7 @@ import { INDEX_INFO, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
+import { useFieldPlay } from "./useFieldPlay";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -498,6 +499,14 @@ export default function FieldsWorkspace() {
   const startPlay = (pl: Play, at: number) => { setPlayLoaded(0); setPlayAt(Math.max(0, at)); setPlay(pl); };
   const endPlay = (i: number) => { if (!play) return; play.end(i); play.release?.(); setPlay(null); };
   useEffect(() => { if (play && (tool || drawing)) { play.release?.(); setPlay(null); } }, [tool, drawing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fieldPlay = useFieldPlay(selected ?? null);
+  const playField = async () => {
+    const r = await fieldPlay.build();
+    if (!r) return;
+    const p = r.play;
+    startPlay({ ...p, end: (i) => { const o = p.obs[i]; if (o) { setActiveObservation(o); setIndexLayerVisible(true); } } }, r.at);
+  };
+  const fieldPlayCtl = { count: fieldPlay.count, preparing: fieldPlay.preparing, start: () => void playField() };
   const playFarm = async () => {
     const ds = farmDates.data?.dates ?? [];
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
@@ -607,7 +616,7 @@ export default function FieldsWorkspace() {
               {modelsMode && <Suspense fallback={null}><BimMap map={mainMap} active={modelsMode} /></Suspense>}
               {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
-              {selected && !tool && !drawing && <MapLayerPicker field={selected} />}
+              {selected && !tool && !drawing && <MapLayerPicker field={selected} onPlay={dock && !play && isIndexLayer(mapLayer) ? fieldPlayCtl : undefined} />}
               {!selected && !tool && !drawing && (
                 /* phones: the farm and season at the top corner (opens the field list) and add a field, as farm apps do */
                 <div className="wx-phone-top" data-no-i18n>
@@ -625,15 +634,15 @@ export default function FieldsWorkspace() {
               {!selected && !tool && !drawing && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
-                  images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }} />
+                  images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
+                  onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
               )}
               {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
               {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (
                 <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
               )}
-              {dock && !play && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer}
-                onPlay={(p, at) => startPlay({ ...p, end: (i) => { const o = p.obs[i]; if (o) { setActiveObservation(o); setIndexLayerVisible(true); } } }, at)} />}
+              {dock && !play && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} onPlay={fieldPlayCtl} />}
               {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
               {split && mainMap && layers.source && <SourcePane main={mainMap} spec={layers.source} onClose={vra ? undefined : () => setSplitOn(false)} />}
               {layers.source && !split && !tool && !drawing && (
