@@ -216,7 +216,8 @@ function mapScale(m: RzMapIndex | null | undefined) {
   if (!m) return null;
   const g = INDEX_INFO[m.ix]?.group;
   const cl = indexClasses(m.ix);
-  if (!cl?.length || (g !== "water" && g !== "openwater")) return null;
+  // any index on the map with classes: its colours become the root zone's, and a click picks that class on the map
+  if (!cl?.length || !g) return null;
   const wetHigh = !DRY_HIGH.has(m.ix);
   const n = cl.length;
   /** the class a water fraction (0 dry … 1 full) falls in: equal steps, as the map's classes */
@@ -282,6 +283,11 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
   };
   const soilHue = (w: number) => (mx ? mx.color(w) : mix("#C2410C", "#0E7490", w));
   /** a depth layer shows its map class on the map (the class filter): again shows every class */
+  /** a water fraction's class of the map's index, picked on the map (again: cleared) */
+  const pickClass = (w: number) => { if (mx) toggleClass(mx.ix, mx.color(w), mx.classes.map((c) => c.color)); };
+  // the stress colours take the map index's class colours, so the same colour means the same class on both
+  const pillStyle = (w: number) => (mx ? { background: mx.color(w), color: readableOn(mx.color(w)) } : undefined);
+  const meterScale = mx ? { ramp: mx.ramp, lo: mx.color(0), hi: mx.color(1) } : undefined;
   const showOnMap = (i: number) => { if (mx && i < N) toggleClass(mx.ix, mx.color(layers[i].water), mx.classes.map((c) => c.color)); };
   const stressHue = (w: number) => ({ ok: "#12B76A", mild: "#EAAA08", moderate: "#F97316", severe: "#D92D20" })[state(w)];
   const dayLabel = (d: RzDay) => new Date(d.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -439,7 +445,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             {layers.map((l) => (
               <g key={`h${l.i}`} tabIndex={-1}>
                 <rect x="0" y={l.top} width={W - 30} height={l.bottom - l.top} fill="transparent" className="rz-hit-band"
-                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)} />
+                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }} />
                 <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} role="button" tabIndex={0}
                   aria-pressed={pinned === l.i} aria-label={l.deep ? "Below the roots" : `${num(l.topM, 2)}–${num(l.bottomM, 2)} m · ${STATE_LABEL[state(l.water)]}`}
                   className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i || (!l.deep && onMap.includes(mx?.color(l.water) ?? "")) ? "is-on" : ""}`}
@@ -492,7 +498,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             {pinned != null && <button type="button" className="rz-tip-x" aria-label="Close" onClick={() => setPinned(null)}>×</button>}
             {f.deep ? (<><b>Below the roots</b><small>{num(f.topM, 2)}–{num(f.bottomM, 2)} m · not used by the crop now</small></>) : (<>
               <b>{num(f.topM, 2)}–{num(f.bottomM, 2)} m</b>
-              <span className={`rz-pill rz-pill--${state(f.water)}`}>{STATE_LABEL[state(f.water)]}</span>
+              <span className={`rz-pill rz-pill--${state(f.water)}`} style={pillStyle(f.water)}>{STATE_LABEL[state(f.water)]}</span>
               <div className="rz-tip-bar"><i style={{ width: `${Math.round(f.water * 100)}%` }} /></div>
               <small className="num">{Math.round(f.water * 100)}% · {num(f.mm, 0)} of {num(f.capMm, 0)} mm available</small>
               <small>Supplies {Math.round(UPTAKE[f.i] * 100)}% of the crop's water</small>
@@ -508,11 +514,12 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         <div className="rz-head">
           <small>Root-zone water · {day?.date === today ? "Today" : dayLabel(day)}{day?.forecast && day?.date !== today ? " · forecast" : ""}</small>
           <strong className="num">{swp}%</strong>
-          <span className={`rz-pill rz-pill--${overall}`}>{STATE_LABEL[overall]}</span>
+          <button type="button" className={`rz-pill rz-pill--${overall}${mx && onMap.includes(mx.color(k)) ? " is-on" : ""}`} style={pillStyle(k)}
+            onClick={() => pickClass(k)} disabled={!mx} title={mx ? `Show this class of ${mx.label} on the map` : undefined}>{STATE_LABEL[overall]}</button>
           {todayNote && idx === start && <span className="rz-advice"><span className={`ir-chip ir-chip--${todayNote.tone}`}>{todayNote.label}</span> {todayNote.text}</span>}
         </div>
-        <Meter label="Soil moisture" value={swp} marker={Math.round(100 * (1 - rawMm / Math.max(1, tawMm)))} markerLabel="irrigate below" />
-        <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
+        <Meter label="Soil moisture" value={swp} marker={Math.round(100 * (1 - rawMm / Math.max(1, tawMm)))} markerLabel="irrigate below" scale={meterScale} onPick={mx ? pickClass : undefined} />
+        <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} scale={meterScale} onPick={mx ? pickClass : undefined} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
         <ul className="rz-layers" aria-label="Water by depth">
           {layers.slice(0, N).map((l) => (
             <li key={l.i} className={active === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}>
@@ -535,15 +542,29 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
   );
 }
 
-function Meter({ label, value, marker, markerLabel, hint }: { label: string; value: number; marker?: number; markerLabel?: string; hint?: string }) {
+/** black or white text on a class colour, whichever reads */
+function readableOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#14201A" : "#fff";
+}
+
+function Meter({ label, value, marker, markerLabel, hint, scale, onPick }: { label: string; value: number; marker?: number; markerLabel?: string; hint?: string;
+  /** the map index's colours instead of the stress colours */
+  scale?: { ramp: string; lo: string; hi: string };
+  /** a click on the bar picks the class under it on the map */
+  onPick?: (w: number) => void }) {
   return (
     <div className="rz-meter">
       <div className="rz-meter-top"><span>{label}</span><b className="num">{value}</b></div>
-      <div className="rz-meter-bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+      <div className={`rz-meter-bar${onPick ? " is-pick" : ""}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}
+        style={scale ? { background: scale.ramp } : undefined}
+        onClick={onPick ? (e) => { const r = e.currentTarget.getBoundingClientRect(); onPick(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); } : undefined}>
         <i className="rz-meter-thumb" style={{ left: `${Math.max(0, Math.min(100, value))}%` }} />
         {marker != null && <i className="rz-meter-mark" style={{ left: `${marker}%` }} title={markerLabel} />}
       </div>
-      <div className="rz-meter-scale"><span>High stress</span><span>No stress</span></div>
+      <div className="rz-meter-scale"><span style={scale ? { color: scale.lo } : undefined}>High stress</span><span style={scale ? { color: scale.hi } : undefined}>No stress</span></div>
       {hint && <small className="rz-meter-hint">{hint}</small>}
     </div>
   );

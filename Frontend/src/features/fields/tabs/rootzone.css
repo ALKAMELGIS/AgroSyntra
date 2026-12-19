@@ -165,3 +165,8 @@
 .rz-tip-class { display: inline-flex; align-items: center; gap: 6px; }
 .rz-tip-class i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 @media (max-width: 640px) { .rz-mapix { inset-inline-end: 8px; bottom: 8px; min-width: 0; } }
+/* with an index on the map: the stress pill and bars wear its class colours and pick that class on the map */
+button.rz-pill { border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+button.rz-pill:disabled { cursor: default; }
+button.rz-pill.is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px currentColor; }
+.rz-meter-bar.is-pick { cursor: pointer; }
