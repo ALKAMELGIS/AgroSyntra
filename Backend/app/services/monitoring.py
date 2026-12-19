@@ -151,7 +151,9 @@ def _field_scan(db: Session, f: Field, th: dict, today: date) -> dict:
     g = geo.from_db(f.geom)
     out = {"new_obs": 0, "alerts": 0}
     try:
-        scenes = sentinel.search_scenes(g, today - timedelta(days=LOOKBACK_DAYS), today, max_cloud=60, limit=20)
+        # every pass, however cloudy its whole tile: a tile can be 80 % cloud with the field itself clear, and a cloudy
+        # pass is still shown (as cloudy) so the newest date is never silently missing
+        scenes = sentinel.search_scenes(g, today - timedelta(days=LOOKBACK_DAYS), today, max_cloud=100, limit=30)
     except Exception as e:  # noqa: BLE001 - catalogue down: try again next run
         log.warning("field %s: scene search failed: %s", f.id, e)
         return out

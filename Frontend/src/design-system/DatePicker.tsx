@@ -318,7 +318,9 @@ export function DataDatePicker({ dates, cloudy, value, latest, live, onPick, onL
   const marks = useMemo(() => new Set(dates), [dates]);
   const ar = currentLang() === "ar";
   const soft = useMemo(() => new Map((cloudy ?? []).map((c) => [c.date, ar ? `غائمة · ${Math.round(c.clear * 100)}% من الحقل صافٍ` : `Cloudy · ${Math.round(c.clear * 100)}% of the field clear`])), [cloudy, ar]);
-  const next = nextPass(latest);
+  // the next pass counts from the newest pass of any kind, a cloudy one too
+  const lastPass = [latest, ...(cloudy ?? []).map((c) => c.date)].filter(Boolean).sort().pop() ?? null;
+  const next = nextPass(lastPass);
   // always the date of the image on the map: "latest" is said by the live dot and a small word, never by showing today
   const shown = value ?? (live ? latest : null);
   return (
