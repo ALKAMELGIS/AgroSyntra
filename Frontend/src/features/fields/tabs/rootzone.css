@@ -153,3 +153,15 @@
 .rz-dot--ok { background: var(--rz-ok); } .rz-dot--mild { background: var(--rz-mild); } .rz-dot--moderate { background: var(--rz-moderate); } .rz-dot--severe { background: var(--rz-severe); }
 .rz-layers li { cursor: pointer; }
 @container (max-width: 640px) { .rz-legend-row button { border-color: var(--border); } }
+
+/* the map's water index in the profile: its classes, the field's share in each, a click shows a class on the map */
+.rz-mapix { position: absolute; inset-inline-end: 44px; bottom: 12px; display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 12px;
+  background: color-mix(in srgb, #0C0D0C 72%, transparent); color: #EDEDE8; font-size: 12px; backdrop-filter: blur(6px); min-width: 170px; }
+.rz-mapix-t b { font-weight: 600; }
+.rz-mapix-scale { height: 12px; }
+.rz-mapix-shares { display: flex; }
+.rz-mapix-shares small { flex: 1; text-align: center; font-size: 10.5px; color: #B8BCB4; }
+.rz-mapix-shares small.is-on { color: #fff; font-weight: 600; }
+.rz-tip-class { display: inline-flex; align-items: center; gap: 6px; }
+.rz-tip-class i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+@media (max-width: 640px) { .rz-mapix { inset-inline-end: 8px; bottom: 8px; min-width: 0; } }

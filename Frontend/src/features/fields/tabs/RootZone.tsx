@@ -2,6 +2,10 @@ import { Droplets, Layers, Pause, Play, Ruler, Sprout, TriangleAlert } from "luc
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { num } from "@/lib/format";
+import { currentLang } from "@/lib/i18n";
+import { IndexScale } from "@/gis/IndexScale";
+import { toggleClass, useClassFilter } from "@/gis/classFilter";
+import { INDEX_INFO, indexClasses, type FieldIndex } from "../indices";
 import "./rootzone.css";
 
 /**
@@ -20,7 +24,10 @@ const PHOTO = Object.values(import.meta.glob("/src/assets/roots-photo.{webp,jpg,
  * quarter of the root zone supplies 40 % of the water, so it dries first and refills first. The picture says so.
  */
 export type RzDay = { date: string; depletion: number; soil_water_pct: number; forecast: boolean; etc: number; eff_rain: number; irrigation: number };
-type Props = { days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
+/** The water index shown on the map (NDWI, NDMI…), its picture's date and the field's share in each class: the
+ *  profile then speaks the map's colours and classes (the roots keep their shape; only their colours follow). */
+export type RzMapIndex = { ix: FieldIndex; date?: string | null; shares?: number[] | null };
+type Props = { mapIndex?: RzMapIndex | null; days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
   /** the plan's advice for today (shown while today is on screen) */
   todayNote?: { label: string; tone: string; text: string } };
 
@@ -202,7 +209,29 @@ function growRoots(seed: string, bottom: number): Root[] {
   return out.sort((a, b) => b.gen - a.gen); // fine roots behind, thick ones on top
 }
 
-export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote }: Props) {
+// indices that rise as the plant or soil dries (MSI): their low classes are the wet ones
+const DRY_HIGH = new Set(["msi"]);
+/** The map's water index for the profile, or null (no index, not a water index, or its classes unknown). */
+function mapScale(m: RzMapIndex | null | undefined) {
+  if (!m) return null;
+  const g = INDEX_INFO[m.ix]?.group;
+  const cl = indexClasses(m.ix);
+  if (!cl?.length || (g !== "water" && g !== "openwater")) return null;
+  const wetHigh = !DRY_HIGH.has(m.ix);
+  const n = cl.length;
+  /** the class a water fraction (0 dry … 1 full) falls in: equal steps, as the map's classes */
+  const classIdx = (w: number) => { const i = Math.min(n - 1, Math.floor(Math.max(0, Math.min(1, w)) * n)); return wetHigh ? i : n - 1 - i; };
+  const ramp = (wetHigh ? cl : [...cl].reverse()).map((c) => c.color);
+  return { ...m, classes: cl, classIdx, color: (w: number) => cl[classIdx(w)].color, ramp: `linear-gradient(90deg, ${ramp.join(", ")})`, label: INDEX_INFO[m.ix].label };
+}
+
+export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote, mapIndex }: Props) {
+  const mx = mapScale(mapIndex);
+  const cf = useClassFilter();
+  const onMap = mx && cf.ix === mx.ix ? cf.colors : [];
+  const ar = currentLang() === "ar";
+  /** colour of water in the roots / soil: the map's class colours when a water index is on the map, else the default blues */
+  const wCol = (u: number) => (mx ? mx.color(u) : waterBlue(u));
   const start = Math.max(0, days.findIndex((d) => d.date === today) >= 0 ? days.findIndex((d) => d.date === today) : days.findIndex((d) => d.forecast) - 1);
   const [idx, setIdx] = useState(start < 0 ? days.length - 1 : start);
   const [playing, setPlaying] = useState(false);
@@ -251,7 +280,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
     e.preventDefault();
     setPinned((p) => { const cur = p ?? focus ?? -1; return Math.max(0, Math.min(N - 1, cur + (e.key === "ArrowDown" ? 1 : -1))); });
   };
-  const soilHue = (w: number) => mix("#C2410C", "#0E7490", w);
+  const soilHue = (w: number) => (mx ? mx.color(w) : mix("#C2410C", "#0E7490", w));
+  /** a depth layer shows its map class on the map (the class filter): again shows every class */
+  const showOnMap = (i: number) => { if (mx && i < N) toggleClass(mx.ix, mx.color(layers[i].water), mx.classes.map((c) => c.color)); };
   const stressHue = (w: number) => ({ ok: "#12B76A", mild: "#EAAA08", moderate: "#F97316", severe: "#D92D20" })[state(w)];
   const dayLabel = (d: RzDay) => new Date(d.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
@@ -372,10 +403,10 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               return <>
                 <defs>
                   <linearGradient id="rz-photo-water" x1="0" y1={g0} x2="0" y2={H} gradientUnits="userSpaceOnUse">
-                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={waterBlue(x.u)} stopOpacity={x.u > 0.02 ? Math.min(1, 0.6 + x.u * 0.4) : 0} />)}
+                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={wCol(x.u)} stopOpacity={x.u > 0.02 ? Math.min(1, 0.6 + x.u * 0.4) : 0} />)}
                   </linearGradient>
                   <linearGradient id="rz-photo-glow" x1="0" y1={g0} x2="0" y2={H} gradientUnits="userSpaceOnUse">
-                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor="#0EA5E9" stopOpacity={Math.max(0, (x.u - 0.4) * 1.1)} />)}
+                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={mx ? mx.color(x.u) : "#0EA5E9"} stopOpacity={Math.max(0, (x.u - 0.4) * 1.1)} />)}
                   </linearGradient>
                 </defs>
                 <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-glow)" mask="url(#rz-photomask-wide)" filter="url(#rz-glow)" className="rz-water-glow" />
@@ -389,8 +420,8 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               const MASK = PHOTO ? "url(#rz-photomask)" : "url(#rz-rootmask)";
               return (
                 <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
-                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#0EA5E9" mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className={flow ? "rz-water-glow" : undefined} style={{ opacity: (u - 0.4) * 1.1 }} />}
-                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={waterBlue(u)} mask={MASK} style={{ opacity: 0.18 + u * 0.72 }} className="rz-water" />}
+                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={mx ? mx.color(u) : "#0EA5E9"} mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className={flow ? "rz-water-glow" : undefined} style={{ opacity: (u - 0.4) * 1.1 }} />}
+                  {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={wCol(u)} mask={MASK} style={{ opacity: 0.18 + u * 0.72 }} className="rz-water" />}
                   {flow && u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask={MASK} style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
                   {active === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask={MASK} opacity=".28" />}
                 </g>
@@ -411,8 +442,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
                   onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)} />
                 <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} role="button" tabIndex={0}
                   aria-pressed={pinned === l.i} aria-label={l.deep ? "Below the roots" : `${num(l.topM, 2)}–${num(l.bottomM, 2)} m · ${STATE_LABEL[state(l.water)]}`}
-                  className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i ? "is-on" : ""}`}
-                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)}
+                  className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i || (!l.deep && onMap.includes(mx?.color(l.water) ?? "")) ? "is-on" : ""}`}
+                  style={mx && !l.deep ? { fill: mx.color(l.water) } : undefined}
+                  onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(l.i); } }} />
                 {labels && !l.deep && (
                   <g className={`rz-depth-chip ${active === l.i ? "is-on" : ""}`} role="button" tabIndex={0} aria-label={`Layer ${num(l.topM, 2)}–${num(l.bottomM, 2)} m`}
@@ -425,7 +457,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               </g>
             ))}
           </g>
-          <text x={W - 15} y={(PHOTO ? 14 : GROUND) - 6} className="rz-edge-label" textAnchor="middle">Stress</text>
+          <text x={W - 15} y={(PHOTO ? 14 : GROUND) - 6} className="rz-edge-label" textAnchor="middle">{mx ? mx.label : "Stress"}</text>
         </svg>
 
         <div className="rz-legend" aria-label="Legend">
@@ -433,17 +465,27 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <span>Root water uptake (Ks)</span>
             <div className="rz-legend-row">
               <button type="button" aria-pressed={emph === "low"} onClick={() => setEmph((e) => (e === "low" ? null : "low"))} title="Show the layers where roots get little water">Low</button>
-              <i style={{ background: "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} />
+              <i style={{ background: mx ? mx.ramp : "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} />
               <button type="button" aria-pressed={emph === "high"} onClick={() => setEmph((e) => (e === "high" ? null : "high"))} title="Show the layers where roots drink freely">High</button>
             </div>
           </>) : view === "soil" ? (<>
             <span>Soil moisture</span>
-            <div className="rz-legend-row"><small>Dry</small><i style={{ background: "linear-gradient(90deg, #C2410C, #0E7490)" }} /><small>Wet</small></div>
+            <div className="rz-legend-row"><small>Dry</small><i style={{ background: mx ? mx.ramp : "linear-gradient(90deg, #C2410C, #0E7490)" }} /><small>Wet</small></div>
           </>) : (<>
             <span>Water stress</span>
             <div className="rz-legend-row rz-legend-chips">{(["ok", "mild", "moderate", "severe"] as const).map((x) => <small key={x}><b className={`rz-dot rz-dot--${x}`} />{STATE_LABEL[x]}</small>)}</div>
           </>)}
         </div>
+        {/* the map's classes: the same colours, the field's share in each; a class (or a depth layer) shows only it on the map */}
+        {mx && (
+          <div className="rz-mapix" aria-label={ar ? "الفئات على الخريطة" : "Classes on the map"}>
+            <span className="rz-mapix-t">{ar ? "على الخريطة" : "On the map"} · <b>{mx.label}</b>{mx.date ? ` · ${new Date(mx.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
+            <IndexScale ix={mx.ix} interactive className="rz-mapix-scale" />
+            {mx.shares && mx.shares.length === mx.classes.length && (
+              <span className="rz-mapix-shares num" dir="ltr">{mx.shares.map((v, i) => <small key={i} className={onMap.includes(mx.classes[i].color) ? "is-on" : undefined}>{Math.round(v * 100)}%</small>)}</span>
+            )}
+          </div>
+        )}
         {/* the layer under the pointer / tapped */}
         {f && (
           <div className={`rz-tip ${pinned != null ? "is-pinned" : ""}`} style={{ top: `${((f.top + f.bottom) / 2 / H) * 100}%` }} role="status">
@@ -454,7 +496,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               <div className="rz-tip-bar"><i style={{ width: `${Math.round(f.water * 100)}%` }} /></div>
               <small className="num">{Math.round(f.water * 100)}% · {num(f.mm, 0)} of {num(f.capMm, 0)} mm available</small>
               <small>Supplies {Math.round(UPTAKE[f.i] * 100)}% of the crop's water</small>
-              <small className="rz-tip-uptake"><i style={{ background: waterBlue(uptakeOf(k, f.water)) }} />Water in the roots {Math.round(uptakeOf(k, f.water) * 100)}%</small>
+              {mx && (() => { const i = mx.classIdx(f.water), c = mx.classes[i], sh = mx.shares?.[i]; return (
+                <small className="rz-tip-class"><i style={{ background: c.color }} />{mx.label}: {ar ? c.ar : c.en}{sh != null ? ` · ${Math.round(sh * 100)}% ${ar ? "من الحقل" : "of the field"}` : ""}</small>); })()}
+              <small className="rz-tip-uptake"><i style={{ background: wCol(uptakeOf(k, f.water)) }} />Water in the roots {Math.round(uptakeOf(k, f.water) * 100)}%</small>
             </>)}
           </div>
         )}
@@ -471,9 +515,9 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
         <ul className="rz-layers" aria-label="Water by depth">
           {layers.slice(0, N).map((l) => (
-            <li key={l.i} className={active === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => pick(l.i)}>
+            <li key={l.i} className={active === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}>
               <span className="num">{num(l.topM, 2)}–{num(l.bottomM, 2)} m</span>
-              <span className="rz-mini"><i className={`rz-mini--${state(l.water)}`} style={{ width: `${Math.round(l.water * 100)}%` }} /></span>
+              <span className="rz-mini"><i className={`rz-mini--${state(l.water)}`} style={{ width: `${Math.round(l.water * 100)}%`, ...(mx ? { background: mx.color(l.water) } : {}) }} /></span>
               <b className="num">{Math.round(l.water * 100)}%</b>
             </li>
           ))}

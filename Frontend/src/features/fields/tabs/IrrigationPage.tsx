@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { date, num } from "@/lib/format";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { RootZone } from "./RootZone";
+import { useWorkspace } from "../workspace";
 import { WaterPivot } from "./WaterPivot";
 
 type Day = { date: string; et0: number; etc: number; rain: number; eff_rain: number; irrigation: number; depletion: number; soil_water_pct: number; forecast: boolean; estimated?: boolean };
@@ -256,6 +257,9 @@ export function IrrigationPage({ field }: { field: FieldT }) {
   const [cfgOpen, setCfgOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [sub, setSub] = useSubTab("water", ["today", "balance"] as const, "today");
+  // the index on the map (when it is a water index, the root-zone profile takes its colours and classes)
+  const { activeIndex, activeObservation, indexLayerVisible } = useWorkspace();
+  const mapIndex = indexLayerVisible ? { ix: activeIndex, date: activeObservation?.index === activeIndex ? activeObservation.date : null, shares: activeObservation?.index === activeIndex ? activeObservation.class_shares ?? null : null } : null;
 
   if (plan.loading) return <Spinner />;
   if (plan.error || !plan.data) {
@@ -284,7 +288,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
       ]} />
       {sub === "today" && <>
       <RootZone days={[...p.history.slice(-7), ...p.forecast]} today={p.today} tawMm={p.soil.taw_mm} rawMm={p.soil.raw_mm} rootDepthM={p.config.root_depth_m}
-        soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} />
+        soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} mapIndex={mapIndex} />
       <IrrigationSummary p={p} canLog={can("operations:write")} canSet={can("fields:write")} onLog={() => setLogOpen(true)} onSettings={() => setCfgOpen(true)} />
       </>}
 
