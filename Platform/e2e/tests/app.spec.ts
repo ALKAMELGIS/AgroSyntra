@@ -322,6 +322,8 @@ test("date pickers: satellite date (latest / any day), period range kept between
   await expect(pill).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".dd-live")).toBeVisible(); // latest by default
   const latest = await pill.innerText();
+  // the pill reads the date of the image on the map, the same as the map's date in the top bar
+  await expect(pill).toContainText("Latest image");
   // an earlier day from the calendar: historical, not "latest" any more
   await page.getByRole("button", { name: "Previous date" }).click();
   await expect(page.locator(".dd-live")).toHaveCount(0);

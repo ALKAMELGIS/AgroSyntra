@@ -166,3 +166,4 @@ button.input.dp-trigger { width: 100%; justify-content: flex-start; }
 /* inside a form field the date fills its column, like every other input */
 label > .dp { display: flex; width: 100%; }
 label > .dp > .dp-trigger { width: 100%; justify-content: flex-start; }
+.dd-tag { font: 500 11.5px/1 var(--font-body); color: var(--text-3); }
