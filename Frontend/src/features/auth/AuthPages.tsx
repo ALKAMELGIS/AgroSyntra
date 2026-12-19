@@ -1,17 +1,35 @@
 import { HAS_SITE, SITE_URL } from "@/lib/site";
 import { ArrowLeft, Globe, Moon, Sun } from "lucide-react";
 import { getLang, setLang } from "@/lib/i18n";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Alert, Button, Field, Input, Logo } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
+import { fullWidth, startBloom } from "../../../site/src/motion/bloomMotion";
 import { errorMessage } from "@/lib/hooks";
 import "./auth.css";
 
 // the public site's first picture and line, so signing in reads as the next page of the landing
 const HERO: Record<string, [string, string]> = { en: ["See what grows", "before it shows."], ar: ["ترى ما ينمو", "قبل أن يظهر."] };
+
+/** The flowering branch, alive: its flowers grow, sway and shed petals that fall behind the card (as on the landing). */
+function Bloom() {
+  const flowers = useRef<HTMLCanvasElement>(null), petals = useRef<HTMLCanvasElement>(null);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!flowers.current) return;
+    return startBloom(flowers.current, { bare: "/auth/bloom-l-bare.webp", atlas: "/auth/bloom-l-flowers.webp", meta: "/auth/bloom-flowers.json" },
+      { fit: fullWidth, petals: petals.current, mirrored: () => document.documentElement.dir === "rtl", onReady: () => setLive(true) });
+  }, []);
+  return (
+    <>
+      <canvas ref={petals} className="auth-petals" />
+      <div className={`auth-photo${live ? " live" : ""}`}><canvas ref={flowers} className="auth-flowers" /></div>
+    </>
+  );
+}
 
 function Frame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   const [theme, toggleTheme] = useTheme();
@@ -35,7 +53,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle: string;
         <p className="auth-foot subtle">© {new Date().getFullYear()} AgroSyntra</p>
       </main>
       <aside className="auth-hero" aria-hidden>
-        <div className="auth-photo" />
+        <Bloom />
         <div className="auth-hero-copy">
           <h1>{l1}<span>{l2}</span></h1>
         </div>

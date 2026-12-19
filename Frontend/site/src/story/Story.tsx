@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type React from "react";
 import { PivotScene, type SceneLayer } from "./PivotScene";
 import { FARM, type Pivot } from "./farm";
+import { cover, startBloom } from "../motion/bloomMotion";
 import "./story.css";
 import "./light.css";
 
@@ -45,6 +46,26 @@ const branchY = (x: number) => {
 const reducedMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 
 /** A reading under the lamp: the grid of the layer (64 × 36, 0–254, 255 = no plant) and how to word it. */
+
+/** A stage picture; the flowering branch comes alive (its flowers grow, sway and shed petals) while its scene is shown. */
+function Pic({ src, className, lazy, live }: { src: string; className: string; lazy: boolean; live: boolean }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const m = /\/story\/(bloom(-l)?)\.webp$/.exec(src);
+  useEffect(() => {
+    if (!m || !live || !cv.current) return;
+    const dir = src.slice(0, src.lastIndexOf("/") + 1), v = m[1];
+    const stop = startBloom(cv.current, { bare: `${dir}${v}-bare.webp`, atlas: `${dir}${v}-flowers.webp`, meta: `${dir}bloom-flowers.json` },
+      { fit: cover, onReady: () => setReady(true) });
+    return () => { stop(); setReady(false); };
+  }, [src, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <img className={className} src={src} alt="" draggable={false} loading={lazy ? "lazy" : undefined} style={ready && live ? { visibility: "hidden" } : undefined} />
+      {m && live && <canvas ref={cv} className={className} aria-hidden />}
+    </>
+  );
+}
 
 function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, children }: { base: string; top: string; phase?: number; className?: string; scenes?: [string, string][]; scene?: number; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -102,8 +123,8 @@ function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, childre
     <div ref={stage} className={`lamp ${className}`} style={{ "--sx": `${REST[0] * 100}%`, "--sy": `${REST[1] * 100}%`, "--r": reducedMotion() ? "390px" : "0px" } as CSSProperties}>
       {(scenes ?? [[base, top]]).map(([b, tp], i) => (
         <div key={i} className={`lamp-scene${i === scene ? " on" : ""}`} aria-hidden>
-          <img className="lamp-img" src={b} alt="" draggable={false} loading={i ? "lazy" : undefined} />
-          <img className="lamp-img lamp-top" src={tp} alt="" draggable={false} loading={i ? "lazy" : undefined} />
+          <Pic className="lamp-img" src={b} lazy={!!i} live={i === scene} />
+          <Pic className="lamp-img lamp-top" src={tp} lazy={!!i} live={i === scene} />
         </div>
       ))}
       <div className="lamp-glow" aria-hidden />

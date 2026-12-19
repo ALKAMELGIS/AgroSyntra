@@ -115,3 +115,8 @@ html .auth-foot { text-align: end; }
   html .auth-foot { text-align: center; }
 }
 @media (min-width: 640px) and (max-width: 1020px) { html .auth-card { margin-top: 220px; } }
+
+/* the branch alive: a canvas draws it (flowers growing, swaying, shedding); the plain picture stays until the first frame */
+.auth-flowers { position: absolute; inset: 0; width: 100%; height: 100%; }
+html .auth-photo.live { background-image: none; }
+.auth-petals { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
