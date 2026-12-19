@@ -92,7 +92,7 @@ export function startBloom(canvas: HTMLCanvasElement, urls: BloomUrls, opt: Bloo
   const phase0 = (i: number) => hash(i + 101);
 
   // the life of a flower, as a fraction of its cycle
-  const OPEN = 0.1, AIL = 0.52, DROP = 0.74, BUD = 0.86;
+  const OPEN = 0.1, AIL = 0.6, DROP = 0.78, BUD = 0.88;
   function flowerState(i: number, f: Flower, t: number) {
     const P = life(i), u = t / P + phase0(i), cycle = Math.floor(u), p = u - cycle;
     let sc = 1, a = 1, dry = 0, droop = 0, sag = 0, on = true;
