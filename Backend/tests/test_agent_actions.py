@@ -162,3 +162,25 @@ def test_manager_week(client, make_account, monkeypatch):
     assert client.get("/api/v1/reports/manager-week?format=xlsx&lang=ar", headers=a.h).content[:2] == b"PK"
     r = client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "manager summary report for the week"}).json()
     assert r["card"]["files"][0]["report"] == "manager_week"
+
+
+def test_today_one_item_per_field_when_alerts_repeat(client, make_account, monkeypatch):
+    """Several irrigation alerts on one field (the screen showed the same 'Irrigate' line five times) give one item."""
+    import uuid
+
+    from app.db.session import SessionLocal
+    from app.models import Alert
+    from app.services import irrigation, weather
+
+    monkeypatch.setattr(weather, "forecast", _forecast)
+    monkeypatch.setattr(irrigation, "plan", lambda db, f, today=None: {"week": {"gross_mm": 63.6, "volume_m3": 9100}, "schedule": {"type": "pivot", "passes": 5, "gross_mm_per_pass": 12.7, "speed_pct": 40},
+                                                                     "next_irrigation": date.today().isoformat(), "status": "irrigate_now"})
+    a = make_account("Repeat farm")
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "AOI 1", "geometry": FIELD, "irrigation": "center pivot"}).json()["id"]
+    with SessionLocal() as db:
+        for i, kind in enumerate(["irrigation", "irrigation", "irrigation_critical", "irrigation", "irrigation"]):
+            db.add(Alert(org_id=uuid.UUID(a.org_id), field_id=uuid.UUID(fid), kind=kind, severity="warning", title="Water", body="", dedupe_key=f"w{i}", data={}))
+        db.commit()
+    items = client.get("/api/v1/assistant/today?lang=en", headers=a.h).json()["items"]
+    irr = [x for x in items if x.get("kind") == "irrigation"]
+    assert len(irr) == 1 and "63.6 mm" in irr[0]["summary"]

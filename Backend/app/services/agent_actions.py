@@ -318,8 +318,14 @@ def _today_items(db: Session, org_id: uuid.UUID, lang: str) -> list[tuple[int, s
 
 def today(db: Session, org_id: uuid.UUID, user_id: uuid.UUID | None, lang: str, role=None, limit: int = 6) -> list[dict]:
     """Today's priorities as confirmable actions (stored once a day per subject, so a confirm or a cancel sticks)."""
-    out = []
-    for _w, key, cmd in _today_items(db, org_id, lang)[: limit * 2]:
+    out, seen = [], set()
+    for _w, key, cmd in _today_items(db, org_id, lang):
+        # several alerts on one field (irrigation and irrigation_critical, repeated alerts) give the same subject once
+        if key in seen:
+            continue
+        seen.add(key)
+        if len(seen) > limit * 2:
+            break
         a = db.scalars(select(AgentAction).where(AgentAction.org_id == org_id, AgentAction.dedupe == key)).first()
         if a is None:
             a = store(db, org_id, user_id, cmd, source="today", dedupe=key)

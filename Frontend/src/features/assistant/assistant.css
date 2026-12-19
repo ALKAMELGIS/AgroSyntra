@@ -570,21 +570,6 @@
 .asst-badge.is-agent { background: none; width: 30px; height: 30px; }
 .asst-hello-mark.is-agent { background: none; }
 
-/* wide screens, map pages: the conversation is a column at the map's end edge, full height under the top bar; the map
-   tools and the field pill step to its side, so nothing is covered (in Arabic it sits on the left, clear of the tools) */
-@media (min-width: 1024px) {
-  html.ags-agent-dock .asst--pop {
-    top: var(--wx-top-h, 56px); bottom: 0; inset-inline-end: 0; width: 380px; height: auto;
-    border-radius: 0; border-width: 0; border-inline-start-width: 1px; box-shadow: -8px 0 24px rgba(10, 12, 11, .08);
-    background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
-  }
-  html.ags-agent-dock .asst-fab { display: none; }
-  /* only a map that reaches the screen's edge steps aside; in split view the main map ends at the split line, clear of
-     the column, so its tools stay at its own edge (they used to land in the middle of the field) */
-  html.ags-agent-dock:not([dir="rtl"]) .ws-map-canvas:not(.is-split) .gis-map-tools { right: 394px; }
-  html.ags-agent-dock:not([dir="rtl"]) .wx-reopen { right: 444px; }
-}
-
 /* recommendations: accept / reject on each one, then the outcome; the track record per kind of advice */
 .rec-dec { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .rec-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -780,3 +765,21 @@
 .acmp-depths b { font-size: 12.5px; } .acmp-depths small { font-size: 11px; color: var(--text-3); line-height: 1.35; }
 .acmp-depths svg { color: var(--text-2); flex: none; }
 @media (max-width: 560px) { .acmp-box textarea { font-size: 16px; } .acmp-hint { display: none; } } /* 16 px: phones do not zoom on focus */
+
+/* design 1 · compact card: the Advisor opens at prompt size in the corner (380 × 540), never a full-height column;
+   ↗ in its header opens the full page. Empty: a greeting, today's actions as one line, the quick chips, the composer. */
+.asst--pop { width: min(380px, calc(100vw - 32px)); height: min(540px, calc(100vh - 110px)); border-radius: 24px; }
+.asst--pop .asst-home { display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+.asst-hello.is-compact { margin: auto 0; gap: 6px; padding: 8px 6px; }
+.asst-hello.is-compact .asst-hello-mark { width: 48px; height: 48px; box-shadow: none; }
+.asst-hello.is-compact .agent-face, .asst-hello.is-compact .agent-face svg { width: 48px; height: 48px; }
+.asst-hello.is-compact h3 { font-size: 17px; font-weight: 600; margin: 4px 0 0; }
+.asst-hello.is-compact p { color: var(--text-3); font-size: 13px; max-width: 250px; }
+.asst--pop .adv-wait { border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2, var(--surface)); }
+.asst--pop .adv-wait.is-open { max-height: 300px; overflow-y: auto; }
+.asst--pop .adv-wait-bar { height: 42px; font-size: 12.5px; }
+.asst--pop .adv-wait-bar em { font-style: normal; font-weight: 600; color: var(--accent-strong, #1E6B47); display: inline-flex; align-items: center; gap: 2px; }
+html[data-theme="dark"] .asst--pop .adv-wait-bar em { color: #6FD39C; }
+@media (max-width: 860px) { .asst--pop { border-radius: 20px; } }
+/* on a map page the card stands clear of the map's own tool column at the end edge */
+@media (min-width: 861px) { html:has(.gis-map-tools) .asst--pop { inset-inline-end: 72px; } }

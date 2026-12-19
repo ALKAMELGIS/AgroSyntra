@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
-import { ActivityPane, TodayCard, type Command } from "./AgentParts";
+import { ActivityPane, TodayBar, TodayCard, type Command } from "./AgentParts";
 import { Composer, loadDepth, mentionedField, type Depth, type MentionField } from "./Composer";
 import { highlightLocations } from "./mapLink";
 import "./assistant.css";
@@ -40,6 +40,11 @@ function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
     </span>
   );
 }
+
+const greeting = (ar: boolean) => {
+  const h = new Date().getHours();
+  return ar ? (h < 12 ? "صباح الخير" : "مساء الخير") : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
@@ -439,7 +444,15 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
           <div className="asst-home" data-no-i18n>
-            <TodayCard onPlan={showPlan} />
+            {page ? <TodayCard onPlan={showPlan} /> : <>
+              {/* the compact card: a greeting, and what waits today folded into one line that opens the list */}
+              <div className="asst-hello is-compact">
+                <span className="asst-hello-mark is-agent"><AgentFace mood={mood} /></span>
+                <h3>{greeting(ar)}</h3>
+                <p>{ar ? "اسأل عن حقل، أو ماء هذا الأسبوع، أو ما يجب رشّه." : "Ask about a field, the water this week or what to spray."}</p>
+              </div>
+              <TodayBar />
+            </>}
           </div>
         )}
         {msgs.map((m, i) => (
@@ -556,12 +569,6 @@ export function Assistant() {
     document.addEventListener("focusout", onOut);
     return () => { document.removeEventListener("scroll", onScroll, { capture: true }); document.removeEventListener("focusin", onIn); document.removeEventListener("focusout", onOut); window.clearTimeout(t); };
   }, []);
-  // on the map pages of a wide screen the conversation docks beside the map instead of floating over it
-  const docked = open && /^\/(fields|greenhouses|sensors|fleet)(\/|$)/.test(loc.pathname);
-  useEffect(() => {
-    document.documentElement.classList.toggle("ags-agent-dock", docked);
-    return () => document.documentElement.classList.remove("ags-agent-dock");
-  }, [docked]);
   if (onPage) return null;
   return (
     <>
