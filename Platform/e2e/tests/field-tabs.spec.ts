@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { APP, login } from "./helpers";
 
-// Field page tabs: when the row is too narrow, ‹ › at its ends reach every page; each shows only while pages are
-// hidden on its side.
-test("field page tabs: arrows reach every page", async ({ page }) => {
+// Field page tabs: icons with the open page's name; the row fits, the arrows stay hidden.
+test("field page tabs: icons, every page in view", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1180, height: 820 });
   await login(page);
@@ -15,13 +14,10 @@ test("field page tabs: arrows reach every page", async ({ page }) => {
   await page.goto(`${APP}/fields/${fields.find((x: { name: string }) => x.name === "Pivot 1").id}`);
   const nav = page.locator(".fdx-tabs .tabs-nav");
   await expect(nav.getByRole("tab", { name: "Status" })).toBeVisible({ timeout: 30_000 });
+  // the pages are icons (the open one with its name), so the whole row fits: every page in view, no arrows
+  for (const name of ["Status", "Field report", "Prescription maps", "Irrigation", "Machinery", "Data", "Yield analysis"]) await expect(nav.getByRole("tab", { name })).toBeInViewport();
   await expect(nav.getByRole("button", { name: "Previous tabs" })).toBeHidden();
-  const more = nav.getByRole("button", { name: "More tabs" });
-  for (let i = 0; i < 8 && (await more.isVisible()); i++) {
-    await more.click();
-    await page.waitForTimeout(500);
-  }
-  await expect(more).toBeHidden();
-  await expect(nav.getByRole("tab", { name: "Yield analysis" })).toBeInViewport();
-  await expect(nav.getByRole("button", { name: "Previous tabs" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "More tabs" })).toBeHidden();
+  // the others' names are their tooltips
+  await expect(nav.getByRole("tab", { name: "Irrigation" })).toHaveAttribute("title", "Irrigation");
 });

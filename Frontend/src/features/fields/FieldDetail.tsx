@@ -1,8 +1,8 @@
 import { currentLang, t } from "@/lib/i18n";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
-import { Archive, ArchiveRestore, ArrowLeft, Download, FileDown, FlaskConical, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Archive, ArchiveRestore, ArrowLeft, Database, Download, Droplets, FileDown, FileText, FlaskConical, Gauge, Grid3x3, Tractor, Wheat, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, Tabs, useToast } from "@/design-system/components";
 import { api, download, type Farm, type FieldGroup, type FieldT, type Season, type ZoneMapT } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -39,14 +39,14 @@ type Page = "status" | "report" | "rx" | "water" | "machinery" | "spectral" | "d
 type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew?: boolean; rxKind?: RxKind } | { kind: "sampling" } | { kind: "notes" } | { kind: "machinery"; sel?: string };
 
 // Spectral lab is opened from the field's ⋯ menu, not a tab of its own
-const PAGES: { id: Page; label: string }[] = [
-  { id: "status", label: "Status" },
-  { id: "report", label: "Field report" },
-  { id: "rx", label: "Prescription maps" },
-  { id: "water", label: "Irrigation" },
-  { id: "machinery", label: "Machinery" },
-  { id: "data", label: "Data" },
-  { id: "yield", label: "Yield analysis" },
+const PAGES: { id: Page; label: string; icon: ReactNode }[] = [
+  { id: "status", label: "Status", icon: <Gauge size={17} aria-hidden /> },
+  { id: "report", label: "Field report", icon: <FileText size={17} aria-hidden /> },
+  { id: "rx", label: "Prescription maps", icon: <Grid3x3 size={17} aria-hidden /> },
+  { id: "water", label: "Irrigation", icon: <Droplets size={17} aria-hidden /> },
+  { id: "machinery", label: "Machinery", icon: <Tractor size={17} aria-hidden /> },
+  { id: "data", label: "Data", icon: <Database size={17} aria-hidden /> },
+  { id: "yield", label: "Yield analysis", icon: <Wheat size={17} aria-hidden /> },
 ];
 const TOOL_TITLE: Record<Tool["kind"], string> = { zones: "Productivity zones", rx: "Prescription map", sampling: "Soil sampling", notes: "Scouting notes", machinery: "Machinery" };
 const BACK_TO: Record<Tool["kind"], Page> = { zones: "report", rx: "rx", sampling: "data", notes: "data", machinery: "machinery" };

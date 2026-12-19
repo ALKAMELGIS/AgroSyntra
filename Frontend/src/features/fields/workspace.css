@@ -2671,3 +2671,9 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .fmc-chip > button.fmc-play:hover { background: #4fd08f; }
 .fmc-chip > button.fmc-play:disabled { opacity: .5; }
 .ws-map-canvas .map-layer-picker { display: flex; gap: 6px; align-items: flex-start; }
+/* the field's pages as one capsule of icons (the open page keeps its name) */
+.fdx-tabs .tabs--icons { padding: 3px; gap: 2px; border: 0; border-radius: 12px; background: var(--surface-sunken); min-height: 0; width: max-content; max-width: 100%; }
+.fdx-tabs .tabs--icons .tab { min-height: 34px; margin: 0; border: 0; border-radius: 9px; color: var(--text-2); }
+.fdx-tabs .tabs--icons .tab:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.fdx-tabs .tabs--icons .tab[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
+.fdx-tabs .tabs--icons .tab::after { display: none; }

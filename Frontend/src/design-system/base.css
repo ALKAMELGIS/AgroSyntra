@@ -549,3 +549,10 @@ h1 { font-weight: 500; letter-spacing: -0.03em; }
 .card, .card-flat, .table-wrap { border-radius: 20px; }
 .card-flat > .card-head { border-radius: 20px 20px 0 0; }
 .input, .select, .textarea { border-radius: 12px; }
+
+/* icon tabs: every page an icon, the open one with its name beside it (the name is the tooltip of the others) */
+.tabs--icons .tab { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.tabs--icons .tab > svg { flex: none; }
+.tabs--icons .tab:not([aria-selected="true"]) { padding-inline: 10px !important; }
+.tabs--icons .tab:not([aria-selected="true"]) .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tabs--icons .tab[aria-selected="true"] { padding-inline: 11px 14px !important; }

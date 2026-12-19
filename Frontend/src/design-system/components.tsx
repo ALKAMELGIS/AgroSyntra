@@ -62,7 +62,11 @@ export function Badge({ tone, children }: { tone?: "green" | "warn" | "danger" |
  *  fade shows on whichever side has more tabs (the left in Arabic, the right in English). */
 /** A row of tabs that scrolls when it does not fit: the hidden ends fade; with `arrows`, a ‹ / › button at each end
  *  shows while something is hidden on that side and moves the row by most of its width (a mouse wheel turns it too). */
-export function Tabs<T extends string>({ tabs, value, onChange, arrows }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void; arrows?: boolean }) {
+export function Tabs<T extends string>({ tabs, value, onChange, arrows }: {
+  /** with an icon, a tab is its icon alone and the open one adds its name; the name is the tooltip and the accessible name */
+  tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (t: T) => void; arrows?: boolean;
+}) {
+  const icons = tabs.some((t) => t.icon);
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
   const fades = useCallback(() => {
@@ -100,9 +104,12 @@ export function Tabs<T extends string>({ tabs, value, onChange, arrows }: { tabs
   }, [arrows]);
   const step = (dir: 1 | -1) => { const el = row.current; if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" }); };
   const list = (
-    <div className="tabs" role="tablist" ref={row} onScroll={fades}>
+    <div className={`tabs${icons ? " tabs--icons" : ""}`} role="tablist" ref={row} onScroll={fades}>
       {tabs.map((t) => (
-        <button key={t.id} role="tab" className="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}>{t.label}</button>
+        <button key={t.id} role="tab" className="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+          title={t.icon && value !== t.id ? t.label : undefined} aria-label={t.icon ? t.label : undefined}>
+          {t.icon ? <>{t.icon}<span className="tab-label">{t.label}</span></> : t.label}
+        </button>
       ))}
     </div>
   );
