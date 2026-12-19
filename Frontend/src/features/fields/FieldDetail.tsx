@@ -218,7 +218,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
           </div>
         </header>
         {!side && (
-          <div className="fdx-tabs"><Tabs tabs={PAGES} value={pageTool && tool ? BACK_TO[tool.kind] : page}
+          <div className="fdx-tabs"><Tabs arrows tabs={PAGES} value={pageTool && tool ? BACK_TO[tool.kind] : page}
             onChange={(t) => { setToolMode(null); setPage(t); if (sheet === "peek") onSheet?.("half"); }} /></div>
         )}
         <div className={`fdx-body ${side ? "" : "fdx-body--page"}`} key={tool ? `t:${tool.kind}` : page}>

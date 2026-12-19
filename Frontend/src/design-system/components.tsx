@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { scrollInside } from "@/lib/scrollInside";
 
@@ -60,8 +60,11 @@ export function Badge({ tone, children }: { tone?: "green" | "warn" | "danger" |
 
 /** A row of tabs. When they don't fit (a phone), the row scrolls sideways: the chosen tab is kept in view, and a soft
  *  fade shows on whichever side has more tabs (the left in Arabic, the right in English). */
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void }) {
+/** A row of tabs that scrolls when it does not fit: the hidden ends fade; with `arrows`, a ‹ / › button at each end
+ *  shows while something is hidden on that side and moves the row by most of its width (a mouse wheel turns it too). */
+export function Tabs<T extends string>({ tabs, value, onChange, arrows }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void; arrows?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
   const fades = useCallback(() => {
     const el = row.current;
     if (!el) return;
@@ -69,8 +72,10 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
     const pos = Math.abs(el.scrollLeft); // negative in a right-to-left row
     const rtl = getComputedStyle(el).direction === "rtl";
     const moreStart = max > 2 && pos > 2, moreEnd = max > 2 && pos < max - 2;
-    el.style.setProperty("--fade-l", (rtl ? moreEnd : moreStart) ? "28px" : "0px");
-    el.style.setProperty("--fade-r", (rtl ? moreStart : moreEnd) ? "28px" : "0px");
+    const l = rtl ? moreEnd : moreStart, r = rtl ? moreStart : moreEnd;
+    el.style.setProperty("--fade-l", l ? "28px" : "0px");
+    el.style.setProperty("--fade-r", r ? "28px" : "0px");
+    setMore((m) => (m.left === l && m.right === r ? m : { left: l, right: r }));
   }, []);
   useEffect(() => {
     const el = row.current;
@@ -81,11 +86,32 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
     ro.observe(el);
     return () => ro.disconnect();
   }, [value, fades]);
-  return (
+  useEffect(() => {
+    const el = row.current;
+    if (!el || !arrows) return;
+    // a vertical wheel over the row moves it sideways (only while it overflows)
+    const wheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollBy({ left: e.deltaY, behavior: "auto" });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [arrows]);
+  const step = (dir: 1 | -1) => { const el = row.current; if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" }); };
+  const list = (
     <div className="tabs" role="tablist" ref={row} onScroll={fades}>
       {tabs.map((t) => (
         <button key={t.id} role="tab" className="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}>{t.label}</button>
       ))}
+    </div>
+  );
+  if (!arrows) return list;
+  return (
+    <div className="tabs-nav">
+      <button type="button" className="tabs-arrow" aria-label="Previous tabs" hidden={!more.left} onClick={() => step(-1)}><ChevronLeft size={16} aria-hidden /></button>
+      {list}
+      <button type="button" className="tabs-arrow" aria-label="More tabs" hidden={!more.right} onClick={() => step(1)}><ChevronRight size={16} aria-hidden /></button>
     </div>
   );
 }
