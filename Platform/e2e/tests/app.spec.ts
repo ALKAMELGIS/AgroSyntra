@@ -831,7 +831,7 @@ test("assistant page fits the screen and notifications (with the e-mail reminder
   const errors = collectErrors(page);
   await login(page);
   await page.goto(`${APP}/assistant`);
-  const input = page.locator(".asst-input textarea");
+  const input = page.locator(".acmp-box textarea");
   await expect(input).toBeVisible({ timeout: 20000 });
   // the whole conversation fits: the input is inside the viewport and the page itself does not scroll
   const box = await input.boundingBox();
@@ -861,14 +861,14 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   const chip = page.locator(".asst-chip:not(.is-up)", { hasText: "soil-lab.csv" });
   await expect(chip).toBeVisible({ timeout: 20000 });
   await expect(chip.locator("em")).toHaveText("4"); // pH, EC, organic matter and phosphorus out of range
-  await page.locator(".asst-input textarea").fill("Summarise this soil report");
+  await page.locator(".acmp-box textarea").fill("Summarise this soil report");
   await page.keyboard.press("Enter");
   const answer = page.locator(".asst-msg.assistant").last();
   await expect(answer).toContainText("Needs attention", { timeout: 20000 });
   await expect(answer).toContainText("Pivot 1");
   await expect(page.locator(".asst-msg.user").last().locator(".asst-msg-files")).toContainText("soil-lab.csv");
   // the composer stays on screen with the file chip and the tools
-  const box = await page.locator(".asst-compose").boundingBox();
+  const box = await page.locator(".acmp").boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
   // tabs at the top of the chat: the file, the plant camera, the data sources
   await page.getByRole("tab", { name: /Files/ }).click();
@@ -876,7 +876,7 @@ test("assistant agent: attach a soil-lab file and get findings; plant camera run
   await page.getByRole("tab", { name: /Data sources/ }).click();
   await expect(page.locator(".asst-src button")).toHaveCount(9);
   await page.getByRole("tab", { name: /Chat/ }).click();
-  await expect(page.locator(".asst-compose")).toBeVisible();
+  await expect(page.locator(".acmp")).toBeVisible();
 
   // plant camera: a photo is diagnosed on this device (CPU), then saved to a field
   await page.goto(`${APP}/assistant/camera`);

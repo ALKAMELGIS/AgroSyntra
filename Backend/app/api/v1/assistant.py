@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from datetime import datetime
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
@@ -56,6 +57,7 @@ class AskIn(BaseModel):
     files: list[uuid.UUID] = PField(default_factory=list, max_length=5)
     lang: str = "en"
     send_photos: bool = False  # the user agreed to send attached photos to the AI service
+    depth: Literal["quick", "balanced", "deep"] = "balanced"  # how long the Advisor may think
 
 
 def _guard(ctx: OrgContext) -> None:
@@ -81,7 +83,7 @@ def chat(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read))):
     mem = _remembered(ctx, msg, body.lang)
     if mem:
         return mem
-    res = assistant.answer(ctx.db, ctx.org.id, msg, [t.model_dump() for t in body.history], body.field_id, body.lang, files, images)
+    res = assistant.answer(ctx.db, ctx.org.id, msg, [t.model_dump() for t in body.history], body.field_id, body.lang, files, images, depth=body.depth)
     return agent_actions.attach(ctx.db, ctx.org.id, ctx.user.id, res, ctx.role, msg)
 
 
@@ -126,7 +128,7 @@ def chat_stream(body: AskIn, ctx: OrgContext = Depends(require(Perm.fields_read)
             try:
                 files = [db.get(AssistantFile, i) for i in file_ids]
                 images = [(IMAGE_TYPES[f.name.rsplit(".", 1)[-1].lower()], storage.get(f.storage_key)) for f in files if f.kind == "image" and body.send_photos][:3]
-                res = assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put)
+                res = assistant.answer(db, org_id, msg, hist, body.field_id, body.lang, files, images, on_event=q.put, depth=body.depth)
                 q.put({"type": "answer", **agent_actions.attach(db, org_id, user_id, res, role, body.message.strip())})
             except Exception:  # noqa: BLE001 - the client shows an error line instead of hanging
                 logging.getLogger(__name__).exception("assistant stream failed")

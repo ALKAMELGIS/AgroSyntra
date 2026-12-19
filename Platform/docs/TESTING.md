@@ -64,3 +64,12 @@ cd Mobile && flutter analyze && flutter test
 | 2026-10-23 | Live OpenWeatherMap (current + 5-day/3-hour forecast) | ✅ pass |
 | 2026-10-23 | Full suite inside the production image **with both live tests enabled** | ✅ 54 passed, 0 skipped in 54 s |
 | 2026-10-23 | Mobile | ⏳ not compiled — Flutter SDK not installed |
+
+## Browser tests (Platform/e2e)
+
+The Playwright tests sign in as the one demo account from several workers at once, so run the API they talk to with
+the Advisor's question limits raised (in production they cap the AI bill at 12 a minute per person, 400 a day per farm):
+
+```
+ASSISTANT_RATE_LIMIT_PER_MINUTE=600 ASSISTANT_DAILY_LIMIT_PER_ORG=100000 uvicorn app.main:app --port 8000
+```

@@ -52,7 +52,7 @@ for (const ar of [false, true]) {
     if (ar) await page.addInitScript(() => localStorage.setItem("ags.lang", "ar"));
     await fakeAdvisor(page, ar);
     await page.goto(`${APP}/assistant`);
-    const input = page.locator(".asst-input textarea");
+    const input = page.locator(".acmp-box textarea");
     await expect(input).toBeVisible({ timeout: 20_000 });
     await input.fill(ar ? "أي حقل أضعف ولماذا؟" : "Which field is weakest and why?");
     await input.press("Enter");
@@ -63,7 +63,7 @@ for (const ar of [false, true]) {
     await expect(live.locator(".adv-lchip.is-done")).toHaveCount(2);
     await expect(live.locator(".adv-lchip.is-empty")).toHaveCount(1);
     await expect(live.locator(".adv-live-t")).toContainText(ar ? "ميزان المياه" : "Water balance");
-    await expect(page.locator(".adv-stop")).toBeVisible();
+    await expect(page.locator(".acmp-go.is-stop")).toBeVisible();
     await apart(page, ".adv-live .adv-lchip");
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/advisor-live-${info.project.name}-${ar ? "ar" : "en"}.png` });
     const card = page.locator(".adv-card").last();
@@ -91,7 +91,7 @@ for (const ar of [false, true]) {
     await expect(page.locator(".adv-ctx-pane .adv-ctx-list").first().locator("li")).toHaveCount(2);
     await page.getByRole("tab", { name: ar ? "المحادثة" : "Chat", exact: true }).click();
     await expectNoHorizontalScroll(page);
-    const compose = await page.locator(".asst-compose").boundingBox();
+    const compose = await page.locator(".acmp").boundingBox();
     expect(compose!.y + compose!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/advisor-${info.project.name}-${ar ? "ar" : "en"}.png` });
     // the task button adds a planned operation; the map button opens the field

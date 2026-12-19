@@ -1,4 +1,4 @@
-import { Camera, ClipboardCheck, CloudSun, Droplets, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Mic, Paperclip, Radio, RotateCcw, ScanLine, SendHorizontal, Sprout, Square, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ClipboardCheck, CloudSun, Droplets, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Paperclip, Radio, RotateCcw, ScanLine, Sprout, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { takePendingOpen } from "./events";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -7,7 +7,8 @@ import { api } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
-import { ActivityPane, type Command } from "./AgentParts";
+import { ActivityPane, TodayCard, type Command } from "./AgentParts";
+import { Composer, loadDepth, mentionedField, type Depth, type MentionField } from "./Composer";
 import { highlightLocations } from "./mapLink";
 import "./assistant.css";
 
@@ -142,6 +143,10 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const [tab, setTab] = useState<Tab>("chat");
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null); // a picked photo waiting for the user's choice
   const [sendPhotos, setSendPhotos] = useState(false); // the user agreed to send the attached photos to the AI service
+  const [depth, setDepth] = useState<Depth>(loadDepth);
+  const farmFields = useApi<MentionField[]>("/fields", []);
+  const [, setTick] = useState(0); // re-draws the header's "Thinking · 6 s" every second
+  useEffect(() => { if (!busy) return; const t = window.setInterval(() => setTick((x) => x + 1), 1000); return () => window.clearInterval(t); }, [busy]);
   const [voice, setVoice] = useState<string>(() => { try { return localStorage.getItem(VKEY) || (ar ? "ar" : "en-US"); } catch { return ar ? "ar" : "en-US"; } });
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -205,7 +210,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
     setQ("");
     setBusy(true);
     try {
-      const body = { message, history, field_id: fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos };
+      const named = mentionedField(message, farmFields.data ?? []); // "@Pivot 2" makes the question about that field
+      const body = { message, history, field_id: named?.id ?? fieldId, lang, files: refs.map((f) => f.id), send_photos: sendPhotos, depth };
       const t0 = Date.now();
       let state: Live = { phase: "think", turn: 0, steps: [], t0 };
       let checked: boolean | undefined;
@@ -355,6 +361,11 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
     } catch (e) { toast(errorMessage(e), true); } finally { setPlanning(false); }
   };
+  const showPlan = (items: Command[]) => {
+    const head = items.length ? (ar ? `خطة ري الأسبوع جاهزة لـ ${items.length} حقول: أكّدها لتُضاف إلى العمليات.` : `This week's irrigation is ready for ${items.length} field(s): confirm to add it to Operations.`)
+      : (ar ? "لا يحتاج أي حقل مروي إلى ماء هذا الأسبوع حسب ميزان المياه." : "No irrigated field needs water this week by the water balance.");
+    setMsgs((m) => [...m, { role: "assistant", content: head, source: "builtin", card: { headline: head, facts: [], actions: [], missing: [], sources: [], commands: items }, fresh: true }]);
+  };
   const reset = () => { handsFree.current = false; setConvId(newId()); setMsgs([]); setSugg(starters); setHistOpen(false); window.speechSynthesis?.cancel(); };
   const pick = (id: string) => { const c = convs.find((x) => x.id === id); if (!c) return; setConvId(id); setMsgs(c.msgs); setSugg(starters); setHistOpen(false); setTab("chat"); };
   const drop = (id: string) => { setConvs((cs) => { const n = cs.filter((c) => c.id !== id); saveConvs(n); return n; }); if (id === convId) { setConvId(newId()); setMsgs([]); } };
@@ -366,7 +377,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         <header className="asst-head">
           <span className="asst-badge is-agent"><AgentFace mood={mood} /></span>
           <div className="asst-title" data-no-i18n><b>{ar ? "المستشار" : "Advisor"}</b>
-            {fieldName ? <span className="adv-fchip"><i />{fieldName}{routeFieldInfo.data ? ` · ${routeFieldInfo.data.area_ha.toFixed(1)} ${ar ? "هـ" : "ha"}` : ""}</span> : <span>{status}</span>}</div>
+            <span className={`asst-live${busy ? " is-busy" : ""}`}><i />{busy ? `${ar ? "يفكّر" : "Thinking"} · ${Math.max(1, Math.round((Date.now() - (live?.t0 ?? Date.now())) / 1000))} ${ar ? "ث" : "s"}`
+              : fieldName ? `${fieldName}${routeFieldInfo.data ? ` · ${routeFieldInfo.data.area_ha.toFixed(1)} ${ar ? "هـ" : "ha"}` : ""}` : status}</span></div>
           <button type="button" className="asst-icon" onClick={() => { onClose?.(); nav("/assistant"); }} title="Open full page" aria-label="Open full page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
           </button>
@@ -378,7 +390,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         <header className="asst-top">
           <div className="asst-top-row" data-no-i18n>
             <span className="asst-badge is-agent"><AgentFace mood={mood} /></span>
-            <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small><i />{status}</small></span>
+            <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small className={busy ? "is-busy" : ""}><i />{busy ? `${ar ? "يفكّر" : "Thinking"} · ${Math.max(1, Math.round((Date.now() - (live?.t0 ?? Date.now())) / 1000))} ${ar ? "ث" : "s"}` : status}</small></span>
             <span className="grow" />
             <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
             <button type="button" className={`asst-icon adv-hist-btn${histOpen ? " is-on" : ""}`} aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)}
@@ -419,9 +431,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       ) : <>
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
-          <div className="asst-hello is-chat" data-no-i18n>
-            <span className="asst-hello-mark is-agent"><AgentFace moving mood={mood} /></span>
-            <h3>{ar ? "كيف أساعدك؟" : "How can I help?"}</h3>
+          <div className="asst-home" data-no-i18n>
+            <TodayCard onPlan={showPlan} />
           </div>
         )}
         {msgs.map((m, i) => (
@@ -456,23 +467,6 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           {sugg.map((s) => <button key={s} type="button" onClick={() => ask(s)} dir="auto">{s}</button>)}
         </div>
       )}
-      {(attached.length > 0 || ups.length > 0) && (
-        <div className="asst-chips" data-no-i18n>
-          {attached.map((f) => (
-            <span key={f.id} className="asst-chip" title={f.name}>
-              <FileIcon kind={f.kind} size={14} /><span className="truncate">{f.name}</span>
-              {f.flags.length > 0 && <em>{f.flags.length}</em>}
-              <button type="button" onClick={() => setFiles?.((x) => x.filter((y) => y.id !== f.id))} aria-label={ar ? "إزالة" : "Remove"}><X size={12} /></button>
-            </span>
-          ))}
-          {ups.map((u) => (
-            <span key={u.key} className={`asst-chip ${u.state === "err" ? "is-err" : "is-up"}`} title={u.error}>
-              {u.state === "up" ? <Loader2 size={14} className="spin" /> : <X size={14} />}<span className="truncate">{u.state === "err" ? u.error : u.name}</span>
-              {u.state === "err" && <button type="button" onClick={() => setUps((x) => x.filter((y) => y.key !== u.key))} aria-label="Dismiss"><X size={12} /></button>}
-            </span>
-          ))}
-        </div>
-      )}
       {photo && (
         <div className="asst-photo" role="group" aria-label={ar ? "صورة مختارة" : "Picked photo"} data-no-i18n>
           <img src={photo.url} alt="" />
@@ -488,26 +482,28 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
           <button type="button" className="asst-icon" onClick={() => setPhoto(null)} aria-label={ar ? "إلغاء" : "Cancel"}><X size={16} /></button>
         </div>
       )}
-      <form className="asst-compose is-box" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
-        <div className={`asst-input ${listening ? "is-listening" : ""}`}>
-          <textarea ref={input} rows={1} value={q} dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} maxLength={2000}
-            placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "اسأل عن مزرعتك" : "Ask about your farm"}
-            aria-label="Message" onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
-          <button type="button" className="asst-tool" onClick={() => picker.current?.click()} aria-label="Attach a file" title={ar ? "إرفاق ملف: Excel، CSV، Word، PDF، نص أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={20} /></button>
-          <button type="button" className="asst-tool" onClick={() => { onClose?.(); nav("/assistant/camera"); }} aria-label="Plant camera" title={ar ? "كاميرا النبات" : "Plant camera"}><Camera size={20} /></button>
+      <Composer value={q} setValue={setQ} onSend={() => void ask(q)} busy={busy} canStop={!!live} onStop={() => stopper.current?.abort()}
+        listening={listening} canMic={!!(SRClass || native()?.listen)} onMic={() => dictate()} onAttach={() => picker.current?.click()}
+        onCamera={() => { onClose?.(); nav("/assistant/camera"); }} fields={farmFields.data ?? []} depth={depth} setDepth={setDepth} ar={ar}
+        dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} inputRef={input}
+        placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "اسأل عن مزرعتك، أو @ حقلاً" : "Ask about your farm, @ a field"}
+        chips={(attached.length > 0 || ups.length > 0) && (
+        <div className="asst-chips" data-no-i18n>
+          {attached.map((f) => (
+            <span key={f.id} className="asst-chip" title={f.name}>
+              <FileIcon kind={f.kind} size={14} /><span className="truncate">{f.name}</span>
+              {f.flags.length > 0 && <em>{f.flags.length}</em>}
+              <button type="button" onClick={() => setFiles?.((x) => x.filter((y) => y.id !== f.id))} aria-label={ar ? "إزالة" : "Remove"}><X size={12} /></button>
+            </span>
+          ))}
+          {ups.map((u) => (
+            <span key={u.key} className={`asst-chip ${u.state === "err" ? "is-err" : "is-up"}`} title={u.error}>
+              {u.state === "up" ? <Loader2 size={14} className="spin" /> : <X size={14} />}<span className="truncate">{u.state === "err" ? u.error : u.name}</span>
+              {u.state === "err" && <button type="button" onClick={() => setUps((x) => x.filter((y) => y.key !== u.key))} aria-label="Dismiss"><X size={12} /></button>}
+            </span>
+          ))}
         </div>
-        {busy && live ? (
-          <button type="button" className="asst-send adv-stop" onClick={() => stopper.current?.abort()} aria-label={ar ? "إيقاف" : "Stop"} title={ar ? "إيقاف" : "Stop"}><i /></button>
-        ) : !listening && (q.trim() || !(SRClass || native()?.listen)) ? (
-          <button type="submit" className="asst-send" disabled={!q.trim() || busy} aria-label="Send"><SendHorizontal size={19} /></button>
-        ) : (
-          <button type="button" className={`asst-send asst-mic ${listening ? "is-rec" : ""}`} onClick={() => dictate()} aria-pressed={listening}
-            aria-label={listening ? "Stop listening" : "Talk to the advisor"} title={listening ? (ar ? "إيقاف الاستماع" : "Stop listening") : (ar ? "تحدّث مع المستشار: يسمعك ويجيبك بالصوت" : "Talk to the advisor: it listens and answers aloud")}>
-            {listening ? <Square size={16} fill="currentColor" /> : <Mic size={20} />}
-          </button>
-        )}
-      </form>
+      )} />
       </>}
       <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
       {(!page || tab === "chat") && msgs.length > 0 && <p className="asst-note" data-no-i18n>{ar ? "تحقّق في الحقل قبل القرارات الكبيرة، واتبع ملصق أي مبيد." : "Check in the field before big decisions; follow any pesticide's label."}</p>}

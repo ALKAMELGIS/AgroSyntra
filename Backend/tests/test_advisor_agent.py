@@ -439,3 +439,23 @@ def test_stream_shows_the_built_in_draft_when_the_ai_is_slow(client, make_accoun
     ev = _events(client.post("/api/v1/assistant/chat/stream", headers=a.h, json={"message": "How are my fields?"}).text)
     kinds = [e["type"] for e in ev]
     assert "draft" in kinds and kinds.index("draft") < kinds.index("answer") and ev[kinds.index("draft")]["answer"]
+
+
+def test_answer_depth_sets_steps_and_time(client, make_account, owner, monkeypatch):
+    """Quick / Balanced / Deep: how many model calls the Advisor may make and how long it may think."""
+    from app.services import advisor_agent
+
+    a = make_account()
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": "anthropic", "secret": "sk-ant-test"})
+    seen = []
+
+    def fake_ask(db, org_id, **kw):
+        seen.append((kw["max_steps"], kw["deadline"]))
+        return {"answer": "ok", "tools": [], "sources": []}
+
+    monkeypatch.setattr(advisor_agent, "ask", fake_ask)
+    for d in ("quick", "balanced", "deep"):
+        assert client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "How is the farm?", "depth": d}).status_code == 200
+    assert [s for s, _ in seen] == [3, 8, 12]
+    assert client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "x", "depth": "forever"}).status_code == 422
+    client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})

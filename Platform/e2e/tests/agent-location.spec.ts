@@ -59,7 +59,7 @@ for (const lang of ["en", "ar"] as const) {
       expect(tools.x + tools.width <= c.x || tools.x >= c.x + c.width, "the map tools stay clear of the conversation").toBe(true);
     }
     await chat.locator("textarea, input[type=text]").first().fill(T("Why is it falling?", "لماذا ينخفض؟"));
-    await chat.locator(".asst-send").click();
+    await chat.locator(".acmp-go").click();
     const loc = chat.locator(".adv-loc", { hasText: f.location_id });
     await expect(loc).toBeVisible();
     await expect(chat.locator(".adv-conf.is-medium")).toContainText(T("Medium confidence", "ثقة متوسطة"));

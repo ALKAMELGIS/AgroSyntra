@@ -9,7 +9,7 @@ for (const ar of [false, true]) {
     await login(page);
     await page.addInitScript((a) => localStorage.setItem("ags.lang", a ? "ar" : "en"), ar);
     await page.goto(`${APP}/assistant`);
-    const input = page.locator(".asst-input textarea");
+    const input = page.locator(".acmp-box textarea");
     await expect(input).toBeVisible({ timeout: 20_000 });
     const before = await operationIds(page);
     // today's priorities open the chat

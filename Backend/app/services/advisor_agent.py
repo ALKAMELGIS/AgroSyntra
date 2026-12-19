@@ -1268,6 +1268,7 @@ def ask(
     provider: str = "anthropic",
     farm: dict | None = None,
     deadline: float | None = None,
+    max_steps: int = MAX_STEPS,
 ) -> dict:
     """Run the agent with ``provider``'s model (anthropic or gemini: app.services.llm speaks to either). ``images``: [(media_type, bytes)] the user agreed to send. Returns answer, tools used, sources.
     ``on_event`` (optional) receives the live progress: think, step run/done (with what the step found), check.
@@ -1316,7 +1317,7 @@ def ask(
     retried = False
     system = SYSTEM + (FARM_NOTE if farm_json else "")
     with httpx.Client(timeout=60, **(transport or {})) as cli:
-        for turn in range(MAX_STEPS + 1):
+        for turn in range(max_steps + 1):
             emit({"type": "think", "turn": turn})
             left = None if deadline is None else deadline - time.monotonic()
             if left is not None and left < 1:

@@ -351,6 +351,9 @@ def _llm(db: Session, snap: dict, question: str, history: list[dict], lang: str,
     return text
 
 
+DEPTH = {"quick": (3, 0.6), "balanced": (8, 1.0), "deep": (12, 2.2)}  # (model calls at most, × the time budget)
+
+
 def answer(
     db: Session,
     org_id: uuid.UUID,
@@ -361,6 +364,7 @@ def answer(
     files: list | None = None,
     images: list[tuple[str, bytes]] | None = None,
     on_event=None,
+    depth: str = "balanced",
 ) -> dict:
     """``files``: AssistantFile rows (documents) attached to this question; ``images``: photos the user agreed to send to
     the AI service, as (media type, bytes). With the AI configured, the Advisor agent answers (it looks data up with tools);
@@ -371,7 +375,10 @@ def answer(
     c = _cfg(db)
     providers = chain(db)
     # one time budget for every provider together: past it, the built-in advisor answers (it takes well under a second)
-    deadline = time.monotonic() + max(3.0, float(get_settings().ai_time_budget or 10))
+    # how long the Advisor may think, chosen by the person: quick (a few look-ups, a short wait), balanced, deep (more
+    # look-ups and time, e.g. comparing fields over a season)
+    steps, budget = DEPTH.get(depth, DEPTH["balanced"])
+    deadline = time.monotonic() + max(3.0, float(get_settings().ai_time_budget or 10)) * budget
     snap = snapshot(db, org_id, focus_id) if providers else None
     if snap is not None:
         from app.services.agent_actions import facts
@@ -398,6 +405,7 @@ def answer(
                 provider=prov,
                 farm=snap,
                 deadline=deadline,
+                max_steps=steps,
             )
             res = {
                 "answer": out["answer"],
