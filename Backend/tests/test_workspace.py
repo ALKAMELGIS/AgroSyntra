@@ -969,3 +969,23 @@ def test_yield_load_kind_follows_the_crop():
     assert load_kind("Alfalfa") == "legume" and load_kind("برسيم حجازي") == "legume" and load_kind("فصة") == "legume" and load_kind("Berseem") == "legume"
     assert load_kind("Tomato") == "veg" and load_kind("طماطم") == "veg" and load_kind("Onion") == "veg"
     assert load_kind("Date palm") == "dates" and load_kind("تمر") == "dates" and load_kind("نخيل") == "dates"
+
+
+def test_index_means_every_index_of_one_image(client, pro, fake_sentinel, monkeypatch, tmp_path):
+    """The layer list's readings: the field's mean in every index of one image, from one read of its bands, no credits."""
+    from app.api.v1 import imagery
+
+    fid = client.post("/api/v1/fields", headers=pro.h, json={"name": "Means", "geometry": FIELD}).json()["id"]
+    assets = _local_cogs(tmp_path)
+    real_get = sentinel.get_scene
+    monkeypatch.setattr(sentinel, "get_scene", lambda sid: {**real_get(sid), "assets": assets})
+    imagery._scene_cache.clear()
+    imagery._MEANS.clear()
+    before = client.get("/api/v1/billing/credits", headers=pro.h).json().get("balance")
+    r = client.get(f"/api/v1/fields/{fid}/index-means/S2X_TEST_20260601_0", headers=pro.h)
+    assert r.status_code == 200, r.text
+    m = r.json()["means"]
+    assert {"ndvi", "savi", "msavi", "evi", "gndvi", "ndmi"} <= set(m)  # the fixture's bands allow these
+    assert 0.2 < m["ndvi"] < 0.95 and m["savi"] < m["ndvi"]  # SAVI reads lower than NDVI over the same canopy
+    assert "ndre" not in m or m["ndre"] is not None
+    assert client.get("/api/v1/billing/credits", headers=pro.h).json().get("balance") == before  # free, like the point values

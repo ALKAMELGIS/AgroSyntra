@@ -28,7 +28,7 @@ for (const lang of ["en", "ar"] as const) {
     for (const label of ["OSAVI", "S6"]) {
       await btn.evaluate((e: HTMLElement) => e.click()); // the field sheet can cover the map's dock on small screens
       const menu = page.getByRole("dialog", { name: /Indices and band combinations|المؤشرات/ }).or(page.locator(".ixd-menu:visible")).first();
-      const item = menu.getByRole("menuitemradio", { name: new RegExp(`^${label}$`) });
+      const item = menu.getByRole("menuitemradio", { name: new RegExp(`^${label}\\b`) }); // its name, then what it is for and its reading
       await item.scrollIntoViewIfNeeded();
       await expect(item).toBeVisible();
       await item.evaluate((e: HTMLElement) => e.click());

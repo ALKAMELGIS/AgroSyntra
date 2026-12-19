@@ -2581,3 +2581,11 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
   .wp-days { gap: 4px; }
   .wp-mini { width: 38px; height: 56px; }
 }
+
+/* the index list: each row's reading on the open image and where it falls on the index's own scale (design C) */
+.ixd-read { margin-inline-start: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; padding-inline-start: 10px; }
+.ixd-read em { font-style: normal; font-weight: 600; font-size: 12.5px; color: var(--text); line-height: 1; }
+.ixd-read-bar { position: relative; width: 52px; height: 6px; border-radius: 99px; }
+.ixd-read-bar u { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
+.ixd-menu-group button .ixd-read + svg { margin-left: 6px; }
+.ixd-menu-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }

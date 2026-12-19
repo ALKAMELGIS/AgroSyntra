@@ -10,9 +10,10 @@ import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
 import { useClassFilter } from "@/gis/classFilter";
 import { contrastRange } from "@/lib/live";
-import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, indexPosition, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
+import { fmtReading, useIndexMeans } from "./useIndexMeans";
 import { COMPOSITES, compositeOf, mapLayerForIndex, useWorkspace, type Composite, type ImageRes } from "./workspace";
 
 /** A date in the strip: an analysed observation and/or a catalogue scene not analysed yet for this index. */
@@ -201,7 +202,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer }: { field: FieldT; 
         })}
       </div>
       <div className="ixd-bar">
-        <IndexPicker />
+        <IndexPicker fieldId={field.id} sceneId={activeObservation?.scene_id} />
         <ResolutionToggle />
         {comp ? (
           <div className="ixd-legend"><span className="num">{COMPOSITES.find((c) => c.id === comp)!.bands}</span><span className="subtle">{COMPOSITES.find((c) => c.id === comp)!.desc}</span></div>
@@ -270,10 +271,13 @@ export function ResolutionToggle() {
 
 /** "Contrasted NDVI ▾" — indices and band combinations, plus the colour scale; shared by the map dock and the field page
  *  previews. A band combination (natural colour, colour infrared, agriculture, SWIR) shows the picked date as a picture. */
-export function IndexPicker({ variant = "light", up = true }: { variant?: "light" | "dark"; up?: boolean }) {
+/** The index list. With a field and an image, every row shows the field's reading in that index and where it falls
+ *  on the index's scale, under one line on what the index is for (the scales alone look alike). */
+export function IndexPicker({ variant = "light", up = true, fieldId, sceneId }: { variant?: "light" | "dark"; up?: boolean; fieldId?: string | null; sceneId?: string | null }) {
   const { activeIndex: ix, setActiveIndex, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setContrast } = useWorkspace();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const means = useIndexMeans(fieldId, sceneId, menu);
   const comp = compositeOf(mapLayer);
   const compInfo = comp ? COMPOSITES.find((c) => c.id === comp)! : null;
   const { has } = useAuth();
@@ -305,8 +309,8 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
               <p>{g.label}</p>
               {g.indices.map((k) => (
                 <button key={k} type="button" role="menuitemradio" aria-checked={!comp && k === ix} aria-disabled={locked(k) || undefined} className={locked(k) ? "is-locked" : undefined} onClick={() => pick(k)}>
-                  <span className="ixd-menu-ramp" style={{ background: indexChipCss(k) }} />
-                  <span className="ixd-menu-text" title={`${INDEX_INFO[k].desc} · ${INDEX_INFO[k].formula}`}><b>{INDEX_INFO[k].label}</b></span>
+                  <span className="ixd-menu-text" title={INDEX_INFO[k].formula}><b>{INDEX_INFO[k].label}</b><small>{INDEX_INFO[k].desc}</small></span>
+                  <Reading ix={k} v={means?.[k]} />
                   {locked(k) ? <Lock size={13} aria-label="Not in your plan" /> : !comp && k === ix && <Check size={15} />}
                 </button>
               ))}
@@ -324,5 +328,16 @@ export function IndexPicker({ variant = "light", up = true }: { variant?: "light
           </div>
       </Floating>
     </div>
+  );
+}
+
+/** One index's reading on the open image: the value, and a mark where it falls on the index's own scale. */
+function Reading({ ix, v }: { ix: FieldIndex; v: number | undefined }) {
+  const has = v != null && Number.isFinite(v);
+  return (
+    <span className="ixd-read" dir="ltr">
+      {has && <em className="num">{fmtReading(v!)}</em>}
+      <i className="ixd-read-bar" style={{ background: indexChipCss(ix) }}>{has && <u style={{ left: `${indexPosition(ix, v!) * 100}%` }} />}</i>
+    </span>
   );
 }

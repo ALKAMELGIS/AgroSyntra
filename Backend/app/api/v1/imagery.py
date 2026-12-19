@@ -833,6 +833,57 @@ async def index_values(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgC
     return hit
 
 
+_MEANS: "OrderedDict[tuple, dict]" = OrderedDict()
+
+
+@router.get("/fields/{field_id}/index-means/{scene_id}")
+async def index_means(field_id: uuid.UUID, scene_id: str, ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """The field's mean in every index for one image, for the layer list (one line per index: its reading and where it
+    falls on its scale). The field's bands for that image are read once (usually already in memory from the map) and
+    every index the plan includes is computed from them. No credits: nothing is stored, like the point values."""
+    import numpy as np
+
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    allowed = []
+    for ix in indices.INDEX_DEFS:
+        try:
+            billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(ix), user=ctx.user)
+            allowed.append(ix)
+        except Exception:  # not in the plan: left out of the list's readings
+            continue
+    key = (str(f.id), scene_id, str(f.geom_updated_at), tuple(allowed))
+    hit = _MEANS.get(key)
+    if hit is None:
+        shape = geo.from_db(f.geom)
+
+        def build() -> dict:
+            scene = _scene(scene_id)
+            # a STAC scene may lack a band (red edge 2/3 on some catalogues): only the indices its bands allow
+            have = set(indices.OPTICAL_BANDS) if scene.get("provider") == "sentinel-hub" else set(scene.get("assets", {}))
+            todo = [ix for ix in allowed if set(indices.INDEX_BANDS[ix]) <= have]
+            names = sorted({b for ix in todo for b in indices.INDEX_BANDS[ix]})
+            stack = indices.read_bands_cached(scene, shape, names)
+            means: dict[str, float] = {}
+            with np.errstate(all="ignore"):
+                for ix in todo:
+                    try:
+                        v = indices.compute(ix, stack.bands)
+                    except Exception:
+                        continue
+                    ok = stack.valid & np.isfinite(v)
+                    if ok.any():
+                        means[ix] = round(float(np.mean(v[ok])), 4)
+            return {"scene_id": scene_id, "means": means}
+
+        hit = await _tile_lane(build)
+        if hit is None:
+            raise BadRequest("The imagery server is busy — try again in a moment")
+        _MEANS[key] = hit
+        while len(_MEANS) > 128:
+            _MEANS.popitem(last=False)
+    return hit
+
+
 # ------------------------------------------------------------------ save the map's index / date as a GIS layer
 class SaveLayerIn(BaseModel):
     field_id: uuid.UUID

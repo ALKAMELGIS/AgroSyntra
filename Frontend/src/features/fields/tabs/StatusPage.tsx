@@ -313,7 +313,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
       </div>
       <div className="fd-preview-row fp-previews">
         <FieldScenePreview field={field} neighbours={neighbours} label={`${info.label}${liveScene ? `, ${date(liveScene.date)}` : ""}`}
-          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} /><ResolutionToggle /></span>} overlayUrl={showIdx} corners={placeable ? idxCorners : null} onOverlayError={() => setIdxFailed(idxSrc)}
+          topLeft={<span className="fp-prev-tools"><IndexPicker variant="dark" up={false} fieldId={field.id} sceneId={cur?.scene_id} /><ResolutionToggle /></span>} overlayUrl={showIdx} corners={placeable ? idxCorners : null} onOverlayError={() => setIdxFailed(idxSrc)}
           tiles={showIdx ? null : farmT ? farmT.tiles : liveIx ? [liveIx.url] : null}
           tileSize={farmT ? farmT.tileSize : liveIx?.tileSize} tileBounds={farmT ? farmT.bounds : liveIx?.bounds}
           ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : info.range} showLegend overlayOpacity={1}
