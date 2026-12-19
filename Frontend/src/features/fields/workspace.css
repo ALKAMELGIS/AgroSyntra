@@ -2613,3 +2613,24 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .fmc-base button { display: grid; place-items: center; width: 40px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; font: inherit; }
 .fmc-base button:hover { background: var(--surface-sunken); }
 .fmc-base button.is-on { background: var(--accent-soft); color: var(--text); }
+
+/* the one map-layer panel (farm map and field): Index · Map · Labels tabs across the top */
+.lpt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lpt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-sunken); }
+.lpt-tabs button { height: 30px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.lpt-tabs button.is-on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.08)); }
+.lpt-tabs button:focus-visible, .lpt-grid button:focus-visible, .lpt-list button:focus-visible { outline: 2px solid var(--accent-strong, #6FD9A0); outline-offset: 1px; }
+.lpt-pane { min-width: 0; }
+.lpt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.lpt-grid button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 4px; border: 0; border-radius: 10px; background: none;
+  color: var(--text-2); font: inherit; font-size: 11.5px; line-height: 1.2; text-align: center; cursor: pointer; }
+.lpt-grid button:hover, .lpt-list button:hover { background: var(--surface-sunken); }
+.lpt-grid button.is-on { background: var(--surface-sunken); box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); font-weight: 600; }
+.lpt-list { display: flex; flex-direction: column; gap: 2px; }
+.lpt-list button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none;
+  color: var(--text); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.lpt-list button span { flex: 1; min-width: 0; }
+.lpt-list button svg:first-child { flex: none; color: var(--text-2); }
+.lpt-list button.is-on { background: var(--surface-sunken); font-weight: 600; }
+.fmc-menu .fmc-scale { border-bottom: 0; margin-bottom: 0; }
+.ws-map-canvas .map-layer-picker .map-layer-pill { pointer-events: auto; display: inline-block; }

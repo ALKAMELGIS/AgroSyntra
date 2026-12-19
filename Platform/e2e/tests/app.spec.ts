@@ -1343,6 +1343,7 @@ test("phone: menus and panels sit on top and inside the screen", async ({ page }
   await page.locator(".map-layer-picker button").first().click();
   await expect.poll(() => onTop(".map-layer-menu")).toBe("ok");
   // a family is a colour tab: its indices show in place, inside the menu, which stops above the field panel
+  await page.locator(".map-layer-menu").getByRole("tab", { name: "Index", exact: true }).tap();
   await page.locator(".map-layer-menu").getByRole("tab", { name: "Open water" }).tap();
   await expect(page.locator(".map-layer-menu .ift-list")).toContainText("NDWI");
   const [menuBox, sheetBox] = await Promise.all([page.locator(".map-layer-menu").boundingBox(), page.locator(".fdx, .ws-dock, .field-sheet").first().boundingBox()]);

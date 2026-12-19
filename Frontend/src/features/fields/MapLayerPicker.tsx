@@ -1,11 +1,12 @@
-import { CalendarCheck, CalendarPlus, ChartColumn, ChevronsUpDown, EyeOff, Layers, Ruler, Satellite, Sprout, Tags, Type, Wheat } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChartColumn, Check, ChevronDown, EyeOff, Ruler, Satellite, Sprout, Tags, Type, Wheat } from "lucide-react";
+import { LayerPanelTabs } from "./LayerPanelTabs";
 import { IndexFamilyTabs } from "./IndexFamilyTabs";
 import { useToast } from "@/design-system/components";
 import { useAuth } from "@/lib/auth";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
-import { INDEX_INFO, featureOf, pickBestObservation } from "./indices";
+import { INDEX_INFO, featureOf, indexChipCss, pickBestObservation } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import {
   isIndexLayer,
@@ -130,32 +131,39 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
 
   const rowSelected = (kind: MapLayerSelection["kind"]) => mapLayer.kind === kind;
 
+  const ix = isIndexLayer(mapLayer) ? mapLayer.index : null;
+  const base = BASE.find((b) => b.kind === mapLayer.kind);
   const menu = (
         <div className={`map-layer-menu${over ? " is-over" : ""}`} ref={menuRef} aria-label="Map layer"
           style={over ? { position: "fixed", top: over.top, left: over.left, maxHeight: over.maxH } : maxH ? { maxHeight: maxH } : undefined}>
-          <p className="map-layer-menu-heading">Map layer</p>
-          {/* the map layers as small tiles; then the index families as colour tabs and only that family's indices */}
-          <div className="map-layer-base" role="radiogroup" aria-label="Map layers">
-            {BASE.map(({ kind, label, icon: Icon }) => (
-              <button key={kind} type="button" role="radio" aria-checked={rowSelected(kind)} aria-label={label} title={label} className={rowSelected(kind) ? "selected" : undefined} onClick={() => pickLayer({ kind } as MapLayerSelection)}>
-                <Icon size={17} aria-hidden />
-              </button>
-            ))}
-          </div>
-          <IndexFamilyTabs
-            value={isIndexLayer(mapLayer) ? mapLayer.index : null}
-            onPick={(ix) => pickLayer(mapLayerForIndex(ix))}
-            locked={(ix) => !has(featureOf(ix))}
-            onLocked={(ix) => toast(`${INDEX_INFO[ix].label} is included in the Basic plan and above — see Billing to upgrade`)}
-          />
-          <div className="map-layer-labels">
-            <small>Labels</small>
-            <div className="map-layer-seg" role="radiogroup" aria-label="Field labels">
-              {LABEL_OPTIONS.map((opt) => (
-                <button key={opt.id} type="button" role="radio" aria-checked={fieldMapLabel === opt.id} aria-label={opt.label} title={opt.label} className={fieldMapLabel === opt.id ? "selected" : undefined} onClick={() => setFieldMapLabel(opt.id)}><opt.icon size={15} aria-hidden /></button>
-              ))}
-            </div>
-          </div>
+          <LayerPanelTabs initial={ix ? "index" : "map"} panes={{
+            index: (
+              <IndexFamilyTabs
+                value={ix}
+                onPick={(k) => pickLayer(mapLayerForIndex(k))}
+                locked={(k) => !has(featureOf(k))}
+                onLocked={(k) => toast(`${INDEX_INFO[k].label} is included in the Basic plan and above — see Billing to upgrade`)}
+              />
+            ),
+            map: (
+              <div className="lpt-grid" role="radiogroup" aria-label="Map layers">
+                {BASE.map(({ kind, label, icon: Icon }) => (
+                  <button key={kind} type="button" role="radio" aria-checked={rowSelected(kind)} className={rowSelected(kind) ? "is-on" : undefined} onClick={() => pickLayer({ kind } as MapLayerSelection)}>
+                    <Icon size={18} aria-hidden /><span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            ),
+            labels: (
+              <div className="lpt-list" role="radiogroup" aria-label="Field labels">
+                {LABEL_OPTIONS.map((opt) => (
+                  <button key={opt.id} type="button" role="radio" aria-checked={fieldMapLabel === opt.id} className={fieldMapLabel === opt.id ? "is-on" : undefined} onClick={() => setFieldMapLabel(opt.id)}>
+                    <opt.icon size={16} aria-hidden /><span>{opt.label}</span>{fieldMapLabel === opt.id && <Check size={15} aria-hidden />}
+                  </button>
+                ))}
+              </div>
+            ),
+          }} />
         </div>
   );
 
@@ -164,20 +172,14 @@ export function MapLayerPicker({ field }: { field: FieldT }) {
       {/* laid over the page (portal) only when the field panel leaves too little map under the button */}
       {open && (over ? createPortal(menu, document.body) : menu)}
 
-      <button
-        type="button"
-        className="map-layer-trigger"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Layers size={18} strokeWidth={2} aria-hidden />
-        <span className="map-layer-trigger-text">
-          <strong>{layerTitle(mapLayer)}</strong>
-          <span>{field.name}</span>
-        </span>
-        <ChevronsUpDown size={16} className="map-layer-trigger-chev" aria-hidden />
-      </button>
+      {/* the same pill as the farm map: the layer's colour or icon, its name, a caret; the field's name lives in the field panel */}
+      <div className="fmc-chip map-layer-pill">
+        <button type="button" aria-expanded={open} aria-haspopup="menu" aria-label={`Map layer: ${layerTitle(mapLayer)}`} title="Map layer" onClick={() => setOpen((o) => !o)}>
+          {ix ? <span className="fmc-swatch" style={{ background: indexChipCss(ix) }} /> : base ? <base.icon size={15} aria-hidden /> : null}
+          <b>{layerTitle(mapLayer)}</b>
+          <ChevronDown size={14} aria-hidden />
+        </button>
+      </div>
     </div>
   );
 }

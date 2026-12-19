@@ -1,5 +1,6 @@
 import { IndexFamilyTabs } from "./IndexFamilyTabs";
-import { Check, ChevronDown, ChevronRight, Hash, Images, Layers, Square } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Images, Layers, Square } from "lucide-react";
+import { LayerPanelTabs } from "./LayerPanelTabs";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
@@ -84,7 +85,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
   const classes = ix && !fill.contrast ? indexClasses(ix) : null;
   return (
     <div className="fmc" role="toolbar" aria-label="Farm map">
-      <Pill label="Filling" button={<>
+      <Pill label="Map layer" button={<>
         {ix ? <span className="fmc-swatch" style={{ background: indexChipCss(ix) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
         <b>{ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
         <ChevronDown size={14} aria-hidden />
@@ -92,42 +93,54 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
         {(close) => (
           <>
             <LayerSheet fill={fill} setFill={setFill} value={value} setValue={setValue} close={close} />
-            {ix && (
-              <div className="fmc-scale fmc-desk">
-                <div className="ixd-mode" role="group" aria-label="Colour scale">
-                  <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
-                  <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
-                </div>
-                {classes ? (
-                  <ul className="fmc-classes" aria-label={indexFamily(ix).en}>
-                    {[...classes].reverse().map((c) => (
-                      <li key={c.en}><i style={{ background: c.color }} /><span>{c.en}</span>
-                        <span className="num">{c.lo == null ? `< ${c.hi}` : c.hi == null ? `> ${c.lo}` : `${c.lo}–${c.hi}`}</span></li>
+            {/* desktop: one panel with Index · Map · Labels tabs, the same as on a field */}
+            <div className="fmc-desk">
+              <LayerPanelTabs initial={ix ? "index" : "map"} panes={{
+                index: (
+                  <>
+                    {ix && (
+                      <div className="fmc-scale">
+                        <div className="ixd-mode" role="group" aria-label="Colour scale">
+                          <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
+                          <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
+                        </div>
+                        {classes ? (
+                          <ul className="fmc-classes" aria-label={indexFamily(ix).en}>
+                            {[...classes].reverse().map((c) => (
+                              <li key={c.en}><i style={{ background: c.color }} /><span>{c.en}</span>
+                                <span className="num">{c.lo == null ? `< ${c.hi}` : c.hi == null ? `> ${c.lo}` : `${c.lo}–${c.hi}`}</span></li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="fmc-smooth" dir="ltr"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
+                        )}
+                      </div>
+                    )}
+                    <IndexFamilyTabs value={ix} onPick={(k) => { setFill({ ...fill, index: k }); close(); }} />
+                  </>
+                ),
+                map: (
+                  <div className="lpt-list">
+                    <button type="button" role="menuitemradio" aria-checked={!ix} className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
+                      <Square size={16} aria-hidden /><span>Field boundaries, no filling</span>{!ix && <Check size={15} aria-hidden />}
+                    </button>
+                    <button type="button" onClick={() => { close(); window.setTimeout(() => document.querySelector<HTMLButtonElement>(".gis-ctl-layers")?.click(), 0); }}>
+                      <Layers size={16} aria-hidden /><span>Basemap and map layers</span><ChevronRight size={15} className="wx-flip" aria-hidden />
+                    </button>
+                  </div>
+                ),
+                labels: (
+                  <div className="lpt-list" role="radiogroup" aria-label="Values on fields">
+                    {([["none", "Without values"], ["index", ix ? `${INDEX_INFO[ix].label} · latest clear image` : "NDVI · latest clear image"], ["area", "Area (ha)"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
+                      <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "is-on" : undefined} onClick={() => { setValue(id); close(); }}>
+                        <span>{lbl}</span>{value === id && <Check size={15} aria-hidden />}
+                      </button>
                     ))}
-                  </ul>
-                ) : (
-                  <div className="fmc-smooth" dir="ltr"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
-                )}
-              </div>
-            )}
-            <div className="fmc-desk fmc-base">
-              <button type="button" role="menuitemradio" aria-checked={!ix} aria-label="Field boundaries, no filling" title="Field boundaries, no filling" className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
-                <Square size={16} aria-hidden />
-              </button>
+                  </div>
+                ),
+              }} />
             </div>
-            <div className="fmc-desk"><IndexFamilyTabs value={ix} onPick={(k) => { setFill({ ...fill, index: k }); close(); }} /></div>
           </>
-        )}
-      </Pill>
-      <Pill label="Values on fields" pressed={value !== "none"} button={<Hash size={15} aria-hidden />}>
-        {(close) => (
-          <div className="ixd-menu-group">
-            {([["none", "Without values"], ["index", ix ? `${INDEX_INFO[ix].label} · latest clear image` : "NDVI · latest clear image"], ["area", "Area (ha)"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
-              <button key={id} type="button" role="menuitemradio" aria-checked={value === id} onClick={() => { setValue(id); close(); }}>
-                <span className="ixd-menu-text"><b>{lbl}</b></span>{value === id && <Check size={15} />}
-              </button>
-            ))}
-          </div>
         )}
       </Pill>
       {images && ix && (
