@@ -99,13 +99,17 @@ function Tunnel-Alive {
   $tlog = Join-Path $logs 'phone-tunnel.log'
   $tail = Get-Content $tlog -Tail 6 -ErrorAction SilentlyContinue
   if ($tail -match 'Tunnel not found') { return $false }
-  try { Invoke-WebRequest -UseBasicParsing -Method Head -Uri $script:url -TimeoutSec 15 | Out-Null; $script:tunnelFails = 0; return $true }
-  catch {
-    # an answer from our own server (even an error page) means the tunnel works
-    if ($_.Exception.Response) { $script:tunnelFails = 0; return $true }
-    $script:tunnelFails++
-    return $script:tunnelFails -lt 3
-  }
+  # ask the API itself through the tunnel: 2xx-4xx (401 when signed out) is our server answering. A 5xx is not: Cloudflare
+  # answers 502 / 530 (error 1033) for a quick tunnel that lost its connection, and those pages used to count as alive,
+  # so a dead address stayed announced for hours and the web app said "server not reachable".
+  $code = 0
+  try { $code = [int](Invoke-WebRequest -UseBasicParsing -Uri "$($script:url)/api/v1/auth/me" -TimeoutSec 15).StatusCode }
+  catch { if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } }
+  if ($code -gt 0 -and $code -lt 500) { $script:tunnelFails = 0; return $true }
+  # our own server is down behind a working tunnel: restart it rather than the tunnel
+  if (-not (Test-Port $Port)) { Log 'The phone server stopped: restarting it.'; Start-Preview }
+  $script:tunnelFails++
+  return $script:tunnelFails -lt 3
 }
 $announced = [datetime]::MinValue
 function Announce {

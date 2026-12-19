@@ -16,6 +16,6 @@ function start(): void {
 }
 // on GitHub Pages the API lives elsewhere: find it first (lib/discover)
 if (!demo && !import.meta.env.VITE_API_URL && location.hostname.endsWith(".github.io")) {
-  const find = (): void => { void import("./lib/discover").then(async (d) => { if (await d.discoverApi()) start(); else d.showOffline(find); }); };
+  const find = (): void => { void import("./lib/discover").then(async (d) => { if (await d.discoverApi()) start(); else d.showOffline(start); }); };
   find();
 } else start();
