@@ -16,18 +16,25 @@ const PlantCamera = lazy(() => import("./PlantCamera"));
 
 /** The agent's face: the mascot, animated where it invites a question (still when motion is reduced). */
 type Mood = "idle" | "thinking" | "listening" | "speaking";
-/** The Advisor's mark: a speech bubble with the AI spark — "ask me". Thinking: the spark twinkles; listening: a ring
- *  pulses; speaking: the spark becomes a voice wave. Everything stands still with prefers-reduced-motion. */
-const SPARK = "M30 14c.6 5.6 3.4 8.4 9 9v1.1c-5.6.6-8.4 3.4-9 9h-1.1c-.6-5.6-3.4-8.4-9-9V23c5.6-.6 8.4-3.4 9-9z";
+/** The Advisor's mark: a friendly bot head that is also a speech bubble (visor, two eyes, small ears) on the brand
+ *  disc. Thinking: the eyes blink; listening: a ring pulses; speaking: the eyes become a voice wave.
+ *  Everything stands still with prefers-reduced-motion. */
+const HEAD = "M32 8c14 0 24 8 24 20s-10 20-24 20h-8l-10 9 2-11C9 42 8 36 8 28 8 16 18 8 32 8z";
 function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
   return (
     <span className={`agent-face is-${mood}`} aria-hidden>
       <svg viewBox="0 0 60 60">
         <circle className="af-ring" cx="30" cy="30" r="28" />
-        <path className="af-bub" d="M10 8h40a6 6 0 016 6v24a6 6 0 01-6 6H26l-10 9v-9h-6a6 6 0 01-6-6V14a6 6 0 016-6z" />
-        {mood === "speaking"
-          ? <g className="af-wave">{[0, 1, 2, 3].map((i) => <rect key={i} x={20.5 + i * 5.5} y="20" width="3.4" height="12" rx="1.7" />)}</g>
-          : <path className="af-spark" d={SPARK} />}
+        <circle className="af-disc" cx="30" cy="30" r="30" />
+        <g transform="translate(10.8 11.5) scale(.6)">
+          <circle className="af-head" cx="7" cy="28" r="4" />
+          <circle className="af-head" cx="57" cy="28" r="4" />
+          <path className="af-head" d={HEAD} />
+          <rect className="af-visor" x="16" y="18" width="32" height="20" rx="10" />
+          {mood === "speaking"
+            ? <g className="af-wave">{[0, 1, 2, 3].map((i) => <rect key={i} x={22.5 + i * 5.5} y="22" width="3.4" height="12" rx="1.7" />)}</g>
+            : <g className="af-eyes"><circle cx="25" cy="28" r="3.4" /><circle cx="39" cy="28" r="3.4" /></g>}
+        </g>
         <circle className="af-dot" cx="50" cy="10" r="5.5" />
       </svg>
     </span>
