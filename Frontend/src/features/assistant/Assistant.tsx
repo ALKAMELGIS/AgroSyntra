@@ -449,7 +449,7 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`asst-row ${m.role}`}>
-            {m.card ? <div className={`adv-answer${m.fresh ? " is-fresh" : ""}`}>{m.trace && <TraceLine trace={m.trace} />}<AnswerCard card={m.card} dir={dirOf(m.card.headline, ar ? "rtl" : "ltr")} onNavigate={onClose} /></div> :
+            {m.card ? <div className={`adv-answer${m.fresh ? " is-fresh" : ""}`}>{m.trace && <TraceLine trace={m.trace} />}<AnswerCard card={m.card} dir={dirOf(m.card.headline, ar ? "rtl" : "ltr")} onNavigate={onClose} onAsk={(t) => void ask(t)} /></div> :
             <div className={`asst-msg ${m.role}${m.error ? " error" : ""}`} dir={dirOf(m.content, ar ? "rtl" : "ltr")} {...(m.role === "user" ? { "data-no-i18n": "" } : {})}>
               {m.files && <span className="asst-msg-files" data-no-i18n>{m.files.map((f) => <span key={f.id}><FileIcon kind={f.kind} size={13} />{f.name}</span>)}</span>}
               {m.role === "assistant" ? rich(m.content, ar ? "rtl" : "ltr") : m.content}

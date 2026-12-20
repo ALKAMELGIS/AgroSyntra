@@ -41,7 +41,7 @@ def record(db: Session, org_id: uuid.UUID, user_id: uuid.UUID | None, card: dict
     conf = (card.get("confidence") or {}).get("level", "")
     evidence = {"facts": card.get("facts") or [], "sources": card.get("sources") or [], "confidence": card.get("confidence"), "missing": card.get("missing") or []}
     for act in acts:
-        if not act.get("field_id") or act.get("kind") == "none":
+        if not act.get("field_id") or act.get("kind") in ("none", "layer"):  # showing a map layer is not a recommendation
             continue
         f = db.get(Field, uuid.UUID(act["field_id"]))
         if f is None or f.org_id != org_id:

@@ -826,3 +826,12 @@ html[data-theme="dark"] .asst--pop .adv-wait-bar em { color: #6FD39C; }
 .acmp-plus-menu svg { color: var(--text-2); }
 .acmp-scope { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; font-weight: 500; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .acmp-scope.is-on { background: var(--text); color: var(--surface); border-color: transparent; }
+/* the answer's map layers as toggles (tap = the map changes), and "which field?" answers to tap */
+.adv-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.adv-layers > svg { color: var(--text-3); margin-inline-end: 2px; }
+.adv-layer { height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.adv-layer:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.adv-layer.is-on { background: var(--text); color: var(--surface); border-color: transparent; font-weight: 600; }
+.adv-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.adv-choice { height: 36px; padding: 0 15px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.adv-choice:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }

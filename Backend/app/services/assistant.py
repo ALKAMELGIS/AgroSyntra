@@ -576,7 +576,9 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
     f = _named_field(snap, question) or next((x for x in snap["fields"] if x["focus"]), None) or (snap["fields"][0] if len(snap["fields"]) == 1 else None)
     ar = lang == "ar"
     if f is None:
-        return ("لأي حقل؟ " + "، ".join(x["name"] for x in snap["fields"][:8])) if ar else ("Which field? " + ", ".join(x["name"] for x in snap["fields"][:8])), None
+        head = "لأي حقل؟" if ar else "Which field?"
+        choices = [{"label": x["name"], "ask": (f"هل التربة في {x['name']} مالحة؟" if ar else f"Is the soil in {x['name']} saline?")} for x in snap["fields"][:8]]
+        return head, {"headline": head, "facts": [], "actions": [], "missing": [], "sources": [], "choices": choices}
     from app.services import advisor_agent
 
     r = advisor_agent._t_salinity({"db": db, "org_id": org_id, "focus_id": uuid.UUID(f["id"])}, {"field": f["name"]})
@@ -610,10 +612,10 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
             parts += ["1. الحالة مقبولة؛ راقب البقع الخفيفة كل شهر من طبقة «تصنيف شدة الملوحة».",
                       "2. أكّد بعينة EC واحدة على الأقل في الموسم، خاصة إن كانت مياه الري مالحة."]
         parts += ["", "_حدود الفئات تقريبية من الأقمار الصناعية وتختلف حسب التربة؛ النبات الكثيف يُخفي التربة فيخفض القراءة._"]
-        acts = [{"text": "طبقة شدة الملوحة على الحقل", "kind": "layer", "index": "salsev"}]
+        acts = [{"text": "شدة الملوحة", "kind": "layer", "index": "salsev"}]
         if affected:
-            acts.append({"text": f"أظهر الأجزاء المالحة فقط ({affected}%)", "kind": "layer", "index": "salsev", "classes": saline})
-        acts += [{"text": "طبقة NDSI للملوحة", "kind": "layer", "index": "ndsal"}, {"text": "خطة عينات تربة لقياس EC", "kind": "sampling"}]
+            acts.append({"text": f"المالح فقط · {affected}%", "kind": "layer", "index": "salsev", "classes": saline})
+        acts += [{"text": "NDSI", "kind": "layer", "index": "ndsal"}, {"text": "خطة عينات تربة لقياس EC", "kind": "sampling"}]
         facts = [{"label": "SI · شدة الملوحة", "value": str(r["si"]), "note": f"{sev['ar']} · {day}", "tone": tone}]
         if shares:
             facts.append({"label": "الجزء المتأثر", "value": str(affected), "unit": "%", "note": "من مساحة الحقل", "tone": tone})
@@ -635,10 +637,10 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
         else:
             parts += ["1. Acceptable; check the light patches monthly on the Salinity severity layer.", "2. Confirm with at least one EC sample a season, especially with saline irrigation water."]
         parts += ["", "_Class limits are indicative from satellite and vary with soil; dense green crop hides the soil and lowers the reading._"]
-        acts = [{"text": "Salinity severity layer on the field", "kind": "layer", "index": "salsev"}]
+        acts = [{"text": "Salinity severity", "kind": "layer", "index": "salsev"}]
         if affected:
-            acts.append({"text": f"Show only the salty parts ({affected}%)", "kind": "layer", "index": "salsev", "classes": saline})
-        acts += [{"text": "NDSI salinity layer", "kind": "layer", "index": "ndsal"}, {"text": "Plan soil samples for EC", "kind": "sampling"}]
+            acts.append({"text": f"Salty parts only · {affected}%", "kind": "layer", "index": "salsev", "classes": saline})
+        acts += [{"text": "NDSI", "kind": "layer", "index": "ndsal"}, {"text": "Plan soil samples for EC", "kind": "sampling"}]
         facts = [{"label": "SI · severity", "value": str(r["si"]), "note": f"{sev['en']} · {day}", "tone": tone}]
         if shares:
             facts.append({"label": "Affected", "value": str(affected), "unit": "%", "note": "of the field", "tone": tone})

@@ -18,7 +18,9 @@ export type ReportFile = { format: "pdf" | "xlsx" | "docx"; label: string; url: 
 export type Report = { report: string; title: string; field: string | null; field_id: string | null; files: ReportFile[] };
 export type Card = {
   headline: string; facts: Fact[]; body?: string; /** what a voice reply says (headline + body) */ spoken?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
-  follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
+  follow_ups?: string[];
+  /** "Which field?": the answers to tap, each asking the question again for it */
+  choices?: { label: string; ask: string }[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
   /** an answer about an index: its live layer goes on the map as the answer arrives */
   map_layer?: AgentLayer;
   /** the places the answer is about, by Location ID (the map highlights them) */
@@ -46,14 +48,21 @@ const actLabel = (k: Act["kind"]) => ({
 })[k];
 
 /** One answer: the line that answers, the numbers, what to do (each a button that does it), what is missing, sources. */
-export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" | "ltr"; onNavigate?: () => void }) {
+export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: "rtl" | "ltr"; onNavigate?: () => void; onAsk?: (q: string) => void }) {
   const nav = useNavigate();
   const toast = useToast();
   const [done, setDone] = useState<Record<number, boolean>>({});
+  // the map layers of the answer are toggles: the one on the map is lit (the answer's own layer at first)
+  const layers = card.actions.map((a, i) => ({ a, i })).filter(({ a }) => a.kind === "layer" && a.index);
+  const [shown, setShown] = useState<number | null>(() => {
+    const ml = card.map_layer;
+    return layers.find(({ a }) => ml && a.index === ml.index && !a.classes?.length)?.i ?? null;
+  });
   async function run(a: Act, i: number) {
     if (!a.field_id) return;
     if (a.kind === "layer" && a.index) {
       const l = { index: a.index, field_id: a.field_id, bbox: a.bbox ?? null, classes: a.classes ?? null };
+      setShown(i);
       if (!showMapLayer(l)) { onNavigate?.(); nav("/fields"); window.setTimeout(() => showMapLayer(l), 900); }
       return;
     }
@@ -100,9 +109,22 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
       {card.tables?.map((tb) => <FarmTableView key={tb.kind} table={tb} />)}
       {card.commands && card.commands.length > 0 && <Commands items={card.commands} />}
       {card.memory && card.memory.length > 0 && <MemoryNote facts={card.memory} />}
-      {card.actions.length > 0 && (
+      {card.choices && card.choices.length > 0 && (
+        <div className="adv-choices">
+          {card.choices.map((c) => <button key={c.label} type="button" className="adv-choice" onClick={() => onAsk?.(c.ask)} disabled={!onAsk}>{c.label}</button>)}
+        </div>
+      )}
+      {layers.length > 0 && (
+        <div className="adv-layers" role="radiogroup" aria-label={L("On the map", "على الخريطة")}>
+          <Layers size={14} aria-hidden />
+          {layers.map(({ a, i }) => (
+            <button key={i} type="button" role="radio" aria-checked={shown === i} className={`adv-layer${shown === i ? " is-on" : ""}`} onClick={() => void run(a, i)}>{a.text}</button>
+          ))}
+        </div>
+      )}
+      {card.actions.some((a) => a.kind !== "layer") && (
         <ol className="adv-acts">
-          {card.actions.map((a, i) => (
+          {card.actions.map((a, i) => a.kind === "layer" ? null : (
             <li key={i}>
               <span className="adv-n">{i + 1}</span>
               <span className="adv-act-t">{a.text}</span>
