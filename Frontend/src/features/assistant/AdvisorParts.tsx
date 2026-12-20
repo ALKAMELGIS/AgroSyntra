@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
 import { rich } from "./rich";
+import { indexClasses, type FieldIndex } from "@/features/fields/indices";
 import { focusLocation, showMapLayer, type AgentLayer, type AgentLocation } from "./mapLink";
 import { RecDecision } from "./Recommendations";
 import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
@@ -47,6 +48,14 @@ const actLabel = (k: Act["kind"]) => ({
   irrigation: L("Plan irrigation", "خطّط الري"), map: L("Open the field", "افتح الحقل"), field: L("Open the field", "افتح الحقل"),
   zones: L("Open zones", "افتح المناطق"), layer: L("Show on map", "اعرض على الخريطة"), sampling: L("Plan samples", "خطة عينات"), task: L("Add task", "أضف مهمة"), none: "",
 })[k];
+
+/** The colours a layer choice will paint: the index's classes, the ones not kept left clear. */
+function layerRamp(ix: string, keep?: string[]): string {
+  const cl = indexClasses(ix as FieldIndex) ?? [];
+  if (!cl.length) return "var(--text-3)";
+  const n = cl.length;
+  return `linear-gradient(90deg, ${cl.map((c, i) => { const col = !keep?.length || keep.includes(c.en) ? c.color : "transparent"; return `${col} ${(i / n) * 100}% ${((i + 1) / n) * 100}%`; }).join(", ")})`;
+}
 
 /** One answer: the line that answers, the numbers, what to do (each a button that does it), what is missing, sources. */
 export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: "rtl" | "ltr"; onNavigate?: () => void; onAsk?: (q: string) => void }) {
@@ -118,7 +127,9 @@ export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: 
         <div className="adv-layers" role="radiogroup" aria-label={L("On the map", "على الخريطة")}>
           <Layers size={14} aria-hidden />
           {layers.map(({ a, i }) => (
-            <button key={i} type="button" role="radio" aria-checked={shown === i} className={`adv-layer${shown === i ? " is-on" : ""}`} onClick={() => void run(a, i)}>{a.text}</button>
+            <button key={i} type="button" role="radio" aria-checked={shown === i} className={`adv-layer${shown === i ? " is-on" : ""}`} onClick={() => void run(a, i)}>
+              <i className="adv-layer-ramp" style={{ background: layerRamp(a.index!, a.classes) }} aria-hidden />{a.text}
+            </button>
           ))}
         </div>
       )}
