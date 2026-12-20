@@ -151,6 +151,8 @@ const SH_EXPR: Record<FieldIndex, string> = {
   s3: "s.B02/s.B04",
   s5: "s.B04*s.B08/s.B03",
   s6: "s.B04*s.B08/s.B02",
+  ndsal: "(s.B04-s.B08)/(s.B04+s.B08)",
+  salsev: "Math.sqrt(Math.max(s.B02*s.B04,0))",
 };
 
 const hexRgb = (h: string) => `[${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(",")}]`;

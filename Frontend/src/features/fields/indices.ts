@@ -37,7 +37,7 @@ export type FieldIndex =
   | "sipi"  | "ari"  | "ari2"  | "srre"  | "msrre"  | "rendvi"  | "nd710"  | "cire2"
   | "nbi"  | "nmdi"  | "gvmi"  | "aweinsh"  | "aweish"  | "wi2015"  | "nddi"  | "dbsi"
   | "bi"  | "sirn"  | "sssi"  | "srsi"  | "ri"  | "cri"  | "ndsis"  | "bi2"
-  | "srr"  | "bssr"  | "si2"  | "si4"  | "s1"  | "s3"  | "s5"  | "s6";
+  | "srr"  | "bssr"  | "si2"  | "si4"  | "s1"  | "s3"  | "s5"  | "s6"  | "ndsal"  | "salsev";
 
 export type IndexGroup = "vegetation" | "chlorophyll" | "stress" | "water" | "openwater" | "soil" | "salinity";
 
@@ -105,7 +105,7 @@ export const INDEX_INFO: Record<FieldIndex, Info> = {
   bsi: { label: "BSI", desc: "Bare soil", formula: "((B11 + B4) − (B8 + B2)) / ((B11 + B4) + (B8 + B2))", range: ["-0.4", "0.4"], colors: IX.bsi, group: "soil" },
   nbr: { label: "NBR", desc: "Burn and stubble", formula: "(B8 − B12) / (B8 + B12)", range: ["-0.2", "0.8"], colors: IX.nbr, group: "soil" },
   ndti: { label: "NDTI", desc: "Crop residue", formula: "(B11 − B12) / (B11 + B12)", range: ["0.0", "0.3"], colors: IX.ndti, group: "soil" },
-  si: { label: "Salinity", desc: "Salt crusts", formula: "√(B2 · B4)", range: ["0.0", "0.3"], colors: IX.si, group: "soil" },
+  si: { label: "SI · Salinity Index", desc: "Salt crusts", formula: "√(B2 · B4)", range: ["0.0", "0.3"], colors: IX.si, group: "salinity" },
   cmr: { label: "Clay", desc: "Clay minerals", formula: "B11 / B12", range: ["1.0", "2.0"], colors: IX.cmr, group: "soil" },
   fvc: { label: "FVC %", desc: "Vegetation cover", formula: "100 · clamp((NDVI − 0.15) / 0.75, 0, 1)", range: ["0", "100"], colors: IX.fvc, group: "vegetation" },
   lai: { label: "LAI", desc: "Leaf area index (from SAVI)", formula: "−ln((0.69 − SAVI) / 0.59) / 0.91, 0..6", range: ["0", "6"], colors: IX.lai, group: "vegetation" },
@@ -158,6 +158,8 @@ export const INDEX_INFO: Record<FieldIndex, Info> = {
   s1: { label: "S1", desc: "Salinity ratio red / NIR", formula: "B4 / B8", range: ["0.0", "1.2"], colors: IX.s1, group: "salinity" },
   s3: { label: "S3", desc: "Salinity ratio blue / red", formula: "B2 / B4", range: ["0.3", "1.5"], colors: IX.s3, group: "salinity" },
   s5: { label: "S5", desc: "Salinity (red · NIR / green)", formula: "B4 · B8 / B3", range: ["0.0", "0.6"], colors: IX.s5, group: "salinity" },
+  ndsal: { label: "NDSI · Salinity", desc: "Normalized Difference Salinity Index", formula: "(B4 − B8) / (B4 + B8)", range: ["-0.6", "0.2"], colors: IX.ndsal, group: "salinity" },
+  salsev: { label: "Salinity severity", desc: "Salinity Index in five severity classes (non-saline … extremely saline)", formula: "√(B2 · B4), classes 0.10 / 0.15 / 0.20 / 0.25", range: ["0.05", "0.30"], colors: IX.salsev, group: "salinity" },
   s6: { label: "S6", desc: "Salinity (red · NIR / blue)", formula: "B4 · B8 / B2", range: ["0.0", "1.0"], colors: IX.s6, group: "salinity" },
 };
 

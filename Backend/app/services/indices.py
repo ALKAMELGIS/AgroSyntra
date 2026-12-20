@@ -170,6 +170,10 @@ _EXTRA: dict[str, dict[str, Any]] = {
     "s3": _ix(("blue", "red"), lambda b: b["blue"] / b["red"], (0.3, 1.5), (0, 10)),
     "s5": _ix(("red", "nir", "green"), lambda b: b["red"] * b["nir"] / b["green"], (0.0, 0.6), (0, 5)),
     "s6": _ix(("red", "nir", "blue"), lambda b: b["red"] * b["nir"] / b["blue"], (0.0, 1.0), (0, 10)),
+    # Normalized Difference Salinity Index (Khan et al. 2001): (Red − NIR) / (Red + NIR)
+    "ndsal": _ix(("red", "nir"), lambda b: _nd(b["red"], b["nir"]), (-0.6, 0.2)),
+    # Salinity severity classification: the Salinity Index √(blue · red) read in five named severity classes
+    "salsev": _ix(("blue", "red"), lambda b: np.sqrt(np.maximum(b["blue"] * b["red"], 0)), (0.05, 0.3), (0, 1)),
 }
 def _clamp01(x: np.ndarray) -> np.ndarray:
     return np.clip(x, 0, 1)

@@ -640,6 +640,10 @@ const FLEET: Record<string, string> = {
   "Burn and stubble": "حرق وبقايا حصاد",
   "Crop residue": "بقايا المحصول",
   "Salt crusts": "قشور ملحية",
+  "SI · Salinity Index": "SI · مؤشر الملوحة", "NDSI · Salinity": "NDSI · مؤشر الملوحة الطبيعي", "Normalized Difference Salinity Index": "مؤشر الفرق الطبيعي للملوحة",
+  "Salinity severity": "تصنيف شدة الملوحة", "Salinity Index in five severity classes (non-saline … extremely saline)": "مؤشر الملوحة في خمس فئات شدة (غير مالحة … ملوحة شديدة جداً)",
+  "Non-saline": "غير مالحة", "Slightly saline": "ملوحة خفيفة", "Moderately saline": "ملوحة متوسطة", "Highly saline": "ملوحة عالية", "Extremely saline": "ملوحة شديدة جداً", "Soil salinity": "ملوحة التربة",
+
   "Clay minerals": "معادن الطين",
   "Period strip": "شريط الفترة",
   "Drag a window to zoom into part of the period": "اسحب النافذة لتكبير جزء من الفترة",

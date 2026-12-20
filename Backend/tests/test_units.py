@@ -239,7 +239,7 @@ def test_all_index_formulas_on_known_reflectances():
         "dbsi": (B11 - B3) / (B11 + B3) - ndvi, "bi": np.sqrt(B4**2 + B8**2), "sirn": (B4 + B8) / 2, "sssi": B11 * B4 / B8,
         "srsi": B4**2 / (B3 * B2), "ri": B4 / B3, "cri": B4 - B3, "ndsis": (B11 - B8) / (B11 + B8), "bi2": np.sqrt(B3**2 + B4**2),
         "srr": B11 / B4, "bssr": B12 / B11, "si2": np.sqrt(B3**2 + B4**2 + B8**2), "si4": np.sqrt(B2**2 + B4**2),
-        "s1": B4 / B8, "s3": B2 / B4, "s5": B4 * B8 / B3, "s6": B4 * B8 / B2,
+        "s1": B4 / B8, "s3": B2 / B4, "s5": B4 * B8 / B3, "s6": B4 * B8 / B2, "ndsal": (B4 - B8) / (B4 + B8), "salsev": (B2 * B4) ** 0.5,
         "fvc": 100 * min(1, max(0, (ndvi - 0.15) / 0.75)), "fpar": min(0.95, max(0, 1.24 * ndvi - 0.168)),
         "lai": min(6, -np.log((0.69 - 1.5 * 0.36 / (0.44 + 0.5)) / 0.59) / 0.91),
         "cvc": 0.25 * (min(1, ndvi) + min(1, 0.30 / 0.50 / 0.7) + min(1, 0.34 / 0.46 / 0.9) + min(1, (0.20 / 0.60) + 0.4)),

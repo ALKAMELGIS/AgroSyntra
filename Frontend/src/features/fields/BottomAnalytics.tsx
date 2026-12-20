@@ -24,7 +24,7 @@ const LINE: Record<FieldIndex, string> = {
   nbi: "#9F1AB1",  nmdi: "#175CD3",  gvmi: "#1849A9",  aweinsh: "#0E7090",  aweish: "#088AB2",  wi2015: "#06AED4",
   nddi: "#B93815",  dbsi: "#93370D",  bi: "#7A2E0E",  sirn: "#B54708",  sssi: "#DC6803",  srsi: "#C4320A",
   ri: "#E04F16",  cri: "#F38744",  ndsis: "#A15C07",  bi2: "#854A0E",  srr: "#CA8504",  bssr: "#713B12",
-  si2: "#F79009",  si4: "#FDB022",  s1: "#B54708",  s3: "#93370D",  s5: "#DC6803",  s6: "#7A2E0E",
+  si2: "#F79009",  si4: "#FDB022",  s1: "#B54708",  s3: "#93370D",  s5: "#DC6803",  s6: "#7A2E0E",  ndsal: "#C4320A",  salsev: "#912018",
 };
 
 /** Collapsible analytics strip under the map: multi-index time series + quick stats (the date cards live in IndexDock on the map). */
