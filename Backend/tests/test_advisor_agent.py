@@ -459,3 +459,27 @@ def test_answer_depth_sets_steps_and_time(client, make_account, owner, monkeypat
     assert [s for s, _ in seen] == [3, 8, 12]
     assert client.post("/api/v1/assistant/chat", headers=a.h, json={"message": "x", "depth": "forever"}).status_code == 422
     client.put("/api/v1/admin/assistant", headers=owner.h, json={"provider": ""})
+
+
+def test_salinity_tool_reads_si_severity_and_ndsi(client, make_account):
+    """Stored SI-severity / NDSI readings of the latest clear image are read back with their class and shares; nothing
+    is computed (or charged) when they are there."""
+    import uuid as _uuid
+
+    from app.db.session import SessionLocal
+    from app.models import IndexObservation
+    from app.services import advisor_agent
+
+    a = make_account()
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "Saline block", "geometry": FIELD}).json()["id"]
+    day = date.today() - timedelta(days=4)
+    with SessionLocal() as db:
+        db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S9", acquired_on=day, index="ndvi", mean=0.2, valid_fraction=0.95))
+        db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S9", acquired_on=day, index="salsev", mean=0.17, valid_fraction=0.95,
+                                class_shares=[0.1, 0.2, 0.4, 0.2, 0.1]))
+        db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S9", acquired_on=day, index="ndsal", mean=-0.05, valid_fraction=0.95))
+        db.commit()
+        r = advisor_agent._t_salinity({"db": db, "org_id": _uuid.UUID(str(a.org_id)), "focus_id": None}, {"field": "Saline block"})
+    assert r["si"] == 0.17 and r["severity"]["en"] == "Moderately saline" and r["ndsal"] == -0.05
+    assert r["share_of_field"] == {"Non-saline": 10, "Slightly saline": 20, "Moderately saline": 40, "Highly saline": 20, "Extremely saline": 10}
+    assert "salsev_error" not in r and "ndsal_error" not in r

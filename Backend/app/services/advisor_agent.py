@@ -45,7 +45,8 @@ climate, soil, water, records and the knowledge base whenever the question needs
 - Every number about this farm (index values, dates, rainfall, temperatures, soil values, areas, yields) must come from \
 a tool result. Say where it comes from and its date, briefly ("NDVI 0.62, Sentinel-2, 3 Nov"). If data is missing, say \
 what is missing and how to get it in AgroSyntra.
-- For a crop's sowing and harvest months, yield, water, salinity and temperature limits by region, call crop_facts. For \
+- For a crop's sowing and harvest months, yield, water, salinity and temperature limits by region, call crop_facts. For soil \
+salt, call salinity (satellite SI severity + NDSI) with soil (lab EC) and crop_facts (the crop's tolerance). For \
 pests, diseases and practices, call knowledge_search. Use your own expertise to connect facts, and say when something is general \
 guidance rather than measured on this farm.
 - Season plans: combine the field's location and climate normals, soil, water, the crop calendar for the region and the \
@@ -177,6 +178,11 @@ TOOLS = [
         "name": "field_details",
         "description": "One field: crop history (crop, variety, sowing and harvest dates, yields), area, irrigation, soil type, location (lat/lon) and region.",
         "input_schema": {"type": "object", "properties": {"field": {"type": "string", "description": "Location ID (LOC-0042), field name or id"}}, "required": ["field"]},
+    },
+    {
+        "name": "salinity",
+        "description": "Soil salinity of a field from Sentinel-2 on its latest clear image: Salinity Index SI √(blue·red) with its severity class (non-saline … extremely saline) and the share of the field in each class, and NDSI (red−NIR)/(red+NIR). Use for any question about salt, salinity or saline soil. Combine with soil (lab EC) and crop_facts (the crop's salinity threshold).",
+        "input_schema": {"type": "object", "properties": {"field": {"type": "string"}}, "required": ["field"]},
     },
     {
         "name": "index_history",
@@ -549,6 +555,45 @@ def _t_index(ctx: dict, a: dict) -> dict:
         "max": max(means),
         "series": shown,
     }
+
+
+def _t_salinity(ctx: dict, a: dict) -> dict:
+    """SI severity and NDSI for a field on its latest clear image: stored readings when there are, otherwise computed
+    now (one index analysis each, charged like the map's) and stored, so the map shows them too."""
+    db, f = ctx["db"], _find(ctx["db"], ctx["org_id"], a.get("field"), ctx.get("focus_id"))
+    if f is None:
+        return _no_field(a.get("field"), db, ctx["org_id"])
+    from app.services import credits, indices, jobs, sentinel
+    from app.services.index_classes import classify, scheme
+
+    last = db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.valid_fraction >= 0.3, IndexObservation.mean.is_not(None))
+                      .order_by(IndexObservation.acquired_on.desc())).first()
+    if last is None:
+        return {"field": f.name, "note": "No clear satellite image of this field yet; open it on the map to analyse one."}
+    out: dict = {"field": f.name, "date": last.acquired_on.isoformat(), "source": "Sentinel-2 L2A (field mean)"}
+    scene = None
+    for idx in ("salsev", "ndsal"):
+        obs = db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == last.scene_id, IndexObservation.index == idx)).first()
+        if obs is None or obs.mean is None:
+            try:
+                scene = scene or sentinel.get_scene(last.scene_id)
+                with credits.metered(db, ctx["org_id"], "index_analysis", reference=f"field:{f.id}:{last.scene_id}:{idx}:advisor"):
+                    obs = jobs.save_observation(db, ctx["org_id"], f.id, scene, idx, indices.analyze(scene, geo.from_db(f.geom), idx))
+                    db.commit()
+            except Exception as e:  # no credits, the archive unreachable…
+                out[f"{idx}_error"] = str(e)[:160]
+                continue
+        out[idx] = round(obs.mean, 3) if obs.mean is not None else None
+        if idx == "salsev" and obs.mean is not None:
+            c = classify("salsev", obs.mean)
+            out["si"] = round(obs.mean, 3)
+            out["severity"] = {"en": c["en"], "ar": c["ar"]} if c else None
+            sc = scheme("salsev")
+            if obs.class_shares and sc:
+                out["share_of_field"] = {f"{k['en']}": round(v * 100) for k, v in zip(sc["classes"], obs.class_shares)}
+    out.pop("salsev", None)
+    out["thresholds"] = "SI severity classes 0.10 / 0.15 / 0.20 / 0.25 are indicative for bare or sparse soil; confirm with soil EC (dS/m) samples. Dense green crop hides the soil and lowers SI."
+    return out
 
 
 def _t_weather(ctx: dict, a: dict) -> dict:
@@ -1019,6 +1064,7 @@ RUN = {
     "location_context": _t_location,
     "field_details": _t_field,
     "index_history": _t_index,
+    "salinity": _t_salinity,
     "weather": _t_weather,
     "climate_normals": _t_normals,
     "soil": _t_soil,
