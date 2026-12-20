@@ -1,0 +1,27 @@
+/* field status pins: a glass teardrop above the field's name, its liquid filled to the reading */
+.fpin { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; --c: #6FD9A0; --lv: .5; }
+.fpin:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 8px; }
+.fpin-v { font: 600 12.5px/1 var(--font-body, system-ui); color: #fff; letter-spacing: .2px; text-shadow: 0 1px 5px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); white-space: nowrap; }
+.fpin-drop { width: 30px; height: 30px; margin-bottom: 7px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); overflow: hidden; position: relative;
+  background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.5), rgba(255,255,255,.12) 42%, rgba(255,255,255,.05) 75%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.65), 0 5px 12px rgba(0,0,0,.35); backdrop-filter: blur(6px) saturate(1.3); -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  transition: transform .18s ease; }
+.fpin:hover .fpin-drop { transform: rotate(-45deg) scale(1.1); }
+.fpin-in { position: absolute; inset: -6px; transform: rotate(45deg); display: grid; place-items: center; }
+.fpin-liquid { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lv) * 100%); background: color-mix(in srgb, var(--c) 78%, transparent); overflow: visible; transition: height .6s ease; }
+.fpin-wave { position: absolute; left: -50%; top: -9px; width: 200%; height: 18px; border-radius: 42%; background: color-mix(in srgb, var(--c) 78%, transparent);
+  animation: fpin-wave 3.2s linear infinite; }
+.fpin-ic { position: relative; z-index: 1; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.45)); }
+/* water: the surface ripples; a crop sways a little, and taller the better the reading; stress glows softly */
+@keyframes fpin-wave { from { transform: translateX(0) rotate(0deg); } to { transform: translateX(25%) rotate(360deg); } }
+.fpin--growth .fpin-wave { animation-duration: 5s; opacity: .7; }
+.fpin--growth .fpin-ic { transform-origin: 50% 85%; transform: scale(calc(.75 + var(--lv) * .35)); animation: fpin-sway 4s ease-in-out infinite; }
+@keyframes fpin-sway { 0%, 100% { rotate: -6deg; } 50% { rotate: 6deg; } }
+.fpin--stress .fpin-wave { animation: none; top: -2px; height: 4px; border-radius: 0; }
+.fpin--stress .fpin-ic { animation: fpin-glow 3s ease-in-out infinite; }
+@keyframes fpin-glow { 0%, 100% { opacity: .85; } 50% { opacity: 1; filter: drop-shadow(0 0 4px var(--c)); } }
+.fpin-stem, .fpin-ring { display: none; }
+.fpin.is-3d .fpin-drop { margin-bottom: 0; }
+.fpin.is-3d .fpin-stem { display: block; width: 1px; height: 22px; background: linear-gradient(#fff, rgba(255,255,255,.2)); }
+.fpin.is-3d .fpin-ring { display: block; width: 46px; height: 13px; margin-top: -6px; border-radius: 50%; border: 1.4px solid var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+@media (prefers-reduced-motion: reduce) { .fpin-wave, .fpin--growth .fpin-ic, .fpin--stress .fpin-ic { animation: none; } }

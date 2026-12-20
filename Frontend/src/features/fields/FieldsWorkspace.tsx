@@ -45,6 +45,7 @@ import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
 import { useFieldPlay } from "./useFieldPlay";
+import { FieldPins, type FieldPin } from "./FieldPins";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -507,6 +508,18 @@ export default function FieldsWorkspace() {
     startPlay({ ...p, end: (i) => { const o = p.obs[i]; if (o) { setActiveObservation(o); setIndexLayerVisible(true); } } }, r.at);
   };
   const fieldPlayCtl = { count: fieldPlay.count, preparing: fieldPlay.preparing, start: () => void playField() };
+  // each field's reading of the filling index on the map's date, shown as a glass pin above its name
+  const fieldPins = useMemo<FieldPin[]>(() => {
+    const ix = farmFill.index;
+    const ds = farmDates.data?.dates ?? [];
+    if (!ix || !ds.length) return [];
+    // each field's latest reading on or before the map's date (not every field is seen on every date)
+    const until = farmDate ?? ds[ds.length - 1].date;
+    const last = new Map<string, { v: number; date: string }>();
+    for (const d of ds) if (d.date <= until) for (const [id, v] of Object.entries(d.values ?? {})) last.set(id, { v, date: d.date });
+    return mapFields.filter((f) => last.has(f.id)).map((f) => { const r = last.get(f.id)!; return { id: f.id, at: f.centroid, ix, value: r.v,
+      title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}` }; });
+  }, [farmFill.index, farmDates.data, farmDate, mapFields]);
   const playFarm = async () => {
     const ds = farmDates.data?.dates ?? [];
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
@@ -614,6 +627,7 @@ export default function FieldsWorkspace() {
               {splitOpen && selected && <SplitView field={selected} onClose={() => setSplitOpen(false)} />}
               <GisLayersOnMap map={mainMap} />
               {modelsMode && <Suspense fallback={null}><BimMap map={mainMap} active={modelsMode} /></Suspense>}
+              {!vra && !drawing && !tool && !selected && !play && <FieldPins map={mainMap} pins={fieldPins} visible onSelect={(id) => openField(id)} />}
               {!vra && !drawing && <SensorPins map={mainMap} stations={sensors.data?.stations ?? []} selected={stationId} onSelect={openStation} />}
               <ValueProbe map={mainMap} disabled={!!tool || !!drawing} resolve={probeTarget} />
               {selected && !tool && !drawing && <MapLayerPicker field={selected} onPlay={dock && !play && isIndexLayer(mapLayer) ? fieldPlayCtl : undefined} />}
