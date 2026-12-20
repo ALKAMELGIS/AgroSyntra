@@ -591,6 +591,7 @@ def _t_salinity(ctx: dict, a: dict) -> dict:
             sc = scheme("salsev")
             if obs.class_shares and sc:
                 out["share_of_field"] = {f"{k['en']}": round(v * 100) for k, v in zip(sc["classes"], obs.class_shares)}
+                out["affected_pct"] = round((1 - obs.class_shares[0]) * 100)  # from the exact shares (rounded parts can add to 101)
     out.pop("salsev", None)
     # the answer puts the salinity severity layer on the map, on this field
     b = geo.from_db(f.geom).bounds

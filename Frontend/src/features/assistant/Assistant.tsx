@@ -1,4 +1,4 @@
-import { Camera, ClipboardCheck, CloudSun, Droplets, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Paperclip, Radio, RotateCcw, ScanLine, Sprout, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Paperclip, Radio, RotateCcw, ScanLine, Sprout, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { takePendingOpen } from "./events";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +8,7 @@ import { errorMessage, useApi } from "@/lib/hooks";
 import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import { ActivityPane, TodayBar, TodayCard, type Command } from "./AgentParts";
+import { AdvisorStart } from "./AdvisorStart";
 import { Composer, loadDepth, mentionedField, type Depth, type MentionField } from "./Composer";
 import { highlightLocations, showMapLayer } from "./mapLink";
 import "./assistant.css";
@@ -41,10 +42,6 @@ function AgentFace({ mood = "idle" }: { moving?: boolean; mood?: Mood }) {
   );
 }
 
-const greeting = (ar: boolean) => {
-  const h = new Date().getHours();
-  return ar ? (h < 12 ? "صباح الخير" : "مساء الخير") : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-};
 
 type FileRef = { id: string; name: string; kind: string };
 type AFile = FileRef & { summary: string; flags: { label: string; count: number }[]; measures: unknown[]; fields: string[]; size: number };
@@ -408,7 +405,6 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
             <span className="asst-badge is-agent"><AgentFace mood={mood} /></span>
             <span className="asst-top-title"><b>{ar ? "المستشار" : "Advisor"}</b><small className={busy ? "is-busy" : ""}><i />{busy ? `${ar ? "يفكّر" : "Thinking"} · ${Math.max(1, Math.round((Date.now() - (live?.t0 ?? Date.now())) / 1000))} ${ar ? "ث" : "s"}` : status}</small></span>
             <span className="grow" />
-            <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
             <button type="button" className={`asst-icon adv-hist-btn${histOpen ? " is-on" : ""}`} aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)}
               title={ar ? "المحادثات" : "Conversations"} aria-label={ar ? "المحادثات" : "Conversations"}><History size={18} aria-hidden /></button>
             {(SRClass || native()?.listen) && (
@@ -447,17 +443,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       ) : <>
       <div className="asst-body" ref={scroller} aria-live="polite">
         {msgs.length === 0 && (
-          <div className="asst-home" data-no-i18n>
-            {page ? <TodayCard onPlan={showPlan} /> : <>
-              {/* the compact card: a greeting, and what waits today folded into one line that opens the list */}
-              <div className="asst-hello is-compact">
-                <span className="asst-hello-mark is-agent"><AgentFace mood={mood} /></span>
-                <h3>{greeting(ar)}</h3>
-                <p>{ar ? "اسأل عن حقل، أو ماء هذا الأسبوع، أو ما يجب رشّه." : "Ask about a field, the water this week or what to spray."}</p>
-              </div>
-              <TodayBar />
-            </>}
-          </div>
+          <AdvisorStart ar={ar} field={fieldName} mark={<span className="asst-hello-mark is-agent"><AgentFace mood={mood} /></span>}
+            onAsk={(t) => void ask(t)} onIrrigation={() => void planWeek()} onPhoto={() => { onClose?.(); nav("/assistant/camera"); }}
+            below={page ? <TodayCard onPlan={showPlan} /> : <TodayBar />} />
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`asst-row ${m.role}`}>
@@ -476,16 +464,6 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
         ))}
         {busy && (live ? <LiveProgress live={live} /> : <div className="asst-msg assistant asst-typing" aria-label="Thinking"><i /><i /><i /></div>)}
       </div>
-      {msgs.length === 0 && !busy && (
-        <div className="asst-start" data-no-i18n>
-          <div className="asst-quick">
-            <button type="button" onClick={() => ask(starters[0])}><ClipboardCheck size={16} aria-hidden />{ar ? "اليوم" : "Today"}</button>
-            <button type="button" onClick={() => void planWeek()} disabled={planning}>{planning ? <Loader2 size={16} className="spin" aria-hidden /> : <Droplets size={16} aria-hidden />}{ar ? "الري" : "Irrigation"}</button>
-            <button type="button" onClick={() => ask(START[ar ? "ar" : "en"][3])}><CloudSun size={16} aria-hidden />{ar ? "الرش" : "Spraying"}</button>
-            <button type="button" onClick={() => ask(starters[2])}><FileText size={16} aria-hidden />{ar ? "تقرير" : "Report"}</button>
-          </div>
-        </div>
-      )}
       {!busy && msgs.length > 0 && (
         <div className="asst-sugg" data-no-i18n>
           {sugg.map((s) => <button key={s} type="button" onClick={() => ask(s)} dir="auto">{s}</button>)}
@@ -509,6 +487,8 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
       <Composer value={q} setValue={setQ} onSend={() => void ask(q)} busy={busy} canStop={!!live} onStop={() => stopper.current?.abort()}
         listening={listening} canMic={!!(SRClass || native()?.listen)} onMic={() => dictate()} onAttach={() => picker.current?.click()}
         onCamera={() => { onClose?.(); nav("/assistant/camera"); }} fields={farmFields.data ?? []} depth={depth} setDepth={setDepth} ar={ar}
+        scope={page ? <ScopePicker value={scope.id} onChange={(id, name) => setScope({ id, name })} />
+          : <span className={`acmp-scope${fieldName ? " is-on" : ""}`} title={ar ? "نطاق السؤال" : "What the question is about"}>{fieldName ?? (ar ? "كل الحقول" : "All fields")}</span>}
         dir={q ? dirOf(q, ar ? "rtl" : "ltr") : ar ? "rtl" : "ltr"} inputRef={input}
         placeholder={listening ? (ar ? "أستمع… تحدّث الآن" : "Listening… speak now") : ar ? "اسأل عن مزرعتك، أو @ حقلاً" : "Ask about your farm, @ a field"}
         chips={(attached.length > 0 || ups.length > 0) && (

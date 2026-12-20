@@ -1,4 +1,4 @@
-import { ArrowUp, AtSign, Camera, Check, ChevronDown, Mic, Paperclip, Square } from "lucide-react";
+import { ArrowUp, AtSign, Camera, Check, ChevronDown, Mic, Paperclip, Plus, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 /* The Advisor's composer (design B): a box that grows with the text, the attachments as chips inside it, @ to point at a
@@ -32,7 +32,9 @@ export function mentionedField(text: string, fields: MentionField[]): MentionFie
 }
 
 export function Composer({ value, setValue, onSend, busy, canStop, onStop, listening, canMic, onMic, onAttach, onCamera, chips, fields, depth, setDepth,
-  ar, dir, inputRef, placeholder }: {
+  ar, dir, inputRef, placeholder, scope }: {
+  /** the context of the question (the field in scope), as a chip beside + */
+  scope?: ReactNode;
   value: string; setValue: (v: string) => void; onSend: () => void; busy: boolean; canStop: boolean; onStop: () => void;
   listening: boolean; canMic: boolean; onMic: () => void; onAttach: () => void; onCamera: () => void; chips?: ReactNode;
   fields: MentionField[]; depth: Depth; setDepth: (d: Depth) => void; ar: boolean; dir: "rtl" | "ltr";
@@ -42,6 +44,15 @@ export function Composer({ value, setValue, onSend, busy, canStop, onStop, liste
   const [mIdx, setMIdx] = useState(0);
   const [mOff, setMOff] = useState(false);
   const [depthOpen, setDepthOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const plusRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!plusOpen) return;
+    const down = (e: MouseEvent) => { if (!plusRef.current?.contains(e.target as Node)) setPlusOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setPlusOpen(false); } };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [plusOpen]);
   const depthRef = useRef<HTMLDivElement>(null);
   const max = 2000;
 
@@ -110,9 +121,17 @@ export function Composer({ value, setValue, onSend, busy, canStop, onStop, liste
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSend(); }
           }} />
         <div className="acmp-bar">
-          <button type="button" className="acmp-t" onClick={onAttach} aria-label={ar ? "إرفاق ملف" : "Attach a file"} title={ar ? "إرفاق Excel أو CSV أو Word أو PDF أو صورة" : "Attach Excel, CSV, Word, PDF, text or a photo"}><Paperclip size={17} /></button>
-          <button type="button" className="acmp-t" onClick={onCamera} aria-label={ar ? "كاميرا النبات" : "Plant camera"} title={ar ? "كاميرا النبات" : "Plant camera"}><Camera size={17} /></button>
-          {fields.length > 0 && <button type="button" className="acmp-t" onClick={startMention} aria-label={ar ? "اذكر حقلاً" : "Mention a field"} title={ar ? "اذكر حقلاً: يصبح نطاق السؤال" : "Mention a field: the question is about it"}><AtSign size={17} /></button>}
+          <div className="acmp-plus" ref={plusRef}>
+            <button type="button" className="acmp-t is-plus" aria-haspopup="menu" aria-expanded={plusOpen} onClick={() => setPlusOpen((o) => !o)} aria-label={ar ? "إضافة" : "Add"} title={ar ? "صورة، ملف، حقل" : "Photo, file, field"}><Plus size={18} /></button>
+            {plusOpen && (
+              <div className="acmp-pop acmp-plus-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); onCamera(); }}><Camera size={16} />{ar ? "كاميرا النبات" : "Plant camera"}</button>
+                <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); onAttach(); }}><Paperclip size={16} />{ar ? "صورة أو ملف" : "Photo or file"}</button>
+                {fields.length > 0 && <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); startMention(); }}><AtSign size={16} />{ar ? "اذكر حقلاً" : "Mention a field"}</button>}
+              </div>
+            )}
+          </div>
+          {scope}
           <div className="acmp-depth" ref={depthRef}>
             <button type="button" aria-haspopup="listbox" aria-expanded={depthOpen} onClick={() => setDepthOpen((o) => !o)} title={L(cur)[1]}
               aria-label={`${ar ? "عمق التفكير" : "Depth"}: ${L(cur)[0]}`}>

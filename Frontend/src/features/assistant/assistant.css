@@ -783,3 +783,46 @@ html[data-theme="dark"] .asst--pop .adv-wait-bar em { color: #6FD39C; }
 @media (max-width: 860px) { .asst--pop { border-radius: 20px; } }
 /* on a map page the card stands clear of the map's own tool column at the end edge */
 @media (min-width: 861px) { html:has(.gis-map-tools) .asst--pop { inset-inline-end: 72px; } }
+
+/* ---- conversational Advisor (phone proportions, start from a topic, answers that read like a person wrote them) */
+.asst--pop { width: min(400px, calc(100vw - 32px)); height: min(780px, calc(100vh - 100px)); border-radius: 28px; }
+@media (max-width: 860px) { .asst--pop { height: min(86dvh, 780px); border-radius: 24px; } }
+.asst--pop .asst-head { padding-block: 14px 12px; }
+.adv-start { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 8px; text-align: center; }
+.adv-start-mark .asst-hello-mark { width: 48px; height: 48px; border-radius: 50%; box-shadow: none; }
+.adv-start-mark .agent-face, .adv-start-mark .agent-face svg { width: 48px; height: 48px; }
+.adv-start-q { border: 0; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 600; line-height: 1.28; letter-spacing: -.015em; max-width: 300px;
+  cursor: pointer; padding: 0; unicode-bidi: plaintext; }
+.adv-start-q:hover { color: var(--accent-strong, #17824B); }
+.asst--page .adv-start-q { font-size: 26px; max-width: 520px; }
+.adv-topics { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 360px; }
+.asst--page .adv-topics { max-width: 560px; }
+.adv-topic { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; transition: background .15s; }
+.adv-topic svg { color: var(--text-2); }
+.adv-topic:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.adv-topic:focus-visible { outline: 2px solid var(--accent-strong, #17824B); outline-offset: 2px; }
+.adv-start > .adv-wait, .adv-start > .td-card, .adv-start > * + * + * + * { width: 100%; text-align: start; }
+
+/* the answer: no box, a title, prose, small sections, then actions as quiet outlined pills */
+.adv-answer > .adv-card { border: 0; background: none; padding: 2px 2px 4px; gap: 10px; font-size: 14.5px; line-height: 1.6; }
+.adv-answer .adv-head { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.adv-answer .adv-body { font-size: 14.5px; color: var(--text); }
+.adv-answer .adv-facts { gap: 8px; }
+.adv-answer .adv-acts li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.adv-answer .adv-n { display: none; }
+.adv-answer .adv-act-t { font-size: 13.5px; color: var(--text-2); }
+.adv-answer .adv-act-b { justify-self: start; min-height: 34px; padding: 0 14px; border-radius: 12px; background: none; font-weight: 500; }
+.asst-row.user .asst-msg.user { border-radius: 18px 18px 6px 18px; padding: 10px 14px; font-size: 14.5px; }
+[dir="rtl"] .asst-row.user .asst-msg.user { border-radius: 18px 18px 18px 6px; }
+
+/* the composer: the text, then + · the field in scope · depth · send/mic */
+.acmp-box { border-radius: 22px; padding: 12px 12px 10px; }
+.acmp-plus { position: relative; }
+.acmp-t.is-plus { width: 34px; height: 34px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); }
+.acmp-plus-menu { bottom: calc(100% + 8px); inset-inline-start: 0; min-width: 200px; padding: 6px; display: flex; flex-direction: column; }
+.acmp-plus-menu button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; text-align: start; }
+.acmp-plus-menu button:hover { background: var(--surface-sunken); }
+.acmp-plus-menu svg { color: var(--text-2); }
+.acmp-scope { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; font-weight: 500; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.acmp-scope.is-on { background: var(--text); color: var(--surface); border-color: transparent; }

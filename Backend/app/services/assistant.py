@@ -588,7 +588,7 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
     rank = ["Non-saline", "Slightly saline", "Moderately saline", "Highly saline", "Extremely saline"].index(sev["en"]) if sev["en"] else 0
     tone = "good" if rank == 0 else "warn" if rank <= 2 else "bad"
     shares = r.get("share_of_field") or {}
-    affected = sum(v for k, v in shares.items() if k != "Non-saline")
+    affected = r.get("affected_pct", sum(v for k, v in shares.items() if k != "Non-saline"))
     day = r["date"]
     ec = next((x.get("ec") for x in (snap.get("soil") or []) if x.get("field") == f["name"]), None)
     saline = [k for k, v in shares.items() if k != "Non-saline" and v]
