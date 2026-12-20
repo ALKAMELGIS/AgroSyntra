@@ -13,7 +13,12 @@ export function collectErrors(page: Page) {
 }
 
 export async function login(page: Page) {
-  await page.addInitScript(() => { localStorage.setItem("ags.lang", "en"); });
+  await page.addInitScript(() => {
+    localStorage.setItem("ags.lang", "en");
+    // the tests were written with the field list open and NDVI filling; the app's own first-visit default is NDWI with the list closed
+    if (localStorage.getItem("ags.ws.listOpen.v2") == null) localStorage.setItem("ags.ws.listOpen.v2", "true");
+    if (localStorage.getItem("ags.ws.fill.v5") == null) localStorage.setItem("ags.ws.fill.v5", JSON.stringify({ index: "ndvi", contrast: true }));
+  });
   await page.goto(`${APP}/login`);
   await page.getByLabel("Email").fill(process.env.DEMO_EMAIL ?? "demo@agrosyntra.app");
   await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD ?? "super-secret-pass");

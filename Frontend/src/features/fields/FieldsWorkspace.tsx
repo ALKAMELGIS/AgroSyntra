@@ -114,7 +114,7 @@ export default function FieldsWorkspace() {
   const [filters, setFilters] = useLocalState<ExplorerFilters>(`ags.ws.filters.${orgKey}`, defaultFilters);
   const [hidden, setHidden] = useLocalState<string[]>(`ags.ws.hidden.${orgKey}`, []);
   const [layerState, setLayerState] = useLocalState<LayerState>("ags.ws.layers", defaultLayerState);
-  const [listOpen, setListOpen] = useLocalState("ags.ws.listOpen", true);
+  const [listOpen, setListOpen] = useLocalState("ags.ws.listOpen.v2", false);
   const [bottomOpen, setBottomOpen] = useLocalState("ags.ws.bottomOpen", false);
   const [layers, setLayersState] = useState<MapLayers>(emptyLayers);
   // a zone picked in the legend (prescription preview, zones): only it at full colour on the map; a new legend starts clear
@@ -164,7 +164,7 @@ export default function FieldsWorkspace() {
   const rotation = false;
 
   // farm map (OneSoil "Filling" / "Value")
-  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v4", { index: "ndvi", contrast: true });
+  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v5", { index: "ndwi", contrast: true });
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
   const liveCfg = useLiveConfig();
   const overviewIx = farmFill.index ?? "ndvi";
