@@ -648,7 +648,8 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
             facts.append({"label": "NDSI", "value": str(r["ndsal"]), "note": day, "tone": "neutral"})
     for a in acts:
         a.update({"field": f["name"], "field_id": r["field_id"], "bbox": r["bbox"]})
-    card = {"headline": head, "facts": facts[:3], "actions": acts[:4], "missing": [] if ec is not None else ["EC"],
+    body = "\n".join(x.strip("_") for x in parts[2:]).strip()
+    card = {"headline": head, "body": body, "facts": [], "actions": acts[:4], "missing": [] if ec is not None else ["EC"],
             "sources": [{"label": f"Sentinel-2 L2A · {f['name']}", "date": day, "kind": "farm"}],
             # the map shows the salinity severity layer of the field as the answer arrives
             "map_layer": {"index": "salsev", "field_id": r["field_id"], "bbox": r["bbox"]}}

@@ -1,6 +1,6 @@
 import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Paperclip, Radio, RotateCcw, ScanLine, Sprout, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { takePendingOpen } from "./events";
-import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Button, useToast } from "@/design-system/components";
 import { api } from "@/lib/api";
@@ -9,6 +9,8 @@ import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import { ActivityPane, TodayBar, TodayCard, type Command } from "./AgentParts";
 import { AdvisorStart } from "./AdvisorStart";
+import { dirOf, rich } from "./rich";
+export { rich };
 import { Composer, loadDepth, mentionedField, type Depth, type MentionField } from "./Composer";
 import { highlightLocations, showMapLayer } from "./mapLink";
 import "./assistant.css";
@@ -65,34 +67,6 @@ const VKEY = "ags.advisor.voice";
 type Native = { listen?: (lang: string) => void };
 const native = (): Native | undefined => (window as unknown as { AgsNative?: Native }).AgsNative;
 
-/** Direction of a line from its first strong letter: Arabic → rtl, Latin → ltr (each line on its own, so mixed answers read right). */
-const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-const LTR = /[A-Za-z\u00C0-\u024F]/;
-function dirOf(s: string, fallback: "rtl" | "ltr" = "ltr"): "rtl" | "ltr" {
-  for (const ch of s) { if (RTL.test(ch)) return "rtl"; if (LTR.test(ch)) return "ltr"; }
-  return fallback;
-}
-
-/** **bold**, "- " bullets and line breaks: all the formatting the assistant uses. Text only, never HTML. */
-export function rich(text: string, fallback: "rtl" | "ltr"): ReactNode {
-  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : <Fragment key={i}>{p}</Fragment>));
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (!list.length) return;
-    const d = dirOf(list.join(" "), fallback);
-    blocks.push(<ul key={blocks.length} dir={d}>{list.map((l, i) => <li key={i} dir={dirOf(l, d)}>{inline(l)}</li>)}</ul>);
-    list = [];
-  };
-  for (const line of text.split("\n")) {
-    const m = line.match(/^\s*[-•*]\s+(.*)$/);
-    if (m) { list.push(m[1]); continue; }
-    flush();
-    if (line.trim()) blocks.push(<p key={blocks.length} dir={dirOf(line, fallback)}>{inline(line)}</p>);
-  }
-  flush();
-  return blocks;
-}
 const plain = (t: string) => t.replace(/\*\*/g, "").replace(/^\s*[-•*]\s+/gm, "");
 
 function load<T>(k: string, n = 30): T[] {

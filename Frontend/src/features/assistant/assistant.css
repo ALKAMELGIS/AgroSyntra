@@ -835,3 +835,27 @@ html[data-theme="dark"] .asst--pop .adv-wait-bar em { color: #6FD39C; }
 .adv-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .adv-choice { height: 36px; padding: 0 15px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
 .adv-choice:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+
+/* ---- the answer reads like a person wrote it: icon + title, paragraphs, small headings, bullets with bold labels */
+.adv-answer .adv-head { display: flex; align-items: flex-start; gap: 8px; font-size: 17px; font-weight: 650; line-height: 1.35; }
+.adv-answer .adv-head-ic { flex: none; margin-top: 2px; color: var(--accent-strong, #17824B); }
+html[data-theme="dark"] .adv-answer .adv-head-ic { color: #6FD39C; }
+.adv-answer .adv-body { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.6; }
+.adv-answer .adv-body p, .adv-answer .adv-body ul { margin: 0; }
+.adv-answer .adv-body h5 { margin: 8px 0 0; font-size: 15px; font-weight: 650; }
+.adv-answer .adv-body ul, .adv-factlist { padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+.adv-answer .adv-body li::marker, .adv-factlist li::marker { color: var(--text-3); }
+.adv-factlist { margin: 0; font-size: 15px; line-height: 1.55; }
+.adv-factlist .adv-fact-n { color: var(--text-2); }
+.adv-factlist li.is-bad .num { color: #F26B5B; } .adv-factlist li.is-warn .num { color: #E9A23B; } .adv-factlist li.is-good .num { color: var(--accent-strong, #17824B); }
+html[data-theme="dark"] .adv-factlist li.is-good .num { color: #6FD39C; }
+.adv-answer .adv-acts { gap: 4px; }
+.adv-answer .adv-acts li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.adv-answer .adv-act-t { font-size: 14px; color: var(--text); }
+.adv-answer .adv-act-b { min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; }
+.adv-answer .adv-acts .rec-btn { width: 26px; height: 26px; opacity: .6; }
+.adv-answer .adv-miss { margin: 0; padding: 0; border: 0; background: none; font-size: 12.5px; color: var(--text-3); }
+.adv-answer .adv-miss b { color: var(--text-2); font-weight: 600; }
+.adv-answer .adv-src { border: 0; padding: 0; gap: 4px; font-size: 12px; color: var(--text-3); }
+.adv-answer .adv-src .adv-chip { background: none; border: 0; padding: 0; color: var(--text-3); font-size: 12px; }
+.adv-answer .adv-src .adv-chip + .adv-chip::before { content: "· "; }

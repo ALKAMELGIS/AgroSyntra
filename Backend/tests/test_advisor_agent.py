@@ -502,5 +502,5 @@ def test_builtin_advisor_answers_a_salinity_question(client, make_account):
         out = assistant.builtin_answer(db, _uuid.UUID(str(a.org_id)), "هل التربة في AOI 1 مالحة؟", lang="ar")
     assert "ملوحة عالية" in out["answer"] and "70%" in out["answer"] and "0.22" in out["answer"]
     c = out["card"]
-    assert c["facts"][0]["value"] == "0.22" and c["map_layer"]["index"] == "salsev" and c["actions"][0]["kind"] == "layer" and "rec_id" not in c["actions"][0]
+    assert "SI = **0.22**" in c["body"] and "## " not in c["body"] and c["map_layer"]["index"] == "salsev" and c["actions"][0]["kind"] == "layer" and "rec_id" not in c["actions"][0]
     assert c["actions"][1]["classes"] == ["Slightly saline", "Moderately saline", "Highly saline", "Extremely saline"] and c["actions"][-1]["kind"] == "sampling"

@@ -1,8 +1,9 @@
-import { Check, ChevronDown, ClipboardPlus, Download, Droplets, FileText, FlaskConical, Layers, LayoutGrid, Loader2, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ClipboardPlus, Download, Droplets, FileText, FlaskConical, Layers, LayoutGrid, Sprout, Loader2, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
+import { rich } from "./rich";
 import { focusLocation, showMapLayer, type AgentLayer, type AgentLocation } from "./mapLink";
 import { RecDecision } from "./Recommendations";
 import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
@@ -82,7 +83,7 @@ export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: 
   const general = card.sources.filter((s) => s.kind === "general");
   return (
     <article className="adv-card" dir={dir} data-no-i18n>
-      <h4 className="adv-head">{card.headline}</h4>
+      <h4 className="adv-head"><Sprout size={17} className="adv-head-ic" aria-hidden /><span>{card.headline}</span></h4>
       {card.locations && card.locations.length > 0 && (
         <div className="adv-locs" aria-label={L("Locations", "المواقع")}>
           {card.locations.map((l) => (
@@ -93,18 +94,17 @@ export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: 
           ))}
         </div>
       )}
+      {/* written like a person answers: a paragraph, small headings, bullets with the numbers in bold */}
+      {card.body && <div className="adv-body">{rich(card.body, dir)}</div>}
       {card.facts.length > 0 && (
-        <div className="adv-facts">
+        <ul className="adv-factlist">
           {card.facts.map((f, i) => (
-            <span key={i} className="adv-fact">
-              <span className="adv-fact-l">{f.label}</span>
-              <b dir="ltr">{f.value}{f.unit && <small> {f.unit}</small>}</b>
-              {f.note && <span className={`adv-fact-n is-${f.tone || "neutral"}`}>{f.note}</span>}
-            </span>
+            <li key={i} className={`is-${f.tone || "neutral"}`}>
+              <b>{f.label}:</b> <span dir="ltr" className="num">{f.value}{f.unit ? ` ${f.unit}` : ""}</span>{f.note && <span className="adv-fact-n"> — {f.note}</span>}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-      {card.body && <p className="adv-body">{card.body}</p>}
       {card.files && card.files.length > 0 && <ReportFiles reports={card.files} />}
       {card.tables?.map((tb) => <FarmTableView key={tb.kind} table={tb} />)}
       {card.commands && card.commands.length > 0 && <Commands items={card.commands} />}
@@ -139,7 +139,7 @@ export function AnswerCard({ card, dir, onNavigate, onAsk }: { card: Card; dir: 
         </ol>
       )}
       {card.missing.length > 0 && (
-        <p className="adv-miss"><i aria-hidden /><span><b>{L("Missing: ", "ينقص: ")}</b>{card.missing.join(L("; ", "؛ "))}</span></p>
+        <p className="adv-miss"><b>{L("Missing: ", "ينقص: ")}</b>{card.missing.join(L("; ", "؛ "))}</p>
       )}
       {card.checked === false && <p className="adv-warn">{L("A number in the first line could not be matched to your data: check it before acting.", "رقم في السطر الأول لم يُطابَق مع بياناتك: تحقّق منه قبل التنفيذ.")}</p>}
       {card.confidence && (
