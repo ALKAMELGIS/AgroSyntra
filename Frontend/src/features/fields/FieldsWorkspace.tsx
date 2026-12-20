@@ -250,7 +250,10 @@ export default function FieldsWorkspace() {
   useEffect(() => onMapLayer((l) => {
     const ix = l.index as FieldIndex;
     if (!INDEX_INFO[ix]) return;
-    setFarmFill((f) => ({ ...f, index: ix }));
+    // classes the answer counts (severity) are absolute: Classes, not Contrast (which stretches them over the field)
+    const absolute = !!l.classes?.length || ix === "salsev";
+    setFarmFill((f) => ({ ...f, index: ix, contrast: absolute ? false : f.contrast }));
+    if (absolute) setContrast(false);
     setActiveIndex(ix);
     setMapLayer(mapLayerForIndex(ix));
     setIndexLayerVisible(true);
