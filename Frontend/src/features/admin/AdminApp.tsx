@@ -3,7 +3,8 @@ import { AccountsPage, ConsoleOverview } from "./ConsolePages";
 import { useAuth } from "@/lib/auth";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Logo } from "@/design-system/components";
-import { AuditPage, ErrorsPage, InvoicesPage, OverviewPage, PaymentsPage, PlansPage, PlatformSettingsPage, SubscriptionsPage, UsagePage, UsersPage } from "./AdminPages";
+import { PlatformSettingsPage } from "./PlatformSettings";
+import { AuditPage, ErrorsPage, InvoicesPage, OverviewPage, PaymentsPage, PlansPage, SubscriptionsPage, UsagePage, UsersPage } from "./AdminPages";
 import "./admin.css";
 
 // support staff see the first group only (no money, no platform settings)

@@ -324,43 +324,10 @@ export function UsagePage() {
 }
 
 // ------------------------------------------------------------------ settings
-export function PlatformSettingsPage() {
-  const toast = useToast();
-  const s = useApi<{ settings: Record<string, any>; roles: Record<string, string[]> }>("/admin/settings");
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  if (s.loading) return <Spinner />;
-  if (s.error) return <Alert tone="error">{s.error.message}</Alert>;
-  const save = async (key: string) => {
-    try { await api(`/admin/settings/${key}`, { method: "PUT", body: { value: JSON.parse(drafts[key]) } }); toast(`${key} saved`); setDrafts((d) => { const { [key]: _, ...rest } = d; return rest; }); s.reload(); }
-    catch (e) { toast(e instanceof SyntaxError ? "Invalid JSON" : errorMessage(e), true); }
-  };
-  return (
-    <div className="page">
-      <Header title="Platform settings" sub="Applies to every tenant. All changes are audited." />
-      <EmailServerCard />
-      <ImageryCard />
-      <WhatsAppCard />
-      <JohnDeereCard />
-      <AssistantCard />
-      <div className="grid grid-2">
-        {Object.entries(s.data!.settings).map(([k, v]) => (
-          <div key={k} className="card col gap-3">
-            <div className="row between"><h3 className="mono">{k}</h3>{drafts[k] !== undefined && <Button size="sm" variant="primary" onClick={() => save(k)}>Save</Button>}</div>
-            <textarea className="textarea json-edit" value={drafts[k] ?? JSON.stringify(v, null, 2)} onChange={(e) => setDrafts({ ...drafts, [k]: e.target.value })} />
-          </div>
-        ))}
-      </div>
-      <div className="card"><h3>Role permissions (read-only, defined in code)</h3>
-        <div className="table-wrap" style={{ marginTop: 12 }}><table className="table"><tbody>{Object.entries(s.data!.roles).map(([r, perms]) => <tr key={r}><td><Badge tone="navy">{r}</Badge></td><td className="subtle mono">{perms.join("  ")}</td></tr>)}</tbody></table></div>
-      </div>
-    </div>
-  );
-}
-
 type EmailCfg = { host: string; port: number; user: string; sender: string; tls: boolean; has_password: boolean; active_source: "admin" | "environment" | null };
 
 /** Outgoing e-mail server for scheduled reports and alerts. The password is write-only: it is stored encrypted and never shown again. */
-function EmailServerCard() {
+export function EmailServerCard() {
   const toast = useToast();
   const cfg = useApi<EmailCfg>("/admin/email");
   const [d, setD] = useState<Partial<EmailCfg> & { password?: string }>({});
@@ -413,7 +380,7 @@ type WaCfg = { provider: "" | "meta" | "twilio"; mode: "template" | "text"; meta
   template_ar: string; template_en: string; lang_code_ar: string; lang_code_en: string; has_secret: boolean; configured: boolean };
 
 /** WhatsApp Business for alerts, the weather brief and number verification: Meta Cloud API or Twilio. The token is write-only. */
-function WhatsAppCard() {
+export function WhatsAppCard() {
   const toast = useToast();
   const cfg = useApi<WaCfg>("/admin/whatsapp");
   const [d, setD] = useState<Partial<WaCfg> & { secret?: string }>({});
@@ -473,7 +440,7 @@ type JdCfg = { client_id: string; environment: "production" | "sandbox"; scopes:
 
 /** The platform's John Deere application (developer.deere.com). Every organization then connects its own John Deere account in
  *  Integrations with the official sign-in. The client secret is write-only. */
-function JohnDeereCard() {
+export function JohnDeereCard() {
   const toast = useToast();
   const cfg = useApi<JdCfg>("/admin/john-deere");
   const [d, setD] = useState<Partial<JdCfg> & { client_secret?: string }>({});
@@ -526,7 +493,7 @@ type ImgCfg = { provider: "auto" | "sentinel_hub" | "earth_search"; stac_url: st
 type ImgTest = Record<"earth_search" | "sentinel_hub", { ok: boolean; skipped?: boolean; scenes?: number; latest?: string | null; ms?: number; error?: string }>;
 
 /** Where satellite scenes come from: Sentinel Hub first when configured, the free Earth Search STAC (AWS) always as the backup. */
-function ImageryCard() {
+export function ImageryCard() {
   const toast = useToast();
   const cfg = useApi<ImgCfg>("/admin/imagery");
   const [d, setD] = useState<Partial<ImgCfg>>({});
@@ -587,7 +554,7 @@ type KeyTest = { ok: boolean; ms: number; models: string[] };
 
 /** The farm assistant's language model. Keys live in the server's .env (OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, AI_PROVIDER),
  * never in the app: this card only shows what answers and checks that the key works. */
-function AssistantCard() {
+export function AssistantCard() {
   const cfg = useApi<AsstCfg>("/admin/assistant");
   const [test, setTest] = useState<KeyTest | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);

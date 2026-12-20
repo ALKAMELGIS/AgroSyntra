@@ -148,3 +148,21 @@ html[data-theme="dark"] .twostep-on { color: #6FD39C; }
 .twostep-qr svg { display: block; width: 100%; height: auto; }
 .twostep-key { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.1)); word-break: break-all; }
 @media (max-width: 560px) { .twostep-setup { grid-template-columns: 1fr; } }
+
+/* platform settings (admin): connection status in the list and the header, numbers with − / + */
+.set-nav button .ps-nav-st { margin-inline-start: auto; flex: none; }
+.ps-head-st { margin-inline-start: auto; align-self: center; }
+.ps-num { display: inline-flex; align-items: center; height: 38px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.ps-num button { width: 34px; height: 100%; border: 0; background: none; color: var(--text-2); font-size: 16px; cursor: pointer; }
+.ps-num button:disabled { opacity: .35; cursor: default; }
+.ps-num button:hover:not(:disabled) { background: var(--surface-sunken); }
+.ps-num input { width: 64px; height: 100%; border: 0; border-inline: 1px solid var(--border); background: none; color: var(--text); text-align: center; font: inherit; font-weight: 600; }
+.ps-num input:focus { outline: none; background: var(--surface-sunken); }
+.ps-unit { padding-inline: 8px 2px; font-size: 12.5px; color: var(--text-3); }
+.ps-perms { font-size: 12.5px; line-height: 1.6; }
+.set-panel .card { box-shadow: none; }
+.ps-num { width: max-content; align-self: flex-start; justify-self: start; }
+/* a connection's own card sits inside its section: no second frame, no second title */
+.set-panel > .card { border: 0; background: none; border-radius: 0; padding: 4px 24px 22px; }
+.set-panel > .card > .row.between:first-child h3,
+.set-panel > .card > .row.between:first-child > .badge { display: none; }

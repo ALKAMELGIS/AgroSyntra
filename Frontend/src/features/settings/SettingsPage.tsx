@@ -25,7 +25,7 @@ const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${h 
 const COUNTRY_CODES = ("AE SA KW QA BH OM JO EG IQ SY LB PS YE SD LY TN DZ MA MR SO DJ KM AF AL AM AO AR AT AU AZ BA BD BE BF BG BI BJ BO BR BW BY CA CD CF CG CH CI CL CM CN CO CR CU CY CZ DE DK DO EC EE ER ES ET FI FR GA GB GE GH GM GN GQ GR GT GW HN HR HT HU ID IE IL IN IR IS IT JM JP KE KG KH KR KZ LA LK LR LS LT LU LV MD ME MG MK ML MM MN MW MX MY MZ NA NE NG NI NL NO NP NZ PA PE PG PH PK PL PT PY RO RS RU RW SE SG SI SK SL SN SR SS SV SZ TD TG TH TJ TM TR TT TW TZ UA UG US UY UZ VE VN ZA ZM ZW").split(" ");
 
 /** One labelled setting: what it is and why on the start side, the control on the end side (stacked on phones). */
-function Row({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+export function Row({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
   return (
     <div className="set-row">
       <div className="set-row-t"><span className="set-row-l">{label}</span>{help && <span className="set-row-h">{help}</span>}</div>
@@ -35,7 +35,7 @@ function Row({ label, help, children }: { label: string; help?: string; children
 }
 
 /** A section's own save bar — inside the section, under its settings; active only when something changed. */
-function SaveBar({ dirty, busy, onSave, onDiscard, label = "Save changes", note }: { dirty: boolean; busy?: boolean; onSave: () => void; onDiscard: () => void; label?: string; note?: string }) {
+export function SaveBar({ dirty, busy, onSave, onDiscard, label = "Save changes", note }: { dirty: boolean; busy?: boolean; onSave: () => void; onDiscard: () => void; label?: string; note?: string }) {
   return (
     <div className="set-foot">
       <span className="set-foot-note">{dirty ? "You have unsaved changes" : note ?? ""}</span>
