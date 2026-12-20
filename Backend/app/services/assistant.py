@@ -505,7 +505,9 @@ def builtin_answer(db: Session, org_id: uuid.UUID, question: str, focus_id: uuid
             elif rr.get("fields"):
                 text = ("لأي حقل؟ " + "، ".join(rr["fields"])) if ar else ("Which field? " + ", ".join(rr["fields"]))
         else:
-            text, card = _builtin_farm(db, org_id, question, lang)
+            text, card = _builtin_salinity(db, org_id, snap, question, lang)
+            if text is None:
+                text, card = _builtin_farm(db, org_id, question, lang)
             cr = agent_commands.command_request(db, org_id, question, focus_id, lang) if text is None else None
             if cr is not None:
                 ar = lang == "ar"
@@ -561,6 +563,82 @@ def question_lang(question: str, ui_lang: str) -> str:
     if _LATIN.search(question):
         return "en"
     return "ar" if ui_lang == "ar" else "en"
+
+
+_SALT = re.compile(r"salin|salt|saline|ملوح|مالح|ملح|أملاح|املاح", re.I)
+
+
+def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str, lang: str) -> tuple[str | None, dict | None]:
+    """'Is the soil in AOI 1 saline?': the field's satellite salinity (SI severity, the share of the field per class,
+    NDSI) on its latest clear image, with lab EC when sampled and what to do."""
+    if not _SALT.search(question) or not snap["fields"]:
+        return None, None
+    f = _named_field(snap, question) or next((x for x in snap["fields"] if x["focus"]), None) or (snap["fields"][0] if len(snap["fields"]) == 1 else None)
+    ar = lang == "ar"
+    if f is None:
+        return ("لأي حقل؟ " + "، ".join(x["name"] for x in snap["fields"][:8])) if ar else ("Which field? " + ", ".join(x["name"] for x in snap["fields"][:8])), None
+    from app.services import advisor_agent
+
+    r = advisor_agent._t_salinity({"db": db, "org_id": org_id, "focus_id": uuid.UUID(f["id"])}, {"field": f["name"]})
+    if r.get("si") is None:
+        note = r.get("note") or r.get("salsev_error") or ""
+        text = (f"لا أستطيع قراءة ملوحة {f['name']} من الأقمار الآن. {note}" if ar else f"I can't read the salinity of {f['name']} from satellite now. {note}").strip()
+        return text, None
+    sev = r["severity"] or {"en": "", "ar": ""}
+    rank = ["Non-saline", "Slightly saline", "Moderately saline", "Highly saline", "Extremely saline"].index(sev["en"]) if sev["en"] else 0
+    tone = "good" if rank == 0 else "warn" if rank <= 2 else "bad"
+    shares = r.get("share_of_field") or {}
+    affected = sum(v for k, v in shares.items() if k != "Non-saline")
+    day = r["date"]
+    ec = next((x.get("ec") for x in (snap.get("soil") or []) if x.get("field") == f["name"]), None)
+    names_ar = {"Non-saline": "غير مالحة", "Slightly saline": "ملوحة خفيفة", "Moderately saline": "ملوحة متوسطة", "Highly saline": "ملوحة عالية", "Extremely saline": "ملوحة شديدة جداً"}
+    if ar:
+        head = f"تربة {f['name']} {sev['ar']} حسب صورة {day} — {affected}% من الحقل فيه أثر ملوحة." if shares else f"تربة {f['name']} {sev['ar']} حسب صورة {day}."
+        parts = [f"**{head}**", "", f"- مؤشر الملوحة SI = **{r['si']}** ({sev['ar']}) — Sentinel-2، {day}"]
+        if r.get("ndsal") is not None:
+            parts.append(f"- NDSI = **{r['ndsal']}** (يرتفع نحو الصفر وما فوقه في التربة المالحة المكشوفة)")
+        if shares:
+            parts.append("- توزيع الحقل: " + "، ".join(f"{names_ar[k]} {v}%" for k, v in shares.items() if v))
+        parts.append(f"- تحليل المختبر: EC = **{ec}** dS/m" if ec is not None else "- لا يوجد تحليل مختبر للملوحة (EC) لهذا الحقل بعد.")
+        parts += ["", "**ماذا تفعل:**"]
+        if rank >= 2:
+            parts += ["1. خذ 3–5 عينات تربة من البقع المالحة (0–30 سم) وقِس EC لتأكيد الشدة.",
+                      "2. أعطِ رية غسيل زائدة 15–25% فوق حاجة المحصول إن كان الصرف جيداً، وتجنّب الري الخفيف المتكرر الذي يرفع الأملاح للسطح.",
+                      "3. في البقع العالية: الجبس الزراعي إن كانت التربة صودية، ومحاصيل تتحمل الملوحة (الشعير، الرودس، النخيل)."]
+        else:
+            parts += ["1. الحالة مقبولة؛ راقب البقع الخفيفة كل شهر من طبقة «تصنيف شدة الملوحة».",
+                      "2. أكّد بعينة EC واحدة على الأقل في الموسم، خاصة إن كانت مياه الري مالحة."]
+        parts += ["", "_حدود الفئات تقريبية من الأقمار الصناعية وتختلف حسب التربة؛ النبات الكثيف يُخفي التربة فيخفض القراءة._"]
+        acts = [{"text": "اعرض شدة الملوحة على الخريطة", "field": f["name"], "kind": "map"}, {"text": "خطة عينات تربة لقياس EC", "field": f["name"], "kind": "sampling"}]
+        facts = [{"label": "SI · شدة الملوحة", "value": str(r["si"]), "note": f"{sev['ar']} · {day}", "tone": tone}]
+        if shares:
+            facts.append({"label": "الجزء المتأثر", "value": str(affected), "unit": "%", "note": "من مساحة الحقل", "tone": tone})
+        if r.get("ndsal") is not None:
+            facts.append({"label": "NDSI", "value": str(r["ndsal"]), "note": day, "tone": "neutral"})
+    else:
+        head = f"{f['name']}: {sev['en'].lower()} on the {day} image — {affected}% of the field shows salt." if shares else f"{f['name']}: {sev['en'].lower()} on the {day} image."
+        parts = [f"**{head}**", "", f"- Salinity Index SI = **{r['si']}** ({sev['en']}) — Sentinel-2, {day}"]
+        if r.get("ndsal") is not None:
+            parts.append(f"- NDSI = **{r['ndsal']}** (rises towards 0 and above on salt-affected bare soil)")
+        if shares:
+            parts.append("- Field split: " + ", ".join(f"{k} {v}%" for k, v in shares.items() if v))
+        parts.append(f"- Lab: EC = **{ec}** dS/m" if ec is not None else "- No lab salinity (EC) for this field yet.")
+        parts += ["", "**What to do:**"]
+        if rank >= 2:
+            parts += ["1. Take 3–5 soil samples in the salty patches (0–30 cm) and measure EC to confirm.",
+                      "2. Give a leaching irrigation 15–25% above crop need where drainage is good; avoid frequent light irrigations that pull salt up.",
+                      "3. In the worst patches: gypsum if the soil is sodic, and salt-tolerant crops (barley, Rhodes grass, date palm)."]
+        else:
+            parts += ["1. Acceptable; check the light patches monthly on the Salinity severity layer.", "2. Confirm with at least one EC sample a season, especially with saline irrigation water."]
+        parts += ["", "_Class limits are indicative from satellite and vary with soil; dense green crop hides the soil and lowers the reading._"]
+        acts = [{"text": "Show salinity severity on the map", "field": f["name"], "kind": "map"}, {"text": "Plan soil samples for EC", "field": f["name"], "kind": "sampling"}]
+        facts = [{"label": "SI · severity", "value": str(r["si"]), "note": f"{sev['en']} · {day}", "tone": tone}]
+        if shares:
+            facts.append({"label": "Affected", "value": str(affected), "unit": "%", "note": "of the field", "tone": tone})
+        if r.get("ndsal") is not None:
+            facts.append({"label": "NDSI", "value": str(r["ndsal"]), "note": day, "tone": "neutral"})
+    card = {"headline": head, "facts": facts[:3], "actions": acts, "missing": [] if ec is not None else ["EC"], "sources": [f"Sentinel-2 L2A {day}"]}
+    return "\n".join(parts), card
 
 
 def _named_field(snap: dict, question: str) -> dict | None:

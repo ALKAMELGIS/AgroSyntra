@@ -483,3 +483,22 @@ def test_salinity_tool_reads_si_severity_and_ndsi(client, make_account):
     assert r["si"] == 0.17 and r["severity"]["en"] == "Moderately saline" and r["ndsal"] == -0.05
     assert r["share_of_field"] == {"Non-saline": 10, "Slightly saline": 20, "Moderately saline": 40, "Highly saline": 20, "Extremely saline": 10}
     assert "salsev_error" not in r and "ndsal_error" not in r
+
+
+def test_builtin_advisor_answers_a_salinity_question(client, make_account):
+    import uuid as _uuid
+
+    from app.db.session import SessionLocal
+    from app.models import IndexObservation
+    from app.services import assistant
+
+    a = make_account()
+    fid = client.post("/api/v1/fields", headers=a.h, json={"name": "AOI 1", "geometry": FIELD}).json()["id"]
+    day = date.today() - timedelta(days=2)
+    with SessionLocal() as db:
+        db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=day, index="salsev", mean=0.22, valid_fraction=0.9, class_shares=[0.3, 0.2, 0.2, 0.2, 0.1]))
+        db.add(IndexObservation(org_id=a.org_id, field_id=fid, scene_id="S1", acquired_on=day, index="ndsal", mean=0.02, valid_fraction=0.9))
+        db.commit()
+        out = assistant.builtin_answer(db, _uuid.UUID(str(a.org_id)), "هل التربة في AOI 1 مالحة؟", lang="ar")
+    assert "ملوحة عالية" in out["answer"] and "70%" in out["answer"] and "0.22" in out["answer"]
+    assert out["card"]["facts"][0]["value"] == "0.22" and out["card"]["actions"][1]["kind"] == "sampling"
