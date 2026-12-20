@@ -192,27 +192,27 @@
         {
           "en": "Non-saline",
           "ar": "غير مالحة",
-          "color": "#FEB24C"
+          "color": "#EAF2D7"
         },
         {
           "en": "Slightly saline",
           "ar": "ملوحة خفيفة",
-          "color": "#FD8D3C"
+          "color": "#E9CF8F"
         },
         {
           "en": "Moderately saline",
           "ar": "ملوحة متوسطة",
-          "color": "#FC4E2A"
+          "color": "#D99A4E"
         },
         {
           "en": "Highly saline",
           "ar": "ملوحة عالية",
-          "color": "#E31A1C"
+          "color": "#A65A2E"
         },
         {
           "en": "Extremely saline",
           "ar": "ملوحة شديدة جداً",
-          "color": "#B10026"
+          "color": "#5C2A17"
         }
       ]
     }
@@ -1120,11 +1120,11 @@
       "en": "Salinity",
       "ar": "الملوحة",
       "colors": [
-        "#FEB24C",
-        "#FD8D3C",
-        "#FC4E2A",
-        "#E31A1C",
-        "#B10026"
+        "#EAF2D7",
+        "#E9CF8F",
+        "#D99A4E",
+        "#A65A2E",
+        "#5C2A17"
       ]
     },
     "RdPu5": {
