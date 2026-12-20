@@ -591,6 +591,7 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
     affected = sum(v for k, v in shares.items() if k != "Non-saline")
     day = r["date"]
     ec = next((x.get("ec") for x in (snap.get("soil") or []) if x.get("field") == f["name"]), None)
+    saline = [k for k, v in shares.items() if k != "Non-saline" and v]
     names_ar = {"Non-saline": "غير مالحة", "Slightly saline": "ملوحة خفيفة", "Moderately saline": "ملوحة متوسطة", "Highly saline": "ملوحة عالية", "Extremely saline": "ملوحة شديدة جداً"}
     if ar:
         head = f"تربة {f['name']} {sev['ar']} حسب صورة {day} — {affected}% من الحقل فيه أثر ملوحة." if shares else f"تربة {f['name']} {sev['ar']} حسب صورة {day}."
@@ -609,7 +610,10 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
             parts += ["1. الحالة مقبولة؛ راقب البقع الخفيفة كل شهر من طبقة «تصنيف شدة الملوحة».",
                       "2. أكّد بعينة EC واحدة على الأقل في الموسم، خاصة إن كانت مياه الري مالحة."]
         parts += ["", "_حدود الفئات تقريبية من الأقمار الصناعية وتختلف حسب التربة؛ النبات الكثيف يُخفي التربة فيخفض القراءة._"]
-        acts = [{"text": "اعرض شدة الملوحة على الخريطة", "field": f["name"], "kind": "map"}, {"text": "خطة عينات تربة لقياس EC", "field": f["name"], "kind": "sampling"}]
+        acts = [{"text": "طبقة شدة الملوحة على الحقل", "kind": "layer", "index": "salsev"}]
+        if affected:
+            acts.append({"text": f"أظهر الأجزاء المالحة فقط ({affected}%)", "kind": "layer", "index": "salsev", "classes": saline})
+        acts += [{"text": "طبقة NDSI للملوحة", "kind": "layer", "index": "ndsal"}, {"text": "خطة عينات تربة لقياس EC", "kind": "sampling"}]
         facts = [{"label": "SI · شدة الملوحة", "value": str(r["si"]), "note": f"{sev['ar']} · {day}", "tone": tone}]
         if shares:
             facts.append({"label": "الجزء المتأثر", "value": str(affected), "unit": "%", "note": "من مساحة الحقل", "tone": tone})
@@ -631,13 +635,21 @@ def _builtin_salinity(db: Session, org_id: uuid.UUID, snap: dict, question: str,
         else:
             parts += ["1. Acceptable; check the light patches monthly on the Salinity severity layer.", "2. Confirm with at least one EC sample a season, especially with saline irrigation water."]
         parts += ["", "_Class limits are indicative from satellite and vary with soil; dense green crop hides the soil and lowers the reading._"]
-        acts = [{"text": "Show salinity severity on the map", "field": f["name"], "kind": "map"}, {"text": "Plan soil samples for EC", "field": f["name"], "kind": "sampling"}]
+        acts = [{"text": "Salinity severity layer on the field", "kind": "layer", "index": "salsev"}]
+        if affected:
+            acts.append({"text": f"Show only the salty parts ({affected}%)", "kind": "layer", "index": "salsev", "classes": saline})
+        acts += [{"text": "NDSI salinity layer", "kind": "layer", "index": "ndsal"}, {"text": "Plan soil samples for EC", "kind": "sampling"}]
         facts = [{"label": "SI · severity", "value": str(r["si"]), "note": f"{sev['en']} · {day}", "tone": tone}]
         if shares:
             facts.append({"label": "Affected", "value": str(affected), "unit": "%", "note": "of the field", "tone": tone})
         if r.get("ndsal") is not None:
             facts.append({"label": "NDSI", "value": str(r["ndsal"]), "note": day, "tone": "neutral"})
-    card = {"headline": head, "facts": facts[:3], "actions": acts, "missing": [] if ec is not None else ["EC"], "sources": [f"Sentinel-2 L2A {day}"]}
+    for a in acts:
+        a.update({"field": f["name"], "field_id": r["field_id"], "bbox": r["bbox"]})
+    card = {"headline": head, "facts": facts[:3], "actions": acts[:4], "missing": [] if ec is not None else ["EC"],
+            "sources": [{"label": f"Sentinel-2 L2A · {f['name']}", "date": day, "kind": "farm"}],
+            # the map shows the salinity severity layer of the field as the answer arrives
+            "map_layer": {"index": "salsev", "field_id": r["field_id"], "bbox": r["bbox"]}}
     return "\n".join(parts), card
 
 

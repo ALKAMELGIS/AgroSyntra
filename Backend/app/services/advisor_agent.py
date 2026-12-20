@@ -592,6 +592,10 @@ def _t_salinity(ctx: dict, a: dict) -> dict:
             if obs.class_shares and sc:
                 out["share_of_field"] = {f"{k['en']}": round(v * 100) for k, v in zip(sc["classes"], obs.class_shares)}
     out.pop("salsev", None)
+    # the answer puts the salinity severity layer on the map, on this field
+    b = geo.from_db(f.geom).bounds
+    out["field_id"], out["bbox"] = str(f.id), [round(v, 6) for v in b]
+    ctx["map_layer"] = {"index": "salsev", "field_id": str(f.id), "bbox": out["bbox"]}
     out["thresholds"] = "SI severity classes 0.10 / 0.15 / 0.20 / 0.25 are indicative for bare or sparse soil; confirm with soil EC (dS/m) samples. Dense green crop hides the soil and lowers SI."
     return out
 
@@ -1292,6 +1296,8 @@ def _extras(ctx: dict) -> dict:
         out["tables"] = ctx["tables"][:2]
     if ctx.get("memory"):
         out["memory"] = ctx["memory"][:5]
+    if ctx.get("map_layer"):
+        out["map_layer"] = ctx["map_layer"]
     return out
 
 

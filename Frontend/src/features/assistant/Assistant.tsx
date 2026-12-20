@@ -9,7 +9,7 @@ import { currentLang } from "@/lib/i18n";
 import { AnswerCard, ContextPanel, ConvList, LiveProgress, ScopePicker, TraceLine, foldLive, streamChat, type Live, type Trace, currentConv, loadConvs, newId, saveConvs, setCurrentConv, TOOL_TEXT, type Card, type Conv, type Used } from "./AdvisorParts";
 import { ActivityPane, TodayBar, TodayCard, type Command } from "./AgentParts";
 import { Composer, loadDepth, mentionedField, type Depth, type MentionField } from "./Composer";
-import { highlightLocations } from "./mapLink";
+import { highlightLocations, showMapLayer } from "./mapLink";
 import "./assistant.css";
 
 const PlantCamera = lazy(() => import("./PlantCamera"));
@@ -139,6 +139,10 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const locKey = (lastLocs ?? []).map((l) => l.location_id).join(",");
   useEffect(() => { highlightLocations(lastLocs ?? []); }, [locKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => highlightLocations([]), []);
+  // a fresh answer about an index puts that index's live layer on the map right away (only fresh ones, not on reopening)
+  const lastMsg = msgs[msgs.length - 1];
+  const freshLayer = lastMsg?.role === "assistant" && lastMsg.fresh ? lastMsg.card?.map_layer : undefined;
+  useEffect(() => { if (freshLayer) showMapLayer(freshLayer); }, [freshLayer]);
   const [scope, setScope] = useState<{ id: string | null; name: string | null }>(() => { try { return JSON.parse(localStorage.getItem("ags.advisor.scope") || "null") ?? { id: null, name: null }; } catch { return { id: null, name: null }; } });
   const [histOpen, setHistOpen] = useState(false);
   const [q, setQ] = useState("");

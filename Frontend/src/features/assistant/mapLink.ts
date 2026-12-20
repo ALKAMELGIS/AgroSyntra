@@ -30,3 +30,19 @@ export function onMapHighlight(fn: (locs: AgentLocation[]) => void) {
   window.addEventListener(HIGHLIGHT, h);
   return () => window.removeEventListener(HIGHLIGHT, h);
 }
+
+
+/** An answer about an index shows it on the map: the live layer of that index (and only some of its classes when
+ *  `classes` names them), zoomed to the field. */
+export type AgentLayer = { index: string; field_id?: string | null; bbox?: [number, number, number, number] | null; classes?: string[] | null };
+const LAYER = "ags:map-layer";
+export function showMapLayer(l: AgentLayer): boolean {
+  const ev = new CustomEvent(LAYER, { detail: l, cancelable: true });
+  window.dispatchEvent(ev);
+  return ev.defaultPrevented;
+}
+export function onMapLayer(fn: (l: AgentLayer) => void) {
+  const h = (e: Event) => { e.preventDefault(); fn((e as CustomEvent<AgentLayer>).detail); };
+  window.addEventListener(LAYER, h);
+  return () => window.removeEventListener(LAYER, h);
+}

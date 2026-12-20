@@ -27,6 +27,11 @@ export function toggleClass(ix: string, color: string, palette: string[] = []) {
   state = { ix: colors.length ? ix : null, colors, palette: colors.length ? palette : [] };
   emit();
 }
+/** Show exactly these class colours of index `ix` (none: the whole layer). */
+export function setClasses(ix: string, colors: string[], palette: string[] = []) {
+  state = colors.length ? { ix, colors, palette } : { ix: null, colors: [], palette: [] };
+  emit();
+}
 export function clearClassFilter() {
   if (!state.colors.length) return;
   state = { ix: null, colors: [], palette: [] };

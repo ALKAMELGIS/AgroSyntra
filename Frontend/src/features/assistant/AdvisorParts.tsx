@@ -1,9 +1,9 @@
-import { Check, ChevronDown, ClipboardPlus, Download, Droplets, FileText, FlaskConical, LayoutGrid, Loader2, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ClipboardPlus, Download, Droplets, FileText, FlaskConical, Layers, LayoutGrid, Loader2, Map as MapIcon, MessageSquarePlus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/design-system/components";
 import { API_BASE, api, authHeaders, download } from "@/lib/api";
-import { focusLocation, type AgentLocation } from "./mapLink";
+import { focusLocation, showMapLayer, type AgentLayer, type AgentLocation } from "./mapLink";
 import { RecDecision } from "./Recommendations";
 import { Commands, FarmTableView, MemoryNote, type Command, type FarmTable } from "./AgentParts";
 import { errorMessage, useApi } from "@/lib/hooks";
@@ -11,12 +11,16 @@ import { currentLang } from "@/lib/i18n";
 
 /** The Advisor's answer as data: a headline, up to 3 facts, up to 3 actions tied to fields, what is missing, sources. */
 export type Fact = { label: string; value: string; unit?: string; note?: string; tone?: "good" | "warn" | "bad" | "neutral" };
-export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampling" | "task" | "field" | "none"; field_id?: string; field?: string; op?: string; date?: string; rec_id?: string; location_id?: string };
+export type Act = { text: string; kind: "irrigation" | "map" | "zones" | "sampling" | "task" | "field" | "layer" | "none"; field_id?: string; field?: string; op?: string; date?: string; rec_id?: string; location_id?: string;
+  /** kind "layer": the index to show on the map, its classes to keep, the field's box */
+  index?: string; classes?: string[]; bbox?: [number, number, number, number] };
 export type ReportFile = { format: "pdf" | "xlsx" | "docx"; label: string; url: string; name: string };
 export type Report = { report: string; title: string; field: string | null; field_id: string | null; files: ReportFile[] };
 export type Card = {
   headline: string; facts: Fact[]; body?: string; /** what a voice reply says (headline + body) */ spoken?: string; actions: Act[]; missing: string[]; sources: { label: string; date?: string | null; kind: "farm" | "general" }[];
   follow_ups?: string[]; checked?: boolean; files?: Report[]; commands?: Command[]; tables?: FarmTable[]; memory?: string[];
+  /** an answer about an index: its live layer goes on the map as the answer arrives */
+  map_layer?: AgentLayer;
   /** the places the answer is about, by Location ID (the map highlights them) */
   locations?: AgentLocation[];
   confidence?: { level: "high" | "medium" | "low"; reason?: string };
@@ -34,11 +38,11 @@ function shortDate(iso?: string | null): string {
 
 const ACT_ICON: Record<string, ReactNode> = {
   irrigation: <Droplets size={14} aria-hidden />, map: <MapIcon size={14} aria-hidden />, field: <MapIcon size={14} aria-hidden />,
-  zones: <LayoutGrid size={14} aria-hidden />, sampling: <FlaskConical size={14} aria-hidden />, task: <ClipboardPlus size={14} aria-hidden />,
+  zones: <LayoutGrid size={14} aria-hidden />, layer: <Layers size={14} aria-hidden />, sampling: <FlaskConical size={14} aria-hidden />, task: <ClipboardPlus size={14} aria-hidden />,
 };
 const actLabel = (k: Act["kind"]) => ({
   irrigation: L("Plan irrigation", "خطّط الري"), map: L("Open the field", "افتح الحقل"), field: L("Open the field", "افتح الحقل"),
-  zones: L("Open zones", "افتح المناطق"), sampling: L("Plan samples", "خطة عينات"), task: L("Add task", "أضف مهمة"), none: "",
+  zones: L("Open zones", "افتح المناطق"), layer: L("Show on map", "اعرض على الخريطة"), sampling: L("Plan samples", "خطة عينات"), task: L("Add task", "أضف مهمة"), none: "",
 })[k];
 
 /** One answer: the line that answers, the numbers, what to do (each a button that does it), what is missing, sources. */
@@ -48,6 +52,11 @@ export function AnswerCard({ card, dir, onNavigate }: { card: Card; dir: "rtl" |
   const [done, setDone] = useState<Record<number, boolean>>({});
   async function run(a: Act, i: number) {
     if (!a.field_id) return;
+    if (a.kind === "layer" && a.index) {
+      const l = { index: a.index, field_id: a.field_id, bbox: a.bbox ?? null, classes: a.classes ?? null };
+      if (!showMapLayer(l)) { onNavigate?.(); nav("/fields"); window.setTimeout(() => showMapLayer(l), 900); }
+      return;
+    }
     if (a.kind === "task") {
       try {
         await api("/operations", { method: "POST", body: { field_id: a.field_id, kind: a.op || "other", status: "planned", planned_date: a.date, notes: a.text } });

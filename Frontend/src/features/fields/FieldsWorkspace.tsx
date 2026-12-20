@@ -6,7 +6,8 @@ import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
 import { WeatherTools } from "@/features/weather/WeatherTools";
-import { onMapFocus, onMapHighlight } from "@/features/assistant/mapLink";
+import { onMapFocus, onMapHighlight, onMapLayer } from "@/features/assistant/mapLink";
+import { setClasses } from "@/gis/classFilter";
 import { GreenhousesPanel } from "@/features/greenhouses/GreenhousesPanel";
 import { GreenhouseForm } from "@/features/greenhouses/GreenhouseForm";
 import { L, STATUS_COLOR, type Greenhouse } from "@/features/greenhouses/model";
@@ -40,7 +41,7 @@ import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
-import { INDEX_INFO, type FieldIndex } from "./indices";
+import { INDEX_INFO, indexClasses, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
@@ -243,6 +244,22 @@ export default function FieldsWorkspace() {
     setFieldPanel("minimized"); // the field stays selected and the map shows it
     zoomTo(loc.bbox);
   }), [nav, zoomTo]);
+
+  // an answer about an index puts its live layer on the map at once (farm filling, and the open field's layer), zoomed
+  // to the field, with only the classes it talks about when it names them
+  useEffect(() => onMapLayer((l) => {
+    const ix = l.index as FieldIndex;
+    if (!INDEX_INFO[ix]) return;
+    setFarmFill((f) => ({ ...f, index: ix }));
+    setActiveIndex(ix);
+    setMapLayer(mapLayerForIndex(ix));
+    setIndexLayerVisible(true);
+    const cl = indexClasses(ix) ?? [];
+    const pick = (l.classes ?? []).map((n) => cl.find((c) => c.en === n)?.color).filter((c): c is string => !!c);
+    setClasses(ix, pick, cl.map((c) => c.color));
+    if (l.field_id) setAgentHl((h) => new Set([...h, l.field_id!]));
+    if (l.bbox) zoomTo(l.bbox);
+  }), [zoomTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sensor stations (same map): pins in every mode, the Sensors panel on /sensors
   const sensors = useApi<SensorsOverview>("/sensors", [orgKey]);
