@@ -106,3 +106,9 @@
 :root[data-theme="light"] .story-hero .story-stats li { background: none; box-shadow: none; }
 :root[data-theme="light"] .story-hero .story-stats li + li { border-inline-start: 1px solid rgba(20,21,15,.08); }
 :root[data-theme="light"] .story-lead { width: fit-content; max-width: none; margin-inline: 0; padding: 10px; border-radius: 999px; }
+/* hero buttons without a glass card behind them: the second one is its own white pill so it reads over the branch */
+:root[data-theme="light"] .story-hero .story-lead { background: none; border: 0; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="light"] .story-hero .sbtn.line { display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 24px; border: 1px solid rgba(20,21,15,.1); border-radius: 999px; background: #fff;
+  box-shadow: 0 10px 24px -16px rgba(20,21,15,.4); }
+:root[data-theme="light"] .story-hero .sbtn.line:hover { border-color: rgba(20,21,15,.25); }
+@media (max-width: 767px) { :root[data-theme="light"] .story-hero .sbtn.line { height: 44px; padding: 0 18px; } }
