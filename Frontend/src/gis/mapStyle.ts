@@ -107,7 +107,7 @@ export function followBasemap(map: MlMap): () => void {
 
 /** The layers of the drawing and editing tools: always the topmost, so a shape being drawn is never hidden under a
  *  saved layer, a farm filling or an index image added later. */
-const TOOL_LAYERS = ["draft-fill", "draft-line", "draft-pts", "edit-fill", "edit-line", "edit-mid", "edit-vertex"] as const;
+const TOOL_LAYERS = ["draft-fill", "draft-line", "draft-pts", "edit-fill", "edit-line", "edit-mid", "edit-vertex", "edit-cline", "edit-chandle", "edit-ccenter"] as const;
 
 /** The layer new content must go under (the first tool layer), so it lands below the drawing tools. */
 export function belowTools(map: MlMap): string | undefined {

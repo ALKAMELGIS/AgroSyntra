@@ -288,8 +288,8 @@ test("editing tools: move, rotate, scale with undo / redo, then cancel", async (
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: /Edit boundary on map/ }).click();
   const bar = page.locator(".gis-drawbar");
-  await expect(bar).toContainText("Editing Pivot 1");
-  const area = async () => Number((await bar.innerText()).match(/([\d.]+) ha/)![1]);
+  await expect(bar).toHaveAttribute("data-editing", "Editing Pivot 1");
+  const area = async () => Number(await bar.getAttribute("data-area"));
   const a0 = await area();
   // scale ×2 → area ×4 (one undo step)
   await page.getByRole("button", { name: "Scale" }).click();
@@ -805,7 +805,7 @@ test("field editing page: name, picture, border editing, field details and crop 
   await page.locator(".cr-name button, .crm-field").filter({ hasText: "Pivot 2" }).first().click();
   await page.getByRole("button", { name: "Edit boundary" }).click();
   await expect(page).toHaveURL(/\/fields\//);
-  await expect(page.getByText(/Editing Pivot 2/).first()).toBeAttached({ timeout: 20000 }); // the boundary editor is on (phones hide its long label)
+  await expect(page.locator('.gis-drawbar[data-editing="Editing Pivot 2"]').first()).toBeAttached({ timeout: 20000 }); // the boundary editor is on
   await expect(page.getByRole("button", { name: /Save boundary/ }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1153,7 +1153,7 @@ test("drawing: the shape stays visible while drawing, even when a saved layer or
   });
   expect(at, "a field is on screen").toBeTruthy();
   await page.mouse.click(box.x + at!.x, box.y + at!.y);
-  await expect(bar).toContainText("Editing");
+  await expect(bar).toHaveAttribute("data-editing", /Editing/);
   await expect(bar.getByRole("button", { name: "Save boundary" })).toBeVisible();
   expect(errors).toEqual([]);
 });

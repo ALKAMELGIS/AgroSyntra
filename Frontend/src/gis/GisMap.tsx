@@ -22,7 +22,7 @@ import { WeatherMapPanel } from "./WeatherMapPanel";
 import type { LayerKey, LayerState, MapTool, ZoneLayer } from "@/features/fields/workspace";
 import { defaultLayerState } from "@/features/fields/workspace";
 import {
-  centroidOf, circle, constrain45, dedupe, distanceM, type DrawShape, fmtLen, type LngLat, pathLengthM, type Projector, type Px, rectangle,
+  asCircle, centroidOf, circle, constrain45, dedupe, distanceM, type DrawShape, fmtLen, type LngLat, pathLengthM, type Projector, type Px, rectangle,
   rotate, scale, simplify, type SnapKind, snapPoint, translate,
 } from "./drawTools";
 import "./gis.css";
@@ -316,6 +316,8 @@ export function GisMap(p: Props) {
   const draftRedo = useRef<LngLat[]>([]);
   const freehand = useRef<LngLat[] | null>(null);
   const moveFrom = useRef<LngLat | null>(null);
+  /** dragging a circle's radius handle (r) or its centre (c) */
+  const circDrag = useRef<{ kind: "r" | "c"; c: LngLat; n: number; from?: LngLat } | null>(null);
   const hoverVertex = useRef<{ p: number; r: number; i: number } | null>(null);
   const finishRef = useRef<(ring?: LngLat[] | null) => void>(() => {});
   const pushHist = (prev: number[][][][]) => { editHistory.current.push(prev); editRedo.current = []; };
@@ -430,6 +432,10 @@ export function GisMap(p: Props) {
       m.addLayer({ id: "edit-line", type: "line", source: "edit", filter: ["==", "$type", "Polygon"], paint: { "line-color": "#6FD9A0", "line-width": 2 } });
       m.addLayer({ id: "edit-mid", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "mid"], paint: { "circle-radius": 4, "circle-color": "#0E1210", "circle-opacity": 0.7, "circle-stroke-color": "#6FD9A0", "circle-stroke-width": 1.5 } });
       m.addLayer({ id: "edit-vertex", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "vertex"], paint: { "circle-radius": COARSE ? 9 : 6, "circle-color": "#ffffff", "circle-stroke-color": "#0E1210", "circle-stroke-width": 2 } });
+      // a circle edits with four radius handles and its centre
+      m.addLayer({ id: "edit-cline", type: "line", source: "edit", filter: ["==", ["get", "kind"], "cline"], paint: { "line-color": "#ffffff", "line-width": 1.5, "line-dasharray": [3, 2.5] } });
+      m.addLayer({ id: "edit-chandle", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "chandle"], paint: { "circle-radius": COARSE ? 10 : 7, "circle-color": "#ffffff", "circle-stroke-color": "#1E6B47", "circle-stroke-width": 2.5 } });
+      m.addLayer({ id: "edit-ccenter", type: "circle", source: "edit", filter: ["==", ["get", "kind"], "ccenter"], paint: { "circle-radius": COARSE ? 13 : 10, "circle-color": "#ffffff", "circle-stroke-color": "#1E6B47", "circle-stroke-width": 2.5 } });
       m.addSource("aoi", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "aoi-fill", type: "fill", source: "aoi", paint: { "fill-color": "#6FD9A0", "fill-opacity": 0.12 } });
       m.addLayer({ id: "aoi-casing", type: "line", source: "aoi", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0A0E0C", "line-width": 7, "line-opacity": 0.75 } });
@@ -598,6 +604,20 @@ export function GisMap(p: Props) {
     }, "edit-fill");
     m.on("mouseout", () => setCursor(null));
 
+    // a circle: drag a handle to change the radius, the centre to move it
+    const circStart = (kind: "r" | "c") => (e: PE) => {
+      if (toolRef.current?.kind !== "edit" || live.current.editMode !== "vertices" || !editRef.current || !primary(e)) return;
+      const cc = editRef.current.length === 1 && editRef.current[0].length === 1 ? asCircle(editRef.current[0][0] as LngLat[]) : null;
+      if (!cc) return;
+      e.preventDefault();
+      if (isTouch(e)) e.originalEvent.preventDefault();
+      pushHist(editRef.current);
+      circDrag.current = { kind, c: cc.c, n: cc.n, from: [e.lngLat.lng, e.lngLat.lat] };
+      m.dragPan.disable();
+      m.getCanvas().style.cursor = kind === "c" ? "move" : "grabbing";
+    };
+    both("down", circStart("r"), "edit-chandle");
+    both("down", circStart("c"), "edit-ccenter");
     // vertex dragging / deleting
     both("down", (e) => {
       if (toolRef.current?.kind !== "edit" || live.current.editMode !== "vertices" || !primary(e)) return;
@@ -612,6 +632,14 @@ export function GisMap(p: Props) {
       m.getCanvas().style.cursor = "grabbing";
     }, "edit-vertex");
     both("move", (e) => {
+      const cd = circDrag.current;
+      if (cd && editRef.current) {
+        const to: LngLat = [e.lngLat.lng, e.lngLat.lat];
+        if (cd.kind === "r") setEdit([[circle(cd.c, Math.max(1, distanceM(cd.c, to)), cd.n)]]);
+        else { setEdit(translate(editRef.current, to[0] - cd.from![0], to[1] - cd.from![1])); cd.from = to; }
+        setCursor({ ll: to, px: m.project(to), snap: null, shift: false });
+        return;
+      }
       const d = dragging.current;
       if (d && editRef.current) {
         const { ll: pt, snap } = pointFor(e);
@@ -655,6 +683,7 @@ export function GisMap(p: Props) {
         if (pts.length >= 3) finishRef.current(pts); else setDraft([]);
         return;
       }
+      if (circDrag.current) { circDrag.current = null; setCursor(null); restorePan(); m.getCanvas().style.cursor = ""; return; }
       if (moveFrom.current) { moveFrom.current = null; restorePan(); m.getCanvas().style.cursor = ""; return; }
       if (!dragging.current) return;
       dragging.current = null;
@@ -675,6 +704,10 @@ export function GisMap(p: Props) {
       hoverVertex.current = e.features?.[0]?.properties as { p: number; r: number; i: number } ?? null;
       if (live.current.editMode === "vertices") m.getCanvas().style.cursor = "grab";
     });
+    for (const id of ["edit-chandle", "edit-ccenter"]) {
+      m.on("mouseenter", id, () => { if (live.current.editMode === "vertices") m.getCanvas().style.cursor = id === "edit-ccenter" ? "move" : "grab"; });
+      m.on("mouseleave", id, () => { if (!circDrag.current) m.getCanvas().style.cursor = ""; });
+    }
     m.on("mouseleave", "edit-vertex", () => { hoverVertex.current = null; if (!dragging.current) m.getCanvas().style.cursor = ""; });
     m.on("mouseenter", "edit-fill", () => { if (toolRef.current?.kind === "edit" && live.current.editMode === "move") m.getCanvas().style.cursor = "move"; });
     m.on("mouseleave", "edit-fill", () => { if (!moveFrom.current && !dragging.current) m.getCanvas().style.cursor = ""; });
@@ -1115,7 +1148,13 @@ export function GisMap(p: Props) {
     const feats: GeoJSON.Feature[] = [];
     if (edit) {
       feats.push({ type: "Feature", geometry: { type: "MultiPolygon", coordinates: edit.map((poly) => poly.map((r) => [...r, r[0]])) }, properties: {} });
-      edit.forEach((poly, pi) => poly.forEach((ring, r) => ring.forEach((c, i) => {
+      const cc = edit.length === 1 && edit[0].length === 1 ? asCircle(edit[0][0] as LngLat[]) : null;
+      if (cc) {
+        const hs = circle(cc.c, cc.r, 4); // east, north, west, south
+        hs.forEach((h, i) => feats.push({ type: "Feature", geometry: { type: "Point", coordinates: h }, properties: { kind: "chandle", i } }));
+        feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [cc.c, hs[0]] }, properties: { kind: "cline" } });
+        feats.push({ type: "Feature", geometry: { type: "Point", coordinates: cc.c }, properties: { kind: "ccenter" } });
+      } else edit.forEach((poly, pi) => poly.forEach((ring, r) => ring.forEach((c, i) => {
         feats.push({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: { kind: "vertex", p: pi, r, i } });
         const n = ring[(i + 1) % ring.length];
         feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2] }, properties: { kind: "mid", p: pi, r, i } });
@@ -1418,13 +1457,14 @@ export function GisMap(p: Props) {
           </svg>
         );
       })()}
-      {cursor && (drawing || dragging.current) && (() => {
+      {cursor && (drawing || dragging.current || circDrag.current) && (() => {
         const d = draft as LngLat[];
         const ring = preview.ring;
         const read = drawingPolygon && shape === "circle" && d.length ? `r ${fmtLen(distanceM(d[0], cursor.ll))} · ${draftAreaHa.toFixed(2)} ha`
           : drawingPolygon && shape === "rectangle" && d.length && ring.length === 4 ? `${fmtLen(distanceM(ring[0], ring[1]))} × ${fmtLen(distanceM(ring[1], ring[2]))} · ${draftAreaHa.toFixed(2)} ha`
           : drawingPolygon && shape === "polygon" && d.length ? `${d.length} pts · ${fmtLen(distanceM(d[d.length - 1], cursor.ll))}${ring.length >= 3 ? ` · ${draftAreaHa.toFixed(2)} ha · ${fmtLen(pathLengthM(ring, true))}` : ""}`
-          : tool?.kind === "line" && d.length ? fmtLen(pathLengthM([...d, cursor.ll])) : "";
+          : tool?.kind === "line" && d.length ? fmtLen(pathLengthM([...d, cursor.ll]))
+          : circDrag.current && edit ? (() => { const cc = asCircle(edit[0][0] as LngLat[]); return cc ? `r ${fmtLen(cc.r)} · ${editAreaHa.toFixed(2)} ha` : ""; })() : "";
         return (
           <>
             {cursor.snap && <span className={`gis-snap gis-snap--${cursor.snap}`} style={{ left: cursor.px.x, top: cursor.px.y }} aria-hidden />}
@@ -1438,7 +1478,7 @@ export function GisMap(p: Props) {
         );
       })()}
       {(drawing || tool) && (
-        <div className="gis-drawbar" role="toolbar" aria-label="Map tool">
+        <div className="gis-drawbar" role="toolbar" aria-label="Map tool" data-editing={tool?.kind === "edit" ? tool.label : undefined} data-area={tool?.kind === "edit" ? editAreaHa.toFixed(2) : undefined}>
           {drawingPolygon && (
             <div className="gis-seg" role="radiogroup" aria-label="Map mode">
               <button type="button" role="radio" aria-checked={mode === "select"} aria-label="Select (S)" title="Select (S): click a field to move or reshape it"

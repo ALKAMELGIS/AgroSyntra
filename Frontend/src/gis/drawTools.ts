@@ -156,3 +156,14 @@ export function rotate(rings: Rings, deg: number, pivot: LngLat): Rings {
 export function scale(rings: Rings, factor: number, pivot: LngLat): Rings {
   return mapCoords(rings, ([x, y]) => [pivot[0] + (x - pivot[0]) * factor, pivot[1] + (y - pivot[1]) * factor]);
 }
+
+/** A boundary drawn as a circle (a regular ring of 16+ points, all the same distance from their centre), or null. */
+export function asCircle(ring: LngLat[]): { c: LngLat; r: number; n: number } | null {
+  const n = ring.length;
+  if (n < 16) return null;
+  const c: LngLat = [ring.reduce((a, p) => a + p[0], 0) / n, ring.reduce((a, p) => a + p[1], 0) / n];
+  const d = ring.map((p) => distanceM(c, p));
+  const mean = d.reduce((a, b) => a + b, 0) / n;
+  if (!(mean > 0) || (Math.max(...d) - Math.min(...d)) / mean > 0.03) return null;
+  return { c, r: mean, n };
+}
