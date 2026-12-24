@@ -1301,8 +1301,7 @@ export function GisMap(p: Props) {
         : `${draftAreaHa.toFixed(1)} ha${p.remainingHa != null ? ` of ${p.remainingHa.toFixed(1)} ha left` : ""} · ${coarse ? "tap Finish when done" : "Enter or double-click to finish"}`)
     : tool?.kind === "line" ? `${tool.label} · ${draft.length < 2 ? "click to add points (start and end outside the shape)" : `${draft.length} points · Enter to finish`}`
       : tool?.kind === "point" ? tool.label
-        : tool?.kind === "edit" ? (editMode === "move" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag the shape to move it`
-          : `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag vertices, click a midpoint to add, right-click or Delete to remove`)
+        : tool?.kind === "edit" ? (editMode === "move" ? `${tool.label} · ${editAreaHa.toFixed(2)} ha · drag the shape to move it` : "")
           : "";
   const canFinish = drawingPolygon ? shape === "polygon" && draft.length >= 3 && !draftOver : tool?.kind === "line" ? draft.length >= 2 : tool?.kind === "edit";
 

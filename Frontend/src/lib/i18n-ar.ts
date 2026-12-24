@@ -1335,7 +1335,6 @@ export const AR_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^([\d.,]+) ha · Enter or double-click to finish$/, (m) => `${m[1]} هكتار · Enter أو نقر مزدوج للإنهاء`],
   [/^([\d.,]+) ha is over your plan's limit \(([\d.,]+) ha left\)$/, (m) => `${m[1]} هكتار أكبر من حد باقتك (المتبقي ${m[2]} هكتار)`],
   [/^(.+) · ([\d.,]+) ha · drag the shape to move it$/, (m) => `${m[1]} · ${m[2]} هكتار · اسحب الشكل لتحريكه`],
-  [/^(.+) · ([\d.,]+) ha · drag vertices, click a midpoint to add, right-click or Delete to remove$/, (m) => `${m[1]} · ${m[2]} هكتار · اسحب الرؤوس، انقر نقطة المنتصف للإضافة، وزر الفأرة الأيمن أو Delete للحذف`],
   [/^([\d,]+) planned$/, (m) => `${m[1]} مخططة`],
   [/^([\d,]+) used in 30 days$/, (m) => `${m[1]} مستخدمة خلال 30 يوماً`],
   [/^([\d,]+) credits included each month$/, (m) => `${m[1]} رصيد مشمول كل شهر`],
