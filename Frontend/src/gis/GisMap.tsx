@@ -1518,7 +1518,7 @@ export function GisMap(p: Props) {
             (!drawingPolygon || draftOver || (limitHit && !draft.length)) && toolHint
               ? <span className={draftOver || (limitHit && !draft.length) ? "gis-drawbar-warn" : undefined}>{toolHint}</span> : null
           )}
-          {drawingPolygon && draft.length === 0 && zoom < MIN_DRAW_ZOOM && "geolocation" in navigator && <button onClick={locate}><LocateFixed size={15} /> My location</button>}
+          {drawingPolygon && draft.length === 0 && zoom < MIN_DRAW_ZOOM && "geolocation" in navigator && <button className="gis-loc" onClick={locate}><LocateFixed size={15} /> My location</button>}
           {tool?.kind !== "point" && (
             <>
               <button type="button" className="gis-icon-btn" onClick={undo} aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"
@@ -1528,11 +1528,12 @@ export function GisMap(p: Props) {
             </>
           )}
           {tool?.kind !== "point" && !(drawingPolygon && shape !== "polygon") && (
-            <button className="primary" onClick={() => finish()} disabled={!canFinish}>
-              <Check size={15} /> {tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"}
+            <button className="primary" onClick={() => finish()} disabled={!canFinish}
+              aria-label={tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"} title={tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"}>
+              <Check size={16} /><span className="gis-lbl">{tool?.kind === "edit" ? "Save boundary" : tool?.kind === "line" ? "Apply" : "Finish"}</span>
             </button>
           )}
-          <button onClick={cancel}><X size={15} /> Cancel</button>
+          <button onClick={cancel} aria-label="Cancel" title="Cancel"><X size={16} /><span className="gis-lbl">Cancel</span></button>
         </div>
       )}
     </div>

@@ -343,3 +343,35 @@ body:has(.gis-drawbar) .asst-fab:not(.on) { opacity: 0; pointer-events: none; tr
 
 /* phones: pinch zooms (and 3D is a desktop view), so the column drops + / − and 3D and stays clear of the date cards and sheets at the bottom */
 @media (max-width: 520px) { .gis-controls .gis-ctl-zoom, .gis-controls .gis-ctl-3d:not(.active) { display: none; } }
+
+/* drawing / editing tools: a slim column of round buttons on the map's start edge, no bar behind them */
+.gis-drawbar, .gis-map .gis-drawbar { left: auto; right: auto; inset-inline-start: 14px; top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; flex-wrap: nowrap;
+  gap: 8px; padding: 0; width: auto; max-width: none; max-height: calc(100% - 24px); overflow: visible; white-space: nowrap; border-radius: 0;
+  background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.gis-drawbar .gis-seg { flex-direction: column; gap: 8px; padding: 0; background: none; border-radius: 0; }
+.gis-drawbar .gis-seg + .gis-seg { margin-top: 6px; }
+.gis-drawbar button, .gis-drawbar .gis-seg button, .gis-drawbar .gis-icon-btn {
+  width: 36px; height: 36px; padding: 0; justify-content: center; border: 0; border-radius: 50%; gap: 0;
+  background: rgba(14, 18, 16, .86); color: #fff; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .6); flex-shrink: 0; }
+.gis-drawbar .gis-seg button[aria-checked="true"], .gis-drawbar .gis-seg button[aria-pressed="true"] { background: #fff; color: #14150f; }
+.gis-drawbar .gis-icon-btn[aria-pressed="true"] { background: rgba(14, 18, 16, .86); color: #6FD9A0; border: 0; }
+.gis-drawbar .gis-icon-btn[aria-label^="Snapping"] { margin-top: 6px; }
+.gis-drawbar button.primary { margin-top: 6px; background: #1F9D55; color: #fff; }
+.gis-drawbar button.primary:disabled { opacity: .45; }
+.gis-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* what has words (a warning, the rotate / scale field, My location) opens as a chip beside the column */
+.gis-drawbar > span, .gis-drawbar .gis-xform, .gis-drawbar .gis-loc {
+  position: absolute; inset-inline-start: 48px; top: 0; padding: 6px 12px; border-radius: 999px; background: rgba(14, 18, 16, .9); color: #fff;
+  font-size: 12.5px; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .6); white-space: nowrap; }
+.gis-drawbar .gis-loc { width: auto; height: 34px; border-radius: 999px; gap: 6px; padding: 0 12px; top: 44px; }
+.gis-drawbar .gis-xform { display: inline-flex; padding: 4px; gap: 6px; }
+.gis-drawbar .gis-xform button { width: auto; height: 30px; border-radius: 999px; padding: 0 12px; box-shadow: none; background: #1F9D55; }
+@media (max-width: 720px) {
+  .gis-drawbar, .gis-map .gis-drawbar { top: 46%; inset-inline-start: 10px; }
+  .gis-drawbar button, .gis-drawbar .gis-seg button, .gis-drawbar .gis-icon-btn { width: 38px; height: 38px; }
+  .gis-drawbar .gis-seg, .gis-drawbar { gap: 6px; }
+  .gis-drawbar > span { position: fixed; inset-inline-start: 50%; transform: translateX(-50%); top: 72px; white-space: normal; max-width: 86vw; text-align: center; }
+}
+[data-theme] .gis-drawbar, [data-theme="dark"] .gis-drawbar { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* the theme's glass would paint a strip behind the column (it uses !important) */
+[data-theme] .gis-map .gis-drawbar.gis-drawbar { background: none !important; border-color: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
