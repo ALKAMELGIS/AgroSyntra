@@ -167,3 +167,18 @@ export function asCircle(ring: LngLat[]): { c: LngLat; r: number; n: number } | 
   if (!(mean > 0) || (Math.max(...d) - Math.min(...d)) / mean > 0.03) return null;
   return { c, r: mean, n };
 }
+
+/** Quick equirectangular-projection shoelace estimate — good enough for a live preview (server recomputes the authoritative geodesic area on save). */
+export function geodesicAreaHa(ring: [number, number][]): number {
+  if (ring.length < 3) return 0;
+  const lat0 = (ring.reduce((s, c) => s + c[1], 0) / ring.length) * (Math.PI / 180);
+  const pts = ring.map(([lon, lat]) => [(lon * Math.PI / 180) * 6378137 * Math.cos(lat0), (lat * Math.PI / 180) * 6378137]);
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[(i + 1) % pts.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2 / 10000;
+}
+

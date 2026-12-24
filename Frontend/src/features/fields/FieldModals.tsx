@@ -1,4 +1,5 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Check, MoreHorizontal, X } from "lucide-react";
+import { geodesicAreaHa } from "@/gis/drawTools";
 import { useState, type ReactNode } from "react";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
 import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT } from "@/lib/api";
@@ -61,23 +62,40 @@ export function NewFieldModal({ geometry, farms, defaultFarmId, onClose, onCreat
   const [name, setName] = useState("");
   const [farmId, setFarmId] = useState(defaultFarmId ?? "");
   const [irrigation, setIrrigation] = useState("");
+  const [more, setMore] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const area = geodesicAreaHa(geometry.coordinates[0] as [number, number][]);
   const save = async () => {
+    if (busy) return;
     setBusy(true); setErr("");
     try { onCreated(await api<FieldT>("/fields", { body: { name: name.trim() || "New field", geometry, farm_id: farmId || null, irrigation } })); }
     catch (e) { setErr(errorMessage(e)); }
     finally { setBusy(false); }
   };
+  // one pill over the map: close · name · area · more (farm, irrigation) · save
   return (
-    <Modal title="New field" side onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save field</Button></>}>
-      {err && <div className="alert alert-error">{err}</div>}
-      <Field label="Field name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pivot 7" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); void save(); } }} /></Field>
-      <div className="grid grid-2">
-        <Field label="Farm"><Select value={farmId} onChange={(e) => setFarmId(e.target.value)} options={[{ value: "", label: "No farm" }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} /></Field>
-        <Field label="Irrigation"><Select value={irrigation} onChange={(e) => setIrrigation(e.target.value)} options={IRRIGATION} /></Field>
+    <div className="nfp" role="dialog" aria-label="New field" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      {(more || err) && (
+        <div className="nfp-more">
+          {err && <div className="nfp-err">{err}</div>}
+          {more && (
+            <>
+              <Select aria-label="Farm" value={farmId} onChange={(e) => setFarmId(e.target.value)} options={[{ value: "", label: "No farm" }, ...farms.map((f) => ({ value: f.id, label: f.name }))]} />
+              <Select aria-label="Irrigation" value={irrigation} onChange={(e) => setIrrigation(e.target.value)} options={IRRIGATION} />
+            </>
+          )}
+        </div>
+      )}
+      <div className="nfp-bar">
+        <button type="button" className="nfp-ic" aria-label="Cancel" title="Cancel" onClick={onClose}><X size={16} /></button>
+        <input className="nfp-in" autoFocus aria-label="Field name" placeholder="Field name" value={name} onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); void save(); } }} />
+        <span className="nfp-ha num" dir="ltr">{ha(area)}</span>
+        <button type="button" className="nfp-ic" aria-pressed={more} aria-label="Farm and irrigation" title="Farm and irrigation" onClick={() => setMore(!more)}><MoreHorizontal size={16} /></button>
+        <button type="button" className="nfp-ic nfp-ok" aria-label="Save field" title="Save field" disabled={busy} onClick={() => void save()}><Check size={17} /></button>
       </div>
-    </Modal>
+    </div>
   );
 }
 

@@ -2679,3 +2679,23 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 .fdx-tabs .tabs--icons .tab::after { display: none; }
 /* while drawing or editing a boundary the legends step aside, so nothing sits under the drawing bar */
 .wx-map:has(.gis-drawbar) .wx-legends { display: none; }
+/* New field: one pill over the map — close · name · area · farm & irrigation · save */
+.nfp { position: fixed; z-index: 60; inset-inline-end: 76px; bottom: 28px; width: min(440px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; }
+.nfp-bar, .nfp-more { background: rgba(18, 22, 19, .95); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.nfp-bar { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 999px; }
+.nfp-more { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-radius: 16px; }
+.nfp-more select { flex: 1 1 140px; height: 36px; border-radius: 999px; font-size: 13px; }
+.nfp-err { flex-basis: 100%; color: #FDA29B; font-size: 12.5px; padding: 2px 6px; }
+.nfp-in { flex: 1; min-width: 0; height: 36px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(0, 0, 0, .35); color: #fff; padding: 0 14px; font: inherit; font-size: 16px; outline: none; }
+.nfp-in:focus { border-color: #6FD9A0; }
+.nfp-ha { font-size: 12px; color: rgba(232, 238, 233, .7); white-space: nowrap; padding: 0 2px; }
+.nfp-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .08); color: #fff; cursor: pointer; }
+.nfp-ic[aria-pressed="true"] { background: #fff; color: #14150f; }
+.nfp-ok { background: #1F9D55; }
+.nfp-ok:disabled { opacity: .5; }
+[data-theme="light"] .nfp-bar, [data-theme="light"] .nfp-more { background: rgba(255, 255, 255, .96); border-color: rgba(20, 21, 15, .08); }
+[data-theme="light"] .nfp-in { background: #fff; color: #14150f; border-color: rgba(20, 21, 15, .14); }
+[data-theme="light"] .nfp-ha { color: rgba(20, 21, 15, .6); }
+[data-theme="light"] .nfp-ic:not(.nfp-ok) { background: rgba(20, 21, 15, .06); color: #14150f; }
+@media (max-width: 720px) { .nfp { inset-inline: 12px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); } }
+body:has(.nfp) .wx-legends { display: none; }

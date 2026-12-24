@@ -22,7 +22,7 @@ import { WeatherMapPanel } from "./WeatherMapPanel";
 import type { LayerKey, LayerState, MapTool, ZoneLayer } from "@/features/fields/workspace";
 import { defaultLayerState } from "@/features/fields/workspace";
 import {
-  asCircle, centroidOf, circle, constrain45, dedupe, distanceM, type DrawShape, fmtLen, type LngLat, pathLengthM, type Projector, type Px, rectangle,
+  asCircle, centroidOf, geodesicAreaHa, circle, constrain45, dedupe, distanceM, type DrawShape, fmtLen, type LngLat, pathLengthM, type Projector, type Px, rectangle,
   rotate, scale, simplify, type SnapKind, snapPoint, translate,
 } from "./drawTools";
 import "./gis.css";
@@ -93,21 +93,6 @@ type Props = {
   onToolCancel?: () => void;
 };
 
-const EARTH_R = 6378137;
-
-/** Quick equirectangular-projection shoelace estimate — good enough for a live preview (server recomputes the authoritative geodesic area on save). */
-function geodesicAreaHa(ring: [number, number][]): number {
-  if (ring.length < 3) return 0;
-  const lat0 = (ring.reduce((s, c) => s + c[1], 0) / ring.length) * (Math.PI / 180);
-  const pts = ring.map(([lon, lat]) => [(lon * Math.PI / 180) * EARTH_R * Math.cos(lat0), (lat * Math.PI / 180) * EARTH_R]);
-  let a = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [x1, y1] = pts[i];
-    const [x2, y2] = pts[(i + 1) % pts.length];
-    a += x1 * y2 - x2 * y1;
-  }
-  return Math.abs(a) / 2 / 10000;
-}
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
