@@ -2699,3 +2699,4 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 [data-theme="light"] .nfp-ic:not(.nfp-ok) { background: rgba(20, 21, 15, .06); color: #14150f; }
 @media (max-width: 720px) { .nfp { inset-inline: 12px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); } }
 body:has(.nfp) .wx-legends { display: none; }
+body:has(.nfp) .asst-fab:not(.on) { opacity: 0; pointer-events: none; transform: scale(.8); }
