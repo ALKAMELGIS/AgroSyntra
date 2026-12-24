@@ -338,3 +338,9 @@
 [dir="rtl"] .story-hero .lamp-scene { transform: scaleX(-1); }
 
 @media (min-width: 768px) and (max-width: 1023px) { .story-hero .story-strip { gap: 8px 24px; } }
+/* slogans: the whole two-line slogan turns as one; IBM Plex Sans Arabic (Arabic + Latin), smaller and tight */
+.story-h.story-slogan, :lang(ar) .story-h.story-slogan { font-family: "IBM Plex Sans Arabic", var(--font), sans-serif; font-weight: 500;
+  font-size: clamp(30px, 3.2vw, 48px); max-width: 20ch; line-height: 1.15; letter-spacing: -.01em; }
+.slogan-swap { display: grid; align-items: start; }
+.slogan-swap > span > .rise-line { display: block; }
+@media (max-width: 767px) { .story-hero .story-h.story-slogan { font-size: 26px; max-width: 15ch; } }

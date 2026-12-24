@@ -167,7 +167,7 @@ export type StoryLinks = { start: string; demo: string; pricing: string };
 const TX = {
   en: {
     eyebrow: "Precision agriculture, from orbit to row",
-    h1: ["See what grows", "before it shows."], ends: ["before it shows.", "before it weakens.", "before it dries.", "before harvest."], stats: [["22", "indices from Sentinel-2", "Sentinel-2 indices"], ["3–5 days", "between Sentinel-2 passes", "Sentinel-2 passes"], ["10 · 5 · 2.5 m", "image resolution"]] as [string, string, string?][],
+    slogans: [["From space to field,", "smarter farming decisions."], ["Know your land, watch your crop,", "grow your yield."], ["Smart farming starts", "with the right information."], ["We turn data into decisions,", "and decisions into yield."], ["See what your crops need", "before problems appear."], ["The future of farming", "starts with data."]] as [string, string][], h1: ["See what grows", "before it shows."], ends: ["before it shows.", "before it weakens.", "before it dries.", "before harvest."], stats: [["22", "indices from Sentinel-2", "Sentinel-2 indices"], ["3–5 days", "between Sentinel-2 passes", "Sentinel-2 passes"], ["10 · 5 · 2.5 m", "image resolution"]] as [string, string, string?][],
     lead: "Satellite intelligence, variable-rate maps and machinery on one calm map. Where the light falls, the field comes back to life: every pass shows what is growing and what needs you first.",
     start: "Start free", demo: "Try the live demo",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -186,7 +186,7 @@ const TX = {
   },
   ar: {
     eyebrow: "الزراعة الدقيقة، من المدار إلى خط الزراعة",
-    h1: ["ترى ما ينمو", "قبل أن يظهر."], ends: ["قبل أن يظهر.", "قبل أن يضعف.", "قبل أن يعطش.", "قبل الحصاد."], stats: [["22", "مؤشراً طيفياً من Sentinel-2", "مؤشراً بيئياً"], ["3–5 أيام", "زمن إعادة مرور القمر", "إعادة المرور"], ["10 · 5 · 2.5 م", "دقة الصورة"]] as [string, string, string?][],
+    slogans: [["من الفضاء إلى الحقل،", "قرارات زراعية أكثر ذكاءً."], ["افهم أرضك، راقب محصولك،", "وطوّر إنتاجك."], ["الزراعة الذكية تبدأ", "بالمعلومة الصحيحة."], ["نحوّل البيانات إلى قرارات،", "والقرارات إلى إنتاج."], ["اكتشف احتياجات محاصيلك", "قبل ظهور المشكلات."], ["مستقبل الزراعة", "يبدأ من البيانات."]] as [string, string][], h1: ["ترى ما ينمو", "قبل أن يظهر."], ends: ["قبل أن يظهر.", "قبل أن يضعف.", "قبل أن يعطش.", "قبل الحصاد."], stats: [["22", "مؤشراً طيفياً من Sentinel-2", "مؤشراً بيئياً"], ["3–5 أيام", "زمن إعادة مرور القمر", "إعادة المرور"], ["10 · 5 · 2.5 م", "دقة الصورة"]] as [string, string, string?][],
     lead: "صور الأقمار الصناعية، وخرائط التطبيق بمعدلات متغيرة، وتتبّع الآليات، في خريطة واحدة. كل مرور صافٍ لـ Sentinel-2 يكشف حالة المحصول حقلاً بحقل، ويضع أمامك أولاً ما يحتاج إلى تدخّلك.",
     start: "ابدأ مجاناً", demo: "جرّب النسخة التفاعلية",
     strip: ["Sentinel-2", "John Deere", "Trimble", "ISOXML", "Shapefile", "Traccar", "Open-Meteo", "WhatsApp"],
@@ -272,22 +272,31 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
     if (reducedMotion()) return;
     let n = 0;
     setK(-1);
-    const id = window.setInterval(() => { if (!document.hidden) { n = (n + 1) % TX[lang].ends.length; setK(n); } }, 4200);
+    const id = window.setInterval(() => { if (!document.hidden) { n = (n + 1) % ((TX[lang] as { slogans?: unknown[] }).slogans ?? TX[lang].ends).length; setK(n); } }, 4200);
     return () => window.clearInterval(id);
   }, [lang]);
   const cur = Math.max(0, k);
+  const sl = (t as { slogans?: [string, string][] }).slogans;
+  const first = sl ? sl[0] : t.h1;
+  const cls = (i: number, n: number) => (i === cur ? "on" : i === (cur + n - 1) % n ? "was" : "");
   return (
-    <section className="story story-hero" aria-label={t.h1.join(" ")}>
-      <Lamp base={imgT("bloom", light)} top={imgT("bloom", light)} scenes={heroScenes(light)} scene={cur}>
+    <section className="story story-hero" aria-label={first.join(" ")}>
+      <Lamp base={imgT("bloom", light)} top={imgT("bloom", light)} scenes={heroScenes(light)} scene={cur % 4}>
         <div className="story-in">
           <div className="story-head">
             <p className="story-ey">{t.eyebrow}</p>
-            <h1 className="story-h" aria-label={t.h1.join(" ")}>
-              {k < 0 ? <Rise lines={t.h1} dim={1} /> : (
+            <h1 className={`story-h${sl ? " story-slogan" : ""}`} aria-label={first.join(" ")}>
+              {k < 0 ? <Rise lines={first} dim={1} /> : sl ? (
+                <>
+                  <span className="swap slogan-swap" aria-hidden>{sl.map(([a, b], i) => (
+                    <span key={a} className={cls(i, sl.length)}><span className="rise-line">{a}</span> <span className="rise-line dim">{b}</span></span>
+                  ))}</span>
+                </>
+              ) : (
                 <>
                   <span className="rise-line">{t.h1[0]}</span>{" "}
                   <span className="rise-line dim swap" aria-hidden>
-                    {t.ends.map((e, i) => <span key={e} className={i === cur ? "on" : i === (cur + t.ends.length - 1) % t.ends.length ? "was" : ""}>{e}</span>)}
+                    {t.ends.map((e, i) => <span key={e} className={cls(i, t.ends.length)}>{e}</span>)}
                   </span>
                 </>
               )}
