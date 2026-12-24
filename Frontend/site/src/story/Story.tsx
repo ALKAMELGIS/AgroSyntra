@@ -112,7 +112,8 @@ function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, childre
     const lead = (x: number, y: number) => {
       if (reduced) return;
       const r = el.getBoundingClientRect();
-      grabbed = true; target.x = (x - r.left) / r.width; target.y = (y - r.top) / r.height;
+      const sc = el.querySelector(".lamp-scene"), flip = !!sc && new DOMMatrix(getComputedStyle(sc).transform).a < 0;
+      grabbed = true; target.x = flip ? (r.right - x) / r.width : (x - r.left) / r.width; target.y = (y - r.top) / r.height;
       if (!raf && on) raf = requestAnimationFrame(frame);
     };
     const pm = (e: PointerEvent) => { if (!(e.target as Element).closest("a,button")) lead(e.clientX, e.clientY); };

@@ -328,8 +328,8 @@
   .story-stats b { font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .story-stats span { margin-top: 4px; font-size: 10.5px; line-height: 1.3; max-width: 12ch; text-wrap: balance; }
 }
-/* Arabic phone: the headline sits on the right, so the branch grows from the left */
-@media (max-width: 767px) { [dir="rtl"] .story-hero .lamp-scene { transform: scaleX(-1); } }
+/* Arabic: the words sit on the right, so the branch grows from the left (mirror of the English page) */
+[dir="rtl"] .story-hero .lamp-scene { transform: scaleX(-1); }
 
 .story-stats .st-short { display: none; }
 @media (max-width: 767px) {
