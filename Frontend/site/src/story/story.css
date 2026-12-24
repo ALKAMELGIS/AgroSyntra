@@ -343,9 +343,11 @@
   font-size: clamp(30px, 3.2vw, 48px); max-width: 20ch; line-height: 1.15; letter-spacing: -.01em; }
 .slogan-swap { display: grid; align-items: start; }
 .slogan-swap > span > .rise-line { display: block; }
-@media (max-width: 767px) { .story-hero .story-h.story-slogan { font-size: 26px; max-width: 15ch; } }
+@media (max-width: 767px) { .story-hero .story-h.story-slogan { font-size: 26px; max-width: 19ch; } }
 /* desktop: the stats strip sits in the white space under the branch, on the far side from the words */
 @media (min-width: 1024px) {
   .story-hero .story-stats { position: absolute; z-index: 20; top: auto; height: auto; margin: 0;
     inset-inline-end: clamp(40px, 7vw, 120px); bottom: clamp(100px, 15vh, 170px); }
 }
+/* phones: the partner names in two even lines, none left alone */
+@media (max-width: 600px) { .story-hero .story-strip { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font-size: 10.5px; gap: 6px 12px; } }
