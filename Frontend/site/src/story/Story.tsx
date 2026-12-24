@@ -292,7 +292,7 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
               )}
             </h1>
           </div>
-          <ul className="story-stats">{t.stats.map(([b, s2]) => <li key={s2}><b>{b}</b><span>{s2}</span></li>)}</ul>
+          <ul className="story-stats">{t.stats.map(([b, s2]) => <li key={s2}><b>{b}</b><span>{s2.replace(/Sentinel-2/g, "Sentinel\u20112")}</span></li>)}</ul>
           <div className="story-foot">
             <div className="story-lead">
               <p className="story-p">{t.lead}</p>

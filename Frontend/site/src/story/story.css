@@ -310,3 +310,23 @@
 :root[data-theme="dark"] #pricing .plan-top { min-height: 30px; }
 /* the first scene: the same living branch at night (never dead wood); the moving light is the sunrise */
 .lamp-img.lamp-dim { filter: brightness(.32) saturate(.7); }
+
+/* phone hero: short headline, one tidy stats strip, the buttons — no lead paragraph over the branch */
+@media (max-width: 767px) {
+  .story-hero .story-ey { max-width: 22ch; }
+  .story-hero .story-h { font-size: 34px; max-width: 8.5ch; line-height: 1.02; }
+  .story-hero .story-p { display: none; }
+  .story-hero .story-lead .sbtns { margin-top: 0; }
+  .story-hero .sbtn { height: 44px; padding: 0 18px; font-size: 14px; }
+  .story-hero .story-strip { font-size: 11px; gap: 6px 16px; }
+  .story-stats { gap: 0; margin-top: 18px; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.13);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .story-stats li { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px 6px;
+    background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .story-stats li + li { border-inline-start: 1px solid rgba(255,255,255,.13); }
+  :lang(ar) .story-stats li { text-align: center; }
+  .story-stats b { font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .story-stats span { margin-top: 4px; font-size: 10.5px; line-height: 1.3; max-width: 12ch; text-wrap: balance; }
+}
+/* Arabic phone: the headline sits on the right, so the branch grows from the left */
+@media (max-width: 767px) { [dir="rtl"] .story-hero .lamp-scene { transform: scaleX(-1); } }
