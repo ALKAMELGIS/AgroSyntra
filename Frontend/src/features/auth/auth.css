@@ -189,3 +189,5 @@ html .auth-foot { margin-top: 24px; }
 @media (min-width: 1021px) {
   html .auth-photo { width: max(116vw, calc((100vh + 11vw + 24px) * 1400 / 791)); height: auto; aspect-ratio: 1400 / 791; -webkit-mask-image: none; mask-image: none; }
 }
+/* no falling petals or dry flowers drifting over the page here: they read as blur */
+.auth-petals { display: none; }

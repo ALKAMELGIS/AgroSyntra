@@ -75,7 +75,7 @@ export function startBloom(canvas: HTMLCanvasElement, urls: BloomUrls, opt: Bloo
   const pcv = opt.petals ?? canvas, pctx = opt.petals ? opt.petals.getContext("2d") : ctx;
   if (!ctx || !pctx) return () => {};
   const reduced = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const petals: Petal[] = [];
   const fallen: Fallen[] = [];
   const dropped = new Map<number, number>(); // flower → the last cycle in which it fell
@@ -177,6 +177,7 @@ export function startBloom(canvas: HTMLCanvasElement, urls: BloomUrls, opt: Bloo
     const { k, ox, oy } = opt.fit(cw, ch, meta.w, meta.h);
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx!.clearRect(0, 0, cw, ch);
+    ctx!.imageSmoothingQuality = "high";
     ctx!.drawImage(bare, ox, oy, meta.w * k, meta.h * k);
     meta.flowers.forEach((f, i) => {
       const st = reduced ? { sc: 1, a: 1, ang: 0, p: 0.3, cycle: 0, dry: 0, sag: 0, on: true } : flowerState(i, f, t);
