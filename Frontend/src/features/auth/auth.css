@@ -164,3 +164,24 @@ html .auth-photo.live { background-image: none; }
 .welcome-choices b { font-size: 15px; font-weight: 600; margin-top: 8px; }
 .welcome-choices span { font-size: 13px; color: var(--text-3); }
 @media (max-width: 520px) { .welcome-choices { grid-template-columns: 1fr; } .welcome-card { padding: 22px; } }
+
+/* no haze over the branch; the headline on clear space, in the slogan face */
+html .auth-hero::after, html .auth-hero::before { display: none; }
+html .auth-hero-copy { top: 112px; bottom: auto; }
+html .auth-hero h1 { font-family: "IBM Plex Sans Arabic", var(--font), sans-serif; font-weight: 500; font-size: clamp(30px, 3vw, 46px); line-height: 1.12; letter-spacing: -.01em; }
+html .auth-hero h1 span { color: #1E6B47; }
+html[data-theme="dark"] .auth-hero h1 span { color: #3FA36E; }
+html .auth-foot { margin-top: 24px; }
+.auth-card .auth-legal { font-size: 12px; line-height: 1.5; }
+/* tablet and phone: the whole branch from the top edge of the screen, its foot under the card, a small headline in the clear corner */
+@media (max-width: 1020px) {
+  html .auth-hero-copy { display: block; top: 70px; inset-inline-start: clamp(16px, 5vw, 40px); }
+  html .auth-hero h1 { font-size: 16px; line-height: 1.3; }
+  html .auth-photo, html[dir="rtl"] .auth-photo { top: 0; left: 0; right: 0; width: 100%; -webkit-mask-image: none; mask-image: none; }
+  html .auth-card { margin-top: calc(56.5vw - 56px); }
+}
+@media (min-width: 640px) and (max-width: 1020px) {
+  html .auth-card { margin-top: calc(56.5vw - 56px); } html .auth-hero h1 { font-size: 20px; }
+  /* the card is narrower than the screen here: the picture's lower edge softens into the page beside it */
+  html .auth-photo, html[dir="rtl"] .auth-photo { -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, #000 86%, transparent 100%); }
+}
