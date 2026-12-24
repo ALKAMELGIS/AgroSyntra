@@ -294,8 +294,10 @@ export function StoryHero({ lang, links }: { lang: Lang; links: StoryLinks }) {
           </div>
           <ul className="story-stats">{t.stats.map(([b, s2]) => <li key={s2}><b>{b}</b><span>{s2}</span></li>)}</ul>
           <div className="story-foot">
-            <p className="story-p">{t.lead}</p>
-            <Buttons primary={{ href: links.start, label: t.start }} secondary={{ href: links.demo, label: t.demo, ext: true }} />
+            <div className="story-lead">
+              <p className="story-p">{t.lead}</p>
+              <Buttons primary={{ href: links.start, label: t.start }} secondary={{ href: links.demo, label: t.demo, ext: true }} />
+            </div>
             <ul className="story-strip" dir="ltr">{t.strip.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
         </div>

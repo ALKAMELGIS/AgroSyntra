@@ -5,10 +5,14 @@
   --ink: #14150f;
 }
 :root[data-theme="light"] .story, :root[data-theme="light"] .story-cards { background: var(--pearl); color: var(--ink); }
-:root[data-theme="light"] .lamp-shade { background: linear-gradient(90deg, rgba(250,250,249,.94) 0%, rgba(250,250,249,.78) 30%, rgba(250,250,249,0) 56%); }  /* pearl behind the words, the branch free on the right */
-[dir="rtl"]:root[data-theme="light"] .lamp-shade, :root[data-theme="light"][dir="rtl"] .lamp-shade { background: linear-gradient(270deg, rgba(250,250,249,.94) 0%, rgba(250,250,249,.78) 30%, rgba(250,250,249,0) 56%); }
-@media (max-width: 767px) { :root[data-theme="light"] .lamp-shade { background: linear-gradient(180deg, rgba(250,250,249,.85) 0%, rgba(250,250,249,.4) 40%, rgba(250,250,249,.85) 70%, rgba(250,250,249,.95) 100%); } }
-:root[data-theme="light"] .lamp-glow { background: radial-gradient(circle calc(var(--r, 0px) * 1.2) at var(--sx, 50%) var(--sy, 44%), rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 70%); }
+/* by day there is no haze: the branch keeps its colour, words sit on clear glass panes like the stats */
+:root[data-theme="light"] .lamp-shade, :root[data-theme="light"] .lamp-glow { background: none; }
+:root[data-theme="light"] .story-lead { width: fit-content; max-width: 560px; padding: 20px 24px; margin-inline-start: -24px; border-radius: 20px;
+  background: rgba(250,250,249,.82); border: 1px solid rgba(255,255,255,.9); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 1px 2px rgba(20,21,15,.05), 0 24px 48px -28px rgba(20,21,15,.35); }
+:root[data-theme="light"] .story-hero .story-strip { width: fit-content; padding: 8px 20px; margin-inline-start: -20px; border: 1px solid rgba(255,255,255,.9); border-radius: 999px;
+  background: rgba(250,250,249,.8); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+@media (max-width: 767px) { :root[data-theme="light"] .story-lead { width: auto; margin-inline: -12px; padding: 16px; } :root[data-theme="light"] .story-hero .story-strip { width: auto; border-radius: 16px; margin-inline: -12px; padding: 10px 16px; } }
 :root[data-theme="light"] .lamp-img { filter: drop-shadow(0 30px 40px rgba(40,36,25,.22)); }
 :root[data-theme="light"] .story-ey { color: rgba(20,21,15,.55); }
 :root[data-theme="light"] .story-h { color: var(--ink); }
@@ -85,11 +89,7 @@
 :root[data-theme="light"] #pricing .plan .btn-glass:hover, :root[data-theme="light"] .nav .btn-glass:hover, :root[data-theme="light"] .sc-nav button:hover { background: #fff; border-color: rgba(20,21,15,.18); }
 :root[data-theme="light"] #pricing .toggle button[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, rgba(38,40,36,.9), rgba(14,15,12,.94)); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
 
-/* pricing, light: real glass needs something behind it — soft sage and mist light under the cards, frosted panes over it */
 :root[data-theme="light"] #pricing { position: relative; isolation: isolate; }
-:root[data-theme="light"] #pricing::before { content: ""; position: absolute; z-index: -1; inset: 30% 4% 4%; pointer-events: none; filter: blur(60px);
-  background: radial-gradient(28% 45% at 22% 55%, rgba(30,107,71,.24), transparent 70%), radial-gradient(30% 50% at 62% 45%, rgba(120,160,190,.24), transparent 70%),
-    radial-gradient(26% 40% at 86% 62%, rgba(214,196,160,.28), transparent 70%); }
 :root[data-theme="light"] #pricing .plan {
   background: linear-gradient(160deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.42) 48%, rgba(255,255,255,.62) 100%);
   border: 1px solid rgba(255,255,255,.9); outline: 1px solid rgba(20,21,15,.06); outline-offset: -2px;
@@ -99,5 +99,4 @@
   background: linear-gradient(115deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 68%, rgba(255,255,255,.25) 100%); }
 :root[data-theme="light"] #pricing .plan > * { position: relative; z-index: 1; }
 :root[data-theme="light"] #pricing .plan.featured { border-color: rgba(30,107,71,.5); outline-color: rgba(255,255,255,.7); }
-/* by day the dimmed branch is a pale morning haze; the light brings its colour */
-:root[data-theme="light"] .lamp-img.lamp-dim { filter: grayscale(.75) brightness(1.08) opacity(.55) drop-shadow(0 30px 40px rgba(40,36,25,.12)); }
+:root[data-theme="light"] .lamp-img.lamp-dim { filter: saturate(.9) drop-shadow(0 30px 40px rgba(40,36,25,.14)); }
