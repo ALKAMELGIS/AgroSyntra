@@ -344,3 +344,8 @@
 .slogan-swap { display: grid; align-items: start; }
 .slogan-swap > span > .rise-line { display: block; }
 @media (max-width: 767px) { .story-hero .story-h.story-slogan { font-size: 26px; max-width: 15ch; } }
+/* desktop: the stats strip sits in the white space under the branch, on the far side from the words */
+@media (min-width: 1024px) {
+  .story-hero .story-stats { position: absolute; z-index: 20; top: auto; height: auto; margin: 0;
+    inset-inline-end: clamp(40px, 7vw, 120px); bottom: clamp(100px, 15vh, 170px); }
+}
