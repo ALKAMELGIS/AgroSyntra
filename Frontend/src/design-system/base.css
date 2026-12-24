@@ -226,6 +226,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* a dialog about something on the map (naming a just-drawn field): the map stays sharp and visible, the dialog sits aside */
 .modal-backdrop.modal-side { background: rgba(10, 12, 11, 0.08); backdrop-filter: none; -webkit-backdrop-filter: none; place-items: start end; padding: 72px 72px 16px; }
 @media (max-width: 720px) { .modal-backdrop.modal-side { place-items: end center; padding: 16px; } }
+/* compact: a small card under the map's top chips, clear of the map controls; a bottom sheet on phones */
+.modal-backdrop.modal-side { padding: 72px 76px 16px; }
+.modal-side .modal { width: min(340px, 100%); padding: 18px 18px 16px; border-radius: 16px; }
+.modal-side .modal .modal-title, .modal-side .modal h2 { font-size: 17px; }
+.modal-side .modal .grid-2 { gap: 10px; }
+@media (max-width: 720px) {
+  .modal-backdrop.modal-side { place-items: end stretch; padding: 0 0 calc(64px + env(safe-area-inset-bottom)); }
+  .modal-side .modal { width: 100%; max-height: 70vh; border-radius: 18px 18px 0 0; }
+}
 .modal { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--glass-border); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); padding: var(--s-6); animation: rise var(--motion-slow) var(--motion-ease); }
 .modal-wide { width: min(960px, 100%); }
 
