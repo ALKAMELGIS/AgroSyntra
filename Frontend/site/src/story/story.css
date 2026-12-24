@@ -330,3 +330,10 @@
 }
 /* Arabic phone: the headline sits on the right, so the branch grows from the left */
 @media (max-width: 767px) { [dir="rtl"] .story-hero .lamp-scene { transform: scaleX(-1); } }
+
+.story-stats .st-short { display: none; }
+@media (max-width: 767px) {
+  .story-stats li { justify-content: flex-start; }
+  .story-stats .st-long { display: none; }
+  .story-stats .st-short { display: block; white-space: nowrap; max-width: none; }
+}
