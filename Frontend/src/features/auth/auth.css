@@ -185,3 +185,7 @@ html .auth-foot { margin-top: 24px; }
   /* the card is narrower than the screen here: the picture's lower edge softens into the page beside it */
   html .auth-photo, html[dir="rtl"] .auth-photo { -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, #000 86%, transparent 100%); }
 }
+/* desktop: the whole branch, no fade — the picture runs past the bottom of the screen, so its edge is never seen */
+@media (min-width: 1021px) {
+  html .auth-photo { width: max(116vw, calc((100vh + 11vw + 24px) * 1400 / 791)); height: auto; aspect-ratio: 1400 / 791; -webkit-mask-image: none; mask-image: none; }
+}
