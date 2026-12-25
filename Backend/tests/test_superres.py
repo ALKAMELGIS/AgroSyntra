@@ -70,6 +70,6 @@ def test_field_at_5m_is_charged_once_and_served(client, make_account, fake_senti
     assert client.get("/api/v1/billing", headers=a.h).json()["wallet"]["balance"] == after
     five = client.post(f"/api/v1/fields/{fid}/superres", headers=a.h, json={**body, "resolution": 5})
     assert five.status_code == 200, five.text
-    assert five.json()["resolution_m"] == 5 and five.json()["image_url"].endswith("resolution=5")
+    assert five.json()["resolution_m"] == 5 and five.json()["image_url"].split("&g=")[0].endswith("resolution=5")
     info = client.get("/api/v1/superres/info", headers=a.h).json()
     assert info["available"] is True and info["credits"] == 2 and info["model"]["licence"] == "Apache-2.0"

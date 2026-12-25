@@ -308,6 +308,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
 
     return clearOverlay;
   }, [
+    field.geom_updated_at,
     mapLayer,
     activeIndex,
     statusDrivesObs,

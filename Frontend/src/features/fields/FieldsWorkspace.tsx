@@ -152,7 +152,7 @@ export default function FieldsWorkspace() {
   const [detailTab, setDetailTab] = useState<FieldDetailTab | undefined>(() => (new URLSearchParams(window.location.search).get("tab") as FieldDetailTab | null) ?? undefined);
   const [fit, setFit] = useState<{ key: string; bbox: [number, number, number, number] } | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [contrast, setContrast] = useLocalState("ags.ix.contrast.v4", true); // Contrast is the default view everywhere
+  const [contrast, setContrast] = useLocalState("ags.ix.contrast.v5", false); // the index on its own scale by default; Contrast is the second choice
   const [imageRes, setImageRes] = useLocalState<ImageRes>("ags.ix.res.v1", 2.5);
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
@@ -169,7 +169,7 @@ export default function FieldsWorkspace() {
   const rotation = false;
 
   // farm map (OneSoil "Filling" / "Value")
-  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v5", { index: "ndwi", contrast: true });
+  const [farmFill, setFarmFill] = useLocalState<FarmFill>("ags.ws.fill.v6", { index: "ndwi", contrast: false });
   const [farmValue, setFarmValue] = useLocalState<FarmValue>("ags.ws.value", "none");
   const liveCfg = useLiveConfig();
   const overviewIx = farmFill.index ?? "ndvi";
@@ -199,6 +199,13 @@ export default function FieldsWorkspace() {
 
   const all = useMemo(() => fields.data ?? [], [fields.data]);
   const selected = all.find((f) => f.id === fieldId) ?? null;
+  // the open field's boundary changed: the date on show belonged to the old shape's analysis — pick again
+  const geomSeen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const g = selected?.geom_updated_at ?? null;
+    if (geomSeen.current !== undefined && geomSeen.current !== g && selected) setActiveObservation(null);
+    geomSeen.current = selected ? g : undefined;
+  }, [selected?.id, selected?.geom_updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const scoped = useMemo(() => all.filter((f) => !farmId || f.farm_id === farmId), [all, farmId]);
   const [agentHl, setAgentHl] = useState<Set<string>>(() => new Set());
   const ghByField = useMemo(() => new Map((ghMode ? ghs.data ?? [] : []).map((g) => [g.field_id, g])), [ghMode, ghs.data]);

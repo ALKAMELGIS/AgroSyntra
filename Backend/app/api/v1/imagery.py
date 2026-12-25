@@ -164,9 +164,14 @@ class SuperResIn(AnalysisIn):
     resolution: float = PField(default=2.5, description="2.5 (blue/green/red/NIR layers) or 5 m (all bands)")
 
 
-def _sr_key(org_id, field_id, scene_id: str, index: str, res: float = 5.0) -> str:
-    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in f"{scene_id}-{index}-{res:g}m")
+def _sr_key(org_id, field_id, scene_id: str, index: str, res: float = 5.0, gv: str = "") -> str:
+    """`gv`: the boundary version — a picture made for an older boundary is never served for the new one."""
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in f"{scene_id}-{index}-{res:g}m{('-g' + gv) if gv else ''}")
     return f"orgs/{org_id}/superres/{field_id}/{safe}"
+
+
+def _gv(f: Field) -> str:
+    return f.geom_updated_at.strftime("%Y%m%d%H%M%S") if f.geom_updated_at else ""
 
 
 @router.get("/superres/info")
@@ -186,8 +191,8 @@ def superres_analysis(field_id: uuid.UUID, body: SuperResIn, ctx: OrgContext = D
     billing.require_feature(ctx.db, ctx.org.id, indices.feature_for(body.index), user=ctx.user)
     need = list(indices.COMPOSITES[body.index]) if body.index in indices.COMPOSITES else list(indices.INDEX_BANDS[body.index])
     res = superres.model_for(need, body.resolution)
-    key = _sr_key(ctx.org.id, f.id, body.scene_id, body.index, res)
-    base = f"/api/v1/fields/{f.id}/superres/image?scene_id={body.scene_id}&index={body.index}&resolution={res:g}"
+    key = _sr_key(ctx.org.id, f.id, body.scene_id, body.index, res, _gv(f))
+    base = f"/api/v1/fields/{f.id}/superres/image?scene_id={body.scene_id}&index={body.index}&resolution={res:g}&g={_gv(f)}"
     with _analysis_lock(f"sr:{f.id}:{body.scene_id}:{body.index}"):
         if storage.exists(f"{key}.json") and storage.exists(f"{key}.png"):
             urls = {"image_url": base, "contrast_url": f"{base}&stretch=contrast" if storage.exists(f"{key}-c.png") else None}
@@ -206,9 +211,9 @@ def superres_analysis(field_id: uuid.UUID, body: SuperResIn, ctx: OrgContext = D
 
 @router.get("/fields/{field_id}/superres/image")
 def superres_image(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read)),
-                   stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$"), resolution: float = 5.0):
-    get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
-    key = _sr_key(ctx.org.id, field_id, scene_id, index, resolution)
+                   stretch: str = Query(default="absolute", pattern="^(absolute|contrast)$"), resolution: float = 5.0, g: str | None = None):
+    f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
+    key = _sr_key(ctx.org.id, field_id, scene_id, index, resolution, _gv(f))
     path = f"{key}-c.png" if stretch == "contrast" and storage.exists(f"{key}-c.png") else f"{key}.png"
     if not storage.exists(path):
         raise BadRequest("No 5 m image yet for this date")

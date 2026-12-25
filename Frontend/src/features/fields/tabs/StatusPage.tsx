@@ -155,7 +155,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
     let live = true;
     superResOf(field.id, cur.scene_id, cur.index, imageRes).then((r) => { if (live) setSr(r); }).catch(() => undefined);
     return () => { live = false; };
-  }, [imageRes, field.id, cur?.scene_id, cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [imageRes, field.id, cur?.id, cur?.scene_id, cur?.index, field.geom_updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const idxSrc = usePath(sr ? (contrast && sr.contrast_url ? sr.contrast_url : sr.image_url) : cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
   // the index of this date as live tiles (as the main map streams it): shown at once and whenever the stored picture is
   // not there (a date not analysed yet, a picture still loading or that failed to load)

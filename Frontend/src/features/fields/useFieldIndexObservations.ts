@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, ApiError, type Observation } from "@/lib/api";
 import type { FieldIndex } from "./indices";
+import { forgetSuperRes } from "./superres";
 
 /**
  * All stored index observations of a field — ONE request shared by every consumer (map layer, timeline dock,
@@ -121,4 +122,15 @@ export function useFieldIndexObservations(fieldId: string | null) {
     reloadIndex: (_ix: FieldIndex) => { void reloadSilent(); },
     upsert: (o: Observation) => { if (fieldId) upsertObservation(fieldId, o); },
   };
+}
+
+/** The boundary changed: the stored observations described the old shape (the server dropped them). Empty the list
+ *  now and read it again as the new shape's analysis lands (the server scans it right after the save). */
+export function refreshFieldObservations(fieldId: string) {
+  forgetSuperRes(fieldId);
+  const e = store.get(fieldId);
+  if (e) set(e, { data: [] });
+  void cachePut(fieldId, []);
+  void load(fieldId, true);
+  for (const s of [15, 40, 90, 180]) window.setTimeout(() => void load(fieldId, true), s * 1000);
 }

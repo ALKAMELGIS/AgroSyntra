@@ -1,4 +1,5 @@
 import { currentLang, t } from "@/lib/i18n";
+import { refreshFieldObservations } from "./useFieldIndexObservations";
 import { Floating } from "@/design-system/Floating";
 import { useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ArrowLeft, Database, Download, Droplets, FileDown, FileText, FlaskConical, Gauge, Grid3x3, Tractor, Wheat, Map as MapIcon, MoreHorizontal, Pencil, Scissors, Shapes, Shovel, Trash2, Upload, X } from "lucide-react";
@@ -144,7 +145,7 @@ export function FieldDetail({ field, fields, seasons, farms, groups, startTab, o
         try {
           await api(`/fields/${field.id}`, { method: "PATCH", body: { geometry: g } });
           setTool(null);
-          toast("Boundary saved — satellite statistics will be recomputed for the new shape");
+          refreshFieldObservations(field.id); toast("Boundary saved — satellite statistics will be recomputed for the new shape");
           onChanged();
         } catch (e) { toast(errorMessage(e), true); }
       },

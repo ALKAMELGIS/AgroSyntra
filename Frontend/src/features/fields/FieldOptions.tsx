@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { refreshFieldObservations } from "./useFieldIndexObservations";
 import { Archive, ArchiveRestore, CheckSquare, ChevronRight, Copy, Download, Eye, EyeOff, FolderInput, MapPin, Palette, Pencil, Plus, RotateCcw, Shapes,
   SlidersHorizontal, Star, Trash2, Type, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -42,7 +43,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
     c.setTool({
       kind: "edit", label: `Editing ${f.name}`, geometry: f.geometry, fieldId: f.id,
       onSave: async (g) => {
-        try { await api(`/fields/${f.id}`, { method: "PATCH", body: { geometry: g } }); c.setTool(null); toast("Boundary saved — satellite statistics will be recomputed for the new shape"); c.onChanged(); }
+        try { await api(`/fields/${f.id}`, { method: "PATCH", body: { geometry: g } }); c.setTool(null); refreshFieldObservations(f.id); toast("Boundary saved — satellite statistics will be recomputed for the new shape"); c.onChanged(); }
         catch (e) { toast(errorMessage(e), true); }
       },
     });

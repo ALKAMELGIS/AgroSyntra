@@ -15,3 +15,8 @@ export function superResOf(fieldId: string, sceneId: string, index: string, reso
   return p;
 }
 
+
+/** The boundary changed: forget the field's enhanced pictures (they were cut to the old shape). */
+export function forgetSuperRes(fieldId: string) {
+  for (const k of [...srCache.keys()]) if (k.startsWith(`${fieldId}:`)) srCache.delete(k);
+}
