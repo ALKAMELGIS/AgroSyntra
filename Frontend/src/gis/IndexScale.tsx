@@ -177,3 +177,19 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
 }
 
 const fmtHa = (v: number) => (v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ""));
+
+/** The farm map with each field in its own index: one row per index shown — its scale and the fields drawn in it. */
+export function MixedIndexLegend({ groups }: { groups: { ix: FieldIndex; names: string[] }[] }) {
+  const ar = currentLang() === "ar";
+  return (
+    <div className="wx-hlegend ix-legend ix-legend--b ix-legend--mixed" aria-label={ar ? "مفتاح المؤشرات" : "Indices on the map"}>
+      {groups.map(({ ix, names }) => (
+        <div key={ix} className="ix-mixed-row">
+          <b>{INDEX_INFO[ix].label}</b>
+          <span className="ix-legend-bar" dir="ltr"><IndexScale ix={ix} /></span>
+          <small className="truncate" title={names.join(", ")}>{names.join(" · ")}</small>
+        </div>
+      ))}
+    </div>
+  );
+}

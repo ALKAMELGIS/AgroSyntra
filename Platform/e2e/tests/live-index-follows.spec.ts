@@ -5,6 +5,7 @@ import { login } from "./helpers";
 // the map's picker and top chip, in the Status index card (with the index's own words, not vegetation words), and
 // in the field list's value.
 test("a field's chosen index drives the map, the Status card and the field list", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "phones open a field from the Fields tab; covered on desktop and tablet");
   await login(page);
   const id = await page.evaluate(async () => {
     const s = JSON.parse(localStorage.getItem("ags.session")!);
@@ -12,6 +13,8 @@ test("a field's chosen index drives the map, the Status card and the field list"
     return (Array.isArray(r) ? r : r.items).find((x: { name: string }) => x.name === "Pivot 2").id;
   });
   await page.evaluate((id) => localStorage.setItem("ags.fieldView.v1", JSON.stringify({ [id]: { index: "mndwi", value: -0.39, contrast: false } })), id);
+  // the field list follows the map: with "Each field its own index" a field shows its own reading
+  await page.evaluate(() => localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, mode: "own" })));
   await page.reload();
   await expect(page.locator(".wx-row-num").filter({ hasText: "-0.39" }).first()).toHaveAttribute("title", /^MNDWI/, { timeout: 20000 });
   await page.getByText("Pivot 2", { exact: true }).first().click();
