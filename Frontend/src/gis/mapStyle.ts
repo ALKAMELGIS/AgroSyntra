@@ -47,12 +47,12 @@ export function applyBasemap(map: MlMap, basemapId: string): boolean {
 /** Zone palette, low → high: the same ColorBrewer RdYlGn steps as the index colour standard (red weak, green strong), so a
  *  zone, its row in a table, its legend chip and the report cards always share one colour. */
 const ZONE_PALETTES: Record<number, string[]> = {
-  2: ["#D73027", "#1A9850"],
-  3: ["#D73027", "#FEE08B", "#1A9850"],
-  4: ["#D73027", "#FC8D59", "#91CF60", "#1A9850"],
-  5: ["#D73027", "#FC8D59", "#FEE08B", "#91CF60", "#1A9850"],
-  6: ["#D73027", "#FC8D59", "#FEE08B", "#D9EF8B", "#91CF60", "#1A9850"],
-  7: ["#D73027", "#FC8D59", "#FEE08B", "#D9EF8B", "#91CF60", "#1A9850", "#006837"],
+  2: ["#C0161C", "#00632E"],
+  3: ["#C0161C", "#FFD21F", "#00632E"],
+  4: ["#C0161C", "#F26A1B", "#5CBF2A", "#00632E"],
+  5: ["#C0161C", "#F26A1B", "#FFD21F", "#5CBF2A", "#00632E"],
+  6: ["#C0161C", "#F26A1B", "#FFD21F", "#A9D63A", "#5CBF2A", "#00632E"],
+  7: ["#C0161C", "#F26A1B", "#FFD21F", "#A9D63A", "#5CBF2A", "#00632E", "#004A22"],
 };
 
 export function zonePalette(n: number): string[] {

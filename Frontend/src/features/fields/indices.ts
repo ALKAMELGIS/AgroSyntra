@@ -233,7 +233,7 @@ export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boo
 }
 
 /** Part of every index tile address: a new colour standard must never be served from tiles the browser kept. */
-export const COLOUR_STANDARD = "c3";
+export const COLOUR_STANDARD = "c4"; // c4: vigour classes in deeper colours
 
 
 /** How finely Classes divides an index: 5 named classes, or 10 / 15 in the same colours for a closer look. */

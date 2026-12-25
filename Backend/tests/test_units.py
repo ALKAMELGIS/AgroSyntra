@@ -596,7 +596,7 @@ def test_every_index_is_drawn_in_colorbrewer_classes():
 
     pals = ic.table()["palettes"]
     five = pals["RdYlGn5"]["colors"]
-    assert five == ["#D73027", "#FC8D59", "#FEE08B", "#91CF60", "#1A9850"]
+    assert five == ["#C0161C", "#F26A1B", "#FFD21F", "#5CBF2A", "#00632E"]  # vigour: the deeper RdYlGn of colour standard c4
     for ix in indices.INDEX_DEFS:
         sc = ic.scheme(ix)
         assert sc and sc["palette"].endswith("5") and sc["palette"] in pals and sc["n"] == 5, ix
