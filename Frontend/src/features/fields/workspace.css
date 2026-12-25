@@ -2813,3 +2813,52 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 .ixc-area { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ixc-area i { width: 10px; height: 10px; border-radius: 3px; }
 .ixc-area b { color: var(--text); font-weight: 600; }
+
+/* ── Phone field sheet (design 1): one sheet — name, dates, index row (index ▾ · scale · 5 · 10 · 15), hectares per
+   class, then the pages. The dock is the top of the sheet; the sheet's own name row steps aside while it is there. */
+.ixd-ph-head, .ixd-ha { display: none; }
+@media (max-width: 520px) {
+  /* the sheet keeps only the pages row; the dock sits right on it, the same solid surface, so they read as one sheet */
+  .wx.wx--dock { --ph-dock: 200px; --wx-peek-h: 64px; }
+  .wx--dock .wx-detail[data-sheet="peek"] .fdx-head, .wx--dock .wx-detail[data-sheet="peek"] .fdx-handle { display: none; }
+  .wx--dock .wx-detail[data-sheet="peek"] { border-radius: 0; border-top: 0; box-shadow: none; background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; padding-top: 4px; }
+  .wx.wx--dock.wx--sheet-peek .ixd { left: 0; right: 0; bottom: var(--wx-peek-h); height: var(--ph-dock); z-index: 46;
+    display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 4px; border-radius: 18px 18px 0 0; background: var(--surface);
+    box-shadow: 0 -8px 24px rgba(14, 18, 16, .18); backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); }
+  .wx--sheet-peek .ixd-ph-head { display: flex; align-items: center; gap: 8px; position: relative; padding-top: 10px; min-width: 0; }
+  .ixd-ph-grip { position: absolute; top: 0; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border-strong, rgba(127,127,127,.35)); }
+  .ixd-ph-head b { font-size: 16px; font-weight: 600; flex: none; max-width: 50%; }
+  .ixd-ph-sub { flex: 1; font-size: 12px; color: var(--text-3); }
+  .ixd-ph-close { flex: none; width: 32px; height: 32px; min-height: 0; min-width: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); display: grid; place-items: center; }
+  /* dates: small thumbnails, the chosen one solid */
+  .wx--sheet-peek .ixd .ixd-strip { gap: 6px; padding: 0; margin: 0; background: none; }
+  .wx--sheet-peek .ixd .ixd-card { width: 54px; height: 62px; min-height: 0; padding: 4px 2px; margin: 0; gap: 2px; border-radius: 10px; border: 0;
+    background: var(--surface-sunken); color: var(--text); box-shadow: none; transform: none; }
+  .wx--sheet-peek .ixd .ixd-card.is-on { background: var(--text); color: var(--surface); outline: 0; }
+  .wx--sheet-peek .ixd .ixd-card .ixd-thumb { height: 34px; }
+  .wx--sheet-peek .ixd .ixd-card .ixd-val { display: none; }
+  .wx--sheet-peek .ixd .ixd-card .ixd-date { font-size: 10px; font-weight: 600; }
+  /* index row and hectares */
+  .wx--sheet-peek .ixd .ixd-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .wx--sheet-peek .ixd .ixd-bar > :not(.ixd-pick):not(.ixd-legend):not(.ixd-ha):not(:has(.ixd-pick)) { display: none; }
+  .wx--sheet-peek .ixd .ixd-legend { gap: 8px; min-width: 0; }
+  .wx--sheet-peek .ixd .ixd-legend > .num, .wx--sheet-peek .ixd .ixd-legend .ix-filter-chip { display: none; }
+  .wx--sheet-peek .ixd .ixd-legend .ix-scale { height: 6px; }
+  .wx--sheet-peek .ixd .ixd-ha { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; height: 24px; align-items: center; }
+  .ixd-ha span { display: flex; flex-direction: column; line-height: 1.05; }
+  .ixd-ha b { font-size: 11.5px; font-weight: 600; }
+  .ixd-ha small { font-size: 9px; color: var(--text-3); }
+  .ixd-ha-tick { font-size: 10.5px; color: var(--text-3); }
+}
+@media (max-width: 520px) {
+  .wx--sheet-peek .ixd .ixd-legend .ix-scale.is-interactive { height: 8px; gap: 0; border-radius: 99px; overflow: hidden; }
+  .wx--sheet-peek .ixd .ixd-legend .ix-scale.is-interactive .ix-scale-band { border-radius: 0; box-shadow: none; padding: 0; }
+}
+@media (max-width: 520px) {
+  .wx--sheet-peek .ixd .ixd-bar > .ixd-pick, .wx--sheet-peek .ixd .ixd-bar > :has(.ixd-pick) { grid-column: 1; grid-row: 1; }
+  .wx--sheet-peek .ixd .ixd-bar > .ixd-legend { grid-column: 2; grid-row: 1; }
+  .wx--sheet-peek .ixd .ixd-bar > .ixd-ha { grid-column: 2; grid-row: 2; padding-inline-end: 76px; }
+  .wx--sheet-peek .ixd .ixd-pick-btn { height: 32px; min-height: 0; padding: 0 10px; font-size: 13px; }
+}
+@media (max-width: 520px) { .wx--sheet-peek .ixd .ixd-strip { -webkit-mask-image: none; mask-image: none; } }
+@media (max-width: 520px) { .wx--sheet-peek .ixd .ixd-card .ixd-date { color: inherit; opacity: .85; } .wx--sheet-peek .ixd .ixd-card.is-on .ixd-date { opacity: 1; } }

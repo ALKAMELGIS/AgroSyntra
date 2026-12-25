@@ -1,4 +1,5 @@
-import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Cloud, Loader2, BookmarkPlus, Lock, Sparkles, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/design-system/components";
 import { Floating } from "@/design-system/Floating";
@@ -10,7 +11,7 @@ import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { ClassDetailToggle, ClassFilterChip, IndexScale } from "@/gis/IndexScale";
 import { useClassFilter } from "@/gis/classFilter";
 import { contrastRange } from "@/lib/live";
-import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, indexPosition, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexColor, indexChipCss, indexPosition, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
 import { useFieldIndexObservations } from "./useFieldIndexObservations";
 import { PlayButton } from "./IndexPlayer";
 import { analyse, analysing, prefetchAnalyses, warmImage } from "./analyse";
@@ -171,6 +172,9 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
   };
 
   const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
+  const nav = useNavigate();
+  const phShares = activeObservation?.index === ix ? activeObservation.class_shares : null;
+  const phHa = phShares && phShares.length === (indexClasses(ix) ?? []).length ? phShares.map((x) => x * field.area_ha) : null;
   // Contrast spreads the classes over this image's own range: their hectares come from the image's pixels, asked for
   // once a class is chosen
   const cf = useClassFilter();
@@ -181,6 +185,13 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
 
   return (
     <div className="ixd" role="region" aria-label={`${info.label} by date`}>
+      {/* phones: the dock is the top of the field's sheet — its name first, then dates, index and hectares */}
+      <div className="ixd-ph-head">
+        <span className="ixd-ph-grip" aria-hidden />
+        <b className="truncate">{field.name}</b>
+        <span className="ixd-ph-sub truncate num">{field.crops?.[0]?.crop ?? (currentLang() === "ar" ? "بلا محصول" : "No crop")} · {field.area_ha.toFixed(1)} {currentLang() === "ar" ? "هـ" : "ha"}</span>
+        <button type="button" className="ixd-ph-close" aria-label={currentLang() === "ar" ? "إغلاق الحقل" : "Close the field"} onClick={() => nav("/fields")}><X size={18} /></button>
+      </div>
       <div className="ixd-strip" ref={strip} role="listbox" aria-label="Satellite dates">
         {onPlay && !comp && onPlay.count > 1 && <PlayButton onClick={onPlay.start} disabled={onPlay.preparing} />}
         {loading && Array.from({ length: 5 }, (_, i) => <span key={i} className="ixd-card ixd-card--ghost" />)}
@@ -223,6 +234,13 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
         )}
         {jobId ? <span className="ixd-loading num"><Loader2 size={13} className="ixd-spin-inline" /> {Math.round((job?.progress ?? 0) * 100)}%</span>
           : <span className="ixd-clouds"><i /> Clouds</span>}
+        {!comp && (
+          <div className="ixd-ha" dir="ltr">
+            {!contrast && detail === 5 && phHa
+              ? (indexClasses(ix) ?? []).map((c, i) => <span key={c.color} title={`${currentLang() === "ar" ? c.ar : c.en}`}><b className="num">{fmtHa(phHa[i])}</b><small>{currentLang() === "ar" ? "هـ" : "ha"}</small></span>)
+              : [0, 0.25, 0.5, 0.75, 1].map((t, i) => <span key={i} className="num ixd-ha-tick">{contrast ? (i === 0 ? "Min" : i === 4 ? "Max" : "") : (Number(info.range[0]) + (Number(info.range[1]) - Number(info.range[0])) * t).toFixed(2).replace(/\.?0+$/, "") || "0"}</span>)}
+          </div>
+        )}
         {onSaveLayer && (
           <button type="button" className="ixd-save" onClick={onSaveLayer} disabled={savingLayer} title="Save this map as a layer (Layers panel)">
             {savingLayer ? <Loader2 size={14} className="ixd-spin-inline" /> : <BookmarkPlus size={14} />}<span>Save layer</span>
@@ -348,3 +366,5 @@ function Reading({ ix, v }: { ix: FieldIndex; v: number | undefined }) {
     </span>
   );
 }
+
+const fmtHa = (v: number) => (v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ""));
