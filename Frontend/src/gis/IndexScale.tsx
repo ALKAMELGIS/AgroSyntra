@@ -136,7 +136,9 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
 /** A map legend for an index, one fixed size whatever the detail: name, 5 · 10 · 15, the scale, and under it the hectares
  *  of each class (5) or the scale's values (10 / 15). A class's name and range are on its column's tooltip; a tap shows
  *  only that class on the map. */
-export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void }) {
+export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail, exclude = [], fieldCount }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
+  /** fields drawn with a view of their own: not on this layer, so not in its hectares */ exclude?: string[];
+  /** how many fields this layer fills (named in the head, so the legend says whose it is) */ fieldCount?: number }) {
   const cl = indexClasses(ix); // Contrast: the same classes spread over each field's own range, numbered not named
   const [lo, hi] = INDEX_INFO[ix].range;
   const ar = currentLang() === "ar";
@@ -144,7 +146,7 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
   const cf = useClassFilter();
   const cfOn = cf.ix === ix ? cf.colors : [];
   const fine = !contrast && detail !== 5;
-  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && !contrast ? `/farm-class-areas?index=${ix}&mode=absolute${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast], { cache: true });
+  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && !contrast ? `/farm-class-areas?index=${ix}&mode=absolute${farmId ? `&farm_id=${farmId}` : ""}${exclude.length ? `&exclude=${exclude.join(",")}` : ""}` : null, [ix, farmId, contrast, exclude.join(",")], { cache: true });
   const classHa = areas.data?.classes_ha && cl && areas.data.classes_ha.length === cl.length ? areas.data.classes_ha : null;
   const [a, b] = [Number(lo), Number(hi)];
   return (
@@ -152,6 +154,7 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
       <div className="ix-legend-head">
         <strong>{INDEX_INFO[ix].label}
           <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={`${ar ? fam.ar : fam.en}${contrast ? (ar ? " · تباين" : " · Contrast") : ""}`}>?</Link></strong>
+        {fieldCount != null && <span className="ix-legend-whose num" title={ar ? "طبقة المزرعة: الحقول التي ليس لها مؤشر خاص" : "The farm layer: fields without an index of their own"}>{ar ? `المزرعة · ${fieldCount}` : `Farm · ${fieldCount}`}</span>}
         {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
         {contrast && <span className="ix-legend-fam">{ar ? "تباين" : "Contrast"}</span>}
       </div>

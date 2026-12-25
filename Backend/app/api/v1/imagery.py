@@ -595,7 +595,8 @@ def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str 
 
 @router.get("/farm-class-areas")
 async def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None,
-                           mode: str = Query(default="contrast", pattern="^(contrast|absolute)$")):
+                           mode: str = Query(default="contrast", pattern="^(contrast|absolute)$"),
+                           exclude: str | None = Query(default=None, max_length=4000)):
     """Hectares in each legend class of `index` over the fields the farm map fills: per field, its latest clear image's
     share of each class times the field's area (the same image and classes the map shows), summed. Absolute: the
     published classes; Contrast: each field's classes over its own range, as the map draws them."""
@@ -604,7 +605,9 @@ async def farm_class_areas(ctx: OrgContext = Depends(require(Perm.fields_read)),
     q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
     if farm_id:
         q = q.where(Field.farm_id == farm_id)
-    fields = {f.id: f for f in ctx.db.scalars(q)}
+    # fields drawn with a view of their own (another index or date) are not on this layer: leave them out
+    skip = {x.strip() for x in (exclude or "").split(",") if x.strip()}
+    fields = {f.id: f for f in ctx.db.scalars(q) if str(f.id) not in skip}
     latest = _latest_clear(ctx, list(fields), index)
     work = []  # (field, shares or None, scene, lo, hi)
     for fid, f in fields.items():

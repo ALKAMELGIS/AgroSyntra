@@ -556,6 +556,8 @@ export default function FieldsWorkspace() {
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // each field with a view of its own is drawn that way on the farm map (its index, date and scale), over the farm fill
   const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number }[]>([]);
+  // fields drawn with their own view (index, date) are off the farm layer: its legend names and counts the others
+  const ownViewIds = useMemo(() => mapFields.filter((f) => { const v = views[f.id]; return !!(v?.scene_id && v.index && INDEX_INFO[v.index]); }).map((f) => f.id), [mapFields, views]);
   const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
   useEffect(() => {
     if (!liveCfg) { setViewOverlays([]); return; }
@@ -752,7 +754,8 @@ export default function FieldsWorkspace() {
                     {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
                     <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
-                      detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })} /></div>
+                      detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })}
+                      exclude={ownViewIds} fieldCount={mapFields.length - ownViewIds.length} /></div>
                   </>
                 )}
                 <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />
