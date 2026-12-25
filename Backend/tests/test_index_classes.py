@@ -29,8 +29,10 @@ def test_published_breaks():
     assert ic.classify("ndvi", -0.1)["en"] == "Very sparse"  # below the range: the first class (0–0.2)
     assert ic.classify("ndvi", 0.05)["en"] == "Very sparse"
     assert ic.classify("ndvi", 0.3)["en"].startswith("Sparse")
-    assert ic.classify("ndvi", 0.65)["en"] == "Very healthy"
-    assert ic.classify("ndvi", 0.85)["en"] == "Dense canopy"
+    # NDVI's classes sit over 0.1–0.85 (edges 0.25 · 0.4 · 0.55 · 0.7), narrow where crops differ
+    assert ic.classify("ndvi", 0.5)["en"] == "Moderate"
+    assert ic.classify("ndvi", 0.65)["en"] == "Healthy"
+    assert ic.classify("ndvi", 0.85)["en"] == "Very healthy"
     assert ic.classify("ndmi", 0.05)["en"] == "Water stress"
     assert ic.classify("ndmi", 0.5)["en"] == "Very wet"
     assert ic.classify("msi", 1.5)["en"] == "High water stress"  # MSI: higher is drier

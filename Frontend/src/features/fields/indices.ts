@@ -85,7 +85,7 @@ const IX: Record<string, string[]> = Object.fromEntries(Object.entries(SCHEMES).
 
 type Info = { label: string; desc: string; formula: string; range: [string, string]; colors: string[]; group: IndexGroup; basic?: boolean };
 export const INDEX_INFO: Record<FieldIndex, Info> = {
-  ndvi: { label: "NDVI", desc: "Vegetation vigour", formula: "(B8 − B4) / (B8 + B4)", range: ["0.0", "0.9"], colors: IX.ndvi, group: "vegetation", basic: true },
+  ndvi: { label: "NDVI", desc: "Vegetation vigour", formula: "(B8 − B4) / (B8 + B4)", range: ["0.1", "0.85"], colors: IX.ndvi, group: "vegetation", basic: true },
   savi: { label: "SAVI", desc: "Soil-adjusted vegetation", formula: "1.5 · (B8 − B4) / (B8 + B4 + 0.5)", range: ["0.0", "0.8"], colors: IX.savi, group: "vegetation" },
   msavi: { label: "MSAVI", desc: "Young crops, bare soil between rows", formula: "(2·B8 + 1 − √((2·B8 + 1)² − 8·(B8 − B4))) / 2", range: ["0.0", "0.8"], colors: IX.msavi, group: "vegetation" },
   evi: { label: "EVI", desc: "Dense canopies", formula: "2.5 · (B8 − B4) / (B8 + 6·B4 − 7.5·B2 + 1)", range: ["0.0", "0.8"], colors: IX.evi, group: "vegetation" },
@@ -233,7 +233,7 @@ export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boo
 }
 
 /** Part of every index tile address: a new colour standard must never be served from tiles the browser kept. */
-export const COLOUR_STANDARD = "c4"; // c4: vigour classes in deeper colours
+export const COLOUR_STANDARD = "c5"; // c4: vigour classes in deeper colours; c5: NDVI classes over 0.1–0.85 (edges 0.25 · 0.4 · 0.55 · 0.7)
 
 
 /** How finely Classes divides an index: 5 named classes, or 10 / 15 in the same colours for a closer look. */

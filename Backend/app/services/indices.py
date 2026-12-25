@@ -644,7 +644,7 @@ def _fill_invalid(values: np.ndarray, valid: np.ndarray, iters: int = 6) -> np.n
     return np.where(np.isnan(v), float(values[valid].mean()) if valid.any() else 0.0, v).astype(np.float32)
 
 
-RENDER_VERSION = "8"  # 8 = the vigour classes in deeper colours (RdYlGn5 → vivid); 6/7 = sand and dark soil / crops no longer taken for cloud / shadow (scl_masked); stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
+RENDER_VERSION = "9"  # 9 = NDVI classes over 0.1–0.85 (edges 0.25 · 0.4 · 0.55 · 0.7, where crops differ); 8 = the vigour classes in deeper colours (RdYlGn5 → vivid); 6/7 = sand and dark soil / crops no longer taken for cloud / shadow (scl_masked); stored index images: 2 = clouds drawn as clouds (was: transparent holes), 3 = the colour standard's classes, 4 = NDMI and NDWI on the Sentinel Hub ramps
 # 5 = ColorBrewer classes for every index
 
 
