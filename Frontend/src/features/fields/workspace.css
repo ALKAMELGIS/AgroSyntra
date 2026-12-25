@@ -2868,3 +2868,22 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 .ix-legend--b .ix-legend-bar .ix-scale.is-interactive .ix-scale-band { border-radius: 0; box-shadow: none; }
 .ix-legend--b .ix-legend-bar .ix-scale.is-interactive .ix-scale-band:hover { transform: none; filter: brightness(1.08); }
 @media (pointer: coarse) { .ix-legend--b .ix-legend-bar .ix-scale.is-interactive { height: 8px; } .ix-legend--b .ix-legend-bar { padding: 8px 0; margin: -8px 0; } }
+
+/* farm layer menu (option 2): Classes / Contrast, five indices by meaning, More indices, labels · basemap */
+.slm { display: flex; flex-direction: column; gap: 8px; width: 268px; }
+.slm .ixd-mode { margin: 0; }
+.slm-list { display: flex; flex-direction: column; gap: 1px; max-height: min(380px, 60vh); overflow-y: auto; }
+.slm-ix { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) 16px; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.slm-ix:hover { background: var(--surface-sunken); }
+.slm-ix.is-on { background: var(--surface-sunken); }
+.slm-ix > i { width: 28px; height: 6px; border-radius: 3px; }
+.slm-ix b { font-weight: 600; }
+.slm-ix span { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slm-more { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.slm-h { margin: 8px 8px 2px; font-size: 11px; color: var(--text-3); }
+.slm-foot { display: flex; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); }
+.slm-foot button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.slm-foot button:hover { background: var(--surface-sunken); }
+.slm-labels { display: flex; gap: 4px; flex-wrap: wrap; }
+.slm-labels button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.slm-labels button.is-on { background: var(--text); color: var(--surface); }

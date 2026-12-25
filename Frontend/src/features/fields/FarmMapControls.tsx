@@ -1,10 +1,7 @@
-import { IndexFamilyTabs } from "./IndexFamilyTabs";
 import { Check, ChevronDown, ChevronRight, Images, Layers, Play, Square } from "lucide-react";
-import { LayerPanelTabs } from "./LayerPanelTabs";
 import { useRef, useState, type ReactNode } from "react";
 import { Floating } from "@/design-system/Floating";
-import { IndexScale } from "@/gis/IndexScale";
-import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, indexRampCss, type FieldIndex } from "./indices";
+import { INDEX_GROUPS, INDEX_INFO, indexChipCss, indexRampCss, type FieldIndex } from "./indices";
 
 /** The farm map shows every field in `index`: the button, the fields and the legend always agree (a field's own view
  *  shows when it is opened). */
@@ -76,6 +73,63 @@ function LayerSheet({ fill, setFill, value, setValue, close }: { fill: FarmFill;
   );
 }
 
+/** The indices most farms use, one per meaning; the others are under "More indices". */
+const EVERYDAY: FieldIndex[] = ["ndvi", "ndre", "ndmi", "mndwi", "bsi"];
+const MEANING: Partial<Record<FieldIndex, string>> = { ndvi: "Vegetation", ndre: "Chlorophyll", ndmi: "Canopy water", mndwi: "Open water", bsi: "Bare soil" };
+
+/** Option 2: a short menu — Classes / Contrast, five indices named by what they show, More indices, then labels and
+ *  the basemap on one quiet line. The class list lives in the map's legend. */
+function SimpleLayerMenu({ fill, setFill, value, setValue, close }: { fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void; close: () => void }) {
+  const ix = fill.index;
+  const [more, setMore] = useState(!!ix && !EVERYDAY.includes(ix));
+  const [labels, setLabels] = useState(false);
+  const pick = (k: FieldIndex | null) => { setFill({ ...fill, index: k }); close(); };
+  const row = (k: FieldIndex, meaning?: string) => (
+    <button key={k} type="button" role="menuitemradio" aria-checked={k === ix} className={`slm-ix${k === ix ? " is-on" : ""}`} onClick={() => pick(k)}>
+      <i style={{ background: indexRampCss(k) }} aria-hidden /><b>{INDEX_INFO[k].label}</b><span>{meaning ?? INDEX_INFO[k].desc}</span>{k === ix && <Check size={15} aria-hidden />}
+    </button>
+  );
+  return (
+    <div className="fmc-desk slm">
+      {ix && (
+        <div className="ixd-mode" role="group" aria-label="Colour scale">
+          <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
+          <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
+        </div>
+      )}
+      <div className="slm-list" role="menu" aria-label="Index">
+        {EVERYDAY.filter((k) => INDEX_INFO[k]).map((k) => row(k, MEANING[k]))}
+        {!more ? (
+          <button type="button" className="slm-more" onClick={() => setMore(true)}>More indices<ChevronRight size={14} className="wx-flip" aria-hidden /></button>
+        ) : (
+          <div className="slm-all">
+            {INDEX_GROUPS.filter((g) => g.indices.some((k) => !EVERYDAY.includes(k))).map((g) => (
+              <div key={g.id}>
+                <p className="slm-h">{g.label}</p>
+                {g.indices.filter((k) => !EVERYDAY.includes(k)).map((k) => row(k))}
+              </div>
+            ))}
+            <button type="button" role="menuitemradio" aria-checked={!ix} className={`slm-ix${!ix ? " is-on" : ""}`} onClick={() => pick(null)}>
+              <Square size={14} aria-hidden /><b>No fill</b><span>Field boundaries</span>{!ix && <Check size={15} aria-hidden />}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="slm-foot">
+        <button type="button" aria-expanded={labels} onClick={() => setLabels(!labels)}>Labels<ChevronDown size={13} aria-hidden /></button>
+        <button type="button" onClick={() => { close(); window.setTimeout(() => document.querySelector<HTMLButtonElement>(".gis-ctl-layers")?.click(), 0); }}>Basemap<ChevronRight size={13} className="wx-flip" aria-hidden /></button>
+      </div>
+      {labels && (
+        <div className="slm-labels" role="radiogroup" aria-label="Values on fields">
+          {([["none", "None"], ["index", ix ? INDEX_INFO[ix].label : "NDVI"], ["area", "Area"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
+            <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "is-on" : undefined} onClick={() => setValue(id)}>{lbl}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
  *  and the number written on each field. */
 export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay }: {
@@ -87,7 +141,6 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
   onPlay?: () => void;
 }) {
   const ix = fill.index;
-  const classes = ix && !fill.contrast ? indexClasses(ix) : null;
   return (
     <div className="fmc" role="toolbar" aria-label="Farm map">
       <Pill label="Map layer" button={<>
@@ -98,53 +151,8 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
         {(close) => (
           <>
             <LayerSheet fill={fill} setFill={setFill} value={value} setValue={setValue} close={close} />
-            {/* desktop: one panel with Index · Map · Labels tabs, the same as on a field */}
-            <div className="fmc-desk">
-              <LayerPanelTabs initial={ix ? "index" : "map"} panes={{
-                index: (
-                  <>
-                    {ix && (
-                      <div className="fmc-scale">
-                        <div className="ixd-mode" role="group" aria-label="Colour scale">
-                          <button type="button" aria-pressed={!fill.contrast} onClick={() => setFill({ ...fill, contrast: false })}>Classes</button>
-                          <button type="button" aria-pressed={fill.contrast} onClick={() => setFill({ ...fill, contrast: true })}>Contrast</button>
-                        </div>
-                        {classes ? (
-                          <ul className="fmc-classes" aria-label={indexFamily(ix).en}>
-                            {[...classes].reverse().map((c) => (
-                              <li key={c.en}><i style={{ background: c.color }} /><span>{c.en}</span>
-                                <span className="num">{c.lo == null ? `< ${c.hi}` : c.hi == null ? `> ${c.lo}` : `${c.lo}–${c.hi}`}</span></li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <div className="fmc-smooth" dir="ltr"><span className="num">Low</span><IndexScale ix={ix} contrast /><span className="num">High</span></div>
-                        )}
-                      </div>
-                    )}
-                    <IndexFamilyTabs value={ix} onPick={(k) => { setFill({ ...fill, index: k }); close(); }} />
-                  </>
-                ),
-                map: (
-                  <div className="lpt-list">
-                    <button type="button" role="menuitemradio" aria-checked={!ix} className={!ix ? "is-on" : undefined} onClick={() => { setFill({ ...fill, index: null }); close(); }}>
-                      <Square size={16} aria-hidden /><span>Field boundaries, no filling</span>{!ix && <Check size={15} aria-hidden />}
-                    </button>
-                    <button type="button" onClick={() => { close(); window.setTimeout(() => document.querySelector<HTMLButtonElement>(".gis-ctl-layers")?.click(), 0); }}>
-                      <Layers size={16} aria-hidden /><span>Basemap and map layers</span><ChevronRight size={15} className="wx-flip" aria-hidden />
-                    </button>
-                  </div>
-                ),
-                labels: (
-                  <div className="lpt-list" role="radiogroup" aria-label="Values on fields">
-                    {([["none", "Without values"], ["index", ix ? `${INDEX_INFO[ix].label} · latest clear image` : "NDVI · latest clear image"], ["area", "Area (ha)"], ["crop", "Crop"]] as [FarmValue, string][]).map(([id, lbl]) => (
-                      <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? "is-on" : undefined} onClick={() => { setValue(id); close(); }}>
-                        <span>{lbl}</span>{value === id && <Check size={15} aria-hidden />}
-                      </button>
-                    ))}
-                  </div>
-                ),
-              }} />
-            </div>
+            {/* desktop: Classes / Contrast, the everyday indices by meaning, the rest one click away */}
+            <SimpleLayerMenu fill={fill} setFill={setFill} value={value} setValue={setValue} close={close} />
           </>
         )}
       </Pill>
