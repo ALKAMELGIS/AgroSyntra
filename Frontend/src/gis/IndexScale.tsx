@@ -1,12 +1,11 @@
 import { INDEX_INFO, classColors, type ClassDetail, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
 import { clearClassFilter, toggleClass, useClassFilter } from "./classFilter";
 import { useApi } from "@/lib/hooks";
 
-const haShort = (v: number, ar: boolean) => `${v.toLocaleString(ar ? "ar" : "en", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${ar ? "هـ" : "ha"}`;
 const fmt = (v: number) => (Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
 
 const rangeOf = (lo: number | null, hi: number | null, _rlo: number, rhi: number) =>
@@ -134,8 +133,9 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
   );
 }
 
-/** A map legend for an index: its name and what it measures, the scale with its ends and class breaks, and the named
- *  classes (colour, name, range) one tap away. */
+/** A map legend for an index, one fixed size whatever the detail: name, 5 · 10 · 15, the scale, and under it the hectares
+ *  of each class (5) or the scale's values (10 / 15). A class's name and range are on its column's tooltip; a tap shows
+ *  only that class on the map. */
 export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void }) {
   const cl = indexClasses(ix); // Contrast: the same classes spread over each field's own range, numbered not named
   const [lo, hi] = INDEX_INFO[ix].range;
@@ -143,37 +143,34 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
   const fam = indexFamily(ix);
   const cf = useClassFilter();
   const cfOn = cf.ix === ix ? cf.colors : [];
-  // hectares per class over the farm, asked for once a class is chosen (the same latest images the map fills with)
-  const [listOpen, setListOpen] = useState(false);
-  const want = !contrast || cfOn.length > 0 || listOpen; // Contrast reads every field's pixels: only once needed
-  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && want ? `/farm-class-areas?index=${ix}&mode=${contrast ? "contrast" : "absolute"}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast, want], { cache: true });
-  const classHa = areas.data?.classes_ha ?? null;
+  const fine = !contrast && detail !== 5;
+  const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && !contrast ? `/farm-class-areas?index=${ix}&mode=absolute${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast], { cache: true });
+  const classHa = areas.data?.classes_ha && cl && areas.data.classes_ha.length === cl.length ? areas.data.classes_ha : null;
+  const [a, b] = [Number(lo), Number(hi)];
   return (
-    <div className="wx-hlegend ix-legend">
-      <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span>
-        <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"}>?</Link></strong>
-      <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive detail={detail} />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
-      <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
-      {cl && (
-        <div className="ix-legend-foot">
-        <details className="ix-legend-classes" onToggle={(e) => setListOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>{ar ? "الفئات" : "Classes"}</summary>
-          <ul>
-            {[...cl].map((c, i) => ({ c, i })).reverse().map(({ c, i }) => (
-              <li key={c.color}>
-                <button type="button" aria-pressed={cfOn.includes(c.color)} onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))}>
-                  <i style={{ background: c.color }} />
-                  <span data-no-i18n>{contrast ? `${ar ? "فئة" : "Class"} ${i + 1}` : ar ? c.ar : c.en}</span>
-                  <span className="num" dir="ltr">{contrast ? "" : c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)}–${fmt(c.hi)}`}</span>
-                  {classHa && classHa.length === cl.length && <b className="num ix-cls-ha">{haShort(classHa[i], ar)}</b>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
+    <div className="wx-hlegend ix-legend ix-legend--b">
+      <div className="ix-legend-head">
+        <strong>{INDEX_INFO[ix].label}
+          <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={`${ar ? fam.ar : fam.en}${contrast ? (ar ? " · تباين" : " · Contrast") : ""}`}>?</Link></strong>
         {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
-        </div>
-      )}
+        {contrast && <span className="ix-legend-fam">{ar ? "تباين" : "Contrast"}</span>}
+      </div>
+      <span className="ix-legend-bar" dir="ltr"><IndexScale ix={ix} contrast={contrast} detail={detail} /></span>
+      <div className="ix-legend-cols" dir="ltr">
+        {fine || contrast || !cl
+          ? (contrast ? ["Min", "", "", "", "Max"] : [0, 0.25, 0.5, 0.75, 1].map((t) => fmt(a + (b - a) * t))).map((v, i) => <span key={i} className="num ix-legend-tick">{v}</span>)
+          : cl.map((c, i) => {
+            const range = rangeOf(c.lo, c.hi, a, b);
+            return (
+              <button key={c.color} type="button" className="ix-legend-col" aria-pressed={cfOn.includes(c.color)} title={`${ar ? c.ar : c.en} · ${range}`}
+                onClick={() => toggleClass(ix, c.color, cl.map((k) => k.color))}>
+                <b className="num">{classHa ? fmtHa(classHa[i]) : "–"}</b><span>{ar ? "هـ" : "ha"}</span>
+              </button>
+            );
+          })}
+      </div>
     </div>
   );
 }
+
+const fmtHa = (v: number) => (v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ""));
