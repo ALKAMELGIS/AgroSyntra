@@ -136,9 +136,10 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
 /** A map legend for an index, one fixed size whatever the detail: name, 5 · 10 · 15, the scale, and under it the hectares
  *  of each class (5) or the scale's values (10 / 15). A class's name and range are on its column's tooltip; a tap shows
  *  only that class on the map. */
-export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail, exclude = [], fieldCount }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
+export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail, exclude = [], fieldCount, scope = "farm" }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
   /** fields drawn with a view of their own: not on this layer, so not in its hectares */ exclude?: string[];
-  /** how many fields this layer fills (named in the head, so the legend says whose it is) */ fieldCount?: number }) {
+  /** how many fields this layer fills (named in the head, so the legend says whose it is) */ fieldCount?: number;
+  /** whose fields: the farm, or the fields ticked in the list */ scope?: "farm" | "selected" }) {
   const cl = indexClasses(ix); // Contrast: the same classes spread over each field's own range, numbered not named
   const [lo, hi] = INDEX_INFO[ix].range;
   const ar = currentLang() === "ar";
@@ -165,7 +166,7 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
             {pickedHa != null && <span>{fmtHa(pickedHa)} {ar ? "هـ" : "ha"}{haSum > 0 ? ` · ${Math.round((pickedHa / haSum) * 100)}%` : ""}</span>}
             <button type="button" aria-label={ar ? "عرض كل الفئات" : "Show all classes"} title={ar ? "عرض كل الفئات" : "Show all classes"} onClick={clearClassFilter}><X size={13} /></button>
           </span>
-        ) : fieldCount != null && <span className="ix-legend-whose num" title={ar ? "طبقة المزرعة: الحقول التي ليس لها مؤشر خاص" : "The farm layer: fields without an index of their own"}>{ar ? `المزرعة · ${fieldCount}` : `Farm · ${fieldCount}`}</span>}
+        ) : fieldCount != null && <span className="ix-legend-whose num" title={ar ? "طبقة المزرعة: الحقول التي ليس لها مؤشر خاص" : "The farm layer: fields without an index of their own"}>{scope === "selected" ? (ar ? `المحددة · ${fieldCount}` : `Selected · ${fieldCount}`) : ar ? `المزرعة · ${fieldCount}` : `Farm · ${fieldCount}`}</span>}
         {!contrast && setDetail && !picked.length && <ClassDetailToggle value={detail} onChange={setDetail} />}
         {contrast && <span className="ix-legend-fam">{ar ? "تباين" : "Contrast"}</span>}
       </div>

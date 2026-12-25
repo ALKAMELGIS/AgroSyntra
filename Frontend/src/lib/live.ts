@@ -279,7 +279,7 @@ export function fieldsVersion(fields: { id?: string; geom_updated_at?: string | 
 /** Every field filled at once (OneSoil "Filling"): our farm tiles (latest clear image per field, contrast per field),
  *  or one Sentinel Hub WMS layer clipped to all fields with the most recent low-cloud pixels. */
 export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[],
-  layer: FieldIndex, contrast: boolean, farmId?: string, date?: string | null, detail: ClassDetail = 5): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
+  layer: FieldIndex, contrast: boolean, farmId?: string, date?: string | null, detail: ClassDetail = 5, only?: string[]): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
   if (!fields.length) return null;
   const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
   const bounds: [number, number, number, number] = [b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01];
@@ -303,6 +303,6 @@ export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSO
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
   // a date picked from the images strip: every field from its image of that day
-  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), ...(date ? { date } : {}), ...(!contrast && detail !== 5 ? { n: String(detail) } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
+  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), ...(date ? { date } : {}), ...(!contrast && detail !== 5 ? { n: String(detail) } : {}), ...(only?.length ? { ids: only.join(",") } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
   return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
 }

@@ -132,8 +132,10 @@ function SimpleLayerMenu({ fill, setFill, value, setValue, close }: { fill: Farm
 
 /** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
  *  and the number written on each field. */
-export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay }: {
+export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay, selected = 0, selection }: {
   fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void;
+  /** fields ticked in the list (the map's scope) and their actions menu */
+  selected?: number; selection?: ReactNode;
   counts?: { filled: number; total: number; dropped: number };
   /** the images the map is calculated from: how many, and the strip that lists them */
   images?: { count: number; open: boolean; toggle: () => void };
@@ -146,6 +148,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
       <Pill label="Map layer" button={<>
         {ix ? <span className="fmc-swatch" style={{ background: indexChipCss(ix) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
         <b>{ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
+        {selected > 0 && ix && <span className="fmc-sel num">{selected} selected</span>}
         <ChevronDown size={14} aria-hidden />
       </>}>
         {(close) => (
@@ -170,6 +173,7 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
           <button type="button" className="fmc-play" onClick={onPlay} aria-label="Play the dates on the map" title="Play the dates on the map"><Play size={14} fill="currentColor" aria-hidden /></button>
         </div>
       )}
+      {selection}
       {counts && ix && counts.dropped > 0 && <span className="fmc-alert">▼ {counts.dropped} field{counts.dropped > 1 ? "s" : ""} dropped</span>}
     </div>
   );

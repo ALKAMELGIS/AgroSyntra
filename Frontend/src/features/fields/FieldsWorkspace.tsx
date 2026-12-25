@@ -544,14 +544,17 @@ export default function FieldsWorkspace() {
     const go = () => { void fields.reload(); void overview.reload(); void farmDates.reload(); };
     go(); for (const ms of [15_000, 40_000, 90_000]) window.setTimeout(go, ms);
   }, [fields, overview, farmDates]);
-  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmFill.detail ?? 5}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
+  // fields ticked in the list are the scope of the farm map: only they are filled, the legend reads them alone
+  const scopeIds = useMemo(() => bulkSelected.filter((id) => mapFields.some((f) => f.id === id)), [bulkSelected, mapFields]);
+  const scopeFields = useMemo(() => (scopeIds.length ? mapFields.filter((f) => scopeIds.includes(f.id)) : mapFields), [scopeIds, mapFields]);
+  const farmKey = `${scopeIds.join(",")}:${farmFill.index}:${farmFill.contrast}:${farmFill.detail ?? 5}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
     if (activeObservation && fields.data && !fields.data.some((f) => f.id === selected?.id)) setActiveObservation(null);
   }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!liveCfg || !farmFill.index || !mapFields.length) { setFarmOverlay(null); return; }
-    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate, farmFill.detail ?? 5);
+    if (!liveCfg || !farmFill.index || !scopeFields.length) { setFarmOverlay(null); return; }
+    const t = farmTiles(liveCfg, scopeFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate, farmFill.detail ?? 5, scopeIds);
     if (!t) { setFarmOverlay(null); return; }
     let live = true;
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize, index: farmFill.index ?? undefined }); });
@@ -612,7 +615,7 @@ export default function FieldsWorkspace() {
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
     const ix = farmFill.index;
     const overlays = await Promise.all(ds.map(async (d) => {
-      const t = farmTiles(liveCfg, mapFields, ix, farmFill.contrast, farmId || undefined, d.date, farmFill.detail ?? 5);
+      const t = farmTiles(liveCfg, scopeFields, ix, farmFill.contrast, farmId || undefined, d.date, farmFill.detail ?? 5, scopeIds);
       return t ? { tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize } : null;
     }));
     const cur = farmDate ? ds.findIndex((d) => d.date === farmDate) : -1;
@@ -734,7 +737,15 @@ export default function FieldsWorkspace() {
                 </div>
               )}
               {!selected && !tool && !drawing && (
-                <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
+                <FarmMapControls fill={farmFill} setFill={setFarmFill} selected={scopeIds.length}
+                  selection={bulkFields.length > 0 ? <FieldsBulkActionBar
+                  fields={bulkFields} seasons={seasons.data ?? []} farms={farms.data ?? []} groups={groups.data ?? []}
+                  onClear={() => setBulkSelected([])}
+                  onRefresh={() => { void fields.reload(); void groups.reload(); }}
+                  onFieldsDeleted={(ids) => { void fields.reload(); setBulkSelected([]); if (fieldId && ids.includes(fieldId)) nav("/fields", { replace: true }); }}
+                  onMerged={() => { setBulkSelected([]); void fields.reload(); }}
+                  onCreateVra={(id) => { setBulkSelected([]); openField(id, "rx"); }}
+                /> : undefined} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
                   onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
@@ -758,23 +769,14 @@ export default function FieldsWorkspace() {
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
                     <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
                       detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })}
-                      exclude={ownViewIds} fieldCount={mapFields.length - ownViewIds.length} /></div>
+                      exclude={scopeIds.length ? mapFields.filter((f) => !scopeIds.includes(f.id)).map((f) => f.id) : ownViewIds}
+                      fieldCount={scopeIds.length || mapFields.length - ownViewIds.length} scope={scopeIds.length ? "selected" : "farm"} /></div>
                   </>
                 )}
                 <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />
                 {layerState.imagery.visible && <Legend spec={layers.imageryLegend} />}
               </div>
             </div>
-            {bulkFields.length > 0 && !tool && !drawing && (
-              <FieldsBulkActionBar
-                fields={bulkFields} seasons={seasons.data ?? []} farms={farms.data ?? []} groups={groups.data ?? []}
-                onClear={() => setBulkSelected([])}
-                onRefresh={() => { void fields.reload(); void groups.reload(); }}
-                onFieldsDeleted={(ids) => { void fields.reload(); setBulkSelected([]); if (fieldId && ids.includes(fieldId)) nav("/fields", { replace: true }); }}
-                onMerged={() => { setBulkSelected([]); void fields.reload(); }}
-                onCreateVra={(id) => { setBulkSelected([]); openField(id, "rx"); }}
-              />
-            )}
             {selected && <BottomAnalytics field={selected} open={bottomOpen} setOpen={setBottomOpen} />}
           </section>
           {panelOpen && (

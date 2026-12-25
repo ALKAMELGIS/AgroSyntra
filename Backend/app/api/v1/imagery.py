@@ -777,6 +777,7 @@ async def farm_tile(
     v: str | None = Query(default=None, max_length=40),
     day: date | None = Query(default=None, alias="date"),
     n: int | None = Query(default=None, ge=3, le=15),
+    ids: str | None = Query(default=None, max_length=4000),
 ):
     """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition, or
     from its image of `date` (fields without a clear image that day stay empty)."""
@@ -800,7 +801,10 @@ async def farm_tile(
     tb = (lon(x0), lat(y0), lon(x1), lat(y1))
     tile = box(*tb)
     parts, key = [], []
+    only = {x.strip() for x in (ids or "").split(",") if x.strip()}  # the fields selected in the list: only those are filled
     for shape, (bx0, by0, bx1, by1), sid, lo, hi, k in _farm_snapshot(ctx, layer, mode, farm_id, v, day):
+        if only and k.split(":", 1)[0] not in only:
+            continue
         if bx1 < tb[0] or bx0 > tb[2] or by1 < tb[1] or by0 > tb[3] or not shape.intersects(tile):
             continue
         parts.append((sid, shape, lo, hi))

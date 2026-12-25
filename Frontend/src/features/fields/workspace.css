@@ -2913,3 +2913,27 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 .ix-legend-picked span { flex: none; font-size: 10.5px; }
 .ix-legend--b .ix-legend-head strong { flex: none; }
 .ix-legend--b:has(.ix-legend-picked) .ix-legend-help { display: none; }
+
+/* fields ticked in the list: a chip next to the layer pill (✕ · count · area · ⋮), every action in its menu */
+.ws-sel { display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px; border-radius: 17px; background: rgba(14, 18, 16, .9); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.ws-sel > button { width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; }
+.ws-sel > button:hover { background: rgba(255, 255, 255, .14); }
+.ws-sel-sum { padding: 0 4px; font-size: 12.5px; white-space: nowrap; }
+.ws-sel-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 220px; padding: 5px; border-radius: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, .22); display: flex; flex-direction: column; }
+.ws-sel-menu > button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.ws-sel-menu > button:hover { background: var(--surface-sunken); }
+.ws-sel-menu > button.is-danger { color: var(--danger, #c0362c); }
+.ws-sel-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+.ws-sel-sub .ws-export-layers-menu { position: static; box-shadow: none; border: 0; margin: 0 0 4px 24px; width: auto; }
+.fmc-sel { margin-inline-start: 2px; padding: 1px 7px; border-radius: 9px; background: #fff; color: #14201a; font-size: 10.5px; font-weight: 600; }
+@media (max-width: 520px) {
+  .wx .fmc > .ws-sel { position: absolute; z-index: 30; top: calc(var(--wx-ph-top) + 100px); left: 12px; }
+  .wx .fmc > .ws-sel .ws-sel-menu { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+/* phones: in the full-screen list the selection chip is the list's first row (sticky), its menu opens under it */
+.ws-sel.ws-sel--list { position: sticky; top: 0; z-index: 5; display: flex; width: calc(100% - 16px); margin: 4px 8px 6px; height: 40px; border-radius: 12px; }
+.ws-sel.ws-sel--list .ws-sel-sum { flex: 1; }
+.ws-sel.ws-sel--list .ws-sel-menu { left: auto; right: 0; }
+.ws-sel-host { position: sticky; top: 0; z-index: 5; }
+.ws-sel-host:empty { display: none; }
+.ws-sel.ws-sel--list { position: relative; }

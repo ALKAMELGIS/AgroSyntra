@@ -1,5 +1,5 @@
-import { Combine, Download, FolderInput, Grid3x3, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Combine, Download, FolderInput, Grid3x3, MoreVertical, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Field, Input, Modal, Select, useToast } from "@/design-system/components";
 import { api, type Farm, type FieldGroup, type FieldStatus, type FieldT, type Season } from "@/lib/api";
@@ -57,64 +57,57 @@ export function FieldsBulkActionBar({ fields, seasons, farms, groups, onClear, o
     onCreateVra(fields[0].id);
   };
 
-  // phone: the field list covers the map, so the bar leaves the map and sits over everything at the bottom
-  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 860px)").matches);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) { setMenu(false); setExportOpen(false); } };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+  // phones pick fields in the full-screen list: the chip then sits at the top of that list, where the ticks are
+  const [listHost, setListHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
-    const on = () => setPhone(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    const find = () => {
+      const body = mq.matches ? document.querySelector<HTMLElement>(".wx-explorer:not(.is-collapsed) .wx-explorer-body") : null;
+      if (!body) { setListHost(null); return; }
+      let host = body.querySelector<HTMLElement>(":scope > .ws-sel-host");
+      if (!host) { host = document.createElement("div"); host.className = "ws-sel-host"; body.prepend(host); }
+      setListHost(host);
+    };
+    find();
+    const mo = new MutationObserver(find);
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+    mq.addEventListener("change", find);
+    return () => { mo.disconnect(); mq.removeEventListener("change", find); document.querySelectorAll(".ws-sel-host").forEach((h) => h.remove()); };
   }, []);
+  const item = (icon: ReactNode, label: string, run: () => void, danger = false) => (
+    <button type="button" role="menuitem" className={danger ? "is-danger" : undefined} onClick={() => { setMenu(false); run(); }}>{icon}<span>{label}</span></button>
+  );
 
-  // one compact row of icons: the count and area, then the actions; each icon's name shows on hover and to screen readers,
-  // and Delete stands apart at the end
+  // the selection on the map: a small chip next to the layer pill — ✕ · count · area · ⋮ (every action is in the menu)
   const bar = (
-      <div className={`ws-bulk-bar${phone ? " ws-bulk-bar--phone" : ""}`} role="toolbar" aria-label="Selected fields">
-        <button type="button" className="ws-bulk-btn" onClick={onClear} aria-label="Clear selection">
-          <X size={16} strokeWidth={2} />
-        </button>
-        <div className="ws-bulk-summary" aria-live="polite">
-          <b className="num">{fields.length}</b><span aria-hidden>·</span><span className="num">{ha(totalHa)}</span>
+    <div className={`fmc-chip ws-sel${listHost ? " ws-sel--list" : ""}`} ref={menuRef} role="toolbar" aria-label="Selected fields">
+      <button type="button" className="ws-sel-x" onClick={onClear} aria-label="Clear selection" title="Clear selection"><X size={14} strokeWidth={2} /></button>
+      <span className="ws-sel-sum num" aria-live="polite"><b>{fields.length}</b> · {ha(totalHa)}</span>
+      <button type="button" className="ws-sel-more" aria-haspopup="menu" aria-expanded={menu} aria-label="Actions for the selected fields" title="Actions" onClick={() => setMenu((m) => !m)}><MoreVertical size={15} /></button>
+      {menu && (
+        <div className="ws-sel-menu" role="menu">
+          {can("fields:write") && item(<FolderInput size={15} />, "Assign farm, group, season…", () => setMoveOpen(true))}
+          {can("fields:write") && fields.length >= 2 && item(<Combine size={15} />, "Merge fields", () => setMergeOpen(true))}
+          <button type="button" role="menuitem" aria-expanded={exportOpen} onClick={() => setExportOpen((o) => !o)}><Download size={15} /><span>Export</span></button>
+          {exportOpen && <div className="ws-sel-sub"><FieldExportLayersMenu fields={fields} onDone={() => { setExportOpen(false); setMenu(false); }} /></div>}
+          {can("analysis:run") && fields.length === 1 && item(<Grid3x3 size={15} />, "Create VRA map", vra)}
+          {can("fields:write") && <><span className="ws-sel-sep" />{item(<Trash2 size={15} />, `Delete ${fields.length > 1 ? `${fields.length} fields` : "field"}`, () => setConfirmDelete(true), true)}</>}
         </div>
-        <span className="ws-bulk-sep" aria-hidden />
-        {can("fields:write") && (
-          <button type="button" className="ws-bulk-btn" onClick={() => setMoveOpen(true)} aria-label="Assign">
-            <FolderInput size={16} strokeWidth={2} />
-          </button>
-        )}
-        {can("fields:write") && fields.length >= 2 && (
-          <button type="button" className="ws-bulk-btn" onClick={() => setMergeOpen(true)} aria-label="Merge">
-            <Combine size={16} strokeWidth={2} />
-          </button>
-        )}
-        <div className="ws-bulk-export" ref={exportRef}>
-          {exportOpen && (
-            <FieldExportLayersMenu fields={fields} onDone={() => setExportOpen(false)} />
-          )}
-          <button type="button" className={`ws-bulk-btn${exportOpen ? " is-open" : ""}`} aria-expanded={exportOpen}
-            onClick={() => setExportOpen((o) => !o)} aria-label="Export data">
-            <Download size={16} strokeWidth={2} />
-          </button>
-        </div>
-        {can("analysis:run") && (
-          <button type="button" className="ws-bulk-btn" onClick={vra} aria-label="Create VRA map">
-            <Grid3x3 size={16} strokeWidth={2} />
-          </button>
-        )}
-        {can("fields:write") && (
-          <>
-            <span className="ws-bulk-sep" aria-hidden />
-            <button type="button" className="ws-bulk-btn ws-bulk-danger" onClick={() => setConfirmDelete(true)} aria-label="Delete">
-              <Trash2 size={16} strokeWidth={2} />
-            </button>
-          </>
-        )}
-      </div>
+      )}
+    </div>
   );
 
   return (
     <>
-      {phone ? createPortal(bar, document.body) : bar}
+      {listHost ? createPortal(bar, listHost) : bar}
       {moveOpen && (
         <AssignFieldsModal
           fields={fields}
