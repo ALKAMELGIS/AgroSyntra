@@ -2751,3 +2751,7 @@ html[data-theme="light"] .ix-legend-help:hover { background: color-mix(in srgb, 
 }
 /* the legend's 5 · 10 · 15 stays its own small size on touch screens (the rule that makes group buttons 44px tall would double the legend) */
 :root .ixd-detail[role="group"] > button { min-height: 0; }
+/* 5 · 10 · 15: no grey tray; the chosen number on a white chip (Light), a soft light chip (Dark) */
+.ixd-detail { background: none; padding: 0; }
+.ixd-detail button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 14%, transparent); }
+html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(20, 24, 22, .12), 0 0 0 1px rgba(20, 24, 22, .06); }
