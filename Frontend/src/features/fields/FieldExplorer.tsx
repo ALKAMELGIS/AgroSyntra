@@ -1,4 +1,6 @@
 import { ValueRamp } from "./ValueRamp";
+import { INDEX_INFO, type FieldIndex } from "./indices";
+import type { FieldView } from "./fieldView";
 import { currentCrop } from "./crops";
 import { Check, ChevronDown, Eye, EyeOff, Filter, MoreVertical, ChevronLeft, ChevronRight, Pencil, PenLine, Plus, Repeat2, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +45,9 @@ type Props = {
   loading: boolean;
   /** Latest clear index value + change per field (vegetation-drop flags). */
   overview?: FieldOverview;
+  /** The index of `overview` (the farm map's layer); each field with a view of its own shows its own index. */
+  overviewIx?: FieldIndex;
+  views?: Record<string, FieldView>;
   farms: Farm[];
   groups: FieldGroup[];
   filters: ExplorerFilters;
@@ -233,20 +238,27 @@ export function FieldExplorer(p: Props) {
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
                       </span>
                     </span>
-                    {x.latest_ndvi != null && (
-                      <span className="wx-row-val">
-                        <span className="wx-row-num" title={`NDVI ${num(x.latest_ndvi)}${x.latest_ndvi_date ? ` · ${date(x.latest_ndvi_date)}` : ""}`}>
-                        <b className="num">{num(x.latest_ndvi)}</b>
-                        {p.overview?.[x.id]?.delta != null && Math.abs(p.overview[x.id].delta!) >= 0.01 && (
-                          <span className={`wx-delta num ${p.overview[x.id].delta! <= -0.05 ? "is-drop" : p.overview[x.id].delta! < 0 ? "is-down" : "is-up"}`}
-                            title={p.overview[x.id].delta! <= -0.05 ? "Vegetation dropped since the previous clear image" : "Change since the previous clear image"}>
-                            {p.overview[x.id].delta! > 0 ? "▲" : "▼"}{Math.abs(p.overview[x.id].delta!).toFixed(2)}
+                    {(() => {
+                      // the value the map shows for this field: its own view's index, else the farm map's index
+                      const v = p.views?.[x.id];
+                      const own = v?.index && v.value != null && INDEX_INFO[v.index] ? { ix: v.index, val: v.value, date: v.date, delta: null as number | null } : null;
+                      const o = p.overview?.[x.id];
+                      const r = own ?? (o && p.overviewIx ? { ix: p.overviewIx, val: o.value, date: o.date, delta: o.delta } : x.latest_ndvi != null ? { ix: "ndvi" as FieldIndex, val: x.latest_ndvi, date: x.latest_ndvi_date, delta: null } : null);
+                      if (!r) return null;
+                      return (
+                        <span className="wx-row-val">
+                          <span className="wx-row-num" title={`${INDEX_INFO[r.ix].label} ${num(r.val)}${r.date ? ` · ${date(r.date)}` : ""}`}>
+                            <b className="num">{num(r.val)}</b>
+                            {r.delta != null && Math.abs(r.delta) >= 0.01 && (
+                              <span className={`wx-delta num ${r.delta <= -0.05 ? "is-drop" : r.delta < 0 ? "is-down" : "is-up"}`} title="Change since the previous clear image">
+                                {r.delta > 0 ? "▲" : "▼"}{Math.abs(r.delta).toFixed(2)}
+                              </span>
+                            )}
                           </span>
-                        )}
+                          <ValueRamp ix={r.ix} v={r.val} />
                         </span>
-                        <ValueRamp ix="ndvi" v={x.latest_ndvi} />
-                      </span>
-                    )}
+                      );
+                    })()}
                     <span className="wx-row-actions">
                       <button type="button" className={`wx-mini-btn ${x.is_favorite ? "is-fav" : ""}`} aria-pressed={x.is_favorite} aria-label={x.is_favorite ? "Remove from favourites" : "Add to favourites"}
                         title={x.is_favorite ? "Remove from favourites" : "Add to favourites"} onClick={(e) => { e.stopPropagation(); p.onToggleFavorite(x); }}>

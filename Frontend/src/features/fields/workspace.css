@@ -2809,3 +2809,7 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
   html[data-theme="light"] .wx .wt-live-btn, html[data-theme="light"] .wx .gis-ctl-locate { background: var(--surface); color: var(--text); border-color: transparent; box-shadow: 0 2px 6px rgba(0, 0, 0, .16); }
   .ix-legend--b .ix-legend-fam { font-size: 11px; }
 }
+.ixc-areas { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.ixc-area { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ixc-area i { width: 10px; height: 10px; border-radius: 3px; }
+.ixc-area b { color: var(--text); font-weight: 600; }

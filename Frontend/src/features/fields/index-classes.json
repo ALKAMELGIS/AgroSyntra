@@ -116,18 +116,18 @@
       "ar": "المياه السطحية",
       "classes": [
         {
-          "en": "Vegetation · dry land",
-          "ar": "نبات · أرض جافة",
+          "en": "Dry land",
+          "ar": "أرض جافة",
           "color": "#70B870"
         },
         {
-          "en": "Sparse vegetation · dry soil",
-          "ar": "نبات متفرق · تربة جافة",
+          "en": "Dry soil",
+          "ar": "تربة جافة",
           "color": "#CFE7CF"
         },
         {
-          "en": "Moist soil · flooding",
-          "ar": "تربة رطبة · غمر",
+          "en": "Moist soil",
+          "ar": "تربة رطبة",
           "color": "#DFDFF9"
         },
         {
@@ -137,7 +137,7 @@
         },
         {
           "en": "Open water",
-          "ar": "مياه مفتوحة",
+          "ar": "ماء مكشوف",
           "color": "#3030D6"
         }
       ],

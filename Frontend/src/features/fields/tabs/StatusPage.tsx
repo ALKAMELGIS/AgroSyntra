@@ -86,7 +86,13 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   useEffect(() => { if (jobId && job?.status === "running") void obs.all.reloadSilent(); }, [jobId, job?.progress]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the page shows an index: make sure the map layer is one (the map drives hydration of the selected date)
-  useEffect(() => { if (!isIndexLayer(mapLayer)) { setMapLayer(mapLayerForIndex(ix)); setIndexLayerVisible(true); } }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a non-index map layer (crop, yield…) gives way to the field's own index — read from its saved view, not from `ix`,
+  // which can still be the previous field's index on the first render (it then put NDVI back over the field's MNDWI)
+  useEffect(() => {
+    if (isIndexLayer(mapLayer)) return;
+    const own = fieldView(field.id).index;
+    setMapLayer(mapLayerForIndex(own && INDEX_INFO[own] ? own : ix)); setIndexLayerVisible(true);
+  }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const neighbours = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: "FeatureCollection",
@@ -271,7 +277,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   const [recTab, setRecTab] = useLocalState<"crops" | "machines">("ags.fp.rec", "crops");
   return (
     <div className="fp">
-      <StatusGauges field={field} ndvi={obs.pick("ndvi").data} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
+      <StatusGauges field={field} ndvi={obs.pick("ndvi").data} ix={ix} ixObs={obs.pick(ix).data} focus={activeObservation} wx={wx.data} zoneMaps={zoneMaps} onEditCrop={onEditCrop} onCreateRx={onCreateRx}
         onShowMap={onShowMap} onOpenWeather={() => setWxOpen(true)} onOpenIrrigation={onOpenIrrigation} />
       {/* Crop history | Machines: one slim strip, two small tabs (design A, Dec 2026) */}
       <div className="fp-rows fp-rec" data-tab={recTab}>

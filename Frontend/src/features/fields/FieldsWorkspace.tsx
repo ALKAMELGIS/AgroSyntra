@@ -655,7 +655,7 @@ export default function FieldsWorkspace() {
               onTrack={onTrack} onPlayhead={setPlayhead} onFocus={zoomTo} />
           ) : (
           <FieldExplorer
-            fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
+            fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} overviewIx={overviewIx} views={views} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
             groups={groups.data ?? []} filters={filters} setFilters={setFilters}
             selectedId={fieldId} checked={bulkSelected} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
             onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}

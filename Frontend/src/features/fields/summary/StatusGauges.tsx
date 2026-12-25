@@ -11,6 +11,7 @@ import { VraModal, vraPotential, type VraInfo } from "../tabs/Vra";
 import { QuickLog } from "../QuickLog";
 import { vraBands, vraZones, type Sky } from "./zoneBands";
 import "./gauges.css";
+import { classOf, INDEX_INFO, indexPosition, indexRampCss, type FieldIndex } from "../indices";
 
 /**
  * The top of the field's Status page: four readings (soil water, NDVI, VRA potential, weather now), each a figure on a
@@ -75,14 +76,6 @@ function SoilBar({ pct, refill, color }: { pct: number | null; refill: number | 
     </span>
   );
 }
-/** NDVI on its ramp, 0 to 0.9, with a marker where the field is. */
-function NdviBar({ v }: { v: number | null }) {
-  return (
-    <span className="sg-bar sg-bar--ramp" dir="ltr" aria-hidden>
-      {v != null && <i className="sg-bar-mark" style={{ left: `${Math.max(0, Math.min(100, (v / 0.9) * 100))}%` }} />}
-    </span>
-  );
-}
 /** The field's zones, weakest first, at their share of the area (or as many as the potential supports). */
 function ZonesBar({ v }: { v: VraInfo | null }) {
   return <span className="sg-bar sg-bar--split" dir="ltr" aria-hidden>{vraBands(v).map((b, i) => <i key={i} style={{ flex: b.share, background: b.fill }} />)}</span>;
@@ -107,17 +100,24 @@ function SprayBar({ wx }: { wx: FieldWeather | undefined }) {
 
 const SKY_ICON: Record<Sky, typeof Cloud> = { sun: CloudSun, cloud: Cloud, rain: CloudRain, wind: Wind };
 
-export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx, onShowMap, onOpenWeather, onOpenIrrigation }: {
+/** The index on its own colour scale (the map's classes), a marker where the field is. */
+function IndexBar({ ix, v }: { ix: FieldIndex; v: number | null }) {
+  return (
+    <span className="sg-bar sg-bar--ramp" dir="ltr" aria-hidden style={{ background: indexRampCss(ix) }}>
+      {v != null && <i className="sg-bar-mark" style={{ left: `${(indexPosition(ix, v) * 100).toFixed(1)}%` }} />}
+    </span>
+  );
+}
+
+export function StatusGauges({ field, ndvi, ix = "ndvi", ixObs, focus, wx, zoneMaps, onEditCrop, onCreateRx, onShowMap, onOpenWeather, onOpenIrrigation }: {
   field: FieldT; ndvi: Observation[] | undefined; wx: FieldWeather | undefined; zoneMaps: ZoneMapT[] | undefined;
+  /** The index chosen on the map (Layer live index) and its readings; the date shown on the map when there is one. */
+  ix?: FieldIndex; ixObs?: Observation[] | undefined; focus?: Observation | null;
   onEditCrop: () => void; onCreateRx: (kind: string) => void; onShowMap: () => void; onOpenWeather: () => void; onOpenIrrigation?: () => void;
 }) {
   const plan = useApi<Plan>(`/fields/${field.id}/irrigation`, [field.id]);
   const [vraOpen, setVraOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const clear = useMemo(() => (ndvi ?? []).filter((o) => o.valid_fraction >= 0.55 && o.mean != null).sort((a, b) => a.date.localeCompare(b.date)), [ndvi]);
-  const last = clear[clear.length - 1];
-  const prev = last ? [...clear].reverse().find((o) => (Date.parse(last.date) - Date.parse(o.date)) / 864e5 >= 10) : undefined;
-  const change = last && prev ? (last.mean as number) - (prev.mean as number) : null;
   const zm = zoneMaps?.find((z) => z.source === "productivity" && !z.stale) ?? zoneMaps?.find((z) => z.source !== "sampling" && !z.stale);
   const latestClear = (ndvi ?? []).filter((o) => o.valid_fraction >= 0.6).pop() ?? null;
   const vra = useMemo(() => vraPotential(field, zm, latestClear), [field, zm, latestClear]);
@@ -127,11 +127,17 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
   const refill = p?.soil.taw_mm && p.soil.raw_mm != null ? Math.round(100 * (1 - p.soil.raw_mm / p.soil.taw_mm)) : null;
   const thirsty = p?.status === "irrigate_now" || p?.status === "stress";
   const soon = p?.status === "irrigate_soon";
-  const drop = change != null && change <= -0.05;
   const c = wx?.current ?? null;
   const spray = c ? sprayVerdict(c) : null;
   const sky: Sky = !c ? "sun" : (c.precipitation ?? 0) > 0.1 ? "rain" : ms(c.wind_speed_10m) > 8 ? "wind" : (c.cloud_cover ?? 0) > 50 ? "cloud" : "sun";
-  const ndviNow = last ? (last.mean as number) : null;
+  // the index card follows the map: the chosen index, at the date on the map (else its latest clear reading)
+  const ixClear = useMemo(() => (ixObs ?? ndvi ?? []).filter((o) => o.valid_fraction >= 0.55 && o.mean != null).sort((a, b) => a.date.localeCompare(b.date)), [ixObs, ndvi]);
+  const cur = focus && focus.index === ix && focus.mean != null ? focus : ixClear[ixClear.length - 1];
+  const before = cur ? [...ixClear].reverse().find((o) => (Date.parse(cur.date) - Date.parse(o.date)) / 864e5 >= 10) : undefined;
+  const ixChange = cur && before ? (cur.mean as number) - (before.mean as number) : null;
+  const ixNow = cur ? (cur.mean as number) : null;
+  const cls = classOf(ix, ixNow);
+  const ixDrop = ixChange != null && ix === "ndvi" && ixChange <= -0.05;
   const year = new Date().getFullYear();
   const days = crop?.sowing_date ? Math.floor((Date.now() - Date.parse(crop.sowing_date)) / 864e5) : null;
 
@@ -150,15 +156,15 @@ export function StatusGauges({ field, ndvi, wx, zoneMaps, onEditCrop, onCreateRx
           note={water != null ? (p?.next_irrigation && !thirsty ? `${L("Next irrigation", "الرية القادمة")} ${date(p.next_irrigation)}` : refill != null ? (water < refill ? L(`Below the ${refill}% refill line`, `تحت خط إعادة الري ${refill}%`) : L(`Refill line ${refill}%`, `خط إعادة الري ${refill}%`)) : L("Root zone", "المنطقة الجذرية")) : plan.loading ? "…" : L("No water balance yet", "لا توجد موازنة بعد")}
           onClick={onOpenIrrigation} />
 
-        <Reading label="NDVI" kind="ndvi"
-          about={L("How green and dense the crop is, from the satellite: about 0.2 bare soil, 0.4 low, 0.6 and above dense growth. A fall of 0.05 in two weeks deserves a look.",
-            "مدى خضرة المحصول وكثافته من القمر الصناعي: نحو 0.2 تربة عارية، 0.4 منخفض، 0.6 فأكثر نمو كثيف. انخفاض 0.05 خلال أسبوعين يستحق زيارة.")}
-          icon={<Leaf size={16} />} bar={<NdviBar v={ndviNow} />}
-          tag={drop ? L("Check", "افحص") : ndviNow == null ? undefined : ndviNow >= 0.6 ? L("Dense", "كثيف") : ndviNow >= 0.4 ? L("Moderate", "متوسط") : L("Low", "منخفض")}
-          tagColor={drop ? C.red : C.grey}
-          value={ndviNow != null ? ndviNow.toFixed(2) : "—"}
-          note={change != null && Math.abs(change) >= 0.01 ? `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(2)} ${L("vs", "عن")} ${dateShort(prev!.date)}` : last ? date(last.date) : L("Waiting for a clear image", "بانتظار صورة صافية")}
-          onClick={onShowMap} warn={drop && C.red} />
+        <Reading label={INDEX_INFO[ix].label} kind="ndvi"
+          about={ix === "ndvi" ? L("How green and dense the crop is, from the satellite: about 0.2 bare soil, 0.4 low, 0.6 and above dense growth. A fall of 0.05 in two weeks deserves a look.",
+            "مدى خضرة المحصول وكثافته من القمر الصناعي: نحو 0.2 تربة عارية، 0.4 منخفض، 0.6 فأكثر نمو كثيف. انخفاض 0.05 خلال أسبوعين يستحق زيارة.") : `${INDEX_INFO[ix].label}: ${INDEX_INFO[ix].desc}`}
+          icon={<Leaf size={16} />} bar={<IndexBar ix={ix} v={ixNow} />}
+          tag={ixDrop ? L("Check", "افحص") : cls ? (currentLang() === "ar" ? cls.ar : cls.en) : undefined}
+          tagColor={ixDrop ? C.red : C.grey}
+          value={ixNow != null ? ixNow.toFixed(2) : "—"}
+          note={ixChange != null && Math.abs(ixChange) >= 0.01 ? `${ixChange < 0 ? "−" : "+"}${Math.abs(ixChange).toFixed(2)} ${L("vs", "عن")} ${dateShort(before!.date)}` : cur ? date(cur.date) : L("Waiting for a clear image", "بانتظار صورة صافية")}
+          onClick={onShowMap} warn={ixDrop && C.red} />
 
         <Reading label={L("VRA potential", "المعدل المتغير")} kind="vra" attrs={{ zones: vraZones(vra?.pct ?? null) }}
           about={L("How much the field differs from place to place, so how much a variable rate can save. The badge is the field in its latest clear image: red weaker than the rest, yellow middle, green stronger.",

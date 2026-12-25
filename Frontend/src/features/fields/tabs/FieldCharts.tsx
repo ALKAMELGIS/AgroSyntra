@@ -5,7 +5,8 @@ import { axisFixed, cursorLine, useChartReveal } from "@/design-system/charts";
 import { date, num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
 import type { Observation } from "@/lib/api";
-import { classOf, INDEX_INFO, indexClasses, indexColor, indexStops, type FieldIndex } from "../indices";
+import { classColors, classOf, INDEX_INFO, indexClasses, indexColor, indexPosition, indexRampCss, indexStops, type FieldIndex } from "../indices";
+import { useWorkspace } from "../workspace";
 import { compareColor, IndexChartOptions, PeriodStrip, useIxOpts } from "./IndexChartOptions";
 import type { CropStages } from "../cropStages";
 import { cssRamp, DayHeatmap, DaySkyline, dayStart, IndexHeatmap, IndexSkyline, iso, rampCss, rampOf, trimLead, type IxDay } from "./IndexViews";
@@ -335,7 +336,11 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   const gid = `fc-ix-${ix}`;
   const low = withMean.reduce<IxRow | null>((a, r) => (!a || (r.mean ?? 9) < (a.mean ?? 9) ? r : a), null);
   const [cLo, cHi] = [low?.mean ?? lo, peak?.mean ?? hi];
-  const viewProps = { ix, rows, t0, t1, lo: cLo, hi: cHi, cur: curRow, onPick: (o: Observation) => onPick(o), est: opts.est };
+  // the views take the map's colours: Classes (5 · 10 · 15 of the index's own scale), or the period's contrast ramp
+  const { contrast, detail } = useWorkspace();
+  const classCols = useMemo(() => classColors(ix, detail), [ix, detail]);
+  const classColor = useMemo(() => (contrast ? undefined : (v: number) => classCols[Math.min(classCols.length - 1, Math.floor(indexPosition(ix, v) * classCols.length))]), [contrast, classCols, ix]);
+  const viewProps = { ix, rows, t0, t1, lo: cLo, hi: cHi, cur: curRow, onPick: (o: Observation) => onPick(o), est: opts.est, color: classColor };
   // the line takes the colour standard's class colours at each height (the same as the map and its legend)
   const stops = indexStops(ix, lo, hi, false).map(([v, col]) => ({ col, off: Math.max(0, Math.min(1, (v - yDomain[0]) / (yDomain[1] - yDomain[0]))) }));
 
@@ -389,7 +394,9 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
       {has && !is3d && <dl className="ixc-kpis">{kpis.map((k) => <Fig key={k.label} k={k} />)}</dl>}
       {has && (
         <div className="ixc-legend">{view !== "line" ? <>
-          <span className="fc-key ixv-contrast"><i className="ixc-dash" style={{ background: tone }} /><b>{info.label}</b><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></span>
+          <span className="fc-key ixv-contrast"><i className="ixc-dash" style={{ background: tone }} /><b>{info.label}</b>{contrast
+            ? <><span>contrast</span><b className="num">{num(cLo)}</b><i style={{ background: rampCss }} /><b className="num">{num(cHi)}</b></>
+            : <><b className="num">{info.range[0]}</b><i style={{ background: detail === 5 ? indexRampCss(ix) : `linear-gradient(90deg, ${classCols.map((c, k) => `${c} ${(k / classCols.length) * 100}% ${((k + 1) / classCols.length) * 100}%`).join(", ")})` }} /><b className="num">{info.range[1]}</b></>}</span>
           {opts.est && <span className="fc-key"><i className="ixv-key-est" />Estimated</span>}
           <span className="fc-key"><i className="ixv-key-cur" />Date on the map</span>
         </> : <>
@@ -400,6 +407,14 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
           {opts.band && <Key color="color-mix(in srgb, var(--text-3) 22%, transparent)" label="Most of the field (10–90 %)" kind="band" />}
           <Key color="var(--text-2)" label="Selected date" kind="dash" />
         </>}</div>
+      )}
+      {/* the date on the map, read as area per class (the same classes and hectares as the map's legend) */}
+      {has && !contrast && cur?.index === ix && cur.class_shares && areaHa && (indexClasses(ix)?.length ?? 0) === cur.class_shares.length && (
+        <div className="ixc-areas" data-no-i18n>
+          {(indexClasses(ix) ?? []).map((c, i) => ({ c, ha: cur.class_shares![i] * areaHa })).filter((x) => x.ha >= 0.05).reverse().map(({ c, ha }) => (
+            <span key={c.color} className="ixc-area"><i style={{ background: c.color }} />{currentLang() === "ar" ? c.ar : c.en} <b className="num">{ha < 10 ? ha.toFixed(1) : Math.round(ha)} {currentLang() === "ar" ? "هـ" : "ha"}</b></span>
+          ))}
+        </div>
       )}
       <div className="ixc-body">
       {rows.length >= 2 && view === "heat" ? <IndexHeatmap {...viewProps} />
