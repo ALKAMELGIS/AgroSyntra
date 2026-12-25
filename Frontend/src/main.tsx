@@ -4,6 +4,7 @@ import "@fontsource/geologica/600.css";
 import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
+import "@/lib/landing"; // note how this page load began, before any route renders
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./design-system/base.css";

@@ -2,6 +2,7 @@ import { ChevronsUpDown, Columns2, Folder, Plus } from "lucide-react";
 import { currentLang } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { openedAfreshHere } from "@/lib/landing";
 import { prefetchFieldObservations } from "./useFieldIndexObservations";
 import { FleetPanel, statusLine } from "@/features/fleet/FleetPanel";
 import { SensorPins, SensorsPanel, type SensorsOverview } from "@/features/sensors/SensorsPanel";
@@ -98,6 +99,8 @@ export default function FieldsWorkspace() {
   const stationId = sensorsMode ? sp.get("station") : null;
   const toast = useToast();
   const { can, org } = useAuth();
+  // opening the app afresh on an old field address starts on the farm map, not on that field's page
+  useEffect(() => { if (openedAfreshHere() && fieldId) nav("/fields", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const orgKey = org?.org_id ?? "none";
 
   // ---- data

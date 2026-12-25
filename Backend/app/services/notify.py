@@ -90,7 +90,7 @@ def _when(day: str | None, created: datetime, lang: str, tz=None) -> str:
 def alert_message(a: Alert, lang: str, field_name: str = "", tz=None) -> tuple[str, str]:
     """(heading, details) of one alert in the person's language, with a link to the app."""
     web = get_settings().public_web_url.rstrip("/")
-    url = f"{web}/fields/{a.field_id}" if a.field_id else f"{web}/fields"
+    url = f"{web}/fields/{a.field_id}?open=1" if a.field_id else f"{web}/fields"
     if lang != "ar" or a.kind not in A:
         return a.title, f"{a.body}\n{t('open', lang, url=url)}"
     d = a.data or {}

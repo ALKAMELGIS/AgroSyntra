@@ -1,5 +1,7 @@
 // Typed REST client with token refresh, tenant header and platform tagging.
-export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || (typeof window !== "undefined" ? (window as { __AGS_API__?: string }).__AGS_API__ : undefined) || "").replace(/\/$/, "");
+// `let`: a live binding — when the computer's tunnel address changes mid-session the app finds the new one and every
+// importer sees it (see rediscover below)
+export let API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || (typeof window !== "undefined" ? (window as { __AGS_API__?: string }).__AGS_API__ : undefined) || "").replace(/\/$/, "");
 const KEY = "ags.session";
 
 export type Session = { access_token: string; refresh_token: string; org_id?: string };
@@ -82,6 +84,19 @@ export function api<T = unknown>(path: string, opts: Opts = {}, retry = true): P
   return p;
 }
 
+let finding: Promise<boolean> | null = null;
+/** Only where the app found its server by announcement (GitHub Pages): look again; true when the address changed. */
+function rediscover(): Promise<boolean> {
+  if (import.meta.env.VITE_API_URL || typeof window === "undefined" || !(window as { __AGS_API__?: string }).__AGS_API__) return Promise.resolve(false);
+  finding ??= import("./discover").then(async (d) => {
+    const before = API_BASE;
+    if (!(await d.discoverApi())) return false;
+    API_BASE = ((window as { __AGS_API__?: string }).__AGS_API__ ?? "").replace(/\/$/, "");
+    return API_BASE !== before;
+  }).catch(() => false).finally(() => { setTimeout(() => { finding = null; }, 5_000); });
+  return finding;
+}
+
 async function request<T = unknown>(path: string, opts: Opts = {}, retry = true): Promise<T> {
   const headers: Record<string, string> = authHeaders();
   let body: BodyInit | undefined;
@@ -93,6 +108,8 @@ async function request<T = unknown>(path: string, opts: Opts = {}, retry = true)
     try {
       res = await fetch(`${API_BASE}/api/v1${path}`, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, signal });
     } catch (e) {
+      // the server moved (a new tunnel address on the computer): find where it is now and send the request once more
+      if (attempt === 0 && !(e instanceof DOMException && e.name === "TimeoutError") && await rediscover()) continue;
       const msg = e instanceof DOMException && e.name === "TimeoutError"
         ? "The server is not responding. Open AgroSyntra again, then try again."
         : "Cannot reach the AgroSyntra server. Open AgroSyntra again, then try again.";
