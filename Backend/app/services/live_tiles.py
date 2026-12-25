@@ -191,11 +191,13 @@ def prewarm(items: list[tuple[dict, object, str]]) -> None:
 _LUT: dict[str, np.ndarray] = {}
 
 
-def _lut(layer: str, classed: bool = False) -> np.ndarray:
+def _lut(layer: str, classed: bool = False, n: int | None = None) -> np.ndarray:
     """The index colours in 254 steps (+ transparent at 255) as an RGBA table: colour = LUT[step]. `classed`: the
     absolute view, flat class colours over the index's display range; else the smooth ramp (Contrast)."""
     d = indices.INDEX_DEFS[layer]
     name = (d.get("ramp_abs") or d["ramp"]) if classed else d["ramp"]
+    if classed and n:
+        return _lut_classes(name, n)
     hit = _LUT.get(name)
     if hit is None:
         ramp = indices.RAMPS[name]
@@ -209,19 +211,37 @@ def _lut(layer: str, classed: bool = False) -> np.ndarray:
     return hit
 
 
+def _lut_classes(name: str, n: int) -> np.ndarray:
+    """`n` equal classes over the display range, the same colours: class k takes the ramp's colour at k / (n − 1),
+    so 5 classes are the ramp's own colours and 10 / 15 add the shades between them."""
+    key = f"{name}#{n}"
+    hit = _LUT.get(key)
+    if hit is None:
+        ramp = list(dict.fromkeys(indices.RAMPS[name]))  # the class colours (the ramp repeats each one)
+        stops = np.array([indices._hex(c) for c in ramp], dtype=np.float32)
+        cls = np.minimum((np.arange(255) * n) // 255, n - 1)
+        t = cls / max(n - 1, 1) * (len(ramp) - 1)
+        hit = np.zeros((256, 4), np.uint8)
+        for ch in range(3):
+            hit[:255, ch] = np.round(np.interp(t, np.arange(len(ramp)), stops[:, ch])).astype(np.uint8)
+        hit[:255, 3] = 255
+        _LUT[key] = hit
+    return hit
+
+
 class Steps:
     """An index tile as ramp steps (uint8, 255 = transparent): encoded as a palette PNG."""
 
-    __slots__ = ("classed", "layer", "q")
+    __slots__ = ("classed", "layer", "n", "q")
 
-    def __init__(self, layer: str, q: np.ndarray, classed: bool = False):
-        self.layer, self.q, self.classed = layer, q, classed
+    def __init__(self, layer: str, q: np.ndarray, classed: bool = False, n: int | None = None):
+        self.layer, self.q, self.classed, self.n = layer, q, classed, n
 
     def rgba(self) -> np.ndarray:
-        return _lut(self.layer, self.classed)[self.q]
+        return _lut(self.layer, self.classed, self.n)[self.q]
 
 
-def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None, steps: bool = False) -> np.ndarray | Steps | None:
+def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None, steps: bool = False, n: int | None = None) -> np.ndarray | Steps | None:
     """RGBA array (256×256) of `layer` clipped to `geom4326` (None: the whole tile, e.g. true colour around a field),
     or None when the geometry misses the tile. With `steps`, a cloud-free index tile comes back as ramp steps."""
     if layer not in indices.INDEX_DEFS and layer not in indices.COMPOSITES:
@@ -264,8 +284,8 @@ def rgba_tile(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: f
         q = np.round(np.clip((values - lo) / max(hi - lo, 1e-6), 0, 1) * 254)
     q = np.where(valid & np.isfinite(q), q, 255).astype(np.uint8)
     if not cloud.any():
-        return Steps(layer, q, not stretched) if steps else Steps(layer, q, not stretched).rgba()
-    rgba = Steps(layer, q, not stretched).rgba()
+        return Steps(layer, q, not stretched, n) if steps else Steps(layer, q, not stretched, n).rgba()
+    rgba = Steps(layer, q, not stretched, n).rgba()
     # clouds over the field drawn as clouds (same look as the stored images), the index under thin ones
     st = indices.BandStack({**data, "scl": scl}, inside & ~nodata, valid, transform, None, None)
     cl = indices.cloud_layer(st)
@@ -290,7 +310,7 @@ def encode(img: np.ndarray | Steps | None) -> bytes:
     if isinstance(img, Steps):
         if (img.q == 255).all():
             return EMPTY_PNG
-        lut = _lut(img.layer, img.classed)
+        lut = _lut(img.layer, img.classed, img.n)
         im = Image.fromarray(img.q, "P")
         im.putpalette(lut[:, :3].reshape(-1).tolist())
         im.save(buf, "PNG", optimize=False, compress_level=6, transparency=bytes(lut[:, 3].tolist()))  # tRNS: step 255 clear
@@ -315,15 +335,15 @@ def _cached(key: tuple, make) -> bytes:
     return png
 
 
-def render(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> bytes:
+def render(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None, n: int | None = None) -> bytes:
     import hashlib
 
     # the whole boundary in the key: a boundary edit that keeps the point count must not reuse the old clip
-    key = (scene["id"], layer, z, x, y, vmin, vmax, hashlib.sha1(geom4326.wkb).hexdigest() if geom4326 is not None else "-")
-    return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax, steps=True)))
+    key = (scene["id"], layer, z, x, y, vmin, vmax, n, hashlib.sha1(geom4326.wkb).hexdigest() if geom4326 is not None else "-")
+    return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax, steps=True, n=n)))
 
 
-def render_farm(parts: list[tuple[dict, object, float | None, float | None]], layer: str, z: int, x: int, y: int, key: tuple) -> bytes:
+def render_farm(parts: list[tuple[dict, object, float | None, float | None]], layer: str, z: int, x: int, y: int, key: tuple, n: int | None = None) -> bytes:
     """Many fields in one tile, each from its own latest clear scene (and its own contrast range)."""
     classed = all(lo is None for _, _, lo, _ in parts)  # the absolute view: class colours
 
@@ -332,7 +352,7 @@ def render_farm(parts: list[tuple[dict, object, float | None, float | None]], la
         out: np.ndarray | None = None  # any part with clouds → RGBA
         for scene, geom, lo, hi in parts:
             try:
-                a = rgba_tile(scene, geom, layer, z, x, y, lo, hi, steps=True)
+                a = rgba_tile(scene, geom, layer, z, x, y, lo, hi, steps=True, n=n)
             except UpstreamError:
                 continue  # one unreadable scene must not blank the farm
             if a is None:
@@ -344,12 +364,12 @@ def render_farm(parts: list[tuple[dict, object, float | None, float | None]], la
                 q[m] = a.q[m]
                 continue
             if out is None:
-                out = Steps(layer, q, classed).rgba() if q is not None else np.zeros((TILE, TILE, 4), np.uint8)
+                out = Steps(layer, q, classed, n).rgba() if q is not None else np.zeros((TILE, TILE, 4), np.uint8)
             a = a.rgba() if isinstance(a, Steps) else a
             m = a[..., 3] > 0
             out[m] = a[m]
         if out is not None:
             return encode(out)
-        return encode(Steps(layer, q, classed)) if q is not None and layer in indices.INDEX_DEFS else EMPTY_PNG
+        return encode(Steps(layer, q, classed, n)) if q is not None and layer in indices.INDEX_DEFS else EMPTY_PNG
 
-    return _cached(("farm", layer, z, x, y, *key), make)
+    return _cached(("farm", layer, z, x, y, n, *key), make)

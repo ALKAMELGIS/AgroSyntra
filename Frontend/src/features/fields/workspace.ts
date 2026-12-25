@@ -162,6 +162,9 @@ export type WorkspaceCtx = {
    *  layers that need red edge or SWIR come at 5 m when 2.5 is chosen). */
   imageRes: ImageRes;
   setImageRes: (v: ImageRes) => void;
+  /** Classes in 5 (named), 10 or 15 steps of the same colours. */
+  detail: import("./indices").ClassDetail;
+  setDetail: (v: import("./indices").ClassDetail) => void;
   /** The date range charts and analyses use, kept while moving between fields and views (null: the view's default). */
   period: { range: [string, string]; label?: string } | null;
   setPeriod: (p: { range: [string, string]; label?: string } | null) => void;
@@ -193,7 +196,7 @@ export const Workspace = createContext<WorkspaceCtx>({
   statusOpen: false,
   setStatusOpen: () => {},
   contrast: true,
-  setContrast: () => {}, imageRes: 2.5, setImageRes: () => {},
+  setContrast: () => {}, imageRes: 2.5, setImageRes: () => {}, detail: 5, setDetail: () => {},
 });
 export const useWorkspace = () => useContext(Workspace);
 

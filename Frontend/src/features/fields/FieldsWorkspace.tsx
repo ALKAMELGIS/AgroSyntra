@@ -43,7 +43,7 @@ import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
-import { INDEX_INFO, indexClasses, type FieldIndex } from "./indices";
+import { type ClassDetail, INDEX_INFO, indexClasses, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
@@ -155,6 +155,7 @@ export default function FieldsWorkspace() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [contrast, setContrast] = useLocalState("ags.ix.contrast.v5", false); // the index on its own scale by default; Contrast is the second choice
   const [imageRes, setImageRes] = useLocalState<ImageRes>("ags.ix.res.v1", 2.5);
+  const [detail, setDetail] = useLocalState<ClassDetail>("ags.ix.detail.v1", 5); // Classes: 5 named, or 10 / 15 finer
   /** Phone bottom sheet height: peek (name card over the map, OneSoil-style) → half → full. */
   const [sheet, setSheet] = useState<SheetSize>("peek");
   /** Field page (OneSoil-style, covers the map) vs. side column while a map tool is open. */
@@ -346,10 +347,10 @@ export default function FieldsWorkspace() {
     // a field just opened: its own view is being restored (the effect below), nothing to save yet
     if (viewFor.current !== selected.id) { viewFor.current = selected.id; return; }
     setFieldView(selected.id, {
-      index: activeIndex, contrast, res: imageRes,
+      index: activeIndex, contrast, res: imageRes, detail,
       ...(activeObservation?.scene_id && activeObservation.index === activeIndex ? { scene_id: activeObservation.scene_id, date: activeObservation.date, value: activeObservation.mean ?? undefined } : {}),
     });
-  }, [selected?.id, activeIndex, contrast, imageRes, activeObservation?.scene_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.id, activeIndex, contrast, imageRes, detail, activeObservation?.scene_id]); // eslint-disable-line react-hooks/exhaustive-deps
   // reset per-field map state when the selected field changes
   useEffect(() => {
     setToolState(null);
@@ -367,6 +368,7 @@ export default function FieldsWorkspace() {
     setMapLayer(mapLayerForIndex(ix));
     setContrast(v.contrast ?? false);
     if (v.res) setImageRes(v.res);
+    setDetail(v.detail ?? 5);
     setIndexLayerVisible(true);
     setLayersState(emptyLayers);
     setSheet(detailTab ? "full" : "peek"); // opened on a given page (a link like ?tab=irrigation): show that page, not the peek
@@ -405,8 +407,8 @@ export default function FieldsWorkspace() {
     setTool,
     fieldPanel: selected ? fieldPanel : "closed" as FieldPanelMode,
     setFieldPanel, activeIndex, setActiveIndex, activeObservation, setActiveObservation, period, setPeriod, indexLayerVisible, setIndexLayerVisible,
-    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast, imageRes, setImageRes,
-  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, imageRes, setImageRes]);
+    mapLayer, setMapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, setStatusOpen, contrast, setContrast, imageRes, setImageRes, detail, setDetail,
+  }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, imageRes, setImageRes, detail, setDetail]);
 
   const analysisOnMap = Boolean(layers.zones);
   const views = useFieldViews();
@@ -539,14 +541,14 @@ export default function FieldsWorkspace() {
     const go = () => { void fields.reload(); void overview.reload(); void farmDates.reload(); };
     go(); for (const ms of [15_000, 40_000, 90_000]) window.setTimeout(go, ms);
   }, [fields, overview, farmDates]);
-  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
+  const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmFill.detail ?? 5}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
     if (activeObservation && fields.data && !fields.data.some((f) => f.id === selected?.id)) setActiveObservation(null);
   }, [fields.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!liveCfg || !farmFill.index || !mapFields.length) { setFarmOverlay(null); return; }
-    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate);
+    const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate, farmFill.detail ?? 5);
     if (!t) { setFarmOverlay(null); return; }
     let live = true;
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
@@ -554,14 +556,14 @@ export default function FieldsWorkspace() {
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // each field with a view of its own is drawn that way on the farm map (its index, date and scale), over the farm fill
   const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number }[]>([]);
-  const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
+  const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
   useEffect(() => {
     if (!liveCfg) { setViewOverlays([]); return; }
     let live = true;
     const want = mapFields.flatMap((f) => { const v = views[f.id]; return v?.scene_id && v.index && INDEX_INFO[v.index] ? [{ f, v }] : []; });
     void Promise.all(want.map(async ({ f, v }) => {
-      const t = liveTiles(liveCfg, f, v.scene_id!, v.date ?? "", v.index!, null, !!v.contrast);
-      return { id: `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}`, tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize };
+      const t = liveTiles(liveCfg, f, v.scene_id!, v.date ?? "", v.index!, null, !!v.contrast, v.detail ?? 5);
+      return { id: `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}`, tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize };
     })).then((o) => { if (live) setViewOverlays(o); });
     return () => { live = false; };
   }, [viewKey, liveCfg?.provider]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -605,7 +607,7 @@ export default function FieldsWorkspace() {
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
     const ix = farmFill.index;
     const overlays = await Promise.all(ds.map(async (d) => {
-      const t = farmTiles(liveCfg, mapFields, ix, farmFill.contrast, farmId || undefined, d.date);
+      const t = farmTiles(liveCfg, mapFields, ix, farmFill.contrast, farmId || undefined, d.date, farmFill.detail ?? 5);
       return t ? { tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize } : null;
     }));
     const cur = farmDate ? ds.findIndex((d) => d.date === farmDate) : -1;
@@ -735,7 +737,8 @@ export default function FieldsWorkspace() {
               {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
               {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (
                 <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
-                  at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })} />
+                  at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })}
+                  detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })} />
               )}
               {dock && !play && <IndexDock field={selected} onSaveLayer={saveLayer ?? undefined} savingLayer={savingLayer} onPlay={fieldPlayCtl} />}
               {detecting && <div className="wx-detecting"><span className="spinner" /> Detecting the field boundary from Sentinel-2…</div>}
@@ -748,7 +751,8 @@ export default function FieldsWorkspace() {
                   <>
                     {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
-                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined} /></div>
+                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
+                      detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })} /></div>
                   </>
                 )}
                 <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />

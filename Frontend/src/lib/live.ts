@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ClassDetail } from "@/features/fields/indices";
 import { API_BASE, api } from "./api";
 import { COLOUR_STANDARD, INDEX_INFO, indexStops, type FieldIndex } from "@/features/fields/indices";
 import type { Composite } from "@/features/fields/workspace";
@@ -238,7 +239,7 @@ const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 
 /** Tile template for one acquisition + layer, clipped to the field. */
 export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null },
-  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null, contrast = false): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
+  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null, contrast = false, detail: ClassDetail = 5): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
   const [lo, hi] = isComposite(layer) ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
   const pad = 0.002;
   const bounds: [number, number, number, number] = [field.bbox[0] - pad, field.bbox[1] - pad, field.bbox[2] + pad, field.bbox[3] + pad];
@@ -253,7 +254,9 @@ export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.
   // the boundary version: a tile clipped to an old boundary is never reused; contrast: stretched over the field the
   // way the farm map is, so the field's page and the map show the same colours
   const g = `g=${encodeURIComponent(field.geom_updated_at ?? "")}`;
-  const qs = isComposite(layer) ? `?${g}` : range ? `?vmin=${lo}&vmax=${hi}&s=${COLOUR_STANDARD}&${g}` : `?s=${COLOUR_STANDARD}&${g}${contrast ? "&contrast=1" : ""}`;
+  // Classes in more detail: 10 or 15 equal classes in the same colours (the server's own class table)
+  const nq = !contrast && !range && detail !== 5 ? `&n=${detail}` : "";
+  const qs = isComposite(layer) ? `?${g}` : range ? `?vmin=${lo}&vmax=${hi}&s=${COLOUR_STANDARD}&${g}` : `?s=${COLOUR_STANDARD}&${g}${contrast ? "&contrast=1" : ""}${nq}`;
   return { tiles: [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sceneId)}/${layer}/{z}/{x}/{y}.png${qs}`], bounds, tileSize: 256 };
 }
 
@@ -276,7 +279,7 @@ export function fieldsVersion(fields: { id?: string; geom_updated_at?: string | 
 /** Every field filled at once (OneSoil "Filling"): our farm tiles (latest clear image per field, contrast per field),
  *  or one Sentinel Hub WMS layer clipped to all fields with the most recent low-cloud pixels. */
 export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[],
-  layer: FieldIndex, contrast: boolean, farmId?: string, date?: string | null): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
+  layer: FieldIndex, contrast: boolean, farmId?: string, date?: string | null, detail: ClassDetail = 5): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
   if (!fields.length) return null;
   const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
   const bounds: [number, number, number, number] = [b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01];
@@ -300,6 +303,6 @@ export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSO
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
   // a date picked from the images strip: every field from its image of that day
-  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), ...(date ? { date } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
+  const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), ...(date ? { date } : {}), ...(!contrast && detail !== 5 ? { n: String(detail) } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
   return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
 }

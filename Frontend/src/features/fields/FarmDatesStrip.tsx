@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { imageUrl, releaseImageUrl, type Corners, type FieldT } from "@/lib/api";
 import { currentLang } from "@/lib/i18n";
-import { ClassFilterChip, IndexScale } from "@/gis/IndexScale";
+import { ClassDetailToggle, ClassFilterChip, IndexScale } from "@/gis/IndexScale";
+import type { ClassDetail } from "./indices";
 import { PlayButton } from "./IndexPlayer";
 import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
@@ -77,11 +78,11 @@ const dateShort = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(cu
 /** The images the farm map is calculated from, as the field's own strip shows them: one card per clear date (the
  *  farm's mean over the fields clear that day, its change, how many fields), the chosen one drawn on the map. Under it
  *  the colour mode and scale. Opened from the images button beside the farm's index pill. */
-export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading, onPlay }: {
+export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading, onPlay, detail = 5, setDetail }: {
   /** play every date on the map */
   onPlay?: () => void;
   ix: FieldIndex; dates: FarmDate[]; fields: FieldT[]; total: number; at: string | null; setAt: (d: string | null) => void;
-  contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean;
+  contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
 }) {
   const ar = currentLang() === "ar";
   const strip = useRef<HTMLDivElement>(null);
@@ -120,8 +121,9 @@ export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, 
         </div>
         <div className="ixd-legend" dir="ltr">
           <span className="num">{lo}</span>
-          <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive />
+          <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive detail={detail} />
           <span className="num">{hi}</span>
+          {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
           <ClassFilterChip ix={ix} contrast={contrast} scope="farm" inline />
         </div>
         <span className="ixd-clouds num">{dates.length} {ar ? "صورة" : dates.length === 1 ? "image" : "images"}</span>

@@ -6,7 +6,7 @@ import type { FieldIndex } from "./indices";
  * last chose for that field. A field opens with its own view and the farm map draws it that way, so changing one
  * field never changes another. Kept in this browser.
  */
-export type FieldView = { index?: FieldIndex; scene_id?: string; date?: string; value?: number; contrast?: boolean; res?: 10 | 5 | 2.5 };
+export type FieldView = { index?: FieldIndex; scene_id?: string; date?: string; value?: number; contrast?: boolean; res?: 10 | 5 | 2.5; detail?: 5 | 10 | 15 };
 
 const KEY = "ags.fieldView.v1";
 let views: Record<string, FieldView> = read();

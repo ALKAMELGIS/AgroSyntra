@@ -30,6 +30,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     setLayers,
     statusOpen,
     contrast,
+    detail,
     imageRes,
   } = useWorkspace();
   /** The Satellite tab owns the observation while it is open; otherwise this component drives the map itself. */
@@ -254,10 +255,11 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       // a date already analysed: its stored image (cached in memory, read ahead by the timeline) shows at once —
       // re-rendering it as live tiles would make every click wait for the server
       const storedReady = indexMatches && o != null && observationMapReady(o);
-      if (liveCfg && liveScene && !storedReady) {
+      // finer classes (10 / 15) exist only as live tiles: the stored image is the 5-class picture
+      if (liveCfg && liveScene && (!storedReady || (!contrast && detail !== 5 && !composite))) {
         const range: [number, number] | null = !composite && contrast && indexMatches && o?.p10 != null && o.p90 != null && o.p90 > o.p10
           ? contrastRange(ix as FieldIndex, o.p10, o.p90) : null;
-        const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | Composite, range);
+        const t = liveTiles(liveCfg, field, liveScene.id, liveScene.date, ix as FieldIndex | Composite, range, false, detail);
         void resolveLive(t).then((tiles) => {
           if (!cancelled) setLayers({ overlay: { tiles, bounds: t.bounds, tileSize: t.tileSize }, productivityZones: null, imageryLegend: null });
         });
@@ -323,6 +325,7 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
     activeObservation?.scene_id,
     activeObservation?.p10,
     contrast,
+    detail,
     imageRes,
     liveCfg,
     scenes.data,

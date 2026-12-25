@@ -354,7 +354,7 @@ async def _tile_lane(fn):
 
 @router.get("/fields/{field_id}/tiles/{scene_id}/{layer}/{z}/{x}/{y}.png")
 async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)), vmin: float | None = None, vmax: float | None = None,
-                    contrast: bool = False, g: str | None = Query(default=None, max_length=40)):
+                    contrast: bool = False, g: str | None = Query(default=None, max_length=40), n: int | None = Query(default=None, ge=3, le=15)):
     """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field. `contrast`
     stretches it over the field's own spread (p10–p90, padded) exactly as the farm map does; `g` is the boundary
     version, only there so a browser never reuses a tile clipped to an old boundary."""
@@ -370,7 +370,7 @@ async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: i
         rng = await _tile_lane(lambda: _field_stretch(scene_id, shape, layer))
         if rng:
             vmin, vmax = rng
-    png = await _tile_lane(lambda: live_tiles.render(_scene(scene_id), shape, layer, z, x, y, vmin, vmax))
+    png = await _tile_lane(lambda: live_tiles.render(_scene(scene_id), shape, layer, z, x, y, vmin, vmax, n))
     if png is None:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
@@ -773,6 +773,7 @@ async def farm_tile(
     farm_id: uuid.UUID | None = None,
     v: str | None = Query(default=None, max_length=40),
     day: date | None = Query(default=None, alias="date"),
+    n: int | None = Query(default=None, ge=3, le=15),
 ):
     """Every field of the organisation (or one farm) filled live with `layer` from its latest clear acquisition, or
     from its image of `date` (fields without a clear image that day stay empty)."""
@@ -811,7 +812,7 @@ async def farm_tile(
                 ready.append((_scene(sid), shape, lo, hi))
             except Exception:  # noqa: BLE001 - a scene the catalogue no longer serves just leaves that field unfilled
                 continue
-        return live_tiles.render_farm(ready, layer, z, x, y, tuple(sorted(key))) if ready else live_tiles.EMPTY_PNG
+        return live_tiles.render_farm(ready, layer, z, x, y, tuple(sorted(key)), n) if ready else live_tiles.EMPTY_PNG
 
     png = await _tile_lane(draw)
     if png is None:

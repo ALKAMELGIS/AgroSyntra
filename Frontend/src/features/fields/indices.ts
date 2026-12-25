@@ -234,3 +234,47 @@ export function indexStops(ix: FieldIndex, lo: number, hi: number, contrast: boo
 
 /** Part of every index tile address: a new colour standard must never be served from tiles the browser kept. */
 export const COLOUR_STANDARD = "c3";
+
+
+/** How finely Classes divides an index: 5 named classes, or 10 / 15 in the same colours for a closer look. */
+export type ClassDetail = 5 | 10 | 15;
+
+const hex = (c: string) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
+/** The colours of `n` equal classes: class k takes the class colours' blend at k / (n − 1) — the server's own table
+ *  (live_tiles._lut_classes), so the legend and the map match. */
+export function classColors(ix: FieldIndex, n: number): string[] {
+  const base = [...new Set(SCHEMES[ix]?.smooth ?? INDEX_INFO[ix].colors)];
+  if (n === base.length) return base;
+  return Array.from({ length: n }, (_, k) => {
+    const t = (k / Math.max(n - 1, 1)) * (base.length - 1);
+    const a = Math.floor(t), f = t - a, A = hex(base[a]), B = hex(base[Math.min(a + 1, base.length - 1)]);
+    return `#${A.map((v, i) => Math.round(v + (B[i] - v) * f).toString(16).padStart(2, "0")).join("")}`;
+  });
+}
+
+/** Plain words for each class, low to high, for people who do not read satellite indices: the class's own name where the
+ *  standard names it (NDVI: Bare soil … Dense canopy), else the meaning of the family's five steps. */
+const WORDS: Record<string, { en: string[]; ar: string[] }> = {
+  moisture: { en: ["Very dry", "Dry", "Moderate", "Moist", "Wet"], ar: ["جاف جداً", "جاف", "متوسط", "رطب", "مبلل"] },
+  water: { en: ["Dry", "Damp", "Moist", "Wet", "Water"], ar: ["جاف", "ندي", "رطب", "مبلل", "ماء"] },
+  salinity: { en: ["None", "Slight", "Moderate", "High", "Very high"], ar: ["لا ملوحة", "طفيفة", "متوسطة", "عالية", "عالية جداً"] },
+};
+export function classWords(ix: FieldIndex, ar: boolean): string[] | null {
+  const sc = SCHEMES[ix];
+  if (!sc) return null;
+  if (sc.classes.some((c) => /[a-z]/i.test(c.en))) return sc.classes.map((c) => (ar ? c.ar : c.en));
+  const w = WORDS[sc.family];
+  return w && !sc.flip && sc.classes.length === 5 ? (ar ? w.ar : w.en) : null;
+}
+
+/** One line a farmer reads at a glance: the class most of the field is in, and how much sits in the two lowest. */
+export function classSummary(ix: FieldIndex, shares: number[] | null | undefined, ar: boolean, scope: "field" | "farm" = "field"): string | null {
+  const w = classWords(ix, ar);
+  if (!w || !shares || shares.length !== w.length) return null;
+  const top = shares.indexOf(Math.max(...shares));
+  const low = (shares[0] ?? 0) + (shares[1] ?? 0);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const what = scope === "farm" ? (ar ? "المزرعة" : "the farm") : (ar ? "الحقل" : "the field");
+  const head = ar ? `معظم ${what}: ${w[top]} (${pct(shares[top])})` : `Most of ${what}: ${w[top]} (${pct(shares[top])})`;
+  return top > 1 && low >= 0.05 ? `${head} · ${ar ? `${w[0]}/${w[1]}` : `${w[0]} / ${w[1]}`} ${pct(low)}` : head;
+}

@@ -1,4 +1,4 @@
-import { INDEX_INFO, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
+import { INDEX_INFO, classColors, classSummary, type ClassDetail, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -15,7 +15,33 @@ const rangeOf = (lo: number | null, hi: number | null, _rlo: number, rhi: number
 /** The colour scale of an index, the same everywhere (map dock, legends, menus): one segment per ColorBrewer class, in
  *  equal steps over the display range (over the field's own range in Contrast), each named on hover. `interactive`:
  *  each segment is a button that shows only that class on the map (gis/classFilter.ts); again shows them all. */
-export function IndexScale({ ix, contrast = false, vertical = false, className, interactive = false }: { ix: FieldIndex; contrast?: boolean; vertical?: boolean; className?: string; interactive?: boolean }) {
+export function IndexScale({ ix, contrast = false, vertical = false, className, interactive = false, detail = 5 }: { ix: FieldIndex; contrast?: boolean; vertical?: boolean; className?: string; interactive?: boolean; detail?: ClassDetail }) {
+  if (!contrast && detail !== 5) return <FineScale ix={ix} n={detail} vertical={vertical} className={className} />;
+  return <ClassScale ix={ix} contrast={contrast} vertical={vertical} className={className} interactive={interactive} />;
+}
+
+/** Classes in more detail: n equal steps over the display range in the same colours (the map's own table). */
+function FineScale({ ix, n, vertical, className }: { ix: FieldIndex; n: number; vertical: boolean; className?: string }) {
+  const [lo, hi] = INDEX_INFO[ix].range.map(Number);
+  const cols = classColors(ix, n);
+  return (
+    <span className={["ix-scale", vertical ? "ix-scale--v" : "", className].filter(Boolean).join(" ")} role="img" aria-label={`${n} classes`} data-no-i18n>
+      {cols.map((c, i) => <span key={i} className="ix-scale-band" style={{ background: c, flexGrow: 1 }} title={`${fmt(lo + ((hi - lo) * i) / n)}–${fmt(lo + ((hi - lo) * (i + 1)) / n)}`} />)}
+    </span>
+  );
+}
+
+/** 5 · 10 · 15: how finely Classes divides the index, the same colours. */
+export function ClassDetailToggle({ value, onChange, disabled = false }: { value: ClassDetail; onChange: (v: ClassDetail) => void; disabled?: boolean }) {
+  const ar = currentLang() === "ar";
+  return (
+    <span className="ixd-mode ixd-detail" role="group" aria-label={ar ? "عدد الفئات" : "Number of classes"} title={ar ? "عدد الفئات بنفس الألوان" : "Classes in more detail, the same colours"}>
+      {([5, 10, 15] as const).map((n) => <button key={n} type="button" className="num" aria-pressed={value === n} disabled={disabled} onClick={() => onChange(n)}>{n}</button>)}
+    </span>
+  );
+}
+
+function ClassScale({ ix, contrast, vertical, className, interactive }: { ix: FieldIndex; contrast: boolean; vertical: boolean; className?: string; interactive: boolean }) {
   const cl = indexClasses(ix) ?? [];
   const cf = useClassFilter();
   useEffect(() => { if (interactive && cf.ix && cf.ix !== ix) clearClassFilter(); }, [interactive, ix, cf.ix]);
@@ -110,7 +136,7 @@ export function IndexTicks({ ix }: { ix: FieldIndex }) {
 
 /** A map legend for an index: its name and what it measures, the scale with its ends and class breaks, and the named
  *  classes (colour, name, range) one tap away. */
-export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIndex; contrast?: boolean; farmId?: string }) {
+export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, setDetail }: { ix: FieldIndex; contrast?: boolean; farmId?: string; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void }) {
   const cl = indexClasses(ix); // Contrast: the same classes spread over each field's own range, numbered not named
   const [lo, hi] = INDEX_INFO[ix].range;
   const ar = currentLang() === "ar";
@@ -122,11 +148,16 @@ export function IndexScaleLegend({ ix, contrast = false, farmId }: { ix: FieldIn
   const want = !contrast || cfOn.length > 0 || listOpen; // Contrast reads every field's pixels: only once needed
   const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && want ? `/farm-class-areas?index=${ix}&mode=${contrast ? "contrast" : "absolute"}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast, want], { cache: true });
   const classHa = areas.data?.classes_ha ?? null;
+  const haSum = classHa ? classHa.reduce((a, v) => a + v, 0) : 0;
+  const summary = !contrast && classHa && haSum > 0 ? classSummary(ix, classHa.map((v) => v / haSum), ar, "farm") : null;
   return (
     <div className="wx-hlegend ix-legend">
       <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span>
         <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"}>?</Link></strong>
-      <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
+      <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive detail={detail} />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
+      {(summary || (!contrast && setDetail)) && (
+        <span className="ix-legend-sum">{summary && <span dir="auto">{summary}</span>}{!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}</span>
+      )}
       <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
       {cl && (
         <details className="ix-legend-classes" onToggle={(e) => setListOpen((e.currentTarget as HTMLDetailsElement).open)}>

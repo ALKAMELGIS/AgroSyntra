@@ -6,7 +6,7 @@ import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, indexRampCss, type FieldIndex } from "./indices";
 
-export type FarmFill = { index: FieldIndex | null; contrast: boolean };
+export type FarmFill = { index: FieldIndex | null; contrast: boolean; detail?: 5 | 10 | 15 };
 export type FarmValue = "none" | "index" | "area" | "crop";
 
 /** A map pill with its menu: closes on a click elsewhere or Escape. */

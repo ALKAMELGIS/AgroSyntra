@@ -70,7 +70,7 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
 }) {
   const { can, has } = useAuth();
   const toast = useToast();
-  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setPeriod, imageRes } = useWorkspace();
+  const { activeIndex: ix, activeObservation, setActiveObservation, mapLayer, setMapLayer, setIndexLayerVisible, contrast, setPeriod, imageRes, detail } = useWorkspace();
   const info = INDEX_INFO[ix];
   const obs = useFieldIndexObservations(field.id);
   const wx = useApi<FieldWeather>(`/fields/${field.id}/weather`, [field.id]);
@@ -182,8 +182,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   // live: the index of that scene read by our own server straight from the Sentinel-2 images, the same way as the
   // satellite image beside it (works with or without a Sentinel Hub instance)
   const liveIx = useMemo(() => (liveScene && !showIdx && !farmT
-    ? (({ tiles, tileSize, bounds }) => ({ url: tiles[0], tileSize, bounds }))(liveTiles({ provider: "tiles", wms_url: null }, field, liveScene.id, liveScene.date, ix, null, contrast))
-    : null), [liveScene?.id, liveScene?.date, showIdx, farmT, field, ix, contrast]); // eslint-disable-line react-hooks/exhaustive-deps
+    ? (({ tiles, tileSize, bounds }) => ({ url: tiles[0], tileSize, bounds }))(liveTiles({ provider: "tiles", wms_url: null }, field, liveScene.id, liveScene.date, ix, null, contrast, detail))
+    : null), [liveScene?.id, liveScene?.date, showIdx, farmT, field, ix, contrast, detail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the
