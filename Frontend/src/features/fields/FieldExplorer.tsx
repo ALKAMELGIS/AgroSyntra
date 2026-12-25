@@ -232,9 +232,11 @@ export function FieldExplorer(p: Props) {
                     </button>
                     <FieldThumb field={x} />
                     <span className="wx-row-main">
-                      <span className="wx-row-name truncate">{x.name}</span>
+                      <span className="wx-row-name"><span className="truncate">{x.name}</span>
+                        {x.is_favorite && <Star size={12} className="wx-row-fav" aria-label="Favourite" />}
+                        {hidden && <EyeOff size={12} className="wx-row-hid" aria-label="Hidden on the map" />}</span>
                       <span className="wx-row-sub truncate num">
-                        {x.location_id && <span className="wx-loc" dir="ltr">{x.location_id}</span>}{ha(x.area_ha)}{currentCrop(x) ? ` · ${currentCrop(x)!.crop}` : ""}
+                        {x.location_id && <span className="wx-loc" dir="ltr">{x.location_id}</span>}<span className="wx-row-ha">{ha(x.area_ha)}</span>{currentCrop(x) && <span className="wx-row-ha">· {currentCrop(x)!.crop}</span>}
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
                       </span>
                     </span>
@@ -259,16 +261,6 @@ export function FieldExplorer(p: Props) {
                         </span>
                       );
                     })()}
-                    <span className="wx-row-actions">
-                      <button type="button" className={`wx-mini-btn ${x.is_favorite ? "is-fav" : ""}`} aria-pressed={x.is_favorite} aria-label={x.is_favorite ? "Remove from favourites" : "Add to favourites"}
-                        title={x.is_favorite ? "Remove from favourites" : "Add to favourites"} onClick={(e) => { e.stopPropagation(); p.onToggleFavorite(x); }}>
-                        <Star size={14} />
-                      </button>
-                      <button type="button" className={`wx-mini-btn ${hidden ? "is-on" : ""}`} aria-label={hidden ? "Show on map" : "Hide on map"} title={hidden ? "Show on map" : "Hide on map"}
-                        onClick={(e) => { e.stopPropagation(); p.onToggleHidden([x.id], !hidden); }}>
-                        {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                    </span>
                     {p.onFieldMenu && (
                       <button type="button" className="wx-kebab" aria-label={`Options for ${x.name}`} aria-haspopup="menu" title="Options"
                         onClick={(e) => { e.stopPropagation(); p.onFieldMenu!(x, e.currentTarget.getBoundingClientRect()); }}

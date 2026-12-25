@@ -2887,3 +2887,15 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 .slm-labels { display: flex; gap: 4px; flex-wrap: wrap; }
 .slm-labels button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .slm-labels button.is-on { background: var(--text); color: var(--surface); }
+
+/* field rows (option B): name · value · ⋮, always the same; favourite and hidden are small marks after the name and
+   their actions live in the ⋮ menu, so nothing pushes the name out on hover or on phones */
+.wx-row-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.wx-row-name > .truncate { min-width: 0; }
+.wx-row-fav { flex: none; color: #F5A524; fill: currentColor; }
+.wx-row-hid { flex: none; color: var(--text-3); }
+.wx-row-main { min-width: 0; flex: 1 1 auto; }
+.wx-row-val { flex: none; }
+/* the sub line keeps whole parts: area and crop drop out when they do not fit (never "7" for "7.1 ha") */
+.wx-row-sub { flex-wrap: wrap; height: 18px; overflow: hidden; row-gap: 4px; }
+.wx-row-sub > * { flex: none; white-space: nowrap; }
