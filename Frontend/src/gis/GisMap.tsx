@@ -1355,7 +1355,7 @@ export function GisMap(p: Props) {
       {hoverField && !tool && !drawing && (
         <div className="gis-hover" style={{ left: hover!.x + 14, top: hover!.y + 14 }}>
           <strong>{hoverField.name}</strong>
-          <span>{fmtHa(hoverField.area_ha)}{hoverField.crops[0] ? ` · ${hoverField.crops[0].crop}` : ""}{hoverField.latest_ndvi != null ? ` · NDVI ${hoverField.latest_ndvi.toFixed(2)}` : ""}</span>
+          <span>{fmtHa(hoverField.area_ha)}{hoverField.crops[0] ? ` · ${hoverField.crops[0].crop}` : ""}</span>
         </div>
       )}
       {p.indexLegend && <IndexMapLegend title={p.indexLegend.title} ramp={p.indexLegend.ramp} labels={p.indexLegend.labels} className="gis-map-legend" />}
