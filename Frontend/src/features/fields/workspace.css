@@ -2899,3 +2899,17 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 /* the sub line keeps whole parts: area and crop drop out when they do not fit (never "7" for "7.1 ha") */
 .wx-row-sub { flex-wrap: wrap; height: 18px; overflow: hidden; row-gap: 4px; }
 .wx-row-sub > * { flex: none; white-space: nowrap; }
+/* legend A: the head reads the chosen classes (name or count · hectares · share · ✕); the others are dimmed */
+.ix-legend-picked { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; margin-inline-start: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.ix-legend-picked i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.ix-legend-picked b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.ix-legend-picked span { opacity: .65; }
+.ix-legend-picked button { flex: none; margin-inline-start: auto; width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .6; display: grid; place-items: center; cursor: pointer; }
+.ix-legend-picked button:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.ix-legend--b:has(.ix-legend-picked) .ix-legend-col:not([aria-pressed="true"]) { opacity: .4; }
+.ix-legend--b .ix-scale.is-filtered .ix-scale-band:not(.is-on) { opacity: .25; }
+.ix-legend-picked { gap: 4px; margin-inline-start: 4px; }
+.ix-legend-picked b { flex: 0 1 auto; min-width: 0; }
+.ix-legend-picked span { flex: none; font-size: 10.5px; }
+.ix-legend--b .ix-legend-head strong { flex: none; }
+.ix-legend--b:has(.ix-legend-picked) .ix-legend-help { display: none; }

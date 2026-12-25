@@ -149,13 +149,24 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
   const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && !contrast ? `/farm-class-areas?index=${ix}&mode=absolute${farmId ? `&farm_id=${farmId}` : ""}${exclude.length ? `&exclude=${exclude.join(",")}` : ""}` : null, [ix, farmId, contrast, exclude.join(",")], { cache: true });
   const classHa = areas.data?.classes_ha && cl && areas.data.classes_ha.length === cl.length ? areas.data.classes_ha : null;
   const [a, b] = [Number(lo), Number(hi)];
+  // the classes chosen on the legend (or the map's class filter): name, hectares and share of the layer
+  const picked = (cl ?? []).map((c, i) => ({ c, i })).filter(({ c }) => cfOn.includes(c.color));
+  const haSum = classHa ? classHa.reduce((s, v) => s + v, 0) : 0;
+  const pickedHa = classHa ? picked.reduce((s, { i }) => s + (classHa[i] ?? 0), 0) : null;
   return (
     <div className="wx-hlegend ix-legend ix-legend--b">
       <div className="ix-legend-head">
         <strong>{INDEX_INFO[ix].label}
           <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={`${ar ? fam.ar : fam.en}${contrast ? (ar ? " · تباين" : " · Contrast") : ""}`}>?</Link></strong>
-        {fieldCount != null && <span className="ix-legend-whose num" title={ar ? "طبقة المزرعة: الحقول التي ليس لها مؤشر خاص" : "The farm layer: fields without an index of their own"}>{ar ? `المزرعة · ${fieldCount}` : `Farm · ${fieldCount}`}</span>}
-        {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
+        {picked.length > 0 ? (
+          <span className="ix-legend-picked num" role="status">
+            {picked.length === 1 && <i style={{ background: picked[0].c.color }} aria-hidden />}
+            <b>{picked.length === 1 ? (ar ? picked[0].c.ar : picked[0].c.en).split(" · ")[0] : (ar ? `${picked.length} فئات` : `${picked.length} classes`)}</b>
+            {pickedHa != null && <span>{fmtHa(pickedHa)} {ar ? "هـ" : "ha"}{haSum > 0 ? ` · ${Math.round((pickedHa / haSum) * 100)}%` : ""}</span>}
+            <button type="button" aria-label={ar ? "عرض كل الفئات" : "Show all classes"} title={ar ? "عرض كل الفئات" : "Show all classes"} onClick={clearClassFilter}><X size={13} /></button>
+          </span>
+        ) : fieldCount != null && <span className="ix-legend-whose num" title={ar ? "طبقة المزرعة: الحقول التي ليس لها مؤشر خاص" : "The farm layer: fields without an index of their own"}>{ar ? `المزرعة · ${fieldCount}` : `Farm · ${fieldCount}`}</span>}
+        {!contrast && setDetail && !picked.length && <ClassDetailToggle value={detail} onChange={setDetail} />}
         {contrast && <span className="ix-legend-fam">{ar ? "تباين" : "Contrast"}</span>}
       </div>
       <span className="ix-legend-bar" dir="ltr"><IndexScale ix={ix} contrast={contrast} detail={detail} interactive={!fine} /></span>
