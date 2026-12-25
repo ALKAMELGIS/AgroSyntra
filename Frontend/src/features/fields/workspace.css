@@ -2863,3 +2863,8 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 @media (max-width: 520px) { .wx--sheet-peek .ixd .ixd-strip { -webkit-mask-image: none; mask-image: none; } }
 @media (max-width: 520px) { .wx--sheet-peek .ixd .ixd-card .ixd-date { color: inherit; opacity: .85; } .wx--sheet-peek .ixd .ixd-card.is-on .ixd-date { opacity: 1; } }
 .ix-legend-whose { flex: 1; min-width: 0; margin-inline-start: 6px; font-size: 10.5px; font-weight: 500; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* legend B: the scale's colours are buttons (a tap shows only that class on the map) but keep the flat 8px bar */
+.ix-legend--b .ix-legend-bar .ix-scale.is-interactive { height: 8px; gap: 0; border-radius: 99px; overflow: hidden; }
+.ix-legend--b .ix-legend-bar .ix-scale.is-interactive .ix-scale-band { border-radius: 0; box-shadow: none; }
+.ix-legend--b .ix-legend-bar .ix-scale.is-interactive .ix-scale-band:hover { transform: none; filter: brightness(1.08); }
+@media (pointer: coarse) { .ix-legend--b .ix-legend-bar .ix-scale.is-interactive { height: 8px; } .ix-legend--b .ix-legend-bar { padding: 8px 0; margin: -8px 0; } }

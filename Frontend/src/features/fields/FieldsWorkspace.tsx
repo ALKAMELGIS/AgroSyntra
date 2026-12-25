@@ -551,11 +551,11 @@ export default function FieldsWorkspace() {
     const t = farmTiles(liveCfg, mapFields, farmFill.index, farmFill.contrast, farmId || undefined, farmDate, farmFill.detail ?? 5);
     if (!t) { setFarmOverlay(null); return; }
     let live = true;
-    void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
+    void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize, index: farmFill.index ?? undefined }); });
     return () => { live = false; };
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // each field with a view of its own is drawn that way on the farm map (its index, date and scale), over the farm fill
-  const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number }[]>([]);
+  const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number; index?: string }[]>([]);
   // fields drawn with their own view (index, date) are off the farm layer: its legend names and counts the others
   const ownViewIds = useMemo(() => mapFields.filter((f) => { const v = views[f.id]; return !!(v?.scene_id && v.index && INDEX_INFO[v.index]); }).map((f) => f.id), [mapFields, views]);
   const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
@@ -565,7 +565,7 @@ export default function FieldsWorkspace() {
     const want = mapFields.flatMap((f) => { const v = views[f.id]; return v?.scene_id && v.index && INDEX_INFO[v.index] ? [{ f, v }] : []; });
     void Promise.all(want.map(async ({ f, v }) => {
       const t = liveTiles(liveCfg, f, v.scene_id!, v.date ?? "", v.index!, null, !!v.contrast, v.detail ?? 5);
-      return { id: `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}`, tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize };
+      return { id: `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}`, tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize, index: v.index };
     })).then((o) => { if (live) setViewOverlays(o); });
     return () => { live = false; };
   }, [viewKey, liveCfg?.provider]); // eslint-disable-line react-hooks/exhaustive-deps

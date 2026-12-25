@@ -158,7 +158,7 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
         {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
         {contrast && <span className="ix-legend-fam">{ar ? "تباين" : "Contrast"}</span>}
       </div>
-      <span className="ix-legend-bar" dir="ltr"><IndexScale ix={ix} contrast={contrast} detail={detail} /></span>
+      <span className="ix-legend-bar" dir="ltr"><IndexScale ix={ix} contrast={contrast} detail={detail} interactive={!fine} /></span>
       <div className="ix-legend-cols" dir="ltr">
         {fine || contrast || !cl
           ? (contrast ? ["Min", "", "", "", "Max"] : [0, 0.25, 0.5, 0.75, 1].map((t) => fmt(a + (b - a) * t))).map((v, i) => <span key={i} className="num ix-legend-tick">{v}</span>)

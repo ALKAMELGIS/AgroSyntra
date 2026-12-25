@@ -28,7 +28,7 @@ import {
 import "./gis.css";
 
 /** Raster drawn over the selected field: a pre-rendered image (url + corners) or live XYZ/WMS tiles (Sentinel-2 streamed). */
-export type Overlay = { url?: string; corners?: Corners; tiles?: string[]; bounds?: [number, number, number, number]; tileSize?: number; opacity?: number } | null;
+export type Overlay = { url?: string; corners?: Corners; tiles?: string[]; bounds?: [number, number, number, number]; tileSize?: number; opacity?: number; /** the index it draws: a class filter of another index leaves it whole */ index?: string } | null;
 
 type Props = {
   fields: FieldT[];
@@ -39,7 +39,7 @@ type Props = {
   /** Live index filling for every field (farm map), drawn under the selected field's overlay. */
   farmOverlay?: Overlay;
   /** fields drawn with a view of their own (index, date, scale), over the farm fill */
-  fieldOverlays?: { id: string; tiles: string[]; bounds?: [number, number, number, number]; tileSize?: number }[];
+  fieldOverlays?: { id: string; tiles: string[]; bounds?: [number, number, number, number]; tileSize?: number; index?: string }[];
   /** play the dates: one overlay per date, all loaded first; `at` is the one shown; `onLoaded` counts the ready ones */
   playback?: { key: string; frames: Overlay[]; at: number; onLoaded?: (n: number) => void } | null;
   zones?: ZoneLayer;
@@ -854,7 +854,8 @@ export function GisMap(p: Props) {
     const fo = p.farmOverlay;
     if (!fo?.tiles?.length) { drop(prev); farmIds.current = []; return; }
     const id = `farm-overlay-${++farmSeq.current}`;
-    m.addSource(id, { type: "raster", tiles: fo.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
+    const fcf = !fo.index || fo.index === cf.ix; // the class filter applies to its own index only
+    m.addSource(id, { type: "raster", tiles: fo.tiles.map((t) => (fcf ? filtered(t, cf.colors, cf.palette) : t)), tileSize: fo.tileSize ?? 256, bounds: fo.bounds, minzoom: 11, maxzoom: liveMaxZoom(fo.tileSize ?? 256) });
     m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
       overlayIds.current.find((x) => m.getLayer(x)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
     if (!ls.imagery.visible || playing.current) m.setLayoutProperty(id, "visibility", "none");
@@ -882,7 +883,8 @@ export function GisMap(p: Props) {
     const want = new Map((p.fieldOverlays ?? []).map((o) => [`fview-${o.id.replace(/[^\w-]/g, "_")}`, o]));
     for (const id of viewIds.current) { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); }
     for (const [id, o] of want) {
-      m.addSource(id, { type: "raster", tiles: o.tiles.map((t) => filtered(t, cf.colors, cf.palette)), tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 11, maxzoom: liveMaxZoom(o.tileSize ?? 256) });
+      const vcf = !o.index || o.index === cf.ix;
+      m.addSource(id, { type: "raster", tiles: o.tiles.map((t) => (vcf ? filtered(t, cf.colors, cf.palette) : t)), tileSize: o.tileSize ?? 256, bounds: o.bounds, minzoom: 11, maxzoom: liveMaxZoom(o.tileSize ?? 256) });
       m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": ls.imagery.opacity, "raster-fade-duration": 150, "raster-resampling": "linear" } },
         overlayIds.current.find((x) => m.getLayer(x)) ?? (m.getLayer("zones-fill") ? "zones-fill" : undefined));
       if (!ls.imagery.visible) m.setLayoutProperty(id, "visibility", "none");
