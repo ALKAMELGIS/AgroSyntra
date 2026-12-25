@@ -4,10 +4,11 @@ import { currentLang } from "@/lib/i18n";
 import { ClassDetailToggle, ClassFilterChip, IndexScale } from "@/gis/IndexScale";
 import type { ClassDetail } from "./indices";
 import { PlayButton } from "./IndexPlayer";
+import { contrastRange } from "@/lib/live";
 import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
 type FieldImage = { image_url: string; contrast_url: string | null; corners: Corners };
-export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage>; cloud?: Record<string, number> };
+export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage>; cloud?: Record<string, number>; p?: Record<string, [number, number]> };
 
 /** One projection for all the farm's fields in a square of `size` (north up, longitudes shortened by the latitude). */
 function farmProjection(fields: FieldT[], size: number, pad: number) {
@@ -90,7 +91,10 @@ export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, 
   const shown = at ?? dates[dates.length - 1]?.date ?? null;
   // the latest date in view when the strip opens or the index changes
   useEffect(() => { const s = strip.current; if (s) s.scrollLeft = ar ? -s.scrollWidth : s.scrollWidth; }, [dates.length, ix]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [lo, hi] = contrast ? ["Min", "Max"] : INDEX_INFO[ix].range;
+  // Contrast: the values its colours span on the shown date (the field's p10–p90, padded as the map is), not "Min / Max"
+  const pp = one ? dates.find((d) => d.date === shown)?.p?.[one.id] : undefined;
+  const cr = contrast && pp ? contrastRange(ix, pp[0], pp[1]) : null;
+  const [lo, hi] = cr ? [cr[0].toFixed(2), cr[1].toFixed(2)] : contrast ? ["Min", "Max"] : INDEX_INFO[ix].range;
   return (
     <div className="ixd fds" role="region" aria-label={ar ? "الصور المستخدمة في الحساب" : "Images used in the calculation"} data-no-i18n>
       <div className="ixd-strip" ref={strip} role="listbox" aria-label={ar ? "تواريخ الصور" : "Image dates"}>

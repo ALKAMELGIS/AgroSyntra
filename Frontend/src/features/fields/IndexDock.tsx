@@ -171,7 +171,10 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
     } catch (e) { toast(errorMessage(e), true); } finally { setBusy((b) => (b === c.key ? null : b)); }
   };
 
-  const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
+  // Contrast: the values its colours span on this image (p10–p90 padded, as the tiles stretch), not "Min / Max"
+  const cRange = !contrast || activeObservation?.index !== ix ? null
+    : activeObservation.range_contrast ?? (activeObservation.p10 != null && activeObservation.p90 != null ? contrastRange(ix, activeObservation.p10, activeObservation.p90) : null);
+  const legendLabels: [string, string] = cRange ? [cRange[0].toFixed(2), cRange[1].toFixed(2)] : contrast ? ["Min", "Max"] : info.range;
   const nav = useNavigate();
   const phShares = activeObservation?.index === ix ? activeObservation.class_shares : null;
   const phHa = phShares && phShares.length === (indexClasses(ix) ?? []).length ? phShares.map((x) => x * field.area_ha) : null;
@@ -238,7 +241,7 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
           <div className="ixd-ha" dir="ltr">
             {!contrast && detail === 5 && phHa
               ? (indexClasses(ix) ?? []).map((c, i) => <span key={c.color} title={`${currentLang() === "ar" ? c.ar : c.en}`}><b className="num">{fmtHa(phHa[i])}</b><small>{currentLang() === "ar" ? "هـ" : "ha"}</small></span>)
-              : [0, 0.25, 0.5, 0.75, 1].map((t, i) => <span key={i} className="num ixd-ha-tick">{contrast ? (i === 0 ? "Min" : i === 4 ? "Max" : "") : (Number(info.range[0]) + (Number(info.range[1]) - Number(info.range[0])) * t).toFixed(2).replace(/\.?0+$/, "") || "0"}</span>)}
+              : [0, 0.25, 0.5, 0.75, 1].map((t, i) => <span key={i} className="num ixd-ha-tick">{contrast ? (cRange ? (cRange[0] + (cRange[1] - cRange[0]) * t).toFixed(2) : i === 0 ? "Min" : i === 4 ? "Max" : "") : (Number(info.range[0]) + (Number(info.range[1]) - Number(info.range[0])) * t).toFixed(2).replace(/\.?0+$/, "") || "0"}</span>)}
           </div>
         )}
         {onSaveLayer && (

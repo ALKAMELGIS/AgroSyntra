@@ -591,6 +591,8 @@ def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str 
             "values": {str(f): round(o.mean, 3) for f, o in e.items()},
             # the share of each field hidden that day (clouds, shadows, no data): a one-field card shows it
             "cloud": {str(f): round((1 - o.valid_fraction) * 100) for f, o in e.items()},
+            # each field's p10 / p90 that day: Contrast's legend names the values its colours span
+            "p": {str(f): [round(o.p10, 3), round(o.p90, 3)] for f, o in e.items() if o.p10 is not None and o.p90 is not None},
             "images": {str(f): {"image_url": u["image_url"], "contrast_url": u["contrast_url"], "corners": o.corners} for f, o in e.items() if (u := obs_out(o))["image_url"] and o.corners},
         })
         prev = m
