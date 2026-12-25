@@ -742,7 +742,7 @@ export default function FieldsWorkspace() {
               {!selected && !tool && !drawing && (
                 <FarmMapControls fill={farmFill} setFill={setFarmFill} selected={scopeIds.length} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
-                  images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
+                  images={scopeIds.length === 1 ? { count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) } : undefined}
                   onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
               )}
               {scopeIds.length > 0 && !selected && !tool && !drawing && (
@@ -755,7 +755,8 @@ export default function FieldsWorkspace() {
                 </div>
               )}
               {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
-              {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (
+              {/* the date cards are one field's images: only with exactly one field ticked */}
+              {!play && datesOpen && scopeIds.length === 1 && farmFill.index && !selected && !tool && !drawing && (
                 <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={scopeFields}
                   one={scopeIds.length === 1 ? { id: scopeFields[0].id, name: scopeFields[0].name } : undefined} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })}
@@ -768,7 +769,7 @@ export default function FieldsWorkspace() {
                 <button type="button" className="src-open" onClick={() => setSplitOn(true)}><Columns2 size={14} /><span className="src-open-long">Compare with {layers.source.subtitle.toLowerCase()}</span><span className="src-open-short">Compare</span></button>
               )}
               <div className="wx-legends">
-                {farmFill.index && !fieldId && !layers.legend && !datesOpen && (
+                {farmFill.index && !fieldId && !layers.legend && !(datesOpen && scopeIds.length === 1) && (
                   <>
                     {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
