@@ -348,8 +348,11 @@ async def _tile_lane(fn):
 
 
 @router.get("/fields/{field_id}/tiles/{scene_id}/{layer}/{z}/{x}/{y}.png")
-async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)), vmin: float | None = None, vmax: float | None = None):
-    """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field."""
+async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: int, y: int, ctx: OrgContext = Depends(require(Perm.fields_read)), vmin: float | None = None, vmax: float | None = None,
+                    contrast: bool = False, g: str | None = Query(default=None, max_length=40)):
+    """One 256 px tile of `layer` for `scene_id`, computed live from the COGs and clipped to the field. `contrast`
+    stretches it over the field's own spread (p10–p90, padded) exactly as the farm map does; `g` is the boundary
+    version, only there so a browser never reuses a tile clipped to an old boundary."""
     if not (0 <= z <= 20 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise BadRequest("Invalid tile")
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
@@ -358,10 +361,44 @@ async def live_tile(field_id: uuid.UUID, scene_id: str, layer: str, z: int, x: i
     if z < 10:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
     shape = geo.from_db(f.geom)
+    if contrast and vmin is None and layer in indices.INDEX_DEFS:
+        rng = await _tile_lane(lambda: _field_stretch(scene_id, shape, layer))
+        if rng:
+            vmin, vmax = rng
     png = await _tile_lane(lambda: live_tiles.render(_scene(scene_id), shape, layer, z, x, y, vmin, vmax))
     if png is None:
         return Response(live_tiles.EMPTY_PNG, media_type="image/png", headers=_NO_STORE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+_STRETCH: dict[tuple, tuple[float, float] | None] = {}
+
+
+def _field_stretch(scene_id: str, shape, layer: str) -> tuple[float, float] | None:
+    """The contrast range of `layer` over the field on one scene: p10–p90 padded by 20 %, as the farm map's contrast."""
+    import hashlib
+
+    import numpy as np
+
+    key = (scene_id, layer, hashlib.sha1(shape.wkb).hexdigest())
+    if key in _STRETCH:
+        return _STRETCH[key]
+    rng = None
+    try:
+        stack = indices.read_bands_cached(_scene(scene_id), shape, list(indices.INDEX_BANDS[layer]))
+        v = indices.compute(layer, stack.bands)[stack.valid]
+        v = v[np.isfinite(v)]
+        if v.size:
+            p10, p90 = float(np.percentile(v, 10)), float(np.percentile(v, 90))
+            if p90 > p10:
+                pad = (p90 - p10) * 0.2
+                rng = indices.widen_range(layer, p10 - pad, p90 + pad)
+    except Exception:  # noqa: BLE001 - no stretch: the tile is drawn on the index's fixed range
+        rng = None
+    if len(_STRETCH) > 500:
+        _STRETCH.clear()
+    _STRETCH[key] = rng
+    return rng
 
 
 def _scene_thumb_png(scene: dict, geom4326, index: str) -> tuple[bytes, list]:

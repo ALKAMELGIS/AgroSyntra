@@ -316,7 +316,10 @@ def _cached(key: tuple, make) -> bytes:
 
 
 def render(scene: dict, geom4326, layer: str, z: int, x: int, y: int, vmin: float | None = None, vmax: float | None = None) -> bytes:
-    key = (scene["id"], layer, z, x, y, vmin, vmax, geom4326.wkb_hex[:64] if geom4326 is not None else "-", len(geom4326.wkb) if geom4326 is not None else 0)
+    import hashlib
+
+    # the whole boundary in the key: a boundary edit that keeps the point count must not reuse the old clip
+    key = (scene["id"], layer, z, x, y, vmin, vmax, hashlib.sha1(geom4326.wkb).hexdigest() if geom4326 is not None else "-")
     return _cached(key, lambda: encode(rgba_tile(scene, geom4326, layer, z, x, y, vmin, vmax, steps=True)))
 
 

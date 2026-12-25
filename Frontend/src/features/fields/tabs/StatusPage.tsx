@@ -51,7 +51,7 @@ function TruecolorPreview({ field, obs, neighbours }: { field: FieldT; obs: Obse
   const [expanded, setExpanded] = useState(false);
   const sid = obs?.scene_id ?? null;
   // clipped to the field (AOI mask): only the field's own pixels of that date, clouds / shadows grey
-  const tiles = useMemo(() => (sid ? [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sid)}/truecolor/{z}/{x}/{y}.png`] : null), [field.id, sid]);
+  const tiles = useMemo(() => (sid ? [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sid)}/truecolor/{z}/{x}/{y}.png?g=${encodeURIComponent(field.geom_updated_at ?? "")}`] : null), [field.id, sid, field.geom_updated_at]);
   // metadata measured on the AOI too: the share of the field hidden by clouds or shadows (SCL), not the whole scene's
   const fieldClouds = obs && obs.valid_fraction != null && !obs.id.startsWith("live:") ? Math.round((1 - obs.valid_fraction) * 100) : null;
   const label = obs ? `Satellite image, ${date(obs.date)}${fieldClouds != null ? ` · clouds over field ${fieldClouds}%` : ""}` : "Satellite image";
@@ -178,8 +178,8 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   // live: the index of that scene read by our own server straight from the Sentinel-2 images, the same way as the
   // satellite image beside it (works with or without a Sentinel Hub instance)
   const liveIx = useMemo(() => (liveScene && !showIdx && !farmT
-    ? (({ tiles, tileSize, bounds }) => ({ url: tiles[0], tileSize, bounds }))(liveTiles({ provider: "tiles", wms_url: null }, field, liveScene.id, liveScene.date, ix))
-    : null), [liveScene?.id, liveScene?.date, showIdx, farmT, field, ix]); // eslint-disable-line react-hooks/exhaustive-deps
+    ? (({ tiles, tileSize, bounds }) => ({ url: tiles[0], tileSize, bounds }))(liveTiles({ provider: "tiles", wms_url: null }, field, liveScene.id, liveScene.date, ix, null, contrast))
+    : null), [liveScene?.id, liveScene?.date, showIdx, farmT, field, ix, contrast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inPeriod = useMemo(() => list.filter((o) => o.date >= period.start && o.date <= period.end), [list, period]);
   // months of the period with no image read yet (cloudy images count as read): the start of the period before the

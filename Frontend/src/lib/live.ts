@@ -235,8 +235,8 @@ export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 14 : 15);
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 
 /** Tile template for one acquisition + layer, clipped to the field. */
-export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number] },
-  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
+export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null },
+  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null, contrast = false): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
   const [lo, hi] = isComposite(layer) ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
   const pad = 0.002;
   const bounds: [number, number, number, number] = [field.bbox[0] - pad, field.bbox[1] - pad, field.bbox[2] + pad, field.bbox[3] + pad];
@@ -248,7 +248,10 @@ export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.
     });
     return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
   }
-  const qs = isComposite(layer) ? "" : range ? `?vmin=${lo}&vmax=${hi}&s=${COLOUR_STANDARD}` : `?s=${COLOUR_STANDARD}`;
+  // the boundary version: a tile clipped to an old boundary is never reused; contrast: stretched over the field the
+  // way the farm map is, so the field's page and the map show the same colours
+  const g = `g=${encodeURIComponent(field.geom_updated_at ?? "")}`;
+  const qs = isComposite(layer) ? `?${g}` : range ? `?vmin=${lo}&vmax=${hi}&s=${COLOUR_STANDARD}&${g}` : `?s=${COLOUR_STANDARD}&${g}${contrast ? "&contrast=1" : ""}`;
   return { tiles: [`${API_BASE}/api/v1/fields/${field.id}/tiles/${encodeURIComponent(sceneId)}/${layer}/{z}/{x}/{y}.png${qs}`], bounds, tileSize: 256 };
 }
 
