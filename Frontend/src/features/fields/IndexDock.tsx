@@ -8,7 +8,6 @@ import { currentLang } from "@/lib/i18n";
 import { dateShort, daysAgo, iso, num, thumbPath } from "@/lib/format";
 import { errorMessage, useApi, useJob } from "@/lib/hooks";
 import { ClassDetailToggle, ClassFilterChip, IndexScale } from "@/gis/IndexScale";
-import { classSummary } from "./indices";
 import { useClassFilter } from "@/gis/classFilter";
 import { contrastRange } from "@/lib/live";
 import { INDEX_GROUPS, INDEX_INFO, indexColor, indexChipCss, indexPosition, featureOf, observationImage, observationMapReady, type FieldIndex } from "./indices";
@@ -172,7 +171,6 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
   };
 
   const legendLabels: [string, string] = contrast ? ["Min", "Max"] : info.range;
-  const summary = !contrast && activeObservation?.index === ix ? classSummary(ix, activeObservation.class_shares, currentLang() === "ar") : null;
   // Contrast spreads the classes over this image's own range: their hectares come from the image's pixels, asked for
   // once a class is chosen
   const cf = useClassFilter();
@@ -220,7 +218,6 @@ export function IndexDock({ field, onSaveLayer, savingLayer, onPlay }: {
             <IndexScale ix={ix} contrast={contrast} className="ixd-ramp" interactive detail={detail} />
             <span className="num">{legendLabels[1]}</span>
             {!contrast && <ClassDetailToggle value={detail} onChange={setDetail} />}
-            {summary && detail === 5 && <span className="ixd-summary" dir="auto">{summary}</span>}
             <ClassFilterChip ix={ix} contrast={contrast} shares={!contrast && activeObservation && activeObservation.index === ix ? activeObservation.class_shares : null} classHa={contrast ? contrastHa.data?.classes_ha ?? null : null} areaHa={field.area_ha} inline />
           </div>
         )}

@@ -2701,9 +2701,32 @@ button.wx-legend-row.is-pick:focus-visible { outline: 2px solid #fff; outline-of
 body:has(.nfp) .wx-legends { display: none; }
 body:has(.nfp) .asst-fab:not(.on) { opacity: 0; pointer-events: none; transform: scale(.8); }
 
-/* Classes in more detail (5 · 10 · 15) and the one-line reading of the field, beside the legend */
-.ixd-detail { display: inline-grid; grid-template-columns: repeat(3, auto); margin: 0; flex: none; }
-.ixd-detail button { height: 24px; min-width: 28px; padding: 0 6px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.ixd-summary { flex: none; font-size: 12px; color: var(--text-2); white-space: nowrap; }
-@media (max-width: 640px) { .ixd-summary { display: none; } }
-.ix-legend-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+/* Classes in more detail (5 · 10 · 15): small, in the colours of whatever it sits on (light or dark theme, dark legend) */
+.ixd-detail { display: inline-grid; grid-template-columns: repeat(3, auto); gap: 2px; margin: 0; padding: 2px; flex: none; border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; }
+.ixd-detail button { height: 22px; min-width: 24px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: inherit; opacity: .6; background: none; box-shadow: none; }
+.ixd-detail button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); box-shadow: none; }
+.ixd-detail button:hover { opacity: 1; }
+/* in the farm legend it sits at the end of the Classes row, so the legend keeps its size */
+.ix-legend-foot { display: flex; align-items: flex-start; gap: 8px; }
+.ix-legend-foot > .ix-legend-classes { flex: 1; min-width: 0; }
+.ix-legend-foot > .ixd-detail { margin-top: 2px; }
+
+/* the map legend follows the theme: a light card in Light, the dark glass in Dark */
+html[data-theme="light"] .wx-hlegend { background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.12)); }
+html[data-theme="light"] .wx-hlegend-row,
+html[data-theme="light"] .ix-legend-classes summary { color: var(--text-2); }
+html[data-theme="light"] .ix-legend-fam,
+html[data-theme="light"] .ix-legend-classes li .num,
+html[data-theme="light"] .ix-legend .ix-filter-chip span { color: var(--text-3); }
+html[data-theme="light"] .ix-legend .ix-scale { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+html[data-theme="light"] .ix-legend-classes li button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+html[data-theme="light"] .ix-legend-classes li button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
+html[data-theme="light"] .ix-legend .ix-filter-chip { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: var(--border); color: var(--text); }
+html[data-theme="light"] .ix-legend .ix-filter-chip.has-ha > b,
+html[data-theme="light"] .ix-legend-classes li .ix-cls-ha { color: var(--text); }
+html[data-theme="light"] .ix-ticks { color: var(--text-2); }
+html[data-theme="light"] .ix-ticks span::before { background: color-mix(in srgb, var(--text) 35%, transparent); }
+html[data-theme="light"] .ix-legend-help { border-color: color-mix(in srgb, var(--text) 30%, transparent); color: var(--text); }
+html[data-theme="light"] .ix-legend-help:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }

@@ -1,4 +1,4 @@
-import { INDEX_INFO, classColors, classSummary, type ClassDetail, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
+import { INDEX_INFO, classColors, type ClassDetail, indexClasses, indexFamily, indexPaletteLabel, type FieldIndex } from "@/features/fields/indices";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -148,18 +148,14 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
   const want = !contrast || cfOn.length > 0 || listOpen; // Contrast reads every field's pixels: only once needed
   const areas = useApi<{ classes_ha: number[]; area_ha: number }>(cl && want ? `/farm-class-areas?index=${ix}&mode=${contrast ? "contrast" : "absolute"}${farmId ? `&farm_id=${farmId}` : ""}` : null, [ix, farmId, contrast, want], { cache: true });
   const classHa = areas.data?.classes_ha ?? null;
-  const haSum = classHa ? classHa.reduce((a, v) => a + v, 0) : 0;
-  const summary = !contrast && classHa && haSum > 0 ? classSummary(ix, classHa.map((v) => v / haSum), ar, "farm") : null;
   return (
     <div className="wx-hlegend ix-legend">
       <strong>{INDEX_INFO[ix].label} <span className="ix-legend-fam" data-no-i18n>· {ar ? fam.ar : fam.en}{contrast ? (ar ? " · تباين" : " · Contrast") : ""}</span>
         <Link to={`/guide?ix=${ix}`} className="ix-legend-help" aria-label={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"} title={ar ? "ماذا تعني هذه الألوان؟" : "What do these colours mean?"}>?</Link></strong>
       <span className="wx-hlegend-row" dir="ltr"><span className="num">{contrast ? "Min" : lo}</span><span className="ix-legend-bar"><IndexScale ix={ix} contrast={contrast} interactive detail={detail} />{!contrast && cl && <IndexTicks ix={ix} />}</span><span className="num">{contrast ? "Max" : hi}</span></span>
-      {(summary || (!contrast && setDetail)) && (
-        <span className="ix-legend-sum">{summary && <span dir="auto">{summary}</span>}{!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}</span>
-      )}
       <ClassFilterChip ix={ix} contrast={contrast} scope="farm" classHa={classHa} />
       {cl && (
+        <div className="ix-legend-foot">
         <details className="ix-legend-classes" onToggle={(e) => setListOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>{ar ? "الفئات" : "Classes"}</summary>
           <ul>
@@ -175,6 +171,8 @@ export function IndexScaleLegend({ ix, contrast = false, farmId, detail = 5, set
             ))}
           </ul>
         </details>
+        {!contrast && setDetail && <ClassDetailToggle value={detail} onChange={setDetail} />}
+        </div>
       )}
     </div>
   );
