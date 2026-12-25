@@ -190,30 +190,6 @@ var v=${SH_EXPR[layer]};if(!isFinite(v))return[0,0,0,0];var r=colorBlend(v,S,C);
 /** Every field at once over the last weeks: per pixel, the newest acquisition where the field is clear. A cloudy pass
  *  (Sentinel-2's own scene cover can be low while the field itself is under cloud) never greys a field that an earlier
  *  pass saw clearly; grey only where no pass in the window was clear. */
-function evalscriptLatestClear(layer: FieldIndex, lo: number, hi: number, contrast = false): string {
-  const st = indexStops(layer, lo, hi, contrast);
-  return `//VERSION=3
-function setup(){return{input:[{bands:${JSON.stringify(inputBands(layer))}}],output:{bands:4},mosaicking:"ORBIT"};}
-function preProcessScenes(c){c.scenes.orbits.sort(function(a,b){return new Date(b.dateFrom)-new Date(a.dateFrom);});return c;}
-var S=[${st.map(([v]) => v.toFixed(6)).join(",")}],C=[${st.map(([, c]) => hexRgb(c)).join(",")}];
-function evaluatePixel(ss){var seen=false;for(var i=0;i<ss.length;i++){var s=ss[i];if(!s.dataMask)continue;seen=true;
-var c=s.SCL;if(c==3||c==8||c==9||c==10||c==11)continue;var v=${SH_EXPR[layer]};if(!isFinite(v))continue;
-var r=colorBlend(v,S,C);return[r[0],r[1],r[2],1];}return seen?[0.816,0.835,0.867,0.92]:[0,0,0,0];}`;
-}
-
-const R = 6378137;
-const merc = ([lon, lat]: number[]) => [(lon * Math.PI / 180) * R, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * R];
-
-/** Field outline as WKT in EPSG:3857 (WMS GEOMETRY clip), lightly simplified to keep the URL short. */
-function aoiWkt(g: GeoJSON.MultiPolygon): string {
-  const ring = (r: number[][]) => {
-    const step = Math.max(1, Math.floor(r.length / 160));
-    const pts = r.filter((_, i) => i % step === 0 || i === r.length - 1).map(merc);
-    return `(${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(",")})`;
-  };
-  return `MULTIPOLYGON(${g.coordinates.map((poly) => `(${poly.map(ring).join(",")})`).join(",")})`;
-}
-
 /** Contrast range of one image from its p10–p90 (±20 %), stretched over the field's own values (like the productivity map), never narrower than 5 % of the index's range — the
  *  same rule as the API (indices.widen_range): a truly uniform field is not blown up into noise. */
 export function contrastRange(ix: FieldIndex, p10: number, p90: number): [number, number] {
@@ -238,19 +214,13 @@ export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 17 : 18);
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 
 /** Tile template for one acquisition + layer, clipped to the field. */
-export function liveTiles(c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null },
-  sceneId: string, date: string, layer: FieldIndex | Composite, range?: [number, number] | null, contrast = false, detail: ClassDetail = 5): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
+export function liveTiles(_c: LiveConfig, field: { id: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null },
+  sceneId: string, _date: string, layer: FieldIndex | Composite, range?: [number, number] | null, contrast = false, detail: ClassDetail = 5): { tiles: string[]; bounds: [number, number, number, number]; tileSize: number } {
   const [lo, hi] = isComposite(layer) ? [0, 1] : range ?? (INDEX_INFO[layer].range.map(Number) as [number, number]);
   const pad = 0.002;
   const bounds: [number, number, number, number] = [field.bbox[0] - pad, field.bbox[1] - pad, field.bbox[2] + pad, field.bbox[3] + pad];
-  if (c.provider === "sentinel-hub-wms" && c.wms_url) {
-    const q = new URLSearchParams({
-      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857",
-      WIDTH: "512", HEIGHT: "512", TIME: `${date}/${date}`, MAXCC: "100", PRIORITY: "leastCC", SHOWLOGO: "false",
-      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscript(layer, lo, hi, !isComposite(layer) && !!range)), GEOMETRY: aoiWkt(field.geometry),
-    });
-    return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
-  }
+  // always our own tiles (never Sentinel Hub WMS): the boundary is cut exactly at screen sharpness and the colours are
+  // the colour standard's classes (5 · 10 · 15, Contrast) — WMS tiles came back soft, spilling past the edge
   // the boundary version: a tile clipped to an old boundary is never reused; contrast: stretched over the field the
   // way the farm map is, so the field's page and the map show the same colours
   const g = `g=${encodeURIComponent(field.geom_updated_at ?? "")}`;
@@ -278,30 +248,11 @@ export function fieldsVersion(fields: { id?: string; geom_updated_at?: string | 
 
 /** Every field filled at once (OneSoil "Filling"): our farm tiles (latest clear image per field, contrast per field),
  *  or one Sentinel Hub WMS layer clipped to all fields with the most recent low-cloud pixels. */
-export function farmTiles(c: LiveConfig, fields: { id?: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[],
+export function farmTiles(_c: LiveConfig, fields: { id?: string; geometry: GeoJSON.MultiPolygon; bbox: [number, number, number, number]; geom_updated_at?: string | null; latest_ndvi_date?: string | null }[],
   layer: FieldIndex, contrast: boolean, farmId?: string, date?: string | null, detail: ClassDetail = 5, only?: string[]): { tiles: string[]; bounds: [number, number, number, number] | undefined; tileSize: number } | null {
   if (!fields.length) return null;
   const b = fields.reduce<[number, number, number, number]>((a, f) => [Math.min(a[0], f.bbox[0]), Math.min(a[1], f.bbox[1]), Math.max(a[2], f.bbox[2]), Math.max(a[3], f.bbox[3])], [180, 90, -180, -90]);
   const bounds: [number, number, number, number] = [b[0] - 0.01, b[1] - 0.01, b[2] + 0.01, b[3] + 0.01];
-  // one Sentinel Hub layer can only stretch every field over the same range; Contrast spreads each field over its own
-  // values (as the field's Status card shows it), so it is always drawn by our farm tiles
-  if (!contrast && !date && c.provider === "sentinel-hub-wms" && c.wms_url && fields.length <= 60) {
-    const today = new Date();
-    const from = new Date(today.getTime() - 45 * 864e5);
-    const [lo, hi] = INDEX_INFO[layer].range.map(Number);
-    const wkt = `MULTIPOLYGON(${fields.flatMap((f) => f.geometry.coordinates.map((poly) => {
-      const ring = poly[0];
-      const step = Math.max(1, Math.floor(ring.length / 40));
-      const pts = ring.filter((_, i) => i % step === 0 || i === ring.length - 1).map(merc);
-      return `((${pts.map(([x, y]) => `${x.toFixed(0)} ${y.toFixed(0)}`).join(",")}))`;
-    })).join(",")})`;
-    const q = new URLSearchParams({
-      SERVICE: "WMS", REQUEST: "GetMap", VERSION: "1.3.0", FORMAT: "image/png", TRANSPARENT: "true", CRS: "EPSG:3857", WIDTH: "512", HEIGHT: "512",
-      TIME: `${from.toISOString().slice(0, 10)}/${today.toISOString().slice(0, 10)}`, MAXCC: "80", PRIORITY: "mostRecent", SHOWLOGO: "false",
-      LAYERS: "__LAYER__", EVALSCRIPT: b64(evalscriptLatestClear(layer, lo, hi, contrast)), GEOMETRY: wkt,
-    });
-    return { tiles: [`${c.wms_url}?${q.toString().replace("__LAYER__", "{layer}")}&BBOX={bbox-epsg-3857}`], bounds, tileSize: 512 };
-  }
   // a date picked from the images strip: every field from its image of that day
   const qs = new URLSearchParams({ mode: contrast ? "contrast" : "absolute", ...(farmId ? { farm_id: farmId } : {}), ...(date ? { date } : {}), ...(!contrast && detail !== 5 ? { n: String(detail) } : {}), ...(only?.length ? { ids: only.join(",") } : {}), v: `${fieldsVersion(fields)}${COLOUR_STANDARD}` });
   return { tiles: [`${API_BASE}/api/v1/farm-tiles/${layer}/{z}/{x}/{y}.png?${qs}`], bounds, tileSize: 256 };
