@@ -502,6 +502,12 @@ export default function FieldsWorkspace() {
   useEffect(() => setFarmDate(null), [farmFill.index, farmId]);
   const farmDates = useApi<{ fields: number; dates: FarmDate[] }>(farmFill.index && !selected ? `/farm-dates?index=${farmFill.index}${farmId ? `&farm_id=${farmId}` : ""}` : null,
     [farmFill.index, farmId, !selected, fieldsVersion(mapFields)], { cache: true });
+  // a boundary was saved: the map refills the new shape at once (the server lends it a neighbour's image) and the
+  // field's own analysis, computed in the background, arrives with the next refreshes
+  const refreshAfterEdit = useCallback(() => {
+    const go = () => { void fields.reload(); void overview.reload(); void farmDates.reload(); };
+    go(); for (const ms of [15_000, 40_000, 90_000]) window.setTimeout(go, ms);
+  }, [fields, overview, farmDates]);
   const farmKey = `${farmFill.index}:${farmFill.contrast}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
@@ -735,7 +741,7 @@ export default function FieldsWorkspace() {
                 onClose={() => setFieldPanel("minimized")}
                 onDeselect={closeField}
                 onDeleted={() => { void fields.reload(); closeField(); }}
-                onChanged={() => { void fields.reload(); }}
+                onChanged={refreshAfterEdit}
                 onSplit={(created) => { void fields.reload(); toast(`Field split into ${created.length} fields`); }}
                 onGroupsChanged={() => { void groups.reload(); }}
               />
@@ -779,7 +785,7 @@ export default function FieldsWorkspace() {
       <GisDialogsHost onZoom={zoomTo} />
       <FieldOptions req={fieldMenu} onClose={() => setFieldMenu(null)} fields={all} farms={farms.data ?? []} groups={groups.data ?? []} seasons={seasons.data ?? []}
         hidden={hiddenSet} canWrite={can("fields:write")} onOpen={(id) => openField(id)} onZoom={zoomTo} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
-        onChanged={() => { void fields.reload(); }} onGroupsChanged={() => { void groups.reload(); }}
+        onChanged={refreshAfterEdit} onGroupsChanged={() => { void groups.reload(); }}
         onDeleted={(id) => { void fields.reload(); if (id === fieldId) closeField(); }} setTool={setTool} onDrawField={startDraw}
         onEditFarm={(f) => setFarmModal(f)} onDeleteFarm={(f) => setDeleteFarm(f)} onSelect={(ids) => setBulkSelected((b) => [...new Set([...b, ...ids])])}
         onPreview={setStylePreview} />

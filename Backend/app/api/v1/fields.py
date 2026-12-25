@@ -479,7 +479,7 @@ def export_field(field_id: uuid.UUID, format: str = Query(default="geojson", pat
 
 
 @router.patch("/fields/{field_id}", response_model=FieldOut)
-def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depends(require(Perm.fields_write))):
+def update_field(field_id: uuid.UUID, body: FieldUpdate, bg: BackgroundTasks, ctx: OrgContext = Depends(require(Perm.fields_write))):
     f = get_owned(ctx.db, Field, field_id, ctx.org.id, "Field")
     data = body.model_dump(exclude_unset=True)
     if "farm_id" in data:
@@ -503,6 +503,7 @@ def update_field(field_id: uuid.UUID, body: FieldUpdate, ctx: OrgContext = Depen
         billing.check_field_limits(ctx.db, ctx.org.id, ha - f.area_ha, 0, user=ctx.user)
         f.geom, f.area_ha = geo.to_db(mp), ha
         _invalidate_analyses(ctx, f)
+        bg.add_task(monitoring.first_scan, f.id)  # the new shape's analysis is back on the map within moments
         audit(ctx.db, "field.geometry_edited", actor_id=ctx.user.id, org_id=ctx.org.id, target_type="field", target_id=f.id, data={"ha": ha})
     ctx.db.commit()
     ctx.db.refresh(f)

@@ -702,8 +702,18 @@ def _farm_snapshot(ctx: OrgContext, layer: str, mode: str, farm_id: uuid.UUID | 
     lyr = layer if layer in indices.INDEX_DEFS else "ndvi"
     latest = _on_date(ctx, ids, lyr, day) if day else _latest_clear(ctx, ids, lyr)
     items = []
+    # a field with no stored image yet (its boundary was just edited, or it was just drawn) is filled from the image
+    # of its nearest neighbour, so the live layer never leaves it blank while its own analysis is computed
+    have = [(geo.from_db(f.geom).centroid, latest[f.id]) for f in fields if latest.get(f.id)]
     for f in fields:
         e = latest.get(f.id)
+        if not e and have:
+            c = geo.from_db(f.geom).centroid
+            near = min(have, key=lambda h: h[0].distance(c))[1]
+            scene = (near["own"] or near["ndvi"])[0]["scene_id"]
+            shape = geo.from_db(f.geom)
+            items.append((shape, shape.bounds, scene, None, None, f"{f.id}:{scene}:near:{f.geom_updated_at}"))
+            continue
         if not e:
             continue
         cur = (e["own"] or e["ndvi"])[0]
