@@ -756,7 +756,8 @@ export default function FieldsWorkspace() {
               )}
               {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
               {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (
-                <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={mapFields} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
+                <FarmDatesStrip onPlay={() => void playFarm()} ix={farmFill.index} dates={farmDates.data?.dates ?? []} fields={scopeFields}
+                  one={scopeIds.length === 1 ? { id: scopeFields[0].id, name: scopeFields[0].name } : undefined} total={farmDates.data?.fields ?? mapFields.length} loading={farmDates.loading}
                   at={farmDate} setAt={setFarmDate} contrast={farmFill.contrast} setContrast={(c) => setFarmFill({ ...farmFill, contrast: c })}
                   detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })} />
               )}

@@ -7,7 +7,7 @@ import { PlayButton } from "./IndexPlayer";
 import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
 type FieldImage = { image_url: string; contrast_url: string | null; corners: Corners };
-export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage> };
+export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage>; cloud?: Record<string, number> };
 
 /** One projection for all the farm's fields in a square of `size` (north up, longitudes shortened by the latitude). */
 function farmProjection(fields: FieldT[], size: number, pad: number) {
@@ -78,11 +78,12 @@ const dateShort = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(cu
 /** The images the farm map is calculated from, as the field's own strip shows them: one card per clear date (the
  *  farm's mean over the fields clear that day, its change, how many fields), the chosen one drawn on the map. Under it
  *  the colour mode and scale. Opened from the images button beside the farm's index pill. */
-export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading, onPlay, detail = 5, setDetail }: {
+export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, setContrast, loading, onPlay, detail = 5, setDetail, one }: {
   /** play every date on the map */
   onPlay?: () => void;
   ix: FieldIndex; dates: FarmDate[]; fields: FieldT[]; total: number; at: string | null; setAt: (d: string | null) => void;
-  contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
+  contrast: boolean; setContrast: (c: boolean) => void; loading?: boolean;
+  /** the one field ticked in the list: the cards show that field alone */ one?: { id: string; name: string }; detail?: ClassDetail; setDetail?: (d: ClassDetail) => void;
 }) {
   const ar = currentLang() === "ar";
   const strip = useRef<HTMLDivElement>(null);
@@ -109,7 +110,14 @@ export function FarmDatesStrip({ ix, dates, fields, total, at, setAt, contrast, 
                 <b className="num">{num(d.mean)}</b>
                 {d.change != null && <span className={`ixd-delta num ${d.change < 0 ? "is-down" : "is-up"}`}>{d.change >= 0 ? "+" : "−"}{num(Math.abs(d.change))}</span>}
               </span>
-              {total > 1 && <span className="fds-of num">{d.fields}/{total}</span>}
+              {one ? (
+                // one ticked field: its own image fills the card (the projection fits that field), its name and how much
+                // of it was hidden that day
+                <>
+                  {d.cloud?.[one.id] != null && <span className="fds-cloud num" title={ar ? "الجزء المحجوب من الحقل" : "Share of the field hidden (clouds)"}>☁ {d.cloud[one.id]}%</span>}
+                  <span className="fds-of truncate">{one.name}</span>
+                </>
+              ) : total > 1 && <span className="fds-of num">{d.fields}/{total}</span>}
             </button>
           );
         })}
