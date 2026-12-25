@@ -2755,3 +2755,57 @@ html[data-theme="light"] .ix-legend-help:hover { background: color-mix(in srgb, 
 .ixd-detail { background: none; padding: 0; }
 .ixd-detail button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 14%, transparent); }
 html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(20, 24, 22, .12), 0 0 0 1px rgba(20, 24, 22, .06); }
+
+/* ── Phone map chrome (design A, like Google Maps): one floating search bar (search · alerts · account), a row of
+   chips under it (farm · season · index), weather and location on the end edge, the legend bottom-start and Add a
+   field as a floating button bottom-end. Desktop and tablet keep the bar; the wrappers are layout-neutral there. */
+.wx-top-filters, .wx-top-end { display: contents; }
+.wx-user-theme { display: none; }
+@media (max-width: 520px) {
+  .wx { --wx-top-h: 0px; --wx-ph-top: calc(env(safe-area-inset-top, 0px) + 10px); grid-template-rows: minmax(0, 1fr); }
+  .wx-topbar { position: absolute; z-index: 40; top: var(--wx-ph-top); left: 12px; right: 12px; height: auto; display: grid;
+    grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; row-gap: 8px; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
+  [data-theme] .wx .wx-topbar { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; } /* the dark glass bar of wider screens */
+  .wx-topbar > * { pointer-events: auto; }
+  .wx-topbar > :not(.wx-top-search):not(.wx-top-end):not(.wx-top-filters) { display: none; }
+  .wx-topbar .wx-top-search { grid-column: 1; grid-row: 1; width: auto; height: 46px; padding: 0 6px 0 16px; gap: 10px; border-radius: 23px 0 0 23px;
+    background: var(--surface); color: var(--text-3); box-shadow: 0 2px 8px rgba(0, 0, 0, .16); outline: 0; }
+  .wx-topbar .wx-top-search input { font-size: 16px; }
+  .wx-topbar .wx-top-end { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 5px 0 0;
+    border-radius: 0 23px 23px 0; background: var(--surface); box-shadow: 0 2px 8px rgba(0, 0, 0, .16); clip-path: inset(-12px -12px -12px 0); }
+  .wx-top-end .al-bell { width: 38px; height: 38px; min-width: 0; min-height: 0; border: 0; background: none; }
+  .wx-top-end .wx-theme { display: none; }
+  .wx-top-end .wx-avatar { width: 34px; height: 34px; min-width: 0; min-height: 0; font-size: 13px; }
+  .wx-user-theme { display: flex; align-items: center; gap: 8px; }
+  .wx-topbar .wx-top-filters { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 8px; min-width: 0; padding-inline-end: 132px; }
+  .wx-top-filters .dd { min-width: 0; }
+  :root .wx-topbar .wx-top-filters .dd-btn { min-width: 0; }
+  :root .wx-topbar .wx-top-filters .dd-btn, .wx-top-filters .dd-btn { width: auto; max-width: 140px; height: 34px; min-height: 0; padding: 0 10px 0 9px; gap: 6px; border: 0; border-radius: 99px;
+    background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .14); }
+  .wx-topbar .wx-top-filters .dd-btn .dd-value, .wx-topbar .wx-top-filters .dd-btn .dd-chev { display: inline-block; }
+  .wx-topbar .wx-top-filters .dd-btn .dd-value { flex: 0 1 auto; max-width: 86px; }
+  .wx-topbar .wx-top-filters .dd-btn .dd-icon { display: inline-flex; color: var(--text-3); }
+  .wx-topbar .wx-top-filters .dd-btn.is-set::after { display: none; }
+  .wx-top-search-list { top: calc(var(--wx-ph-top) + 54px); }
+  /* the index chip joins the chip row at its end; the place search on the map is the bar above */
+  .wx .fmc > .fmc-chip:first-child { top: calc(var(--wx-ph-top) + 54px); right: 12px; left: auto; bottom: auto; transform: none; }
+  .wx .fmc > .fmc-chip:first-child > button { height: 34px; min-height: 0; padding: 0 12px; font-size: 13px; border-radius: 17px; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+  .wx .fmc > .fmc-chip:has(.fmc-play) { display: none; }
+  .wx .gis-ctl-search { display: none; }
+  /* the old corner pill: the field list is the Fields tab; Add a field becomes the floating button */
+  .wx-farm-pill { display: none; }
+  .wx-phone-top { position: static; }
+  .wx-phone-add { position: absolute; z-index: 30; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: auto; top: auto;
+    width: 52px; height: 52px; border-radius: 16px; background: var(--accent, #1a7a43); color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .28); }
+  .wx .wt-live-btn, .wx .gis-ctl-locate, .wx:has(.wx-phone-top) .gis-controls .wt-live-btn { position: absolute; right: 12px; left: auto; bottom: auto; margin: 0; }
+  .wx .wt-live-btn, .wx:has(.wx-phone-top) .gis-controls .wt-live-btn { top: calc(var(--wx-ph-top) + 104px); }
+  .wx .gis-ctl-locate { top: calc(var(--wx-ph-top) + 152px); }
+  .wx-legends { bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; } /* !important: per-state legend offsets set for the old bottom pill */
+  .wx-explorer { padding-top: env(safe-area-inset-top, 0px); } /* the list is a full screen with its own search */
+}
+@media (max-width: 520px) {
+  .wx-topbar .wx-top-end { margin-inline-start: -1px; }
+  html[data-theme="light"] .wx .fmc > .fmc-chip:first-child > button,
+  html[data-theme="light"] .wx .wt-live-btn, html[data-theme="light"] .wx .gis-ctl-locate { background: var(--surface); color: var(--text); border-color: transparent; box-shadow: 0 2px 6px rgba(0, 0, 0, .16); }
+  .ix-legend--b .ix-legend-fam { font-size: 11px; }
+}

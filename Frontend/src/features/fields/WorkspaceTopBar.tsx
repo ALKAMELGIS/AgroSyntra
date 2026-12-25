@@ -115,6 +115,13 @@ function ThemeToggle() {
   );
 }
 
+/** Phones: the theme lives in the account menu (the floating search bar keeps only alerts and the account). */
+function UserThemeItem() {
+  const [theme, toggle] = useTheme();
+  const dark = theme === "dark";
+  return <button type="button" role="menuitem" className="wx-user-theme" onClick={toggle}>{dark ? <Sun size={14} /> : <Moon size={14} />} {dark ? "Light theme" : "Dark theme"}</button>;
+}
+
 function UserMenu() {
   const { me, org, switchOrg, logout } = useAuth();
   const nav = useNavigate();
@@ -127,6 +134,7 @@ function UserMenu() {
       <button type="button" className="wx-avatar" aria-label="Account menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{initials}</button>
       {open && (
         <div className="wx-pop wx-user-menu" role="menu">
+          <UserThemeItem />
           <div className="wx-user-id">
             <b className="truncate">{me?.user.full_name || "Account"}</b>
             <span className="subtle truncate">{me?.user.email}</span>
@@ -161,10 +169,12 @@ export function WorkspaceTopBar(p: Props) {
   return (
     <header className="wx-topbar">
       {orgName && <span className="wx-org truncate" title={orgName}><Building2 size={15} /> {orgName}</span>}
+      <div className="wx-top-filters">
       <Dropdown label="Farm" icon={<Tractor size={15} />} allLabel="All farms" value={p.farmId} onChange={p.setFarmId}
         options={p.farms.map((f) => ({ value: f.id, label: f.name }))} />
       <Dropdown label="Season" icon={<CalendarDays size={15} />} allLabel="All seasons" value={p.seasonId} onChange={p.setSeasonId}
         options={p.seasons.map((x) => ({ value: x.id, label: x.name, hint: `${date(x.start_date)} – ${date(x.end_date)}` }))} />
+      </div>
       <Dropdown label="Crop" className="wx-hide-md" icon={<Sprout size={15} />} allLabel="All crops" value={p.crop} onChange={p.setCrop}
         options={crops.map((c) => ({ value: c, label: c }))} />
       <FieldSearch fields={p.fields} onOpen={p.onOpenField} selected={p.selected} onPlace={p.onPlace} />
@@ -180,9 +190,11 @@ export function WorkspaceTopBar(p: Props) {
           <BookmarkPlus size={17} />
         </button>
       )}
-      <AlertsBell onOpenField={p.onOpenField} />
-      <ThemeToggle />
-      <UserMenu />
+      <div className="wx-top-end">
+        <AlertsBell onOpenField={p.onOpenField} />
+        <ThemeToggle />
+        <UserMenu />
+      </div>
     </header>
   );
 }
