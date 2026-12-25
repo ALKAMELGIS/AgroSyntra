@@ -406,11 +406,12 @@ def _field_stretch(scene_id: str, shape, layer: str) -> tuple[float, float] | No
     return rng
 
 
-def _scene_thumb_png(scene: dict, geom4326, index: str) -> tuple[bytes, list]:
-    """Small picture of `index` over the field on one date, contrast-stretched (2–98 %) like the timeline cards."""
+def _scene_thumb_png(scene: dict, geom4326, index: str, absolute: bool = False) -> tuple[bytes, list]:
+    """Small picture of `index` over the field on one date, contrast-stretched (2–98 %) like the timeline cards, or on
+    the index's fixed classes (`absolute`, the map's Classes view)."""
     stack = indices.read_bands_cached(scene, geom4326, list(indices.INDEX_BANDS[index]))
     values = indices.compute(index, stack.bands)
-    lo, hi = indices.render_range(index, values, stack.valid, "relative") if stack.valid.any() else indices.ABS_RANGE[index]
+    lo, hi = indices.render_range(index, values, stack.valid, "relative") if stack.valid.any() and not absolute else indices.ABS_RANGE[index]
     h, w = values.shape
     up = max(1, min(4, THUMB_PX // max(h, w, 1)))
     png = indices.render_smooth(values, stack, indices.RAMPS[indices.INDEX_DEFS[index]["ramp"]], lo, hi, upscale=up, clouds=True)
@@ -438,7 +439,8 @@ def _small(png: bytes, size: int = THUMB_MAX) -> bytes:
 
 
 @router.get("/fields/{field_id}/scene-thumb/{scene_id}/{index}.png")
-async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read))):
+async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgContext = Depends(require(Perm.fields_read)),
+                      mode: str = Query(default="relative", pattern="^(relative|absolute)$")):
     """The field's `index` on one acquisition as a small image (report galleries: every date shows its own analysis,
     clipped to the field). Uses a stored analysis when there is one; otherwise renders once and keeps it with the
     field's imagery (removed with the field, re-made when the boundary changes). The image's geographic corners come
@@ -459,7 +461,8 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
     o = ctx.db.scalars(select(IndexObservation).where(IndexObservation.field_id == f.id, IndexObservation.scene_id == scene_id, IndexObservation.index == index)).first()
     stamp = int(f.geom_updated_at.timestamp()) if f.geom_updated_at else 0
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in scene_id)
-    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}s.png"
+    # absolute: the colour standard's classes (the map's Classes view); relative: stretched over the field (galleries)
+    key = f"orgs/{ctx.org.id}/imagery/{f.id}/thumbs/{safe}_{index}_{stamp}_v{indices.RENDER_VERSION}{'a' if mode == 'absolute' else ''}s.png"
     side = key[:-4] + ".json"
     if storage.complete_png(key) and storage.exists(side):
         try:
@@ -467,7 +470,7 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
         except ValueError:
             pass
     if o and o.image_key and o.corners and _image_current(o):
-        for k in (storage.sibling(o.image_key, "c"), o.image_key):
+        for k in ((o.image_key,) if mode == "absolute" else (storage.sibling(o.image_key, "c"), o.image_key)):
             if storage.complete_png(k):  # a stored analysis: its picture, shrunk once and kept
                 png = await asyncio.get_running_loop().run_in_executor(None, _small, storage.get(k))
                 try:
@@ -478,7 +481,7 @@ async def scene_thumb(field_id: uuid.UUID, scene_id: str, index: str, ctx: OrgCo
                 return out(png, o.corners)
     shape = geo.from_db(f.geom)
     try:
-        res = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index))
+        res = await _tile_lane(lambda: _scene_thumb_png(_scene(scene_id), shape, index, mode == "absolute"))
     except Exception:  # noqa: BLE001 - an unreadable date shows the outline placeholder, never an error
         log.warning("scene thumb %s %s failed", scene_id, index, exc_info=True)
         res = None
@@ -593,6 +596,7 @@ def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str 
             "cloud": {str(f): round((1 - o.valid_fraction) * 100) for f, o in e.items()},
             # each field's p10 / p90 that day: Contrast's legend names the values its colours span
             "p": {str(f): [round(o.p10, 3), round(o.p90, 3)] for f, o in e.items() if o.p10 is not None and o.p90 is not None},
+            "scene": {str(f): o.scene_id for f, o in e.items()},  # a one-field card asks for that date's own picture
             "images": {str(f): {"image_url": u["image_url"], "contrast_url": u["contrast_url"], "corners": o.corners} for f, o in e.items() if (u := obs_out(o))["image_url"] and o.corners},
         })
         prev = m

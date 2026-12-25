@@ -5,10 +5,11 @@ import { ClassDetailToggle, ClassFilterChip, IndexScale } from "@/gis/IndexScale
 import type { ClassDetail } from "./indices";
 import { PlayButton } from "./IndexPlayer";
 import { contrastRange } from "@/lib/live";
+import { loadThumb } from "./sceneThumb";
 import { classOf, indexColor, INDEX_INFO, type FieldIndex } from "./indices";
 
 type FieldImage = { image_url: string; contrast_url: string | null; corners: Corners };
-export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage>; cloud?: Record<string, number>; p?: Record<string, [number, number]> };
+export type FarmDate = { date: string; mean: number; fields: number; change: number | null; values?: Record<string, number>; images?: Record<string, FieldImage>; cloud?: Record<string, number>; p?: Record<string, [number, number]>; scene?: Record<string, string> };
 
 /** One projection for all the farm's fields in a square of `size` (north up, longitudes shortened by the latitude). */
 function farmProjection(fields: FieldT[], size: number, pad: number) {
@@ -39,6 +40,21 @@ function FieldImageIn({ img, contrast, clip, at }: { img: FieldImage; contrast: 
   return <image href={src} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#${clip})`} />;
 }
 
+/** One field's picture of a date drawn on demand (no stored analysis in the current colours yet): a small image the
+ *  server renders once and keeps — in the map's Classes, or stretched for Contrast. */
+function SceneImageIn({ fieldId, sceneId, ix, contrast, clip, at }: { fieldId: string; sceneId: string; ix: FieldIndex; contrast: boolean; clip: string; at: (lon: number, lat: number) => [number, number] }) {
+  const [t, setT] = useState<{ url: string; corners: number[][] | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadThumb(fieldId, sceneId, ix, contrast ? "relative" : "absolute").then((v) => { if (live) setT(v); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [fieldId, sceneId, ix, contrast]);
+  if (!t?.corners) return null;
+  const c = t.corners.map(([lon, lat]) => at(lon, lat));
+  const x0 = Math.min(...c.map((p) => p[0])), x1 = Math.max(...c.map((p) => p[0])), y0 = Math.min(...c.map((p) => p[1])), y1 = Math.max(...c.map((p) => p[1]));
+  return <image href={t.url} x={x0} y={y0} width={x1 - x0} height={y1 - y0} preserveAspectRatio="none" clipPath={`url(#${clip})`} />;
+}
+
 /** The farm as it looked that day: each field filled with its own image (its value's colour until the image arrives,
  *  or when there is none), the fields without a clear image that day as outlines. Drawn once the card is in view. */
 function FarmThumb({ fields, d, ix, contrast }: { fields: FieldT[]; d: FarmDate; ix: FieldIndex; contrast: boolean }) {
@@ -64,6 +80,7 @@ function FarmThumb({ fields, d, ix, contrast }: { fields: FieldT[]; d: FarmDate;
                 <clipPath id={`${id}-${f.id}`}><path d={p} /></clipPath>
                 <path d={p} fill={v != null ? indexColor(ix, v) : "none"} stroke={v != null ? "none" : "rgba(255,255,255,.4)"} strokeWidth={0.8} strokeDasharray={v != null ? undefined : "2 2"} />
                 {seen && img && <FieldImageIn img={img} contrast={contrast} clip={`${id}-${f.id}`} at={proj.at} />}
+                {seen && !img && fields.length === 1 && d.scene?.[f.id] && <SceneImageIn fieldId={f.id} sceneId={d.scene[f.id]} ix={ix} contrast={contrast} clip={`${id}-${f.id}`} at={proj.at} />}
               </g>
             );
           })}
