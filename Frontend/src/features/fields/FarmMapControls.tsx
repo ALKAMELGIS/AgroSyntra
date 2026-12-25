@@ -6,25 +6,10 @@ import { Floating } from "@/design-system/Floating";
 import { IndexScale } from "@/gis/IndexScale";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexChipCss, indexRampCss, type FieldIndex } from "./indices";
 
-/** `mode`: the farm map shows every field in `index` ("farm", the default) or each field in its own view ("own"). */
-export type FarmFill = { index: FieldIndex | null; contrast: boolean; detail?: 5 | 10 | 15; mode?: "farm" | "own" };
+/** The farm map shows every field in `index`: the button, the fields and the legend always agree (a field's own view
+ *  shows when it is opened). */
+export type FarmFill = { index: FieldIndex | null; contrast: boolean; detail?: 5 | 10 | 15 };
 
-/** All fields in the farm index, or each field in its own index: shown once some field has a view of its own. */
-function ShowMode({ fill, setFill, ownCount }: { fill: FarmFill; setFill: (f: FarmFill) => void; ownCount: number }) {
-  if (!fill.index || (!ownCount && fill.mode !== "own")) return null;
-  const own = fill.mode === "own";
-  return (
-    <div className="fmc-show" role="radiogroup" aria-label="On the farm map">
-      <span className="fmc-show-h">On the farm map</span>
-      <button type="button" role="radio" aria-checked={!own} className={!own ? "is-on" : undefined} onClick={() => setFill({ ...fill, mode: "farm" })}>
-        <span>All fields in {INDEX_INFO[fill.index].label}</span>{!own && <Check size={15} aria-hidden />}
-      </button>
-      <button type="button" role="radio" aria-checked={own} className={own ? "is-on" : undefined} onClick={() => setFill({ ...fill, mode: "own" })}>
-        <span>Each field its own index{ownCount ? ` · ${ownCount}` : ""}</span>{own && <Check size={15} aria-hidden />}
-      </button>
-    </div>
-  );
-}
 export type FarmValue = "none" | "index" | "area" | "crop";
 
 /** A map pill with its menu: closes on a click elsewhere or Escape. */
@@ -93,10 +78,8 @@ function LayerSheet({ fill, setFill, value, setValue, close }: { fill: FarmFill;
 
 /** The farm map's controls in two small pills: the index that fills every field (with its colour scale and classes),
  *  and the number written on each field. */
-export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay, ownCount = 0, mixed = 0 }: {
+export function FarmMapControls({ fill, setFill, value, setValue, counts, images, onPlay }: {
   fill: FarmFill; setFill: (f: FarmFill) => void; value: FarmValue; setValue: (v: FarmValue) => void;
-  /** fields with a view of their own; `mixed`: how many indices the map shows when each field has its own (> 1: "Mixed") */
-  ownCount?: number; mixed?: number;
   counts?: { filled: number; total: number; dropped: number };
   /** the images the map is calculated from: how many, and the strip that lists them */
   images?: { count: number; open: boolean; toggle: () => void };
@@ -109,13 +92,11 @@ export function FarmMapControls({ fill, setFill, value, setValue, counts, images
     <div className="fmc" role="toolbar" aria-label="Farm map">
       <Pill label="Map layer" button={<>
         {ix ? <span className="fmc-swatch" style={{ background: indexChipCss(ix) }} /> : <span className="fmc-swatch fmc-swatch--none" />}
-        <b>{mixed > 1 ? "Mixed" : ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
-        {mixed > 1 && <span className="fmc-mixed num">{mixed}</span>}
+        <b>{ix ? INDEX_INFO[ix].label : "Field boundaries"}</b>
         <ChevronDown size={14} aria-hidden />
       </>}>
         {(close) => (
           <>
-            <ShowMode fill={fill} setFill={setFill} ownCount={ownCount} />
             <LayerSheet fill={fill} setFill={setFill} value={value} setValue={setValue} close={close} />
             {/* desktop: one panel with Index · Map · Labels tabs, the same as on a field */}
             <div className="fmc-desk">

@@ -7,24 +7,18 @@ const api = (page: import("@playwright/test").Page, path: string) => page.evalua
   return (await fetch(`/api/v1${path}`, { headers: { Authorization: `Bearer ${s.access_token}`, "X-Org-Id": s.org_id } })).json();
 }, path);
 
-test("each field keeps its own view: it opens with it and the farm map draws it that way, others unchanged", async ({ page }) => {
+test("each field keeps its own view: it opens with it, while the farm map stays one index", async ({ page }) => {
   await login(page);
   const fields = await api(page, "/fields");
   const list = Array.isArray(fields) ? fields : fields.items;
   const p1 = list.find((x: { name: string }) => x.name === "Pivot 1");
   const obs = await api(page, `/fields/${p1.id}/observations?indices=all`);
   const scene = obs.find((o: { scene_id: string }) => o.scene_id).scene_id;
-  // the farm map shows every field in the farm index by default: no field drawn its own way
+  // the farm map shows every field in the farm index: no field drawn its own way there
   await page.evaluate(([id, scene]) => localStorage.setItem("ags.fieldView.v1", JSON.stringify({ [id]: { index: "ndre", scene_id: scene, date: "2026-12-01", contrast: false } })), [p1.id, scene]);
   await page.reload();
   await page.waitForTimeout(4000);
   expect(await page.evaluate(() => Object.keys((window as unknown as { __agsMap?: M }).__agsMap?.getStyle().sources ?? {}).filter((k) => k.startsWith("fview-")).length)).toBe(0);
-  // "Each field its own index": Pivot 1 is drawn with its own view
-  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem("ags.ws.fill.v6") ?? "{}"); localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, ...f, mode: "own" })); });
-  await page.reload();
-  // the farm map draws Pivot 1 with its own view, over the farm fill, and says so on its label
-  await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as { __agsMap?: M }).__agsMap?.getStyle().sources ?? {}).filter((k) => k.startsWith("fview-")).length), { timeout: 20000 }).toBe(1);
-  await expect(page.getByText(/^NDRE · /).first()).toBeVisible();
   // opening Pivot 1 restores NDRE; another field opens on its own default (NDVI)
   await page.getByText("Pivot 1", { exact: true }).first().click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ags.fieldView.v1") ?? "{}")), { timeout: 10000 })

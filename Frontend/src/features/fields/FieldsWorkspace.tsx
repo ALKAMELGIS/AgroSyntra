@@ -39,7 +39,7 @@ import { ConfirmDialog, FarmModal, ImportModal, NewFieldModal } from "./FieldMod
 import { FieldOptions, type FieldMenuReq } from "./FieldOptions";
 import { ValueProbe, type ProbeTarget } from "@/gis/ValueProbe";
 import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
-import { IndexScaleLegend, MixedIndexLegend } from "@/gis/IndexScale";
+import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
@@ -411,12 +411,10 @@ export default function FieldsWorkspace() {
   }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, imageRes, setImageRes, detail, setDetail]);
 
   const analysisOnMap = Boolean(layers.zones);
-  // the farm map: every field in the farm index (default), or each field in its own view ("own", option C)
+  // the farm map is one index for every field (the button, fields, pins, list and legend agree); only the open field
+  // shows its own view
   const allViews = useFieldViews();
-  const showOwn = farmFill.mode === "own";
-  const views = useMemo(() => (showOwn ? allViews : selected && allViews[selected.id] ? { [selected.id]: allViews[selected.id] } : {}),
-    [showOwn, allViews, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ownCount = useMemo(() => mapFields.filter((f) => { const v = allViews[f.id]; return !!(v?.scene_id && v.index && INDEX_INFO[v.index]); }).length, [mapFields, allViews]);
+  const views = useMemo(() => (selected && allViews[selected.id] ? { [selected.id]: allViews[selected.id] } : {}), [allViews, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {
     if (mapLayer.kind === "planting" || mapLayer.kind === "harvest" || mapLayer.kind === "yield") {
       return { id: f.id, text: f.name, sub: fieldAttributeLabel(f, mapLayer.kind) };
@@ -563,16 +561,6 @@ export default function FieldsWorkspace() {
   const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number; index?: string }[]>([]);
   // fields drawn with their own view (index, date) are off the farm layer: its legend names and counts the others
   const ownViewIds = useMemo(() => mapFields.filter((f) => { const v = views[f.id]; return !!(v?.scene_id && v.index && INDEX_INFO[v.index]); }).map((f) => f.id), [mapFields, views]);
-  // each field with the index it is drawn in, grouped: the mixed legend's rows
-  const mixedGroups = useMemo(() => {
-    const g = new Map<FieldIndex, string[]>();
-    for (const f of mapFields) {
-      const v = views[f.id];
-      const ix = v?.scene_id && v.index && INDEX_INFO[v.index] ? v.index : farmFill.index;
-      if (ix) g.set(ix, [...(g.get(ix) ?? []), f.name]);
-    }
-    return [...g].map(([ix, names]) => ({ ix, names }));
-  }, [mapFields, views, farmFill.index]);
   const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${v.detail ?? 5}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
   useEffect(() => {
     if (!liveCfg) { setViewOverlays([]); return; }
@@ -746,7 +734,7 @@ export default function FieldsWorkspace() {
                 </div>
               )}
               {!selected && !tool && !drawing && (
-                <FarmMapControls fill={farmFill} setFill={setFarmFill} ownCount={ownCount} mixed={showOwn ? mixedGroups.length : 0} value={farmValue} setValue={setFarmValue}
+                <FarmMapControls fill={farmFill} setFill={setFarmFill} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
                   onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
@@ -768,9 +756,9 @@ export default function FieldsWorkspace() {
                   <>
                     {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
-                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}>{showOwn && mixedGroups.length > 1 ? <MixedIndexLegend groups={mixedGroups} /> : <IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
+                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
                       detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })}
-                      exclude={ownViewIds} fieldCount={mapFields.length - ownViewIds.length} />}</div>
+                      exclude={ownViewIds} fieldCount={mapFields.length - ownViewIds.length} /></div>
                   </>
                 )}
                 <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />
