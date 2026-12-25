@@ -1,4 +1,5 @@
 import { Download, RefreshCw } from "lucide-react";
+import { fieldView } from "../fieldView";
 import { farmTiles, liveTiles, type LiveConfig } from "@/lib/live";
 import { CropTimeline } from "../CropTimeline";
 import { FieldSensors } from "@/features/sensors/FieldSensors";
@@ -93,7 +94,10 @@ export function StatusPage({ field, fields, zoneMaps, onEditCrop, onCreateRx, on
   }), [fields, field.id]);
 
   const list = useMemo(() => (obs.pick(ix).data ?? []).filter((o) => o.mean != null && o.valid_fraction >= CLEAR).sort((a, b) => a.date.localeCompare(b.date)), [obs, ix]);
-  const cur = activeObservation && activeObservation.index === ix ? activeObservation : list[list.length - 1] ?? null;
+  // the field opens on its own last date (its own view), else the newest
+  const want = fieldView(field.id);
+  const kept = want.index === ix && want.scene_id ? list.find((o) => o.scene_id === want.scene_id) : undefined;
+  const cur = activeObservation && activeObservation.index === ix ? activeObservation : kept ?? list[list.length - 1] ?? null;
   const at = cur ? list.findIndex((o) => o.scene_id === cur.scene_id) : -1;
   const go = (d: -1 | 1) => { const n = list[at + d]; if (n) { setActiveObservation(n); setIndexLayerVisible(true); } };
   const newest = list[list.length - 1] ?? null;

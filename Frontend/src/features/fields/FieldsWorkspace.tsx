@@ -1,4 +1,5 @@
 import { ChevronsUpDown, Columns2, Folder, Plus } from "lucide-react";
+import { fieldView, setFieldView, useFieldViews } from "./fieldView";
 import { currentLang } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -24,7 +25,7 @@ import { api, type Farm, type FieldGroup, type FieldT, type Observation, type Se
 import { useAuth } from "@/lib/auth";
 import { ha } from "@/lib/format";
 import { errorMessage, useApi, useLocalState } from "@/lib/hooks";
-import { contrastRange, farmTiles, fieldsVersion, resolveLive, useLiveConfig } from "@/lib/live";
+import { contrastRange, farmTiles, fieldsVersion, liveTiles, resolveLive, useLiveConfig } from "@/lib/live";
 import { reloadGis } from "@/features/gis/store";
 import { BottomAnalytics } from "./BottomAnalytics";
 import { FieldDetail, type FieldDetailTab } from "./FieldDetail";
@@ -338,6 +339,17 @@ export default function FieldsWorkspace() {
     setFit({ key: `fleet:track:${trackKey}`, bbox: b });
   }, [trackKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // whatever the user changes on the open field is that field's own view, and only that field's
+  const viewFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selected) { viewFor.current = null; return; }
+    // a field just opened: its own view is being restored (the effect below), nothing to save yet
+    if (viewFor.current !== selected.id) { viewFor.current = selected.id; return; }
+    setFieldView(selected.id, {
+      index: activeIndex, contrast, res: imageRes,
+      ...(activeObservation?.scene_id && activeObservation.index === activeIndex ? { scene_id: activeObservation.scene_id, date: activeObservation.date, value: activeObservation.mean ?? undefined } : {}),
+    });
+  }, [selected?.id, activeIndex, contrast, imageRes, activeObservation?.scene_id]); // eslint-disable-line react-hooks/exhaustive-deps
   // reset per-field map state when the selected field changes
   useEffect(() => {
     setToolState(null);
@@ -347,9 +359,14 @@ export default function FieldsWorkspace() {
       setLayersState(emptyLayers);
       return;
     }
-    setActiveIndex("ndvi");
+    // each field opens with its own view: its index, scale (Classes unless the user chose Contrast) and resolution
+    const v = fieldView(selected.id);
+    const ix = v.index && INDEX_INFO[v.index] ? v.index : "ndvi";
+    setActiveIndex(ix);
     setActiveObservation(null);
-    setMapLayer(mapLayerForIndex("ndvi"));
+    setMapLayer(mapLayerForIndex(ix));
+    setContrast(v.contrast ?? false);
+    if (v.res) setImageRes(v.res);
     setIndexLayerVisible(true);
     setLayersState(emptyLayers);
     setSheet(detailTab ? "full" : "peek"); // opened on a given page (a link like ?tab=irrigation): show that page, not the peek
@@ -392,9 +409,16 @@ export default function FieldsWorkspace() {
   }), [layers, setLayers, fields, setTool, selected, fieldPanel, activeIndex, activeObservation, period, setPeriod, indexLayerVisible, mapLayer, fieldMapLabel, setFieldMapLabel, zoomTo, statusOpen, contrast, setContrast, imageRes, setImageRes]);
 
   const analysisOnMap = Boolean(layers.zones);
+  const views = useFieldViews();
   const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {
     if (mapLayer.kind === "planting" || mapLayer.kind === "harvest" || mapLayer.kind === "yield") {
       return { id: f.id, text: f.name, sub: fieldAttributeLabel(f, mapLayer.kind) };
+    }
+    // a field shown with a view of its own says which (its index and date)
+    const v = views[f.id];
+    if (v?.scene_id && v.index && INDEX_INFO[v.index]) {
+      const d = v.date ? new Date(`${v.date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+      return { id: f.id, text: f.name, sub: `${INDEX_INFO[v.index].label}${d ? ` · ${d}` : ""}${v.contrast ? " · Contrast" : ""}` };
     }
     if (farmValue !== "none") {
       const o = overview.data?.[f.id];
@@ -407,7 +431,7 @@ export default function FieldsWorkspace() {
     }
     if (fieldMapLabel === "name_area") return { id: f.id, text: f.name, sub: ha(f.area_ha) };
     return { id: f.id, text: fieldMapLabelText(f, fieldMapLabel) };
-  }), [mapFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data]);
+  }), [mapFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data, views]);
 
   const toggleCheck = (id: string) => setBulkSelected((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
   const toggleHidden = (ids: string[], hide: boolean) => setHidden((h) => (hide ? [...new Set([...h, ...ids])] : h.filter((x) => !ids.includes(x))));
@@ -528,6 +552,19 @@ export default function FieldsWorkspace() {
     void resolveLive(t).then((tiles) => { if (live) setFarmOverlay({ tiles, bounds: t.bounds, tileSize: t.tileSize }); });
     return () => { live = false; };
   }, [farmKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // each field with a view of its own is drawn that way on the farm map (its index, date and scale), over the farm fill
+  const [viewOverlays, setViewOverlays] = useState<{ id: string; tiles: string[]; bounds: [number, number, number, number]; tileSize: number }[]>([]);
+  const viewKey = mapFields.map((f) => { const v = views[f.id]; return v?.scene_id && v.index ? `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}:${f.geom_updated_at ?? ""}` : ""; }).join("|");
+  useEffect(() => {
+    if (!liveCfg) { setViewOverlays([]); return; }
+    let live = true;
+    const want = mapFields.flatMap((f) => { const v = views[f.id]; return v?.scene_id && v.index && INDEX_INFO[v.index] ? [{ f, v }] : []; });
+    void Promise.all(want.map(async ({ f, v }) => {
+      const t = liveTiles(liveCfg, f, v.scene_id!, v.date ?? "", v.index!, null, !!v.contrast);
+      return { id: `${f.id}:${v.index}:${v.scene_id}:${v.contrast ? 1 : 0}`, tiles: await resolveLive(t), bounds: t.bounds, tileSize: t.tileSize };
+    })).then((o) => { if (live) setViewOverlays(o); });
+    return () => { live = false; };
+  }, [viewKey, liveCfg?.provider]); // eslint-disable-line react-hooks/exhaustive-deps
   // playing the index layer through its dates: every date's overlay is loaded on the map first, then they cross-fade
   type Play = { key: string; label: string; frames: PlayFrame[]; overlays: import("@/gis/GisMap").Overlay[]; end: (i: number) => void; release?: () => void };
   const [play, setPlay] = useState<Play | null>(null);
@@ -553,9 +590,16 @@ export default function FieldsWorkspace() {
     const until = farmDate ?? ds[ds.length - 1].date;
     const last = new Map<string, { v: number; date: string }>();
     for (const d of ds) if (d.date <= until) for (const [id, v] of Object.entries(d.values ?? {})) last.set(id, { v, date: d.date });
-    return mapFields.filter((f) => last.has(f.id)).map((f) => { const r = last.get(f.id)!; return { id: f.id, at: f.centroid, ix, value: r.v,
-      title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}` }; });
-  }, [farmFill.index, farmDates.data, farmDate, mapFields]);
+    return mapFields.flatMap((f) => {
+      // a field with a view of its own shows its own index and date
+      const v = views[f.id];
+      if (v?.scene_id && v.index && INDEX_INFO[v.index]) {
+        return v.value != null ? [{ id: f.id, at: f.centroid, ix: v.index, value: v.value, title: `${f.name} · ${INDEX_INFO[v.index].label} ${v.value.toFixed(2)} · ${v.date ?? ""}` }] : [];
+      }
+      const r = last.get(f.id);
+      return r ? [{ id: f.id, at: f.centroid, ix, value: r.v, title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}` }] : [];
+    });
+  }, [farmFill.index, farmDates.data, farmDate, mapFields, views]);
   const playFarm = async () => {
     const ds = farmDates.data?.dates ?? [];
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
@@ -631,6 +675,7 @@ export default function FieldsWorkspace() {
                 onSelect={(id) => { if (modelsMode || Date.now() - quietUntil.current < 0) return; if (ghMode && ghByField.has(id)) { nav(`/greenhouses/${id}`); return; } openField(id); }} // a click left over from drawing / saving never opens a field
                 overlay={layers.analysisOverlay ?? (indexLayerVisible ? layers.overlay : null)}
                 farmOverlay={vra || tool || drawing ? null : farmOverlay}
+                fieldOverlays={vra || tool || drawing || play ? [] : viewOverlays}
                 playback={play ? { key: play.key, frames: play.overlays, at: playAt, onLoaded: setPlayLoaded } : null}
                 zones={zonesOnMap}
                 zoneFocus={zoneFocus}

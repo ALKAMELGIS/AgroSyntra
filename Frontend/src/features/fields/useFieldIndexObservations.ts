@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { forgetFieldDate } from "./fieldView";
 import { api, ApiError, type Observation } from "@/lib/api";
 import type { FieldIndex } from "./indices";
 import { forgetSuperRes } from "./superres";
@@ -128,6 +129,7 @@ export function useFieldIndexObservations(fieldId: string | null) {
  *  now and read it again as the new shape's analysis lands (the server scans it right after the save). */
 export function refreshFieldObservations(fieldId: string) {
   forgetSuperRes(fieldId);
+  forgetFieldDate(fieldId);
   const e = store.get(fieldId);
   if (e) set(e, { data: [] });
   void cachePut(fieldId, []);

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { fieldView } from "./fieldView";
 import { analyse } from "./analyse";
 import { zoneColor } from "@/gis/mapStyle";
 import { imageUrl, releaseImageUrl, type FieldT, type Observation, type Scene, type ZoneMapT } from "@/lib/api";
@@ -133,7 +134,9 @@ export function FieldMapLayer({ field }: { field: FieldT }) {
       return;
     }
 
-    const best = pickBestObservation(obsData, indexKey as FieldIndex);
+    const want = fieldView(field.id);
+    const kept = want.index === indexKey && want.scene_id ? obsData?.find((o) => o.scene_id === want.scene_id && observationMapReady(o)) : undefined;
+    const best = kept ?? pickBestObservation(obsData, indexKey as FieldIndex);
     if (best) setActiveObservation(best);
     else if (activeObservation && !obsIndexMatches(activeObservation, indexKey)) setActiveObservation(null);
   }, [obsForIndex?.data, field.id, indexKey, mapLayer.kind, statusDrivesObs]); // eslint-disable-line react-hooks/exhaustive-deps
