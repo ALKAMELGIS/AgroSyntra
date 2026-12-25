@@ -230,7 +230,9 @@ export function contrastRange(ix: FieldIndex, p10: number, p90: number): [number
 
 /** Sentinel-2 is 10 m: past z15 (4.8 m per 256-px tile pixel) a tile only adds pixels the map can enlarge itself.
  *  Index sources stop there (512-px WMS tiles one level earlier) — far fewer requests when zoomed in, same image. */
-export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 14 : 15);
+/** Deepest zoom the server draws: deep enough that a field's edge is cut at screen sharpness (a tile pixel ≈ 0.6 m at
+ *  z18), so zooming in never shows the boundary as a staircase of stretched pixels. */
+export const liveMaxZoom = (tileSize: number) => (tileSize >= 512 ? 17 : 18);
 
 const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)));
 
