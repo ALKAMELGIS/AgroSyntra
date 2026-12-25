@@ -1,3 +1,4 @@
+import { useFieldScope } from "@/lib/fieldScope";
 import { Camera, ClipboardCheck, CloudSun, History, Image as ImageIcon, Database, FileSpreadsheet, FileText, FileType2, Layers, Leaf, Loader2, MessageSquare, Paperclip, Radio, RotateCcw, ScanLine, Sprout, SquarePen, TestTubes, Volume2, VolumeX, X } from "lucide-react";
 import { takePendingOpen } from "./events";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
@@ -96,7 +97,9 @@ function Chat({ variant, onClose, pending, onPendingDone, files, setFiles }: {
   const loc = useLocation();
   const nav = useNavigate();
   const toast = useToast();
-  const routeField = loc.pathname.match(/^\/fields\/([0-9a-f-]{36})/)?.[1] ?? null;
+  // the open field, else the one field ticked in the list (the tools' scope)
+  const scope1 = useFieldScope();
+  const routeField = loc.pathname.match(/^\/fields\/([0-9a-f-]{36})/)?.[1] ?? (loc.pathname.startsWith("/fields") && scope1.length === 1 ? scope1[0] : null);
   const [convs, setConvs] = useState<Conv<Msg>[]>(() => {
     const c = loadConvs<Msg>();
     const old = load<Msg>(KEY); // the single conversation kept before conversations were saved

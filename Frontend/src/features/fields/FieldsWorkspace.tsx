@@ -1,4 +1,5 @@
-import { ChevronsUpDown, Columns2, Folder, Plus } from "lucide-react";
+import { setFieldScope } from "@/lib/fieldScope";
+import { ChevronsUpDown, Columns2, Crosshair, Folder, Plus, X } from "lucide-react";
 import { fieldView, setFieldView, useFieldViews } from "./fieldView";
 import { currentLang } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
@@ -221,6 +222,12 @@ export default function FieldsWorkspace() {
     .map((f) => (agentHl.has(f.id) ? { ...f, display: { ...f.display, outline: "#FFFFFF", width: 3.2 } } : f))
     .map((f) => { const g = ghByField.get(f.id); return g ? { ...f, display: { ...f.display, color: STATUS_COLOR[g.status], opacity: 0.5, outline: g.field_id === ghId ? "#101828" : STATUS_COLOR[g.status], width: g.field_id === ghId ? 2.4 : 1.6 } } : f; }),
   [visibleList, hiddenSet, fieldId, selected, stylePreview, ghByField, ghId, agentHl]);
+  // fields ticked in the list are the scope of every tool: the map fill, dates and play, legend, labels and pins,
+  // weather, the "All fields" menu and the Advisor work on them alone; none ticked: the whole farm
+  const scopeIds = useMemo(() => bulkSelected.filter((id) => mapFields.some((f) => f.id === id)), [bulkSelected, mapFields]);
+  const scopeFields = useMemo(() => (scopeIds.length ? mapFields.filter((f) => scopeIds.includes(f.id)) : mapFields), [scopeIds, mapFields]);
+  useEffect(() => { setFieldScope(scopeIds); }, [scopeIds]);
+  useEffect(() => () => setFieldScope([]), []);
 
   const setLayers = useCallback((patch: Partial<MapLayers>) => setLayersState((l) => ({ ...l, ...patch })), []);
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
@@ -414,7 +421,7 @@ export default function FieldsWorkspace() {
   // shows its own view
   const allViews = useFieldViews();
   const views = useMemo(() => (selected && allViews[selected.id] ? { [selected.id]: allViews[selected.id] } : {}), [allViews, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mapFieldLabels = useMemo(() => mapFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {
+  const mapFieldLabels = useMemo(() => scopeFields.filter((f) => !(analysisOnMap && f.id === fieldId)).map((f) => {
     if (mapLayer.kind === "planting" || mapLayer.kind === "harvest" || mapLayer.kind === "yield") {
       return { id: f.id, text: f.name, sub: fieldAttributeLabel(f, mapLayer.kind) };
     }
@@ -435,7 +442,7 @@ export default function FieldsWorkspace() {
     }
     if (fieldMapLabel === "name_area") return { id: f.id, text: f.name, sub: ha(f.area_ha) };
     return { id: f.id, text: fieldMapLabelText(f, fieldMapLabel) };
-  }), [mapFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data, views]);
+  }), [scopeFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data, views]);
 
   const toggleCheck = (id: string) => setBulkSelected((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
   const toggleHidden = (ids: string[], hide: boolean) => setHidden((h) => (hide ? [...new Set([...h, ...ids])] : h.filter((x) => !ids.includes(x))));
@@ -535,7 +542,7 @@ export default function FieldsWorkspace() {
   const [datesOpen, setDatesOpen] = useLocalState("ags.ws.dates.v1", false);
   const [farmDate, setFarmDate] = useState<string | null>(null);
   useEffect(() => setFarmDate(null), [farmFill.index, farmId]);
-  const farmDates = useApi<{ fields: number; dates: FarmDate[] }>(farmFill.index && !selected ? `/farm-dates?index=${farmFill.index}${farmId ? `&farm_id=${farmId}` : ""}` : null,
+  const farmDates = useApi<{ fields: number; dates: FarmDate[] }>(farmFill.index && !selected ? `/farm-dates?index=${farmFill.index}${farmId ? `&farm_id=${farmId}` : ""}${scopeIds.length ? `&ids=${scopeIds.join(",")}` : ""}` : null,
     [farmFill.index, farmId, !selected, fieldsVersion(mapFields)], { cache: true });
   // a boundary was saved: the map refills the new shape at once (the server lends it a neighbour's image) and the
   // field's own analysis, computed in the background, arrives with the next refreshes
@@ -543,9 +550,6 @@ export default function FieldsWorkspace() {
     const go = () => { void fields.reload(); void overview.reload(); void farmDates.reload(); };
     go(); for (const ms of [15_000, 40_000, 90_000]) window.setTimeout(go, ms);
   }, [fields, overview, farmDates]);
-  // fields ticked in the list are the scope of the farm map: only they are filled, the legend reads them alone
-  const scopeIds = useMemo(() => bulkSelected.filter((id) => mapFields.some((f) => f.id === id)), [bulkSelected, mapFields]);
-  const scopeFields = useMemo(() => (scopeIds.length ? mapFields.filter((f) => scopeIds.includes(f.id)) : mapFields), [scopeIds, mapFields]);
   const farmKey = `${scopeIds.join(",")}:${farmFill.index}:${farmFill.contrast}:${farmFill.detail ?? 5}:${farmId}:${fieldsVersion(mapFields)}:${liveCfg?.provider}:${farmDate}`;
   // a field that is gone (deleted, merged) takes its selected date with it
   useEffect(() => {
@@ -599,7 +603,7 @@ export default function FieldsWorkspace() {
     const until = farmDate ?? ds[ds.length - 1].date;
     const last = new Map<string, { v: number; date: string }>();
     for (const d of ds) if (d.date <= until) for (const [id, v] of Object.entries(d.values ?? {})) last.set(id, { v, date: d.date });
-    return mapFields.flatMap((f) => {
+    return scopeFields.flatMap((f) => {
       // a field with a view of its own shows its own index and date
       const v = views[f.id];
       if (v?.scene_id && v.index && INDEX_INFO[v.index]) {
@@ -608,7 +612,7 @@ export default function FieldsWorkspace() {
       const r = last.get(f.id);
       return r ? [{ id: f.id, at: f.centroid, ix, value: r.v, title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}` }] : [];
     });
-  }, [farmFill.index, farmDates.data, farmDate, mapFields, views]);
+  }, [farmFill.index, farmDates.data, farmDate, scopeFields, views]);
   const playFarm = async () => {
     const ds = farmDates.data?.dates ?? [];
     if (!liveCfg || !farmFill.index || ds.length < 2) return;
@@ -669,7 +673,7 @@ export default function FieldsWorkspace() {
             onDrawField={startDraw} onImport={() => setImporting(true)} onAddData={() => openGisDialog({ kind: "add" })} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
             onDetect={startDetect}
             onFieldMenu={(f, at) => setFieldMenu({ kind: "field", field: f, at })}
-            onGroupMenu={(g, at) => setFieldMenu({ kind: "group", group: g, at })}
+            onGroupMenu={(g, at) => setFieldMenu({ kind: "group", group: scopeIds.length ? { ...g, name: `Selected (${scopeIds.length})`, ids: scopeIds } : g, at })}
             onRotation={() => nav("/rotation")}
           />
           )}
@@ -704,7 +708,7 @@ export default function FieldsWorkspace() {
                 fitKey={fit?.key ?? null}
                 aoi={newGeom?.geometry ?? savedAoi?.geometry ?? null}
                 fitPaddingBottom={panelOpen && wide && deskWide ? (peek ? 57 : dockPx()) + 24 : dock ? (window.matchMedia("(max-width: 860px)").matches ? 290 : 180) : (fleetMode || sensorsMode) && window.matchMedia("(max-width: 860px)").matches ? Math.round(Math.min(window.innerHeight * 0.52, 560)) : 0}
-                weatherField={selected ? { id: selected.id, name: selected.name } : null}
+                weatherField={selected ? { id: selected.id, name: selected.name } : scopeFields.length === 1 && scopeIds.length ? { id: scopeFields[0].id, name: scopeFields[0].name } : null}
                 onSplitView={selected ? () => setSplitOpen(true) : undefined}
                 fieldLabels={vra ? [] : mapFieldLabels}
                 layerState={layerState}
@@ -740,6 +744,15 @@ export default function FieldsWorkspace() {
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
                   onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
+              )}
+              {scopeIds.length > 0 && !selected && !tool && !drawing && (
+                /* the scope bar: what every tool now works on; ✕ gives the whole farm back */
+                <div className="wx-scope" role="status">
+                  <Crosshair size={14} aria-hidden />
+                  <b className="truncate">{scopeFields.length === 1 ? scopeFields[0].name : `${scopeFields.length} ${currentLang() === "ar" ? "حقول" : "fields"}`}</b>
+                  <span className="num">{ha(scopeFields.reduce((t, f) => t + f.area_ha, 0))}</span>
+                  <button type="button" aria-label={currentLang() === "ar" ? "إلغاء التحديد" : "Clear the selection"} title={currentLang() === "ar" ? "إلغاء التحديد" : "Clear the selection"} onClick={() => setBulkSelected([])}><X size={14} /></button>
+                </div>
               )}
               {play && <IndexPlayer frames={play.frames} label={play.label} at={playAt} setAt={setPlayAt} loaded={playLoaded} onClose={endPlay} />}
               {!play && datesOpen && farmFill.index && !selected && !tool && !drawing && (

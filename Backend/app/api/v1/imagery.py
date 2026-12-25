@@ -556,7 +556,8 @@ def _contrast_shares(index: str, sid: str, shape, lo: float, hi: float) -> list[
 
 
 @router.get("/farm-dates")
-def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None, days: int = Query(default=180, ge=7, le=800)):
+def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi", farm_id: uuid.UUID | None = None, days: int = Query(default=180, ge=7, le=800),
+               ids: str | None = Query(default=None, max_length=4000)):
     """The images the farm map is calculated from: every date with a clear image of `index` on at least one field,
     with the area-weighted mean over the fields clear that day, how many of the farm's fields that is, and the change
     from the date before."""
@@ -565,7 +566,8 @@ def farm_dates(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str 
     q = select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived")
     if farm_id:
         q = q.where(Field.farm_id == farm_id)
-    area = {f.id: f.area_ha or 0 for f in ctx.db.scalars(q)}
+    only = {x.strip() for x in (ids or "").split(",") if x.strip()}  # the fields ticked in the list
+    area = {f.id: f.area_ha or 0 for f in ctx.db.scalars(q) if not only or str(f.id) in only}
     if not area:
         return {"index": index, "fields": 0, "dates": []}
     since = date.today() - timedelta(days=days)
