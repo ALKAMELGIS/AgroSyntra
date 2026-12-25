@@ -1,7 +1,8 @@
+import { MergeModal } from "./MergeFieldsModal";
 import { useNavigate } from "react-router-dom";
 import { refreshFieldObservations } from "./useFieldIndexObservations";
 import { Archive, ArchiveRestore, CheckSquare, ChevronRight, Copy, Download, Eye, EyeOff, FolderInput, MapPin, Palette, Pencil, Plus, RotateCcw, Shapes,
-  SlidersHorizontal, Star, Trash2, Type, ZoomIn } from "lucide-react";
+  Combine, SlidersHorizontal, Star, Trash2, Type, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Modal, useToast } from "@/design-system/components";
@@ -24,6 +25,7 @@ type Ctx = {
   onToggleFavorite: (f: FieldT) => void; onChanged: () => void; onGroupsChanged: () => void; onDeleted: (id: string) => void;
   setTool: (t: MapTool | null) => void; onDrawField: (farmId?: string) => void; onEditFarm: (f: Farm) => void; onDeleteFarm: (f: Farm) => void;
   onSelect: (ids: string[]) => void; onPreview: (p: { id: string; display: FieldDisplay } | null) => void;
+  /** fields ticked in the list: a ticked field's menu can merge them */ checked?: string[]; onMerged?: () => void;
 };
 
 /** The ⋮ menu of a field or a farm group in the fields list, plus the dialogs it opens. Every field keeps its own settings. */
@@ -31,6 +33,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
   const toast = useToast();
   const nav = useNavigate();
   const [dlg, setDlg] = useState<{ kind: "rename" | "style" | "details" | "crop" | "delete"; field: FieldT } | null>(null);
+  const [merge, setMerge] = useState<FieldT[] | null>(null);
   const run = (fn: () => Promise<unknown> | unknown, ok?: string) => { onClose(); Promise.resolve(fn()).then(() => ok && toast(ok)).catch((e) => toast(errorMessage(e), true)); };
   const bboxOf = (ids: string[]): [number, number, number, number] | null => {
     const fs = c.fields.filter((f) => ids.includes(f.id));
@@ -82,6 +85,9 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
               <Item icon={<Shapes size={15} />} label="Edit boundary on map" onClick={() => editBoundary(f)} />
               <Item icon={<Copy size={15} />} label="Duplicate" onClick={() => run(async () => { const d = await api<FieldT>(`/fields/${f.id}/duplicate`, { method: "POST" }); c.onChanged(); return d; }, "Field duplicated")} />
               <Sub icon={<FolderInput size={15} />} label="Move to farm" onClick={() => setSub("move")} />
+              {(c.checked?.length ?? 0) >= 2 && c.checked!.includes(f.id) && (
+                <Item icon={<Combine size={15} />} label={`Merge ${c.checked!.length} selected fields`} onClick={() => { onClose(); setMerge([f, ...c.fields.filter((x) => x.id !== f.id && c.checked!.includes(x.id))]); }} />
+              )}
             </>}
             <hr />
             <Sub icon={<Download size={15} />} label="Export field" onClick={() => setSub("export")} />
@@ -92,6 +98,7 @@ export function FieldOptions({ req, onClose, ...c }: Ctx & { req: FieldMenuReq |
           </>);
         }} />
       )}
+      {merge && <MergeModal fields={merge} onClose={() => setMerge(null)} onMerged={(m) => { setMerge(null); toast(`Merged into “${m.name}”`); c.onMerged?.(); c.onChanged(); }} />}
       {req?.kind === "group" && (
         <Menu at={req.at} label={`${req.group.name} options`} onClose={onClose} render={(sub, setSub) => {
           const g = req.group, w = c.canWrite, allHidden = g.ids.length > 0 && g.ids.every((id) => c.hidden.has(id)), box = bboxOf(g.ids);

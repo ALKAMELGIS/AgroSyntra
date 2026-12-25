@@ -1357,16 +1357,6 @@ test("phone: menus and panels sit on top and inside the screen", async ({ page }
   await page.getByPlaceholder(/Find a field/).first().fill("Pivot");
   await expect.poll(() => onTop(".wx-top-search-list")).toBe("ok");
 
-  // selecting fields in the list shows the selection chip (✕ · count · area · ⋮) at the top of the list
-  await page.goto(`${APP}/fields`);
-  const showList = page.getByRole("button", { name: "Show field list" });
-  const row = page.getByRole("button", { name: /^Select Pivot 2$/ });
-  await expect(showList.or(row).first()).toBeVisible({ timeout: 20_000 });
-  if (await showList.isVisible()) await showList.click();
-  await page.getByRole("button", { name: /^Select Pivot 2$/ }).or(page.getByRole("checkbox", { name: /Pivot 2/ })).first().click();
-  await expect.poll(() => onTop(".ws-sel")).toBe("ok");
-  const box = (await page.locator(".ws-sel").boundingBox()) as Box;
-  expect(box.y + box.height).toBeLessThanOrEqual(844);
 });
 
 test("phone: the Advisor is a tab, Analytics moves to More, general questions come from the agronomy library", async ({ page }, info) => {

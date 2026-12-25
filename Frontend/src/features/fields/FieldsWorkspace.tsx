@@ -41,7 +41,6 @@ import { ValueProbe, type ProbeTarget } from "@/gis/ValueProbe";
 import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
 import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
-import { FieldsBulkActionBar } from "./FieldsBulkActionBar";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
 import { type ClassDetail, INDEX_INFO, indexClasses, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
@@ -737,15 +736,7 @@ export default function FieldsWorkspace() {
                 </div>
               )}
               {!selected && !tool && !drawing && (
-                <FarmMapControls fill={farmFill} setFill={setFarmFill} selected={scopeIds.length}
-                  selection={bulkFields.length > 0 ? <FieldsBulkActionBar
-                  fields={bulkFields} seasons={seasons.data ?? []} farms={farms.data ?? []} groups={groups.data ?? []}
-                  onClear={() => setBulkSelected([])}
-                  onRefresh={() => { void fields.reload(); void groups.reload(); }}
-                  onFieldsDeleted={(ids) => { void fields.reload(); setBulkSelected([]); if (fieldId && ids.includes(fieldId)) nav("/fields", { replace: true }); }}
-                  onMerged={() => { setBulkSelected([]); void fields.reload(); }}
-                  onCreateVra={(id) => { setBulkSelected([]); openField(id, "rx"); }}
-                /> : undefined} value={farmValue} setValue={setFarmValue}
+                <FarmMapControls fill={farmFill} setFill={setFarmFill} selected={scopeIds.length} value={farmValue} setValue={setFarmValue}
                   counts={{ filled: Object.keys(overview.data ?? {}).length, total: mapFields.length, dropped }}
                   images={{ count: farmDates.data?.dates.length ?? 0, open: datesOpen, toggle: () => setDatesOpen(!datesOpen) }}
                   onPlay={!play && (farmDates.data?.dates.length ?? 0) > 1 ? () => void playFarm() : undefined} />
@@ -852,7 +843,7 @@ export default function FieldsWorkspace() {
         onChanged={refreshAfterEdit} onGroupsChanged={() => { void groups.reload(); }}
         onDeleted={(id) => { void fields.reload(); if (id === fieldId) closeField(); }} setTool={setTool} onDrawField={startDraw}
         onEditFarm={(f) => setFarmModal(f)} onDeleteFarm={(f) => setDeleteFarm(f)} onSelect={(ids) => setBulkSelected((b) => [...new Set([...b, ...ids])])}
-        onPreview={setStylePreview} />
+        onPreview={setStylePreview} checked={bulkSelected} onMerged={() => setBulkSelected([])} />
       {importing && (
         <ImportModal farms={farms.data ?? []} defaultFarmId={farmId || undefined} onClose={() => setImporting(false)}
           onDone={(n) => { setImporting(false); void fields.reload(); toast(`${n} field(s) imported`); }} />
