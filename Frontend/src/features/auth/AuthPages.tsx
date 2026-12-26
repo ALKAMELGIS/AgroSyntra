@@ -18,18 +18,22 @@ const HERO: Record<string, [string, string]> = { en: ["See what grows", "before 
 const TRIAL_HERO: Record<string, [string, string]> = { en: ["Start free for 14 days", "no card needed."], ar: ["ابدأ مجاناً لمدة 14 يوماً", "دون بطاقة دفع."] };
 
 /** The flowering branch, alive: its flowers grow, sway and shed petals that fall behind the card (as on the landing). */
-function Bloom() {
+function Bloom({ dark }: { dark: boolean }) {
   const flowers = useRef<HTMLCanvasElement>(null), petals = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
+  // the landing's own pictures: the branch photographed on its night in the dark theme, cut out on paper in the light one;
+  // below the app's base path, so they load wherever the app is served (/, /app/, GitHub Pages)
+  const dir = `${process.env.AGS_BASE_URL}auth/`, v = dark ? "bloom" : "bloom-l";
   useEffect(() => {
     if (!flowers.current) return;
-    return startBloom(flowers.current, { bare: "/auth/bloom-l-bare.webp", atlas: "/auth/bloom-l-flowers.webp", meta: "/auth/bloom-flowers.json" },
+    setLive(false);
+    return startBloom(flowers.current, { bare: `${dir}${v}-bare.webp`, atlas: `${dir}${v}-flowers.webp`, meta: `${dir}bloom-flowers.json` },
       { fit: fullWidth, petals: petals.current, mirrored: () => document.documentElement.dir === "rtl", onReady: () => setLive(true) });
-  }, []);
+  }, [dir, v]);
   return (
     <>
       <canvas ref={petals} className="auth-petals" />
-      <div className={`auth-photo${live ? " live" : ""}`}><canvas ref={flowers} className="auth-flowers" /></div>
+      <div className={`auth-photo${live ? " live" : ""}`} style={{ backgroundImage: `url(${dir}${v}.webp)` }}><canvas ref={flowers} className="auth-flowers" /></div>
     </>
   );
 }
@@ -56,7 +60,7 @@ function Frame({ title, subtitle, children, hero = HERO }: { title: string; subt
         <p className="auth-foot subtle">© {new Date().getFullYear()} AgroSyntra</p>
       </main>
       <aside className="auth-hero" aria-hidden>
-        <Bloom />
+        <Bloom dark={theme === "dark"} />
         <div className="auth-hero-copy">
           <h1>{l1}<span>{l2}</span></h1>
         </div>
