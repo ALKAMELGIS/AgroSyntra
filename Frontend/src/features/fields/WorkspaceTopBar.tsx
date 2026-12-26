@@ -34,7 +34,7 @@ type Props = {
   savingLayer?: boolean;
 };
 
-function useOutside(ref: React.RefObject<HTMLElement>, open: boolean, close: () => void) {
+function useOutside(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };

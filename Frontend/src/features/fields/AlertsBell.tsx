@@ -262,7 +262,7 @@ function AlertSettings({ onClose }: { onClose: () => void }) {
             {num("fleet_idle_min", "Idle alert after", "min", 5)}
             {num("fleet_fuel_pct", "Low fuel below", "%", 5)}
           </div>
-          <a className="als-row als-email als-link" href={`${import.meta.env.BASE_URL}settings`}>
+          <a className="als-row als-email als-link" href={`${process.env.AGS_BASE_URL}settings`}>
             <span className="grow"><b>WhatsApp and daily weather brief</b></span>
             <span aria-hidden>›</span>
           </a>

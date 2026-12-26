@@ -69,7 +69,8 @@ createServer((req, res) => {
   if (path === "/" && hasSite && !url.searchParams.has("demo")) return send(res, siteIndex, req);
   if (path === "/site" || path.startsWith("/site/")) {
     if (!hasSite) { res.writeHead(302, { location: "/login" }); return res.end(); }
-    const sf = fileIn(SITE, path.slice(5));
+    // the site's pages are prerendered folders: /site/privacy → privacy/index.html
+    const sf = fileIn(SITE, path.slice(5)) || fileIn(SITE, join(path.slice(5), "index.html"));
     if (sf) return send(res, sf, req);
     if (extname(path)) { res.writeHead(404); return res.end(); }
     return send(res, siteIndex, req);

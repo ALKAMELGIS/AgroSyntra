@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, ChevronDown, Clock, Cloud, ExternalLink, FileUp, Link2, Link2Off,
   Lock, MapPinned, MoreVertical, Plug, RefreshCw, RotateCcw, Search, ShieldCheck, Sprout, Tractor, Unplug, Wheat, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Badge, Button, Empty, Modal, Segmented, Skeleton, Switch, useToast } from "@/design-system/components";
@@ -36,7 +36,7 @@ type Op = { id: string; type: string; crop: string; season: string; start: strin
 const J = "/integrations/john-deere";
 const STEP: Record<string, string> = { queued: "Starting…", organizations: "Reading organizations…", fields: "Syncing fields and boundaries…",
   operations: "Reading field operations…", importing: "Importing operations…" };
-const OP_ICON: Record<string, JSX.Element> = { harvest: <Wheat size={16} />, seeding: <Sprout size={16} />, application: <Cloud size={16} />, tillage: <Tractor size={16} />, other: <Activity size={16} /> };
+const OP_ICON: Record<string, ReactElement> = { harvest: <Wheat size={16} />, seeding: <Sprout size={16} />, application: <Cloud size={16} />, tillage: <Tractor size={16} />, other: <Activity size={16} /> };
 const OP_LABEL: Record<string, string> = { harvest: "Harvest", seeding: "Seeding", application: "Application", tillage: "Tillage", other: "Other" };
 
 /** A sync error in words a farmer can act on; the technical detail stays in the tooltip. */
@@ -233,14 +233,14 @@ function Connected({ s, c, busy, running, onSync, onConnect, onRefresh, onDiscon
   );
 }
 
-function Stat({ icon, label, value, sub, onClick, to, warn }: { icon: JSX.Element; label: string; value: string; sub: string; onClick?: () => void; to?: string; warn?: boolean }) {
+function Stat({ icon, label, value, sub, onClick, to, warn }: { icon: ReactElement; label: string; value: string; sub: string; onClick?: () => void; to?: string; warn?: boolean }) {
   const inner = <><span className="ig-stat-ico" aria-hidden>{icon}</span><span className="ig-stat-l">{label}</span><b className="num">{value}</b>
     <small className={warn ? "is-warn" : undefined}>{sub}</small></>;
   return to ? <Link className="ig-stat" to={to}>{inner}</Link> : <button type="button" className="ig-stat" onClick={onClick}>{inner}</button>;
 }
 
 function Menu({ anchor, items, onClose }: { anchor: HTMLElement; onClose: () => void;
-  items: { icon: JSX.Element; label: string; hint?: string; danger?: boolean; run: () => void }[] }) {
+  items: { icon: ReactElement; label: string; hint?: string; danger?: boolean; run: () => void }[] }) {
   const r = anchor.getBoundingClientRect();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

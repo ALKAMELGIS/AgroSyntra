@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <p>{ar ? "تم إبلاغنا بالخطأ تلقائياً. أعد تحميل الصفحة، وإذا تكرر جرّب صفحة أخرى." : "We've been told about it automatically. Reload the page; if it happens again, try another page."}</p>
         <div className="crash-actions">
           <button type="button" className="btn btn-primary" onClick={() => location.reload()}>{ar ? "إعادة التحميل" : "Reload"}</button>
-          <a className="btn" href={`${import.meta.env.BASE_URL}dashboard`}>{ar ? "لوحة التحكم" : "Dashboard"}</a>
+          <a className="btn" href={`${process.env.AGS_BASE_URL}dashboard`}>{ar ? "لوحة التحكم" : "Dashboard"}</a>
         </div>
         {this.state.message && <details className="crash-detail"><summary>{ar ? "التفاصيل" : "Details"}</summary><code dir="ltr">{this.state.message.slice(0, 300)}</code></details>}
       </div>

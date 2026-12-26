@@ -21,10 +21,8 @@ async function ort(): Promise<typeof OrtNS> {
   if (!ortP) {
     ortP = (async () => {
       const o = await import("onnxruntime-web/wasm");
-      const [{ default: wasm }, { default: mjs }] = await Promise.all([
-        import("onnxruntime-web/ort-wasm-simd-threaded.wasm?url"),
-        import("onnxruntime-web/ort-wasm-simd-threaded.mjs?url"),
-      ]);
+      // the runtime files are copied next to the app at build time (scripts/copy-assets.mjs)
+      const wasm = `${process.env.AGS_BASE_URL}ort/ort-wasm-simd-threaded.wasm`, mjs = `${process.env.AGS_BASE_URL}ort/ort-wasm-simd-threaded.mjs`;
       o.env.wasm.wasmPaths = { wasm, mjs };
       // threads need cross-origin isolation; without it one thread (still fast enough for 224 px)
       o.env.wasm.numThreads = (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
@@ -37,7 +35,7 @@ async function ort(): Promise<typeof OrtNS> {
 
 let manifestP: Promise<Manifest> | null = null;
 export function manifest(): Promise<Manifest> {
-  manifestP ??= fetch(`${import.meta.env.BASE_URL}models/manifest.json`).then((r) => { if (!r.ok) throw new Error("Plant models are not installed"); return r.json(); });
+  manifestP ??= fetch(`${process.env.AGS_BASE_URL}models/manifest.json`).then((r) => { if (!r.ok) throw new Error("Plant models are not installed"); return r.json(); });
   return manifestP;
 }
 
@@ -49,8 +47,8 @@ export function loadClassifier(): Promise<Loaded> {
   clsP ??= (async () => {
     const [o, m] = await Promise.all([ort(), manifest()]);
     const [s, lab] = await Promise.all([
-      o.InferenceSession.create(`${import.meta.env.BASE_URL}models/${m.classifier.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
-      fetch(`${import.meta.env.BASE_URL}models/${m.classifier.labels}`).then((r) => r.json()),
+      o.InferenceSession.create(`${process.env.AGS_BASE_URL}models/${m.classifier.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
+      fetch(`${process.env.AGS_BASE_URL}models/${m.classifier.labels}`).then((r) => r.json()),
     ]);
     return { s, m, classes: lab.classes, mean: lab.mean, std: lab.std };
   })().catch((e) => { clsP = null; throw e; });
@@ -60,7 +58,7 @@ export function loadClassifier(): Promise<Loaded> {
 export function loadDetector() {
   detP ??= (async () => {
     const [o, m] = await Promise.all([ort(), manifest()]);
-    const s = await o.InferenceSession.create(`${import.meta.env.BASE_URL}models/${m.detector.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    const s = await o.InferenceSession.create(`${process.env.AGS_BASE_URL}models/${m.detector.file}`, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
     return { s, m };
   })().catch((e) => { detP = null; throw e; });
   return detP;

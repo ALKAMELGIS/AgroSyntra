@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, type ReactElement } from "react";
 import type { SceneCandidate, ZoneMapT } from "@/lib/api";
 import { num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
@@ -71,7 +71,7 @@ function seasonLabel(dates: string[]): string {
 
 function PivotField({ parts, sel, onPick }: { parts: Part[]; sel: PartId | null; onPick: (p: PartId) => void }) {
   const on = (id: PartId) => (sel ? sel === id : id !== "varies");
-  const rings: JSX.Element[] = [];
+  const rings: ReactElement[] = [];
   for (let r = 14; r <= 86; r += 8) {
     const C = 2 * Math.PI * r;
     let acc = 0;

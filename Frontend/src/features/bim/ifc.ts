@@ -29,7 +29,7 @@ const val = (x: unknown): string | number | boolean | null => {
 export async function loadIfc(bytes: Uint8Array, name: string, fallback: { lng: number; lat: number }): Promise<BimModel> {
   const W = await import("web-ifc");
   const api = new W.IfcAPI();
-  api.SetWasmPath(`${import.meta.env.BASE_URL}wasm/`, true);
+  api.SetWasmPath(`${process.env.AGS_BASE_URL}wasm/`, true);
   await api.Init();
   const mid = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
   try {

@@ -5,7 +5,7 @@
  */
 import { API_BASE } from "./api";
 
-const RELEASE = (import.meta.env.VITE_RELEASE as string | undefined) || "dev";
+const RELEASE = (process.env.VITE_RELEASE as string | undefined) || "dev";
 const NOISE = [/ResizeObserver loop/i, /^Script error\.?$/i, /AbortError/i, /The user aborted a request/i, /Load failed$/];
 const seen = new Set<string>();
 
@@ -24,7 +24,7 @@ export function reportError(err: unknown, kind?: string): void {
 }
 
 export function installErrorReporting(): void {
-  if (!import.meta.env.PROD || (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__) return;
+  if (!(process.env.NODE_ENV === "production") || (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__) return;
   window.addEventListener("error", (ev) => reportError(ev.error ?? ev.message));
   window.addEventListener("unhandledrejection", (ev) => reportError(ev.reason, "UnhandledRejection"));
 }

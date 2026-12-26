@@ -4,26 +4,27 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5174",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --port 5174"
+    "dev": "next dev -H 127.0.0.1 -p 5174",
+    "build": "tsc -b && node ../scripts/build.mjs --cwd .",
+    "typecheck": "tsc -b --noEmit",
+    "preview": "npx serve dist -l 5174"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/noto-sans-arabic": "^5.3.0",
     "lucide-react": "^0.460.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",
     "three": "^0.169.0"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.169.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "typescript": "^5.6.3"
   }
 }

@@ -1,7 +1,7 @@
 # Landing
 
 The public landing page: what AgroSyntra does, live pricing from the API, the device tour and the legal pages
-(privacy, terms, cookies). React · TypeScript · Vite.
+(privacy, terms, cookies). Next.js 16 · React 19 · TypeScript — every page prerendered to HTML.
 
 | Path | What it holds |
 |---|---|

@@ -2,9 +2,9 @@ import type { StyleSpecification } from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import { ALL_BASEMAPS, basemapRasterPaint, basemapRasterSource, currentBasemapId, defaultBasemapId, isBasemapAvailable } from "./basemaps";
 
-export const BASEMAP_URL = (import.meta.env.VITE_BASEMAP_URL as string | undefined)
+export const BASEMAP_URL = (process.env.VITE_BASEMAP_URL as string | undefined)
   || "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-export const BASEMAP_ATTRIBUTION = (import.meta.env.VITE_BASEMAP_ATTRIBUTION as string | undefined)
+export const BASEMAP_ATTRIBUTION = (process.env.VITE_BASEMAP_ATTRIBUTION as string | undefined)
   || "Imagery © Esri, Maxar, Earthstar Geographics";
 
 /** Web Mercator at every zoom, kept inside the globe projection (see setThreeD): the map starts in it, so going to 3D

@@ -59,3 +59,10 @@ Frontend/site/dist-online/
 Mobile/android/app/src/main/assets/site/
 .backup-ssh/
 .pages-dist/
+
+# --- Next.js builds and the files copied from node_modules at build time
+**/.next/
+**/out/
+**/next-env.d.ts
+Frontend/public/maplibre-gl-worker.js
+Frontend/public/ort/

@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: "Frontend/package-lock.json" }
       - working-directory: Frontend
-        run: npm ci && npm run typecheck && npm test && npx vite build
+        run: npm ci && npm run typecheck && npm test && node scripts/build.mjs
 
   site:
     runs-on: ubuntu-latest
@@ -49,4 +49,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: "Frontend/site/package-lock.json" }
       - working-directory: Frontend/site
-        run: npm ci && npx tsc --noEmit -p . && npx vite build
+        run: npm ci && npx tsc --noEmit -p . && node ../scripts/build.mjs --cwd .

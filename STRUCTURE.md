@@ -18,7 +18,9 @@ AgroSyntra/
 │   ├── alembic/             database migrations
 │   └── tests/               pytest suite
 │
-├── Frontend/                the web app farmers sign in to, and the /admin panel (React · TypeScript · Vite)
+├── Frontend/                the web app farmers sign in to, and the /admin panel (Next.js · React · TypeScript)
+│   ├── app/                 Next.js routes: the layout (fonts, theme) and one client page that routes in the browser
+│   ├── scripts/             build.mjs (static export with --base / --outDir), copy-assets.mjs, the dev API autostart
 │   ├── src/
 │   │   ├── features/        one folder per screen or area (home, fields, assistant, admin, settings …)
 │   │   ├── design-system/   shared components, base styles, generated tokens
@@ -27,7 +29,9 @@ AgroSyntra/
 │   │   └── demo/ scene/     the guided demo and the 3D tree scene
 │   ├── public/              static files (brand, service worker, plant models)
 │   ├── design-tokens/       tokens.json → generated CSS/TS/Dart (node Frontend/design-tokens/build.mjs)
-│   └── site/                the public landing page: product, pricing, legal pages (its own package · Vite)
+│   └── site/                the public landing page: product, pricing, legal pages (its own package · Next.js, prerendered)
+│       ├── app/             routes: / and /privacy, /terms, /cookies, each a prerendered HTML page
+│       └── src/             the home, the story scenes, the legal texts
 │
 ├── Mobile/
 │   ├── android/             the Android app (WebView shell that finds the server by itself)

@@ -7,7 +7,7 @@ import { BLOCKS, FARM, PIVOTS, type Pivot } from "./farm";
    Landsat), see scripts/pivot-region.py. No vignette; the picture drifts slowly. */
 export type SceneLayer = "map" | "ndvi" | "zones" | "ndre" | "ndmi" | "heat";
 
-const BASE = import.meta.env.BASE_URL;
+const BASE = process.env.AGS_BASE_URL;
 const ESRI = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 const EZ = 15; // imagery zoom: FARM is in z16 pixels, so a z15 tile covers 512 of them
 const turn = (k: number) => 13 + (k * 7) % 9; // seconds a turn, a little different per pivot

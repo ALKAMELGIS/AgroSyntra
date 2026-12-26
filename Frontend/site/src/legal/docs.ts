@@ -261,3 +261,6 @@ export const LEGAL_LINKS: Record<Lang, [DocId, string][]> = {
   en: [["privacy", "Privacy"], ["terms", "Terms"], ["cookies", "Cookies"]],
   ar: [["privacy", "الخصوصية"], ["terms", "الشروط"], ["cookies", "ملفات الارتباط"]],
 };
+
+/** The site paths of the legal pages (each prerendered: /privacy, /terms, /cookies). */
+export const LEGAL_PATHS: Record<string, DocId> = { "/privacy": "privacy", "/terms": "terms", "/cookies": "cookies" };

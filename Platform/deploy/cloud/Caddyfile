@@ -22,7 +22,7 @@
 	}
 	handle_path /site/* {
 		root * /var/www/agrosyntra/site
-		try_files {path} /index.html
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 	handle /api/* {

@@ -9,11 +9,11 @@ import { INDEX_INFO, indexClasses, type FieldIndex } from "../indices";
 import "./rootzone.css";
 
 /**
- * Photo mode: put a licensed photograph of a root system at src/assets/roots-photo.(webp|jpg|png) and the view shows that
+ * Photo mode: put a licensed photograph of a root system at public/roots-photo.(webp|jpg|png) and the view shows that
  * photograph as it is — nothing drawn over it — with only the roots tinted water blue by uptake. The roots are found in the
  * photo itself (pale roots on dark soil). Without the file the drawn root system is used.
  */
-const PHOTO = Object.values(import.meta.glob("/src/assets/roots-photo.{webp,jpg,jpeg,png}", { eager: true, query: "?url", import: "default" }))[0] as string | undefined;
+const PHOTO: string | undefined = process.env.AGS_ROOTS_PHOTO || undefined;
 
 /**
  * The root zone, drawn: a plant with its roots in the soil profile, every soil layer and every root coloured by how much

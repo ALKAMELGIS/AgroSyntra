@@ -1,0 +1,35 @@
+# AgroSyntra on Hostinger web hosting (copied to public_html/.htaccess by build-static.sh)
+#   /          the landing page; /privacy/, /terms/, /cookies/ are prerendered folders
+#   /app/...   the web app: any address under it is the app's own route (one page that routes in the browser)
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+RewriteEngine On
+# HTTPS, and one address (no www)
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+# a file or folder that exists is served as it is
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+# a missing file under /app/ (a script, a picture) is a 404, any other address there is the app
+RewriteCond %{REQUEST_URI} \.[a-z0-9]{2,5}$ [NC]
+RewriteRule ^app/ - [R=404,L]
+RewriteRule ^app/ /app/index.html [L]
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # pages are checked every time (a new release shows at once); Next.js's hashed files are kept for a year
+  <FilesMatch "\.(html|txt|json|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/webp "access plus 7 days"
+  ExpiresByType image/png "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 7 days"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>

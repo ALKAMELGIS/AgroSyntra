@@ -1,6 +1,6 @@
 # Frontend
 
-The web app farmers sign in to, and the `/admin` panel for the platform owner. React 18 · TypeScript · Vite · MapLibre.
+The web app farmers sign in to, and the `/admin` panel for the platform owner. React 19 · Next.js 16 (static export) · TypeScript · MapLibre.
 
 | Path | What it holds |
 |---|---|

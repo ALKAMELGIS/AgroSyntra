@@ -46,7 +46,7 @@ $stampFile = Join-Path $root '.local\phone-build.txt'
 function Source-Stamp {
   $site = Join-Path $root 'Frontend\site'
   $files = @(Get-ChildItem (Join-Path $front 'src'), (Join-Path $front 'public'), (Join-Path $site 'src'), (Join-Path $site 'public') -Recurse -File -ErrorAction SilentlyContinue) +
-    @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'vite.config.ts'), (Join-Path $site 'package.json'), (Join-Path $site 'vite.config.ts'), (Join-Path $root 'Platform\scripts\online-server.mjs') -ErrorAction SilentlyContinue)
+    @(Get-Item (Join-Path $front 'package.json'), (Join-Path $front 'next.config.ts'), (Join-Path $site 'package.json'), (Join-Path $site 'next.config.ts'), (Join-Path $root 'Platform\scripts\online-server.mjs') -ErrorAction SilentlyContinue)
   "$(($files | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum.Ticks)-$($files.Count)"
 }
 function Build-App {
@@ -56,11 +56,11 @@ function Build-App {
   Log 'Building the app and the site for the online link...'
   # the app's home links lead to the site at /site/ on the same address; the site's Sign in leads to the app's /login
   Push-Location $front
-  & cmd.exe /c "set VITE_SITE_URL=/site&& npx vite build --outDir dist-phone --emptyOutDir > ""$logs\phone-build.log"" 2>&1"
+  & cmd.exe /c "set VITE_SITE_URL=/site&& node scripts\build.mjs --outDir dist-phone > ""$logs\phone-build.log"" 2>&1"
   $ok = $LASTEXITCODE -eq 0
   Pop-Location
   Push-Location (Join-Path $root 'Frontend\site')
-  & cmd.exe /c "set VITE_APP_URL=/&& set VITE_API_URL=&& npx vite build --base /site/ --outDir dist-online --emptyOutDir > ""$logs\site-build.log"" 2>&1"
+  & cmd.exe /c "set VITE_APP_URL=/&& set VITE_API_URL=&& node ..\scripts\build.mjs --cwd . --base /site/ --outDir dist-online > ""$logs\site-build.log"" 2>&1"
   if ($LASTEXITCODE -ne 0) { Log 'Site build failed (see site-build.log): the link opens the sign-in page.' }
   Pop-Location
   if ($ok) { Set-Content -Path $stampFile -Value $stamp; Log 'Build done.' } else { Log "Build failed (see phone-build.log)." }
@@ -158,7 +158,7 @@ function Publish-Pages {
     # token on a public site could be used by anyone); the map there falls back to the free imagery
     Set-Content -Path (Join-Path $root '.env.pages') -Value "VITE_MAPBOX_ACCESS_TOKEN=" -Encoding ASCII
     Push-Location $front
-    & cmd.exe /c "npx vite build --mode pages --base $pagesBase --outDir dist-pages --emptyOutDir > ""$logs\pages-build.log"" 2>&1"
+    & cmd.exe /c "set AGS_PUBLIC_BUILD=1&& node scripts\build.mjs --base $pagesBase --outDir dist-pages > ""$logs\pages-build.log"" 2>&1"
     $ok = $LASTEXITCODE -eq 0
     Pop-Location
     if (-not $ok) { Log 'GitHub Pages build failed (see pages-build.log).'; return }

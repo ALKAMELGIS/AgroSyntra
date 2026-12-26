@@ -1,10 +1,9 @@
 /** The app on GitHub Pages (static files only) finds the AgroSyntra server the same way the phone app does: the
  *  latest address announced on the app's channel (the cloud server first, else the computer's own https link). */
-declare const __AGS_CHANNEL__: string;
 
 async function announced(): Promise<string[]> {
-  if (!__AGS_CHANNEL__) return [];
-  const r = await fetch(`https://ntfy.sh/${__AGS_CHANNEL__}/json?poll=1&since=12h`, { cache: "no-store" });
+  if (!process.env.AGS_CHANNEL) return [];
+  const r = await fetch(`https://ntfy.sh/${process.env.AGS_CHANNEL}/json?poll=1&since=12h`, { cache: "no-store" });
   const cloud: string[] = [], pc: string[] = [];
   for (const line of (await r.text()).split("\n")) {
     try {

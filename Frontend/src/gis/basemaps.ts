@@ -101,7 +101,7 @@ export const MAPBOX_BASEMAPS: BasemapPreset[] = [
 export const ALL_BASEMAPS = [...ESRI_BASEMAPS, ...MAPBOX_BASEMAPS];
 
 function mapboxAccessToken(): string {
-  const env = import.meta.env as Record<string, string | undefined>;
+  const env: Record<string, string | undefined> = { VITE_MAPBOX_ACCESS_TOKEN: process.env.VITE_MAPBOX_ACCESS_TOKEN, MAPBOX_ACCESS_TOKEN: process.env.MAPBOX_ACCESS_TOKEN, VITE_DEFAULT_BASEMAP: process.env.VITE_DEFAULT_BASEMAP };
   const raw =
     env.VITE_MAPBOX_ACCESS_TOKEN?.trim()
     || env.MAPBOX_ACCESS_TOKEN?.trim()
@@ -144,7 +144,7 @@ export const FALLBACK_BASEMAP_ID = "esri-imagery";
 
 /** Default basemap: Esri World Imagery (satellite, no key needed); VITE_DEFAULT_BASEMAP can pin another (e.g. mapbox-satellite). */
 export function defaultBasemapId(): string {
-  const env = import.meta.env as Record<string, string | undefined>;
+  const env: Record<string, string | undefined> = { VITE_MAPBOX_ACCESS_TOKEN: process.env.VITE_MAPBOX_ACCESS_TOKEN, MAPBOX_ACCESS_TOKEN: process.env.MAPBOX_ACCESS_TOKEN, VITE_DEFAULT_BASEMAP: process.env.VITE_DEFAULT_BASEMAP };
   const pinned = env.VITE_DEFAULT_BASEMAP?.trim();
   if (pinned) {
     const preset = ALL_BASEMAPS.find((b) => b.id === pinned);

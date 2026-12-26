@@ -7,7 +7,7 @@ with multi-tenant accounts, subscriptions, a credit wallet and an owner admin pa
 | Folder | What | Stack |
 |---|---|---|
 | [`Backend/`](Backend) | REST API, GIS & remote-sensing engine, billing | FastAPI · SQLAlchemy 2 · PostGIS · rasterio |
-| [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel; [`Frontend/site/`](Frontend/site) the public landing page | React 18 · TypeScript · Vite · MapLibre GL |
+| [`Frontend/`](Frontend) | Pro web workspace + `/admin` owner panel; [`Frontend/site/`](Frontend/site) the public landing page | Next.js 16 · React 19 · TypeScript · MapLibre GL · FastAPI · PostgreSQL + PostGIS |
 | [`Mobile/`](Mobile) | Android app and Flutter field app | Android · Flutter |
 | [`Platform/`](Platform) | Launch scripts, deployment, docs, end-to-end tests, ML training | PowerShell · Bash · Playwright |
 

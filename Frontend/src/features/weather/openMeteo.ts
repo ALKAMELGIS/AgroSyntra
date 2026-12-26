@@ -4,7 +4,7 @@
  * Note: the free API is for non-commercial use; a commercial plan (customer-api.open-meteo.com + key) is needed before launch.
  */
 
-export const FORECAST_URL = (import.meta.env.VITE_OPEN_METEO_URL as string | undefined) || "https://api.open-meteo.com/v1/forecast";
+export const FORECAST_URL = (process.env.VITE_OPEN_METEO_URL as string | undefined) || "https://api.open-meteo.com/v1/forecast";
 
 export type ModelId = "best_match" | "ecmwf_ifs025" | "gfs_seamless" | "icon_seamless";
 export const MODELS: { id: ModelId; en: string; ar: string }[] = [

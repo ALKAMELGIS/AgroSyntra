@@ -6,7 +6,7 @@
  */
 type Entry = { m: string; p: string; q: string; b?: string; f: string; t: string; s: number };
 
-const BASE = `${import.meta.env.BASE_URL}demo/`;
+const BASE = `${process.env.AGS_BASE_URL}demo/`;
 let entries: Entry[] = [];
 
 function memoryStorage(): Storage {

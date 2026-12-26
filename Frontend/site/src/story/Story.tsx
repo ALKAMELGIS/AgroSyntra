@@ -18,7 +18,7 @@ export type Lang = "en" | "ar" | "fr" | "sr";
    the matching reading on the branch: NDVI, NDMI, productivity zones. Those colours are worked out from the photo's
    own greenness (scripts/story-layers.py): they show the idea, they are not a measurement. */
 
-const BASE = import.meta.env.BASE_URL;
+const BASE = process.env.AGS_BASE_URL;
 const PIVOT_WORD: Record<Lang, string> = { en: "Pivot", ar: "محور", fr: "Pivot", sr: "Pivot" };
 const HA: Record<Lang, string> = { en: "ha", ar: "هكتار", fr: "ha", sr: "ha" };
 /** The chip on a named pivot: its own reading of the card's index (zones: its size, five zones each). */
@@ -76,6 +76,7 @@ function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, childre
     if (!node) return;
     const el: HTMLDivElement = node;
     const reduced = reducedMotion();
+    if (reduced) el.style.setProperty("--r", "390px"); // the lamp stays fully open when motion is reduced
     let w = el.clientWidth, h = el.clientHeight, raf = 0, on = false, t0 = 0, grabbed = false;
     const target = { x: REST[0], y: REST[1] }, cur = { x: REST[0], y: REST[1] };
     const ro = new ResizeObserver(([e]) => { w = e.contentRect.width; h = e.contentRect.height; });
@@ -123,7 +124,7 @@ function Lamp({ base, top, phase = 0, className = "", scenes, scene = 0, childre
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); el.removeEventListener("pointermove", pm); el.removeEventListener("touchmove", tm); };
   }, [phase]);
   return (
-    <div ref={stage} className={`lamp ${className}`} style={{ "--sx": `${REST[0] * 100}%`, "--sy": `${REST[1] * 100}%`, "--r": reducedMotion() ? "390px" : "0px" } as CSSProperties}>
+    <div ref={stage} className={`lamp ${className}`} style={{ "--sx": `${REST[0] * 100}%`, "--sy": `${REST[1] * 100}%`, "--r": "0px" } as CSSProperties}>
       {(scenes ?? [[base, top]]).map(([b, tp], i) => (
         <div key={i} className={`lamp-scene${i === scene ? " on" : ""}`} aria-hidden>
           <Pic className={`lamp-img${b === tp ? " lamp-dim" : ""}`} src={b} lazy={!!i} live={i === scene} />
@@ -252,8 +253,9 @@ const RAMP: Record<string, string> = {
 /** The light theme shows the branch cut out of its night, in its real colours on pearl paper (scripts/branch-cutout.py). */
 function useLight() {
   const read = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
-  const [light, setLight] = useState(read);
+  const [light, setLight] = useState(false); // the prerendered page is dark; the browser reads the real theme
   useEffect(() => {
+    setLight(read());
     const mo = new MutationObserver(() => setLight(read()));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => mo.disconnect();

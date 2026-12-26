@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 export type DemoStep = "map" | "status" | "report" | "rx" | "water" | "yield" | "fleet" | "analytics";
 type Device = "laptop" | "phone";
 
-const APP = ((import.meta.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
-const DEMO = (import.meta.env.VITE_DEMO_URL as string | undefined) || `${APP}/?demo=1`;
+const APP = ((process.env.VITE_APP_URL as string | undefined) || "http://localhost:5173").replace(/\/$/, "");
+const DEMO = (process.env.VITE_DEMO_URL as string | undefined) || `${APP}/?demo=1`;
 const VIEW: Record<Device, number> = { laptop: 1440, phone: 390 }; // the app's own viewport width inside each device
 
 export function demoSrc(theme: string, lang: string) {
@@ -17,7 +17,7 @@ export function demoSrc(theme: string, lang: string) {
 }
 
 /** The public site (GitHub Pages) has no server yet: Sign in / Start open the demo until VITE_APP_URL names the hosted app. */
-export const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "1";
+export const PUBLIC_DEMO = process.env.VITE_PUBLIC_DEMO === "1";
 export function appHref(path: string, theme: string, lang: string) {
   if (PUBLIC_DEMO) return demoSrc(theme, lang === "ar" ? "ar" : "en");
   // the app opens in the landing's theme and language (it may be on another address, with its own storage)

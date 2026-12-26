@@ -1,11 +1,11 @@
 /**
- * MapLibre with its web worker served as a plain file of this app (see the maplibre-worker plugin in vite.config.ts):
+ * MapLibre with its web worker served as a plain file of this app (copied into public/ by scripts/copy-assets.mjs):
  * MapLibre 6 loads the worker from a URL, and the file must reach the browser unchanged. Every map in the app imports
  * MapLibre from here.
  */
 import * as maplibregl from "maplibre-gl";
 
-maplibregl.setWorkerUrl(new URL(`${import.meta.env.BASE_URL}maplibre-gl-worker.js`, window.location.href).href);
+maplibregl.setWorkerUrl(new URL(`${process.env.AGS_BASE_URL}maplibre-gl-worker.js`, window.location.href).href);
 
 /** The imagery credit (Esri, Mapbox…) folded to a small ⓘ that opens it on click: the providers' terms ask for the credit to be
  *  reachable on the map, not spread across it. MapLibre opens it on load and on resize; this closes it again. */

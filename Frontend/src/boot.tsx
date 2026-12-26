@@ -31,7 +31,7 @@ installErrorReporting();
 initI18n();
 
 // offline: app shell + basemap tiles cached by the service worker (production builds only — Vite dev serves modules live)
-if (import.meta.env.PROD && import.meta.env.BASE_URL === "/" && "serviceWorker" in navigator && !(window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__) {
+if ((process.env.NODE_ENV === "production") && process.env.AGS_BASE_URL === "/" && "serviceWorker" in navigator && !(window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => { /* unsupported / blocked */ }); });
 }
 
@@ -48,7 +48,7 @@ const Router = (window as { __AGS_DEMO__?: boolean }).__AGS_DEMO__ ? MemoryRoute
 // Arabic: render once its dictionary is in, so the first paint is already translated (English renders at once)
 void i18nReady().then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Router {...(isDemo ? { initialEntries: ["/fields"] } : { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || undefined })}>
+    <Router {...(isDemo ? { initialEntries: ["/fields"] } : { basename: process.env.AGS_BASE_URL.replace(/\/$/, "") || undefined })}>
       {isDemo && <DemoBridge />}
       <AuthProvider>
         <ToastProvider>

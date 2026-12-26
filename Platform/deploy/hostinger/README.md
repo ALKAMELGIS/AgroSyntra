@@ -1,4 +1,14 @@
-# AgroSyntra on Hostinger (VPS, no Docker)
+# AgroSyntra on Hostinger
+
+## Web hosting (the website and the web app, no server)
+The landing page and the web app are static files (Next.js static export), so Hostinger's web hosting serves them as
+they are: `bash Platform/deploy/hostinger/build-static.sh` builds `.local/hostinger/public_html` (landing at `/`, the
+app at `/app/`, `plans.json`, `.htaccess` from `htaccess`) and `agrosyntra-hostinger.zip`. hPanel → Files → File
+Manager → `public_html`: upload the zip, Extract here (replace), delete the zip. Build it in a clean clone: a repo-root
+`.env` would put keys into public files, so the script stops. Without an API server the app offers the recorded demo;
+with one, `API_URL=https://api.example bash …` points it there.
+
+## VPS (the API and PostgreSQL + PostGIS, no Docker)
 
 Uses the same scripts as `Platform/deploy/cloud`; this folder only adds what an existing Hostinger VPS needs.
 

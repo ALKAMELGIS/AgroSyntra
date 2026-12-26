@@ -1,7 +1,7 @@
 // Typed REST client with token refresh, tenant header and platform tagging.
 // `let`: a live binding — when the computer's tunnel address changes mid-session the app finds the new one and every
 // importer sees it (see rediscover below)
-export let API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || (typeof window !== "undefined" ? (window as { __AGS_API__?: string }).__AGS_API__ : undefined) || "").replace(/\/$/, "");
+export let API_BASE = ((process.env.VITE_API_URL as string | undefined) || (typeof window !== "undefined" ? (window as { __AGS_API__?: string }).__AGS_API__ : undefined) || "").replace(/\/$/, "");
 const KEY = "ags.session";
 
 export type Session = { access_token: string; refresh_token: string; org_id?: string };
@@ -87,7 +87,7 @@ export function api<T = unknown>(path: string, opts: Opts = {}, retry = true): P
 let finding: Promise<boolean> | null = null;
 /** Only where the app found its server by announcement (GitHub Pages): look again; true when the address changed. */
 function rediscover(): Promise<boolean> {
-  if (import.meta.env.VITE_API_URL || typeof window === "undefined" || !(window as { __AGS_API__?: string }).__AGS_API__) return Promise.resolve(false);
+  if (process.env.VITE_API_URL || typeof window === "undefined" || !(window as { __AGS_API__?: string }).__AGS_API__) return Promise.resolve(false);
   finding ??= import("./discover").then(async (d) => {
     const before = API_BASE;
     if (!(await d.discoverApi())) return false;

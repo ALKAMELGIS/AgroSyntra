@@ -38,7 +38,7 @@ export function Composer({ value, setValue, onSend, busy, canStop, onStop, liste
   value: string; setValue: (v: string) => void; onSend: () => void; busy: boolean; canStop: boolean; onStop: () => void;
   listening: boolean; canMic: boolean; onMic: () => void; onAttach: () => void; onCamera: () => void; chips?: ReactNode;
   fields: MentionField[]; depth: Depth; setDepth: (d: Depth) => void; ar: boolean; dir: "rtl" | "ltr";
-  inputRef: RefObject<HTMLTextAreaElement>; placeholder: string;
+  inputRef: RefObject<HTMLTextAreaElement | null>; placeholder: string;
 }) {
   const [caret, setCaret] = useState(0);
   const [mIdx, setMIdx] = useState(0);

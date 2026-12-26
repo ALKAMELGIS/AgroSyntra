@@ -21,7 +21,7 @@ npm_ci() { local h; h=$(sha256sum package-lock.json | cut -c1-16); [ "$(cat node
 (cd Frontend && npm_ci && NODE_OPTIONS=--max-old-space-size=3072 VITE_API_URL="" VITE_SITE_URL="" VITE_BASEMAP_URL="$(env_get VITE_BASEMAP_URL)" \
   VITE_BASEMAP_ATTRIBUTION="$(env_get VITE_BASEMAP_ATTRIBUTION)" VITE_DEFAULT_BASEMAP="$(env_get VITE_DEFAULT_BASEMAP)" \
   VITE_MAPBOX_ACCESS_TOKEN="$(env_get VITE_MAPBOX_ACCESS_TOKEN)" npm run build --silent)
-(cd Frontend/site && npm_ci && VITE_API_URL="" VITE_APP_URL="/" npx tsc -b && VITE_API_URL="" VITE_APP_URL="/" npx vite build --base /site/ --logLevel error)
+(cd Frontend/site && npm_ci && VITE_API_URL="" VITE_APP_URL="/" npx tsc -b && VITE_API_URL="" VITE_APP_URL="/" node ../scripts/build.mjs --cwd . --base /site/)
 
 # the data of an old Docker server, once, before the new API starts
 if [ ! -f "$MARK" ] && command -v docker >/dev/null && docker ps -a --format '{{.Names}}' | grep -qx 'agrosyntra-db-1'; then

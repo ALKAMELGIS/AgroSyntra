@@ -1,18 +1,24 @@
+"use client";
 import { LEGAL_LINKS } from "./legal/docs";
 import "./legal/legal.css";
 import { Check, Globe, Menu, Moon, Sun, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FaFacebookF, FaGithub, FaLinkedinIn, FaTwitter, FaWhatsapp } from "react-icons/fa";
 import { appHref, demoSrc } from "./live/LiveApp";
 import { StoryCards, StoryEnd, StoryHero, type StoryLinks } from "./story/Story";
 
 /** Opened inside the App Store / Google Play app: no prices or plan sign-up there (store payment rules). */
-const STORE_APP = (() => { try { return /AgroSyntra(Android|iOS)\//.test(navigator.userAgent); } catch { return false; } })();
+const isStoreApp = () => { try { return /AgroSyntra(Android|iOS)\//.test(navigator.userAgent); } catch { return false; } };
 
 
-const API = ((import.meta.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
+const API = ((process.env.VITE_API_URL as string | undefined) || "").replace(/\/$/, "");
 /** Social profiles: each link comes from the build's environment (VITE_SOCIAL_X, …); an icon without a link is shown but not clickable. */
-const env = (k: string) => ((import.meta.env as Record<string, string | undefined>)[k] || "").trim();
+/** Inlined at build time (next.config.ts env): each name is written out so the bundler can replace it. */
+const SOCIAL_ENV: Record<string, string | undefined> = {
+  VITE_SOCIAL_X: process.env.VITE_SOCIAL_X, VITE_SOCIAL_FACEBOOK: process.env.VITE_SOCIAL_FACEBOOK, VITE_SOCIAL_GITHUB: process.env.VITE_SOCIAL_GITHUB,
+  VITE_SOCIAL_WHATSAPP: process.env.VITE_SOCIAL_WHATSAPP, VITE_SOCIAL_LINKEDIN: process.env.VITE_SOCIAL_LINKEDIN,
+};
+const env = (k: string) => (SOCIAL_ENV[k] || "").trim();
 const SOCIAL = [
   { label: "X (Twitter)", href: env("VITE_SOCIAL_X"), Icon: FaTwitter },
   { label: "Facebook", href: env("VITE_SOCIAL_FACEBOOK"), Icon: FaFacebookF },
@@ -26,7 +32,7 @@ export type { Lang };
 type Theme = "light" | "dark";
 type Plan = { id: string; code: string; name: string; description: string; currency: string; price_monthly_cents: number; price_yearly_cents: number; monthly_credits: number; limits: Record<string, number | null>; features: string[] };
 
-const BASE = import.meta.env.BASE_URL;
+const BASE = process.env.AGS_BASE_URL;
 /** The site's languages, in the menu's order, each named in itself. */
 export const LANGS: [Lang, string, string][] = [["ar", "العربية", "ar"], ["en", "English", "en"], ["fr", "Français", "fr"], ["sr", "Srpski", "sr-Latn"]];
 const pickLang = (): Lang => {
@@ -34,7 +40,7 @@ const pickLang = (): Lang => {
     const s = localStorage.getItem("ags.lang") as Lang | null;
     if (s && LANGS.some(([k]) => k === s)) return s;
   } catch { /* storage blocked */ }
-  const n = (navigator.language || "en").slice(0, 2);
+  const n = (typeof navigator === "undefined" ? "en" : navigator.language || "en").slice(0, 2);
   return (["ar", "fr", "sr"].includes(n) ? n : n === "hr" || n === "bs" ? "sr" : "en") as Lang;
 };
 
@@ -184,20 +190,35 @@ function Pricing({ t, lang }: { t: Copy; lang: Lang }) {
 }
 
 export function Home() {
-  const [lang, setLang] = useState<Lang>(pickLang);
-  const [theme, setTheme] = useState<Theme>(() => { try { return (localStorage.getItem("ags.theme") as Theme) || "dark"; } catch { return "dark"; } });
+  // the page is prerendered in English and dark; the visitor's language and theme are read once it runs in the browser
+  // (the head script hides it meanwhile when they differ, so nothing flashes)
+  const [lang, setLang] = useState<Lang>("en");
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [ready, setReady] = useState(false);
+  const [storeApp, setStoreApp] = useState(false);
+  useLayoutEffect(() => {
+    setLang(pickLang());
+    setStoreApp(isStoreApp());
+    try { setTheme((localStorage.getItem("ags.theme") as Theme) || "dark"); } catch { /* storage blocked */ }
+    setReady(true);
+    // the home opens at its top: no restored scroll position sliding the page down (a link to a section still goes there)
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    if (!window.location.hash) window.scrollTo(0, 0);
+  }, []);
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [overDark, setOverDark] = useState(true);
   const t = TX[lang];
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!ready) return;
     document.documentElement.lang = LANGS.find(([k]) => k === lang)?.[2] ?? lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.documentElement.classList.remove("ags-pending");
     try { localStorage.setItem("ags.lang", lang); } catch { /* storage blocked */ }
-  }, [lang]);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+  }, [lang, ready]);
+  useLayoutEffect(() => {
+    if (ready) document.documentElement.dataset.theme = theme;
+  }, [theme, ready]);
   useEffect(() => {
     const h = () => {
       setScrolled(window.scrollY > 8);
@@ -225,7 +246,7 @@ export function Home() {
       <header className={`nav${scrolled ? " scrolled" : ""}${overDark ? " on-dark" : ""}`}>
         <Logo />
         <nav className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-          {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`} onClick={go(i)}>{n}</a>))}
+          {t.nav.map((n, i) => (storeApp && ids[i] === "pricing" ? null : <a key={n} href={`#${ids[i]}`} onClick={go(i)}>{n}</a>))}
         </nav>
         <div className="nav-end">
           <LangMenu lang={lang} setLang={setLang} label={t.language} />
@@ -238,7 +259,7 @@ export function Home() {
       <StoryHero lang={lang} links={links} />
       <StoryCards lang={lang} start={links.start} />
 
-      {!STORE_APP && <Pricing t={t} lang={lang} />}
+      {!storeApp && <Pricing t={t} lang={lang} />}
 
       <StoryEnd lang={lang} links={links} />
 
@@ -261,7 +282,7 @@ export function Home() {
             <nav aria-label={t.footPlatform}>
               <h3>{t.footPlatform}</h3>
               <ul>
-                {t.nav.map((n, i) => (STORE_APP && ids[i] === "pricing" ? null : <li key={n}><a href={`#${ids[i]}`} onClick={go(i)}>{n}</a></li>))}
+                {t.nav.map((n, i) => (storeApp && ids[i] === "pricing" ? null : <li key={n}><a href={`#${ids[i]}`} onClick={go(i)}>{n}</a></li>))}
               </ul>
             </nav>
             <nav aria-label={t.footStart}>
@@ -275,7 +296,7 @@ export function Home() {
             <nav aria-label={t.legalNav}>
               <h3>{t.footLegal}</h3>
               <ul>
-                {LEGAL_LINKS[lang === "ar" ? "ar" : "en"].map(([k], j) => <li key={k}><a href={`${import.meta.env.BASE_URL}${k}`}>{t.legal[j]}</a></li>)}
+                {LEGAL_LINKS[lang === "ar" ? "ar" : "en"].map(([k], j) => <li key={k}><a href={`${process.env.AGS_BASE_URL}${k}`}>{t.legal[j]}</a></li>)}
               </ul>
             </nav>
           </div>

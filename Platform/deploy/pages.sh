@@ -12,12 +12,12 @@ if [ -f "$ROOT/.env" ]; then echo "pages: $ROOT/.env exists (keys would go into 
 # phone app does (the computer's link or the cloud server); with no server up it offers the recorded demo.
 cd "$ROOT/Frontend/site"
 [ -d node_modules ] || npm ci
-VITE_APP_URL="/$REPO/app" npx vite build --base "/$REPO/" --outDir "$ROOT/.pages-dist" --emptyOutDir
+VITE_APP_URL="/$REPO/app" node ../scripts/build.mjs --cwd . --base "/$REPO/" --outDir "$ROOT/.pages-dist"
 # The web app at /<repo>/app/ (?demo=1: recorded data, nothing saved)
 cd "$ROOT/Frontend"
 [ -d node_modules ] || npm ci
 # its logo, "Back to home", sign-out and the app's own "/" lead back to the landing page at /<repo>/
-VITE_SITE_URL="/$REPO" npx vite build --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app" --emptyOutDir
+VITE_SITE_URL="/$REPO" node scripts/build.mjs --base "/$REPO/app/" --outDir "$ROOT/.pages-dist/app"
 python3 "$ROOT/Platform/scripts/plans-json.py" "$ROOT/.pages-dist/plans.json"   # pricing without a server: the published default plans
 touch "$ROOT/.pages-dist/.nojekyll"                 # serve files as they are, no Jekyll
 # Pages has one 404 page for the whole site: an address under /<repo>/app/ (a reload, a link to /login) is the app's,

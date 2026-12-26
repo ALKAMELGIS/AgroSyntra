@@ -65,7 +65,6 @@
 .sn-pin.is-ok .sn-pin-dot { background: #16A34A; }
 .sn-pin.is-sel { background: #fff; color: #111; box-shadow: 0 0 0 3px var(--accent), 0 2px 8px rgba(0, 0, 0, .4); }
 .sn-pin:not(:has(.sn-pin-val)) { padding-inline-end: 3px; }
-}
 
 /* stations on the field page */
 .fs { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }

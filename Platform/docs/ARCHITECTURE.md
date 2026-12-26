@@ -11,8 +11,8 @@ AgroSyntra/
 │   ├── app/services    domain logic (sentinel, indices, zoning, sampling, credits, billing, payments, weather, reports, insights)
 │   ├── alembic/        migrations
 │   └── tests/          pytest (real PostGIS)
-├── Frontend/       React 18 · TypeScript · Vite · MapLibre GL — farmer/agronomist workspace + /admin owner panel
-├── Frontend/site/        React · TypeScript · Vite — public landing page (pricing from API)
+├── Frontend/       Next.js 16 · React 19 · TypeScript · MapLibre GL — farmer/agronomist workspace + /admin owner panel
+├── Frontend/site/        Next.js 16 · React 19 — public landing page, prerendered HTML (pricing from API)
 ├── Mobile/         android/ (WebView app) · flutter/ (Android & iOS field app)
 ├── Platform/       scripts · deploy · docs · e2e · ml  (design tokens: Frontend/design-tokens)
 ```

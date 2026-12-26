@@ -742,7 +742,7 @@ export default function FieldsWorkspace() {
                 onLayerStateChange={setLayerState}
                 tool={tool}
                 onToolCancel={() => setToolState(null)}
-                onReady={(m) => { setMainMap(m); if (import.meta.env.DEV) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
+                onReady={(m) => { setMainMap(m); if ((process.env.NODE_ENV !== "production")) (window as unknown as { __agsMap: unknown }).__agsMap = m; }}
                 layersPanelTop={<GisLayersPanel onZoom={zoomTo} />}
               />
               {splitOpen && selected && <SplitView field={selected} onClose={() => setSplitOpen(false)} />}
