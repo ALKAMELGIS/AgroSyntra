@@ -51,7 +51,7 @@
 .rz-head { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .rz-head small { font-size: 12px; color: var(--text-3); }
 .rz-head strong { font-size: 34px; line-height: 1; font-weight: 750; letter-spacing: -.02em; }
-.rz-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600; color: #fff; }
+.rz-pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600; color: #fff; }
 .rz-pill--ok { background: var(--rz-ok); } .rz-pill--mild { background: var(--rz-mild); color: #3d2a00; } .rz-pill--moderate { background: var(--rz-moderate); } .rz-pill--severe { background: var(--rz-severe); }
 
 .rz-meter { display: flex; flex-direction: column; gap: 6px; }

@@ -63,6 +63,14 @@ const STATE_LABEL: Record<string, string> = { ok: "No stress", mild: "Mild stres
  *  deep blue roots are drinking freely, pale (bark-coloured) roots are getting almost nothing. */
 const uptakeOf = (k: number, w: number) => Math.max(0, Math.min(1, k * Math.min(1, w * 1.6)));
 const waterBlue = (u: number) => mix("#0EA5E9", "#0369A1", u * 0.85);
+/** how much water (0 dry … 1 full): dry brown → pale → blue. Water is drawn in water colours; red–green is kept for stress */
+const WATER_STOPS: [number, string][] = [[0, "#B98A55"], [0.3, "#E8DCC3"], [0.55, "#9FC9E8"], [0.8, "#4FA7E8"], [1, "#1F6FB5"]];
+const waterTone = (w: number) => {
+  const x = Math.max(0, Math.min(1, w));
+  for (let i = 1; i < WATER_STOPS.length; i++) if (x <= WATER_STOPS[i][0]) { const [a, ca] = WATER_STOPS[i - 1], [b, cb] = WATER_STOPS[i]; return mix(ca, cb, (x - a) / (b - a)); }
+  return WATER_STOPS[WATER_STOPS.length - 1][1];
+};
+const WATER_RAMP = `linear-gradient(90deg, ${WATER_STOPS.map(([p, c]) => `${c} ${p * 100}%`).join(", ")})`;
 
 // trunk: a short stub cut flat at the top, flaring into the root collar
 const STUB_TOP = GROUND - 44;
@@ -463,7 +471,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
                 <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} role="button" tabIndex={0}
                   aria-pressed={pinned === l.i} aria-label={l.deep ? "Below the roots" : `${num(l.topM, 2)}–${num(l.bottomM, 2)} m · ${STATE_LABEL[state(l.water)]}`}
                   className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i || (!l.deep && onMap.includes(mx?.color(l.water) ?? "")) ? "is-on" : ""}`}
-                  style={tint && !l.deep ? { fill: tint.color(l.water) } : undefined}
+                  style={tint && !l.deep ? { fill: tint.color(l.water) } : blue && !l.deep ? { fill: waterTone(l.water) } : undefined}
                   onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(l.i); } }} />
                 {labels && !l.deep && (
@@ -527,18 +535,18 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
       <aside className="rz-panel">
         <div className="rz-head">
           <small>Root-zone water · {day?.date === today ? "Today" : dayLabel(day)}{day?.forecast && day?.date !== today ? " · forecast" : ""}</small>
-          <strong className="num">{swp}%</strong>
+          <strong className="num" style={blue ? { color: "#7CC0F0" } : undefined}>{swp}%</strong>
           <button type="button" className={`rz-pill rz-pill--${overall}${mx && onMap.includes(mx.color(k)) ? " is-on" : ""}`} style={pillStyle(k)}
-            onClick={() => pickClass(k)} disabled={!mx} title={mx ? `Show this class of ${mx.label} on the map` : undefined}>{STATE_LABEL[overall]}</button>
+            onClick={() => pickClass(k)} disabled={!mx} title={mx ? `Show this class of ${mx.label} on the map` : undefined}>{overall !== "ok" && <TriangleAlert size={12} aria-hidden />}{STATE_LABEL[overall]}</button>
           {todayNote && idx === start && <span className="rz-advice"><span className={`ir-chip ir-chip--${todayNote.tone}`}>{todayNote.label}</span> {todayNote.text}</span>}
         </div>
-        <Meter label="Soil moisture" value={swp} marker={Math.round(100 * (1 - rawMm / Math.max(1, tawMm)))} markerLabel="irrigate below" scale={meterScale} onPick={mx ? pickClass : undefined} />
-        <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} scale={meterScale} onPick={mx ? pickClass : undefined} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
+        <Meter label="Soil moisture" value={swp} marker={Math.round(100 * (1 - rawMm / Math.max(1, tawMm)))} markerLabel="irrigate below" scale={blue ? { ramp: WATER_RAMP, lo: "#C9A06E", hi: "#7CC0F0" } : meterScale} ends={blue ? ["Dry", "Full"] : undefined} onPick={mx ? pickClass : undefined} />
+        <Meter label="Root water uptake (Ks)" value={Math.round(k * 100)} scale={blue ? undefined : meterScale} onPick={mx ? pickClass : undefined} hint={k >= 0.999 ? "Roots take all the water the crop needs" : `Crop transpires ${Math.round(k * 100)}% of its demand`} />
         <ul className="rz-layers" aria-label="Water by depth">
           {layers.slice(0, N).map((l) => (
             <li key={l.i} className={active === l.i ? "is-focus" : undefined} onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}>
               <span className="num">{num(l.topM, 2)}–{num(l.bottomM, 2)} m</span>
-              <span className="rz-mini"><i className={`rz-mini--${state(l.water)}`} style={{ width: `${Math.round(l.water * 100)}%`, ...(mx ? { background: mx.color(l.water) } : {}) }} /></span>
+              <span className="rz-mini"><i className={`rz-mini--${state(l.water)}`} style={{ width: `${Math.round(l.water * 100)}%`, ...(blue ? { background: waterTone(l.water) } : mx ? { background: mx.color(l.water) } : {}) }} /></span>
               <b className="num">{Math.round(l.water * 100)}%</b>
             </li>
           ))}
@@ -564,7 +572,8 @@ function readableOn(hex: string): string {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#14201A" : "#fff";
 }
 
-function Meter({ label, value, marker, markerLabel, hint, scale, onPick }: { label: string; value: number; marker?: number; markerLabel?: string; hint?: string;
+function Meter({ label, value, marker, markerLabel, hint, scale, onPick, ends }: { label: string; value: number; marker?: number; markerLabel?: string; hint?: string;
+  /** the scale's two ends (default: stress) */ ends?: [string, string];
   /** the map index's colours instead of the stress colours */
   scale?: { ramp: string; lo: string; hi: string };
   /** a click on the bar picks the class under it on the map */
@@ -578,7 +587,7 @@ function Meter({ label, value, marker, markerLabel, hint, scale, onPick }: { lab
         <i className="rz-meter-thumb" style={{ left: `${Math.max(0, Math.min(100, value))}%` }} />
         {marker != null && <i className="rz-meter-mark" style={{ left: `${marker}%` }} title={markerLabel} />}
       </div>
-      <div className="rz-meter-scale"><span style={scale ? { color: scale.lo } : undefined}>High stress</span><span style={scale ? { color: scale.hi } : undefined}>No stress</span></div>
+      <div className="rz-meter-scale"><span style={scale ? { color: scale.lo } : undefined}>{ends?.[0] ?? "High stress"}</span><span style={scale ? { color: scale.hi } : undefined}>{ends?.[1] ?? "No stress"}</span></div>
       {hint && <small className="rz-meter-hint">{hint}</small>}
     </div>
   );
