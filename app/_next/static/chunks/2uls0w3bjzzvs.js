@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,24573,a=>{a.q("/AgroSyntra/app/_next/static/media/ort-wasm-simd-threaded.38dh_vup27riw.wasm")},54004,a=>{a.q("/AgroSyntra/app/_next/static/media/ort.wasm.bundle.min.14bqmkm2z515h.mjs")}]);
