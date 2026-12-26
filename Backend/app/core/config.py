@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     public_web_url: str = "http://localhost:5173"
     # Public address of this API (OAuth redirect for John Deere / Trimble and the device ingest URLs shown to users)
     public_api_url: str = "http://localhost:8000"
+    # "Continue with Google / GitHub" (sign-in by redirect). Google: a Google Cloud OAuth web client (its ID may also be set in
+    # Admin → Settings); redirect URI <PUBLIC_API_URL>/api/v1/auth/oauth/google/callback. GitHub: an OAuth App
+    # (github.com/settings/developers), callback URL <PUBLIC_API_URL>/api/v1/auth/oauth/github/callback.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
     fleet_poll_seconds: int = 60
     # John Deere Operations Center application (developer.deere.com → My Applications). Usually set by the platform owner in
     # Admin → Platform settings; these environment values are the fallback. Customers only sign in with their own account.

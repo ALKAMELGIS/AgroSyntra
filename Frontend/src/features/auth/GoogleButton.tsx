@@ -18,7 +18,7 @@ function loadGis(): Promise<void> {
 
 /** "Continue with Google": shown only when the platform owner has set a Google client ID (Admin → Settings), and
  *  followed by an "or" line. Google's own button (its rules require it); the ID token goes to /auth/google. */
-export function GoogleButton({ onCredential, label = "continue_with" }: { onCredential: (credential: string) => void; label?: "signin_with" | "signup_with" | "continue_with" }) {
+export function GoogleButton({ onCredential, label = "continue_with", divider = true }: { onCredential: (credential: string) => void; label?: "signin_with" | "signup_with" | "continue_with"; divider?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [clientId, setClientId] = useState("");
   const [theme] = useTheme();
@@ -44,7 +44,7 @@ export function GoogleButton({ onCredential, label = "continue_with" }: { onCred
   return (
     <>
       <div ref={box} className="auth-google" />
-      <div className="auth-or"><span>{getLang() === "ar" ? "أو" : "or"}</span></div>
+      {divider && <div className="auth-or"><span>{getLang() === "ar" ? "أو" : "or"}</span></div>}
     </>
   );
 }

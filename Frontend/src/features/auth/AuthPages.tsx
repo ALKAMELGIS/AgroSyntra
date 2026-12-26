@@ -10,7 +10,7 @@ import { useTheme } from "@/lib/theme";
 import { fullWidth, startBloom } from "../../../site/src/motion/bloomMotion";
 import { errorMessage } from "@/lib/hooks";
 import { ApiError } from "@/lib/api";
-import { GoogleButton } from "./GoogleButton";
+import { OAUTH_ERRORS, SocialSignIn } from "./SocialSignIn";
 import "./auth.css";
 
 // the public site's first picture and line, so signing in reads as the next page of the landing
@@ -36,6 +36,22 @@ function Bloom({ dark }: { dark: boolean }) {
       <div className={`auth-photo${live ? " live" : ""}`} style={{ backgroundImage: `url(${dir}${v}.webp)` }}><canvas ref={flowers} className="auth-flowers" /></div>
     </>
   );
+}
+
+/** Back from Google / GitHub (?oauth=<one-time code> or ?oauth_error=<reason>): sign in with the code, or say why not.
+ *  The code leaves the address bar at once, so it is never bookmarked or shared. */
+function useOAuthReturn(setErr: (m: string) => void, done: () => void) {
+  const [params, setParams] = useSearchParams();
+  const { loginWithOAuthCode } = useAuth();
+  const ran = useRef(false);
+  useEffect(() => {
+    const code = params.get("oauth"), fail = params.get("oauth_error");
+    if ((!code && !fail) || ran.current) return;
+    ran.current = true;
+    setParams((q) => { q.delete("oauth"); q.delete("oauth_error"); return q; }, { replace: true });
+    if (fail) { setErr(OAUTH_ERRORS[fail] ?? OAUTH_ERRORS.sign_in_refused); return; }
+    loginWithOAuthCode(code!).then(done, (e) => setErr(errorMessage(e)));
+  }, [params, setParams, loginWithOAuthCode, setErr, done]);
 }
 
 function Frame({ title, subtitle, children, hero = HERO }: { title: string; subtitle: string; children: ReactNode; hero?: Record<string, [string, string]> }) {
@@ -80,6 +96,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [otp, setOtp] = useState<string | null>(null); // asked for when the account has two-step sign-in
   const { loginWithGoogle } = useAuth();
+  useOAuthReturn(setErr, () => nav(loc.state?.from ?? "/dashboard", { replace: true }));
   // signed in already: straight to the dashboard (or the page that asked for a sign-in)
   if (me) return <Navigate to={loc.state?.from ?? "/dashboard"} replace />;
   const submit = async (e: FormEvent) => {
@@ -100,7 +117,7 @@ export function LoginPage() {
     <Frame title="Sign in" subtitle="To your AgroSyntra workspace">
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
-        {otp === null && <GoogleButton label="signin_with" onCredential={google} />}
+        {otp === null && <SocialSignIn onGoogleCredential={google} onError={setErr} />}
         <Field label="Email"><Input type="email" autoComplete="username" inputMode="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password">
           <Input type="password" autoComplete="current-password" dir="ltr" required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -129,6 +146,7 @@ export function RegisterPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const fresh = useRef(false); // just created here: the first steps come next, not the dashboard
+  useOAuthReturn(setErr, () => { fresh.current = true; nav("/welcome", { replace: true }); });
   if (me) return <Navigate to={fresh.current ? "/welcome" : "/dashboard"} replace />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   // the farm is named in the first step after this (/welcome), so this page asks only who you are
@@ -150,7 +168,7 @@ export function RegisterPage() {
     <Frame title="Create your account" subtitle="Every tool open for 14 days. No card needed." hero={TRIAL_HERO}>
       <form className="col gap-4" onSubmit={submit}>
         {err && <Alert tone="error">{err}</Alert>}
-        <GoogleButton label="signup_with" onCredential={google} />
+        <SocialSignIn onGoogleCredential={google} onError={setErr} />
         <Field label="Your name"><Input autoComplete="name" value={f.full_name} onChange={set("full_name")} /></Field>
         <Field label="Work email"><Input type="email" autoComplete="email" inputMode="email" dir="ltr" required value={f.email} onChange={set("email")} /></Field>
         <Field label="Password" hint="At least 10 characters"><Input type="password" autoComplete="new-password" dir="ltr" required value={f.password} onChange={set("password")} /></Field>

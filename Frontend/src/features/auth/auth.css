@@ -192,3 +192,14 @@ html .auth-foot { margin-top: 24px; }
 }
 /* no falling petals or dry flowers drifting over the page here: they read as blur */
 .auth-petals { display: none; }
+
+/* Continue with Google / GitHub: two equal buttons in the card's own surface, the "or with e-mail" line under them */
+.auth-social { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.auth-social-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
+.auth-social-btn:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 22%, transparent); }
+.auth-social-btn:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+html[data-theme="dark"] .auth-social-btn { background: color-mix(in srgb, var(--text) 4%, transparent); }
+html[data-theme="dark"] .auth-social-btn:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.auth-google + .auth-social { grid-template-columns: 1fr; }

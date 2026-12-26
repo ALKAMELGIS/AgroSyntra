@@ -23,6 +23,7 @@ class User(IdMixin, TimestampMixin, Base):
     platform_role: Mapped[str | None] = mapped_column(String(20))
     totp_secret: Mapped[str | None] = mapped_column(String(64))  # two-step sign-in (authenticator app), set once confirmed
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)  # "Continue with Google"
+    github_id: Mapped[str | None] = mapped_column(String(32), unique=True)  # "Continue with GitHub"
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -84,6 +85,18 @@ class EmailVerificationToken(IdMixin, TimestampMixin, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthCode(IdMixin, TimestampMixin, Base):
+    """A one-time code handed back to the web app after a Google / GitHub sign-in; it is exchanged once for a session."""
+    __tablename__ = "oauth_codes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    created: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # the sign-in made a new account
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

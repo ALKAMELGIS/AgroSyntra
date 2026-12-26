@@ -20,7 +20,8 @@ Uses the same scripts as `Platform/deploy/cloud`; this folder only adds what an 
    with `chmod 600`, one `KEY=value` per line. Names the server reads:
    `OPENWEATHER_API_KEY`, `SENTINEL_HUB_CLIENT_ID`, `SENTINEL_HUB_CLIENT_SECRET`, `SENTINEL_HUB_INSTANCE_ID`,
    `VITE_MAPBOX_ACCESS_TOKEN`, `AI_PROVIDER`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
-   `STRIPE_WEBHOOK_SECRET`. Never put them in GitHub.
+   `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` (sign-in
+   with Google / GitHub; redirect URLs in `.env.example`). Never put them in GitHub.
 
 ## Install (one command, as root over SSH)
 ```

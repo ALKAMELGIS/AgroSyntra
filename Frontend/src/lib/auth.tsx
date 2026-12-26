@@ -13,6 +13,8 @@ type AuthState = {
   login: (email: string, password: string, remember?: boolean, otp?: string) => Promise<void>;
   /** "Continue with Google": the ID token Google's button returns */
   loginWithGoogle: (credential: string) => Promise<void>;
+  /** the one-time code Google / GitHub sign-in (by redirect) brings back to the sign-in page */
+  loginWithOAuthCode: (code: string) => Promise<void>;
   register: (data: { email: string; password: string; full_name: string; org_name?: string }) => Promise<void>;
   /** support: open a customer's account (tokens from the owner console); the staff session is kept to come back to */
   signInAs: (tokens: { access_token: string; refresh_token: string }, label: string) => Promise<void>;
@@ -74,6 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       loginWithGoogle: async (credential) => {
         const t = await api<{ access_token: string; refresh_token: string }>("/auth/google", { body: { credential } });
+        setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, true);
+        await reload();
+      },
+      loginWithOAuthCode: async (code) => {
+        const t = await api<{ access_token: string; refresh_token: string }>("/auth/oauth/exchange", { body: { code } });
         setSession({ access_token: t.access_token, refresh_token: t.refresh_token }, true);
         await reload();
       },

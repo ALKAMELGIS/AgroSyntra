@@ -15,6 +15,7 @@ from app.api.v1 import (
     imagery,
     integrations,
     irrigation,
+    oauth,
     openlandmap,
     orgs,
     precision,
@@ -31,6 +32,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 for module in (
     auth,
+    oauth,
     orgs,
     fields,
     imagery,

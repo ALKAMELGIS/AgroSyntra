@@ -347,7 +347,10 @@ def two_factor_disable(body: OtpIn, user: User = Depends(get_current_user), db: 
 @router.get("/providers")
 def providers(db: Session = Depends(get_db)):
     """What the sign-in and sign-up pages can offer (no secrets: a Google client ID is public by design)."""
-    return {"google_client_id": get_setting(db, "google_client_id") or "", "signup_enabled": bool(get_setting(db, "signup_enabled"))}
+    from app.api.v1.oauth import ready  # sign-in by redirect (Google / GitHub): which providers are set up
+
+    return {"google_client_id": get_setting(db, "google_client_id") or "", "signup_enabled": bool(get_setting(db, "signup_enabled")),
+            "oauth": ready(db)}
 
 
 class GoogleIn(BaseModel):
