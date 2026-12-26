@@ -161,6 +161,17 @@
 .wx-legends > * { pointer-events: auto; }
 .wx-legends .gis-legend { position: static; max-height: 40cqh; overflow-y: auto; }
 .wx-legends .gis-map-legend, .wx-legends .wx-legend-ramp { position: static !important; }
+/* the farm map's legend: an icon (the index's own colours) until it is asked for; the open legend sits above it */
+.wx-legend-full { display: none; }
+.wx-legend-full.is-open { display: block; }
+.wx-legend-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 9px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); font: inherit; font-size: 12.5px; font-weight: 600; }
+.wx-legend-btn i { width: 10px; height: 20px; border-radius: 99px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--surface) 80%, transparent); }
+.wx-legend-btn:hover { background: var(--surface); }
+.wx-legend-btn:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+.wx-legend-btn.is-on { background: var(--surface); border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+@media (pointer: coarse) { .wx-legend-btn { height: 44px; } }
 .wx-legend-row { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 12px; }
 .wx-legend-row span { width: 12px; height: 12px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(14, 18, 16,.2); }
 .gis-legend-sub { display: block; font-size: 11px; color: #a9b8d0; margin-top: 1px; }
@@ -2409,6 +2420,7 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .vramp-v-at::before { content: ""; position: absolute; left: -4px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 0; border-right-color: #fff; }
   .wx-legend-full { display: none; }
   .wx-legend-full.is-open { display: block; pointer-events: auto; }
+  .wx-legends:has(.vramp-v) .wx-legend-btn { display: none; }
 }
 
 /* the phone's Map layer sheet (farm map): family tiles, index chips, colour mode; the desktop lists stay hidden there */

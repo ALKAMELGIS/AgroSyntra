@@ -27,7 +27,7 @@ test(`farm images strip (${lang})`, async ({ page }, info) => {
   await page.screenshot({ path: `test-results/farm-images-${lang}-${info.project.name}.png` });
   await btn.click();
   await expect(strip).toHaveCount(0);
-  await expect(page.locator(info.project.name === "phone" ? ".vramp-v" : ".ix-legend")).toBeVisible(); // phones: the vertical scale
+  await expect(page.locator(info.project.name === "phone" ? ".vramp-v" : ".wx-legend-btn")).toBeVisible(); // phones: the vertical scale; elsewhere the legend icon
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

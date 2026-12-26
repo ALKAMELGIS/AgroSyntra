@@ -11,7 +11,7 @@ const farmTiles = (page: import("@playwright/test").Page) => page.evaluate(() =>
 // a second tap shows them all again.
 test("a colour in the legend filters the fields to that class", async ({ page }) => {
   await login(page);
-  await page.evaluate(() => { localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, detail: 5 })); localStorage.setItem("ags.ws.listOpen.v2", "false"); });
+  await page.evaluate(() => { localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, detail: 5 })); localStorage.setItem("ags.ws.listOpen.v2", "false"); localStorage.setItem("ags.ws.legend.v1", "true"); });
   await page.reload();
   const band = page.locator(".ix-legend .ix-scale-band").first();
   await expect(band).toBeVisible({ timeout: 20000 });
@@ -21,4 +21,20 @@ test("a colour in the legend filters the fields to that class", async ({ page })
   await expect.poll(async () => (await farmTiles(page)).some((t) => t.startsWith("agsclass://")), { timeout: 10000 }).toBe(true);
   await band.click();
   await expect.poll(async () => (await farmTiles(page)).every((t) => !t.startsWith("agsclass://")), { timeout: 10000 }).toBe(true);
+});
+
+// The legend is an icon in the index's colours until asked for; a click opens it above the icon, a second closes it.
+test("the farm legend opens from its icon and closes again", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "phones open the legend from the vertical scale");
+  await login(page);
+  await page.evaluate(() => { localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, detail: 5 })); localStorage.removeItem("ags.ws.legend.v1"); });
+  await page.reload();
+  const btn = page.locator(".wx-legend-btn");
+  await expect(btn).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".ix-legend")).toBeHidden();
+  await btn.click();
+  await expect(page.locator(".ix-legend")).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  await btn.click();
+  await expect(page.locator(".ix-legend")).toBeHidden();
 });

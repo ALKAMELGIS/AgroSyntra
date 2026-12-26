@@ -43,7 +43,7 @@ import { GisLayersOnMap } from "@/features/gis/GisLayersOnMap";
 import { IndexScaleLegend } from "@/gis/IndexScale";
 import { GisDialogsHost, GisLayersPanel, openGisDialog } from "@/features/gis/GisLayersPanel";
 import { fieldAttributeLabel, fieldMapLabelText } from "./fieldMapLabels";
-import { type ClassDetail, INDEX_INFO, indexClasses, type FieldIndex } from "./indices";
+import { type ClassDetail, INDEX_INFO, indexClasses, indexRampCss, type FieldIndex } from "./indices";
 import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
@@ -554,7 +554,8 @@ export default function FieldsWorkspace() {
     return () => window.clearInterval(t);
   }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   // the images the farm map is calculated from: a strip opened from the images button, a date picked in it
-  const [legendFull, setLegendFull] = useState(false);
+  // the map legend: closed to an icon until asked for (remembered); on phones the vertical scale opens it
+  const [legendFull, setLegendFull] = useLocalState("ags.ws.legend.v1", false);
   const [datesOpen, setDatesOpen] = useLocalState("ags.ws.dates.v1", false);
   const [farmDate, setFarmDate] = useState<string | null>(null);
   useEffect(() => setFarmDate(null), [farmFill.index, farmId]);
@@ -800,10 +801,15 @@ export default function FieldsWorkspace() {
                   <>
                     {/* phones: the scale stands at the map's edge; a tap opens the full legend beside it */}
                     <VerticalRamp ix={farmFill.index} contrast={farmFill.contrast} v={farmDates.data?.dates.at(-1)?.mean} onOpen={() => setLegendFull(!legendFull)} />
-                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`}><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
+                    <div className={`wx-legend-full${legendFull ? " is-open" : ""}`} id="wx-legend-full"><IndexScaleLegend ix={farmFill.index} contrast={farmFill.contrast} farmId={farmId || undefined}
                       detail={farmFill.detail ?? 5} setDetail={(d) => setFarmFill({ ...farmFill, detail: d })}
                       exclude={scopeIds.length ? mapFields.filter((f) => !scopeIds.includes(f.id)).map((f) => f.id) : ownViewIds}
                       fieldCount={scopeIds.length || mapFields.length - ownViewIds.length} scope={scopeIds.length ? "selected" : "farm"} /></div>
+                    <button type="button" className={`wx-legend-btn${legendFull ? " is-on" : ""}`} onClick={() => setLegendFull(!legendFull)}
+                      aria-expanded={legendFull} aria-controls="wx-legend-full" aria-label={`${legendFull ? "Hide" : "Show"} the legend · ${INDEX_INFO[farmFill.index].label}`}
+                      title={`${legendFull ? "Hide" : "Show"} the legend · ${INDEX_INFO[farmFill.index].label}`}>
+                      <i style={{ background: indexRampCss(farmFill.index, farmFill.contrast, "0deg") }} aria-hidden /><span>{INDEX_INFO[farmFill.index].label}</span>
+                    </button>
                   </>
                 )}
                 <Legend spec={layers.legend} focus={zoneFocus} onFocus={setZoneFocus} />
