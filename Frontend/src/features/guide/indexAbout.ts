@@ -94,3 +94,67 @@ export const ABOUT: Partial<Record<FieldIndex, About>> = {
   ndsal: { st: B, sci: ["Normalised difference salinity index, red against NIR. Vegetation also changes it: read it on bare soil.", "مؤشر الملوحة المعياري، الأحمر مقابل القريبة. النبات يغيّره أيضاً: اقرأه على تربة مكشوفة."], easy: ["Salt on bare soil.", "الملح على التربة المكشوفة."] },
   salsev: { st: B, sci: ["The salinity index √(blue · red) in five severity classes. The class limits are estimated, not a standard: confirm with soil EC.", "مؤشر الملوحة √(الأزرق × الأحمر) في خمس فئات شدة. حدود الفئات تقديرية وليست معياراً: أكّدها بقياس EC للتربة."], easy: ["How salty the ground is, from none to very salty.", "مدى ملوحة الأرض، من غير مالحة إلى شديدة الملوحة."] },
 };
+
+/** The field book's way in: a farmer's question, answered by the index made for it. */
+export const QUESTIONS: { ix: FieldIndex; q: [string, string] }[] = [
+  { ix: "ndvi", q: ["Is my crop strong?", "هل محصولي قوي؟"] },
+  { ix: "msavi", q: ["Did it come up well?", "هل نبت الزرع جيداً؟"] },
+  { ix: "ndre", q: ["Does it need fertiliser?", "هل يحتاج سماداً؟"] },
+  { ix: "ndmi", q: ["Is it thirsty?", "هل هو عطشان؟"] },
+  { ix: "psri", q: ["Is it ripening or tired?", "هل نضج أو تعب؟"] },
+  { ix: "si", q: ["Is there salt in the soil?", "هل في التربة ملح؟"] },
+  { ix: "mndwi", q: ["Where does water stand?", "أين يتجمّع الماء؟"] },
+];
+
+/** What a class means on the farm, lowest value first, in plain words with the stage it usually belongs to. */
+export const VERDICT: Partial<Record<FieldIndex, [string, string][]>> = {
+  ndvi: [
+    ["Almost bare ground: the crop has not come up yet, or is very weak. Normal right after sowing; in mid-season it needs a visit.", "أرض شبه مكشوفة: الزرع لم ينبت بعد أو ضعيف جداً. طبيعي بعد الزراعة مباشرة، أما في منتصف الموسم فيحتاج زيارة."],
+    ["Thin, patchy plants: early emergence, or a weak part of the field. In mid-season, check water and pests.", "نبات قليل ومتفرق: بداية الإنبات، أو جزء ضعيف من الحقل. في منتصف الموسم افحص الماء والآفات."],
+    ["Medium plants, still growing: usually the growth stage. It should rise in the next image.", "نبات متوسط في طور النمو: غالباً مرحلة النمو الخضري. يجب أن يرتفع في الصورة القادمة."],
+    ["Healthy, good plants covering most of the ground: what you expect in late growth. Keep the plan.", "نبات صحي وجيد يغطي معظم الأرض: هذا المتوقع في آخر النمو الخضري. استمر على خطتك."],
+    ["Dense, strong plants: healthy and excellent, the ground fully covered. Usually full cover or flowering. To judge fertiliser now, use NDRE.", "نبات كثيف وقوي: صحي وممتاز، والأرض مغطاة بالكامل. غالباً مرحلة اكتمال الغطاء أو الإزهار. لتعرف حاجته للسماد الآن استخدم NDRE."],
+  ],
+  msavi: [
+    ["Bare soil: before the crop comes up.", "تربة مكشوفة: قبل أن ينبت الزرع."],
+    ["Emergence starting: small, scattered seedlings.", "بداية الإنبات: بادرات صغيرة متفرقة."],
+    ["Good emergence: the rows are filling in.", "إنبات جيد: الصفوف بدأت تمتلئ."],
+    ["Strong growth: the plants are covering the soil.", "نمو قوي: النبات يغطي التربة."],
+    ["Full cover: switch to NDVI or NDRE to see more.", "غطاء كامل: انتقل إلى NDVI أو NDRE لترى أكثر."],
+  ],
+  ndre: [
+    ["Little or no green leaf here: nitrogen cannot be read.", "لا أوراق خضراء تقريباً هنا: لا يمكن قراءة النيتروجين."],
+    ["Pale leaves: possibly short of nitrogen. Compare with the rest of the field; fertilise here first.", "أوراق شاحبة: قد يكون فيها نقص نيتروجين. قارنها ببقية الحقل، وابدأ التسميد هنا."],
+    ["Medium feeding: watch it; these parts come first if you fertilise.", "تغذية متوسطة: تابعها، وهذه الأجزاء أولى بالسماد إن سمّدت."],
+    ["Well fed: rich green leaves. No extra fertiliser needed now.", "تغذية جيدة: أوراق خضراء غنية. لا حاجة لسماد إضافي الآن."],
+    ["Excellently fed: dark green leaves, as expected at full cover.", "تغذية ممتازة: أوراق خضراء داكنة، كما يُتوقع عند اكتمال الغطاء."],
+  ],
+  ndmi: [
+    ["Very dry: dry bare soil, or a badly thirsty crop. If it is sown, irrigate now.", "جاف جداً: تربة جافة مكشوفة، أو نبات عطشان بشدة. إن كان مزروعاً فاسقِه الآن."],
+    ["Thirsty: little water in the leaves. Check the irrigation here soon.", "عطشان: ماء قليل في الأوراق. افحص الري هنا قريباً."],
+    ["Medium water: irrigate by the water balance.", "ماء متوسط: اسقِ حسب الموازنة المائية."],
+    ["Enough water: the crop is well watered.", "الماء كافٍ: النبات مرتوٍ."],
+    ["Very wet: make sure there is no waterlogging or over-irrigation.", "رطب جداً: تأكد أنه لا يوجد تشبّع أو ري زائد."],
+  ],
+  psri: [
+    ["Fresh green leaves: the crop is in full growth.", "أوراق خضراء نشطة: النبات في عز نموه."],
+    ["Normal green.", "أخضر طبيعي."],
+    ["Starting to yellow: near harvest this is ripening and normal; on a young crop it means stress.", "بداية اصفرار: قرب الحصاد هذا نضج طبيعي، أما في محصول صغير فهو إجهاد."],
+    ["Clearly yellowing: ripening, or stress from thirst or disease.", "اصفرار واضح: نضج، أو إجهاد من عطش أو مرض."],
+    ["Ripe or dried: ready for harvest, or damaged.", "ناضج أو جاف: جاهز للحصاد، أو متضرر."],
+  ],
+  si: [
+    ["No visible salt.", "لا ملح ظاهر."],
+    ["Light salt, or just pale soil.", "ملح خفيف، أو تربة فاتحة فقط."],
+    ["Some salt likely: take a soil sample to be sure.", "ملح محتمل: خذ عينة تربة للتأكد."],
+    ["Clear salt on the surface: it harms most crops; leaching may be needed.", "ملح واضح على السطح: يضر معظم المحاصيل، وقد يلزم غسيل التربة."],
+    ["Salt crust: treat the soil before sowing.", "قشرة ملحية: عالج التربة قبل الزراعة."],
+  ],
+  mndwi: [
+    ["Dry: no water on the surface.", "جاف: لا ماء على السطح."],
+    ["Dry to slightly damp.", "جاف إلى رطب قليلاً."],
+    ["Damp: wet soil after irrigation or rain.", "رطب: تربة مبللة بعد ري أو مطر."],
+    ["Water on the surface: it is pooling; watch for waterlogging.", "ماء على السطح: الماء يتجمع، انتبه للتشبّع."],
+    ["Open water: a pond or flood. Drain it so the roots do not suffocate.", "ماء مكشوف: بركة أو غمر. صرّفه حتى لا تختنق الجذور."],
+  ],
+};

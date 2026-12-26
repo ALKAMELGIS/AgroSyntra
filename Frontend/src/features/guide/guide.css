@@ -63,9 +63,9 @@
 .bk-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
 .bk-tabs button { flex: none; height: 32px; padding: 0 12px; border: 1px solid #D6D1C4; border-radius: 99px; background: #fff; color: var(--bk-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .bk-tabs button[aria-selected="true"] { background: var(--bk-ink); border-color: var(--bk-ink); color: #fff; }
-.bk-real { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.bk-real { display: flex; flex-direction: column; gap: 8px; }
 .bk-select select { height: 36px; max-width: 100%; padding: 0 10px; border: 1px solid #D6D1C4; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; color: var(--bk-ink); }
-.bk-map { flex: 1; min-height: 240px; border-radius: 12px; overflow: hidden; }
+.bk-map { flex: none; height: 300px; border-radius: 12px; overflow: hidden; }
 .bk-map > * { height: 100%; }
 .bk-note { font-size: 12px; color: #8A928D; }
 .bk-empty { display: grid; place-items: center; flex: 1; min-height: 200px; border-radius: 12px; background: #F1EEE6; color: var(--bk-mute); font-size: 14px; text-align: center; padding: 16px; }
@@ -225,3 +225,30 @@
 .bk-sci p { font-size: 13px; line-height: 1.55; margin: 8px 0; }
 .bk-sci code { display: block; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: rgba(127, 127, 127, .1); overflow-x: auto; white-space: nowrap; }
 @media (max-width: 560px) { .bk-when ol { grid-template-columns: repeat(3, 1fr); } }
+
+/* the index chapter: questions, the verdict, the season line, the swipe */
+.bk-qs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-qs button { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(30, 38, 33, .18); background: #fff; color: #1E2621; cursor: pointer; }
+.bk-qs button[aria-checked="true"] { background: #1E2621; color: #fff; border-color: #1E2621; }
+.bk-verdict { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid rgba(30, 38, 33, .1); }
+.bk-verdict-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bk-verdict-v { font-size: 30px; font-weight: 700; color: #1E2621; line-height: 1; }
+.bk-verdict-c { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1E2621; }
+.bk-verdict-c i { width: 10px; height: 10px; border-radius: 3px; }
+.bk-verdict-d { font-size: 12px; color: #6B766E; margin-inline-start: auto; }
+.bk-verdict p { margin: 0; font-size: 15px; line-height: 1.6; color: #1E2621; }
+.bk-verdict small { font-size: 12px; color: #1F7A45; font-weight: 600; }
+.bk-season, .bk-swipe-wrap { display: flex; flex-direction: column; gap: 6px; }
+.bk-season > b, .bk-swipe-wrap > b, .bk-all { font-size: 14px; color: #1E2621; }
+.bk-season small, .bk-swipe-wrap small { font-size: 12px; color: #6B766E; line-height: 1.5; }
+.bk-season svg { width: 100%; height: auto; background: #fff; border-radius: 12px; border: 1px solid rgba(30, 38, 33, .1); }
+.bk-season-pt { cursor: pointer; }
+.bk-season-v { font-size: 12px; font-weight: 700; fill: #1E2621; }
+.bk-season-d { font-size: 10px; fill: #6B766E; }
+.bk-swipe { position: relative; height: 240px; border-radius: 12px; overflow: hidden; }
+.bk-swipe-layer { position: absolute; inset: 0; pointer-events: none; }
+.bk-swipe-layer > * { width: 100%; height: 100%; }
+.bk-swipe-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); pointer-events: none; }
+.bk-swipe-line i { position: absolute; top: 50%; left: -15px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: #fff; color: #1E2621; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); display: grid; place-items: center; font-style: normal; font-weight: 700; }
+.bk-swipe input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.bk-swipe .maplibregl-ctrl, .bk-swipe .fd-preview-legend { display: none; }

@@ -2,28 +2,15 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, MessagesSquare, Search }
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { currentLang } from "@/lib/i18n";
-import { imageUrl, releaseImageUrl, type FieldT, type Observation } from "@/lib/api";
+import { type FieldT } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { date } from "@/lib/format";
-import { FieldScenePreview } from "@/gis/FieldScenePreview";
-import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "@/features/fields/indices";
+import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, type FieldIndex } from "@/features/fields/indices";
 import { ABOUT, STAGES } from "./indexAbout";
+import { FieldIndexPreview, IndexQuestions, IndexSeason, IndexSwipe, IndexVerdict } from "./IndexPages";
 import { GROUP_AR, L, LEAD, PARTS, STEPS, TODO, WHAT, fmt } from "./guideData";
 import { GuideAsk } from "./GuideAsk";
 import { UnitPages, WaterFigure } from "./GuideUnits";
 import "./guide.css";
-
-/** An image from the server (authorised), as an object URL. */
-function useImage(path: string | null) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!path) { setSrc(null); return; }
-    let live = true;
-    imageUrl(path).then((u) => { if (live) setSrc(u); }).catch(() => setSrc(null));
-    return () => { live = false; releaseImageUrl(path); };
-  }, [path]);
-  return src;
-}
 
 /** A page laid out as an illustrated field book: its number in a green square beside the unit, a large title with
  *  one word marked, a line under it, then the page's figure and its numbered notes. */
@@ -59,21 +46,8 @@ function Notes({ items }: { items: [string, string][] }) {
 /** A green number placed on a figure. */
 const Pin = ({ n, x, y }: { n: number; x: string; y: string }) => <span className="bk-pin num" style={{ left: x, top: y }} aria-hidden>{n.toLocaleString(currentLang() === "ar" ? "ar" : "en")}</span>;
 
-/** One of the user's own fields in an index, from its latest clear image, on the real satellite map. */
-function FieldIndexPreview({ field, ix, contrast, label }: { field: FieldT; ix: FieldIndex; contrast: boolean; label?: string }) {
-  const obs = useApi<Observation[]>(`/fields/${field.id}/observations?index=${ix}`, [field.id, ix], { cache: true });
-  const cur = pickBestObservation(obs.data, ix);
-  const src = useImage(cur && observationMapReady(cur) ? observationImage(cur, contrast) : null);
-  return (
-    <FieldScenePreview field={field} label={label ?? `${INDEX_INFO[ix].label}${cur ? ` · ${date(cur.date)}` : ""}`} overlayUrl={src} corners={cur && observationMapReady(cur) ? cur.corners : null}
-      ramp={indexRampCss(ix, contrast)} rampLabels={contrast ? ["Min", "Max"] : INDEX_INFO[ix].range} showLegend overlayOpacity={1}
-      placeholder={obs.loading || (cur && !src) ? <span className="spinner" /> : undefined}
-      emptyText={!obs.loading && !cur ? L("No clear image of this field yet", "لا توجد صورة صافية لهذا الحقل بعد") : undefined} />
-  );
-}
-
 /** Chapter 2's real picture: one of the user's own fields in the chosen index, from its latest clear image. */
-function RealIndex({ fields, fieldId, setFieldId, ix, contrast }: { fields: FieldT[]; fieldId: string | null; setFieldId: (id: string) => void; ix: FieldIndex; contrast: boolean }) {
+function RealIndex({ fields, fieldId, setFieldId, ix, contrast, at }: { fields: FieldT[]; fieldId: string | null; setFieldId: (id: string) => void; ix: FieldIndex; contrast: boolean; at: string | null }) {
   const field = fields.find((f) => f.id === fieldId) ?? fields[0];
   if (!field) return <div className="bk-empty">{L("Draw a field first: its own image will appear here.", "ارسم حقلاً أولاً: ستظهر صورته هنا.")}</div>;
   return (
@@ -82,8 +56,8 @@ function RealIndex({ fields, fieldId, setFieldId, ix, contrast }: { fields: Fiel
         <span className="sr-only">{L("Field", "الحقل")}</span>
         <select value={field.id} onChange={(e) => setFieldId(e.target.value)}>{fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
       </label>
-      <div className="bk-map"><FieldIndexPreview field={field} ix={ix} contrast={contrast} /></div>
-      <span className="bk-note">{L("Your field, the latest clear image", "حقلك، آخر صورة صافية")}</span>
+      <div className="bk-map"><FieldIndexPreview field={field} ix={ix} contrast={contrast} at={at} /></div>
+      <IndexVerdict field={field} ix={ix} at={at} />
     </div>
   );
 }
@@ -108,8 +82,10 @@ export default function GuidePage() {
   const groups = INDEX_GROUPS.filter((g) => g.indices.length);
   const fromUrl = params.get("ix") as FieldIndex | null;
   const [ix, setIx] = useState<FieldIndex>(fromUrl && INDEX_INFO[fromUrl] ? fromUrl : "ndvi");
-  const [contrast, setContrast] = useState(true);
+  const [contrast, setContrast] = useState(false); // Classes first, as on the map
   const [fieldId, setFieldId] = useState<string | null>(null);
+  const [shotAt, setShotAt] = useState<string | null>(null); // the image date picked on the season line
+  useEffect(() => setShotAt(null), [ix, fieldId]);
   const [part, setPart] = useState(0);
   const [step, setStep] = useState(0);
   const [q, setQ] = useState("");
@@ -153,16 +129,14 @@ export default function GuidePage() {
       </>)}
       <Notes items={[[L("The outline", "الحدود"), L("Tap it to open the field.", "اضغط عليها لفتح الحقل.")], [L("The colours", "الألوان"), L("One for each 10 m square. Grey is cloud.", "لون لكل مربع 10 م. الرمادي غيوم.")], [L("The scale", "المقياس"), L("Tap a colour to see only that part and its hectares.", "اضغط على لون لترى ذلك الجزء وهكتاراته.")]]} />
     </Page>,
-    <Page key="real" kick={`${L("Unit", "الوحدة")} ${n(2)} · ${L("Your own field", "حقلك أنت")}`} title={L("Your field in colours", "حقلك بالألوان")} hl={L("colours", "بالألوان")} no={3}>
-      <div className="bk-tabs" role="tablist" aria-label={L("Index families", "عائلات المؤشرات")}>
-        {groups.map((g) => <button key={g.id} type="button" role="tab" aria-selected={g.id === group} onClick={() => setIx(LEAD[g.id] ?? g.indices[0])}>{ar ? GROUP_AR[g.id] : g.label}</button>)}
-      </div>
-      <RealIndex fields={fields.data ?? []} fieldId={fieldId} setFieldId={setFieldId} ix={ix} contrast={contrast} />
-      <Notes items={[[L("The scale", "المقياس"), contrast ? L("Low to high on this field's own values.", "من الأدنى إلى الأعلى على قيم الحقل نفسه.") : L("Fixed values: a colour is always the same number.", "قيم ثابتة: اللون هو الرقم نفسه دائماً.")],
-        [L("The date", "التاريخ"), L("The clear image the colours come from.", "الصورة الصافية التي جاءت منها الألوان.")]]} />
+    <Page key="real" kick={`${L("Unit", "الوحدة")} ${n(2)} · ${L("Your own field", "حقلك أنت")}`} title={L("What do you want to know?", "ماذا تريد أن تعرف؟")} no={3}>
+      <IndexQuestions ix={ix} setIx={setIx} />
+      <RealIndex fields={fields.data ?? []} fieldId={fieldId} setFieldId={setFieldId} ix={ix} contrast={contrast} at={shotAt} />
     </Page>,
     <Page key="classes" kick={ar ? fam.ar : fam.en} title={INDEX_INFO[ix].label} no={4}>
       <p className="bk-txt bk-easy">{ABOUT[ix] ? L(...ABOUT[ix]!.easy) : WHAT[ix] ? L(...WHAT[ix]!) : INDEX_INFO[ix].desc}</p>
+      {figField && <IndexSeason field={figField} ix={ix} at={shotAt} setAt={setShotAt} />}
+      {figField && <IndexSwipe field={figField} ix={ix} at={shotAt} contrast={contrast} />}
       {ABOUT[ix] && <>
         <div className="bk-when" aria-label={L("When to use it", "متى تستخدمه")}>
           <b>{L("When to use it", "متى تستخدمه")}</b>
@@ -184,6 +158,10 @@ export default function GuidePage() {
             {!contrast && <span className="num" dir="ltr">{c.lo == null ? `< ${fmt(c.hi!)}` : c.hi == null ? `≥ ${fmt(c.lo)}` : `${fmt(c.lo)} – ${fmt(c.hi)}`}</span>}</li>
         ))}
       </ul>
+      <b className="bk-all">{L("All indices", "كل المؤشرات")}</b>
+      <div className="bk-tabs" role="tablist" aria-label={L("Index families", "عائلات المؤشرات")}>
+        {groups.map((g) => <button key={g.id} type="button" role="tab" aria-selected={g.id === group} onClick={() => setIx(LEAD[g.id] ?? g.indices[0])}>{ar ? GROUP_AR[g.id] : g.label}</button>)}
+      </div>
       <div className="bk-others">{groups.find((g) => g.id === group)!.indices.map((k) => <button key={k} type="button" aria-pressed={k === ix} onClick={() => setIx(k)}>{INDEX_INFO[k].label}</button>)}</div>
     </Page>,
     <Page key="modes" kick={`${L("Unit", "الوحدة")} ${n(3)}`} title={L("Contrast or classes", "التباين أو الفئات")} hl={L("Contrast", "التباين")} sub={L("The same image, two readings.", "الصورة نفسها، بقراءتين.")} no={5}>
