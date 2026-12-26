@@ -2973,13 +2973,20 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 .fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
 .fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"]::after { display: none; }
 
-/* map tools (design A, as the field tabs): every tool its icon with its short name under it; the open one on soft green */
-.wx-modes { padding: 0; gap: 2px; background: transparent; }
-.wx-modes .wx-mode, .wx-modes .wx-mode:not([aria-current="page"]) { flex: 1 1 0; flex-direction: column; gap: 3px; height: auto; min-height: 48px; padding: 5px 2px; border-radius: 10px;
-  font-size: 10.5px; font-weight: 500; box-shadow: none; background: transparent; }
+/* map tools (design B): every tool its icon with its name under it on one hairline; a thin green line slides under the open one */
+.wx-modes { position: relative; padding: 0; gap: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--border); }
+.wx-modes .wx-mode, .wx-modes .wx-mode:not([aria-current="page"]) { flex: 1 1 0; flex-direction: column; gap: 4px; height: auto; min-height: 50px; padding: 6px 2px 9px; border-radius: 8px 8px 0 0;
+  font-size: 11px; font-weight: 500; color: var(--text-3, var(--text-2)); box-shadow: none; background: transparent; transition: color .15s; }
 .wx-modes .wx-mode span, .wx-modes .wx-mode:not([aria-current="page"]) span { position: static; width: auto; height: auto; clip: auto; overflow: hidden; line-height: 1.1; }
-.wx-modes .wx-mode:hover { background: var(--surface-sunken); }
-.wx-modes .wx-mode[aria-current="page"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
+.wx-modes .wx-mode, .wx-modes .wx-mode:hover { text-decoration: none; }
+.wx-modes .wx-mode:hover { color: var(--text); background: color-mix(in srgb, var(--surface-sunken) 60%, transparent); }
+.wx-modes .wx-mode[aria-current="page"] { color: var(--text); font-weight: 600; background: transparent; box-shadow: none; }
+.wx-modes .wx-mode[aria-current="page"] svg { color: var(--accent-strong, var(--accent)); }
+.wx-modes .wx-mode:focus-visible { outline: 1px solid var(--text); outline-offset: -2px; }
+.wx-modes-bar { position: absolute; bottom: -1px; inset-inline-start: calc(var(--i) * 100% / var(--n)); width: calc(100% / var(--n)); height: 2px; pointer-events: none;
+  transition: inset-inline-start .25s cubic-bezier(.3, .7, .2, 1); }
+.wx-modes-bar::before { content: ""; position: absolute; inset: 0 24%; border-radius: 2px; background: var(--accent-strong, var(--accent)); }
+@media (prefers-reduced-motion: reduce) { .wx-modes-bar { transition: none; } }
 
 /* the period's figures (design B): a card edged in the value's class colour, a scale marking where it sits */
 .ixc-kpi--card { position: relative; padding: 9px 11px 9px 14px; border-radius: 10px; background: var(--surface-sunken); overflow: hidden; }
