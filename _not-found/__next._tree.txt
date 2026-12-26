@@ -1,4 +1,4 @@
 :HL["/AgroSyntra/_next/static/chunks/1rvy6p280e-n3.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"r2FwIFYvJVPC1u_MH05Sf","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"aWck6RccpNVXNrtZWlD5h","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
