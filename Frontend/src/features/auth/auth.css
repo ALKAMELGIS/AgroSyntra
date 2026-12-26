@@ -86,7 +86,7 @@ html .auth-photo { position: absolute; left: -8vw; top: -11vw; width: 116vw; hei
 html[dir="rtl"] .auth-photo { left: auto; right: -8vw; transform: scaleX(-1); } /* mirrored with the page */
 /* mist under the branch, like the landing: a blurred, stretched echo of the picture drifts down to the line and
    melts into the page through soft cloud banks, so the branch never stops at a hard edge */
-html .auth-hero::before { content: ""; position: absolute; left: -8vw; top: -6vw; width: 116vw; height: 65.6vw; pointer-events: none;
+html .auth-hero::before { display: none; /* no blurred echo of the branch: the owner wants no haze */ content: ""; position: absolute; left: -8vw; top: -6vw; width: 116vw; height: 65.6vw; pointer-events: none;
   background: url(/auth/bloom-l.webp) 0 0 / 100% auto no-repeat; filter: blur(26px) saturate(.75); opacity: .5;
   transform: scaleY(1.45); transform-origin: 50% 0;
   -webkit-mask-image: linear-gradient(180deg, transparent 18%, #000 46%, rgba(0,0,0,.4) 72%, transparent 100%);
