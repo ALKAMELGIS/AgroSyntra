@@ -1,3 +1,4 @@
+import type React from "react";
 import { Box, ChartLine, Columns3, CloudRain, Disc3, Grid2x2, Thermometer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceArea } from "recharts";
@@ -91,7 +92,7 @@ function ChartCard({ icon, title, subtitle, about, actions, kpis, children, lege
   );
 }
 
-export type Kpi = { label: string; value: ReactNode; unit?: string; hint?: ReactNode; delta?: ReactNode; word?: string };
+export type Kpi = { label: string; value: ReactNode; unit?: string; hint?: ReactNode; delta?: ReactNode; word?: string; /** the number itself: its class colour and place on the scale */ v?: number | null };
 
 function Key({ color, label, kind = "ring" }: { color: string; label: string; kind?: "ring" | "band" | "dash" | "bar" }) {
   return <span className="fc-key"><i className={`fc-key-${kind}`} style={{ color, background: kind === "band" || kind === "bar" ? color : undefined }} />{label}</span>;
@@ -352,16 +353,22 @@ export function IndexTrendCard({ ix, rows, cur, period, onPick, actions, empty, 
   // one plain word under each figure: the class of that value, as named on the map legend ("Good", "Sparse"…)
   const word = (v: number | null | undefined) => { const c = classOf(ix, v); return c ? (currentLang() === "ar" ? c.ar : c.en).split(" · ")[0] : undefined; };
   const kpis: Kpi[] = [
-    { label: "Period average", value: avg != null ? num(avg) : "—", word: word(avg), hint: `${rows.length} clear dates` },
-    { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", word: word(peak?.mean), hint: peak ? shortDate(peak.date) : undefined },
-    { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", word: word(low?.mean), hint: low ? shortDate(low.date) : undefined },
-    { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—", word: word(cur?.mean),
+    { label: "Period average", value: avg != null ? num(avg) : "—", word: word(avg), v: avg, hint: `${rows.length} clear dates` },
+    { label: "Peak", value: peak?.mean != null ? num(peak.mean) : "—", word: word(peak?.mean), v: peak?.mean, hint: peak ? shortDate(peak.date) : undefined },
+    { label: "Lowest", value: low?.mean != null ? num(low.mean) : "—", word: word(low?.mean), v: low?.mean, hint: low ? shortDate(low.date) : undefined },
+    { label: latestLabel, value: cur?.mean != null ? num(cur.mean) : "—", word: word(cur?.mean), v: cur?.mean,
       hint: curRow ? <>{shortDate(curRow.date)}{change != null && <> · <span className={`num ${Math.abs(change) < 0.005 ? "" : change < 0 ? "is-down" : "is-up"}`}>{Math.abs(change) < 0.005 ? "±" : change > 0 ? "+" : "−"}{num(Math.abs(change))}</span></>}</> : undefined },
   ];
-  const Fig = ({ k }: { k: Kpi }) => (
-    <div className="ixc-kpi"><dt>{k.label}</dt><dd className="num" style={{ color: tone }}>{k.value}</dd>
-      {k.word && <em className="ixc-word" style={{ color: tone }} data-no-i18n>{k.word}</em>}{k.hint && <span>{k.hint}</span>}</div>
-  );
+  // each figure in a card edged in its class colour, with a small scale showing where it sits (design B)
+  const ramp = indexRampCss(ix, false);
+  const Fig = ({ k }: { k: Kpi }) => {
+    const c = k.v != null ? classOf(ix, k.v)?.color : undefined;
+    return (
+      <div className="ixc-kpi ixc-kpi--card" style={c ? ({ "--c": c } as React.CSSProperties) : undefined}><dt>{k.label}</dt><dd className="num">{k.value}</dd>
+        {k.v != null && <span className="ixc-scale" style={{ background: ramp }} aria-hidden><i style={{ left: `${indexPosition(ix, k.v) * 100}%` }} /></span>}
+        <span className="ixc-kpi-foot">{k.word && <em className="ixc-word" data-no-i18n>{k.word}</em>}{k.word && k.hint ? " · " : ""}{k.hint}</span></div>
+    );
+  };
   const is3d = view === "sky" || view === "ring";
   const has = rows.length >= 2;
 

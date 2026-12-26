@@ -2968,3 +2968,13 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 .wx-modes .wx-mode span, .wx-modes .wx-mode:not([aria-current="page"]) span { position: static; width: auto; height: auto; clip: auto; overflow: hidden; line-height: 1.1; }
 .wx-modes .wx-mode:hover { background: var(--surface-sunken); }
 .wx-modes .wx-mode[aria-current="page"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
+
+/* the period's figures (design B): a card edged in the value's class colour, a scale marking where it sits */
+.ixc-kpi--card { position: relative; padding: 9px 11px 9px 14px; border-radius: 10px; background: var(--surface-sunken); overflow: hidden; }
+.ixc-kpi--card::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--c, var(--border)); }
+.ixc-kpi--card dd { color: var(--text); font-weight: 700; }
+.ixc-scale { position: relative; display: block; height: 5px; border-radius: 3px; margin: 6px 0 3px; }
+.ixc-scale i { position: absolute; top: -4px; width: 3px; height: 13px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface-sunken); }
+.ixc-kpi-foot { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ixc-kpi--card .ixc-word { font-style: normal; font-weight: 600; color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--text)); }
+.ixc-kpis:has(.ixc-kpi--card) { border-block: 0; gap: 8px; }
