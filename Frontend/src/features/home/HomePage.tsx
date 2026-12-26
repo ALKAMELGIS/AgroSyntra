@@ -1,5 +1,5 @@
 import { ValueRamp } from "@/features/fields/ValueRamp";
-import { ArrowRight, Bell, BellRing, FileUp, Map as MapIcon, PenTool, Plus, Satellite, Search } from "lucide-react";
+import { ArrowRight, Bell, FileUp, Map as MapIcon, PenTool, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FieldThumb } from "@/features/fields/FieldExplorer";
@@ -159,20 +159,27 @@ export default function HomePage() {
 
         {fields.data && list.length === 0 && (
           <section className="hm-start" aria-labelledby="hm-start-t">
-            <div className="hm-start-head">
+            <div className="hm-start-main">
               <span className="hm-start-badge">Getting started</span>
-              <h2 id="hm-start-t">Set up your farm in three steps</h2>
-              <p>Add the boundaries of your fields — AgroSyntra then follows every field from space and tells you where to look.</p>
+              <h2 id="hm-start-t">Add your first field.<span>The satellite does the rest.</span></h2>
+              <p>Draw its boundary on the map or import a file. NDVI and every other reading arrive by themselves with each clear Sentinel-2 pass.</p>
+              <div className="hm-start-acts">
+                <Link className="btn btn-primary" to="/fields?draw=1"><PenTool size={16} aria-hidden />Draw on the map</Link>
+                <Link className="btn btn-secondary" to="/fields?import=1"><FileUp size={16} aria-hidden />Import a file</Link>
+              </div>
+              <div className="hm-start-formats" data-no-i18n aria-label="KML, GeoJSON, Shapefile (.zip), GeoPackage">
+                <span>KML</span><span>GeoJSON</span><span>Shapefile .zip</span><span>GeoPackage</span>
+              </div>
+              <ol className="hm-steps" aria-label="Three steps">
+                <li className="is-now"><b className="num" aria-hidden>1</b><span>Field</span></li>
+                <li><b className="num" aria-hidden>2</b><span>Satellite readings</span></li>
+                <li><b className="num" aria-hidden>3</b><span>Alerts</span></li>
+              </ol>
             </div>
-            <ol className="hm-steps">
-              <li><span className="hm-step-ic"><PenTool size={20} /></span><span><b>Add your fields</b><small>Draw them on the satellite map or import a KML, GeoJSON, Shapefile (.zip) or GeoPackage file.</small></span></li>
-              <li><span className="hm-step-ic"><Satellite size={20} /></span><span><b>Get the satellite indices</b><small>NDVI and the other indices arrive automatically from Sentinel-2 for every clear image.</small></span></li>
-              <li><span className="hm-step-ic"><BellRing size={20} /></span><span><b>Act on alerts</b><small>Weak zones, weather and spray windows, and work done by machines show up here.</small></span></li>
-            </ol>
-            <div className="hm-start-acts">
-              <Link className="btn btn-primary" to="/fields?draw=1"><PenTool size={16} aria-hidden />Draw your first field</Link>
-              <Link className="btn btn-secondary" to="/fields?import=1"><FileUp size={16} aria-hidden />Import boundaries</Link>
-            </div>
+            <figure className="hm-start-look">
+              <img src={`${process.env.AGS_BASE_URL}home/ndvi-example.webp`} alt="" loading="lazy" />
+              <figcaption>Example — NDVI of a pivot farm after the first image</figcaption>
+            </figure>
           </section>
         )}
 
