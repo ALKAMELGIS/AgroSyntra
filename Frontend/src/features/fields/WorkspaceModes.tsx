@@ -16,7 +16,7 @@ export function WorkspaceModes() {
   return (
     <nav className="wx-modes" aria-label="Map tools">
       {MODES.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className="wx-mode" title={to === "/models" ? "3D models (IFC)" : to === "/greenhouses" ? "Greenhouses" : label} aria-current={cur === to ? "page" : undefined}><Icon size={15} aria-hidden /><span>{label}</span></Link>
+        <Link key={to} to={to} className="wx-mode" title={to === "/models" ? "3D models (IFC)" : to === "/greenhouses" ? "Greenhouses" : label} aria-current={cur === to ? "page" : undefined}><Icon size={17} aria-hidden /><span>{label}</span></Link>
       ))}
     </nav>
   );

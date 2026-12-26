@@ -2960,3 +2960,11 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 .fdx .fdx-tabs .tabs.tabs--icons .tab:hover { background: var(--surface-sunken); color: var(--text); }
 .fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
 .fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"]::after { display: none; }
+
+/* map tools (design A, as the field tabs): every tool its icon with its short name under it; the open one on soft green */
+.wx-modes { padding: 0; gap: 2px; background: transparent; }
+.wx-modes .wx-mode, .wx-modes .wx-mode:not([aria-current="page"]) { flex: 1 1 0; flex-direction: column; gap: 3px; height: auto; min-height: 48px; padding: 5px 2px; border-radius: 10px;
+  font-size: 10.5px; font-weight: 500; box-shadow: none; background: transparent; }
+.wx-modes .wx-mode span, .wx-modes .wx-mode:not([aria-current="page"]) span { position: static; width: auto; height: auto; clip: auto; overflow: hidden; line-height: 1.1; }
+.wx-modes .wx-mode:hover { background: var(--surface-sunken); }
+.wx-modes .wx-mode[aria-current="page"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
