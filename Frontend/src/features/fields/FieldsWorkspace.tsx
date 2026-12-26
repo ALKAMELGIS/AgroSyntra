@@ -48,7 +48,7 @@ import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
 import { useFieldPlay } from "./useFieldPlay";
-import { FieldPins, type FieldPin } from "./FieldPins";
+import { FieldPins, type FieldPin, type FieldStage } from "./FieldPins";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -607,6 +607,8 @@ export default function FieldsWorkspace() {
   };
   const fieldPlayCtl = { count: fieldPlay.count, preparing: fieldPlay.preparing, start: () => void playField() };
   // each field's reading of the filling index on the map's date, shown as a glass pin above its name
+  const stages = useApi<{ fields: Record<string, FieldStage> }>("/fields-stage", [fields.data?.length], { cache: true });
+  const FORAGE = /rhodes|alfalfa|lucerne|grass|forage|clover|berseem|sudan|sorghum.*forage|رودس|برسيم|علف|حشيش|ثيل|جت/i;
   const fieldPins = useMemo<FieldPin[]>(() => {
     const ix = farmFill.index;
     const ds = farmDates.data?.dates ?? [];
@@ -622,9 +624,12 @@ export default function FieldsWorkspace() {
         return v.value != null ? [{ id: f.id, at: f.centroid, ix: v.index, value: v.value, title: `${f.name} · ${INDEX_INFO[v.index].label} ${v.value.toFixed(2)} · ${v.date ?? ""}` }] : [];
       }
       const r = last.get(f.id);
-      return r ? [{ id: f.id, at: f.centroid, ix, value: r.v, title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}` }] : [];
+      // the stage is read from the latest images: shown on the latest date, not while looking back
+      const st = !farmDate || farmDate === ds[ds.length - 1].date ? stages.data?.fields[f.id] : undefined;
+      const forage = (f.crops ?? []).some((c) => FORAGE.test(`${c.crop} ${c.variety ?? ""}`));
+      return r ? [{ id: f.id, at: f.centroid, ix, value: r.v, title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}`, name: f.name, stage: st, forage }] : [];
     });
-  }, [farmFill.index, farmDates.data, farmDate, scopeFields, views]);
+  }, [farmFill.index, farmDates.data, farmDate, scopeFields, views, stages.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const playFarm = async () => {
     const ds = farmDates.data?.dates ?? [];
     if (!liveCfg || !farmFill.index || ds.length < 2) return;

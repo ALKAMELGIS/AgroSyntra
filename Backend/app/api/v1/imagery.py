@@ -670,6 +670,69 @@ async def field_class_areas(field_id: uuid.UUID, scene_id: str, index: str, lo: 
     return {"index": index, "classes_ha": [round(s * f.area_ha, 2) for s in shares], "area_ha": round(f.area_ha, 2)}
 
 
+def crop_stage(series: list[tuple[date, float]], farm_change: float | None = None) -> dict:
+    """The crop's stage from its own NDVI over time (oldest first): bare, emerging, growing, peak (full cover; for
+    forage: ready to cut), declining (ripening or drying), cut (the canopy gone at once), or check (a sudden drop the rest of the farm did not
+    have: thirst, pests or disease are possible). Also the days since the last sharp fall (a cut or a harvest).
+    The thresholds are estimates, not a published standard."""
+    if not series:
+        return {"stage": None, "days": None}
+    v = series[-1][1]
+    prev = series[-2][1] if len(series) > 1 else None
+    back = series[-3][1] if len(series) > 2 else prev
+    cut = None  # the last sharp fall: a cut (forage) or a harvest
+    for (d0, a), (d1, b) in zip(series, series[1:], strict=False):
+        if a - b >= 0.15 and (d1 - d0).days <= 20:
+            cut = d1
+    days = (series[-1][0] - cut).days if cut else None
+    if prev is not None and v - prev <= -0.25 and v < 0.45:
+        stage = "cut"  # the whole canopy gone at once: cut (forage) or harvested
+    elif prev is not None and v - prev <= -0.12 and (farm_change is None or farm_change > -0.05):
+        stage = "check"
+    elif v < 0.2:
+        stage = "bare"
+    elif back is not None and v - back >= 0.05:
+        stage = "emerging" if v < 0.35 else "growing"
+    elif v >= 0.6 and (prev is None or abs(v - prev) < 0.04):
+        stage = "peak"
+    elif back is not None and v - back <= -0.05:
+        stage = "declining"
+    else:
+        stage = "growing" if v >= 0.35 else "emerging"
+    return {"stage": stage, "days": days}
+
+
+@router.get("/fields-stage")
+def fields_stage(ctx: OrgContext = Depends(require(Perm.fields_read))):
+    """Per field: its crop stage from its NDVI over the last 120 days, and the hectares in each NDVI class on its
+    latest clear image (the legend's classes), so the map can say how much of it is ready, growing or weak."""
+    fields = {f.id: f for f in ctx.db.scalars(select(Field).where(Field.org_id == ctx.org.id, Field.status != "archived"))}
+    if not fields:
+        return {"fields": {}}
+    since = date.today() - timedelta(days=120)
+    per: dict = {}
+    for o in ctx.db.scalars(
+        select(IndexObservation).where(IndexObservation.org_id == ctx.org.id, IndexObservation.field_id.in_(list(fields)), IndexObservation.index == "ndvi",
+                                       IndexObservation.acquired_on >= since, IndexObservation.valid_fraction >= 0.55, IndexObservation.mean.is_not(None))
+        .order_by(IndexObservation.acquired_on)
+    ):
+        e = per.setdefault(o.field_id, {})
+        if o.acquired_on not in e or o.valid_fraction > e[o.acquired_on].valid_fraction:
+            e[o.acquired_on] = o
+    # the farm's own change between each field's last two images: a drop everywhere is weather or a season, not one field
+    drops = [sorted(e.items())[-1][1].mean - sorted(e.items())[-2][1].mean for e in per.values() if len(e) > 1]
+    out = {}
+    for fid, e in per.items():
+        obs = [o for _, o in sorted(e.items())]
+        farm_change = sorted(drops)[len(drops) // 2] if len(drops) > 2 else None  # median: one field's fall does not set it
+        st = crop_stage([(o.acquired_on, o.mean) for o in obs], farm_change)
+        last = obs[-1]
+        area = fields[fid].area_ha or 0
+        out[str(fid)] = {**st, "value": round(last.mean, 3), "date": last.acquired_on.isoformat(), "area_ha": round(area, 2),
+                         "classes_ha": [round(s * area, 1) for s in last.class_shares] if last.class_shares else None}
+    return {"fields": out}
+
+
 @router.get("/fields-overview")
 def fields_overview(ctx: OrgContext = Depends(require(Perm.fields_read)), index: str = "ndvi"):
     """Latest clear value of `index` per field + change since the previous clear image (map values, list sorting,
