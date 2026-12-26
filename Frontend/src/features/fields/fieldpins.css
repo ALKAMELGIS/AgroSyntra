@@ -31,10 +31,8 @@
 .fpin--stage .fpin-liquid, .fpin--stage .fpin-wave { display: none; }
 .fpin--stage .fpin-ic { animation: none; transform: none; }
 
-.fpin.is-alert::after { content: "!"; position: absolute; top: 12px; right: -6px; width: 15px; height: 15px; border-radius: 50%; background: #C0161C; color: #fff;
-  font: 700 10px/15px var(--font-body, system-ui); text-align: center; box-shadow: 0 0 0 1.5px #fff; }
-.fpin-chip { font: 600 11.5px/1 var(--font-body, system-ui); color: #00632E; background: #fff; border: 0; border-radius: 999px; padding: 4px 8px; cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0,0,0,.35); white-space: nowrap; }
+.fpin-chip { font: 600 10.5px/1 var(--font-body, system-ui); color: #00632E; background: rgba(255,255,255,.92); border: 0; border-radius: 999px; padding: 2px 6px; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.3); white-space: nowrap; }
 .fpin-chip.is-alert { color: #A8431B; }
 .fpin-chip:hover { box-shadow: 0 2px 10px rgba(0,0,0,.45), 0 0 0 1px #00632E; }
 .fpin-chip.is-hidden { display: none; }

@@ -130,7 +130,7 @@ export function FieldPins({ map, pins, visible, onSelect }: { map: MlMap | null;
         ch.setAttribute("aria-label", `${p.name ?? ""} · ${stageWord(st, !!p.forage)} · ${chip}`);
         ch.addEventListener("click", (e) => { e.stopPropagation(); openBreakdown(map, p, st, !!p.forage); });
         // under the field's name (drawn by the map at the centroid)
-        chipM = new maplibregl.Marker({ element: ch, anchor: "top", offset: [0, 20] }).setLngLat(p.at).addTo(map);
+        chipM = new maplibregl.Marker({ element: ch, anchor: "top", offset: [0, 17] }).setLngLat(p.at).addTo(map);
       }
       markers.current.set(p.id, { m, el, key, chip: chipM });
     }
