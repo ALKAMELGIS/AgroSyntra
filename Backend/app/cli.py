@@ -2,6 +2,7 @@
 
 python -m app.cli seed                      # plans + credit packs
 python -m app.cli create-owner EMAIL        # platform super-admin (password from AGS_OWNER_PASSWORD or prompt)
+python -m app.cli set-password EMAIL        # a new password for an existing account (asked twice, never shown)
 python -m app.cli renew                     # subscription renewals (run hourly from cron)
 python -m app.cli monitor                   # new satellite images + weather → alerts (cron, e.g. every 6 h)
 python -m app.cli wait-db [SECONDS]         # block until the database accepts TCP connections (default 90 s)
@@ -22,6 +23,20 @@ from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import Membership, Organization, User
 from app.services import billing
+
+
+def _ask_password(minimum: int) -> str | None:
+    """Asked twice and compared (the typing is hidden, so a typo would otherwise go unnoticed)."""
+    pw = os.environ.get("AGS_OWNER_PASSWORD")
+    if pw is None:
+        pw = getpass.getpass("Password: ")
+        if getpass.getpass("Password again: ") != pw:
+            print("the two passwords are not the same, nothing changed")
+            return None
+    if len(pw) < minimum:
+        print(f"password must be at least {minimum} characters")
+        return None
+    return pw
 
 
 def main(argv: list[str]) -> int:
@@ -49,12 +64,14 @@ def main(argv: list[str]) -> int:
             print("catalog seeded")
         elif cmd == "create-owner":
             email = argv[1].lower()
-            pw = os.environ.get("AGS_OWNER_PASSWORD") or getpass.getpass("Password: ")
-            if len(pw) < 12:
-                print("password must be at least 12 characters")
+            u = db.scalars(select(User).where(User.email == email)).first()
+            if u is not None and u.is_superadmin:
+                print(f"{email} is already the owner (to change its password: python -m app.cli set-password {email})")
+                return 0
+            pw = _ask_password(12)
+            if pw is None:
                 return 2
             billing.seed_catalog(db)
-            u = db.scalars(select(User).where(User.email == email)).first()
             if u is None:
                 u = User(email=email, password_hash=hash_password(pw), full_name="Platform owner")
                 org = Organization(name="AgroSyntra HQ", billing_email=email)
@@ -66,6 +83,23 @@ def main(argv: list[str]) -> int:
             u.is_active = True
             db.commit()
             print(f"owner ready: {email}")
+        elif cmd == "set-password":
+            email = argv[1].lower()
+            u = db.scalars(select(User).where(User.email == email)).first()
+            if u is None:
+                print(f"no account {email}")
+                return 2
+            pw = _ask_password(12 if u.is_superadmin else 10)
+            if pw is None:
+                return 2
+            from app.models import RefreshToken
+
+            u.password_hash = hash_password(pw)
+            u.is_active = True
+            for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == u.id)):
+                db.delete(t)  # every device signs in again with the new password
+            db.commit()
+            print(f"password changed: {email}")
         elif cmd == "monitor":
             from app.services.monitoring import scan_all
 
