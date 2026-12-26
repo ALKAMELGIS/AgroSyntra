@@ -7,6 +7,7 @@ import { useApi } from "@/lib/hooks";
 import { date } from "@/lib/format";
 import { FieldScenePreview } from "@/gis/FieldScenePreview";
 import { INDEX_GROUPS, INDEX_INFO, indexClasses, indexFamily, indexRampCss, observationImage, observationMapReady, pickBestObservation, type FieldIndex } from "@/features/fields/indices";
+import { ABOUT, STAGES } from "./indexAbout";
 import { GROUP_AR, L, LEAD, PARTS, STEPS, TODO, WHAT, fmt } from "./guideData";
 import { GuideAsk } from "./GuideAsk";
 import { UnitPages, WaterFigure } from "./GuideUnits";
@@ -161,7 +162,18 @@ export default function GuidePage() {
         [L("The date", "التاريخ"), L("The clear image the colours come from.", "الصورة الصافية التي جاءت منها الألوان.")]]} />
     </Page>,
     <Page key="classes" kick={ar ? fam.ar : fam.en} title={INDEX_INFO[ix].label} no={4}>
-      <p className="bk-txt">{WHAT[ix] ? L(...WHAT[ix]!) : INDEX_INFO[ix].desc}</p>
+      <p className="bk-txt bk-easy">{ABOUT[ix] ? L(...ABOUT[ix]!.easy) : WHAT[ix] ? L(...WHAT[ix]!) : INDEX_INFO[ix].desc}</p>
+      {ABOUT[ix] && <>
+        <div className="bk-when" aria-label={L("When to use it", "متى تستخدمه")}>
+          <b>{L("When to use it", "متى تستخدمه")}</b>
+          <ol>{STAGES.map((s) => <li key={s.id} data-on={ABOUT[ix]!.st.includes(s.id) || undefined}>{L(...s.t)}</li>)}</ol>
+        </div>
+        <details className="bk-sci">
+          <summary>{L("The science", "التفسير العلمي")}</summary>
+          <p>{L(...ABOUT[ix]!.sci)}</p>
+          <code dir="ltr">{INDEX_INFO[ix].label} = {INDEX_INFO[ix].formula}</code>
+        </details>
+      </>}
       <div className="bk-seg" role="radiogroup" aria-label={L("Colour mode", "نمط الألوان")}>
         <button type="button" role="radio" aria-checked={contrast} onClick={() => setContrast(true)}>{L("Contrast", "التباين")}</button>
         <button type="button" role="radio" aria-checked={!contrast} onClick={() => setContrast(false)}>{L("Classes", "الفئات")}</button>
