@@ -11,6 +11,7 @@ import { date, ha, ndviColor, num, thumbPath } from "@/lib/format";
 import { useLocalState } from "@/lib/hooks";
 import { STATUS_LABEL } from "./FieldModals";
 import { GettingStarted } from "./summary/GettingStarted";
+import type { stageBadge } from "./FieldPins";
 
 type Sort = "name" | "area" | "ndvi" | "change";
 export type FieldOverview = Record<string, { value: number; date: string; delta: number | null }>;
@@ -54,6 +55,8 @@ type Props = {
   setFilters: (f: ExplorerFilters) => void;
   selectedId?: string;
   checked: string[];
+  /** the field's crop stage (icon, colour, one line), shown instead of its thumbnail and code */
+  stageOf?: (id: string) => ReturnType<typeof stageBadge>;
   hidden: string[];
   open: boolean;
   setOpen: (v: boolean) => void;
@@ -230,15 +233,18 @@ export function FieldExplorer(p: Props) {
                       onClick={(e) => { e.stopPropagation(); p.onToggleCheck(x.id); }}>
                       {checked && <Check size={12} strokeWidth={3} />}
                     </button>
-                    <FieldThumb field={x} />
+                    {(() => { const sb = p.stageOf?.(x.id); return sb
+                      ? <span className="wx-stage" style={{ background: sb.color }} title={sb.title} aria-hidden dangerouslySetInnerHTML={{ __html: sb.svg }} />
+                      : <FieldThumb field={x} />; })()}
                     <span className="wx-row-main">
                       <span className="wx-row-name"><span className="truncate">{x.name}</span>
                         {x.is_favorite && <Star size={12} className="wx-row-fav" aria-label="Favourite" />}
                         {hidden && <EyeOff size={12} className="wx-row-hid" aria-label="Hidden on the map" />}</span>
+                      {p.stageOf?.(x.id) ? <span className="wx-row-sub truncate"><span className={`wx-stage-tag is-${p.stageOf(x.id)!.tone}`} title={[p.stageOf(x.id)!.title, x.location_id, ha(x.area_ha), currentCrop(x)?.crop].filter(Boolean).join(" · ")}>{p.stageOf(x.id)!.text}</span></span> :
                       <span className="wx-row-sub truncate num">
                         {x.location_id && <span className="wx-loc" dir="ltr">{x.location_id}</span>}<span className="wx-row-ha">{ha(x.area_ha)}</span>{currentCrop(x) && <span className="wx-row-ha">· {currentCrop(x)!.crop}</span>}
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
-                      </span>
+                      </span>}
                     </span>
                     {(() => {
                       // the value the map shows for this field: its own view's index, else the farm map's index

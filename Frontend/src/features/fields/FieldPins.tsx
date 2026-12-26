@@ -60,6 +60,24 @@ function chipText(st: FieldStage, forage: boolean): string | null {
   }
 }
 
+/** A field's stage for the list: its icon and colour (as on the map) and one short line. */
+export function stageBadge(st: FieldStage | undefined, forage: boolean): { key: string; color: string; svg: string; text: string; title: string; tone: "good" | "grow" | "warn" | "plain" } | null {
+  if (!st?.stage) return null;
+  const key = st.stage === "peak" && !forage ? "full" : st.stage;
+  const c = st.classes_ha && st.classes_ha.length >= 5 ? st.classes_ha : null;
+  const title = `${stageWord(st, forage)}${c ? ` · ${chipText(st, forage) ?? ""}` : ""}`;
+  let text = stageWord(st, forage), tone: "good" | "grow" | "warn" | "plain" = "plain";
+  // short: the list's column is narrow; the full words are in the tooltip
+  if (st.stage === "peak") { tone = "good"; text = c ? (forage ? T(`Ready · ${ha(c[4])} ha`, `جاهز · ${ha(c[4])} هـ`) : T(`Full · ${ha(c[4])} ha`, `كثيف · ${ha(c[4])} هـ`)) : text; }
+  else if (st.stage === "check") { tone = "warn"; text = c ? T(`Weak · ${ha(c[0] + c[1])} ha`, `ضعيف · ${ha(c[0] + c[1])} هـ`) : T("Check it", "افحصه"); }
+  else if (st.stage === "growing") { tone = "grow"; text = st.days != null ? T(`Regrow · ${st.days} d`, `نمو · ${st.days} يوم`) : T("Growing", "ينمو"); }
+  else if (st.stage === "emerging") tone = "grow";
+  else if (st.stage === "declining") { tone = "warn"; text = T("Declining", "يتراجع"); }
+  else if (st.stage === "cut") text = st.days != null ? T(`Cut · ${st.days} d`, `حُشّ · ${st.days} يوم`) : T("Cut", "حُشّ");
+  else if (st.stage === "bare") text = T("Bare", "مكشوف");
+  return { key, color: STAGE_COLOR[key], svg: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAGE_ICON[key]}</svg>`, text, title, tone };
+}
+
 const fmt = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2));
 
 /** The field's reading of the index on the map as a small glass teardrop above its name: the value on top, inside a

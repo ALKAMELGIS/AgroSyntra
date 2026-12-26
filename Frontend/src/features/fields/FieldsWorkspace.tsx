@@ -48,7 +48,7 @@ import { MapLayerPicker } from "./MapLayerPicker";
 import { MapDateChip } from "./MapDateChip";
 import { IndexPlayer, type PlayFrame } from "./IndexPlayer";
 import { useFieldPlay } from "./useFieldPlay";
-import { FieldPins, type FieldPin, type FieldStage } from "./FieldPins";
+import { FieldPins, stageBadge, type FieldPin, type FieldStage } from "./FieldPins";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { SplitView } from "./SplitView";
 import type { SheetSize } from "./FieldDetail";
@@ -609,6 +609,12 @@ export default function FieldsWorkspace() {
   // each field's reading of the filling index on the map's date, shown as a glass pin above its name
   const stages = useApi<{ fields: Record<string, FieldStage> }>("/fields-stage", [fields.data?.length], { cache: true });
   const FORAGE = /rhodes|alfalfa|lucerne|grass|forage|clover|berseem|sudan|sorghum.*forage|رودس|برسيم|علف|حشيش|ثيل|جت/i;
+  const stageOf = useCallback((id: string) => {
+    const f = all.find((x) => x.id === id);
+    if (!f || !farmFill.index || INDEX_INFO[farmFill.index]?.group !== "vegetation") return null;
+    const forage = !(f.crops ?? []).length || (f.crops ?? []).some((c) => FORAGE.test(`${c.crop} ${c.variety ?? ""}`));
+    return stageBadge(stages.data?.fields[id], forage);
+  }, [all, farmFill.index, stages.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const fieldPins = useMemo<FieldPin[]>(() => {
     const ix = farmFill.index;
     const ds = farmDates.data?.dates ?? [];
@@ -686,7 +692,7 @@ export default function FieldsWorkspace() {
           <FieldExplorer
             fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} overviewIx={overviewIx} views={views} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
             groups={groups.data ?? []} filters={filters} setFilters={setFilters}
-            selectedId={fieldId} checked={bulkSelected} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
+            selectedId={fieldId} checked={bulkSelected} stageOf={stageOf} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
             onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
             onDrawField={startDraw} onImport={() => setImporting(true)} onAddData={() => openGisDialog({ kind: "add" })} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
             onDetect={startDetect}

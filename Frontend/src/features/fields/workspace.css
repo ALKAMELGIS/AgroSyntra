@@ -2937,3 +2937,11 @@ html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: #
 .ixd-mode button:not([aria-pressed="true"]):hover { color: var(--text-2); }
 html[data-theme] .ixd-detail button[aria-pressed="true"], html[data-theme="light"] .ixd-detail button[aria-pressed="true"] { background: none; box-shadow: none; color: inherit; opacity: 1; font-weight: 700; }
 html[data-theme] .ixd-detail button { font-weight: 500; }
+
+/* the list's crop stage (as on the map): the stage icon in the field's square, one short line under its name */
+.wx-stage { width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.wx-stage-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 999px; background: rgba(127,127,127,.14); color: var(--text-2); }
+.wx-stage-tag.is-good { background: rgba(0,99,46,.14); color: #1F8A4C; }
+.wx-stage-tag.is-grow { background: rgba(92,191,42,.15); color: #3B8A1A; }
+.wx-stage-tag.is-warn { background: rgba(242,106,27,.15); color: #C2531A; }
+html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-theme="dark"] .wx-stage-tag.is-grow { color: #9BDB6E; } html[data-theme="dark"] .wx-stage-tag.is-warn { color: #FF9A5C; }
