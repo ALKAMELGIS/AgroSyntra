@@ -3,4 +3,4 @@
 :HL["/AgroSyntra/_next/static/chunks/3l4yjccpyd3e3.css","style"]
 :HL["/AgroSyntra/_next/static/chunks/3k3wxsqq5oqrz.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"dXZgdxn_Dz_jd7qxMR-wh","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"r2FwIFYvJVPC1u_MH05Sf","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
