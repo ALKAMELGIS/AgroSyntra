@@ -89,8 +89,8 @@
 .bk-keys li { display: flex; align-items: center; gap: 8px; }
 .bk-keys i { width: 14px; height: 4px; border-radius: 2px; }
 .bk-link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 14px; font-weight: 500; color: var(--bk-green); text-decoration: none; }
-.bk-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.bk-parts button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--bk-line); border-radius: 10px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--bk-ink); text-align: start; cursor: pointer; }
+.bk-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } /* all 28 parts on one page, no scrolling */
+.bk-parts button { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px; line-height: 1.2; border: 1px solid var(--bk-line); border-radius: 10px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--bk-ink); text-align: start; cursor: pointer; }
 .bk-parts button svg { width: 16px; height: 16px; color: var(--bk-green); flex: none; }
 .bk-parts button[aria-selected="true"] { border-color: var(--bk-green); background: #EEF5F0; }
 .bk-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -252,3 +252,4 @@
 .bk-swipe-line i { position: absolute; top: 50%; left: -15px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: #fff; color: #1E2621; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); display: grid; place-items: center; font-style: normal; font-weight: 700; }
 .bk-swipe input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .bk-swipe .maplibregl-ctrl, .bk-swipe .fd-preview-legend { display: none; }
+@media (max-width: 420px) { .bk-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
