@@ -27,7 +27,7 @@ export type RzDay = { date: string; depletion: number; soil_water_pct: number; f
 /** The water index shown on the map (NDWI, NDMI…), its picture's date and the field's share in each class: the
  *  profile then speaks the map's colours and classes (the roots keep their shape; only their colours follow). */
 export type RzMapIndex = { ix: FieldIndex; date?: string | null; shares?: number[] | null };
-type Props = { mapIndex?: RzMapIndex | null; days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
+type Props = { mapIndex?: RzMapIndex | null; /** indices offered as buttons on the map card (irrigation: water) */ choices?: FieldIndex[]; onPick?: (ix: FieldIndex) => void; days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
   /** the plan's advice for today (shown while today is on screen) */
   todayNote?: { label: string; tone: string; text: string } };
 
@@ -226,7 +226,14 @@ function mapScale(m: RzMapIndex | null | undefined) {
   return { ...m, classes: cl, classIdx, color: (w: number) => cl[classIdx(w)].color, ramp: `linear-gradient(90deg, ${ramp.join(", ")})`, label: INDEX_INFO[m.ix].label };
 }
 
-export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote, mapIndex }: Props) {
+/** What each water index shows, for its button's tooltip. */
+const WATER_WORD: Partial<Record<FieldIndex, [string, string]>> = {
+  ndmi: ["Leaf water: where the crop needs water", "ماء الأوراق: أين يحتاج المحصول ماء"],
+  msi: ["Water stress: higher is thirstier", "الإجهاد المائي: الأعلى أعطش"],
+  mndwi: ["Water on the surface: ponding or over-irrigation", "ماء على السطح: تجمّع أو ري زائد"],
+};
+
+export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote, mapIndex, choices, onPick }: Props) {
   const mx = mapScale(mapIndex);
   const cf = useClassFilter();
   const onMap = mx && cf.ix === mx.ix ? cf.colors : [];
@@ -485,6 +492,12 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         {/* the map's classes: the same colours, the field's share in each; a class (or a depth layer) shows only it on the map */}
         {mx && (
           <div className="rz-mapix" aria-label={ar ? "الفئات على الخريطة" : "Classes on the map"}>
+            {choices && onPick && (
+              <span className="rz-mapix-pick" role="radiogroup" aria-label={ar ? "مؤشر الماء على الخريطة" : "Water index on the map"}>
+                {choices.map((k) => <button key={k} type="button" role="radio" aria-checked={mx.ix === k} onClick={() => onPick(k)}
+                  title={WATER_WORD[k] ? (ar ? WATER_WORD[k]![1] : WATER_WORD[k]![0]) : undefined}>{INDEX_INFO[k].label}</button>)}
+              </span>
+            )}
             <span className="rz-mapix-t">{ar ? "على الخريطة" : "On the map"} · <b>{mx.label}</b>{mx.date ? ` · ${new Date(mx.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
             <IndexScale ix={mx.ix} interactive className="rz-mapix-scale" />
             {mx.shares && mx.shares.length === mx.classes.length && (
