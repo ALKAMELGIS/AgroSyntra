@@ -255,8 +255,8 @@ foreach ($port in 5173, 5174) {
   $l = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
   if ($l -and -not ($l | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' })) { $l | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
 }
-if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- --host 0.0.0.0 --port 5173' 'web.log' }
-if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\Frontend\site" 'npm run dev -- --host 0.0.0.0' 'site.log' }
+if (-not (Test-Port 5173)) { Start-Server 'AgroSyntra web' "$root\Frontend" 'npm run dev -- -H 0.0.0.0' 'web.log' }
+if (-not (Test-Port 5174)) { Start-Server 'AgroSyntra site' "$root\Frontend\site" 'npm run dev -- -H 0.0.0.0' 'site.log' }
 
 # the address to type in the phone app (it can also find it by itself)
 $lan = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |

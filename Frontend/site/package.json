@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev -H 127.0.0.1 -p 5174",
+    "dev": "next dev -p 5174",
     "build": "tsc -b && node ../scripts/build.mjs --cwd .",
     "typecheck": "tsc -b --noEmit",
     "preview": "npx serve dist -l 5174"

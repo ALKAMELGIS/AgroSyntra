@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-assets.mjs",
-    "dev": "next dev -H 127.0.0.1 -p 5173",
+    "dev": "next dev -p 5173",
     "prebuild": "node scripts/copy-assets.mjs",
     "build": "tsc -b && node scripts/build.mjs",
     "typecheck": "tsc -b --noEmit",

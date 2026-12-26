@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
@@ -25,6 +26,10 @@ export default function config(phase: string): NextConfig {
     reactStrictMode: true,
     turbopack: { root: __dirname }, // the site has its own node_modules beside the app's
     devIndicators: false,
+    // development is opened as 127.0.0.1, localhost or this computer's network address (a phone on the same Wi-Fi)
+    allowedDevOrigins: ["127.0.0.1", "localhost", ...Object.values(networkInterfaces()).flat().filter((n) => n && n.family === "IPv4").map((n) => n!.address)],
+    agentRules: false, // no generated AGENTS.md in the project
+    experimental: { agentUpgrade: false },
     typescript: { ignoreBuildErrors: true }, // `npx tsc -b` checks types, once
     env: {
       ...Object.fromEntries(PUBLIC_ENV.map((k) => [k, process.env[k] ?? ""])),

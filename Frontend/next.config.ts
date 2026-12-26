@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
@@ -37,6 +38,10 @@ export default async function config(phase: string): Promise<NextConfig> {
     images: { unoptimized: true },
     reactStrictMode: true,
     devIndicators: false,
+    // development is opened as 127.0.0.1, localhost or this computer's network address (a phone on the same Wi-Fi)
+    allowedDevOrigins: ["127.0.0.1", "localhost", ...Object.values(networkInterfaces()).flat().filter((n) => n && n.family === "IPv4").map((n) => n!.address)],
+    agentRules: false, // no generated AGENTS.md in the project
+    experimental: { agentUpgrade: false },
     typescript: { ignoreBuildErrors: true }, // `npm run typecheck` checks types (tsc -b), once
     env: {
       ...Object.fromEntries(PUBLIC_ENV.map((k) => [k, publicValue(k)])),
@@ -44,7 +49,16 @@ export default async function config(phase: string): Promise<NextConfig> {
       AGS_CHANNEL: existsSync(channelFile) ? readFileSync(channelFile, "utf8").trim() : "",
       AGS_ROOTS_PHOTO: rootsPhoto ? `${base}/${rootsPhoto}` : "",
     },
-    // development: the API on :8000 behind /api, as the production servers do
-    ...(dev ? { rewrites: async () => [{ source: "/api/:path*", destination: `${process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000"}/api/:path*` }] } : {}),
+    // development: the API on :8000 behind /api, and every other address is the app's one page (its router reads the
+    // address), as the static hosts do with their fallback to index.html
+    ...(dev ? { rewrites: async () => ({
+      beforeFiles: [
+        { source: "/api/:path*", destination: `${process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8000"}/api/:path*` },
+        // any address that is not a file (no extension), not Next.js's own and not the API
+        { source: "/:path((?!api/|_next/)[^.]+)", destination: "/" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    }) } : {}),
   };
 }
