@@ -2951,3 +2951,12 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 .wx-sthumb-badge svg { width: 10px; height: 10px; }
 [dir="rtl"] .wx-sthumb-badge { right: auto; left: -3px; }
 .wx-row-val .wx-stage-tag { margin-top: 3px; }
+
+/* field tabs (design B): every tab an icon with its short name under it; the open one on a soft green ground */
+.fdx .fdx-tabs .tabs.tabs--icons { gap: 2px; border: 0; min-height: 0; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab { flex: none; padding-inline: 6px !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 68px; min-height: 48px; margin: 0;
+  padding: 5px 6px; border: 0; border-radius: 10px; font-size: 11px; font-weight: 500; color: var(--text-2); box-shadow: none; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab .tab-label { display: block !important; position: static !important; width: auto !important; height: auto !important; clip: auto !important; overflow: visible !important; white-space: nowrap; font-size: 11px; line-height: 1.1; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab:hover { background: var(--surface-sunken); color: var(--text); }
+.fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"] { background: color-mix(in srgb, var(--accent, #2F9E5E) 16%, transparent); color: var(--accent-strong, #6FD9A0); font-weight: 600; box-shadow: none; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"]::after { display: none; }

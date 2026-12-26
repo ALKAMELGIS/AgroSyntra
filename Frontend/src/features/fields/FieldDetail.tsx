@@ -41,13 +41,13 @@ type Tool = { kind: "zones" } | { kind: "rx"; selId?: string; zm?: string; isNew
 
 // Spectral lab is opened from the field's ⋯ menu, not a tab of its own
 const PAGES: { id: Page; label: string; icon: ReactNode }[] = [
-  { id: "status", label: "Status", icon: <Gauge size={17} aria-hidden /> },
-  { id: "report", label: "Field report", icon: <FileText size={17} aria-hidden /> },
-  { id: "rx", label: "Prescription maps", icon: <Grid3x3 size={17} aria-hidden /> },
+  { id: "status", label: "Status", icon: <Gauge size={18} aria-hidden /> },
+  { id: "report", label: "Report", icon: <FileText size={17} aria-hidden /> },
+  { id: "rx", label: "Prescription", icon: <Grid3x3 size={17} aria-hidden /> },
   { id: "water", label: "Irrigation", icon: <Droplets size={17} aria-hidden /> },
   { id: "machinery", label: "Machinery", icon: <Tractor size={17} aria-hidden /> },
   { id: "data", label: "Data", icon: <Database size={17} aria-hidden /> },
-  { id: "yield", label: "Yield analysis", icon: <Wheat size={17} aria-hidden /> },
+  { id: "yield", label: "Yield", icon: <Wheat size={17} aria-hidden /> },
 ];
 const TOOL_TITLE: Record<Tool["kind"], string> = { zones: "Productivity zones", rx: "Prescription map", sampling: "Soil sampling", notes: "Scouting notes", machinery: "Machinery" };
 const BACK_TO: Record<Tool["kind"], Page> = { zones: "report", rx: "rx", sampling: "data", notes: "data", machinery: "machinery" };
