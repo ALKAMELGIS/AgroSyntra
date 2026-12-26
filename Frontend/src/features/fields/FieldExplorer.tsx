@@ -25,10 +25,10 @@ export function FieldThumb({ field, size = 40 }: { field: FieldT; size?: number 
   );
 }
 
-/** The field's shape filled with its latest index picture (its own pixels), a ring of its class shares around it, and
- *  the stage's badge in the corner. */
+/** The field's shape filled with its latest index picture (its own pixels, in the map's classes) and the stage's
+ *  small badge in the corner. */
 function StageThumb({ field, sb, scene }: { field: FieldT; sb: NonNullable<ReturnType<typeof stageBadge>>; scene?: string }) {
-  const size = 36, pad = 2;
+  const size = 42, pad = 2;
   const [img, setImg] = useState<{ url: string; corners: number[][] | null } | null>(null);
   useEffect(() => {
     if (!scene) return;
@@ -45,13 +45,9 @@ function StageThumb({ field, sb, scene }: { field: FieldT; sb: NonNullable<Retur
   const P = (lon: number, lat: number) => [ox + (lon * k - minx) * sc, oy + (maxy - lat) * sc];
   const d = thumbPath(field.geometry, size, pad);
   const c = img?.corners ? img.corners.map(([lon, lat]) => P(lon, lat)) : null;
-  const sh = sb.shares, tot = sh?.reduce((a, b) => a + b, 0) || 0;
-  const cols = ["#C0161C", "#F26A1B", "#FFD21F", "#5CBF2A", "#00632E"];
-  let acc = 0;
-  const ring = sh && tot ? `conic-gradient(${[...sh].map((v, i) => ({ v, i })).reverse().map(({ v, i }) => { const a = acc; acc += (v / tot) * 100; return `${cols[i]} ${a}% ${acc}%`; }).join(",")})` : sb.color;
   const id = `st-${field.id}`;
   return (
-    <span className="wx-sthumb" style={{ background: ring }} title={sb.title}>
+    <span className="wx-sthumb" title={sb.title}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
         <defs><clipPath id={id}><path d={d} /></clipPath></defs>
         <path d={d} fill={ndviColor(field.latest_ndvi)} />
