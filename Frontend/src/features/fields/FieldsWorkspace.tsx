@@ -626,7 +626,8 @@ export default function FieldsWorkspace() {
       const r = last.get(f.id);
       // the stage is read from the latest images: shown on the latest date, not while looking back
       const st = !farmDate || farmDate === ds[ds.length - 1].date ? stages.data?.fields[f.id] : undefined;
-      const forage = (f.crops ?? []).some((c) => FORAGE.test(`${c.crop} ${c.variety ?? ""}`));
+      // forage wording ("ready to cut") for forage crops, and for fields with no crop recorded yet
+      const forage = !(f.crops ?? []).length || (f.crops ?? []).some((c) => FORAGE.test(`${c.crop} ${c.variety ?? ""}`));
       return r ? [{ id: f.id, at: f.centroid, ix, value: r.v, title: `${f.name} · ${INDEX_INFO[ix].label} ${r.v.toFixed(2)} · ${r.date}`, name: f.name, stage: st, forage }] : [];
     });
   }, [farmFill.index, farmDates.data, farmDate, scopeFields, views, stages.data]); // eslint-disable-line react-hooks/exhaustive-deps

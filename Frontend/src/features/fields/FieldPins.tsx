@@ -133,23 +133,22 @@ export function FieldPins({ map, pins, visible, onSelect }: { map: MlMap | null;
   return null;
 }
 
-/** The chip's pop-up: hectares in each NDVI class of the field's latest clear image, with what each means. */
+/** The chip's pop-up: hectares in each NDVI class of the field's latest clear image, one short line each. */
 let popup: maplibregl.Popup | null = null;
 function openBreakdown(map: MlMap, p: FieldPin, st: FieldStage, forage: boolean) {
   popup?.remove();
   const c = st.classes_ha ?? [];
-  const sum = c.reduce((a, b) => a + b, 0) || 1;
   const words = forage
-    ? [T("Bare or very weak", "مكشوف أو ضعيف جداً"), T("Weak: check it", "ضعيف: افحصه"), T("Regrowing", "إعادة نمو"), T("Growing", "ينمو"), T("Dense: ready to cut", "كثيف: جاهز للحش")]
-    : [T("Bare or very weak", "مكشوف أو ضعيف جداً"), T("Weak: check it", "ضعيف: افحصه"), T("Medium", "متوسط"), T("Healthy", "صحي"), T("Dense, very healthy", "كثيف، صحي جداً")];
+    ? [T("Bare", "مكشوف"), T("Weak", "ضعيف"), T("Regrowing", "إعادة نمو"), T("Growing", "ينمو"), T("Ready to cut", "جاهز للحش")]
+    : [T("Bare", "مكشوف"), T("Weak", "ضعيف"), T("Medium", "متوسط"), T("Healthy", "صحي"), T("Dense", "كثيف")];
   const cols = ["#C0161C", "#F26A1B", "#FFD21F", "#5CBF2A", "#00632E"];
   const rows = c.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
-    `<div class="fpb-row"><i style="background:${cols[i] ?? "#999"}"></i><span>${words[i] ?? ""}</span><b>${ha(v)} ${T("ha", "هـ")}</b><small>${Math.round((v / sum) * 100)}%</small></div>`).join("");
+    `<div class="fpb-row"><i style="background:${cols[i] ?? "#999"}"></i><span>${words[i] ?? ""}</span><b>${ha(v)} ${T("ha", "هـ")}</b></div>`).join("");
   const el = document.createElement("div");
   el.className = "fpb";
   el.dir = ar() ? "rtl" : "ltr";
-  el.innerHTML = `<div class="fpb-h"><b>${p.name ?? ""}</b><span>${ha(st.area_ha)} ${T("ha", "هـ")} · NDVI ${st.value.toFixed(2)}</span></div>`
-    + `<div class="fpb-st">${stageWord(st, forage)}</div>${rows}`
-    + `<div class="fpb-note">${T(`Latest clear image, ${st.date}. Stage estimated from the field's own NDVI over time.`, `آخر صورة صافية، ${st.date}. المرحلة مقدّرة من NDVI الحقل عبر الوقت.`)}</div>`;
-  popup = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 12, className: "fpb-pop" }).setLngLat(p.at).setDOMContent(el).addTo(map);
+  const note = T(`Latest clear image, ${st.date}. NDVI ${st.value.toFixed(2)}. The stage is estimated from the field's own NDVI over time.`,
+    `آخر صورة صافية، ${st.date}. NDVI ${st.value.toFixed(2)}. المرحلة مقدّرة من NDVI الحقل عبر الوقت.`);
+  el.innerHTML = `<div class="fpb-h"><b>${p.name ?? ""}</b><span title="${note}">${stageWord(st, forage)}</span></div>${rows}`;
+  popup = new maplibregl.Popup({ closeButton: false, maxWidth: "220px", offset: 10, className: "fpb-pop" }).setLngLat(p.at).setDOMContent(el).addTo(map);
 }
