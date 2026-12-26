@@ -12,8 +12,10 @@ const project = resolve(opt("--cwd") ?? join(dirname(fileURLToPath(import.meta.u
 const base = opt("--base") ?? "/";
 const outDir = resolve(project, opt("--outDir") ?? "dist");
 const env = { ...process.env, AGS_BASE: base.endsWith("/") ? base : `${base}/` };
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-const r = spawnSync(npx, ["next", "build"], { cwd: project, stdio: "inherit", env, shell: process.platform === "win32" });
+// the project's own Next.js (never npx, which asks to download one when node_modules is not installed yet)
+const nextBin = join(project, "node_modules", "next", "dist", "bin", "next");
+if (!existsSync(nextBin)) { console.error(`Next.js is not installed in ${project}: run npm install there first`); process.exit(1); }
+const r = spawnSync(process.execPath, [nextBin, "build"], { cwd: project, stdio: "inherit", env });
 if (r.status !== 0) process.exit(r.status ?? 1);
 const out = join(project, "out");
 if (!existsSync(join(out, "index.html"))) { console.error("next build wrote no out/index.html"); process.exit(1); }
