@@ -233,6 +233,18 @@ export default function FieldsWorkspace() {
   const setTool = useCallback((t: MapTool | null) => { setDrawing(null); setToolState(t); }, []);
   // "Edit boundaries" from the field editing page arrives as /fields/:id?edit=boundary
   const [qs, setQs] = useSearchParams();
+  // a field picked on Home arrives as /fields?pick=<id>: ticked and in view, its Status opens only when tapped
+  const pickAsk = useRef<string | null>(qs.get("pick"));
+  useEffect(() => {
+    const id = pickAsk.current;
+    const f = id ? all.find((x) => x.id === id) : null;
+    if (!f) return;
+    pickAsk.current = null;
+    setBulkSelected([f.id]);
+    // after the map has fitted the farm on load, so the field is what stays in view
+    if (f.bbox) { const bb = f.bbox as [number, number, number, number]; zoomTo(bb); window.setTimeout(() => zoomTo(bb), 900); }
+    setQs({}, { replace: true });
+  }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
   const editAsk = useRef<string | null>(qs.get("edit") === "boundary" ? fieldId ?? null : null); // remembered: the workspace may rewrite the address first
   useEffect(() => {
     if (!editAsk.current || !selected || selected.id !== editAsk.current) return;

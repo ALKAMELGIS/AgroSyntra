@@ -126,7 +126,7 @@ export default function HomePage() {
             </label>
             {hits.length > 0 && (
               <ul className="hm-hits" role="listbox">
-                {hits.map((f) => <li key={f.id}><button type="button" onClick={() => nav(`/fields/${f.id}`)}><FieldThumb field={f} size={28} /><b>{f.name}</b><span className="num">{ha(f.area_ha, 1)}</span></button></li>)}
+                {hits.map((f) => <li key={f.id}><button type="button" onClick={() => nav(`/fields?pick=${f.id}`)}><FieldThumb field={f} size={28} /><b>{f.name}</b><span className="num">{ha(f.area_ha, 1)}</span></button></li>)}
               </ul>
             )}
           </div>
@@ -226,7 +226,7 @@ export default function HomePage() {
                 {rows.slice(0, 12).map((f) => {
                   const s = statusOf(f);
                   return (
-                    <Link key={f.id} to={`/fields/${f.id}`} className="hm-frow" role="row">
+                    <Link key={f.id} to={`/fields?pick=${f.id}`} className="hm-frow" role="row">
                       <span role="cell" className="hm-col-pic"><FieldThumb field={f} size={40} /></span>
                       <span role="cell" className="hm-fname"><b className="truncate">{f.name}</b><small className="truncate num">{f.crops[0]?.crop ?? L("No crop", "بلا محصول")} · {ha(f.area_ha, 1)}{f.latest_ndvi != null && <span className="hm-ndvi-m"> · NDVI {num(f.latest_ndvi, 2)}</span>}</small></span>
                       <span role="cell" className="hm-fndvi">

@@ -171,7 +171,7 @@ export function FieldExplorer(p: Props) {
       <div className="wx-explorer-body">
         {p.loading && !p.fields && <Spinner />}
         {p.fields && p.fields.length > 0 && (
-          <GettingStarted fields={p.fields} canWrite={p.canWrite} onDraw={() => p.onDrawField()} onImport={p.onImport} onOpenField={p.onOpenField} />
+          <GettingStarted fields={p.fields} pick={p.checked.length === 1 ? p.fields.find((f) => f.id === p.checked[0]) : undefined} canWrite={p.canWrite} onDraw={() => p.onDrawField()} onImport={p.onImport} onOpenField={p.onOpenField} />
         )}
         {p.fields && !list.length && (
           <Empty icon={<PenLine size={26} />} title={p.fields.length ? "No matching fields" : "No fields yet"}

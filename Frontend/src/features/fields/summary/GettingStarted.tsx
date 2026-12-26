@@ -7,10 +7,10 @@ import "./verdict.css";
 const KEY = "ags.gs.dismissed";
 
 /** First steps for a new account, ticked off from the account's own data; disappears once the basics are done. */
-export function GettingStarted({ fields, canWrite, onDraw, onImport, onOpenField }:
-  { fields: FieldT[]; canWrite: boolean; onDraw: () => void; onImport: () => void; onOpenField: (id: string) => void }) {
+export function GettingStarted({ fields, pick, canWrite, onDraw, onImport, onOpenField }:
+  { fields: FieldT[]; /** the one ticked field: "Open" opens it */ pick?: FieldT; canWrite: boolean; onDraw: () => void; onImport: () => void; onOpenField: (id: string) => void }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } });
-  const first = fields[0];
+  const first = pick ?? fields[0];
   const steps = [
     { done: fields.length > 0, icon: PenLine, title: "Add your first field", text: "Draw its boundary on the map, or import GeoJSON / Shapefile." },
     { done: fields.some((f) => f.crops.length > 0), icon: Sprout, title: "Tell us what grows there", text: "The crop and sowing date tune water and vegetation advice." },
