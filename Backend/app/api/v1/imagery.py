@@ -728,7 +728,7 @@ def fields_stage(ctx: OrgContext = Depends(require(Perm.fields_read))):
         st = crop_stage([(o.acquired_on, o.mean) for o in obs], farm_change)
         last = obs[-1]
         area = fields[fid].area_ha or 0
-        out[str(fid)] = {**st, "value": round(last.mean, 3), "date": last.acquired_on.isoformat(), "area_ha": round(area, 2),
+        out[str(fid)] = {**st, "value": round(last.mean, 3), "date": last.acquired_on.isoformat(), "scene_id": last.scene_id, "area_ha": round(area, 2),
                          "classes_ha": [round(s * area, 1) for s in last.class_shares] if last.class_shares else None}
     return {"fields": out}
 

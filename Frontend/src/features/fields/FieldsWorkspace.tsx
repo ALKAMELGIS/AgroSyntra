@@ -692,7 +692,7 @@ export default function FieldsWorkspace() {
           <FieldExplorer
             fields={fields.data ? scoped : undefined} loading={fields.loading} overview={overview.data} overviewIx={overviewIx} views={views} farms={(farms.data ?? []).filter((f) => !farmId || f.id === farmId)}
             groups={groups.data ?? []} filters={filters} setFilters={setFilters}
-            selectedId={fieldId} checked={bulkSelected} stageOf={stageOf} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
+            selectedId={fieldId} checked={bulkSelected} stageOf={stageOf} sceneOf={(id) => stages.data?.fields[id]?.scene_id} hidden={hidden} open={listOpen} setOpen={setListOpen} canWrite={can("fields:write")}
             onOpenField={(id) => openField(id)} onToggleCheck={toggleCheck} onToggleHidden={toggleHidden} onToggleFavorite={toggleFavorite}
             onDrawField={startDraw} onImport={() => setImporting(true)} onAddData={() => openGisDialog({ kind: "add" })} onCreateFarm={() => setFarmModal("new")} onEditFarm={(f) => setFarmModal(f)}
             onDetect={startDetect}

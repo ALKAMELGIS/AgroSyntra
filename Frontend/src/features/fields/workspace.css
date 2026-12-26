@@ -2945,3 +2945,10 @@ html[data-theme] .ixd-detail button { font-weight: 500; }
 .wx-stage-tag.is-grow { background: rgba(92,191,42,.15); color: #3B8A1A; }
 .wx-stage-tag.is-warn { background: rgba(242,106,27,.15); color: #C2531A; }
 html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-theme="dark"] .wx-stage-tag.is-grow { color: #9BDB6E; } html[data-theme="dark"] .wx-stage-tag.is-warn { color: #FF9A5C; }
+.wx-sthumb { position: relative; width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+.wx-sthumb::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--surface, #F6F5F1); } /* the ring is 3 px */
+.wx-sthumb svg { position: relative; }
+.wx-sthumb-badge { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--surface, #F6F5F1); }
+.wx-sthumb-badge svg { width: 10px; height: 10px; }
+[dir="rtl"] .wx-sthumb-badge { right: auto; left: -3px; }
+.wx-row-val .wx-stage-tag { margin-top: 3px; }

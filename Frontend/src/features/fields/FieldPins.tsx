@@ -6,7 +6,7 @@ import { classOf, INDEX_INFO, indexPosition } from "./indices";
 import "./fieldpins.css";
 
 /** The crop's stage from its NDVI over time (server `/fields-stage`) and the hectares in each NDVI class. */
-export type FieldStage = { stage: "bare" | "emerging" | "growing" | "peak" | "declining" | "cut" | "check" | null; days: number | null; value: number; date: string; area_ha: number; classes_ha: number[] | null };
+export type FieldStage = { scene_id?: string; stage: "bare" | "emerging" | "growing" | "peak" | "declining" | "cut" | "check" | null; days: number | null; value: number; date: string; area_ha: number; classes_ha: number[] | null };
 export type FieldPin = { id: string; at: [number, number]; ix: FieldIndex; value: number; title: string; name?: string; stage?: FieldStage; forage?: boolean };
 type Kind = "water" | "growth" | "stress";
 
@@ -61,7 +61,7 @@ function chipText(st: FieldStage, forage: boolean): string | null {
 }
 
 /** A field's stage for the list: its icon and colour (as on the map) and one short line. */
-export function stageBadge(st: FieldStage | undefined, forage: boolean): { key: string; color: string; svg: string; text: string; title: string; tone: "good" | "grow" | "warn" | "plain" } | null {
+export function stageBadge(st: FieldStage | undefined, forage: boolean): { key: string; color: string; shares: number[] | null; svg: string; text: string; title: string; tone: "good" | "grow" | "warn" | "plain" } | null {
   if (!st?.stage) return null;
   const key = st.stage === "peak" && !forage ? "full" : st.stage;
   const c = st.classes_ha && st.classes_ha.length >= 5 ? st.classes_ha : null;
@@ -75,7 +75,7 @@ export function stageBadge(st: FieldStage | undefined, forage: boolean): { key: 
   else if (st.stage === "declining") { tone = "warn"; text = T("Declining", "يتراجع"); }
   else if (st.stage === "cut") text = st.days != null ? T(`Cut · ${st.days} d`, `حُشّ · ${st.days} يوم`) : T("Cut", "حُشّ");
   else if (st.stage === "bare") text = T("Bare", "مكشوف");
-  return { key, color: STAGE_COLOR[key], svg: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAGE_ICON[key]}</svg>`, text, title, tone };
+  return { key, color: STAGE_COLOR[key], shares: c, svg: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAGE_ICON[key]}</svg>`, text, title, tone };
 }
 
 const fmt = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2));

@@ -12,6 +12,7 @@ import { useLocalState } from "@/lib/hooks";
 import { STATUS_LABEL } from "./FieldModals";
 import { GettingStarted } from "./summary/GettingStarted";
 import type { stageBadge } from "./FieldPins";
+import { loadThumb } from "./sceneThumb";
 
 type Sort = "name" | "area" | "ndvi" | "change";
 export type FieldOverview = Record<string, { value: number; date: string; delta: number | null }>;
@@ -21,6 +22,44 @@ export function FieldThumb({ field, size = 40 }: { field: FieldT; size?: number 
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="field-thumb" aria-hidden>
       <path d={thumbPath(field.geometry, size, 5)} fill={ndviColor(field.latest_ndvi)} stroke="rgba(255,255,255,.85)" strokeWidth={1} strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** The field's shape filled with its latest index picture (its own pixels), a ring of its class shares around it, and
+ *  the stage's badge in the corner. */
+function StageThumb({ field, sb, scene }: { field: FieldT; sb: NonNullable<ReturnType<typeof stageBadge>>; scene?: string }) {
+  const size = 36, pad = 2;
+  const [img, setImg] = useState<{ url: string; corners: number[][] | null } | null>(null);
+  useEffect(() => {
+    if (!scene) return;
+    let live = true;
+    loadThumb(field.id, scene, "ndvi", "absolute").then((t) => { if (live) setImg(t); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [field.id, scene]);
+  const pts = field.geometry.coordinates.flat(2) as number[][];
+  const lat0 = pts.reduce((a, q) => a + q[1], 0) / pts.length, k = Math.cos((lat0 * Math.PI) / 180);
+  const xs = pts.map((q) => q[0] * k), ys = pts.map((q) => q[1]);
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
+  const sc = (size - pad * 2) / Math.max(maxx - minx, maxy - miny, 1e-9);
+  const ox = pad + (size - pad * 2 - (maxx - minx) * sc) / 2, oy = pad + (size - pad * 2 - (maxy - miny) * sc) / 2;
+  const P = (lon: number, lat: number) => [ox + (lon * k - minx) * sc, oy + (maxy - lat) * sc];
+  const d = thumbPath(field.geometry, size, pad);
+  const c = img?.corners ? img.corners.map(([lon, lat]) => P(lon, lat)) : null;
+  const sh = sb.shares, tot = sh?.reduce((a, b) => a + b, 0) || 0;
+  const cols = ["#C0161C", "#F26A1B", "#FFD21F", "#5CBF2A", "#00632E"];
+  let acc = 0;
+  const ring = sh && tot ? `conic-gradient(${[...sh].map((v, i) => ({ v, i })).reverse().map(({ v, i }) => { const a = acc; acc += (v / tot) * 100; return `${cols[i]} ${a}% ${acc}%`; }).join(",")})` : sb.color;
+  const id = `st-${field.id}`;
+  return (
+    <span className="wx-sthumb" style={{ background: ring }} title={sb.title}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <defs><clipPath id={id}><path d={d} /></clipPath></defs>
+        <path d={d} fill={ndviColor(field.latest_ndvi)} />
+        {c && img?.url && <image href={img.url} x={Math.min(c[0][0], c[3][0])} y={Math.min(c[0][1], c[1][1])} width={Math.max(c[1][0], c[2][0]) - Math.min(c[0][0], c[3][0])} height={Math.max(c[2][1], c[3][1]) - Math.min(c[0][1], c[1][1])} preserveAspectRatio="none" clipPath={`url(#${id})`} />}
+        <path d={d} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={1} />
+      </svg>
+      <span className="wx-sthumb-badge" style={{ background: sb.color }} dangerouslySetInnerHTML={{ __html: sb.svg }} />
+    </span>
   );
 }
 
@@ -57,6 +96,8 @@ type Props = {
   checked: string[];
   /** the field's crop stage (icon, colour, one line), shown instead of its thumbnail and code */
   stageOf?: (id: string) => ReturnType<typeof stageBadge>;
+  /** the scene of the field's latest clear image: its picture fills the field's shape */
+  sceneOf?: (id: string) => string | undefined;
   hidden: string[];
   open: boolean;
   setOpen: (v: boolean) => void;
@@ -233,18 +274,15 @@ export function FieldExplorer(p: Props) {
                       onClick={(e) => { e.stopPropagation(); p.onToggleCheck(x.id); }}>
                       {checked && <Check size={12} strokeWidth={3} />}
                     </button>
-                    {(() => { const sb = p.stageOf?.(x.id); return sb
-                      ? <span className="wx-stage" style={{ background: sb.color }} title={sb.title} aria-hidden dangerouslySetInnerHTML={{ __html: sb.svg }} />
-                      : <FieldThumb field={x} />; })()}
+                    {(() => { const sb = p.stageOf?.(x.id); return sb ? <StageThumb field={x} sb={sb} scene={p.sceneOf?.(x.id)} /> : <FieldThumb field={x} />; })()}
                     <span className="wx-row-main">
                       <span className="wx-row-name"><span className="truncate">{x.name}</span>
                         {x.is_favorite && <Star size={12} className="wx-row-fav" aria-label="Favourite" />}
                         {hidden && <EyeOff size={12} className="wx-row-hid" aria-label="Hidden on the map" />}</span>
-                      {p.stageOf?.(x.id) ? <span className="wx-row-sub truncate"><span className={`wx-stage-tag is-${p.stageOf(x.id)!.tone}`} title={[p.stageOf(x.id)!.title, x.location_id, ha(x.area_ha), currentCrop(x)?.crop].filter(Boolean).join(" · ")}>{p.stageOf(x.id)!.text}</span></span> :
                       <span className="wx-row-sub truncate num">
                         {x.location_id && <span className="wx-loc" dir="ltr">{x.location_id}</span>}<span className="wx-row-ha">{ha(x.area_ha)}</span>{currentCrop(x) && <span className="wx-row-ha">· {currentCrop(x)!.crop}</span>}
                         {x.status !== "active" && <span className={`wx-status wx-status--${x.status}`}>{STATUS_LABEL[x.status]}</span>}
-                      </span>}
+                      </span>
                     </span>
                     {(() => {
                       // the value the map shows for this field: its own view's index, else the farm map's index
@@ -263,7 +301,7 @@ export function FieldExplorer(p: Props) {
                               </span>
                             )}
                           </span>
-                          <ValueRamp ix={r.ix} v={r.val} />
+                          {p.stageOf?.(x.id) ? <span className={`wx-stage-tag is-${p.stageOf(x.id)!.tone}`} title={p.stageOf(x.id)!.title}>{p.stageOf(x.id)!.text}</span> : <ValueRamp ix={r.ix} v={r.val} />}
                         </span>
                       );
                     })()}
