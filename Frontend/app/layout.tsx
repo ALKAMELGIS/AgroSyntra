@@ -16,7 +16,7 @@ const base = process.env.AGS_BASE_URL;
 
 export const metadata: Metadata = {
   title: "AgroSyntra",
-  icons: { icon: { url: `${base}favicon.svg`, type: "image/svg+xml" }, apple: `${base}brand/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${base}favicon.ico`, sizes: "48x48" }, { url: `${base}favicon.svg`, type: "image/svg+xml" }], apple: `${base}brand/apple-touch-icon.png` },
   manifest: `${base}manifest.webmanifest`,
   appleWebApp: { capable: true, title: "AgroSyntra" },
 };

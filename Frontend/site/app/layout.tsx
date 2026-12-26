@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   ...(site ? { metadataBase: new URL(site) } : {}),
   title: "AgroSyntra — Precision agriculture platform",
   description: "AgroSyntra — satellite crop monitoring, productivity zones, variable-rate prescriptions and soil sampling for Web, Android and iOS.",
-  icons: { icon: { url: `${base}favicon.svg`, type: "image/svg+xml" }, apple: `${base}brand/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${base}favicon.ico`, sizes: "48x48" }, { url: `${base}favicon.svg`, type: "image/svg+xml" }], apple: `${base}brand/apple-touch-icon.png` },
   openGraph: { type: "website", siteName: "AgroSyntra", title: "AgroSyntra — Precision agriculture platform",
     description: "Satellite crop monitoring, productivity zones, variable-rate prescriptions and soil sampling." },
 };

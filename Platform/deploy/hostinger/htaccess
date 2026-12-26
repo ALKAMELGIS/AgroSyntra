@@ -4,6 +4,8 @@
 Options -Indexes
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
+AddType application/manifest+json .webmanifest
+AddType image/x-icon .ico
 RewriteEngine On
 # HTTPS, and one address (no www)
 RewriteCond %{HTTPS} !=on
