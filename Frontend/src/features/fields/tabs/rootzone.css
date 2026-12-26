@@ -174,3 +174,4 @@ button.rz-pill.is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px current
 .rz-mapix-pick { display: flex; gap: 4px; }
 .rz-mapix-pick button { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: inherit; cursor: pointer; }
 .rz-mapix-pick button[aria-checked="true"] { background: #fff; color: #1E2621; border-color: #fff; }
+.rz-seg--ix button { font-size: 11px; font-weight: 600; padding: 0 8px; }

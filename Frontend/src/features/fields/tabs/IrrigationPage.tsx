@@ -261,15 +261,15 @@ export function IrrigationPage({ field }: { field: FieldT }) {
   const [logOpen, setLogOpen] = useState(false);
   const [sub, setSub] = useSubTab("water", ["today", "balance"] as const, "today");
   // the index on the map (when it is a water index, the root-zone profile takes its colours and classes)
-  const { activeIndex, activeObservation, indexLayerVisible, mapLayer, setMapLayer, setIndexLayerVisible } = useWorkspace();
+  const { activeIndex, setActiveIndex, activeObservation, indexLayerVisible, mapLayer, setMapLayer, setIndexLayerVisible } = useWorkspace();
   // Irrigation reads water: the map (and the root-zone profile with it) switches to leaf water (NDMI) while this page is
   // open, unless a water index is already on, and goes back to the previous layer when the page closes
-  const back = useRef<typeof mapLayer | null>(null);
+  const back = useRef<{ layer: typeof mapLayer; ix: FieldIndex } | null>(null);
   useEffect(() => {
-    if (!WATER_IX.includes(activeIndex)) { back.current = mapLayer; setMapLayer(mapLayerForIndex("ndmi")); setIndexLayerVisible(true); }
-    return () => { if (back.current) setMapLayer(back.current); };
+    if (!WATER_IX.includes(activeIndex)) { back.current = { layer: mapLayer, ix: activeIndex }; setActiveIndex("ndmi"); setMapLayer(mapLayerForIndex("ndmi")); setIndexLayerVisible(true); }
+    return () => { if (back.current) { setActiveIndex(back.current.ix); setMapLayer(back.current.layer); } };
   }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pickWater = (k: FieldIndex) => { setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); };
+  const pickWater = (k: FieldIndex) => { setActiveIndex(k); setMapLayer(mapLayerForIndex(k)); setIndexLayerVisible(true); };
   const mapIndex = indexLayerVisible ? { ix: activeIndex, date: activeObservation?.index === activeIndex ? activeObservation.date : null, shares: activeObservation?.index === activeIndex ? activeObservation.class_shares ?? null : null } : null;
 
   if (plan.loading) return <Spinner />;
@@ -299,7 +299,7 @@ export function IrrigationPage({ field }: { field: FieldT }) {
       ]} />
       {sub === "today" && <>
       <RootZone days={[...p.history.slice(-7), ...p.forecast]} today={p.today} tawMm={p.soil.taw_mm} rawMm={p.soil.raw_mm} rootDepthM={p.config.root_depth_m}
-        soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} mapIndex={mapIndex} choices={WATER_IX} onPick={pickWater} />
+        soil={field.soil_type} crop={p.config.crop} seed={field.id} todayNote={{ label: st.label, tone: st.tone, text: advice }} mapIndex={mapIndex} choices={WATER_IX} onPick={pickWater} blue />
       <IrrigationSummary p={p} canLog={can("operations:write")} canSet={can("fields:write")} onLog={() => setLogOpen(true)} onSettings={() => setCfgOpen(true)} />
       </>}
 

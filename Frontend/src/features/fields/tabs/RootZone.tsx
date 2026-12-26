@@ -27,7 +27,7 @@ export type RzDay = { date: string; depletion: number; soil_water_pct: number; f
 /** The water index shown on the map (NDWI, NDMI…), its picture's date and the field's share in each class: the
  *  profile then speaks the map's colours and classes (the roots keep their shape; only their colours follow). */
 export type RzMapIndex = { ix: FieldIndex; date?: string | null; shares?: number[] | null };
-type Props = { mapIndex?: RzMapIndex | null; /** indices offered as buttons on the map card (irrigation: water) */ choices?: FieldIndex[]; onPick?: (ix: FieldIndex) => void; days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
+type Props = { mapIndex?: RzMapIndex | null; /** indices offered as buttons on the map card (irrigation: water) */ choices?: FieldIndex[]; onPick?: (ix: FieldIndex) => void; /** draw water in blue (not the map's classes) */ blue?: boolean; days: RzDay[]; today: string; tawMm: number; rawMm: number; rootDepthM: number; soil: string; crop: string; seed?: string;
   /** the plan's advice for today (shown while today is on screen) */
   todayNote?: { label: string; tone: string; text: string } };
 
@@ -233,13 +233,14 @@ const WATER_WORD: Partial<Record<FieldIndex, [string, string]>> = {
   mndwi: ["Water on the surface: ponding or over-irrigation", "ماء على السطح: تجمّع أو ري زائد"],
 };
 
-export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote, mapIndex, choices, onPick }: Props) {
+export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, seed, todayNote, mapIndex, choices, onPick, blue }: Props) {
   const mx = mapScale(mapIndex);
+  const tint = blue ? null : mx; // the profile's colours
   const cf = useClassFilter();
   const onMap = mx && cf.ix === mx.ix ? cf.colors : [];
   const ar = currentLang() === "ar";
   /** colour of water in the roots / soil: the map's class colours when a water index is on the map, else the default blues */
-  const wCol = (u: number) => (mx ? mx.color(u) : waterBlue(u));
+  const wCol = (u: number) => (tint ? tint.color(u) : waterBlue(u));
   const start = Math.max(0, days.findIndex((d) => d.date === today) >= 0 ? days.findIndex((d) => d.date === today) : days.findIndex((d) => d.forecast) - 1);
   const [idx, setIdx] = useState(start < 0 ? days.length - 1 : start);
   const [playing, setPlaying] = useState(false);
@@ -288,13 +289,13 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
     e.preventDefault();
     setPinned((p) => { const cur = p ?? focus ?? -1; return Math.max(0, Math.min(N - 1, cur + (e.key === "ArrowDown" ? 1 : -1))); });
   };
-  const soilHue = (w: number) => (mx ? mx.color(w) : mix("#C2410C", "#0E7490", w));
+  const soilHue = (w: number) => (tint ? tint.color(w) : mix("#C2410C", "#0E7490", w));
   /** a depth layer shows its map class on the map (the class filter): again shows every class */
   /** a water fraction's class of the map's index, picked on the map (again: cleared) */
-  const pickClass = (w: number) => { if (mx) toggleClass(mx.ix, mx.color(w), mx.classes.map((c) => c.color)); };
+  const pickClass = (w: number) => { if (mx && !blue) toggleClass(mx.ix, mx.color(w), mx.classes.map((c) => c.color)); };
   // the stress colours take the map index's class colours, so the same colour means the same class on both
-  const pillStyle = (w: number) => (mx ? { background: mx.color(w), color: readableOn(mx.color(w)) } : undefined);
-  const meterScale = mx ? { ramp: mx.ramp, lo: mx.color(0), hi: mx.color(1) } : undefined;
+  const pillStyle = (w: number) => (tint ? { background: tint.color(w), color: readableOn(tint.color(w)) } : undefined);
+  const meterScale = tint ? { ramp: tint.ramp, lo: tint.color(0), hi: tint.color(1) } : undefined;
   const showOnMap = (i: number) => { if (mx && i < N) toggleClass(mx.ix, mx.color(layers[i].water), mx.classes.map((c) => c.color)); };
   const stressHue = (w: number) => ({ ok: "#12B76A", mild: "#EAAA08", moderate: "#F97316", severe: "#D92D20" })[state(w)];
   const dayLabel = (d: RzDay) => new Date(d.date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -305,9 +306,15 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         <div className="rz-tools" role="toolbar" aria-label="Root zone view">
           <div className="rz-seg" role="radiogroup" aria-label="Show">
             {([["roots", <Sprout key="i" size={13} />, "Water in roots"], ["soil", <Layers key="i" size={13} />, "Soil moisture"], ["stress", <TriangleAlert key="i" size={13} />, "Stress"]] as const).map(([v, icon, label]) => (
-              <button key={v} type="button" role="radio" aria-checked={view === v} title={label} onClick={() => setView(v)}>{icon}<span>{label}</span></button>
+              <button key={v} type="button" role="radio" aria-checked={view === v} title={label} aria-label={label} onClick={() => setView(v)}>{icon}</button>
             ))}
           </div>
+          {choices && onPick && mapIndex && (
+            <div className="rz-seg rz-seg--ix" role="radiogroup" aria-label={ar ? "مؤشر الماء على الخريطة" : "Water index on the map"}>
+              {choices.map((k) => <button key={k} type="button" role="radio" aria-checked={mapIndex.ix === k} onClick={() => onPick(k)}
+                title={WATER_WORD[k] ? (ar ? WATER_WORD[k]![1] : WATER_WORD[k]![0]) : undefined}>{INDEX_INFO[k].label}</button>)}
+            </div>
+          )}
           <button type="button" className="rz-tool" aria-pressed={flow} title="Water flow" aria-label="Water flow" onClick={() => setFlow((x) => !x)}><Droplets size={14} /></button>
           <button type="button" className="rz-tool" aria-pressed={labels} title="Depth labels" aria-label="Depth labels" onClick={() => setLabels((x) => !x)}><Ruler size={14} /></button>
         </div>
@@ -419,7 +426,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
                     {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={wCol(x.u)} stopOpacity={x.u > 0.02 ? Math.min(1, 0.6 + x.u * 0.4) : 0} />)}
                   </linearGradient>
                   <linearGradient id="rz-photo-glow" x1="0" y1={g0} x2="0" y2={H} gradientUnits="userSpaceOnUse">
-                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={mx ? mx.color(x.u) : "#0EA5E9"} stopOpacity={Math.max(0, (x.u - 0.4) * 1.1)} />)}
+                    {us.map((x, i) => <stop key={i} offset={(x.y - g0) / (H - g0)} stopColor={tint ? tint.color(x.u) : "#0EA5E9"} stopOpacity={Math.max(0, (x.u - 0.4) * 1.1)} />)}
                   </linearGradient>
                 </defs>
                 <rect x="0" y="0" width={W} height={H} fill="url(#rz-photo-glow)" mask="url(#rz-photomask-wide)" filter="url(#rz-glow)" className="rz-water-glow" />
@@ -433,7 +440,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               const MASK = PHOTO ? "url(#rz-photomask)" : "url(#rz-rootmask)";
               return (
                 <g key={l.i} clipPath={`url(#rz-band-${l.i})`}>
-                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={mx ? mx.color(u) : "#0EA5E9"} mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className={flow ? "rz-water-glow" : undefined} style={{ opacity: (u - 0.4) * 1.1 }} />}
+                  {u > 0.4 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={tint ? tint.color(u) : "#0EA5E9"} mask={PHOTO ? "url(#rz-photomask-wide)" : "url(#rz-rootmask-wide)"} filter="url(#rz-glow)" className={flow ? "rz-water-glow" : undefined} style={{ opacity: (u - 0.4) * 1.1 }} />}
                   {u > 0.02 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill={wCol(u)} mask={MASK} style={{ opacity: 0.18 + u * 0.72 }} className="rz-water" />}
                   {flow && u >= 0.2 && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="url(#rz-flow)" mask={MASK} style={{ opacity: 0.15 + u * 0.45 }} className="rz-flow" />}
                   {active === l.i && <rect x="0" y={l.top} width={W} height={l.bottom - l.top} fill="#fff" mask={MASK} opacity=".28" />}
@@ -456,7 +463,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
                 <rect x={W - 30} y={l.top + 1} width="30" height={Math.max(0, l.bottom - l.top - 2)} role="button" tabIndex={0}
                   aria-pressed={pinned === l.i} aria-label={l.deep ? "Below the roots" : `${num(l.topM, 2)}–${num(l.bottomM, 2)} m · ${STATE_LABEL[state(l.water)]}`}
                   className={`rz-edge rz-edge--${l.deep ? "deep" : state(l.water)} ${active === l.i || (!l.deep && onMap.includes(mx?.color(l.water) ?? "")) ? "is-on" : ""}`}
-                  style={mx && !l.deep ? { fill: mx.color(l.water) } : undefined}
+                  style={tint && !l.deep ? { fill: tint.color(l.water) } : undefined}
                   onMouseEnter={() => setFocus(l.i)} onMouseLeave={() => setFocus(null)} onClick={() => { pick(l.i); showOnMap(l.i); }}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(l.i); } }} />
                 {labels && !l.deep && (
@@ -470,7 +477,7 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
               </g>
             ))}
           </g>
-          <text x={W - 15} y={(PHOTO ? 14 : GROUND) - 6} className="rz-edge-label" textAnchor="middle">{mx ? mx.label : "Stress"}</text>
+          <text x={W - 15} y={(PHOTO ? 14 : GROUND) - 6} className="rz-edge-label" textAnchor="middle">{tint ? tint.label : "Stress"}</text>
         </svg>
 
         <div className="rz-legend" aria-label="Legend">
@@ -478,12 +485,12 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
             <span>Root water uptake (Ks)</span>
             <div className="rz-legend-row">
               <button type="button" aria-pressed={emph === "low"} onClick={() => setEmph((e) => (e === "low" ? null : "low"))} title="Show the layers where roots get little water">Low</button>
-              <i style={{ background: mx ? mx.ramp : "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} />
+              <i style={{ background: tint ? tint.ramp : "linear-gradient(90deg, #D3C9B6, #0EA5E9, #0369A1)" }} />
               <button type="button" aria-pressed={emph === "high"} onClick={() => setEmph((e) => (e === "high" ? null : "high"))} title="Show the layers where roots drink freely">High</button>
             </div>
           </>) : view === "soil" ? (<>
             <span>Soil moisture</span>
-            <div className="rz-legend-row"><small>Dry</small><i style={{ background: mx ? mx.ramp : "linear-gradient(90deg, #C2410C, #0E7490)" }} /><small>Wet</small></div>
+            <div className="rz-legend-row"><small>Dry</small><i style={{ background: tint ? tint.ramp : "linear-gradient(90deg, #C2410C, #0E7490)" }} /><small>Wet</small></div>
           </>) : (<>
             <span>Water stress</span>
             <div className="rz-legend-row rz-legend-chips">{(["ok", "mild", "moderate", "severe"] as const).map((x) => <small key={x}><b className={`rz-dot rz-dot--${x}`} />{STATE_LABEL[x]}</small>)}</div>
@@ -492,12 +499,6 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
         {/* the map's classes: the same colours, the field's share in each; a class (or a depth layer) shows only it on the map */}
         {mx && (
           <div className="rz-mapix" aria-label={ar ? "الفئات على الخريطة" : "Classes on the map"}>
-            {choices && onPick && (
-              <span className="rz-mapix-pick" role="radiogroup" aria-label={ar ? "مؤشر الماء على الخريطة" : "Water index on the map"}>
-                {choices.map((k) => <button key={k} type="button" role="radio" aria-checked={mx.ix === k} onClick={() => onPick(k)}
-                  title={WATER_WORD[k] ? (ar ? WATER_WORD[k]![1] : WATER_WORD[k]![0]) : undefined}>{INDEX_INFO[k].label}</button>)}
-              </span>
-            )}
             <span className="rz-mapix-t">{ar ? "على الخريطة" : "On the map"} · <b>{mx.label}</b>{mx.date ? ` · ${new Date(mx.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
             <IndexScale ix={mx.ix} interactive className="rz-mapix-scale" />
             {mx.shares && mx.shares.length === mx.classes.length && (
