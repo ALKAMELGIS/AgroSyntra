@@ -23,12 +23,13 @@ def test_locations_side_by_side(client, make_account):
     bad = client.post(f"{BASE}/fields", headers=a.h, json={"name": "Bad", "geometry": FIELD}).json()
     client.post(f"{BASE}/fields", headers=b.h, json={"name": "Theirs", "geometry": FIELD})
     today = date.today()
+    soon = min(today + timedelta(days=6), date(today.year, 12, 31))  # still this year: the cost counts in cost_this_year
     with SessionLocal() as db:
         for i, d in enumerate((40, 30, 20, 10, 0)):
             db.add(IndexObservation(org_id=a.org_id, field_id=good["id"], scene_id=f"G{i}", acquired_on=today - timedelta(days=d), index="ndvi", mean=0.60 + 0.01 * i, valid_fraction=0.9))
             db.add(IndexObservation(org_id=a.org_id, field_id=bad["id"], scene_id=f"B{i}", acquired_on=today - timedelta(days=d), index="ndvi", mean=0.70 - 0.04 * i, valid_fraction=0.9))
         db.add(Operation(org_id=a.org_id, field_id=bad["id"], kind="spraying", status="planned", planned_date=today - timedelta(days=4)))
-        db.add(Operation(org_id=a.org_id, field_id=good["id"], kind="harvest", status="planned", planned_date=today + timedelta(days=6), cost=300, currency="USD"))
+        db.add(Operation(org_id=a.org_id, field_id=good["id"], kind="harvest", status="planned", planned_date=soon, cost=300, currency="USD"))
         db.add(AgentRecommendation(org_id=uuid.UUID(a.org_id), field_id=uuid.UUID(bad["id"]), location_id=bad["location_id"], kind="irrigation", text="Irrigate 25 mm"))
         db.commit()
     r = client.get(f"{BASE}/locations", headers=a.h).json()
