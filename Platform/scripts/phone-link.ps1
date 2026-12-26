@@ -8,6 +8,7 @@
 # Started hidden by start-all.ps1 (one copy). Log: .local\logs\phone-link.log
 param([int]$Port = 5180)
 $ErrorActionPreference = 'Stop'
+$env:npm_config_yes = 'true'  # npm / npx never stop to ask a question nobody sees (this script runs hidden)
 $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is many times slower with its progress bar
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # Platform\scripts -> the project folder
 Set-Location $root
