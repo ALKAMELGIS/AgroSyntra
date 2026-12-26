@@ -19,7 +19,12 @@ run_once() {
   stamp=$(date -u +%Y%m%d-%H%M)
   mkdir -p "$DEST/db" "$DEST/storage"
   tmp="$DEST/db/.agrosyntra-$stamp.dump.part"
-  pg_dump -Fc -Z 6 -f "$tmp"
+  # the database the API uses (a local PostgreSQL or a managed one such as Supabase), else the PG* variables
+  if [ -n "${DATABASE_URL:-}" ] && [ "${DATABASE_URL#sqlite}" = "$DATABASE_URL" ]; then
+    pg_dump -Fc -Z 6 -f "$tmp" -d "$(printf '%s' "$DATABASE_URL" | sed 's#^postgresql+[a-z0-9]*://#postgresql://#')"
+  else
+    pg_dump -Fc -Z 6 -f "$tmp"
+  fi
   pg_restore --list "$tmp" > /dev/null          # the dump must be readable before it replaces anything
   mv "$tmp" "$DEST/db/agrosyntra-$stamp.dump"
   if [ -d "$STORAGE" ]; then

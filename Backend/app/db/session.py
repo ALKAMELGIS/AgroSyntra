@@ -16,7 +16,9 @@ def make_engine(url: str):
         eng = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
         event.listen(eng, "connect", sqlite_support.on_connect)
         return eng
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=20, connect_args={"connect_timeout": 8})
+    s = get_settings()
+    return create_engine(url, pool_pre_ping=True, pool_size=s.db_pool_size, max_overflow=s.db_max_overflow,
+                         connect_args={"connect_timeout": 8})
 
 
 engine = make_engine(get_settings().database_url)

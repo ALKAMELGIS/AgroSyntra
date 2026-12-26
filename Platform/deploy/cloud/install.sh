@@ -11,7 +11,14 @@ export DEBIAN_FRONTEND=noninteractive
 env_get() { grep -m1 "^$1=" .env | cut -d= -f2- || true; }
 
 missing=()
-for p in postgresql postgresql-16-postgis-3 python3-venv python3-dev build-essential caddy rsync curl git; do
+# a managed database (DATABASE_URL set in .env to a host other than this machine, e.g. Supabase): no local PostgreSQL,
+# only a client as new as that server (backups use its pg_dump)
+DB_URL=$(env_get DATABASE_URL)
+EXTERNAL_DB=0
+case "$DB_URL" in postgresql*) case "$DB_URL" in *@127.0.0.1*|*@localhost*) ;; *) EXTERNAL_DB=1 ;; esac ;; esac
+PKGS="python3-venv python3-dev build-essential caddy rsync curl git"
+[ "$EXTERNAL_DB" = 1 ] || PKGS="postgresql postgresql-16-postgis-3 $PKGS"
+for p in $PKGS; do
   dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
 done
 if [ ${#missing[@]} -gt 0 ]; then apt-get update -qq && apt-get install -y -qq "${missing[@]}" >/dev/null; fi
@@ -24,7 +31,18 @@ install -d -o agrosyntra -g agrosyntra /var/lib/agrosyntra /var/lib/agrosyntra/s
 install -d -m 755 /var/www/agrosyntra /var/www/agrosyntra/app /var/www/agrosyntra/site
 install -d -m 700 /var/backups/agrosyntra
 
+if [ "$EXTERNAL_DB" = 1 ]; then
+  if ! command -v pg_dump >/dev/null || [ "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -lt 17 ]; then
+    install -d /usr/share/postgresql-common/pgdg
+    curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    . /etc/os-release
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list
+    apt-get update -qq && apt-get install -y -qq postgresql-client-17 >/dev/null
+  fi
+fi
+
 # the database: one role and one database, PostGIS on; the password is the one setup.sh wrote into .env
+if [ "$EXTERNAL_DB" = 0 ]; then
 PW=$(env_get POSTGRES_PASSWORD)
 [ -n "$PW" ] || { echo "POSTGRES_PASSWORD missing in .env"; exit 1; }
 systemctl enable --now postgresql >/dev/null
@@ -33,6 +51,7 @@ psql_root() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtA "$@"; }
 [ "$(psql_root -c "select 1 from pg_database where datname='agrosyntra'")" = "1" ] || runuser -u postgres -- createdb -O agrosyntra agrosyntra
 psql_root -d agrosyntra -c "create extension if not exists postgis" >/dev/null
 grep -q '^DATABASE_URL=' .env || echo "DATABASE_URL=postgresql+psycopg://agrosyntra:$PW@127.0.0.1:5432/agrosyntra" >> .env
+fi
 grep -q '^STORAGE_DIR=' .env || echo "STORAGE_DIR=/var/lib/agrosyntra/storage" >> .env
 
 # services, timers and the web server

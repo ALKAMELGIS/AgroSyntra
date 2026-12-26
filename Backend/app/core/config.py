@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     local_owner: bool = True
     # empty → SQLite file in the storage folder (nothing to install). Servers: postgresql+psycopg://user:pass@host:5432/agrosyntra
     database_url: str = ""
+    # connections each API worker keeps open (a managed database's pooler has a cap: Supabase Nano 15 per pooler)
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
 
     jwt_secret: str = Field(default="change-me-in-production-please-32+chars")
     jwt_algorithm: str = "HS256"
