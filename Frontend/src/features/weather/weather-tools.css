@@ -372,3 +372,23 @@
   .gis-controls .wt-rail .wt-rail-btn:hover, .gis-controls .wt-rail .wt-rail-btn:active { background: var(--surface-sunken); transform: none; }
   .gis-controls .wt-rail-close:hover { background: var(--surface-sunken); }
 }
+
+/* ── the weather layer's key (design B): a small pill at the bottom start, above the map legend; the same on every
+ *    screen (the layer's name shows from tablets up). The opacity slider opens inside it. */
+.wt-key { display: none !important; }
+.wx-legends > .wt-keyb { order: -1; }
+.wt-keyb { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 4px 0 10px; border-radius: 16px; pointer-events: auto;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); font-size: 11.5px; white-space: nowrap; }
+.wt-keyb.is-free { position: absolute; left: 12px; bottom: 64px; z-index: 8; }
+.wt-keyb-name { font-weight: 600; }
+.wt-keyb-scale { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wt-keyb-bar { display: block; width: 72px; height: 6px; border-radius: 3px; }
+.wt-keyb-btn { flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface-sunken); color: var(--text-2); cursor: pointer; }
+.wt-keyb-btn[aria-expanded="true"] { color: var(--text); }
+.wt-keyb-range { width: 84px; accent-color: var(--text); }
+.wt-keyb.is-opa .wt-keyb-scale { display: none; }
+@media (max-width: 720px) { .wt-keyb-name { display: none; } .wt-keyb { height: 30px; gap: 6px; font-size: 11px; } .wt-keyb-bar { width: 56px; } }
+@media (pointer: coarse) { .wt-keyb-btn { width: 28px; height: 28px; } }
+/* in the legend stack: the open legend card on top, then the weather key, then the legend's icon */
+.wx-legends > .wt-keyb { order: 1; } .wx-legends > .wx-legend-btn { order: 2; }

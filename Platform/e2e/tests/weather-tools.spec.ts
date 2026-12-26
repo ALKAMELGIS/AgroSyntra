@@ -118,7 +118,7 @@ for (const lang of ["en", "ar"] as const) {
       // and clear of every control on the map: the chips at the top, the rails, the date strip, the legends
       const hits = await page.evaluate(() => {
         const c = document.querySelector("[data-testid=wt-point-card]")!.getBoundingClientRect();
-        return [...document.querySelectorAll<HTMLElement>(".fmc, .gis-controls, .wt-rail, .wt-key, .ixd-strip, .ixd-legend, .ixd-bar, .gis-legend, .vramp-v, .asst-fab, .wt-hint-pick")]
+        return [...document.querySelectorAll<HTMLElement>(".fmc, .gis-controls, .wt-rail, .wt-key, .wt-keyb, .ixd-strip, .ixd-legend, .ixd-bar, .gis-legend, .vramp-v, .asst-fab, .wt-hint-pick")]
           .filter((o) => { const r = o.getBoundingClientRect(); return r.width && r.height && Math.min(c.right, r.right) - Math.max(c.left, r.left) > 1 && Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top) > 1; })
           .map((o) => o.className.toString().slice(0, 30));
       });

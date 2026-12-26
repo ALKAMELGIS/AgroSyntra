@@ -24,15 +24,15 @@ const ICON: Record<LayerId, LucideIcon> = { temperature: Thermometer, wind: Wind
 /** each layer's own hue: the icon's colour in the rail, its fill when chosen */
 const HUE: Record<LayerId, string> = { temperature: "#E4572E", wind: "#7B5EA7", rain: "#2E7FC0", clouds: "#7D8790", humidity: "#2B9FB5", pressure: "#5B4FB8", et0: "#C98A04", heat: "#D9480F", frost: "#3B82C4", disease: "#3E8E41", spray: "#C2410C" };
 /** the key's bar: low at the bottom, high at the top */
-function keyRamp(d: LayerDef, lo?: number, hi?: number): string {
+function keyRamp(d: LayerDef, lo?: number, hi?: number, dir = "0deg"): string {
   if (d.stops) { // the part of the fixed scale the view spans, so the key's colours are the map's
     const a = lo ?? d.stops[0][0], b = hi ?? d.stops[d.stops.length - 1][0];
     const c = Array.from({ length: 7 }, (_, i) => `rgb(${scaleColor(d.stops!, a + ((b - a) * i) / 6).join(",")})`);
-    return `linear-gradient(0deg, ${c.join(", ")})`;
+    return `linear-gradient(${dir}, ${c.join(", ")})`;
   }
-  if (d.pair) return `linear-gradient(0deg, ${d.pair[1]}, #F2F2EE 50%, ${d.pair[0]})`;
+  if (d.pair) return `linear-gradient(${dir}, ${d.pair[1]}, #F2F2EE 50%, ${d.pair[0]})`;
   const c = d.legend.map(([x]) => x).filter((x) => x !== "transparent");
-  return `linear-gradient(0deg, ${(c.length > 1 ? c : ["#F2F4F2", ...c]).join(", ")})`;
+  return `linear-gradient(${dir}, ${(c.length > 1 ? c : ["#F2F4F2", ...c]).join(", ")})`;
 }
 /** The point tool's own mark: a map pin with a small sun beside it — "the weather here". */
 const PinWeatherIcon = () => (
@@ -123,6 +123,47 @@ export function WeatherTools({ map, fields, pickRef }: {
   // click on the field only while the point tool is off — the two never share a click
   const pinField = pin ? fields.find((f) => inField(f, pin.lon, pin.lat)) : undefined;
 
+
+  // the layer's key (design B): a small pill at the bottom start, just above the map legend — never by the buttons
+  const [keyHost, setKeyHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!host || !live) { setKeyHost(null); return; }
+    const find = () => setKeyHost(host.closest(".ws-map-canvas")?.querySelector<HTMLElement>(":scope > .wx-legends") ?? null);
+    find(); const t = window.setTimeout(find, 400);
+    return () => window.clearTimeout(t);
+  }, [host, live]);
+  const keyPill = live ? (() => {
+    const d = layerOf(saved.layer);
+    const Icon = ICON[d.id];
+    const ex = layerState.extremes ?? [];
+    const hi = ex.find((e) => e.hi)?.v, lo = ex.find((e) => !e.hi)?.v;
+    const dec = d.unit === "mm/h" ? 1 : 0;
+    const u = d.unit === "°C" ? "°" : "";
+    const right = hi != null ? `${hi.toFixed(dec)}${u}` : L(...(d.legend[d.legend.length - 1].slice(1) as [string, string]));
+    const left = lo != null ? `${lo.toFixed(dec)}${u}` : "";
+    return (
+      <span className={`wt-keyb${opa ? " is-opa" : ""}${keyHost ? "" : " is-free"}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
+        <Icon size={14} strokeWidth={2} aria-hidden style={{ color: HUE[d.id] }} />
+        <span className="wt-keyb-name">{L(d.en, d.ar)}</span>
+        <span className="wt-keyb-scale" dir="ltr">
+          {left && <span className="num">{left}</span>}
+          <i className="wt-keyb-bar" style={{ background: keyRamp(d, lo, hi, "90deg") }} />
+          <span className="num">{right}{d.unit && d.unit !== "°C" ? ` ${d.unit}` : d.unit === "°C" ? "C" : ""}</span>
+        </span>
+        {opa && (
+          <input type="range" min={20} max={100} step={5} value={Math.round(saved.style.opacity * 100)} data-testid="wt-opacity" autoFocus className="wt-keyb-range"
+            aria-label={L("Layer opacity", "شفافية الطبقة")} aria-valuetext={`${Math.round(saved.style.opacity * 100)} %`}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpa(false); } }}
+            onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: +e.target.value / 100 } })} />
+        )}
+        <button type="button" className="wt-keyb-btn" data-testid="wt-opacity-btn" aria-expanded={opa} onClick={() => setOpa((o) => !o)}
+          aria-label={L("Layer opacity", "شفافية الطبقة")} title={`${L("Layer opacity", "شفافية الطبقة")} · ${Math.round(saved.style.opacity * 100)} %`}>
+          <Droplet size={13} aria-hidden />
+        </button>
+      </span>
+    );
+  })() : null;
+
   const buttons = (
     <>
       <span className="wt-rail-anchor">
@@ -131,33 +172,6 @@ export function WeatherTools({ map, fields, pickRef }: {
           aria-label={L("Live weather on the fields", "الطقس المباشر على الحقول")} title={L("Weather layers", "طبقات الطقس")}>
           <CloudSun size={16} />{live && <i className="wt-on-dot" aria-hidden />}
         </button>
-        {live && (() => {
-          const d = layerOf(saved.layer);
-          const ex = layerState.extremes ?? [];
-          const hi = ex.find((e) => e.hi)?.v, lo = ex.find((e) => !e.hi)?.v;
-          const dec = d.unit === "mm/h" ? 1 : 0;
-          const u = d.unit === "°C" ? "°" : "";
-          const top = hi != null ? `${hi.toFixed(dec)}${u}` : L(...(d.legend[d.legend.length - 1].slice(1) as [string, string]));
-          const bottom = lo != null ? `${lo.toFixed(dec)}${u}` : "";
-          return (
-            <span className={`wt-key${rail ? " is-beside-rail" : ""}`} data-testid="wt-legend" data-layer={d.id} title={`${L(d.en, d.ar)} — ${L(d.ruleEn, d.ruleAr)}`} data-no-i18n>
-              <span className="wt-key-labels num" dir="ltr"><b>{top}</b>{d.unit && <small>{d.unit}</small>}<b>{bottom}</b></span>
-              <i className="wt-key-bar" style={{ background: keyRamp(d, lo, hi) }} />
-              <span className={`wt-opacity${opa ? " is-open" : ""}`}>
-                <button type="button" className="wt-opacity-btn" data-testid="wt-opacity-btn" aria-expanded={opa} onClick={() => setOpa((o) => !o)}
-                  aria-label={L("Layer opacity", "شفافية الطبقة")} title={`${L("Layer opacity", "شفافية الطبقة")} · ${Math.round(saved.style.opacity * 100)} %`}>
-                  <Droplet size={14} aria-hidden />
-                </button>
-                {opa && (
-                  <input type="range" min={20} max={100} step={5} value={Math.round(saved.style.opacity * 100)} data-testid="wt-opacity" autoFocus
-                    aria-label={L("Layer opacity", "شفافية الطبقة")} aria-valuetext={`${Math.round(saved.style.opacity * 100)} %`}
-                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpa(false); } }}
-                    onChange={(e) => save({ ...saved, style: { ...saved.style, opacity: +e.target.value / 100 } })} />
-                )}
-              </span>
-            </span>
-          );
-        })()}
         {(() => {
           const sheet = (<>
         {rail && <button type="button" className="wt-rail-scrim" aria-label={L("Close weather layers", "إغلاق طبقات الطقس")} onClick={() => setRail(false)} />}
@@ -198,8 +212,10 @@ export function WeatherTools({ map, fields, pickRef }: {
   return (
     <>
       {buttons}
+      {keyPill && keyHost && createPortal(keyPill, keyHost)}
       {createPortal(
         <div className="wt-root" data-no-i18n>
+          {keyPill && !keyHost && keyPill}
           {live && map && <WeatherLayer key={reload} map={map} layer={saved.layer} model={model} style={saved.style} onState={setLayerState} />}
           {pins.map((p) => { const q = map!.project([p.lon, p.lat]); return (
             <button key={p.id} type="button" className={`wt-pin ${p.id === activePin ? "is-active" : ""}`} style={{ left: q.x, top: q.y }} onClick={() => setActivePin(p.id)}

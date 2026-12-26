@@ -3,7 +3,6 @@ import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { num } from "@/lib/format";
 import { currentLang } from "@/lib/i18n";
-import { IndexScale } from "@/gis/IndexScale";
 import { toggleClass, useClassFilter } from "@/gis/classFilter";
 import { INDEX_INFO, indexClasses, type FieldIndex } from "../indices";
 import "./rootzone.css";
@@ -505,15 +504,36 @@ export function RootZone({ days, today, tawMm, rawMm, rootDepthM, soil, crop, se
           </>)}
         </div>
         {/* the map's classes: the same colours, the field's share in each; a class (or a depth layer) shows only it on the map */}
-        {mx && (
-          <div className="rz-mapix" aria-label={ar ? "الفئات على الخريطة" : "Classes on the map"}>
-            <span className="rz-mapix-t">{ar ? "على الخريطة" : "On the map"} · <b>{mx.label}</b>{mx.date ? ` · ${new Date(mx.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
-            <IndexScale ix={mx.ix} interactive className="rz-mapix-scale" />
-            {mx.shares && mx.shares.length === mx.classes.length && (
-              <span className="rz-mapix-shares num" dir="ltr">{mx.shares.map((v, i) => <small key={i} className={onMap.includes(mx.classes[i].color) ? "is-on" : undefined}>{Math.round(v * 100)}%</small>)}</span>
-            )}
-          </div>
-        )}
+        {mx && (() => {
+          // design 2: the bar in the field's real shares (each colour as wide as its part of the field), then each class
+          // named with its share; a class is a button that shows only it on the map
+          const sh = mx.shares && mx.shares.length === mx.classes.length ? mx.shares : null;
+          const pick = (c: string) => toggleClass(mx.ix, c, mx.classes.map((k) => k.color));
+          // class names, or their value ranges when two classes share a name (equal steps can fall in one named band)
+          const names = mx.classes.map((c) => (ar ? c.ar : c.en).split(" · ")[0]);
+          const f2 = (v: number) => (Math.round(v * 100) / 100).toString();
+          const label = new Set(names).size === names.length ? names
+            : mx.classes.map((c) => (c.lo == null ? `< ${f2(c.hi!)}` : c.hi == null ? `≥ ${f2(c.lo)}` : `${f2(c.lo)}–${f2(c.hi)}`));
+          return (
+            <div className="rz-mapix" aria-label={ar ? "الفئات على الخريطة" : "Classes on the map"}>
+              <span className="rz-mapix-t"><b>{mx.label}</b> {ar ? "على الخريطة" : "on the map"}{mx.date ? <span> · {new Date(mx.date).toLocaleDateString(ar ? "ar" : undefined, { day: "numeric", month: "short" })}</span> : null}</span>
+              <span className="rz-mapix-bar" dir="ltr">
+                {mx.classes.map((c, i) => <i key={i} className={onMap.includes(c.color) ? "is-on" : undefined} style={{ background: c.color, flexGrow: sh ? Math.max(sh[i], 0) : 1 }} />)}
+              </span>
+              <span className="rz-mapix-list">
+                {mx.classes.map((c, i) => {
+                  const v = sh ? Math.round(sh[i] * 100) : null;
+                  return (
+                    <button key={i} type="button" className={`${v === 0 ? "is-zero" : ""}${onMap.includes(c.color) ? " is-on" : ""}`} aria-pressed={onMap.includes(c.color)} onClick={() => pick(c.color)}
+                      title={ar ? "اعرض هذه الفئة فقط على الخريطة" : "Show only this class on the map"}>
+                      <i style={{ background: c.color }} /><span dir="ltr">{label[i]}</span>{v != null && <b className="num">{v}%</b>}
+                    </button>
+                  );
+                })}
+              </span>
+            </div>
+          );
+        })()}
         {/* the layer under the pointer / tapped */}
         {f && (
           <div className={`rz-tip ${pinned != null ? "is-pinned" : ""}`} style={{ top: `${((f.top + f.bottom) / 2 / H) * 100}%` }} role="status">

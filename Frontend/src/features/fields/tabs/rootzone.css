@@ -183,3 +183,26 @@ button.rz-pill.is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px current
   .rz-tools::-webkit-scrollbar { display: none; }
   .rz-tools .rz-tool { flex: none; }
 }
+
+/* the map's classes in the profile (design 2): small and the same on every screen — a title line, a 8px bar in the
+   field's real shares, the classes named with their share (a zero share is faint); a class shows only it on the map */
+.rz-mapix, .rz .rz-mapix { position: static; inset: auto; margin: 10px 12px 12px; min-width: 0; padding: 0; border-radius: 0; background: none; backdrop-filter: none; color: var(--text); font-size: 12px; gap: 6px; }
+.rz-mapix-t { color: var(--text-3); font-size: 11.5px; } .rz-mapix-t b { color: var(--text); font-weight: 600; }
+.rz-mapix-bar { display: flex; gap: 2px; height: 8px; }
+.rz-mapix-bar i { min-width: 3px; border-radius: 2px; transition: opacity var(--motion-fast, .15s); }
+.rz-mapix-bar i:first-child { border-radius: 4px 2px 2px 4px; } .rz-mapix-bar i:last-child { border-radius: 2px 4px 4px 2px; }
+.rz-mapix:has(.rz-mapix-list .is-on) .rz-mapix-bar i:not(.is-on) { opacity: .3; }
+.rz-mapix-list { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.rz-mapix-list button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; cursor: pointer; font-size: 11.5px; color: var(--text-2); }
+.rz-mapix-list button i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.rz-mapix-list button b { font-weight: 600; color: var(--text); }
+.rz-mapix-list button.is-zero { color: var(--text-3); } .rz-mapix-list button.is-zero b { font-weight: 400; color: inherit; }
+.rz-mapix-list button.is-on { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.rz-mapix-list button:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+/* the stage is paper-white in both themes: the classes read in its own ink */
+.rz-stage .rz-mapix { --mx-ink: #1C241F; --mx-2: #4F5753; --mx-3: #9AA09C; color: var(--mx-ink); }
+.rz-stage .rz-mapix-t, .rz-stage .rz-mapix-list button.is-zero { color: var(--mx-3); }
+.rz-stage .rz-mapix-t b, .rz-stage .rz-mapix-list button b, .rz-stage .rz-mapix-list button.is-on { color: var(--mx-ink); }
+.rz-stage .rz-mapix-list button { color: var(--mx-2); }
+.rz-stage .rz-mapix-list button.is-zero b { color: var(--mx-3); }
+.rz-stage .rz-mapix-list button:focus-visible { outline-color: var(--mx-ink); }

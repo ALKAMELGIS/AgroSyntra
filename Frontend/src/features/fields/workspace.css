@@ -3030,7 +3030,7 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 @media (max-width: 520px) {
   /* !important: the dark theme's glass for floating panels is itself !important; a sheet you read must be solid */
   :root[data-theme] .wx .wx-detail { background: var(--surface) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .wx .wt-cards { --wt-top: calc(var(--wx-ph-top) + 96px); left: 12px; width: calc(100% - 76px); }
+  .wx .wt-cards { top: calc(var(--wx-ph-top) + 96px); max-height: calc(100% - var(--wx-ph-top) - 260px); left: 12px; width: calc(100% - 76px); }
 }
 /* Arabic: the chips run from the right, so the index chip closes the row at the left (it sat on the farm chip) */
 @media (max-width: 520px) { [dir="rtl"] .wx .fmc > .fmc-chip:first-child { right: auto; left: 12px; } }
