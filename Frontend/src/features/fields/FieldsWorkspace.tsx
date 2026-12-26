@@ -200,6 +200,7 @@ export default function FieldsWorkspace() {
   const [splitOn, setSplitOn] = useLocalState("ags.ws.split", typeof window === "undefined" || !window.matchMedia("(max-width: 860px)").matches);
 
   const all = useMemo(() => fields.data ?? [], [fields.data]);
+  const stages = useApi<{ fields: Record<string, FieldStage> }>("/fields-stage", [fields.data?.length], { cache: true });
   const selected = all.find((f) => f.id === fieldId) ?? null;
   // the open field's boundary changed: the date on show belonged to the old shape's analysis — pick again
   const geomSeen = useRef<string | null | undefined>(undefined);
@@ -393,11 +394,13 @@ export default function FieldsWorkspace() {
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openField = useCallback((id: string, tab?: FieldDetailTab) => {
+    // a field opens on the map's index (the pin and the list agree with its Status); a change inside it lasts while open
+    if (farmFill.index && fieldView(id).index && fieldView(id).index !== farmFill.index) setFieldView(id, { index: farmFill.index, scene_id: undefined, date: undefined, value: undefined });
     setDetailTab(tab);
     setFieldPanel("open");
     if (window.matchMedia("(max-width: 860px)").matches) setListOpen(false); // the drawer would cover the bottom sheet
     if (fieldId !== id) nav(`/fields/${id}`);
-  }, [fieldId, nav, setListOpen]);
+  }, [fieldId, nav, setListOpen, farmFill.index]);
   const closeField = useCallback(() => { setBulkSelected([]); setFieldPanel("closed"); nav("/fields"); }, [nav]);
   // a field opened by its address (Home, a notification, a shared link): on phones the list must not hide it
   useEffect(() => {
@@ -452,9 +455,10 @@ export default function FieldsWorkspace() {
       if (farmValue === "area") return { id: f.id, text: ha(f.area_ha) };
       return { id: f.id, text: f.crops[0]?.crop ?? "No crop" };
     }
-    if (fieldMapLabel === "name_area") return { id: f.id, text: f.name, sub: ha(f.area_ha) };
+    // a field whose stage bubble is on the map shows its name only: the area is in the bubble's pop-up
+    if (fieldMapLabel === "name_area") return { id: f.id, text: f.name, sub: stages.data?.fields[f.id]?.stage && INDEX_INFO[farmFill.index ?? "ndvi"]?.group === "vegetation" ? undefined : ha(f.area_ha) };
     return { id: f.id, text: fieldMapLabelText(f, fieldMapLabel) };
-  }), [scopeFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data, views]);
+  }), [scopeFields, fieldMapLabel, mapLayer, analysisOnMap, fieldId, farmValue, overview.data, views, stages.data, farmFill.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleCheck = (id: string) => setBulkSelected((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
   const toggleHidden = (ids: string[], hide: boolean) => setHidden((h) => (hide ? [...new Set([...h, ...ids])] : h.filter((x) => !ids.includes(x))));
@@ -607,7 +611,6 @@ export default function FieldsWorkspace() {
   };
   const fieldPlayCtl = { count: fieldPlay.count, preparing: fieldPlay.preparing, start: () => void playField() };
   // each field's reading of the filling index on the map's date, shown as a glass pin above its name
-  const stages = useApi<{ fields: Record<string, FieldStage> }>("/fields-stage", [fields.data?.length], { cache: true });
   const FORAGE = /rhodes|alfalfa|lucerne|grass|forage|clover|berseem|sudan|sorghum.*forage|رودس|برسيم|علف|حشيش|ثيل|جت/i;
   const stageOf = useCallback((id: string) => {
     const f = all.find((x) => x.id === id);

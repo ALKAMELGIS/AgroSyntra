@@ -115,23 +115,18 @@ export function FieldPins({ map, pins, visible, onSelect }: { map: MlMap | null;
         + `<span class="fpin-drop"><span class="fpin-in"><i class="fpin-liquid"><i class="fpin-wave"></i></i>`
         + `<svg class="fpin-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${sKey ? STAGE_ICON[sKey] : ICON[kind]}</svg></span></span>`
         + `<i class="fpin-stem"></i><i class="fpin-ring"></i>`;
-      if (sKey) { el.classList.add("fpin--stage"); el.style.setProperty("--sc", STAGE_COLOR[sKey]); if (st!.stage === "check") el.classList.add("is-alert"); }
-      const go = (e: Event) => { e.stopPropagation(); sel.current(p.id); };
+      if (sKey) {
+        // one bubble in the stage's colour: its icon and the value; the name is drawn under it, the hectares on a tap
+        el.className = "fpin fpin--bub";
+        el.style.setProperty("--sc", STAGE_COLOR[sKey]);
+        el.innerHTML = `<span class="fpin-bub"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STAGE_ICON[sKey]}</svg><b class="num">${fmt(p.value)}</b></span>`;
+      }
+      const go = (e: Event) => { e.stopPropagation(); if (st) openBreakdown(map, p, st, !!p.forage, () => sel.current(p.id)); else sel.current(p.id); };
       el.addEventListener("click", go);
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
       // the pin's tip sits just above the field's name (which is drawn at the centroid)
-      const m = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -16] }).setLngLat(p.at).addTo(map);
-      let chipM: maplibregl.Marker | undefined;
-      if (st && chip) {
-        const ch = document.createElement("button");
-        ch.type = "button";
-        ch.className = `fpin-chip${st.stage === "check" ? " is-alert" : ""}`;
-        ch.textContent = chip;
-        ch.setAttribute("aria-label", `${p.name ?? ""} · ${stageWord(st, !!p.forage)} · ${chip}`);
-        ch.addEventListener("click", (e) => { e.stopPropagation(); openBreakdown(map, p, st, !!p.forage); });
-        // under the field's name (drawn by the map at the centroid)
-        chipM = new maplibregl.Marker({ element: ch, anchor: "top", offset: [0, 17] }).setLngLat(p.at).addTo(map);
-      }
+      const m = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, sKey ? -10 : -16] }).setLngLat(p.at).addTo(map);
+      const chipM: maplibregl.Marker | undefined = undefined;
       markers.current.set(p.id, { m, el, key, chip: chipM });
     }
     for (const [k, v] of markers.current) if (!keep.has(k)) { v.m.remove(); v.chip?.remove(); markers.current.delete(k); }
@@ -153,7 +148,7 @@ export function FieldPins({ map, pins, visible, onSelect }: { map: MlMap | null;
 
 /** The chip's pop-up: hectares in each NDVI class of the field's latest clear image, one short line each. */
 let popup: maplibregl.Popup | null = null;
-function openBreakdown(map: MlMap, p: FieldPin, st: FieldStage, forage: boolean) {
+function openBreakdown(map: MlMap, p: FieldPin, st: FieldStage, forage: boolean, open?: () => void) {
   popup?.remove();
   const c = st.classes_ha ?? [];
   const words = forage
@@ -167,6 +162,9 @@ function openBreakdown(map: MlMap, p: FieldPin, st: FieldStage, forage: boolean)
   el.dir = ar() ? "rtl" : "ltr";
   const note = T(`Latest clear image, ${st.date}. NDVI ${st.value.toFixed(2)}. The stage is estimated from the field's own NDVI over time.`,
     `آخر صورة صافية، ${st.date}. NDVI ${st.value.toFixed(2)}. المرحلة مقدّرة من NDVI الحقل عبر الوقت.`);
-  el.innerHTML = `<div class="fpb-h"><b>${p.name ?? ""}</b><span title="${note}">${stageWord(st, forage)}</span></div>${rows}`;
+  el.innerHTML = `<div class="fpb-h"><b>${p.name ?? ""}</b><span title="${note}">${stageWord(st, forage)}</span></div>`
+    + `<div class="fpb-sub">${ha(st.area_ha)} ${T("ha", "هـ")}</div>${rows}`
+    + (open ? `<button type="button" class="fpb-open">${T("Open the field", "افتح الحقل")}</button>` : "");
+  el.querySelector(".fpb-open")?.addEventListener("click", () => { popup?.remove(); open?.(); });
   popup = new maplibregl.Popup({ closeButton: false, maxWidth: "220px", offset: 10, className: "fpb-pop" }).setLngLat(p.at).setDOMContent(el).addTo(map);
 }

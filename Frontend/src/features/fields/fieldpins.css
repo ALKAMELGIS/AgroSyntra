@@ -42,3 +42,13 @@
 .fpb-h b { font-size: 13px; font-weight: 600; } .fpb-h span { color: #00632E; font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; }
 .fpb-row { display: flex; align-items: center; gap: 6px; padding: 1.5px 0; }
 .fpb-row i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .fpb-row b { margin-inline-start: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* the stage bubble (A): one pill in the stage's colour with its icon and the value */
+.fpin--bub { gap: 0; }
+.fpin-bub { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 999px; background: var(--sc); color: #fff;
+  font: 700 12.5px/1 var(--font-body, system-ui); box-shadow: 0 0 0 1.5px rgba(255,255,255,.9), 0 3px 8px rgba(0,0,0,.35); white-space: nowrap; transition: transform .15s ease; }
+.fpin-bub::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--sc); }
+.fpin--bub:hover .fpin-bub { transform: scale(1.06); }
+.fpb-sub { color: #6B766E; font-size: 11px; margin: -2px 0 4px; }
+.fpb-open { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 6px; text-align: center; font-size: 11.5px; font-weight: 600; color: #fff; background: #1E2621; border-radius: 8px; padding: 5px 0; cursor: pointer; }
+.fpb-open:hover { background: #00632E; }
