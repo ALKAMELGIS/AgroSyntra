@@ -1,7 +1,7 @@
-import "@fontsource/geologica/300.css";
-import "@fontsource/geologica/400.css";
-import "@fontsource/geologica/500.css";
-import "@fontsource/geologica/600.css";
+import "@fontsource/ibm-plex-sans/300.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/noto-sans-arabic/300.css";
 import "@fontsource/noto-sans-arabic/400.css";
 import "@fontsource/noto-sans-arabic/500.css";

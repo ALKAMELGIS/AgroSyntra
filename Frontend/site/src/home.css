@@ -1,5 +1,5 @@
 /* AgroSyntra — public site. Calm luxury: warm paper white or deep black, one green, glass surfaces,
-   Geologica for Latin text and Noto Sans Arabic for Arabic, after OneSoil's type system. */
+   IBM Plex Sans for Latin text and Noto Sans Arabic for Arabic, after OneSoil's type system. */
 :root {
   --bg: #EFEEEA;
   --bg-2: #E7E6E1;
@@ -16,9 +16,9 @@
   --green: #167046;
   --green-2: #2E8B5A;
   --night: #0B0D0C;
-  /* type after OneSoil's system: Geologica (Latin) and Noto Sans Arabic, regular-weight display with tight tracking, light body */
-  --font: 'Geologica', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-ar: 'Noto Sans Arabic', 'Geologica', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* type: IBM Plex Sans (Latin, the app's family) and Noto Sans Arabic, regular-weight display with tight tracking, light body */
+  --font: 'IBM Plex Sans', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-ar: 'Noto Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --pad: clamp(16px, 2.5vw, 48px);
   --frame: var(--pad); /* the page gutter: content runs edge to edge at every width, only this small margin */

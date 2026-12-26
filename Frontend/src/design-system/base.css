@@ -548,8 +548,8 @@ h1 { font-size: var(--t-display); font-weight: 750; letter-spacing: -0.025em; li
 
 /* ---------- one brand with the landing (design B): its typeface, pill buttons, round icon buttons, softer shapes (the side rail keeps its own look) */
 :root {
-  --font-display: 'Geologica', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'Geologica', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 h1 { font-weight: 500; letter-spacing: -0.03em; }
 [dir="rtl"] h1 { letter-spacing: 0; }

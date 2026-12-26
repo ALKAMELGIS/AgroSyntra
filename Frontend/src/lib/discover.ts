@@ -61,7 +61,7 @@ export function showOffline(retry: () => void): void {
   const t = ar
     ? { msg: "الخادم غير متاح الآن. نواصل البحث عنه تلقائياً، ويمكنك فتح العرض التجريبي في الأثناء.", look: "جارٍ البحث…", retry: "حاول الآن", demo: "افتح العرض التجريبي" }
     : { msg: "The AgroSyntra server is not answering right now. We keep looking for it by ourselves; meanwhile you can open the demo.", look: "Looking again…", retry: "Try now", demo: "Open the demo" };
-  root.innerHTML = `<div dir="${ar ? "rtl" : "ltr"}" style="min-height:100vh;display:grid;place-items:center;padding:24px;font-family:Geologica,system-ui,sans-serif;background:${c.bg};color:${c.text}">
+  root.innerHTML = `<div dir="${ar ? "rtl" : "ltr"}" style="min-height:100vh;display:grid;place-items:center;padding:24px;font-family:'IBM Plex Sans','IBM Plex Sans Arabic',system-ui,sans-serif;background:${c.bg};color:${c.text}">
     <div style="max-width:440px">
       <h1 style="font-weight:600;font-size:28px;letter-spacing:-.02em;margin:0 0 12px">AgroSyntra</h1>
       <p style="color:${c.sub};line-height:1.6;margin:0 0 24px">${t.msg}</p>
