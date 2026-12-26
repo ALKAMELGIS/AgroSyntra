@@ -23,12 +23,13 @@ test("a colour in the legend filters the fields to that class", async ({ page })
   await expect.poll(async () => (await farmTiles(page)).every((t) => !t.startsWith("agsclass://")), { timeout: 10000 }).toBe(true);
 });
 
-// The legend is an icon in the index's colours until asked for; a click opens it above the icon, a second closes it.
+// The legend is an icon in the index's colours until asked for (phones too); a click opens it above the icon, a second closes it.
 test("the farm legend opens from its icon and closes again", async ({ page }) => {
-  test.skip(test.info().project.name === "phone", "phones open the legend from the vertical scale");
   await login(page);
   await page.evaluate(() => { localStorage.setItem("ags.ws.fill.v6", JSON.stringify({ index: "ndvi", contrast: false, detail: 5 })); localStorage.removeItem("ags.ws.legend.v1"); });
   await page.reload();
+  const hide = page.getByRole("button", { name: "Hide field list" }); // phones open on the field list
+  if (test.info().project.name === "phone") await hide.click({ timeout: 15000 }).catch(() => {});
   const btn = page.locator(".wx-legend-btn");
   await expect(btn).toBeVisible({ timeout: 20000 });
   await expect(page.locator(".ix-legend")).toBeHidden();

@@ -1,5 +1,5 @@
 import type { Map as MlMap } from "maplibre-gl";
-import { Cloud, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
+import { Cloud, X, Gauge, CloudRain, CloudSun, Droplet, Droplets, Leaf, Snowflake, SprayCan, Thermometer, ThermometerSun, Wind, type LucideIcon } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { FieldT } from "@/lib/api";
@@ -69,6 +69,8 @@ export function WeatherTools({ map, fields, pickRef }: {
   // the weather stays on (and is remembered) until it is turned off: closing the rail, other tools or a reload keep it
   const live = !!saved.on;
   const [rail, setRail] = useState(false);
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 520px)").matches);
+  useEffect(() => { const q = window.matchMedia("(max-width: 520px)"); const f = () => setPhone(q.matches); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
   const [opa, setOpa] = useState(false); // the opacity slider, opened from its icon under the key
   const [point, setPoint] = useState(false);
   const [model] = useState<ModelId>(savedModel);
@@ -156,15 +158,21 @@ export function WeatherTools({ map, fields, pickRef }: {
             </span>
           );
         })()}
+        {(() => {
+          const sheet = (<>
+        {rail && <button type="button" className="wt-rail-scrim" aria-label={L("Close weather layers", "إغلاق طبقات الطقس")} onClick={() => setRail(false)} />}
         {rail && (
           <span className="wt-rail" role="radiogroup" aria-label={L("Weather layer", "طبقة الطقس")} data-no-i18n>
+            {/* phones: the rail is a bottom sheet — a title, then every layer as a named tile */}
+            <span className="wt-rail-head"><b>{L("Weather on the map", "الطقس على الخريطة")}</b>
+              <button type="button" className="wt-rail-close" onClick={() => setRail(false)} aria-label={L("Close", "إغلاق")}><X size={17} aria-hidden /></button></span>
             {(["weather", "risk"] as const).map((g, gi) => (
               <span key={g} className="wt-rail-group">
                 {gi > 0 && <i className="wt-rail-sep" aria-hidden />}
                 {LAYERS.filter((l) => l.group === g).map((l) => { const Icon = ICON[l.id]; const on = live && saved.layer === l.id; return (
                   <button key={l.id} type="button" role="radio" aria-checked={on} className={`wt-rail-btn${on ? " is-on" : ""}`} data-testid={`wt-layer-${l.id}`}
                     style={{ ["--hue" as string]: HUE[l.id] }} onClick={() => pickLayer(l.id)} aria-label={L(l.en, l.ar)} title={L(l.en, l.ar)}>
-                    <Icon size={14} strokeWidth={2} aria-hidden />
+                    <Icon size={14} strokeWidth={2} aria-hidden /><span className="wt-rail-name">{L(l.en, l.ar)}</span>
                   </button>); })}
               </span>
             ))}
@@ -172,12 +180,16 @@ export function WeatherTools({ map, fields, pickRef }: {
             {/* the two tools of the weather, square (layers are round): weather at a point, and the analysis of the view */}
             <button type="button" className={`wt-rail-btn wt-rail-tool wt-rail-point${point ? " is-on" : ""}`} aria-pressed={point} data-testid="wt-point-btn"
               onClick={() => { setPoint((v) => !v); if (point) { setPins([]); setActivePin(null); } else if (window.innerWidth < 521) setRail(false); }}
-              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc stops)", "الطقس في نقطة: انقر على الخريطة (Esc للإيقاف)")}><PinWeatherIcon /></button>
+              aria-label={L("Weather at a point", "الطقس في نقطة")} title={L("Weather at a point: click the map (Esc stops)", "الطقس في نقطة: انقر على الخريطة (Esc للإيقاف)")}><PinWeatherIcon /><span className="wt-rail-name">{L("At a point", "في نقطة")}</span></button>
             <button type="button" className={`wt-rail-btn wt-rail-tool wt-rail-analysis${analysisOpen ? " is-on" : ""}`} aria-pressed={analysisOpen} data-testid="wt-analysis-btn"
               onClick={() => { if (!live) setLive(true); setAnalysisOpen((v) => !v); }}
-              aria-label={L("Weather analysis of this view", "تحليل الطقس للمنطقة الظاهرة")} title={L("Weather analysis: where, when, how strong, what to watch", "تحليل الطقس: أين، متى، ما الشدة، ماذا نتابع")}><AreaChartIcon /></button>
+              aria-label={L("Weather analysis of this view", "تحليل الطقس للمنطقة الظاهرة")} title={L("Weather analysis: where, when, how strong, what to watch", "تحليل الطقس: أين، متى، ما الشدة، ماذا نتابع")}><AreaChartIcon /><span className="wt-rail-name">{L("Analysis", "تحليل")}</span></button>
           </span>
         )}
+          </>);
+          // phones: the rail is a bottom sheet over the whole screen, above the field sheet — it lives on the page body
+          return phone && rail ? createPortal(<div className="gis-controls wt-phone-host">{sheet}</div>, document.body) : sheet;
+        })()}
       </span>
     </>
   );

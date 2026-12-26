@@ -2420,7 +2420,6 @@ label.ylo-unit .input { width: 84px; height: 28px; padding: 0 8px; }
   .vramp-v-at::before { content: ""; position: absolute; left: -4px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 0; border-right-color: #fff; }
   .wx-legend-full { display: none; }
   .wx-legend-full.is-open { display: block; pointer-events: auto; }
-  .wx-legends:has(.vramp-v) .wx-legend-btn { display: none; }
 }
 
 /* the phone's Map layer sheet (farm map): family tiles, index chips, colour mode; the desktop lists stay hidden there */
@@ -2755,9 +2754,12 @@ html[data-theme="light"] .ix-legend-help:hover { background: color-mix(in srgb, 
 .ix-legend-col[aria-pressed="true"] { background: color-mix(in srgb, currentColor 14%, transparent); }
 .ix-legend-tick { font-size: 10.5px; opacity: .7; }
 @media (max-width: 520px) {
-  .wx-legends:has(.vramp-v) { flex-direction: column; align-items: stretch; }
-  .vramp-v, .wx-legends .vramp-v { display: none !important; } /* the card itself is small enough for phones */
-  .wx-legend-full, .wx-legend-full.is-open { display: block; pointer-events: auto; }
+  /* phones too: the legend is the icon at the bottom start; a tap opens the card above it (the map stays clear) */
+  .wx-legends:has(.vramp-v) { flex-direction: column; align-items: flex-start; }
+  .vramp-v, .wx-legends .vramp-v { display: none !important; }
+  .wx-legend-full { display: none; }
+  .wx-legend-full.is-open { display: block; pointer-events: auto; }
+  .wx-legends .wx-legend-btn { display: inline-flex; pointer-events: auto; }
   .ix-legend--b { width: min(260px, calc(100vw - 24px)); }
 }
 /* the legend's 5 · 10 · 15 stays its own small size on touch screens (the rule that makes group buttons 44px tall would double the legend) */
@@ -2997,3 +2999,39 @@ html[data-theme="dark"] .wx-stage-tag.is-good { color: #6FD39A; } html[data-them
 .ixc-kpi-foot { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ixc-kpi--card .ixc-word { font-style: normal; font-weight: 600; color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--text)); }
 .ixc-kpis:has(.ixc-kpi--card) { border-block: 0; gap: 8px; }
+
+/* field tabs, design B like the map tools: icon + name on one hairline, the open one marked by a thin green line under it
+   (no filled block); on touch screens the row is swiped — the edge fades show there is more, no arrow sits over a tab */
+.fdx .fdx-tabs .tabs.tabs--icons, .wx-detail .fdx-tabs .tabs.tabs--icons { width: 100%; max-width: none; padding: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--border); }
+.fdx .fdx-tabs .tabs.tabs--icons .tab, .wx-detail .fdx-tabs .tabs.tabs--icons .tab { position: relative; min-width: 76px; min-height: 50px; padding: 6px 8px 9px !important; border-radius: 8px 8px 0 0;
+  background: transparent; color: var(--text-3, var(--text-2)); font-weight: 500; box-shadow: none; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab:hover { background: color-mix(in srgb, var(--surface-sunken) 60%, transparent); color: var(--text); }
+.fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"], .wx-detail .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"] { background: transparent; color: var(--text); font-weight: 600; box-shadow: none; }
+.fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"] svg { color: var(--accent-strong, var(--accent)); }
+.fdx .fdx-tabs .tabs.tabs--icons .tab[aria-selected="true"]::after { content: ""; display: block !important; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent-strong, var(--accent)); }
+@media (hover: none) { .tabs-nav > .tabs-arrow { display: none; } }
+
+/* ── phones: ONE column of map buttons on the end edge, under the chip row, all the same size and line:
+ *    show all fields · layers (with a field open) · weather · my location. No button is placed on its own. */
+@media (max-width: 520px) {
+  .wx .gis-map-tools { top: 0; right: 12px; bottom: auto; }
+  .wx .gis-tools-col, .wx .gis-controls, .wx:has(.wx-phone-top) .gis-tools-col, .wx:has(.wx-phone-top) .gis-controls { height: auto; }
+  .wx .gis-controls { padding-top: calc(var(--wx-ph-top) + 96px); justify-content: flex-start; align-items: flex-end; gap: 8px; }
+  .wx .gis-controls > button, .wx .gis-controls .wt-live-btn, .wx .gis-controls .gis-ctl-locate,
+  .wx:has(.wx-phone-top) .gis-controls .wt-live-btn { position: relative; top: auto; right: auto; left: auto; bottom: auto; margin: 0; width: 40px; height: 40px; }
+  .wx .gis-controls .gis-ctl-fit { order: 1; } .wx .gis-controls .gis-ctl-layers { order: 2; }
+  .wx .gis-controls .wt-live-btn, .wx:has(.wx-phone-top) .gis-controls .wt-live-btn { order: 3; }
+  .wx .gis-controls .gis-ctl-locate, .wx:has(.wx-phone-top) .gis-controls .gis-ctl-locate { order: 4; }
+  .wx .wt-key { top: calc(var(--wx-ph-top) + 96px); }
+}
+
+/* phones: the field sheet is a solid surface at every height (the map never shows through its name and pages), and the
+   weather cards start under the chip row */
+@media (max-width: 520px) {
+  /* !important: the dark theme's glass for floating panels is itself !important; a sheet you read must be solid */
+  :root[data-theme] .wx .wx-detail { background: var(--surface) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .wx .wt-cards { --wt-top: calc(var(--wx-ph-top) + 96px); left: 12px; width: calc(100% - 76px); }
+}
+/* Arabic: the chips run from the right, so the index chip closes the row at the left (it sat on the farm chip) */
+@media (max-width: 520px) { [dir="rtl"] .wx .fmc > .fmc-chip:first-child { right: auto; left: 12px; } }
+@media (max-width: 520px) { [dir="rtl"] .wx .wx-legends, [dir="rtl"] .wx:has(.wx-phone-top) .wx-legends { align-items: flex-end; } } /* RTL: cross-end is the left, where the legend's icon stays when its card opens */

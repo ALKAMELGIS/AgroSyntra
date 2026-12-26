@@ -164,7 +164,9 @@
 .rz-mapix-shares small.is-on { color: #fff; font-weight: 600; }
 .rz-tip-class { display: inline-flex; align-items: center; gap: 6px; }
 .rz-tip-class i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-@media (max-width: 640px) { .rz-mapix { inset-inline-end: 8px; bottom: 8px; min-width: 0; } }
+/* narrow cards: the classes on the map follow the legend under the drawing, never over the root-uptake scale */
+@media (max-width: 640px) { .rz-mapix { position: static; margin: 8px 10px 10px; min-width: 0; background: var(--surface-sunken); color: var(--text); backdrop-filter: none; }
+  .rz-mapix-shares small { color: var(--text-3); } .rz-mapix-shares small.is-on { color: var(--text); } }
 /* with an index on the map: the stress pill and bars wear its class colours and pick that class on the map */
 button.rz-pill { border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 button.rz-pill:disabled { cursor: default; }
@@ -175,3 +177,9 @@ button.rz-pill.is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px current
 .rz-mapix-pick button { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: inherit; cursor: pointer; }
 .rz-mapix-pick button[aria-checked="true"] { background: #fff; color: #1E2621; border-color: #fff; }
 .rz-seg--ix button { font-size: 11px; font-weight: 600; padding: 0 8px; }
+/* narrow cards: the view switches are one row above the drawing (no second row over the depth labels) */
+@media (max-width: 640px) {
+  .rz-tools { position: static; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 8px; }
+  .rz-tools::-webkit-scrollbar { display: none; }
+  .rz-tools .rz-tool { flex: none; }
+}

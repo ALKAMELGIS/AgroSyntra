@@ -1,7 +1,11 @@
 /* Weather tools over the map: quiet white cards on the map's start side, colour only in the data layer */
-.wt-root { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
-.wt-layer { position: absolute; image-rendering: auto; pointer-events: none; }
-.wt-wind { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* no stacking context of its own: the tint (z 1, multiplied into the map) and the streaks (z 2) sit under the field names
+   (markers, z 3); the cards, pins and labels of the weather (z 8) stay above them */
+.wt-root { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.wt-root > *:not(.wt-layer):not(.wt-wind) { z-index: 8; }
+.wt-layer { position: absolute; z-index: 1; image-rendering: auto; pointer-events: none; mix-blend-mode: multiply; } /* tints the ground: the imagery, the fields and their names stay readable under it */
+.gis-map .maplibregl-marker { z-index: 3; }
+.wt-wind { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .wt-extreme { position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 6px; background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.2)); pointer-events: none; white-space: nowrap; }
 .wt-extreme.is-hi { border-bottom: 2px solid #D7301F; }
 .wt-extreme.is-lo { border-bottom: 2px solid #2B8CBE; }
@@ -83,7 +87,7 @@
 @media (max-width: 1024px) {
   .wt-cards { left: calc(var(--wt-left, 0px) + 56px); width: min(330px, calc(100% - 120px)); }
   .wt-card:not(.is-open) .wt-risks, .wt-card:not(.is-open) .wt-facts, .wt-card:not(.is-open) .wt-now-facts { display: none; }
-  .wt-status { display: none; }
+  .wt-status { font-size: 11.5px; } /* the bar holds nothing else: never an empty strip */
 }
 /* phones: a small column — one line of layer controls, the legend as swatches, and a two-line card */
 @media (max-width: 640px) {
@@ -337,3 +341,34 @@
 .wt-opacity.is-open .wt-opacity-btn { background: none; backdrop-filter: none; }
 .wt-opacity { flex-direction: row-reverse; }
 @media (pointer: coarse) { .wt-opacity-btn { width: 40px; height: 40px; } }
+
+/* ── phones: the rail is a bottom sheet over a dimmed map — a title, then every layer as a named tile (4 a row).
+ *    Nothing else floats over it, so no column of circles lands on the chips, the legend or the + button. */
+.wt-rail-head, .wt-rail-name, .wt-rail-scrim { display: none; }
+@media (max-width: 520px) {
+  .gis-controls .wt-rail-scrim, .gis-controls .wt-rail-scrim:hover, .gis-controls .wt-rail-scrim:active { display: block; position: fixed; inset: 0; z-index: 1190; width: auto; height: auto; border: 0; border-radius: 0; background: rgba(0, 0, 0, .5); backdrop-filter: none; transform: none; }
+  .wt-rail, .gis-controls .wt-rail { position: fixed; inset: auto 0 calc(62px + env(safe-area-inset-bottom)) 0; top: auto; right: 0; z-index: 1200;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 14px 16px; max-height: 72dvh; overflow-y: auto;
+    border-radius: 20px 20px 0 0; background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -10px 30px rgba(0, 0, 0, .35); }
+  .wt-rail-group { display: contents; }
+  .wt-rail-sep { display: none !important; }
+  .wt-rail-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; height: 44px; color: var(--text); }
+  .wt-rail-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border-strong, var(--border)); }
+  .wt-rail-head b { font-size: 15px; font-weight: 600; }
+  .gis-controls .wt-rail-close { width: 36px; height: 36px; border: 0; background: var(--surface-sunken); color: var(--text-2); backdrop-filter: none; }
+  .gis-controls .wt-rail .wt-rail-btn, .gis-controls .wt-rail .wt-rail-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    width: auto; height: 68px; border-radius: 12px; border: 1px solid transparent; background: var(--surface-sunken); color: var(--hue, var(--text)); box-shadow: none; transform: none; }
+  .gis-controls .wt-rail .wt-rail-btn svg { width: 18px; height: 18px; }
+  .gis-controls .wt-rail .wt-rail-btn.is-on { background: var(--surface-sunken); color: var(--hue, var(--text)); border-color: var(--hue, var(--text)); box-shadow: none; }
+  .wt-rail-name { display: block; max-width: 100%; padding: 0 4px; font-size: 11px; font-weight: 500; line-height: 1.15; color: var(--text-2); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wt-rail-btn.is-on .wt-rail-name { color: var(--text); }
+}
+/* phones: the layer's key stands beside the map buttons, under the chips (never over the index chip) */
+@media (max-width: 520px) { .wt-key { height: 132px; } }
+.wt-phone-host { position: fixed; inset: 0; z-index: 1200; display: block; padding: 0; pointer-events: none; }
+.wt-phone-host > * { pointer-events: auto; }
+/* the map buttons' blue hover must not reach the sheet's tiles after a tap */
+@media (max-width: 520px) {
+  .gis-controls .wt-rail .wt-rail-btn:hover, .gis-controls .wt-rail .wt-rail-btn:active { background: var(--surface-sunken); transform: none; }
+  .gis-controls .wt-rail-close:hover { background: var(--surface-sunken); }
+}

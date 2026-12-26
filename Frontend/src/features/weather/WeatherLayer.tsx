@@ -86,7 +86,8 @@ export function WeatherLayer({ map, layer, model, style, onState }: {
     if (src?.updateImage) src.updateImage({ url, coordinates: coords });
     else {
       map.addSource(SRC, { type: "image", url, coordinates: coords });
-      const below = map.getLayersOrder().find((id) => id.startsWith("fields"));
+      // under the fields and their index images: the weather tints the ground, it never washes out the crop
+      const below = map.getLayersOrder().find((id) => /^(farm-overlay|fields|field-|scene-|img)/.test(id));
       map.addLayer({ id: LYR, type: "raster", source: SRC, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, below);
     }
   };

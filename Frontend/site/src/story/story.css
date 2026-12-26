@@ -349,3 +349,5 @@
 }
 /* phones: the partner names in two even lines, none left alone */
 @media (max-width: 600px) { .story-hero .story-strip { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; font-size: 10.5px; gap: 6px 12px; } }
+/* phones: the imagery credit is one quiet line at the very bottom; the key and the zone chips stand above it */
+@media (max-width: 767px) { .pv-attr { bottom: 6px; right: 12px; left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sc-key, .sc-zkey { bottom: 26px; } }

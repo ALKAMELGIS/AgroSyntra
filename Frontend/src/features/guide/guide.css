@@ -253,3 +253,10 @@
 .bk-swipe input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .bk-swipe .maplibregl-ctrl, .bk-swipe .fd-preview-legend { display: none; }
 @media (max-width: 420px) { .bk-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* phones: the page bar fits the screen — arrows at the ends, the dots shrink between them (they ran off both edges) */
+@media (max-width: 560px) {
+  .bk-bar { width: 100%; box-sizing: border-box; padding: 0 12px; gap: 8px; justify-content: space-between; }
+  .bk-bar > button { flex: none; }
+  .bk-dots { flex: 1; min-width: 0; justify-content: center; gap: 4px; overflow: hidden; }
+  .bk-dots i { flex: none; width: 5px; height: 5px; } .bk-dots i.is-on { width: 14px; }
+}
